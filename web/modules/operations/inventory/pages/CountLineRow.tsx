@@ -24,7 +24,7 @@ export interface LineActions {
   /** Takes an item a counter added off the sheet. */
   readonly onRemove: (key: string) => void;
   readonly onKeyDown: (event: KeyboardEvent<HTMLInputElement>, key: string) => void;
-  readonly registerInput: (key: string, el: HTMLInputElement | null) => void;
+  readonly registerInput: (key: string, el: HTMLInputElement | HTMLButtonElement | null) => void;
 }
 
 function DiffCell({ expected, raw }: { readonly expected: number; readonly raw: string }) {
@@ -168,6 +168,7 @@ export const CountLineRow = memo(function CountLineRow({
         <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
           {line.tracked ? (
             <Btn
+              ref={(el) => actions.registerInput(line.key, el)}
               variant="ghost"
               size="sm"
               disabled={closed}

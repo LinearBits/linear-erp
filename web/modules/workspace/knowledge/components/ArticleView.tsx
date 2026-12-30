@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { HistoryIcon, PenLineIcon, StarIcon } from 'lucide-react';
 import {
@@ -11,12 +11,16 @@ import {
   SkeletonText,
 } from '@linearbits/sdk/ui';
 import { formatDate } from '@erp/kit/format';
+import { erpModulePath, erpPathInCompany } from '@erp/erpPaths';
+import { useErpSession } from '@erp/hooks/useErpSession';
+import { CopyButton } from '@erp/components/CopyButton';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ArticleBody } from './ArticleBody';
+import { ArticleNavigation } from './ArticleNavigation';
 import { articleBlocks } from '../lib/articleText';
 import { readingMinutes } from '../lib/editor';
 import { editorPath } from '../lib/paths';
@@ -47,6 +51,8 @@ export function ArticleView({
     getEntity('Document', id, signal),
   );
   const record = article.data;
+  const reader = useRef<HTMLElement>(null);
+  const session = useErpSession();
   const blocks = useMemo(() => articleBlocks(record?.['content']), [record]);
 
   if (article.error && !record) {
@@ -67,12 +73,28 @@ export function ArticleView({
       </div>
     );
   }
+  if (record['status'] !== 'published' || (!canEdit && record['is_public'] !== true)) {
+    return (
+      <p role="status" className={cn(chromeText.sm, 'text-ink3')}>
+        This article is unavailable in the knowledge base.
+      </p>
+    );
+  }
+  const path = `${erpModulePath('knowledge')}?article=${encodeURIComponent(id)}`;
+  const selection = session.status === 'ready' ? session.selection : undefined;
+  const href = selection?.companyId
+    ? erpPathInCompany(path, selection.tenantId, selection.companyId)
+    : path;
   const category = recordText(record, 'category').trim();
   const author = recordText(record, 'author_name').trim();
   const content = recordText(record, 'content');
   const updated = formatDate(record['updated_at']) !== '';
   return (
-    <article aria-labelledby={`article-${id}`} className={cn(narrow && 'mx-auto max-w-[72ch]')}>
+    <article
+      ref={reader}
+      aria-labelledby={`article-${id}`}
+      className={cn(narrow && 'mx-auto max-w-[72ch]')}
+    >
       <header className="mb-4 border-b border-edge pb-3">
         <div className="flex items-start gap-2">
           <h2
@@ -82,6 +104,10 @@ export function ArticleView({
             {recordText(record, 'title').trim() || 'Untitled article'}
           </h2>
           <div data-print="hide" className="flex shrink-0 items-start gap-2">
+            <CopyButton
+              label="Copy article link"
+              value={new URL(href, window.location.origin).href}
+            />
             <button
               tabIndex={0}
               type="button"
@@ -130,7 +156,10 @@ export function ArticleView({
         </p>
       </header>
       {blocks.length ? (
-        <ArticleBody blocks={blocks} />
+        <>
+          <ArticleNavigation blocks={blocks} article={reader} />
+          <ArticleBody blocks={blocks} />
+        </>
       ) : (
         <p className={cn(chromeText.sm, 'text-ink3')}>This article has no text yet.</p>
       )}

@@ -38,15 +38,28 @@ export async function loadPivotRecords(
 
 export const AUDIT_PAGE_SIZE = 50;
 
-export interface AuditQuery {
+export interface AuditScope {
+  readonly user?: string;
+  readonly entity?: string;
+  readonly item?: string;
+  readonly q?: string;
+}
+
+export interface AuditQuery extends AuditScope {
   readonly view: AuditView;
   readonly period: AuditPeriod;
   readonly q: string;
   readonly page: number;
 }
 
-function auditFilter(query: Pick<AuditQuery, 'view' | 'period'>, now: Date) {
-  return { ...auditViewFilter(query.view), ...auditPeriodFilter(query.period, now) };
+function auditFilter(query: Pick<AuditQuery, 'view' | 'period'> & AuditScope, now: Date) {
+  return {
+    ...auditViewFilter(query.view),
+    ...auditPeriodFilter(query.period, now),
+    ...(query.user && { user_id: query.user }),
+    ...(query.entity && { entity_type: query.entity }),
+    ...(query.entity && query.item && { entity_id: query.item }),
+  };
 }
 
 export function loadAuditPage(
@@ -93,12 +106,15 @@ export async function loadAuditCounts(
   period: AuditPeriod,
   now: Date,
   signal: AbortSignal,
+  scope: AuditScope = {},
 ): Promise<Readonly<Record<'all' | 'update' | 'failed' | 'serious', number>>> {
   const count = async (view: AuditView) =>
     (
       await listEntities('AuditLog', {
         size: 1,
-        filter: auditFilter({ view, period }, now),
+        filter: auditFilter({ ...scope, view, period }, now),
+        q: scope.q,
+        searchFields: AUDIT_SEARCH_FIELDS,
         fields: ['id'],
         signal,
       })

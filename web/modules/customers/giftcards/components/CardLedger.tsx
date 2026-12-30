@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScrollTextIcon } from 'lucide-react';
-import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import {
   ledgerSummary,
@@ -16,7 +19,7 @@ import {
 } from '../lib/giftCards';
 import { useCardLedger } from '../lib/giftCardsApi';
 
-/** The newest entries listed in the sheet; the totals count every entry. */
+/** Entries rendered at a time; totals always count every entry. */
 const SHOWN = 50;
 const LINK_CLS = cn(chromeText.xs, focusRing, 'rounded text-[var(--eh-ink)] hover:underline');
 
@@ -80,11 +83,49 @@ export function CardLedger({
   readonly cardId: string;
   readonly currency: string | undefined;
 }) {
+  return <LedgerContent key={cardId} cardId={cardId} currency={currency} />;
+}
+
+function LedgerContent({
+  cardId,
+  currency,
+}: {
+  readonly cardId: string;
+  readonly currency: string | undefined;
+}) {
   const ledger = useCardLedger(cardId);
+  const [query, setQuery] = useState('');
+  const [type, setType] = useState('');
+  const [limit, setLimit] = useState(SHOWN);
   const rows = ledger.data?.rows ?? [];
   const cards = ledger.data?.cards ?? {};
   const summary = ledgerSummary(rows);
-  const shown = rows.slice(0, SHOWN);
+  const types = new Map(
+    rows.map((row) => {
+      const option = transactionType(row['transaction_type']);
+      return [option.value, option.label] as const;
+    }),
+  );
+  const needle = query.trim().toLowerCase();
+  const matching = rows.filter((row) => {
+    if (type && transactionType(row['transaction_type']).value !== type) return false;
+    const replacement = replacementOf(row);
+    return (
+      !needle ||
+      [
+        row['description'],
+        row['reference_type'],
+        row['created_at'],
+        saleIdOf(row),
+        replacement ? cards[replacement.cardId] : '',
+      ].some((value) =>
+        String(value ?? '')
+          .toLowerCase()
+          .includes(needle),
+      )
+    );
+  });
+  const shown = matching.slice(0, limit);
   const money = (value: number) => formatMoney(value, currency);
   return (
     <ErpStack as="section" tight aria-label="Card ledger">
@@ -130,6 +171,58 @@ export function CardLedger({
               </div>
             ))}
           </ErpGrid>
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Find a ledger entry"
+              placeholder="Source, note or date"
+              value={query}
+              onChange={(value) => {
+                setQuery(value);
+                setLimit(SHOWN);
+              }}
+              onClear={() => setQuery('')}
+              clearLabel="Clear ledger search"
+              className="min-w-40 flex-1"
+            />
+            <select
+              aria-label="Transaction type"
+              className={cn(INPUT_CLS, 'w-auto max-w-full')}
+              value={type}
+              onChange={(event) => {
+                setType(event.target.value);
+                setLimit(SHOWN);
+              }}
+            >
+              <option value="">All transactions</option>
+              {[...types].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ReportCsvButton
+              title="Gift card activity"
+              label="Download statement"
+              csvOnly
+              disabled={matching.length === 0 || ledger.loading}
+              header={['When', 'Transaction', 'Source', 'Amount', 'Balance after', 'Currency']}
+              rows={() =>
+                matching.map((row) => [
+                  String(row['created_at'] ?? ''),
+                  transactionType(row['transaction_type']).label,
+                  String(row['reference_type'] ?? ''),
+                  signedAmount(row),
+                  row['balance_after'] == null ? '' : Number(row['balance_after']),
+                  currency,
+                ])
+              }
+            />
+          </div>
+          {matching.length === 0 && (
+            <p role="status" className={cn(chromeText.sm, 'text-ink3')}>
+              No entries match these filters.
+            </p>
+          )}
           <div className="overflow-x-auto rounded border border-edge">
             <table
               aria-label="Ledger entries"
@@ -174,7 +267,7 @@ export function CardLedger({
                         {`${amount >= 0 ? '+' : '−'}${money(Math.abs(amount))}`}
                       </td>
                       <td className={cn(chromeText.xs, 'erp-num px-2 py-1.5 text-ink3')}>
-                        {money(Number(row['balance_after']) || 0)}
+                        {row['balance_after'] == null ? '—' : money(Number(row['balance_after']))}
                       </td>
                     </tr>
                   );
@@ -182,17 +275,15 @@ export function CardLedger({
               </tbody>
             </table>
           </div>
-          {rows.length > shown.length && (
-            <Link
-              to={erpModulePath('giftcards', 'ledger')}
-              className={cn(
-                chromeText.xs,
-                focusRing,
-                'self-start rounded text-[var(--eh-ink)] hover:underline',
-              )}
-            >
-              {`The newest ${SHOWN} of ${rows.length} entries are listed; older ones are in the full ledger`}
-            </Link>
+          {matching.length > shown.length && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={cn(chromeText.xs, 'text-ink3')}>
+                {`Showing the newest ${shown.length} of ${matching.length} entries`}
+              </span>
+              <Btn variant="quiet" size="sm" onClick={() => setLimit((count) => count + SHOWN)}>
+                Show older entries
+              </Btn>
+            </div>
           )}
         </>
       )}

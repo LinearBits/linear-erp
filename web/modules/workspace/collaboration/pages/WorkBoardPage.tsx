@@ -41,15 +41,17 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { assigneeColumns } from '../lib/projectDetail';
 import { projectPagePath, text } from '../lib/records';
 import {
+  DEADLINE_VIEWS,
   parseGrouping,
   PRIORITY_VIEWS,
   TASK_GROUPINGS,
   TASK_VIEWS,
   visibleTasks,
+  type DeadlineView,
   type PriorityView,
   type TaskView,
 } from '../lib/taskBoard';
-import { boardStats, compareTasks, taskBoardFilter } from '../lib/workBoard';
+import { boardStats, compareDeadlines, compareTasks, taskBoardFilter } from '../lib/workBoard';
 import { TaskBoard } from '../components/TaskBoard';
 import { TASK_CARD_FIELDS } from '../components/taskParts';
 import { TaskFromTemplateButton } from '../components/templates/TemplateButtons';
@@ -90,6 +92,13 @@ export default function WorkBoardPage() {
   const [priority, setPriority] = useQueryParam<PriorityView>('priority', 'all', {
     allowed: PRIORITIES,
   });
+  const [assignee, setAssignee] = useQueryParam('assignee', '');
+  const [deadline, setDeadline] = useQueryParam<DeadlineView>('due', 'all', {
+    allowed: DEADLINE_VIEWS,
+  });
+  const [order, setOrder] = useQueryParam<'priority' | 'due' | 'newest'>('sort', 'priority', {
+    allowed: ['priority', 'due', 'newest'],
+  });
   const [query, setQuery] = useQueryText('q');
   const filterQuery = useDeferredValue(query);
   const [view, setView] = useViewMode(TASK_VIEWS, 'board');
@@ -115,10 +124,14 @@ export default function WorkBoardPage() {
     }),
   );
 
-  const all = useMemo(() => [...(tasks.data?.items ?? [])].sort(compareTasks), [tasks.data]);
+  const all = useMemo(() => {
+    const rows = [...(tasks.data?.items ?? [])];
+    if (order === 'newest') return rows;
+    return rows.sort(order === 'due' ? compareDeadlines : compareTasks);
+  }, [tasks.data, order]);
   const shown = useMemo(
-    () => visibleTasks(all, { priority, query: filterQuery, hideCompleted }),
-    [all, priority, filterQuery, hideCompleted],
+    () => visibleTasks(all, { priority, query: filterQuery, hideCompleted, assignee, deadline }),
+    [all, priority, filterQuery, hideCompleted, assignee, deadline],
   );
   const stats = useMemo(() => boardStats(all), [all]);
   const people = useMemo(() => assigneeColumns(all), [all]);
@@ -135,6 +148,8 @@ export default function WorkBoardPage() {
   const clearFilters = () => {
     setQuery('');
     setPriority('all');
+    setAssignee('');
+    setDeadline('all');
     setHideCompleted(false);
   };
 
@@ -268,6 +283,44 @@ export default function WorkBoardPage() {
                   value={priority}
                   onChange={setPriority}
                 />
+                <select
+                  aria-label="Filter by assignee"
+                  className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value)}
+                >
+                  <option value="">Everyone</option>
+                  {assignee && !people.some((person) => person.id === assignee) && (
+                    <option value={assignee}>Selected assignee</option>
+                  )}
+                  {people.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter by deadline"
+                  className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                  value={deadline}
+                  onChange={(event) => setDeadline(event.target.value as DeadlineView)}
+                >
+                  <option value="all">All deadlines</option>
+                  <option value="overdue">Overdue</option>
+                  <option value="today">Due today</option>
+                  <option value="week">Next 7 days</option>
+                  <option value="undated">No due date</option>
+                </select>
+                <select
+                  aria-label="Sort tasks"
+                  className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                  value={order}
+                  onChange={(event) => setOrder(event.target.value as typeof order)}
+                >
+                  <option value="priority">Priority first</option>
+                  <option value="due">Earliest due first</option>
+                  <option value="newest">Newest first</option>
+                </select>
                 {project && (
                   <Link
                     to={projectPagePath(projectId)}

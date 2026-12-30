@@ -171,16 +171,34 @@ export function useCustomerPoints(customerId: string) {
 export const CUSTOMER_LEDGER_PAGE = 15;
 
 /** One page of a customer's points, newest first. */
-export function useCustomerLedger(customerId: string, page: number) {
-  return useErpResource(`entity:LoyaltyLedger:customer:${customerId}:${page}`, (signal) =>
-    listEntities('LoyaltyLedger', {
-      filter: { customer_id: customerId },
-      sort: '-created_at',
-      page: page + 1,
-      size: CUSTOMER_LEDGER_PAGE,
-      fields: ['id', 'transaction_type', 'reference_type', 'points', 'balance_after', 'created_at'],
-      signal,
-    }),
+export function useCustomerLedger(
+  customerId: string,
+  page: number,
+  filters: { readonly type: string; readonly from: string },
+) {
+  const { type, from } = filters;
+  return useErpResource(
+    `entity:LoyaltyLedger:customer:${customerId}:${type}:${from}:${page}`,
+    (signal) =>
+      listEntities('LoyaltyLedger', {
+        filter: {
+          customer_id: customerId,
+          ...(type && { transaction_type: type }),
+          ...(from && { created_at: { $gte: localDayStart(from) } }),
+        },
+        sort: '-created_at',
+        page: page + 1,
+        size: CUSTOMER_LEDGER_PAGE,
+        fields: [
+          'id',
+          'transaction_type',
+          'reference_type',
+          'points',
+          'balance_after',
+          'created_at',
+        ],
+        signal,
+      }),
   );
 }
 

@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { HistoryIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatPercent } from '@erp/kit/format';
 import { marginPercent, num, str } from '@erp/kit/supplyStock';
@@ -9,6 +9,8 @@ import { useFieldShown } from '@erp/hooks/useRoleView';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { PriceScenario } from './PriceScenario';
 import {
   formatMargin,
   marginTone,
@@ -33,8 +35,6 @@ const HISTORY_FIELDS = [
   'variant_id',
   'old_price',
   'new_price',
-  'old_cost_price',
-  'new_cost_price',
   'reason',
   'changed_by',
   'effective_at',
@@ -109,6 +109,8 @@ function VariantPricesPanel({
   readonly currency: string | undefined;
 }) {
   const variants = useProductVariants(String(product.id));
+  const shown = useFieldShown();
+  const showCosts = shown('product', 'cost_price') && shown('productvariant', 'cost_price');
   const cost = num(product['cost_price']);
   const rows = useMemo(
     () => (variants.data?.items ?? []).filter((v) => pricingModeOf(v) !== 'same'),
@@ -132,7 +134,7 @@ function VariantPricesPanel({
         <ul className="divide-y divide-edge" aria-label="Variant prices">
           {rows.map((v) => {
             const vp = variantPrice(product, v);
-            const vm = marginPercent(vp, num(v['cost_price']) || cost);
+            const vm = showCosts ? marginPercent(vp, num(v['cost_price']) || cost) : null;
             return (
               <li key={String(v.id)} className="flex items-center gap-2 px-3 py-1.5">
                 <span className="min-w-0 flex-1">
@@ -170,64 +172,125 @@ function PriceChangesPanel({
   readonly currency: string | undefined;
 }) {
   const variants = useProductVariants(productId);
+  const shown = useFieldShown();
+  const showCosts =
+    shown('product', 'cost_price') &&
+    shown('pricehistory', 'old_cost_price') &&
+    shown('pricehistory', 'new_cost_price');
+  const [scope, setScope] = useState('');
   const variantNames = useMemo(
     () => new Map((variants.data?.items ?? []).map((v) => [String(v.id), str(v['name'])])),
     [variants.data],
   );
-  const history = useErpResource(`entity:PriceHistory:product:${productId}`, (signal) =>
-    listEntities('PriceHistory', {
-      size: 25,
-      sort: '-created_at',
-      filter: { product_id: productId },
-      fields: HISTORY_FIELDS,
-      signal,
-    }),
-  );
-  const entries = useMemo<TimelineEntry[]>(
-    () =>
-      (history.data?.items ?? []).map((h) => {
-        const oldPrice = num(h['old_price']);
-        const newPrice = num(h['new_price']);
-        const costMoved = num(h['old_cost_price']) !== num(h['new_cost_price']);
-        const variantId = str(h['variant_id']);
-        return {
-          id: String(h.id),
-          title: (
-            <>
-              {variantId && (
-                <span className="text-ink3">{`${variantNames.get(variantId) || 'A variant'}: `}</span>
-              )}
-              {oldPrice !== newPrice
-                ? `${formatMoney(oldPrice, currency)} → ${formatMoney(newPrice, currency)}`
-                : 'Price unchanged'}
-              {costMoved && (
-                <span className="text-ink3">
-                  {` · cost ${formatMoney(num(h['old_cost_price']), currency)} → ${formatMoney(num(h['new_cost_price']), currency)}`}
-                </span>
-              )}
-            </>
-          ),
-          meta: (
-            <EntryMeta
-              at={str(h['effective_at']) || str(h['created_at'])}
-              show="datetime"
-              details={[str(h['changed_by']), str(h['reason'])]}
-            />
-          ),
-        };
+  const history = useErpResource(
+    `entity:PriceHistory:product:${productId}:${showCosts ? 'full' : 'prices'}`,
+    (signal) =>
+      listEntities('PriceHistory', {
+        size: 25,
+        sort: '-created_at',
+        filter: { product_id: productId },
+        fields: showCosts
+          ? [...HISTORY_FIELDS, 'old_cost_price', 'new_cost_price']
+          : HISTORY_FIELDS,
+        signal,
       }),
-    [history.data, currency, variantNames],
   );
+  const records = (history.data?.items ?? []).filter(
+    (h) => showCosts || num(h['old_price']) !== num(h['new_price']),
+  );
+  const rows = records.filter(
+    (h) => !scope || (scope === 'product' ? !str(h['variant_id']) : str(h['variant_id']) === scope),
+  );
+  const labelOf = (id: string) => (id ? variantNames.get(id) || 'A variant' : 'Product');
+  const entries: TimelineEntry[] = rows.map((h) => {
+    const oldPrice = num(h['old_price']);
+    const newPrice = num(h['new_price']);
+    const costMoved = showCosts && num(h['old_cost_price']) !== num(h['new_cost_price']);
+    const variantId = str(h['variant_id']);
+    return {
+      id: String(h.id),
+      title: (
+        <>
+          {variantId && <span className="text-ink3">{`${labelOf(variantId)}: `}</span>}
+          {oldPrice !== newPrice
+            ? `${formatMoney(oldPrice, currency)} → ${formatMoney(newPrice, currency)}`
+            : 'Price unchanged'}
+          {costMoved && (
+            <span className="text-ink3">
+              {` · cost ${formatMoney(num(h['old_cost_price']), currency)} → ${formatMoney(num(h['new_cost_price']), currency)}`}
+            </span>
+          )}
+        </>
+      ),
+      meta: (
+        <EntryMeta
+          at={str(h['effective_at']) || str(h['created_at'])}
+          show="datetime"
+          details={[str(h['changed_by']), str(h['reason'])]}
+        />
+      ),
+    };
+  });
+  const variantIds = [...new Set(records.map((h) => str(h['variant_id'])).filter(Boolean))];
   return (
     <ErpPanel
       title="Price changes"
-      count={history.data ? history.data.total : undefined}
+      count={history.data ? rows.length : undefined}
+      actions={
+        history.data &&
+        !history.error && (
+          <ReportCsvButton
+            title="Price changes"
+            label="Download changes"
+            csvOnly
+            disabled={!rows.length || history.loading}
+            header={[
+              'Date',
+              'Item',
+              'Old price',
+              'New price',
+              ...(showCosts ? ['Old cost', 'New cost'] : []),
+              'Changed by',
+              'Reason',
+            ]}
+            rows={() =>
+              rows.map((h) => [
+                str(h['effective_at']) || str(h['created_at']),
+                labelOf(str(h['variant_id'])),
+                num(h['old_price']),
+                num(h['new_price']),
+                ...(showCosts ? [num(h['old_cost_price']), num(h['new_cost_price'])] : []),
+                str(h['changed_by']),
+                str(h['reason']),
+              ])
+            }
+          />
+        )
+      }
       description={
-        history.data && history.data.total > entries.length
-          ? latestShown(entries.length)
+        history.data && history.data.total > history.data.items.length
+          ? latestShown(history.data.items.length)
           : undefined
       }
     >
+      {history.data && !history.error && (variantIds.length > 0 || scope) && (
+        <div className="px-3 py-2">
+          <select
+            className={INPUT_CLS}
+            aria-label="Price history item"
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+          >
+            <option value="">Product and variants</option>
+            <option value="product">Product only</option>
+            {variantIds.map((id) => (
+              <option key={id} value={id}>
+                {labelOf(id)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {history.error && history.errorStatus === 403 ? (
         <EmptyState title="Price changes are not visible" hint={history.error} />
       ) : history.error ? (
@@ -237,8 +300,12 @@ function PriceChangesPanel({
       ) : entries.length === 0 ? (
         <EmptyState
           icon={<HistoryIcon />}
-          title="No price changes yet"
-          hint="Each saved change of price or cost, of the product or one of its variants, is recorded here."
+          title={scope ? 'No changes for this item' : 'No price changes yet'}
+          hint={
+            scope
+              ? 'Choose product and variants to see all changes.'
+              : 'Saved price changes appear here.'
+          }
         />
       ) : (
         <Timeline
@@ -261,8 +328,13 @@ export function ProductPricingTab({
   return (
     <ErpGrid min="20rem" align="start">
       <PricesPanel product={product} currency={currency} />
+      <PriceScenario key={String(product.id)} product={product} currency={currency} />
       <VariantPricesPanel product={product} currency={currency} />
-      <PriceChangesPanel productId={String(product.id)} currency={currency} />
+      <PriceChangesPanel
+        key={String(product.id)}
+        productId={String(product.id)}
+        currency={currency}
+      />
     </ErpGrid>
   );
 }

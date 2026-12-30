@@ -128,9 +128,13 @@ export function num(value: unknown): number {
 }
 
 /** Percent change from `previous` to `current`; null when there is nothing to compare with. */
-export function percentChange(current: number, previous: number | null | undefined): number | null {
+export function percentChange(
+  current: number,
+  previous: number | null | undefined,
+  decimals = 2,
+): number | null {
   if (previous === null || previous === undefined || !Number.isFinite(previous)) return null;
-  if (Math.abs(previous) < 0.005) return null;
+  if (Math.abs(previous) < 0.5 / 10 ** decimals) return null;
   return ((current - previous) / Math.abs(previous)) * 100;
 }
 
@@ -153,12 +157,14 @@ export interface AccountGroup {
 /** Accounts with a balance, grouped by type in statement order, by code inside a group. */
 export function groupAccounts(
   accounts: readonly StatementAccount[] | null | undefined,
+  decimals = 2,
 ): AccountGroup[] {
   const groups = new Map<string, StatementAccount[]>();
+  const threshold = 0.5 / 10 ** decimals;
   for (const account of accounts ?? []) {
     if (
-      Math.abs(num(account.balance)) < 0.005 &&
-      Math.abs(num(account.debit) - num(account.credit)) < 0.005
+      Math.abs(num(account.balance)) < threshold &&
+      Math.abs(num(account.debit) - num(account.credit)) < threshold
     ) {
       continue;
     }
@@ -224,7 +230,9 @@ export function revenueExpensePoint(
 }
 
 /** Current assets over current liabilities; null with no current liabilities. */
-export function currentRatio(sheet: BalanceSheet | null | undefined): number | null {
+export function currentRatio(sheet: BalanceSheet | null | undefined, decimals = 2): number | null {
   const liabilities = num(sheet?.total_current_liabilities);
-  return Math.abs(liabilities) < 0.005 ? null : num(sheet?.total_current_assets) / liabilities;
+  return Math.abs(liabilities) < 0.5 / 10 ** decimals
+    ? null
+    : num(sheet?.total_current_assets) / liabilities;
 }

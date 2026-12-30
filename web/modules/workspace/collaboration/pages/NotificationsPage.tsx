@@ -14,13 +14,13 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpEmpty, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -37,6 +37,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   markNotificationsRead,
+  MAX_MARK_ALL,
   NOTIFICATION_FIELDS,
   NOTIFICATIONS_KEY,
 } from '../lib/notifications';
@@ -47,6 +48,7 @@ const VIEWS = ['unread', 'all'] as const;
 type View = (typeof VIEWS)[number];
 
 const PAGE_SIZE = 40;
+const PRIORITIES = ['', 'normal', 'high', 'urgent', 'critical'] as const;
 
 /**
  * Where focus lands after marking read: a row (or its first enabled button),
@@ -79,12 +81,21 @@ export default function NotificationsPage() {
     ? rawGroup
     : DEFAULT_GROUPING;
   const [view, setView] = useQueryParam<View>('show', 'unread', { allowed: VIEWS });
-  const [paging, setPaging] = useState<{ readonly view: View; readonly page: number }>({
-    view,
+  const [query, setQuery, applied] = useQueryText('q');
+  const [priority, setPriority] = useQueryParam<(typeof PRIORITIES)[number]>('priority', '', {
+    allowed: PRIORITIES,
+  });
+  const [oldest, setOldest] = useQueryParam<'' | 'oldest'>('order', '', {
+    allowed: ['', 'oldest'],
+  });
+  const filtered = Boolean(query.trim() || applied.trim() || priority);
+  const scope = JSON.stringify([view, priority, oldest, applied]);
+  const [paging, setPaging] = useState({
+    scope,
     page: 0,
   });
-  const page = paging.view === view ? paging.page : 0;
-  const setPage = useCallback((next: number) => setPaging({ view, page: next }), [view]);
+  const page = paging.scope === scope ? paging.page : 0;
+  const setPage = useCallback((next: number) => setPaging({ scope, page: next }), [scope]);
   const inboxHeading = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const inboxRef = useRef<HTMLElement>(null);
@@ -94,12 +105,17 @@ export default function NotificationsPage() {
   const [markingAll, setMarkingAll] = useState(false);
   const [showPreviews, setShowPreviews] = useScreenPref<boolean>('messagePreviews', true);
 
-  const list = useErpResource(`${NOTIFICATIONS_KEY}inbox:${view}:${page}`, (signal) =>
+  const list = useErpResource(`${NOTIFICATIONS_KEY}inbox:${view}:${page}:${scope}`, (signal) =>
     listEntities('Notification', {
       page: page + 1,
       size: PAGE_SIZE,
-      sort: '-created_at',
-      filter: view === 'unread' ? { is_read: false } : undefined,
+      sort: oldest ? 'created_at' : '-created_at',
+      q: applied,
+      searchFields: applied ? ['title', 'message'] : undefined,
+      filter: {
+        ...(view === 'unread' ? { is_read: false } : {}),
+        ...(priority ? { priority } : {}),
+      },
       fields: NOTIFICATION_FIELDS,
       signal,
     }),
@@ -108,6 +124,7 @@ export default function NotificationsPage() {
     listEntities('Notification', { size: 1, filter: { is_read: false }, fields: ['id'], signal }),
   );
   const unreadCount = unread.data?.total ?? 0;
+  const markPage = filtered || unreadCount > MAX_MARK_ALL;
   const rows = useMemo(() => list.data?.items ?? [], [list.data]);
   const groups = useMemo(() => groupNotifications(rows, grouping), [rows, grouping]);
   const shownIds = useMemo(
@@ -115,6 +132,7 @@ export default function NotificationsPage() {
     [groups],
   );
   const total = list.data?.total ?? 0;
+  const unreadIds = groups.flatMap((group) => group.unreadIds);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const pastEnd = list.data !== undefined && page >= pageCount;
   const anyMarking = busyId !== null || markingAll || busyGroup !== null;
@@ -144,7 +162,7 @@ export default function NotificationsPage() {
 
   const changeView = (next: View) => {
     setView(next, { push: true });
-    setPaging({ view: next, page: 0 });
+    setPage(0);
   };
 
   /** In the unread view marked rows leave, so focus moves on; in All they stay. */
@@ -195,7 +213,7 @@ export default function NotificationsPage() {
     if (!mayMark || !id || record['is_read'] === true) return;
     void markNotificationRead(id).then(
       () => invalidateErpResources(NOTIFICATIONS_KEY),
-      () => undefined,
+      (err) => toast.push(errorText(err, 'Could not mark it read.'), 'error'),
     );
   };
 
@@ -259,16 +277,65 @@ export default function NotificationsPage() {
               variant="primary"
               icon={<CheckCheckIcon className="size-3.5" />}
               loading={markingAll}
-              disabled={unreadCount === 0}
-              onClick={() => void markAll()}
+              disabled={
+                anyMarking ||
+                (markPage
+                  ? unreadIds.length === 0 ||
+                    list.loading ||
+                    Boolean(list.error) ||
+                    query.trim() !== applied.trim()
+                  : unreadCount === 0)
+              }
+              onClick={() => (markPage ? void markGroup('visible', unreadIds) : void markAll())}
             >
-              Mark all read
+              {markPage
+                ? `Mark ${formatCount(unreadIds.length)} on this page read`
+                : 'Mark all read'}
             </Btn>
           )}
         </>
       }
     >
       <ErpStack>
+        <ErpToolbar
+          label="Find notifications"
+          start={
+            <>
+              <SearchField
+                label="Search notifications"
+                placeholder="Title or message"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-56 max-w-full"
+                slashFocus
+              />
+              <Segments
+                label="Notification priority"
+                options={[
+                  { value: '', label: 'Any priority' },
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'high', label: 'High' },
+                  { value: 'urgent', label: 'Urgent' },
+                  { value: 'critical', label: 'Critical' },
+                ]}
+                value={priority}
+                onChange={setPriority}
+              />
+            </>
+          }
+          end={
+            <Segments
+              label="Notification order"
+              options={[
+                { value: '', label: 'Newest first' },
+                { value: 'oldest', label: 'Oldest first' },
+              ]}
+              value={oldest}
+              onChange={setOldest}
+            />
+          }
+        />
         <ErpToolbar
           label="Inbox options"
           sticky
@@ -335,7 +402,23 @@ export default function NotificationsPage() {
             (list.loading || pastEnd) && (
               <ListSkeleton label="Loading notifications" rowClassName="h-16" />
             )
-          ) : rows.length === 0 && list.error ? null : rows.length === 0 && view === 'unread' ? (
+          ) : rows.length === 0 && list.error ? null : rows.length === 0 && filtered ? (
+            <ErpEmpty
+              icon={<BellOffIcon />}
+              title="No matching notifications"
+              action={
+                <Btn
+                  variant="ghost"
+                  onClick={() => {
+                    setQuery('');
+                    setPriority('');
+                  }}
+                >
+                  Clear filters
+                </Btn>
+              }
+            />
+          ) : rows.length === 0 && view === 'unread' ? (
             <ErpEmpty
               className="py-5"
               icon={<BellOffIcon />}
@@ -369,7 +452,7 @@ export default function NotificationsPage() {
                 key={group.key}
                 id={`${grouping}-${group.key}`}
                 remember={grouping === 'type'}
-                resetKeys={[view, page]}
+                resetKeys={[scope, page]}
                 title={group.title}
                 count={group.items.length}
                 description={
@@ -385,7 +468,7 @@ export default function NotificationsPage() {
                           variant="quiet"
                           icon={<CheckCheckIcon className="size-3" />}
                           loading={busyGroup === group.key}
-                          disabled={(busyGroup !== null && busyGroup !== group.key) || markingAll}
+                          disabled={anyMarking}
                           onClick={() => void markGroup(group.key, group.unreadIds)}
                         >
                           Mark these read

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { epochSummary, readStoredEpoch, sharedEpochLink } from './epoch-storage';
+import { epochSummary, momentSearch, readStoredEpoch, sharedEpochLink } from './epoch-storage';
 import { epochKey } from './sidebar-tools';
 
 function reader(entries: Record<string, string>) {
@@ -75,5 +75,15 @@ describe('epoch storage', () => {
         '- Tokyo: 09:00 (UTC+9)',
       ].join('\n'),
     );
+  });
+
+  it('preserves milliseconds in links even around the Unix epoch and at Date limits', () => {
+    for (const ms of [-5, 123, 1700000000123, 8640000000000000]) {
+      expect(sharedEpochLink(momentSearch(ms, 'Asia/Tokyo'))).toEqual({
+        zone: 'Asia/Tokyo',
+        moment: { ms, unit: 'milliseconds' },
+      });
+    }
+    expect(sharedEpochLink('?t=9999999999999999&unit=ms').moment).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { CheckIcon, CopyIcon, DicesIcon, LayersIcon } from 'lucide-react';
+import { useState } from 'react';
 import { countOf, formatCount } from '@erp/kit/format';
 import { COPY_BUTTON, PANEL, SMALL_BUTTON, smallButton } from '../shared/board';
 import { CardHeading } from '../shared/CardHeading';
@@ -20,6 +21,15 @@ const DOWNLOADS = ['txt', 'csv', 'json'] as const;
 export function BulkCard({ uuid, onFocus }: UuidCardProps) {
   const { version, copied, copy, bulk } = uuid;
   const { bulkCount, bulkLines, bulkOptions } = bulk;
+  const [draft, setDraft] = useState<string | null>(null);
+  const count = Number(draft);
+  const canApply = Number.isInteger(count) && count >= 1 && count <= 1000;
+
+  function changeCount(value: number) {
+    setDraft(null);
+    bulk.setBulkCount(value);
+  }
+
   return (
     <section
       className={`card bulk-card w-full p-[15px] before:from-warn min-[621px]:ps-8 max-[620px]:pt-8 ${PANEL}`}
@@ -56,13 +66,40 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
             : 'fresh every regenerate'}
         </span>
       </div>
+      <form
+        className="nodrag mt-2.5 flex items-center gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (canApply) changeCount(count);
+        }}
+      >
+        <input
+          className="min-w-0 flex-1 rounded-lg border border-edge bg-panel2 px-2 py-1 text-sm text-ink"
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          required
+          aria-label="Exact batch size"
+          value={draft ?? bulkCount}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button
+          type="submit"
+          tabIndex={canApply ? 0 : -1}
+          className={SMALL_BUTTON}
+          disabled={!canApply}
+        >
+          Set size
+        </button>
+      </form>
       <input
         className="bulk-range mt-4 h-1 w-full cursor-pointer accent-warn"
         type="range"
         min="1"
         max="1000"
         value={bulkCount}
-        onChange={(event) => bulk.setBulkCount(Number(event.target.value))}
+        onChange={(event) => changeCount(Number(event.target.value))}
         aria-label="How many identifiers to mint"
       />
       <div className="range-labels mt-1.5 flex justify-between text-[12px] font-semibold text-ink3">
@@ -78,7 +115,7 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
             type="button"
             aria-pressed={bulkCount === preset}
             key={preset}
-            onClick={() => bulk.setBulkCount(preset)}
+            onClick={() => changeCount(preset)}
           >
             {formatCount(preset)}
           </button>

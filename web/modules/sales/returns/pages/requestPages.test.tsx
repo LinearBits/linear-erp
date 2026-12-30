@@ -17,6 +17,7 @@ const LINES = [
 /** The server's side of one return request. */
 const server = {
   request: {} as Entry,
+  lines: LINES as Entry[],
   items: [] as Entry[],
   outcomes: ['credit_note', 'refund', 'replacement'],
   calls: [] as { readonly name: string; readonly body: Entry }[],
@@ -35,7 +36,7 @@ const callErpFunction = vi.fn(async (name: string, body: Entry): Promise<unknown
         customer_name: 'Ada',
         currency: 'USD',
         outcomes: server.outcomes,
-        lines: LINES,
+        lines: server.lines,
         restocking_fee_percent: 5,
       };
     case 'receiveRmaRequest':
@@ -171,6 +172,7 @@ beforeEach(() => {
     },
   ];
   server.outcomes = ['credit_note', 'refund', 'replacement'];
+  server.lines = LINES;
   server.calls = [];
   server.refuse = null;
   server.denied = new Set();
@@ -183,6 +185,62 @@ const change = (label: string | RegExp, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('new return request', () => {
+  it('finds tracked goods and fills only visible blanks, preserving existing quantities', async () => {
+    server.lines = [
+      ...LINES,
+      {
+        line: 3,
+        product_id: 'phone',
+        name: 'Phone',
+        sku: 'P-7',
+        sold: 2,
+        returnable: 2,
+        unit_price: 40,
+        serial_numbers: ['P-443', 'P-444'],
+      },
+      {
+        line: 4,
+        product_id: 'tea',
+        name: 'Tea',
+        sold: 2,
+        returnable: 0.1255,
+        unit_price: 10,
+        batches: [{ batch_number: 'B-321', quantity: 0.1255 }],
+      },
+    ];
+    show('/erp/returns/new?invoice=inv');
+    await screen.findByLabelText('How many come back, Lamp');
+    change('How many come back, Lamp', '1');
+    change('Find goods', 'p-443');
+    press('Fill 1 blank quantity');
+    expect(screen.queryByText('Lamp')).toBeNull();
+    change('Find goods', 'B-321');
+    expect(screen.getByText('Up to 0.1255')).toBeTruthy();
+    change('Find goods', '');
+    fireEvent.click(screen.getByRole('switch', { name: 'Requested only' }));
+    expect(screen.queryByText('Tea')).toBeNull();
+    expect(screen.getByText('2 lines requested · 3 units')).toBeTruthy();
+    change(/^Reason/, 'Requested by customer');
+    press('Save draft');
+    await waitFor(() =>
+      expect(sent('createRmaFromDocument')[0]?.['lines']).toEqual([
+        { line: 0, quantity: 1, condition: 'opened' },
+        { line: 3, quantity: 2, condition: 'opened' },
+      ]),
+    );
+  });
+
+  it('reveals an invalid quantity hidden by a search before saving', async () => {
+    server.lines = [...LINES, { ...LINES[0], name: 'Chair', line: 3 }];
+    show('/erp/returns/new?invoice=inv');
+    await screen.findByLabelText('How many come back, Lamp');
+    change('How many come back, Lamp', '4');
+    change('Find goods', 'Chair');
+    press('Submit for approval');
+    expect(screen.getByText('Only 3 can still come back.')).toBeTruthy();
+    expect(sent('createRmaFromDocument')).toEqual([]);
+  });
+
   it('lists what is left to return and saves it under one id', async () => {
     show('/erp/returns/new?invoice=inv');
     await screen.findByLabelText('How many come back, Lamp');
@@ -229,6 +287,22 @@ describe('new return request', () => {
 });
 
 describe('return request', () => {
+  it('shows outstanding units and restores the original receipt after corrections', async () => {
+    show('/erp/returns/requests/q1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Record what arrived' }));
+    const receipt = within(await screen.findByRole('dialog'));
+    const input = receipt.getByLabelText('Quantity that arrived, Lamp') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '1.1255' } });
+    expect(receipt.getByText(/1.8745 outstanding/)).toBeTruthy();
+    fireEvent.click(receipt.getByRole('button', { name: 'Receive all' }));
+    expect(input.value).toBe('3');
+    fireEvent.click(receipt.getByRole('button', { name: 'None arrived' }));
+    expect(receipt.getByText('0 of 3 units received')).toBeTruthy();
+    fireEvent.click(receipt.getByRole('button', { name: 'Reset changes' }));
+    expect(input.value).toBe('3');
+    expect(sent('receiveRmaRequest')).toEqual([]);
+  });
+
   it('records what arrived in two conditions, then settles and links to the credit note', async () => {
     show('/erp/returns/requests/q1');
     fireEvent.click(await screen.findByRole('button', { name: 'Record what arrived' }));

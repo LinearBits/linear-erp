@@ -1,9 +1,10 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CalendarClockIcon, CoinsIcon, ReceiptIcon, UsersIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Notice, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayMediumLabel } from '@erp/kit/days';
-import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
+import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
+import type { ErpEntityField } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -15,9 +16,9 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiStrip, KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { HEADING_CONTROL, useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed as LoadFailedPanel, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed as LoadFailedPanel, NoMatches, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
-import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -49,21 +50,24 @@ const VIEW_VALUES = VIEWS.map((v) => v.value);
 const OWED_SECTION = 'who-is-owed';
 
 /** Every unpaid tip, a page at a time (up to 1,000). */
-async function loadUnpaid(signal: AbortSignal) {
-  const rows: ErpRecord[] = [];
-  for (let page = 1; page <= PAGES; page += 1) {
-    const batch = await listEntities('TipEntry', {
-      filter: { status: 'unpaid', voided: false },
-      sort: '-created_at',
-      page,
-      size: PAGE,
-      fields: TIP_FIELDS,
-      signal,
-    });
-    rows.push(...batch.items);
-    if (batch.items.length < PAGE || rows.length >= batch.total) return { rows, capped: false };
-  }
-  return { rows, capped: true };
+async function loadUnpaid(signal: AbortSignal, employeeId = '', upTo = '') {
+  const result = await collectPages(
+    (page, size) =>
+      listEntities('TipEntry', {
+        filter: {
+          status: 'unpaid',
+          voided: false,
+          ...(employeeId ? { employee_id: employeeId, tip_date: { $lte: upTo } } : {}),
+        },
+        sort: '-created_at',
+        page,
+        size,
+        fields: TIP_FIELDS,
+        signal,
+      }),
+    { size: PAGE, maxPages: PAGES, maxRequests: 25 },
+  );
+  return { rows: result.items, capped: result.truncated };
 }
 
 /** Below the split view's two-column width the payout form sits under the list. */
@@ -88,13 +92,28 @@ export default function TipPayoutPage() {
   const today = companyDay(zone);
   const [view, setView] = useQueryParam<View>('view', 'payout', { allowed: VIEW_VALUES });
   const [employeeId, setEmployeeId] = useQueryParam('employee', '');
-  const [upTo, setUpTo] = useQueryParam<string>('upto', today, { pin: true });
+  const [day, setUpTo] = useQueryParam<string>('upto', today, { pin: true });
+  const upTo = isIsoDay(day) ? day : today;
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState('amount');
   const [payoutOpen, setPayoutOpen] = useScreenPref<boolean>('payout:open', true);
   const formRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const armFocus = useFocusRescue(listRef, { fallback: owedHeading });
 
   const unpaid = useErpResource('entity:TipEntry:tips-unpaid', loadUnpaid);
+  const employeeRead = useErpResource(
+    unpaid.data?.capped && view === 'payout' && employeeId
+      ? `entity:TipEntry:tips-unpaid:${employeeId}:${upTo}`
+      : null,
+    (signal) => loadUnpaid(signal, employeeId, upTo),
+  );
+  const payoutRows = unpaid.data?.capped
+    ? (employeeRead.data?.rows ?? [])
+    : (unpaid.data?.rows ?? []);
+  const payoutOwed = unpaid.data?.capped
+    ? owedByEmployee(payoutRows, upTo, decimals, currency)
+    : undefined;
   const owed = useMemo(
     () => owedByEmployee(unpaid.data?.rows ?? [], upTo, decimals, currency),
     [unpaid.data, upTo, decimals, currency],
@@ -119,14 +138,24 @@ export default function TipPayoutPage() {
   );
   const names = useRefLabels(EMPLOYEE_REF, people);
   const entriesPath = erpModulePath('tips', 'entries');
-  const cap = formatCount(PAGE * PAGES);
+  const search = query.trim().toLocaleLowerCase();
+  const visible = owed.filter(
+    (row) => !search || names.get(row.employeeId)?.toLocaleLowerCase().includes(search),
+  );
+  if (order === 'oldest')
+    visible.sort((a, b) => (a.oldest || '9999').localeCompare(b.oldest || '9999'));
+  if (order === 'count') visible.sort((a, b) => b.count - a.count);
+  if (order === 'name')
+    visible.sort((a, b) =>
+      (names.get(a.employeeId) ?? '').localeCompare(names.get(b.employeeId) ?? ''),
+    );
 
   const pickEmployee = (id: string) => {
     setEmployeeId(id);
     setPayoutOpen(true);
     requestAnimationFrame(() => revealOnNarrowScreens(formRef.current));
   };
-  const cursor = useListCursor(owed, (o) => o.employeeId, {
+  const cursor = useListCursor(visible, (o) => o.employeeId, {
     onOpen: (o) => pickEmployee(o.employeeId),
     enabled: view === 'payout',
   });
@@ -162,8 +191,8 @@ export default function TipPayoutPage() {
           <Notice
             badge="Partial"
             badgeTone="warning"
-            title={`More than ${cap} unpaid tips`}
-            description={`The figures cover the latest ${cap}. Pay some out to see the rest.`}
+            title="Unpaid tips are incomplete"
+            description={`The figures cover the latest ${formatCount(unpaid.data.rows.length)} tips. Pick a person to check their full balance.`}
           />
         )}
         {otherCurrencyTips > 0 && (
@@ -222,8 +251,22 @@ export default function TipPayoutPage() {
                 inspectorResetKeys={[employeeId]}
                 inspector={
                   <div ref={formRef} className="scroll-mt-4 p-[var(--erp-panel-pad,0.75rem)]">
+                    {employeeRead.error && (
+                      <LoadFailed
+                        what="this employee's tips"
+                        error={employeeRead.error}
+                        onRetry={employeeRead.reload}
+                      />
+                    )}
                     <PayoutForm
-                      owed={owed}
+                      incomplete={Boolean(
+                        unpaid.error ||
+                        unpaid.loading ||
+                        employeeRead.error ||
+                        (unpaid.data?.capped &&
+                          (!employeeRead.data || employeeRead.data.capped || employeeRead.loading)),
+                      )}
+                      owed={payoutOwed ?? owed}
                       employeeId={employeeId}
                       upTo={upTo}
                       names={names}
@@ -242,8 +285,8 @@ export default function TipPayoutPage() {
                   icon={UsersIcon}
                   landmark
                   resetKeys={[upTo]}
-                  count={unpaid.data ? owed.length : undefined}
-                  description="Largest first. Pick a person to fill in the payout."
+                  count={unpaid.data ? visible.length : undefined}
+                  description="Pick a person to fill in the payout."
                   actions={
                     unpaid.data ? (
                       <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
@@ -252,6 +295,34 @@ export default function TipPayoutPage() {
                     ) : undefined
                   }
                 >
+                  {owed.length > 0 && (
+                    <ErpToolbar
+                      label="Find a person"
+                      start={
+                        <>
+                          <SearchField
+                            label="Search employees"
+                            value={query}
+                            onChange={setQuery}
+                            onClear={() => setQuery('')}
+                            slashFocus
+                            className="w-52 max-w-full"
+                          />
+                          <select
+                            aria-label="Order employees"
+                            value={order}
+                            onChange={(event) => setOrder(event.target.value)}
+                            className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                          >
+                            <option value="amount">Largest payout</option>
+                            <option value="oldest">Oldest tip</option>
+                            <option value="count">Most tips</option>
+                            <option value="name">Employee name</option>
+                          </select>
+                        </>
+                      }
+                    />
+                  )}
                   {!unpaid.data ? (
                     <Skeleton className="m-3 h-24" />
                   ) : dayHidesEveryone ? (
@@ -270,9 +341,11 @@ export default function TipPayoutPage() {
                       hint="Tips appear here when a sale takes one at checkout."
                       action={<ButtonLink to={entriesPath}>Tip entries</ButtonLink>}
                     />
+                  ) : visible.length === 0 ? (
+                    <NoMatches bare title="No matching employees" onClear={() => setQuery('')} />
                   ) : (
                     <OwedPeopleList
-                      owed={owed}
+                      owed={visible}
                       selectedId={employeeId}
                       rowProps={cursor.rowProps}
                       listRef={listRef}

@@ -10,9 +10,9 @@ import {
   TrendingDownIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { addDays, isoDayOf, localIsoDay } from '@erp/kit/days';
+import { addDays, dayLongLabel, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -37,6 +37,7 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { loadSubscriptions, STATUSES } from '../lib/subscriptionsData';
 import {
   cancelledSince,
+  billingProblem,
   churnRate,
   cycleLabel,
   monthlyAmount,
@@ -81,6 +82,8 @@ export default function SubscriptionsHubPage() {
     allowed: HORIZON_VALUES,
   });
   const [perMonth, setPerMonth] = useScreenPref<boolean>('monthlyAmounts', false);
+  const [day, setDay] = useState('');
+  const [followUp, setFollowUp] = useState(false);
   const horizonPhrase = HORIZONS.find((h) => h.value === horizonDays)?.phrase ?? '';
   const today = localIsoDay();
   const horizon = addDays(today, Number(horizonDays));
@@ -95,8 +98,19 @@ export default function SubscriptionsHubPage() {
 
   const billing = useMemo(() => data.data?.billing ?? [], [data.data]);
   const mrr = useMemo(() => recurringRevenue(billing, currency), [billing, currency]);
-  const due = useMemo(() => renewalsDue(billing, today, horizon), [billing, today, horizon]);
-  const dueTotal = useMemo(() => subscriptionTotals(due, currency), [due, currency]);
+  const due = useMemo(() => renewalsDue(billing, horizon), [billing, horizon]);
+  const dates = useMemo(
+    () => [...new Set(due.map((row) => isoDayOf(row['next_billing_date'])))],
+    [due],
+  );
+  const visibleDue = due.filter((row) => {
+    const next = isoDayOf(row['next_billing_date']);
+    return (
+      (!day || next === day) &&
+      (!followUp || Boolean(next && next < today) || Boolean(billingProblem(row, today)))
+    );
+  });
+  const dueTotal = subscriptionTotals(visibleDue, currency);
   const overdue = useMemo(
     () => billing.filter((s) => String(s['status'] ?? '') === 'overdue'),
     [billing],
@@ -157,6 +171,7 @@ export default function SubscriptionsHubPage() {
     noteOf: (row: ErpRecord) => subscriptionNote(row, today),
     onAction,
     running: runningStep,
+    showInvoices: can('invoices:view'),
   } as const;
 
   return (
@@ -254,7 +269,10 @@ export default function SubscriptionsHubPage() {
                 <Segments<Horizon>
                   label="Renews within"
                   value={horizonDays}
-                  onChange={setHorizonDays}
+                  onChange={(value) => {
+                    setDay('');
+                    setHorizonDays(value);
+                  }}
                   options={HORIZONS}
                 />
               }
@@ -266,9 +284,9 @@ export default function SubscriptionsHubPage() {
             <ErpColumns cols={2}>
               <ErpSection
                 id="renewals"
-                title={`Renewing in the next ${horizonDays} days`}
+                title={`Renewals due through ${dayLongLabel(horizon)}`}
                 icon={CalendarClockIcon}
-                count={data.data ? due.length : undefined}
+                count={data.data ? visibleDue.length : undefined}
                 resetKeys={[horizonDays]}
                 landmark
                 actions={
@@ -280,28 +298,83 @@ export default function SubscriptionsHubPage() {
                 }
                 bodyClassName="p-1.5"
               >
+                {due.length > 0 && (
+                  <ErpToolbar
+                    label="Renewal filters"
+                    start={
+                      <>
+                        <select
+                          className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                          aria-label="Billing day"
+                          value={day}
+                          onChange={(event) => setDay(event.target.value)}
+                        >
+                          <option value="">All billing days</option>
+                          {day && !dates.includes(day) && (
+                            <option value={day}>{dayLongLabel(day)}</option>
+                          )}
+                          {dates.map(
+                            (date) =>
+                              date && (
+                                <option key={date} value={date}>
+                                  {date === today ? 'Today' : dayLongLabel(date)}
+                                </option>
+                              ),
+                          )}
+                        </select>
+                        <ErpSwitch
+                          label="Needs follow-up"
+                          checked={followUp}
+                          onChange={setFollowUp}
+                        />
+                      </>
+                    }
+                  />
+                )}
                 <SubList
                   {...listProps}
                   label="Renewals coming up"
-                  rows={due}
+                  rows={visibleDue}
                   pageSize={10}
-                  key={horizonDays}
-                  total={due.length}
+                  key={`${horizonDays}:${day}:${followUp}`}
+                  total={visibleDue.length}
                   empty={
                     <EmptyState
                       className="py-5"
                       icon={<CalendarClockIcon />}
-                      title={`Nothing renews in ${horizonPhrase}`}
+                      title={
+                        day || followUp
+                          ? 'No matching renewals'
+                          : `Nothing renews in ${horizonPhrase}`
+                      }
                       action={
-                        horizonDays !== '30' && (
-                          <Btn size="xs" variant="ghost" onClick={() => setHorizonDays('30')}>
-                            Look 30 days ahead
+                        day || followUp ? (
+                          <Btn
+                            size="xs"
+                            variant="ghost"
+                            onClick={() => {
+                              setDay('');
+                              setFollowUp(false);
+                            }}
+                          >
+                            Clear renewal filters
                           </Btn>
+                        ) : (
+                          horizonDays !== '30' && (
+                            <Btn size="xs" variant="ghost" onClick={() => setHorizonDays('30')}>
+                              Look 30 days ahead
+                            </Btn>
+                          )
                         )
                       }
                     />
                   }
-                  metaOf={(row) => <NextBill row={row} short />}
+                  metaOf={(row) => (
+                    <>
+                      {(isoDayOf(row['next_billing_date']) ?? '') < today && 'Past due · '}
+                      <NextBill row={row} short />
+                    </>
+                  )}
                   actionsOf={allowed(['pause'])}
                 />
               </ErpSection>

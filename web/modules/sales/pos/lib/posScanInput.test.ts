@@ -8,6 +8,7 @@ describe('parsePairingInput', () => {
     expect(parsePairingInput('lb-pair:abc123def')).toBe('abc123def');
     expect(parsePairingInput('LB-PAIR:xyz')).toBe('xyz');
     expect(parsePairingInput('/erp/pos/pair?token=tok_99')).toBe('tok_99');
+    expect(parsePairingInput('/erp/pos/pair#pair=abc123')).toBe('abc123');
     expect(parsePairingInput('https://shop.example.com/pos/pair?code=87654321')).toBe('87654321');
     expect(parsePairingInput('   ')).toBe('');
   });
@@ -29,8 +30,9 @@ describe('posDeviceApi helpers', () => {
     expect(formatPairingCode('ABC')).toBe('ABC');
   });
 
-  it('builds a /erp/pos/pair URL from relative QR links', () => {
-    expect(pairingAbsoluteUrl('/pos/pair?token=t1', 't1')).toContain('/erp/pos/pair?token=t1');
-    expect(pairingAbsoluteUrl('', 't2')).toContain('/erp/pos/pair?token=t2');
+  it('keeps pairing credentials in the fragment and preserves old server responses', () => {
+    expect(pairingAbsoluteUrl('/pos/pair?token=t1', '')).toContain('/erp/pos/pair#pair=t1');
+    expect(pairingAbsoluteUrl('', 't2')).toContain('/erp/pos/pair#pair=t2');
+    expect(parsePairingInput(pairingAbsoluteUrl('', 't+3'))).toBe('t+3');
   });
 });

@@ -1,6 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CalendarClockIcon, UsersIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { fieldTone, formatFieldValue, type ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { useQueryText } from '@erp/hooks/useQueryParam';
@@ -8,8 +16,10 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { TONE_RULE, ToneDot } from '@erp/components/ToneDot';
 import { RESERVATION_STATUS_FIELD } from '../lib/statuses';
+import { arrivalOf } from '../lib/floor';
 import {
   arrivalBadge,
   guestName,
@@ -19,6 +29,11 @@ import {
   timeLabel,
 } from '../lib/labels';
 import { InspectorBlock } from './InspectorBlock';
+
+function layoutName(record: ErpRecord, refs: ReadonlyMap<string, string>) {
+  const layout = record['table_layout_id'];
+  return typeof layout === 'string' && layout ? (refs.get(layout) ?? 'Table') : 'No table';
+}
 
 function BookingRow({
   record,
@@ -33,10 +48,7 @@ function BookingRow({
 }) {
   const tone = fieldTone(RESERVATION_STATUS_FIELD, record) ?? 'neutral';
   const status = formatFieldValue(RESERVATION_STATUS_FIELD, record);
-  const table =
-    typeof record['table_layout_id'] === 'string'
-      ? (refs.get(record['table_layout_id']) ?? 'Table')
-      : 'No table';
+  const table = layoutName(record, refs);
   const badge = arrivalBadge(record, now);
   const party = partySize(record);
   return (
@@ -107,14 +119,26 @@ export function DayBookings({
 }) {
   const [showClosed, setShowClosed] = useScreenPref<boolean>('closedBookings', true);
   const [query, setQuery] = useQueryText('q');
+  const [filter, setFilter] = useState('');
+  const selected = !now && (filter === 'due' || filter === 'late') ? '' : filter;
   const searched = query.trim();
   const open = useMemo(
     () => (showClosed ? bookings : bookings.filter((record) => !isClosed(record))),
     [bookings, showClosed],
   );
   const shown = useMemo(
-    () => (searched ? open.filter((record) => matchesBooking(record, refs, searched)) : open),
-    [open, refs, searched],
+    () =>
+      open.filter((record) => {
+        if (searched && !matchesBooking(record, refs, searched)) return false;
+        if (selected === 'unassigned') {
+          return (
+            !record['table_layout_id'] && !isClosed(record) && record['status'] !== 'completed'
+          );
+        }
+        if (selected === 'confirmed') return record['status'] === 'confirmed';
+        return !selected || (now !== null && arrivalOf(record, now) === selected);
+      }),
+    [open, refs, searched, selected, now],
   );
   const ready = !loading && !error;
 
@@ -157,27 +181,66 @@ export function DayBookings({
         <>
           <ErpToolbar
             label="Booking search"
-            print={searched ? 'params' : 'hide'}
+            print={searched || selected ? 'params' : 'hide'}
             className="border-b border-edge p-1.5"
           >
             <SearchField
               value={query}
               onChange={setQuery}
+              onClear={() => setQuery('')}
+              clearLabel="Clear booking search"
               label="Find a booking"
               printLabel="Bookings matching"
               placeholder="Guest, phone or table"
               slashFocus
               className="flex-1"
             />
+            <select
+              aria-label="Booking filter"
+              className={cn(INPUT_CLS, 'w-auto max-w-full')}
+              value={selected}
+              onChange={(event) => setFilter(event.target.value)}
+            >
+              <option value="">All bookings</option>
+              <option value="unassigned">No table yet</option>
+              <option value="confirmed">Confirmed</option>
+              {now && <option value="due">Due soon</option>}
+              {now && <option value="late">Late</option>}
+            </select>
+            <ReportCsvButton
+              title="Day bookings"
+              label="Download bookings"
+              csvOnly
+              disabled={!shown.length}
+              header={['Time', 'Guest', 'Party', 'Status', 'Table']}
+              rows={() =>
+                shown.map((record) => [
+                  timeLabel(record),
+                  guestName(record, refs),
+                  partySize(record),
+                  formatFieldValue(RESERVATION_STATUS_FIELD, record),
+                  layoutName(record, refs),
+                ])
+              }
+            />
           </ErpToolbar>
           {shown.length === 0 ? (
-            searched && open.length > 0 ? (
+            (searched || selected) && open.length > 0 ? (
               <NoMatches
                 bare
-                title={`No booking matches “${searched}”.`}
-                hint="Try a guest name, a phone number or a table."
-                onClear={() => setQuery('')}
-                clearLabel="Clear search"
+                title={
+                  searched ? `No booking matches “${searched}”.` : 'No bookings match this filter.'
+                }
+                hint={
+                  selected
+                    ? 'Try another booking filter.'
+                    : 'Try a guest name, a phone number or a table.'
+                }
+                onClear={() => {
+                  setQuery('');
+                  setFilter('');
+                }}
+                clearLabel={selected ? 'Clear filters' : 'Clear search'}
               />
             ) : (
               <EmptyState

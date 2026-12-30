@@ -9,7 +9,14 @@ export function toEpochText(moment: number, unit: EpochUnit) {
 
 export function toLocalInput(moment: number) {
   const date = new Date(moment);
-  return new Date(moment - date.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+  const local = new Date(moment - date.getTimezoneOffset() * 60000);
+  if (
+    !Number.isFinite(local.getTime()) ||
+    local.getUTCFullYear() < 1 ||
+    local.getUTCFullYear() > 9999
+  )
+    return '';
+  return local.toISOString().slice(0, 23);
 }
 
 export function parseEpoch(value: string, unit: EpochUnit) {

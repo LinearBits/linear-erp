@@ -25,4 +25,15 @@ describe('useTaskDraft', () => {
     act(() => result.current[1]((d) => ({ ...d, priority: 'low' })));
     expect(result.current[0]).toEqual({ title: '', priority: 'low' });
   });
+
+  it('keeps the next project draft when a previous save finishes late', () => {
+    const { result, rerender } = renderHook(({ id }) => useTaskDraft(id), {
+      initialProps: { id: 'p1' },
+    });
+    const previous = result.current[1];
+    rerender({ id: 'p2' });
+    act(() => result.current[1]((draft) => ({ ...draft, title: 'New task', hours: '2' })));
+    act(() => previous((draft) => ({ ...draft, title: '' })));
+    expect(result.current[0]).toMatchObject({ title: 'New task', hours: '2' });
+  });
 });

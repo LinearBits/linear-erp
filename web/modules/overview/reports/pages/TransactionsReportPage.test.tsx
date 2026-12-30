@@ -79,6 +79,21 @@ function renderAt(search: string) {
 const custom = `?range=custom&from=${DAY}&to=${DAY}`;
 
 describe('TransactionsReportPage', () => {
+  it('focuses a whole journal from one side and restores the complete report', () => {
+    renderAt(`${custom}&account=cash&side=debit&q=REF-0`);
+    const table = screen.getByRole('table', { name: 'Ledger lines' });
+    expect(within(table).getAllByRole('link', { name: 'REF-0' })).toHaveLength(1);
+    fireEvent.click(within(table).getByRole('button', { name: 'Show all lines for REF-0' }));
+    expect(screen.getByLabelText('Query').textContent).toBe(`${custom}&journal=j-sale`);
+    expect(within(table).getAllByRole('link', { name: 'REF-0' })).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'All journals' }));
+    expect(screen.getByText('18 lines')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Side'), { target: { value: 'credit' } });
+    expect(screen.getByText('Showing 9 of 18 lines')).toBeTruthy();
+    expect(screen.getByLabelText('Query').textContent).toBe(`${custom}&side=credit`);
+    expect(within(table).queryByText('sale posting')).toBeNull();
+  });
+
   it('lists the largest posting sources and says how many it left out', () => {
     renderAt(custom);
     expect(screen.getByText('The 8 largest of 9')).toBeTruthy();

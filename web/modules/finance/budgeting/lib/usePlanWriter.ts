@@ -71,13 +71,18 @@ export function usePlanWriter({
     const keys = changes.map((c) => cellKey(row.accountId, c.month.key));
     const rowKeys = spread ? [cellKey(row.accountId, YEAR_KEY)] : [];
     const writes = changes.map((change) =>
-      cellWrite(row.cells[change.month.key], change.amount, {
-        budgetId,
-        accountId: row.accountId,
-        accountLabel: accountLabel(row.accountId),
-        month: change.month,
-        year,
-      }),
+      cellWrite(
+        row.cells[change.month.key],
+        change.amount,
+        {
+          budgetId,
+          accountId: row.accountId,
+          accountLabel: accountLabel(row.accountId),
+          month: change.month,
+          year,
+        },
+        decimals,
+      ),
     );
     const planned = writes.filter((w) => w.kind !== 'none').length;
     setSaving((current) => new Set([...current, ...keys, ...rowKeys]));
@@ -145,11 +150,18 @@ export function usePlanWriter({
     );
   };
 
+  const fillBlanks = (row: GridRow, blanks: readonly MonthColumn[], amount: number) =>
+    void writeCells(
+      row,
+      blanks.map((month) => ({ month, amount })),
+      true,
+    );
+
   const isSaving = (accountId: string, monthKey: string) => {
     const key = cellKey(accountId, monthKey);
     return saving.has(key) || settling.has(key);
   };
   const error = failure && failure.budgetId === budgetId ? failure.message : null;
 
-  return { error, isSaving, writeCell, spreadRow } as const;
+  return { error, isSaving, writeCell, spreadRow, fillBlanks } as const;
 }

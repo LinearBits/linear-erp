@@ -10,7 +10,7 @@ import {
   zoneCity,
 } from './time-extras';
 import { epochKey } from './sidebar-tools';
-import { epochSummary, readStoredEpoch, sharedEpochLink } from './epoch-storage';
+import { epochSummary, momentSearch, readStoredEpoch, sharedEpochLink } from './epoch-storage';
 import { parseEpoch, toEpochText, toLocalInput, type EpochUnit } from './time-format';
 
 const INITIAL_MOMENT = 1784253139000;
@@ -223,7 +223,7 @@ export function useEpochWorkspace() {
   }, [moment, syncMoment]);
 
   const shareMoment = useCallback(() => {
-    const url = `${window.location.origin}${window.location.pathname}?t=${Math.floor(moment / 1000)}&z=${encodeURIComponent(zone)}`;
+    const url = `${window.location.origin}${window.location.pathname}?${momentSearch(moment, zone)}`;
     copy(url, 'share');
   }, [moment, zone, copy]);
 

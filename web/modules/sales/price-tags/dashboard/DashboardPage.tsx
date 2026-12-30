@@ -386,7 +386,7 @@ export function DashboardPage({
       <footer className="dash-footer">
         <p className="dash-footer__privacy">
           <LockIcon size={13} strokeWidth={2.2} aria-hidden="true" />
-          Projects stay in this browser — nothing is uploaded.
+          Projects save in this browser and sync to your account when you’re signed in.
         </p>
         <p className="dash-footer__keys" aria-hidden="true">
           <kbd>N</kbd> new design

@@ -506,6 +506,49 @@ describe('People', () => {
 });
 
 describe('Sessions', () => {
+  it('narrows a page by device, sorts by activity and displays exact times', () => {
+    mocks.fixtures['access:sessions:active::0'] = {
+      items: [
+        {
+          id: 's1',
+          owner_name: 'Ana',
+          active: true,
+          browser: 'Firefox',
+          last_activity: new Date().toISOString(),
+        },
+        {
+          id: 's2',
+          owner_name: 'Zoe',
+          active: true,
+          browser: 'Chrome',
+          last_activity: '2026-02-11T10:00:02Z',
+        },
+      ],
+      matched: 2,
+    };
+    renderAt(<SessionsPage />);
+    const table = screen.getByRole('table', { name: 'Sessions' });
+    const sort = screen.getByRole('combobox', { name: 'Sort sessions on this page' });
+    fireEvent.change(sort, { target: { value: 'oldest' } });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Zoe');
+    fireEvent.change(sort, { target: { value: 'person' } });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Ana');
+    const device = screen.getByRole('combobox', { name: 'Device on this page' });
+    fireEvent.change(device, { target: { value: 'Firefox' } });
+    expect(within(table).queryByText('Zoe')).toBeNull();
+    expect(screen.getByText('1 of 2 on this page')).toBeTruthy();
+    const before = table.querySelector('time')?.textContent;
+    fireEvent.click(screen.getByRole('switch', { name: 'Exact times' }));
+    expect(table.querySelector('time')?.textContent).not.toEqual(before);
+  });
+
+  it('returns to the last page when a session disappears from the end of the list', () => {
+    mocks.fixtures['access:sessions:active::2'] = { items: [], matched: 31 };
+    renderAt(<SessionsPage />, '/?page=3');
+    fireEvent.click(screen.getByRole('button', { name: 'Go to last page' }));
+    expect(where()).toBe('/?page=2');
+  });
+
   it('shows when each session was last active and keeps the state in the URL', () => {
     renderAt(<SessionsPage />);
     const table = screen.getByRole('table', { name: 'Sessions' });
@@ -646,6 +689,21 @@ describe('Webhook deliveries', () => {
 });
 
 describe('Security', () => {
+  it('reports who needs a second step, where ranges apply and whether the owner can edit', () => {
+    mocks.denied.add('settings:configure');
+    mocks.fixtures['access:security:mfa'] = 'admins';
+    mocks.fixtures['access:security:allowlist:t-1'] = {
+      allowedCidrs: ['192.0.2.0/24'],
+      enforceOnWeb: false,
+      enforceOnApi: true,
+    };
+    renderAt(<SecurityPage />);
+    const figures = screen.getByLabelText('Security at a glance');
+    expect(within(figures).getByText('Required for workspace and company admins.')).toBeTruthy();
+    expect(within(figures).getByText('Enforced for API')).toBeTruthy();
+    expect(within(figures).getByText('Settings permission required')).toBeTruthy();
+  });
+
   it('says when its sign-in settings were read', () => {
     mocks.fixtures['access:security:mfa'] = 'optional';
     mocks.fixtures['access:security:allowlist:t-1'] = {

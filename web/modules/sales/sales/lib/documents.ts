@@ -230,16 +230,13 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       );
       const percent = text(item['discount_type']).toLowerCase().startsWith('percent');
       const discount = percent ? (gross * rawDiscount) / 100 : rawDiscount;
-      const stated =
-        finite(item['subtotal']) ?? finite(item['line_total']) ?? finite(item['total']);
-      const tax = num(item['tax_amount'] ?? item['tax_total'] ?? item['tax']);
+      const subtotal = finite(item['subtotal']);
       const paid = finite(item['line_total']);
+      const stated = paid ?? finite(item['total']);
+      const tax = num(item['tax_amount'] ?? item['tax_total'] ?? item['tax']);
       const reduced = finite(item['discount_total']);
       const listed =
-        finite(record['total']) !== null &&
-        finite(item['subtotal']) === null &&
-        paid !== null &&
-        reduced !== null
+        finite(record['total']) !== null && subtotal === null && paid !== null && reduced !== null
           ? paid + reduced
           : null;
       const name =
@@ -261,7 +258,10 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
         unitPrice:
           listed !== null && quantity > 0 ? (listed + (inclusive ? tax : 0)) / quantity : unitPrice,
         discount: listed !== null ? 0 : discount,
-        net: listed ?? (stated !== null && stated > 0 ? stated : Math.max(0, gross - discount)),
+        net:
+          listed ??
+          subtotal ??
+          (stated !== null && stated > 0 ? stated : Math.max(0, gross - discount)),
         tax,
       };
     });

@@ -2,7 +2,7 @@ import { useCallback, type RefObject } from 'react';
 import { formatQuantity } from '@erp/kit/format';
 import type { ItemUnit } from '@erp/kit/itemUnits';
 import { ErpApiError } from '@erp-platform/api/http';
-import type { Drafts, SheetLine, SheetLines } from '../lib/countSession';
+import { isSendable, type Drafts, type SheetLine, type SheetLines } from '../lib/countSession';
 import { packCountEntry, scannedInto, type PackCounts } from '../lib/countPacks';
 import { lineKey, parseCounted, type codeIndex, type Entries } from '../lib/countSheet';
 import type { LineInfo } from '../lib/countSheetLoad';
@@ -63,7 +63,7 @@ export function useCountScan({
   );
 
   const onScan = useCallback(
-    async (code: string) => {
+    async (code: string, locateOnly: boolean) => {
       if (!code) return;
       const count = (
         key: string,
@@ -73,11 +73,18 @@ export function useCountScan({
         serial: string,
       ) => {
         const { drafts, entries, lines, packCounts } = now.current;
+        const draft = drafts.get(key);
+        if (draft && !isSendable(draft)) {
+          onNote({ text: `Resolve the issue on ${name} before scanning it again.`, bad: true });
+          return;
+        }
         if (tracked === 'serial' && serial) {
           const have = drafts.get(key)?.serials ?? lines.get(key)?.stored?.serials ?? [];
           const twice = have.includes(serial);
-          const serials = twice ? have : [...have, serial];
-          change(new Map([[key, { raw: String(serials.length), serials }]]));
+          if (!twice) {
+            const serials = [...have, serial];
+            change(new Map([[key, { raw: String(serials.length), serials }]]));
+          }
           onNote({
             text: twice ? `${serial} is already counted.` : `${name}: ${serial}`,
             bad: false,
@@ -97,17 +104,30 @@ export function useCountScan({
           return;
         }
         const typed = parseCounted(entries[key]);
-        const next = (typeof typed === 'number' ? typed : 0) + (pack?.units ?? 1);
+        const next = Math.round(((typed ?? 0) + (pack?.units ?? 1)) * 10_000) / 10_000;
         change(new Map([[key, { raw: String(next) }]]));
         onNote({ text: `${name}: ${formatQuantity(next)}`, bad: false });
       };
 
       const known = now.current.byCode.get(code.toLowerCase());
+      if (known === null) {
+        onNote({
+          text: 'Several items or packs share this code. Find the line by name or SKU.',
+          bad: true,
+        });
+        return;
+      }
       if (known) {
         const item = now.current.info.get(known.key);
         const name = `${item?.name ?? 'Item'}${item?.variant ? ` · ${item.variant}` : ''}`;
-        count(known.key, name, now.current.lines.get(known.key)?.tracked ?? '', known.pack, '');
+        if (locateOnly) onNote({ text: `Located ${name}. Count unchanged.`, bad: false });
+        else
+          count(known.key, name, now.current.lines.get(known.key)?.tracked ?? '', known.pack, '');
         onShow(known.key);
+        return;
+      }
+      if (locateOnly) {
+        onNote({ text: 'No line on this sheet has that code.', bad: true });
         return;
       }
       try {

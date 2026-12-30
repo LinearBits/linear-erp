@@ -1,6 +1,8 @@
 import { useId, type RefObject } from 'react';
+import { useHref } from 'react-router-dom';
 import {
   ArchiveIcon,
+  ArrowDownUpIcon,
   Columns3Icon,
   KanbanSquareIcon,
   LayersIcon,
@@ -14,13 +16,16 @@ import {
   XIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { erpPathInCompany } from '@erp/erpPaths';
+import { useErpSession } from '@erp/hooks/useErpSession';
 import {
   nounInSentence,
   type ErpEntityField,
   type ErpEntitySurface,
   type ErpRecord,
 } from '@erp/kit/entity';
-import type { ErpFilterValue } from '@erp/kit/entityViews';
+import { FILTER_PARAM_PREFIX, type ErpFilterValue } from '@erp/kit/entityViews';
+import { isSortable } from '@erp/kit/sortFields';
 import {
   ERP_DENSITY_LABEL,
   ERP_DENSITIES,
@@ -32,12 +37,16 @@ import {
   withPinnedColumn,
 } from '@erp/hooks/useErpPrefs';
 import { useAutomationAccess } from './automationAccess';
+import { ARCHIVED_PARAM } from './ArchivedOnlyEmpty';
 import { ColumnMenu } from './ColumnMenu';
+import { CopyButton } from './CopyButton';
+import type { SortValue } from './DataTable';
 import { DownloadResultsButton, type ExportFormat } from './DownloadResultsButton';
 import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
 import { EntityStarterToolbarButton } from './EntityStarterGallery';
 import { EntityViewsMenu } from './EntityViewsMenu';
 import { ErpMenu } from './ErpMenu';
+import { useIsNarrowViewport } from './MobileEntityCardList';
 import { NewButton } from './NewButton';
 import { ScrollFade } from './ScrollFade';
 import { Segments, type SegmentOption } from './Segments';
@@ -62,6 +71,8 @@ interface EntityTableToolbarProps {
   searchRef: RefObject<HTMLInputElement | null>;
   filterTrigger: () => HTMLElement | null;
   searchFor: (draft: string) => string;
+  sort: SortValue;
+  onSort: (value: SortValue) => void;
   summaryText: string;
   allColumns: readonly ErpEntityField[];
   shownFields: readonly ErpEntityField[];
@@ -89,6 +100,24 @@ interface EntityTableToolbarProps {
   createShortcut?: boolean | undefined;
 }
 
+function listLinkSearch(current: string, filterFields: readonly ErpEntityField[]) {
+  const allowed = new Set([
+    'q',
+    'status',
+    'sort',
+    'view',
+    'group',
+    'size',
+    ARCHIVED_PARAM,
+    ...filterFields.map((field) => FILTER_PARAM_PREFIX + field.key),
+  ]);
+  const search = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(current)) {
+    if (allowed.has(key)) search.set(key, value);
+  }
+  return search.toString();
+}
+
 /** Status tabs, live search, filters, layout/density/column controls, CSV export, and New at the end. */
 export function EntityTableToolbar({
   surface,
@@ -108,6 +137,8 @@ export function EntityTableToolbar({
   searchRef,
   filterTrigger,
   searchFor,
+  sort,
+  onSort,
   summaryText,
   allColumns,
   shownFields,
@@ -134,6 +165,27 @@ export function EntityTableToolbar({
   const searchId = useId();
   const automationAccess = useAutomationAccess();
   const prefs = useErpPrefs();
+  const narrow = useIsNarrowViewport();
+  const current = searchFor(query);
+  const viewHref = useHref({ search: listLinkSearch(current, filterFields) });
+  const session = useErpSession();
+  const selection = session.status === 'ready' ? session.selection : undefined;
+  const listHref = selection?.companyId
+    ? erpPathInCompany(viewHref, selection.tenantId, selection.companyId)
+    : viewHref;
+  const sortFields = shownFields.filter((field) => isSortable(surface.entity, field.key));
+  const sortOptions = sortFields.flatMap(({ key, label }) => [
+    { value: key, label: `${label} · Ascending` },
+    { value: `-${key}`, label: `${label} · Descending` },
+  ]);
+  const defaultLabel = sortOptions.find(({ value }) => value === surface.defaultSort)?.label;
+  const options = [
+    {
+      value: surface.defaultSort,
+      label: defaultLabel ? `${defaultLabel} (default)` : 'Default order',
+    },
+    ...sortOptions.filter(({ value }) => value !== surface.defaultSort),
+  ];
   const selectColumns = (columns: readonly string[]) =>
     updateErpPrefs((saved) => withHiddenColumns(saved, surfaceKey, columns));
 
@@ -332,10 +384,46 @@ export function EntityTableToolbar({
                 )}
               </ErpMenu>
             )}
+            {(mode !== 'table' || groupBy || narrow) && sortFields.length > 0 && (
+              <ErpMenu
+                label="Sort records"
+                icon={<ArrowDownUpIcon aria-hidden="true" className="size-3.5" />}
+              >
+                {(close) => (
+                  <div className="flex max-h-64 w-56 flex-col overflow-y-auto">
+                    <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Sort by</p>
+                    {options.map(({ value, label }) => (
+                      <button
+                        key={value ?? 'default'}
+                        tabIndex={0}
+                        type="button"
+                        aria-pressed={sort === value}
+                        onClick={() => {
+                          onSort(value);
+                          close();
+                        }}
+                        className={cn(
+                          chromeText.sm,
+                          focusRing,
+                          'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink aria-pressed:bg-surface-200 aria-pressed:font-medium',
+                        )}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </ErpMenu>
+            )}
             <EntityViewsMenu
               surfaceKey={surfaceKey}
-              current={searchFor(query)}
+              current={current}
               onApply={onApplySavedSearch}
+            />
+            <CopyButton
+              label="Copy list link"
+              value={new URL(listHref, window.location.href).href}
+              className="size-8 pointer-coarse:size-11"
             />
             {mode === 'table' && (
               <ErpMenu

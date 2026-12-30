@@ -15,6 +15,7 @@ import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useFieldShown } from '@erp/hooks/useRoleView';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -106,6 +107,7 @@ export default function ProductDetailPage() {
   const addedTabs = useRecordTabs('Product');
   const tab = addedTabs.find((t) => t.value === rawTab)?.value ?? productTab(rawTab);
   const can = useErpCan();
+  const shown = useFieldShown();
   const currency = useErpCurrency();
   const enabled = useErpBootstrap().data?.enabledModules;
   const showStock = can('stocklevel:view') && isBackendOn(enabled, 'inventory');
@@ -230,7 +232,7 @@ export default function ProductDetailPage() {
   }
 
   const name = str(p['name']) || 'Unnamed product';
-  const cost = num(p['cost_price']);
+  const cost = shown('product', 'cost_price') ? num(p['cost_price']) : 0;
   const margin = marginPercent(num(p['price']), cost);
   const s = stats.data;
   const unit = str(s?.unit) || str(p['unit_of_measure']);

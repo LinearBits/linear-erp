@@ -17,6 +17,13 @@ import { linkQueries } from './documentLinks';
 afterEach(() => setCompanyTimeZone(undefined));
 
 describe('sales documents', () => {
+  it('keeps a priced line with a zero subtotal at zero even when the listed price is positive', () => {
+    const [line] = documentLines({
+      items: [{ name: 'Sample', quantity: 1, unit_price: 12, subtotal: 0, tax_amount: 0 }],
+    });
+    expect(line?.net).toBe(0);
+  });
+
   it('reads priced lines, percent discounts, and till lines', () => {
     const lines = documentLines({
       items: [

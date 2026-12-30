@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LayoutDashboardIcon,
@@ -13,7 +13,10 @@ import { countOf, formatCount, formatList } from '@erp/kit/format';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { SelectField } from '../components/SelectField';
 import {
   ErpEmpty,
   ErpGrid,
@@ -72,12 +75,25 @@ export default function AdvisorsPage() {
   const advisors = useAdvisors();
   const [view, setView] = useViewMode<FindingsView>(VIEW_MODES, 'cards');
   const [examples, setExamples] = useScreenPref<boolean>('examples', true);
+  const [query, setQuery] = useState('');
   const run = advisors.data;
-  const counts = useMemo(() => countBySeverity(run?.findings ?? []), [run]);
-  const shown = useMemo(
-    () => (run?.findings ?? []).filter((f) => filter === 'all' || f.severity === filter),
-    [run, filter],
-  );
+  const areas = useMemo(() => [...new Set(run?.findings.map((finding) => finding.area))], [run]);
+  const [area, setArea] = useQueryParam<string>('area', '');
+  const results = useMemo(() => {
+    const matches = matchTerms(query);
+    return (run?.findings ?? []).filter(
+      (finding) =>
+        (!area || finding.area === area) &&
+        matches(
+          finding.title,
+          finding.description,
+          finding.area,
+          ...finding.samples.map((sample) => sample.label),
+        ),
+    );
+  }, [area, query, run]);
+  const counts = countBySeverity(results);
+  const shown = results.filter((finding) => filter === 'all' || finding.severity === filter);
   const { rowProps } = useListCursor(shown, (finding) => finding.id, {
     onOpen: (finding) => void navigate(finding.link.to),
   });
@@ -87,7 +103,7 @@ export default function AdvisorsPage() {
   const total = run?.findings.length ?? 0;
   const filterNoun = ADVISOR_SEVERITIES.find((s) => s.value === filter)?.noun ?? 'findings';
   const options: SegmentOption<SeverityFilter>[] = [
-    { value: 'all', label: 'All', count: total },
+    { value: 'all', label: 'All', count: results.length },
     ...ADVISOR_SEVERITIES.map((s) => ({
       value: s.value,
       label: s.label,
@@ -167,7 +183,32 @@ export default function AdvisorsPage() {
             sticky
             print="params"
             start={
-              <Segments label="Severity" options={options} value={filter} onChange={setFilter} />
+              <>
+                <SearchField
+                  label="Search findings"
+                  placeholder="Find a check or example"
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  slashFocus
+                  className="w-full sm:max-w-56"
+                />
+                <SelectField
+                  label="Business area"
+                  hideLabel
+                  value={area}
+                  onChange={(value) => setArea(value, { push: true })}
+                  className="w-auto"
+                  options={[
+                    { value: '', label: 'All areas' },
+                    ...areas.map((value) => ({ value, label: value })),
+                    ...(area && !areas.some((value) => value === area)
+                      ? [{ value: area, label: area }]
+                      : []),
+                  ]}
+                />
+                <Segments label="Severity" options={options} value={filter} onChange={setFilter} />
+              </>
             }
             end={
               <>
@@ -185,6 +226,14 @@ export default function AdvisorsPage() {
                   value={view}
                   onChange={setView}
                 />
+                <ReportCsvButton
+                  title="Advisor findings"
+                  header={['Area', 'Severity', 'Finding', 'Affected', 'Description']}
+                  rows={() =>
+                    shown.map((f) => [f.area, f.severity, f.title, f.countLabel, f.description])
+                  }
+                  disabled={shown.length === 0}
+                />
               </>
             }
           />
@@ -194,7 +243,7 @@ export default function AdvisorsPage() {
           <ErpEmpty
             className="py-7"
             icon={<ShieldCheckIcon />}
-            title="All clear"
+            title={run.failed.length || !run.ran ? 'Checks incomplete' : 'All clear'}
             hint={`${countOf(run.ran, 'check')} ran and found nothing to act on. Advisors re-check whenever you open this page.`}
             action={
               <Btn variant="ghost" onClick={advisors.reload} loading={advisors.loading}>
@@ -205,9 +254,17 @@ export default function AdvisorsPage() {
         ) : shown.length === 0 ? (
           <NoMatches
             icon={<ShieldCheckIcon />}
-            title={`No ${filterNoun}`}
-            hint="Pick another severity to see the rest."
-            onClear={() => setFilter('all')}
+            title={area || query.trim() ? 'No matching findings' : `No ${filterNoun}`}
+            hint={
+              area || query.trim()
+                ? 'Try another search or area.'
+                : 'Pick another severity to see the rest.'
+            }
+            onClear={() => {
+              setQuery('');
+              setArea(null);
+              setFilter('all');
+            }}
             clearLabel="Show all"
             focusAfterClear='[role="group"][aria-label="Severity"] [aria-pressed="true"]'
           />

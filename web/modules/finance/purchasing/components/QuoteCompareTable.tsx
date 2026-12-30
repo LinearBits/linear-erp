@@ -4,7 +4,7 @@ import { Btn, Chip, chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@li
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
-import { num, str } from '@erp/kit/supplyStock';
+import { str } from '@erp/kit/supplyStock';
 import { ErpSection, ErpSwitch, useExpandSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -63,9 +63,19 @@ export function QuoteCompareTable({
   const expandSection = useExpandSection();
   const { lines, columns: offers, cheapestId, fastestId, bestPrice } = comparison;
   const [quoteId, setQuoteId] = useState('');
+  const [order, setOrder] = useState('received');
+  const [currentOnly, setCurrentOnly] = useState(false);
+  const eligible = (offer: QuoteColumn) => offer.current && offer.priced === lines.length;
+  const visible = currentOnly ? offers.filter(eligible) : [...offers];
+  if (order !== 'received') {
+    const rank = (offer: QuoteColumn) =>
+      eligible(offer) ? (order === 'total' ? offer.total : (offer.leadTime ?? Infinity)) : Infinity;
+    visible.sort((a, b) => rank(a) - rank(b));
+  }
   const several = offers.length > 1;
-  const focused = several ? offers.find((offer) => offer.id === quoteId) : undefined;
-  const columns = focused ? [focused] : offers;
+  const focused = several ? visible.find((offer) => offer.id === quoteId) : undefined;
+  const columns = focused ? [focused] : visible;
+  const lowest = offers.find((offer) => offer.id === cheapestId);
   const bestColumn = (column: QuoteColumn) => column.id === cheapestId && BEST_BG;
   const recordLink = recordPath ? (
     <PanelLink to={recordPath}>Open the RFQ record</PanelLink>
@@ -77,10 +87,10 @@ export function QuoteCompareTable({
       title="Side by side"
       icon={ScaleIcon}
       count={ready ? offers.length : undefined}
-      description="The lowest complete quote is shaded. Prices and lead times are ranked across all quotes."
+      description="The lowest complete quote is shaded. Rankings exclude expired and rejected offers."
       landmark
       actions={
-        ready && columns.length > 0 && lines.length > 0 ? (
+        ready && offers.length > 0 && lines.length > 0 ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {several && (
               <select
@@ -91,7 +101,7 @@ export function QuoteCompareTable({
                 data-print="hide"
               >
                 <option value="">All supplier quotes</option>
-                {offers.map((offer) => (
+                {visible.map((offer) => (
                   <option key={offer.id} value={offer.id}>
                     {[supplierName(offer.quote), str(offer.quote['quote_number'])]
                       .filter(Boolean)
@@ -100,6 +110,27 @@ export function QuoteCompareTable({
                 ))}
               </select>
             )}
+            {several && (
+              <select
+                aria-label="Sort supplier quotes"
+                className={cn(INPUT_CLS, 'erp-quote-filter')}
+                value={order}
+                onChange={(event) => setOrder(event.target.value)}
+                data-print="hide"
+              >
+                <option value="received">Newest first</option>
+                <option value="total">Lowest total first</option>
+                <option value="lead">Shortest lead time first</option>
+              </select>
+            )}
+            <ErpSwitch
+              label="Current, complete only"
+              checked={currentOnly}
+              onChange={(checked) => {
+                setCurrentOnly(checked);
+                setQuoteId('');
+              }}
+            />
             <ErpSwitch label="Line totals" checked={lineTotals} onChange={setLineTotals} />
           </div>
         ) : undefined
@@ -115,6 +146,12 @@ export function QuoteCompareTable({
           title="This RFQ asks for nothing yet"
           hint="Add its lines on the RFQ record."
           action={recordLink}
+        />
+      ) : columns.length === 0 && offers.length > 0 ? (
+        <EmptyState
+          icon={<FileQuestionIcon />}
+          title="No current, complete quotes"
+          action={<Btn onClick={() => setCurrentOnly(false)}>Show all quotes</Btn>}
         />
       ) : columns.length === 0 ? (
         <EmptyState
@@ -200,7 +237,8 @@ export function QuoteCompareTable({
                   </th>
                   {columns.map((col) => {
                     const price = col.prices.get(line.key);
-                    const best = price !== undefined && price === bestPrice.get(line.key);
+                    const best =
+                      col.current && price !== undefined && price === bestPrice.get(line.key);
                     return (
                       <td key={col.id} className={cn(CELL, 'erp-num', bestColumn(col))}>
                         {price === undefined ? (
@@ -247,7 +285,12 @@ export function QuoteCompareTable({
                       bestColumn(col),
                     )}
                   >
-                    {formatMoney(num(col.quote['total_amount']) || col.total, currency)}
+                    {formatMoney(col.total, currency)}
+                    {lowest && eligible(col) && col.total > lowest.total && (
+                      <span className={cn(chromeText.xs, 'block font-normal text-ink2')}>
+                        {formatMoney(col.total - lowest.total, currency)} above lowest
+                      </span>
+                    )}
                     {col.priced < lines.length && (
                       <span className={cn(chromeText.xs, 'block font-normal text-warn')}>
                         {`${formatCount(col.priced)} of ${countOf(lines.length, 'line')}`}
@@ -289,6 +332,25 @@ export function QuoteCompareTable({
                   </td>
                 ))}
               </tr>
+              {columns.some((col) => str(col.quote['notes'])) && (
+                <tr className="border-b border-edge">
+                  <th scope="row" className={cn(chromeText.xs, CELL, 'text-start text-ink3')}>
+                    Supplier notes
+                  </th>
+                  {columns.map((col) => (
+                    <td
+                      key={col.id}
+                      className={cn(
+                        chromeText.sm,
+                        CELL,
+                        'whitespace-pre-wrap break-words text-ink2',
+                      )}
+                    >
+                      {str(col.quote['notes']) || '—'}
+                    </td>
+                  ))}
+                </tr>
+              )}
               {canAward && (
                 <tr data-print="hide">
                   <th scope="row" className={CELL}>
@@ -296,7 +358,7 @@ export function QuoteCompareTable({
                   </th>
                   {columns.map((col) => (
                     <td key={col.id} className={cn(CELL, 'text-end')}>
-                      {str(col.quote['status']) === 'received' && (
+                      {str(col.quote['status']) === 'received' && col.priced === lines.length && (
                         <Btn
                           variant={col.id === cheapestId ? 'primary' : 'ghost'}
                           className="min-h-10"

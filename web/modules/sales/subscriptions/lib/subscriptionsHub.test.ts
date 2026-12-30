@@ -61,7 +61,13 @@ describe('subscriptions hub', () => {
   });
 
   it('lists renewals in the horizon, soonest first', () => {
-    expect(renewalsDue(subs, '2026-11-28', '2026-12-05').map((s) => s.id)).toEqual(['a']);
+    expect(renewalsDue(subs, '2026-12-05').map((s) => s.id)).toEqual(['a']);
+    const missed = { ...subs[0], id: 'missed', next_billing_date: '2026-11-22' };
+    const undated = { ...missed, id: 'unknown', next_billing_date: '' };
+    expect(renewalsDue([...subs, missed, undated], '2026-12-05').map((s) => s.id)).toEqual([
+      'missed',
+      'a',
+    ]);
   });
 
   it('counts cancellations in the window and the churn rate', () => {
@@ -120,10 +126,7 @@ describe('subscriptions hub', () => {
     expect(billingProblem(due({ status: 'paused' }), '2026-11-28')).toBe('');
     expect(billingProblem(due({ raw_payload: {} }), '2026-11-28')).toBe('');
     const waiting = { ...subs[0]!, ...due({}) };
-    expect(renewalsDue([...subs, waiting], '2026-11-28', '2026-12-05').map((s) => s.id)).toEqual([
-      'x',
-      'a',
-    ]);
+    expect(renewalsDue([...subs, waiting], '2026-12-05').map((s) => s.id)).toEqual(['x', 'a']);
   });
 
   it('says why the dunning rule left a subscription as it is, and nothing about older answers', () => {

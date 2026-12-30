@@ -7,7 +7,7 @@ import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton, LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpColumns, ErpSection } from '@erp/components/PageKit';
 import { READ_PAGE, READ_PAGES } from '../lib/loadPages';
-import type { SalesPeriod, SalesSummary } from '../lib/salesLedger';
+import type { SalesSummary } from '../lib/salesLedger';
 import { tenderLabel } from './ReceiptSheet';
 
 /**
@@ -18,7 +18,7 @@ import { tenderLabel } from './ReceiptSheet';
 export function SalesFigures({
   figures,
   currency,
-  period,
+  scope,
 }: {
   readonly figures: ErpResource<{
     readonly summary: SalesSummary;
@@ -26,7 +26,7 @@ export function SalesFigures({
     readonly voided: number;
   }>;
   readonly currency: string | undefined;
-  readonly period: SalesPeriod;
+  readonly scope: string;
 }) {
   const f = figures.data;
   const tenderMax = Math.max(0, ...(f?.summary.tenders.map((t) => t.amount) ?? []));
@@ -60,11 +60,11 @@ export function SalesFigures({
               value={formatCount(f.voided)}
               icon={BanIcon}
               tone={f.voided > 0 ? 'warn' : 'neutral'}
-              to={`${erpModulePath('pos', 'sales')}?period=${period}&status=voided`}
+              to={`${erpModulePath('pos', 'sales')}?${scope}&status=voided`}
             />
           </KpiStrip>
         )}
-        <ErpSection id="paid-by" title="Paid by" icon={WalletIcon} padded resetKeys={[period]}>
+        <ErpSection id="paid-by" title="Paid by" icon={WalletIcon} padded resetKeys={[scope]}>
           {!f ? (
             <Skeleton className="h-16 w-full" ariaLabel="Loading the payment split" />
           ) : f.summary.tenders.length === 0 ? (

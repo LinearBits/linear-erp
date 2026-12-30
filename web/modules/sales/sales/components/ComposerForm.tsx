@@ -11,7 +11,8 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatMoney } from '@erp/kit/format';
+import { addDays, isIsoDay, localIsoDay, monthEnd } from '@erp/kit/days';
+import { countOf, formatMoney } from '@erp/kit/format';
 import { createRetryKey } from '@erp/kit/retryKey';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -47,6 +48,53 @@ import { ComposerLines } from './ComposerLines';
 import { DocumentTextTemplates } from './DocumentTextTemplates';
 import { OrderTemplateBar } from './OrderTemplateBar';
 import { useComposerLines } from './useComposerLines';
+
+function QuotationValidity({
+  value,
+  editing,
+  onChange,
+}: {
+  readonly value: string;
+  readonly editing: boolean;
+  readonly onChange: (value: string) => void;
+}) {
+  const today = localIsoDay();
+  const choices = [
+    ...[7, 14, 30].map((days) => ({ label: `${days} days`, day: addDays(today, days) })),
+    { label: 'Month end', day: monthEnd(today) },
+    { label: editing ? 'Clear date' : 'Use default', day: '' },
+  ];
+  return (
+    <div className="flex flex-col gap-1">
+      <div role="group" aria-label="Quotation validity" className="flex flex-wrap gap-1">
+        {choices.map(({ label, day }) => (
+          <Btn
+            key={label}
+            type="button"
+            size="xs"
+            variant="quiet"
+            onClick={() => onChange(day)}
+            disabled={day === value}
+          >
+            {label}
+          </Btn>
+        ))}
+      </div>
+      {isIsoDay(value) && (
+        <span
+          role="status"
+          className={cn(chromeText.xs, value < today ? 'text-warn' : 'text-ink2')}
+        >
+          {value < today
+            ? 'This quotation would already be expired.'
+            : value === today
+              ? 'Expires today.'
+              : `Expires in ${countOf((Date.parse(value) - Date.parse(today)) / 86_400_000, 'day')}.`}
+        </span>
+      )}
+    </div>
+  );
+}
 
 function TotalRow({ label, value }: { readonly label: string; readonly value: string }) {
   return (
@@ -137,6 +185,11 @@ export function ComposerForm({
   };
   const fields = composerFields(kind).filter(allowed);
   const currencies = currencyChoices(company, currency, draft.currency);
+  const changeField = (key: string, value: string | boolean) =>
+    setDraft((prev) => ({
+      ...prev,
+      fields: { ...prev.fields, [key]: String(value) },
+    }));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -283,26 +336,31 @@ export function ComposerForm({
                   </select>
                 </Field>
               )}
-              {fields.map((field) => (
-                <Field
-                  key={field.key}
-                  label={field.label}
-                  dense
-                  hint={field.hint}
-                  className={field.type === 'longtext' ? 'sm:col-span-2' : undefined}
-                >
-                  <FieldInput
-                    field={field}
-                    value={draft.fields[field.key] ?? ''}
-                    onChange={(value) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        fields: { ...prev.fields, [field.key]: String(value) },
-                      }))
-                    }
-                  />
-                </Field>
-              ))}
+              {fields.map((field) => {
+                const value = draft.fields[field.key] ?? '';
+                const validity = field.key === 'valid_until';
+                return (
+                  <div
+                    key={field.key}
+                    className={validity || field.type === 'longtext' ? 'sm:col-span-2' : undefined}
+                  >
+                    <Field label={field.label} dense hint={field.hint}>
+                      <FieldInput
+                        field={field}
+                        value={value}
+                        onChange={(next) => changeField(field.key, next)}
+                      />
+                    </Field>
+                    {validity && (
+                      <QuotationValidity
+                        value={value}
+                        editing={editing !== null}
+                        onChange={(day) => changeField(field.key, day)}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </ErpSection>
             {!editing && <CustomFieldInputs custom={custom} />}
             <ComposerLines

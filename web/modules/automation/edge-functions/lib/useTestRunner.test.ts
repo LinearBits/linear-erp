@@ -26,7 +26,19 @@ describe('useTestRunner', () => {
     expect(result.current.result).toEqual({ value: { ok: true } });
     expect(result.current.history).toHaveLength(1);
     expect(result.current.history[0]).toMatchObject({ name: 'calc', ok: true });
+    expect(result.current.history[0]?.payload).toBe('{"amount":5}');
     expect(result.current.running).toBe(false);
+  });
+
+  it('formats valid input locally and clears obsolete results when the input changes', async () => {
+    const { result } = renderHook(() => useTestRunner());
+    act(() => result.current.setPayload('{"amount":5}'));
+    await act(() => result.current.invoke('calc'));
+    act(() => result.current.formatPayload());
+    expect(result.current.payload).toBe('{\n  "amount": 5\n}');
+    expect(result.current.result).toBeNull();
+    act(() => result.current.clearHistory());
+    expect(result.current.history).toEqual([]);
   });
 
   it('logs a script that threw as a failed run, not a success', async () => {

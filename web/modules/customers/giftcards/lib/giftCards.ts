@@ -101,7 +101,7 @@ export function errorText(err: unknown, fallback: string): string {
 
 /** Top up is offered on an active or used-up card; a PIN reset on any card not cancelled. */
 export function canTopUp(card: ErpRecord): boolean {
-  const status = String(card['status'] ?? '').toUpperCase();
+  const status = String(effectiveCardStatus(card) ?? '').toUpperCase();
   return status === 'ACTIVE' || status === 'EXHAUSTED';
 }
 
@@ -122,7 +122,7 @@ export function canCancel(card: ErpRecord): boolean {
 
 /** A lost, stolen, or damaged active card with money on it moves to a new card. */
 export function canReplace(card: ErpRecord): boolean {
-  return String(card['status'] ?? '').toUpperCase() === 'ACTIVE' && balanceOf(card) > 0;
+  return String(effectiveCardStatus(card) ?? '').toUpperCase() === 'ACTIVE' && balanceOf(card) > 0;
 }
 
 /** Why a card that still holds money is not offered a cancel, in plain words. */

@@ -23,6 +23,7 @@ function SubRow({
   actions,
   onAction,
   running,
+  showInvoices,
 }: {
   readonly row: ErpRecord;
   readonly meta: ReactNode;
@@ -31,8 +32,10 @@ function SubRow({
   readonly actions: readonly ErpEntityAction[];
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
   readonly running: string | null;
+  readonly showInvoices: boolean;
 }) {
   const detailsId = useId();
+  const invoice = row['last_invoice_id'];
   return (
     <li
       data-row-key={String(row.id)}
@@ -54,6 +57,15 @@ function SubRow({
         {note && <span className={cn(chromeText.xs, 'block text-ink2')}>{note}</span>}
       </Link>
       <span className="erp-sub-row-values ms-auto flex min-w-0 flex-wrap items-center gap-2">
+        {showInvoices && typeof invoice === 'string' && invoice && (
+          <Link
+            to={`${erpModulePath('sales', 'invoices')}?record=${encodeURIComponent(invoice)}`}
+            aria-describedby={detailsId}
+            className={cn(chromeText.xs, focusRing, 'rounded text-accent hover:underline')}
+          >
+            Last invoice
+          </Link>
+        )}
         <span className={cn(chromeText.xs, 'whitespace-nowrap text-ink3 tabular-nums')}>
           {meta}
         </span>
@@ -107,6 +119,7 @@ export function SubList({
   actionsOf,
   onAction,
   running,
+  showInvoices = false,
 }: {
   readonly label: string;
   readonly rows: readonly ErpRecord[];
@@ -122,6 +135,7 @@ export function SubList({
   readonly actionsOf: (row: ErpRecord) => readonly ErpEntityAction[];
   readonly onAction: (row: ErpRecord, action: ErpEntityAction) => void;
   readonly running: string | null;
+  readonly showInvoices?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -191,6 +205,7 @@ export function SubList({
               actions={actionsOf(row)}
               onAction={onAction}
               running={running}
+              showInvoices={showInvoices}
             />
           ))}
         </ul>

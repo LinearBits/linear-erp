@@ -176,7 +176,7 @@ export default function SerialTracePage() {
             />
           </ErpSection>
         ) : (
-          <Trace serial={serial} />
+          <Trace key={String(serial.id)} serial={serial} />
         )}
       </ErpStack>
     </ErpPage>

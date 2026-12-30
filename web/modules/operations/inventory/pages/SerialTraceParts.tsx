@@ -10,11 +10,13 @@ import { fetchEntitiesById } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { CELL, TextLink } from '../components/links';
 import { listSerialMovements } from '../lib/serialTraceReads';
 import { daysUntil, serialEvents, warrantyState } from '../lib/stockInsights';
+import { useTraceMovementFilters } from './TraceMovementFilters';
 
 const STATUS: Record<
   string,
@@ -112,7 +114,15 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
       : null,
     (signal) => listSerialMovements(productId, serialValue, signal),
   );
-  const events = serialEvents(serialValue, movements.data?.items ?? []);
+  const {
+    rows: events,
+    controls,
+    filtered,
+  } = useTraceMovementFilters(
+    serialEvents(serialValue, movements.data?.items ?? []),
+    (event) => event,
+    'Document number',
+  );
   const status = STATUS[str(serial['status'])] ?? {
     label: str(serial['status']) || 'Unknown',
     tone: 'default' as const,
@@ -147,7 +157,14 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
         <TextLink to={`${erpModulePath('inventory', 'serials')}?record=${encodeURIComponent(id)}`}>
           Edit notes and warranty
         </TextLink>
-        {str(serial['purchase_order_id']) && (
+        {can('batch:view') && can('stockmovement:view') && str(serial['batch_id']) && (
+          <TextLink
+            to={`${erpModulePath('inventory', 'batch-trace')}?id=${encodeURIComponent(str(serial['batch_id']))}`}
+          >
+            Trace batch
+          </TextLink>
+        )}
+        {can('purchaseorder:view') && str(serial['purchase_order_id']) && (
           <TextLink
             to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(str(serial['purchase_order_id']))}`}
           >
@@ -189,6 +206,8 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
                 </Link>
                 {l.variant && ` · ${l.variant}`}
               </>
+            ) : links.error ? (
+              'Product details unavailable'
             ) : (
               'Loading…'
             )}
@@ -217,12 +236,40 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
           landmark
           resetKeys={[id]}
           description="Every stock movement that carried this unit, oldest first"
-          count={movements.data ? events.length : undefined}
+          count={movements.data && can('stockmovement:view') ? events.length : undefined}
+          actions={
+            movements.data &&
+            can('stockmovement:view') && (
+              <ReportCsvButton
+                title={`Serial ${serialValue}`}
+                label="Download movements"
+                csvOnly
+                header={['Serial', 'Date', 'Movement', 'Quantity', 'Warehouse', 'Document']}
+                rows={() =>
+                  events.map((e) => [
+                    serialValue,
+                    e.at,
+                    movementType(e.kind).label,
+                    e.quantity,
+                    e.warehouse,
+                    e.reference,
+                  ])
+                }
+                disabled={events.length === 0 || movements.loading || Boolean(movements.error)}
+              />
+            )
+          }
         >
+          {can('stockmovement:view') && movements.data && controls}
           {!can('stockmovement:view') ? (
             <EmptyState
               icon={<FingerprintIcon />}
               title="The stock ledger is not visible to your role"
+            />
+          ) : !productId || !serialValue ? (
+            <EmptyState
+              icon={<FingerprintIcon />}
+              title="A product and serial number are required to trace movements"
             />
           ) : movements.error && !movements.data ? (
             <LoadFailed
@@ -286,7 +333,7 @@ export function Trace({ serial }: { readonly serial: ErpRecord }) {
               })}
               {events.length === 0 && (
                 <li className={cn(chromeText.xs, 'py-1 text-ink3')}>
-                  No stock movement names this serial.
+                  {filtered ? 'No matching movements' : 'No stock movement names this serial.'}
                 </li>
               )}
             </ol>

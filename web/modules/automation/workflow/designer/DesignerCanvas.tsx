@@ -110,6 +110,9 @@ export function DesignerCanvas({
                 <TestRunPanel
                   run={testRun.run}
                   error={testRun.error}
+                  loading={testRun.loading}
+                  onRefresh={testRun.refresh}
+                  visibleSteps={nodes.map((node) => node.id)}
                   now={testRun.now}
                   onShowStep={canvas.focusStep}
                   onClose={testRun.close}

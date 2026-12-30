@@ -206,6 +206,25 @@ afterEach(() => {
 });
 
 describe('CollectionsPage', () => {
+  it('filters by invoice and follow-up without changing the company totals', () => {
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search collections' }), {
+      target: { value: 'INV-3' },
+    });
+    expect(screen.getByText('Nile Cafe')).toBeTruthy();
+    expect(screen.queryByText('Cairo Bakery')).toBeNull();
+    expect(screen.getByText('$5,380.00')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Follow-up needed'), { target: { value: 'limit' } });
+    expect(screen.getByText('No matching accounts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Collection stage'), {
+      target: { value: 'second_notice' },
+    });
+    expect(screen.getByText('Cairo Bakery')).toBeTruthy();
+    expect(screen.queryByText('Nile Cafe')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Download worklist/ })).toBeNull();
+  });
+
   it('sums up what is overdue and how far along the accounts are', () => {
     show();
     expect(screen.getByText('$5,380.00')).toBeTruthy();

@@ -33,6 +33,7 @@ export function notificationHref(record: ErpRecord): string | null {
 
 const SERVER_PAGE = 100;
 const MAX_PAGES = 10;
+export const MAX_MARK_ALL = SERVER_PAGE * MAX_PAGES;
 const CONCURRENCY = 6;
 
 export function priorityTone(priority: unknown): 'bad' | 'warn' | null {
@@ -69,7 +70,12 @@ async function runPooled<T>(
       await task(item);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  const results = await Promise.allSettled(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason;
+  }
 }
 
 /** Marks the given notifications read, a few at a time; the first failure rejects. */
@@ -84,7 +90,7 @@ export async function markNotificationsRead(ids: readonly string[]): Promise<voi
  * Ids are collected first: marking while paging would shift the pages.
  */
 export async function markAllNotificationsRead(): Promise<number> {
-  const ids: string[] = [];
+  const ids = new Set<string>();
   for (let page = 1; page <= MAX_PAGES; page++) {
     const result = await listEntities('Notification', {
       page,
@@ -93,9 +99,17 @@ export async function markAllNotificationsRead(): Promise<number> {
       filter: { is_read: false },
       fields: ['id'],
     });
-    for (const row of result.items) if (typeof row.id === 'string' && row.id) ids.push(row.id);
-    if (result.items.length < SERVER_PAGE) break;
+    for (const row of result.items) if (typeof row.id === 'string' && row.id) ids.add(row.id);
+    if (result.hasMore || result.total > ids.size) {
+      if (page === MAX_PAGES || result.items.length === 0) {
+        throw new Error(
+          'Too many unread notifications or the inbox changed. Refresh and mark a page at a time.',
+        );
+      }
+    } else {
+      break;
+    }
   }
-  await markNotificationsRead(ids);
-  return ids.length;
+  await markNotificationsRead([...ids]);
+  return ids.size;
 }

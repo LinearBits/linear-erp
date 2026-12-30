@@ -40,7 +40,7 @@ export function AddProductsSection({
   onAdd,
 }: {
   readonly adding: string | null;
-  readonly onAdd: (product: ErpRecord) => void;
+  readonly onAdd: (products: readonly ErpRecord[]) => void;
 }) {
   const [query, setQuery] = useQueryParam('q', '');
   const [text, setText] = useState<string>(query);
@@ -76,6 +76,7 @@ export function AddProductsSection({
     }),
   );
   const rows = results.data?.items ?? [];
+  const busy = adding !== null || results.loading || text.trim() !== query;
   return (
     <ErpSection
       title="Add products"
@@ -89,6 +90,7 @@ export function AddProductsSection({
         onChange={setText}
         label="Search products"
         placeholder="Name, SKU or barcode"
+        onClear={query && !rows.length ? undefined : clearSearch}
         slashFocus
       />
       {results.error ? (
@@ -114,6 +116,11 @@ export function AddProductsSection({
         />
       ) : (
         <>
+          {rows.length > 1 && (
+            <Btn variant="quiet" size="sm" disabled={busy} onClick={() => onAdd(rows)}>
+              {adding === 'all' ? 'Adding products…' : `Add all ${formatCount(rows.length)} shown`}
+            </Btn>
+          )}
           <ul
             className="flex flex-col divide-y divide-edge"
             aria-label="Products found"
@@ -139,7 +146,7 @@ export function AddProductsSection({
                     variant="ghost"
                     size="sm"
                     aria-label={`Add ${name || 'product'}`}
-                    disabled={adding !== null && adding !== id}
+                    disabled={busy}
                     aria-busy={adding === id || undefined}
                     icon={
                       adding === id ? (
@@ -148,7 +155,7 @@ export function AddProductsSection({
                         <PlusIcon className="size-3.5" />
                       )
                     }
-                    onClick={() => onAdd(product)}
+                    onClick={() => onAdd([product])}
                   >
                     Add
                   </Btn>

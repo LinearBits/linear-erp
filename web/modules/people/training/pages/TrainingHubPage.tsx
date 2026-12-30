@@ -136,8 +136,9 @@ export default function TrainingHubPage() {
   const activeCourses = courseRows.filter((c) => c.status === 'active').length;
   const attention = useMemo<readonly AttentionItem[]>(
     () => [
-      ...summary.overdue.slice(0, LIST_SHOWN).map((e) => ({ e, kind: 'overdue' as const })),
-      ...summary.expiring.slice(0, LIST_SHOWN).map((e) => ({ e, kind: 'expiring' as const })),
+      ...summary.overdue.map((e) => ({ e, kind: 'overdue' as const })),
+      ...summary.expiring.map((e) => ({ e, kind: 'expiring' as const })),
+      ...summary.expiredRows.map((e) => ({ e, kind: 'expired' as const })),
     ],
     [summary],
   );
@@ -291,7 +292,7 @@ export default function TrainingHubPage() {
 
         {canEnrollments ? (
           <SplitView
-            inspectorTitle="Overdue and expiring"
+            inspectorTitle="Training follow-up"
             prefKey="attention"
             width="24rem"
             inspector={

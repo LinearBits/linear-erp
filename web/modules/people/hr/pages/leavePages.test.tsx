@@ -91,6 +91,8 @@ vi.mock('@erp-platform/api/useErpResource', async () => {
 });
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: call }));
 const toast = vi.hoisted(() => vi.fn());
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: toast }),
@@ -139,6 +141,7 @@ vi.mock('@erp/components/ErpPage', async () => {
 
 import LeaveApprovalsPage from './LeaveApprovalsPage';
 import LeaveCalendarPage from './LeaveCalendarPage';
+import { LeaveSection } from '../components/profile/LeaveSection';
 import RequestLeavePage from './RequestLeavePage';
 
 function Where() {
@@ -204,7 +207,133 @@ afterEach(() => {
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
+describe('Employee leave', () => {
+  beforeEach(() => {
+    reads.set('entity:LeaveBalance:hr-profile:', [
+      { id: 'b1', typeId: 't1', year: 2026, left: 8, used: 2, share: 0.2 },
+    ]);
+    reads.set('entity:LeaveRequest:hr-year:', {
+      rows: [
+        { ...leave('l1', 'approved', '2026-12-30', '2027-01-04'), days: 4 },
+        leave('l2', 'pending', '2026-11-24', '2026-11-24'),
+        { ...leave('l3', 'approved', '2026-11-23', '2026-11-23'), employeeId: 'e2' },
+      ],
+      total: 3,
+      truncated: false,
+    });
+  });
+
+  const open = () =>
+    show(<LeaveSection employeeId="e1" year={2026} onYear={vi.fn()} canRequest={false} />);
+
+  it('reads the year’s usage from balances when a request spans two years', () => {
+    open();
+    expect(screen.getByText(/2 days used this year/)).toBeTruthy();
+    expect(screen.queryByText(/4 days approved this year/)).toBeNull();
+    expect(screen.queryByText('Book leave')).toBeNull();
+  });
+
+  it('exports the filtered requests and opens the employee’s pending week', async () => {
+    open();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Request status' }), {
+      target: { value: 'pending' },
+    });
+    const link = screen.getByRole('link', { name: /View week/ }).getAttribute('href');
+    expect(link).toContain('employee=e1');
+    expect(link).toContain('date=2026-11-24');
+    expect(link).toContain('show=all');
+    fireEvent.click(screen.getByRole('button', { name: 'Download leave requests as CSV' }));
+    const csv = await saveBlob.mock.calls.at(-1)![0].text();
+    expect(csv).toContain('2026-11-24');
+    expect(csv).not.toContain('2026-12-30');
+    expect(csv).not.toContain('2026-11-23');
+  });
+});
+
 describe('LeaveCalendarPage', () => {
+  it('draws a pending request again when an approved day interrupts it', () => {
+    reads.set('entity:LeaveRequest:calendar', {
+      leave: {
+        rows: [
+          leave('p1', 'pending', '2026-11-23', '2026-11-25'),
+          leave('a1', 'approved', '2026-11-24', '2026-11-24'),
+        ],
+        total: 2,
+        truncated: false,
+      },
+      names: new Map([['e1', 'Ada Lovelace']]),
+    });
+    show(<LeaveCalendarPage />, '/?show=all&date=2026-11-24');
+    const grid = screen.getByRole('table', { name: /^Leave, / });
+    expect(within(grid).getAllByText('Annual leave')).toHaveLength(3);
+  });
+
+  it('jumps directly to a date and narrows the calendar by employee and leave type', () => {
+    const day = '2026-11-24';
+    reads.set(
+      'entity:LeaveType:hr-names',
+      new Map([
+        ['t1', 'Annual leave'],
+        ['t2', 'Study leave'],
+      ]),
+    );
+    reads.set('entity:LeaveRequest:calendar', {
+      leave: {
+        rows: [
+          leave('l1', 'approved', day, day),
+          { ...leave('l2', 'approved', day, day), typeId: 't2', employeeId: 'e2' },
+        ],
+        total: 2,
+        truncated: false,
+      },
+      names: new Map([
+        ['e1', 'Ada Lovelace'],
+        ['e2', 'Lee'],
+      ]),
+    });
+    show(<LeaveCalendarPage />);
+    fireEvent.change(screen.getByLabelText('Go to date'), { target: { value: day } });
+    expect(address()).toContain('date=2026-11-24');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find employees' }), {
+      target: { value: 'Ada' },
+    });
+    expect(screen.queryByText('Lee')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Leave type' }), {
+      target: { value: 't2' },
+    });
+    expect(screen.getByText('No matching leave')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Lee')).toBeTruthy();
+  });
+
+  it('exports only visible leave days and marks holiday dates', async () => {
+    const day = '2026-11-24';
+    reads.set('entity:CompanyHoliday:calendar', [
+      { date: day, name: 'Founders', repeatsYearly: false },
+    ]);
+    reads.set('entity:LeaveRequest:calendar', {
+      leave: {
+        rows: [
+          leave('l1', 'approved', day, day),
+          { ...leave('l2', 'approved', day, day), employeeId: 'e2' },
+        ],
+        total: 2,
+        truncated: false,
+      },
+      names: new Map([
+        ['e1', 'Ada Lovelace'],
+        ['e2', 'Lee'],
+      ]),
+    });
+    show(<LeaveCalendarPage />, '/?employee=e1&date=2026-11-24');
+    expect(screen.queryByText('Lee')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible leave as CSV' }));
+    const csv = await saveBlob.mock.calls.at(-1)![0].text();
+    expect(csv).toContain('Ada Lovelace');
+    expect(csv).toContain('Founders');
+    expect(csv).not.toContain('Lee');
+  });
+
   it('shows who is off this week, with the period for print and when it was read', () => {
     show(<LeaveCalendarPage />);
     const grid = screen.getByRole('table', { name: /^Leave, / });

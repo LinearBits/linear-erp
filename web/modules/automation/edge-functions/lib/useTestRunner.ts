@@ -35,25 +35,38 @@ export function useTestRunner() {
   const [running, setRunning] = useState(false);
   const runCount = useRef(0);
   const shownRun = useRef(0);
-
-  const setPayload = useCallback((next: string) => {
-    setPayloadText(next);
-    setPayloadError(null);
-  }, []);
+  const inFlight = useRef(false);
 
   const clearResult = useCallback(() => {
     shownRun.current += 1;
     setResult(null);
   }, []);
 
+  const setPayload = useCallback(
+    (next: string) => {
+      setPayloadText(next);
+      setPayloadError(null);
+      clearResult();
+    },
+    [clearResult],
+  );
+
+  const formatPayload = () => {
+    try {
+      setPayload(resultText(parsePayload(payload), true));
+    } catch (err) {
+      setPayloadError(err instanceof Error ? err.message : 'The payload is not valid JSON.');
+    }
+  };
+
   /** Resolves `false` when the payload is not valid JSON, so the caller can return focus to it. */
   const invoke = async (name: string): Promise<boolean> => {
-    if (!name || running) return true;
+    if (!name || inFlight.current) return true;
     shownRun.current += 1;
     const token = shownRun.current;
     const startedAt = performance.now();
     const at = Date.now();
-    const logRun = (ok: boolean, preview: string) => {
+    const logRun = (ok: boolean, preview: string, sent = false) => {
       runCount.current += 1;
       const run: InvocationRun = {
         id: `run-${runCount.current}`,
@@ -62,6 +75,7 @@ export function useTestRunner() {
         durationMs: Math.round(performance.now() - startedAt),
         ok,
         preview,
+        ...(sent && payload.length <= 65536 ? { payload } : {}),
       };
       setHistory((prev) => withRun(prev, run));
       return run.durationMs;
@@ -79,24 +93,27 @@ export function useTestRunner() {
       logRun(false, message);
       return false;
     }
+    inFlight.current = true;
     setRunning(true);
+    setResult(null);
     try {
       const res = await callErpFunction<unknown>('edgeFunctionsInvoke', { name, payload: input });
       show(res ?? null);
       const failure = scriptError(res);
       if (failure) {
-        logRun(false, failure);
+        logRun(false, failure, true);
         toast.push(failure, 'error');
       } else {
-        const durationMs = logRun(true, resultText(res, true).slice(0, 140));
+        const durationMs = logRun(true, resultText(res, true).slice(0, 140), true);
         toast.push(`Executed in ${formatCount(durationMs)} ms`, 'success');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Execution failed';
       show({ error: message });
-      logRun(false, message);
+      logRun(false, message, true);
       toast.push(message, 'error');
     } finally {
+      inFlight.current = false;
       setRunning(false);
     }
     return true;
@@ -105,6 +122,8 @@ export function useTestRunner() {
   return {
     payload,
     setPayload,
+    formatPayload,
+    clearHistory: () => setHistory([]),
     payloadError,
     result,
     clearResult,

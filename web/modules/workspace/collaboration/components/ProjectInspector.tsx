@@ -9,13 +9,23 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import { CircleDotIcon, InfoIcon, PlusIcon, UsersIcon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  focusRing,
+  INPUT_CLS,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { formatFieldValue, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpSection, useExpandSection } from '@erp/components/PageKit';
+import { RefPicker } from '@erp/components/RefPicker';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import {
   assigneeOf,
@@ -28,6 +38,7 @@ import { errorText, fieldIn, projectRecordPath, text } from '../lib/records';
 import { TASK_COLUMNS } from '../lib/workBoard';
 import { projectsSurface } from '../lib/projects';
 import { PRIORITY_OPTIONS } from '../lib/tasks';
+import { dueInstant } from '../lib/templatePlan';
 import { ListSkeleton } from './ListSkeleton';
 import { RecordCommentsPanel } from './RecordCommentsPanel';
 import { Avatar, NobodyAvatar } from './taskParts';
@@ -41,6 +52,9 @@ const ADD_TASK_SECTION = 'add-a-task';
 interface TaskDraft {
   readonly title: string;
   readonly priority: string;
+  readonly due?: string;
+  readonly hours?: string;
+  readonly assignee?: string;
 }
 
 const EMPTY_DRAFT: TaskDraft = { title: '', priority: 'medium' };
@@ -54,12 +68,16 @@ type DraftUpdate = (update: (draft: TaskDraft) => TaskDraft) => void;
 export function useTaskDraft(projectId: string): readonly [TaskDraft, DraftUpdate] {
   const [state, setState] = useState({ projectId, draft: EMPTY_DRAFT });
   const draft = state.projectId === projectId ? state.draft : EMPTY_DRAFT;
+  useEffect(() => {
+    setState((current) =>
+      current.projectId === projectId ? current : { projectId, draft: EMPTY_DRAFT },
+    );
+  }, [projectId]);
   const update = useCallback<DraftUpdate>(
     (change) =>
-      setState((current) => ({
-        projectId,
-        draft: change(current.projectId === projectId ? current.draft : EMPTY_DRAFT),
-      })),
+      setState((current) =>
+        current.projectId === projectId ? { projectId, draft: change(current.draft) } : current,
+      ),
     [projectId],
   );
   return [draft, update];
@@ -79,9 +97,13 @@ function AddTaskForm({
   readonly onFocused: () => void;
 }) {
   const toast = useToast();
+  const canAssign = useErpCan()('tasks:assign');
   const titleRef = useRef<HTMLInputElement>(null);
   const [adding, setAdding] = useState(false);
-  const { title, priority } = draft;
+  const { title, priority, due = '', hours = '', assignee = '' } = draft;
+  const dueAt = dueInstant(due);
+  const invalidHours = hours !== '' && (!Number.isFinite(Number(hours)) || Number(hours) <= 0);
+  const blocked = !title.trim() || invalidHours || (due !== '' && !dueAt);
 
   useEffect(() => {
     if (!focusRequested) return;
@@ -91,13 +113,21 @@ function AddTaskForm({
 
   const addTask = async (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim() || adding) return;
+    if (blocked || adding) return;
     setAdding(true);
     try {
-      await createEntity('Task', projectTaskDraft(project, title, priority));
+      await createEntity('Task', {
+        ...projectTaskDraft(project, title, priority),
+        ...(dueAt ? { due_at: dueAt } : {}),
+        ...(hours ? { estimated_hours: Number(hours) } : {}),
+        ...(assignee && canAssign ? { assigned_to: assignee } : {}),
+      });
       invalidateErpResources('entity:Task:');
       // The title stays editable while the task is added: keep a title typed meanwhile.
-      onDraftChange((d) => (d.title === title ? { ...d, title: '' } : d));
+      onDraftChange((d) => {
+        if (d === draft) return { ...EMPTY_DRAFT, priority };
+        return d.title === title ? { ...d, title: '' } : d;
+      });
       toast.push('Task added', 'success');
       titleRef.current?.focus();
     } catch (err) {
@@ -120,6 +150,46 @@ function AddTaskForm({
           onDraftChange((d) => ({ ...d, title: next }));
         }}
       />
+      {canAssign && (
+        <Field label="Assign to" dense>
+          <RefPicker
+            entity="AssignableMember"
+            name="assigned_to"
+            label="Assign to"
+            value={assignee}
+            onChange={(next) => onDraftChange((d) => ({ ...d, assignee: next }))}
+            placeholder="Search people"
+            allowCreate={false}
+          />
+        </Field>
+      )}
+      <Field label="Due date" hint="Due at 17:00 in the company time zone." dense>
+        <TextInput
+          type="date"
+          value={due}
+          onChange={(event) => {
+            const next = event.target.value;
+            onDraftChange((d) => ({ ...d, due: next }));
+          }}
+        />
+      </Field>
+      <Field
+        label="Estimated hours"
+        dense
+        error={invalidHours ? 'Enter a positive estimate.' : undefined}
+      >
+        <TextInput
+          type="number"
+          inputMode="decimal"
+          min="0"
+          step="any"
+          value={hours}
+          onChange={(event) => {
+            const next = event.target.value;
+            onDraftChange((d) => ({ ...d, hours: next }));
+          }}
+        />
+      </Field>
       <span className="flex gap-2">
         <select
           aria-label="Priority"
@@ -141,13 +211,10 @@ function AddTaskForm({
           variant="primary"
           icon={<PlusIcon className="size-3.5" />}
           loading={adding}
-          disabled={!title.trim()}
+          disabled={blocked}
         >
           Add
         </Btn>
-      </span>
-      <span className={cn(chromeText.xs, 'text-ink3')}>
-        Starts in To do. Assign it from its card or the tasks list.
       </span>
     </form>
   );

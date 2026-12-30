@@ -1,5 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
-import { isBalanced } from './endOfDay';
+import { isBalanced, wasCounted } from './endOfDay';
 
 /**
  * Reconciliation history (linear-erp `ReconciliationViewer`): one row per
@@ -49,7 +49,7 @@ function payloadOf(value: unknown): Record<string, unknown> {
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 function amount(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
@@ -58,10 +58,7 @@ const money = (value: unknown) => amount(value) ?? 0;
 
 export function reconRow(snapshot: ErpRecord, currency: string | undefined): ReconRow {
   const payload = payloadOf(snapshot['raw_payload']);
-  const uncounted =
-    payload['drawer_uncounted'] === true ||
-    amount(payload['closing_balance']) === null ||
-    amount(payload['variance']) === null;
+  const uncounted = !wasCounted(payload);
   const variance = uncounted ? null : amount(payload['variance']);
   return {
     id: text(snapshot.id),
@@ -76,7 +73,7 @@ export function reconRow(snapshot: ErpRecord, currency: string | undefined): Rec
     refunds: money(snapshot['total_refunds']),
     cash: money(snapshot['total_cash']),
     card: money(snapshot['total_card']),
-    expected: amount(payload['expected_balance']),
+    expected: amount(payload['expected_balance'] ?? payload['expected_cash']),
     counted: uncounted ? null : amount(payload['closing_balance']),
     variance,
     status: uncounted

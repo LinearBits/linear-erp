@@ -261,8 +261,8 @@ var builtinTemplateTextsAr = map[string]string{
 	"Alert supervisors":                                           "تنبيه المشرفين",
 	"High-value sale {{entity.invoice_number}}: {{entity.total}}": "عملية بيع مرتفعة القيمة {{entity.invoice_number}}: {{entity.total}}",
 	"Sale {{entity.invoice_number}} for {{entity.total}} {{entity.currency}} completed on {{entity.payment_method}}.": "تمت عملية البيع {{entity.invoice_number}} بمبلغ {{entity.total}} {{entity.currency}} عبر {{entity.payment_method}}.",
-	"Review high-value sale": "مراجعة البيع مرتفع القيمة",
-	"Verify payment & fulfillment for {{entity.invoice_number}}":                                                                             "تحقق من الدفع والتسليم للفاتورة {{entity.invoice_number}}",
+	"Review high-value sale":                                     "مراجعة البيع مرتفع القيمة",
+	"Verify payment & fulfillment for {{entity.invoice_number}}": "تحقق من الدفع والتسليم للفاتورة {{entity.invoice_number}}",
 	"Confirm tender settlement and dispatch readiness for high-value sale {{entity.invoice_number}} ({{entity.total}} {{entity.currency}}).": "تأكد من تسوية الدفع وجاهزية التسليم لعملية البيع مرتفعة القيمة {{entity.invoice_number}} ({{entity.total}} {{entity.currency}}).",
 
 	"When a sales order is confirmed, create a pick-and-pack fulfillment task and notify supervisors so online and wholesale orders ship promptly.": "عند تأكيد أمر بيع، تُفتح مهمة تجهيز وتغليف ويُبلَّغ المشرفون لضمان شحن الطلبات بسرعة.",

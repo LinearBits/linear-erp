@@ -65,6 +65,7 @@ export function StatementActions({
   lines,
   currentHeader,
   previousHeader,
+  showAmountChange,
   loading,
   onReload,
   updatedAt,
@@ -74,6 +75,7 @@ export function StatementActions({
   readonly lines: readonly StatementLine[];
   readonly currentHeader: string;
   readonly previousHeader?: string | undefined;
+  readonly showAmountChange?: boolean | undefined;
   readonly loading: boolean;
   readonly onReload: () => void;
   /** When each read on screen last succeeded (epoch ms): "Updated" shows the oldest. */
@@ -81,7 +83,11 @@ export function StatementActions({
 }) {
   const decimals = currencyMinorUnits(useErpCurrency());
   const csv = () =>
-    statementCsv(lines, { current: currentHeader, previous: previousHeader }, decimals);
+    statementCsv(
+      lines,
+      { current: currentHeader, previous: previousHeader, showAmountChange },
+      decimals,
+    );
   return (
     <>
       <ReportCsvButton

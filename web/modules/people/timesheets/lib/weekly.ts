@@ -45,6 +45,26 @@ export function weekOf(day: string, weekend: ReadonlySet<number> = DEFAULT_WEEKE
   });
 }
 
+export function sheetWeek(
+  sheet: ErpRecord | undefined,
+  preferred: string,
+  weekend: ReadonlySet<number>,
+) {
+  const start = isoDayOf(sheet?.['period_start']);
+  const end = isoDayOf(sheet?.['period_end']);
+  const day = start && preferred < start ? start : end && preferred > end ? end : preferred;
+  const days = weekOf(day, weekend);
+  const first = days[0]!.date;
+  const last = days[6]!.date;
+  return {
+    first,
+    last,
+    days: days.filter(({ date }) => (!start || date >= start) && (!end || date <= end)),
+    previous: !!start && start < first,
+    next: !!end && end > last,
+  };
+}
+
 export interface DayHours {
   readonly date: string;
   readonly hours: number;

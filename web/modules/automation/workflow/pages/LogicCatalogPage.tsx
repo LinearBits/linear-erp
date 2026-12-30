@@ -8,14 +8,15 @@ import { LoadFailed as PartFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { erpModulePath } from '@erp/erpPaths';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { countOf } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { FilterSelect } from '../components/FilterSelect';
 import { RuleRow } from '../components/RuleParts';
 import { useAutomationChangeSync } from '../lib/automationCatalog';
 import { groupByApp, OWN_TABLES_TITLE, ruleAppTitle, type LogicRule } from '../lib/logicCatalog';
@@ -53,29 +54,40 @@ export default function LogicCatalogPage() {
   const may = useRuleAccess();
   const moduleTitle = useModuleTitle();
   const [show, setShow] = useQueryParam<RuleShow>('show', '', { allowed: SHOWS });
+  const [app, setApp] = useQueryParam('app', '');
+  const [onlyWaiting, setOnlyWaiting] = useQueryParam('waiting', '', { allowed: ['1'] });
   const [query, setQuery] = useQueryText('q');
   const [ruleKey] = useQueryParam('rule', '');
   const [adding, setAdding] = useQueryParam('new', '');
-  const catalog = useErpResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
-  const pending = useErpResource(PENDING_RULES_KEY, listPendingRuleChanges);
+  const catalog = useReviewResource(LOGIC_CATALOG_KEY, fetchLogicCatalog);
+  const pending = useReviewResource(PENDING_RULES_KEY, listPendingRuleChanges);
   useAutomationChangeSync(refreshRules);
 
   const rules = catalog.data ?? NO_RULES;
-  const groups = useMemo(
-    () => groupByApp(filterRules(rules, show, query, ruleAppTitle(moduleTitle)), moduleTitle),
-    [rules, show, query, moduleTitle],
-  );
   const waiting = useMemo(
     () => new Set(pending.data?.map((change) => change.ruleKey)),
     [pending.data],
   );
+  const apps = useMemo(() => groupByApp(rules, moduleTitle), [rules, moduleTitle]);
+  const scoped = useMemo(
+    () =>
+      rules.filter(
+        (rule) => (!app || rule.module === app) && (!onlyWaiting || waiting.has(rule.key)),
+      ),
+    [rules, app, onlyWaiting, waiting],
+  );
+  const groups = useMemo(
+    () => groupByApp(filterRules(scoped, show, query, ruleAppTitle(moduleTitle)), moduleTitle),
+    [scoped, show, query, moduleTitle],
+  );
+  const pendingError = pending.lastError ?? pending.error;
 
   if (ruleKey) return <Navigate to={ruleStudioPath(ruleKey)} replace />;
 
   const shows: readonly SegmentOption<RuleShow>[] = (['', ...SHOWS] as const).map((value) => ({
     value,
     label: SHOW_LABELS[value],
-    count: countRules(rules, value),
+    count: countRules(scoped, value),
   }));
   const stopAdding = () => setAdding('');
   const write = (key: string, rule: NewRule) =>
@@ -124,11 +136,11 @@ export default function LogicCatalogPage() {
             description="Ask an administrator for the permission to edit business rules."
           />
         )}
-        {pending.error && (
+        {pendingError && (
           <PartFailed
             quiet
             what="the changes that wait for approval"
-            error={pending.error}
+            error={pendingError}
             onRetry={pending.reload}
           />
         )}
@@ -141,7 +153,7 @@ export default function LogicCatalogPage() {
               <SearchField
                 label="Search rules"
                 printLabel="Search"
-                placeholder="Try “discount” or “till”"
+                placeholder="Name, tag or field"
                 value={query}
                 onChange={setQuery}
                 onClear={() => setQuery('')}
@@ -154,6 +166,23 @@ export default function LogicCatalogPage() {
                 value={show}
                 onChange={setShow}
               />
+              <FilterSelect
+                label="App"
+                everything="All apps"
+                current="This app"
+                options={apps.flatMap((group) =>
+                  group.rules.map((rule) => [rule.module, group.title] as const),
+                )}
+                value={app}
+                onChange={(next) => setApp(next || null)}
+              />
+              {(pending.data || onlyWaiting) && (
+                <ErpSwitch
+                  label="Awaiting approval"
+                  checked={onlyWaiting === '1'}
+                  onChange={(next) => setOnlyWaiting(next ? '1' : null)}
+                />
+              )}
             </>
           }
           end={
@@ -175,14 +204,28 @@ export default function LogicCatalogPage() {
               title="No business rules"
               hint="The apps that are turned on ask none yet."
             />
+          ) : onlyWaiting && !pending.data ? (
+            pendingError ? null : (
+              <p role="status">Checking pending changes…</p>
+            )
           ) : groups.length === 0 ? (
             <NoMatches
               query={query}
-              {...(query.trim() ? {} : { title: `No rule under “${SHOW_LABELS[show]}”` })}
+              {...(query.trim()
+                ? {}
+                : {
+                    title:
+                      app || onlyWaiting
+                        ? 'No matching rules'
+                        : `No rule under “${SHOW_LABELS[show]}”`,
+                  })}
               hint="Try other words, or look at all rules."
+              clearLabel="Clear filters"
               onClear={() => {
                 setQuery('');
                 setShow('');
+                setApp(null);
+                setOnlyWaiting(null);
               }}
             />
           ) : (

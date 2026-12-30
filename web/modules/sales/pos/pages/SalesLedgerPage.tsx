@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { ReceiptIcon } from 'lucide-react';
-import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, Pager, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDate, formatDateTime, formatMoney, formatTime, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -12,6 +12,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
+import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
@@ -23,9 +24,10 @@ import { SalesFigures } from '../components/SalesFigures';
 import { businessDay } from '../lib/endOfDay';
 import { loadPages } from '../lib/loadPages';
 import {
+  companyDateRange,
   isSalesPeriod,
+  ledgerScope,
   periodWindow,
-  saleDateFilter,
   SALES_PERIODS,
   summarizeSales,
   type SalesPeriod,
@@ -33,6 +35,8 @@ import {
 import { salesSurface } from '../lib/surfaces';
 
 const PAGE_SIZE = 25;
+type LedgerPeriod = SalesPeriod | 'custom';
+const PERIODS = [...SALES_PERIODS, { value: 'custom', label: 'Custom dates' }] as const;
 const STATUS_TABS = ['', 'completed', 'partially_refunded', 'refunded', 'voided'] as const;
 const LIST_FIELDS = [
   'id',
@@ -57,20 +61,50 @@ export default function SalesLedgerPage() {
   const currency = useErpCurrency();
   const zone = useErpCompany()?.timezone;
   const [rawPeriod, setPeriod] = useQueryParam('period', '');
-  const [status, setStatus] = useQueryParam('status', '');
+  const [from, setFrom] = useQueryParam('from', '');
+  const [to, setTo] = useQueryParam('to', '');
+  const [register, setRegister] = useQueryParam('register', '');
+  const [cashier, setCashier] = useQueryParam('cashier', '');
+  const [status, setStatus] = useQueryParam<string>('status', '', { allowed: STATUS_TABS });
   const [search, setSearch, applied] = useQueryText('q', { resets: ['page'] });
   const [pageParam, setPage] = useQueryParam('page', '');
   const [recordId, setRecord] = useQueryParam('record', '');
   const q = applied.trim();
-  const page = Math.max(0, Number(pageParam) || 0);
+  const page =
+    /^\d+$/.test(pageParam) && Number.isSafeInteger(Number(pageParam)) ? Number(pageParam) : 0;
   // A link to one sale (`?record=`) opens on all time, so the sale is in the list.
-  const period: SalesPeriod = isSalesPeriod(rawPeriod)
-    ? rawPeriod
-    : recordId || q
-      ? 'all'
-      : 'today';
+  const period: LedgerPeriod =
+    rawPeriod === 'custom' || (!rawPeriod && (from || to))
+      ? 'custom'
+      : isSalesPeriod(rawPeriod)
+        ? rawPeriod
+        : recordId || q
+          ? 'all'
+          : 'today';
   const today = businessDay(new Date(), zone);
-  const span = useMemo(() => periodWindow(period, today, zone), [period, today, zone]);
+  const span = useMemo(
+    () =>
+      period === 'custom' ? companyDateRange(from, to, zone) : periodWindow(period, today, zone),
+    [period, today, zone, from, to],
+  );
+  const invalidDates = period === 'custom' && !span;
+  const scope = ledgerScope(span, register, cashier);
+  const scopeQuery = new URLSearchParams({ period });
+  if (period === 'custom') {
+    scopeQuery.set('from', from);
+    scopeQuery.set('to', to);
+  }
+  if (register) scopeQuery.set('register', register);
+  if (cashier) scopeQuery.set('cashier', cashier);
+  const changePeriod = (next: LedgerPeriod) => {
+    if (next === 'custom') {
+      setPeriod(next, { resets: ['page'] });
+      setFrom(span?.fromDay ?? today);
+      setTo(span?.toDay ?? today);
+    } else {
+      setPeriod(next, { resets: ['page', 'from', 'to'] });
+    }
+  };
   const money = (value: unknown, row?: ErpRecord) =>
     formatMoney(
       Number(value) || 0,
@@ -78,14 +112,14 @@ export default function SalesLedgerPage() {
     );
 
   const figures = useErpResource(
-    span ? `entity:Sale:ledger-figures:${span.from}` : null,
+    span ? `entity:Sale:ledger-figures:${JSON.stringify(scope)}` : null,
     async (signal) => {
       const [standing, voided] = await Promise.all([
         loadPages(
           'Sale',
           {
             filter: {
-              ...saleDateFilter(span),
+              ...scope,
               status: { $in: ['completed', 'partially_refunded'] },
             },
             sort: '-sale_date',
@@ -94,7 +128,7 @@ export default function SalesLedgerPage() {
           signal,
         ),
         listEntities('Sale', {
-          filter: { ...saleDateFilter(span), status: 'voided' },
+          filter: { ...scope, status: 'voided' },
           size: 1,
           fields: ['id'],
           signal,
@@ -108,9 +142,9 @@ export default function SalesLedgerPage() {
     },
   );
 
-  const filter = { ...saleDateFilter(span), ...(status ? { status } : {}) };
+  const filter = { ...scope, ...(status ? { status } : {}) };
   const list = useErpResource(
-    `entity:Sale:ledger:${JSON.stringify(filter)}:${q}:${page}`,
+    invalidDates ? null : `entity:Sale:ledger:${JSON.stringify(filter)}:${q}:${page}`,
     (signal) =>
       listEntities('Sale', {
         filter,
@@ -127,19 +161,18 @@ export default function SalesLedgerPage() {
   const pageCount = Math.ceil((list.data?.total ?? 0) / PAGE_SIZE);
   // A page past the end (a stale link, or sales voided since) lands on the last page that has rows.
   useEffect(() => {
-    if (list.data && pageCount > 0 && page > pageCount - 1) {
+    if (list.data && page > 0 && page >= pageCount) {
       setPage(pageCount > 1 ? String(pageCount - 1) : null);
     }
   }, [list.data, pageCount, page, setPage]);
-  const oneDay = period === 'today';
-  const filtered = q !== '' || status !== '';
+  const oneDay = span !== null && span.fromDay === span.toDay;
+  const filtered = Boolean(q || status || register || cashier);
   const keyOf = (r: ErpRecord, i = 0) => String(r.id ?? i);
   const openSale = (r: ErpRecord) => setRecord(String(r.id ?? ''));
   const cursor = useListCursor(rows, keyOf, { onOpen: openSale, enabled: !recordId });
   const clearFilters = () => {
     setSearch('');
-    setStatus(null);
-    setPage(null);
+    setStatus(null, { resets: ['page', 'register', 'cashier'] });
   };
 
   const columns: DataTableColumn<ErpRecord>[] = [
@@ -191,7 +224,7 @@ export default function SalesLedgerPage() {
           <ReportCsvButton
             title="Till sales"
             label="Export"
-            disabled={rows.length === 0}
+            disabled={invalidDates || rows.length === 0 || list.loading || Boolean(list.error)}
             header={[
               'Sale',
               'Date',
@@ -219,8 +252,8 @@ export default function SalesLedgerPage() {
           <RefreshButton
             loading={list.loading || figures.loading}
             onClick={() => {
-              list.reload();
-              figures.reload();
+              if (!invalidDates) list.reload();
+              if (span) figures.reload();
             }}
             updatedAt={span ? [list.updatedAt, figures.updatedAt] : list.updatedAt}
           />
@@ -232,18 +265,35 @@ export default function SalesLedgerPage() {
           label="Sales period"
           print="params"
           start={
-            <Segments<SalesPeriod>
-              label="Period"
-              value={period}
-              onChange={(next) => {
-                setPeriod(next);
-                setPage(null);
-              }}
-              options={SALES_PERIODS}
-            />
+            <>
+              <Segments<LedgerPeriod>
+                label="Period"
+                value={period}
+                onChange={changePeriod}
+                options={PERIODS}
+              />
+              {period === 'custom' && (
+                <>
+                  <Field label="From" dense className="w-44">
+                    <TextInput
+                      type="date"
+                      value={from}
+                      onChange={(e) => setFrom(e.target.value, { resets: ['page'] })}
+                    />
+                  </Field>
+                  <Field label="Through" dense className="w-44">
+                    <TextInput
+                      type="date"
+                      value={to}
+                      onChange={(e) => setTo(e.target.value, { resets: ['page'] })}
+                    />
+                  </Field>
+                </>
+              )}
+            </>
           }
           end={
-            oneDay && (
+            period === 'today' && (
               <span className={cn(chromeText.xs, 'text-ink3')}>
                 {`Today is ${formatDate(today)} in the company’s time zone${zone ? ` (${zone})` : ''}; ${formatTime(new Date())} here.`}
               </span>
@@ -251,7 +301,9 @@ export default function SalesLedgerPage() {
           }
         />
 
-        {span && <SalesFigures figures={figures} currency={currency} period={period} />}
+        {span && (
+          <SalesFigures figures={figures} currency={currency} scope={scopeQuery.toString()} />
+        )}
 
         <ErpStack tight>
           <ErpToolbar
@@ -260,6 +312,28 @@ export default function SalesLedgerPage() {
             sticky
             start={
               <>
+                <Field label="Register" dense className="w-48">
+                  <RefPicker
+                    name="register"
+                    entity="Register"
+                    label="Register"
+                    value={register}
+                    placeholder="All registers"
+                    allowCreate={false}
+                    onChange={(id) => setRegister(id, { resets: ['page'] })}
+                  />
+                </Field>
+                <Field label="Cashier" dense className="w-48">
+                  <RefPicker
+                    name="cashier"
+                    entity="Employee"
+                    label="Cashier"
+                    value={cashier}
+                    placeholder="All cashiers"
+                    allowCreate={false}
+                    onChange={(id) => setCashier(id, { resets: ['page'] })}
+                  />
+                </Field>
                 <SearchField
                   label="Search sales"
                   printLabel="Search"
@@ -272,10 +346,7 @@ export default function SalesLedgerPage() {
                 <Segments<string>
                   label="Status"
                   value={status}
-                  onChange={(next) => {
-                    setStatus(next);
-                    setPage(null);
-                  }}
+                  onChange={(next) => setStatus(next, { resets: ['page'] })}
                   options={STATUS_TABS.map((value) => ({
                     value,
                     label: value ? saleStatusOption(value).label : 'All',
@@ -284,49 +355,65 @@ export default function SalesLedgerPage() {
               </>
             }
             end={
-              list.data && (
-                <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
-                  {showingOf(rows.length, list.data.total, 'sale')}
-                </span>
-              )
+              <>
+                {filtered &&
+                  (invalidDates || !list.data || list.loading || rows.length > 0 || list.error) && (
+                    <Btn variant="quiet" onClick={clearFilters}>
+                      Clear filters
+                    </Btn>
+                  )}
+                {list.data && (
+                  <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
+                    {showingOf(rows.length, list.data.total, 'sale')}
+                  </span>
+                )}
+              </>
             }
           />
 
+          {invalidDates && (
+            <p role="alert" className={cn(chromeText.sm, 'text-bad')}>
+              Choose two dates with the start on or before the end.
+            </p>
+          )}
           {list.error && (
             <LoadFailed title="Could not load sales." error={list.error} onRetry={list.reload} />
           )}
-          <ErpSection
-            id="till-sales"
-            title="Till sales"
-            icon={ReceiptIcon}
-            count={list.data?.total}
-            landmark
-            resetKeys={[period, status, q, page]}
-          >
-            <DataTable
-              label="Till sales"
-              columns={columns}
-              rows={rows}
-              rowKey={keyOf}
-              loading={list.loading}
-              failed={list.error !== null}
-              activeKey={cursor.activeKey}
-              onRowActivate={openSale}
-              empty={
-                filtered
-                  ? noMatchesEmpty({
-                      query: q,
-                      hint: 'Try another search or status.',
-                      onClear: clearFilters,
-                    })
-                  : {
-                      icon: <ReceiptIcon />,
-                      title: period === 'today' ? 'No sales yet today' : 'No sales in this period',
-                      hint: 'Sales rung up on a till appear here as they complete.',
-                    }
-              }
-            />
-          </ErpSection>
+          {!invalidDates && (
+            <ErpSection
+              id="till-sales"
+              title="Till sales"
+              icon={ReceiptIcon}
+              count={list.data?.total}
+              landmark
+              resetKeys={[scopeQuery.toString(), status, q, page]}
+            >
+              <DataTable
+                label="Till sales"
+                columns={columns}
+                rows={rows}
+                rowKey={keyOf}
+                loading={list.loading}
+                failed={list.error !== null}
+                activeKey={cursor.activeKey}
+                onRowActivate={openSale}
+                empty={
+                  filtered
+                    ? noMatchesEmpty({
+                        query: q,
+                        hint: 'Try another search or change the filters above.',
+                        onClear: clearFilters,
+                      })
+                    : {
+                        icon: <ReceiptIcon />,
+                        title:
+                          period === 'today' ? 'No sales yet today' : 'No sales in this period',
+                        hint: 'Sales rung up on a till appear here as they complete.',
+                      }
+                }
+              />
+            </ErpSection>
+          )}
           {pageCount > 1 && (
             <Pager
               page={Math.min(page, pageCount - 1)}

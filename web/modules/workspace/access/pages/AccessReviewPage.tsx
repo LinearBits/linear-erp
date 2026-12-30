@@ -11,6 +11,7 @@ import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -21,14 +22,19 @@ import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import {
+  EXPIRING_DAYS,
+  endsSoon,
   filterPeople,
   isQuiet,
   QUIET_DAYS,
   REVIEW_CSV_HEADER,
   REVIEW_FILTERS,
+  REVIEW_SORTS,
   reviewCsvRows,
+  sortPeople,
   type AccessReview,
   type ReviewFilter,
+  type ReviewSort,
 } from '../lib/duties';
 import { accessReviewColumns } from '../components/accessReviewColumns';
 import { PermissionPairs } from '../components/PermissionPairs';
@@ -42,6 +48,8 @@ const FILTER_LABELS: Readonly<Record<ReviewFilter, string>> = {
   pairs: 'Hold both',
   admins: 'Administrators',
   quiet: `Not in for ${QUIET_DAYS} days`,
+  blocked: 'Cannot sign in',
+  expiring: `Roles ending in ${EXPIRING_DAYS} days`,
 };
 
 /**
@@ -55,6 +63,8 @@ export default function AccessReviewPage() {
     allowed: REVIEW_FILTERS,
   });
   const [query, setQuery] = useQueryText('q');
+  const [sort, setSort] = useQueryParam<ReviewSort | ''>('sort', '', { allowed: REVIEW_SORTS });
+  const canOpenPerson = useErpCan()('users:view');
   const [signing, setSigning] = useState(false);
   const review = useErpResource('access:duties:review', (signal) =>
     callErpFunction<AccessReview | null>('getAccessReview', undefined, signal),
@@ -66,11 +76,15 @@ export default function AccessReviewPage() {
     pairs: people.filter((p) => p.pairs.length > 0).length,
     admins: people.filter((p) => p.administrator).length,
     quiet: people.filter((p) => isQuiet(p, now)).length,
+    blocked: people.filter((p) => !p.can_sign_in).length,
+    expiring: people.filter((p) => p.roles.some((role) => endsSoon(role, now))).length,
   };
   const shown = useMemo(
-    () => filterPeople(people, filter, query, now),
-    [people, filter, query, now],
+    () => sortPeople(filterPeople(people, filter, query, now), sort),
+    [people, filter, query, now, sort],
   );
+  const exportPeople = view === 'people' ? shown : people;
+  const filtered = view === 'people' && (filter !== 'all' || query.trim() !== '');
 
   return (
     <ErpPage
@@ -82,10 +96,12 @@ export default function AccessReviewPage() {
       actions={
         <>
           <ReportCsvButton
-            title="Access review"
+            title={filtered ? 'Filtered access review' : 'Access review'}
+            label={filtered ? 'Filtered CSV' : 'CSV'}
+            accessibleLabel={filtered ? 'Download filtered access review as CSV' : undefined}
             header={REVIEW_CSV_HEADER}
-            rows={() => reviewCsvRows(people)}
-            disabled={people.length === 0}
+            rows={() => reviewCsvRows(exportPeople)}
+            disabled={exportPeople.length === 0}
           />
           <RefreshButton
             loading={review.loading}
@@ -184,7 +200,9 @@ export default function AccessReviewPage() {
             <div className="erp-stacked-records">
               <DataTable
                 label="Who has access"
-                columns={accessReviewColumns(now)}
+                columns={accessReviewColumns(now, canOpenPerson)}
+                sort={sort || undefined}
+                onSort={(next) => setSort((next ?? '') as ReviewSort | '')}
                 rows={shown}
                 rowKey={(p) => p.user_id}
                 loading={review.loading}

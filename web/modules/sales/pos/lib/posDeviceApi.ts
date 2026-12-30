@@ -1,6 +1,7 @@
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import { num } from '@erp/kit/salesAnalytics';
+import { parsePairingInput } from './posScanInput';
 
 export type PairingMethod = 'numeric' | 'qr' | 'nfc';
 
@@ -20,11 +21,8 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 
 /** Full origin-qualified URL a phone/tablet opens to claim a QR pairing token. */
 export function pairingAbsoluteUrl(qrUrl: string, token: string): string {
-  const path = qrUrl.startsWith('/erp/')
-    ? qrUrl
-    : qrUrl.startsWith('/pos/pair')
-      ? `/erp${qrUrl}`
-      : `/erp/pos/pair?token=${encodeURIComponent(token)}`;
+  // Fragments stay out of the HTTP request when the device opens the link.
+  const path = `/erp/pos/pair#pair=${encodeURIComponent(token || parsePairingInput(qrUrl))}`;
   if (typeof window === 'undefined') return path;
   return `${window.location.origin}${path}`;
 }

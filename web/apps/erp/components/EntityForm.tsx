@@ -40,6 +40,7 @@ import {
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { AdvancedOptions } from './AdvancedOptions';
+import { EntityFormReview } from './EntityFormReview';
 import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RecordTemplateSave } from './lazyTemplates';
@@ -292,6 +293,12 @@ export function EntityForm({
   );
   const [defaults] = useState<FormDraft>(() => initialDraft(fields, null, null, defaultContext));
   const [draft, setDraft] = useState<FormDraft>(initial);
+  const [reset, setReset] = useState<{
+    readonly draft: FormDraft;
+    readonly template: RecordTemplate | null;
+    readonly base: FormDraft;
+    readonly kept: readonly ErpEntityField[];
+  } | null>(null);
   /** What the form would hold had nothing been typed: its start, with the template laid over it. */
   const [base, setBase] = useState<FormDraft>(initial);
   const [template, setTemplate] = useState<RecordTemplate | null>(null);
@@ -302,6 +309,7 @@ export function EntityForm({
   } | null>(null);
 
   const applyTemplate = (next: RecordTemplate | null) => {
+    setReset(null);
     setValueError(null);
     const applied = applyTemplateValues({
       fields,
@@ -316,20 +324,26 @@ export function EntityForm({
     setDraft(applied.draft);
     setKept(applied.kept);
   };
+  const focusField = (wrapper: HTMLElement) => {
+    const folded = wrapper.closest('details');
+    if (folded) folded.open = true;
+    const control = wrapper.querySelector<HTMLElement>(
+      'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [role="combobox"], [data-row-add]',
+    );
+    control?.focus();
+  };
   useLayoutEffect(() => {
-    restoreFocus.current
-      ?.querySelector<HTMLElement>(
-        'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [role="combobox"], [data-row-add]',
-      )
-      ?.focus();
+    if (restoreFocus.current) focusField(restoreFocus.current);
     restoreFocus.current = null;
   }, [draft]);
   const defaultRecord = useMemo(() => draftRecord(fields, defaults), [defaults, fields]);
   const errorId = useId();
-  const changedCount = useMemo(
-    () => fields.filter((f) => draft[f.key] !== initial[f.key]).length,
-    [draft, fields, initial],
+  const editable = useMemo(
+    () => fields.filter((field) => isFieldEditable(surface, field, record)),
+    [fields, surface, record],
   );
+  const changedFields = editable.filter((field) => draft[field.key] !== initial[field.key]);
+  const changedCount = changedFields.length;
   const dirty = changedCount > 0;
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => onChangedCountChange?.(changedCount), [changedCount, onChangedCountChange]);
@@ -360,6 +374,7 @@ export function EntityForm({
       for (const field of fields) {
         const raw = draft[field.key];
         if (raw === undefined || (record !== null && raw === initial[field.key])) continue;
+        if (!isFieldEditable(surface, field, record)) continue;
         const coerced = coerceFormValue(field, raw);
         // On create, omit blank optional fields so database column defaults apply
         // instead of failing NOT NULL checks with an explicit null.
@@ -389,11 +404,17 @@ export function EntityForm({
     const problem = valueError?.key === field.key ? valueError.message : undefined;
     const changed = !disabled && draft[field.key] !== initial[field.key];
     const update = (value: string | boolean) => {
+      setReset(null);
       if (problem) setValueError(null);
       setDraft((prev) => ({ ...prev, [field.key]: value }));
     };
     return (
-      <div key={field.key} className="erp-record-field" data-changed={changed || undefined}>
+      <div
+        key={field.key}
+        className="erp-record-field"
+        data-field-key={field.key}
+        data-changed={changed || undefined}
+      >
         {rowsSpec(field) ? (
           <RowsField
             field={field}
@@ -472,6 +493,7 @@ export function EntityForm({
           kept={kept}
           onPick={applyTemplate}
           onReplaceKept={() => {
+            setReset(null);
             setDraft((prev) => ({
               ...prev,
               ...Object.fromEntries(kept.map((field) => [field.key, base[field.key] ?? ''])),
@@ -480,6 +502,36 @@ export function EntityForm({
           }}
         />
       )}
+      <EntityFormReview
+        fields={editable}
+        draft={draft}
+        changed={changedFields}
+        onJump={(field) => {
+          const wrapper = formRef.current?.querySelector<HTMLElement>(
+            `[data-field-key="${CSS.escape(field.key)}"]`,
+          );
+          if (wrapper) focusField(wrapper);
+        }}
+        onReset={() => {
+          setReset({ draft, base, template, kept });
+          setValueError(null);
+          setTemplate(null);
+          setKept([]);
+          setBase(initial);
+          setDraft(initial);
+        }}
+        onUndo={
+          reset
+            ? () => {
+                setTemplate(reset.template);
+                setKept(reset.kept);
+                setBase(reset.base);
+                setDraft(reset.draft);
+                setReset(null);
+              }
+            : null
+        }
+      />
       {split ? (
         <>
           <div>{shown.slice(0, optionalStart).map(renderField)}</div>

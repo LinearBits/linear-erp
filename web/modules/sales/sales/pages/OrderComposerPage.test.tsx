@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
+import { addDays, localIsoDay, monthEnd } from '@erp/kit/days';
 import OrderComposerPage from './OrderComposerPage';
 
 const { createEntity } = vi.hoisted(() => ({
@@ -221,6 +222,23 @@ describe('templates of a sales document', () => {
 });
 
 describe('OrderComposerPage', () => {
+  it('sets quotation validity from the company calendar, warns on past dates and restores the default', () => {
+    renderComposer();
+    const today = localIsoDay();
+    const expiry = screen.getByLabelText<HTMLInputElement>(/^Valid until/);
+    fireEvent.click(screen.getByRole('button', { name: '14 days' }));
+    expect(expiry.value).toBe(addDays(today, 14));
+    expect(screen.getByText('Expires in 14 days.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Month end' }));
+    expect(expiry.value).toBe(monthEnd(today));
+    fireEvent.change(expiry, { target: { value: addDays(today, -1) } });
+    expect(screen.getByText('This quotation would already be expired.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use default' }));
+    expect(expiry.value).toBe('');
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'SalesOrder' } });
+    expect(screen.queryByRole('group', { name: 'Quotation validity' })).toBeNull();
+  });
+
   it('starts with an invoice when opened from company setup', () => {
     renderComposer('/erp/sales/compose?type=invoice');
     expect((screen.getByLabelText('Document type') as HTMLSelectElement).value).toBe('Invoice');

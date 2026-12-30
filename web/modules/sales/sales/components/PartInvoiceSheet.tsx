@@ -1,7 +1,7 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatQuantity } from '@erp/kit/format';
+import { countOf, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -41,19 +41,34 @@ export function PartInvoiceSheet({
   const formId = useId();
   const lines = useMemo(() => orderInvoiceLines(order), [order]);
   const delivered = lines.some((line) => line.open > 0 && line.delivered > 0);
-  const [start, setStart] = useState<'delivered' | 'all'>(
-    delivered && title === PART_TITLE ? 'delivered' : 'all',
-  );
   const [draft, setDraft] = useState<Record<number, string>>(() =>
-    start === 'delivered' ? deliveredPartDraft(lines) : fullPartDraft(lines),
+    delivered && title === PART_TITLE ? deliveredPartDraft(lines) : fullPartDraft(lines),
   );
   const [attempted, setAttempted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [warehouse, setWarehouse] = useState('');
   const [openedWith, setOpenedWith] = useState('');
-  const edited = useEdited(start, draft) || warehouse !== openedWith;
+  const edited = useEdited(draft) || warehouse !== openedWith;
   const check = checkPartDraft(lines, draft);
+  const openLines = lines.filter((line) => line.open > 0);
+  const presets: Record<'delivered' | 'all' | 'none', Record<number, string>> = {
+    delivered: deliveredPartDraft(lines),
+    all: fullPartDraft(lines),
+    none: Object.fromEntries(lines.map((line) => [line.index, ''])),
+  };
+  const start = (['delivered', 'all', 'none'] as const).find(
+    (key) =>
+      (key !== 'delivered' || delivered) &&
+      openLines.every((line) => (draft[line.index] ?? '') === (presets[key][line.index] ?? '')),
+  );
+  const selected = openLines.filter((line) => Number(draft[line.index]) > 0);
+  const remaining = openLines.filter((line) => Number(draft[line.index] || 0) < line.open);
+  const toShip = selected.filter((line) => Number(draft[line.index]) > line.delivered);
+  const changeLine = (index: number, value: string) => {
+    setDraft((previous) => ({ ...previous, [index]: value }));
+    setServerError(null);
+  };
   const ship = useShipUnits(
     lines
       .filter((line) => line.open > 0)
@@ -111,20 +126,29 @@ export function PartInvoiceSheet({
         <p className={cn(chromeText.sm, 'text-ink2')}>
           {`Lower a quantity to leave it for a later invoice.${ship.tracked ? '' : ` ${delivered ? 'What was delivered is only billed; other stock' : 'Stock'} items ship from the default or only active warehouse.`}`}
         </p>
-        {delivered && (
+        <div className="flex flex-wrap items-center gap-2">
           <Segments
             label="Start from"
-            value={start}
+            value={start ?? 'custom'}
             onChange={(next) => {
-              setStart(next);
-              setDraft(next === 'delivered' ? deliveredPartDraft(lines) : fullPartDraft(lines));
+              if (next === 'custom') return;
+              setDraft(presets[next]);
+              setAttempted(false);
               setServerError(null);
             }}
             options={[
-              { value: 'delivered', label: 'What was delivered' },
+              ...(delivered ? [{ value: 'delivered' as const, label: 'What was delivered' }] : []),
               { value: 'all', label: 'Everything open' },
+              { value: 'none', label: 'Clear quantities' },
             ]}
           />
+        </div>
+        {Object.keys(check.lineErrors).length === 0 && (
+          <p role="status" className={cn(chromeText.sm, 'm-0 text-ink2')}>
+            {countOf(selected.length, 'line')} selected · {countOf(remaining.length, 'line')} left
+            open
+            {delivered && ` · ${countOf(toShip.length, 'line')} beyond delivered quantities`}
+          </p>
         )}
         {ship.failed}
         {attempted && ship.tracked && ship.notReady && <ErpFormError>{ship.notReady}</ErpFormError>}
@@ -157,23 +181,35 @@ export function PartInvoiceSheet({
               {line.open <= 0 ? (
                 <p className={cn(chromeText.xs, 'mt-1 font-medium text-ink2')}>Fully invoiced</p>
               ) : (
-                <Field
-                  dense
-                  label="Quantity"
-                  hint={`Up to ${formatQuantity(line.open)}`}
-                  error={attempted ? check.lineErrors[line.index] : undefined}
-                >
-                  <TextInput
-                    inputMode="decimal"
-                    autoComplete="off"
-                    aria-label={`Quantity to invoice, ${line.name}`}
-                    value={draft[line.index] ?? ''}
-                    onChange={(e) => {
-                      setDraft({ ...draft, [line.index]: e.target.value });
-                      setServerError(null);
-                    }}
-                  />
-                </Field>
+                <div className="flex items-start gap-2">
+                  <Field
+                    dense
+                    label="Quantity"
+                    hint={`Up to ${formatQuantity(line.open)}`}
+                    error={attempted ? check.lineErrors[line.index] : undefined}
+                    className="min-w-0 flex-1"
+                  >
+                    <TextInput
+                      inputMode="decimal"
+                      autoComplete="off"
+                      aria-label={`Quantity to invoice, ${line.name}`}
+                      value={draft[line.index] ?? ''}
+                      onChange={(e) => changeLine(line.index, e.target.value)}
+                    />
+                  </Field>
+                  <Btn
+                    size="xs"
+                    type="button"
+                    variant="quiet"
+                    className="mt-5"
+                    aria-label={`${draft[line.index] ? 'Skip' : 'Include'} ${line.name}, line ${line.index + 1}`}
+                    onClick={() =>
+                      changeLine(line.index, draft[line.index] ? '' : String(line.open))
+                    }
+                  >
+                    {draft[line.index] ? 'Skip' : 'Include'}
+                  </Btn>
+                </div>
               )}
               <ShipLineUnits ship={ship} index={line.index} attempted={attempted} />
             </li>

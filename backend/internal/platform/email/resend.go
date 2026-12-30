@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/resend/resend-go/v3"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -98,10 +99,11 @@ type ResendSender struct {
 // from must be a verified sender (e.g. onboarding@resend.dev for Resend sandbox).
 func NewResendSender(apiKey, from string) *ResendSender {
 	return &ResendSender{
-		client: resend.NewCustomClient(&http.Client{
+		client: resend.NewCustomClient(egress.NewClient(egress.Options{
+			Name:      "resend",
 			Timeout:   resendSendTimeout,
 			Transport: resendStatusTransport{base: http.DefaultTransport},
-		}, strings.Trim(strings.TrimSpace(apiKey), "'")),
+		}), strings.Trim(strings.TrimSpace(apiKey), "'")),
 		from:   from,
 		apiKey: strings.TrimSpace(apiKey),
 	}

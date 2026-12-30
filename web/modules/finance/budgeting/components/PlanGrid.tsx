@@ -1,11 +1,39 @@
+import { useState, type KeyboardEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, ConfirmDialog, focusRing } from '@linearbits/sdk/ui';
+import { countOf } from '@erp/kit/format';
 import type { GridCell, GridRow, MonthColumn, MonthlyActuals } from '../lib/budgetGrid';
 import { accountLedgerPath, budgetingPath } from '../lib/presentation';
 import { YEAR_KEY } from '../lib/usePlanWriter';
 import { AmountCell } from './AmountCell';
 
 const STICKY_COL = 'sticky start-0 z-[1] px-[var(--erp-cell-x,0.75rem)] text-start';
+
+function moveBetweenCells(event: KeyboardEvent<HTMLTableElement>) {
+  if (!(event.target instanceof HTMLInputElement) || event.altKey || event.shiftKey) return;
+  const vertical = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+  const horizontal = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+  if (!vertical && !horizontal) return;
+  const input = event.target;
+  if (horizontal && input.selectionStart !== (horizontal < 0 ? 0 : input.value.length)) return;
+  const cell = input.closest('td');
+  const row = input.closest('tr');
+  if (!cell || !row) return;
+  const table = event.currentTarget;
+  let index = row.rowIndex + vertical;
+  let column = cell.cellIndex + horizontal;
+  while (table.rows[index]?.cells[column]) {
+    const next = table.rows[index]?.cells[column]?.querySelector('input');
+    if (next && !next.disabled && !next.readOnly) {
+      event.preventDefault();
+      next.focus();
+      next.select();
+      return;
+    }
+    index += vertical;
+    column += horizontal;
+  }
+}
 
 function lockedHint(cell: GridCell | undefined): string | undefined {
   if (cell?.multiple) return 'Several lines cover this month: change them on the lines screen.';
@@ -53,6 +81,7 @@ export function PlanGrid({
   isSaving,
   onCommit,
   onSpread,
+  onFill,
   actuals,
   decimals,
 }: {
@@ -70,10 +99,20 @@ export function PlanGrid({
   readonly isSaving: (accountId: string, monthKey: string) => boolean;
   readonly onCommit: (row: GridRow, month: MonthColumn, amount: number) => void;
   readonly onSpread: (row: GridRow, yearly: number) => void;
+  readonly onFill?:
+    | ((row: GridRow, blanks: readonly MonthColumn[], amount: number) => void)
+    | undefined;
   readonly actuals: MonthlyActuals | null;
   /** The budget currency's decimals: typed amounts are saved at them. */
   readonly decimals?: number | undefined;
 }) {
+  const [filling, setFilling] = useState<{
+    row: GridRow;
+    source: MonthColumn;
+    blanks: MonthColumn[];
+    amount: number;
+  } | null>(null);
+  const threshold = 0.5 / 10 ** (decimals ?? 2);
   const monthTotal = (key: string) => rows.reduce((s, r) => s + (r.cells[key]?.amount ?? 0), 0);
   const postedTotal = (key: string) => {
     const month = actuals?.[key];
@@ -85,8 +124,12 @@ export function PlanGrid({
   return (
     <div className="overflow-x-auto print:overflow-visible">
       <table
-        className="w-full min-w-[64rem] border-collapse print:min-w-0"
+        className={cn(
+          'w-full border-collapse print:min-w-0',
+          months.length > 3 ? 'min-w-[64rem]' : 'min-w-[30rem]',
+        )}
         aria-label={`Budget plan for ${year}`}
+        onKeyDown={moveBetweenCells}
       >
         <thead>
           <tr className={cn(chromeText.xs, 'border-b border-edge text-ink3')}>
@@ -118,6 +161,17 @@ export function PlanGrid({
             const label = accountLabel(row.accountId);
             const spends = spendsAgainstBudget(row.accountId);
             const spreadable = canSpread && months.every((m) => editableFor(row.cells[m.key]));
+            const source = months.find((month) => {
+              const cell = row.cells[month.key];
+              return cell?.line && cell.amount > 0;
+            });
+            const blanks = months.filter((month) => {
+              const cell = row.cells[month.key];
+              return !cell?.line && editableFor(cell);
+            });
+            const busy =
+              isSaving(row.accountId, YEAR_KEY) ||
+              months.some((m) => isSaving(row.accountId, m.key));
             return (
               <tr
                 key={row.accountId}
@@ -136,6 +190,26 @@ export function PlanGrid({
                   >
                     {label}
                   </Link>
+                  {onFill && source && blanks.length > 0 && (
+                    <Btn
+                      size="xs"
+                      variant="quiet"
+                      disabled={busy}
+                      data-print="hide"
+                      className="block"
+                      aria-label={`Fill blank months for ${label}`}
+                      onClick={() =>
+                        setFilling({
+                          row,
+                          source,
+                          blanks,
+                          amount: row.cells[source.key]?.amount ?? 0,
+                        })
+                      }
+                    >
+                      Fill blanks
+                    </Btn>
+                  )}
                 </th>
                 {months.map((m) => {
                   const cell = row.cells[m.key];
@@ -150,10 +224,10 @@ export function PlanGrid({
                         decimals={decimals}
                         onCommit={(amount) => onCommit(row, m, amount)}
                       />
-                      {posted !== undefined && Math.abs(posted) >= 0.005 && (
+                      {posted !== undefined && Math.abs(posted) >= threshold && (
                         <Posted
                           value={posted}
-                          over={spends && posted - (cell?.amount ?? 0) > 0.005}
+                          over={spends && posted - (cell?.amount ?? 0) >= threshold}
                           format={compactMoney}
                         />
                       )}
@@ -178,10 +252,7 @@ export function PlanGrid({
                       value={row.total}
                       label={`${label}, whole year (spread evenly)`}
                       disabled={false}
-                      saving={
-                        isSaving(row.accountId, YEAR_KEY) ||
-                        months.some((m) => isSaving(row.accountId, m.key))
-                      }
+                      saving={busy}
                       decimals={decimals}
                       onCommit={(amount) => onSpread(row, amount)}
                     />
@@ -217,6 +288,19 @@ export function PlanGrid({
           </tr>
         </tfoot>
       </table>
+      {filling && (
+        <ConfirmDialog
+          open
+          title={`Fill ${countOf(filling.blanks.length, 'blank month')} for ${accountLabel(filling.row.accountId)}?`}
+          body={`Copy ${money(filling.amount)} from ${filling.source.label} to ${filling.blanks.map((month) => month.label).join(', ')}.`}
+          confirmLabel="Fill blanks"
+          onClose={() => setFilling(null)}
+          onConfirm={() => {
+            onFill?.(filling.row, filling.blanks, filling.amount);
+            setFilling(null);
+          }}
+        />
+      )}
     </div>
   );
 }

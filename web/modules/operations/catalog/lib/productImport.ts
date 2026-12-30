@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import Papa from 'papaparse';
 import { customChoiceOf } from '@erp/kit/customFields';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
@@ -270,46 +271,12 @@ export function parseCsvTable(raw: string): {
   readonly headers: readonly string[];
   readonly rows: readonly (readonly string[])[];
 } {
-  const text = raw.replace(/^\uFEFF/, '');
-  const matrix: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i]!;
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cell += ch;
-      }
-      continue;
-    }
-    if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(cell.trim());
-      cell = '';
-    } else if (ch === '\r' || ch === '\n') {
-      if (ch === '\r' && text[i + 1] === '\n') i++;
-      row.push(cell.trim());
-      if (row.some((c) => c !== '')) matrix.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += ch;
-    }
-  }
-  row.push(cell.trim());
-  if (row.some((c) => c !== '')) matrix.push(row);
-  if (matrix.length === 0) return { headers: [], rows: [] };
-  return { headers: matrix[0]!, rows: matrix.slice(1) };
+  const { data, errors } = Papa.parse<string[]>(raw, { delimiter: ',', skipEmptyLines: 'greedy' });
+  if (errors[0]) throw new Error(errors[0].message);
+  const [headers = [], ...rows] = data.map((row) => row.map((cell) => cell.trim()));
+  const extra = rows.findIndex((row) => row.slice(headers.length).some(Boolean));
+  if (extra >= 0) throw new Error(`Row ${extra + 2} has more columns than the header.`);
+  return { headers, rows };
 }
 
 function colRefToIndex(ref: string): number {
@@ -463,10 +430,17 @@ export function unreadableCells(
   const label = new Map(PRODUCT_IMPORT_FIELDS.map((f) => [f.key, f.label]));
   const ownBy = new Map(own.map((field) => [field.key, field]));
   return rows.flatMap((row, r) =>
-    headers.flatMap((_, idx) => {
+    headers.flatMap((header, idx) => {
       const field = mapping[idx] ?? '';
       const raw = (row[idx] ?? '').trim();
       if (!raw) return [];
+      const location = !field && locationStockColumnOf(header);
+      if (location) {
+        const quantity = parseOptionalNumber(raw);
+        return quantity !== undefined && Number.isFinite(quantity) && quantity >= 0
+          ? []
+          : [`Row ${r + 1}, stock at ${location}: "${raw}" needs a nonnegative quantity.`];
+      }
       const mine = ownBy.get(field);
       if (mine) {
         const problem = ownCellProblem(mine, raw);
@@ -481,6 +455,24 @@ export function unreadableCells(
       return what ? [`Row ${r + 1}, ${label.get(field)}: "${raw}" is not ${what}.`] : [];
     }),
   );
+}
+
+/** No two source columns may write to the same product property or stock location. */
+export function duplicateImportTargets(
+  headers: readonly string[],
+  mapping: readonly ProductImportFieldKey[],
+): string[] {
+  const seen = new Set<string>();
+  const duplicate = new Set<string>();
+  headers.forEach((header, index) => {
+    const target = mapping[index];
+    const location = !target && locationStockColumnOf(header);
+    const key = target || (location ? `stock:${location.toLowerCase()}` : '');
+    if (!key) return;
+    if (seen.has(key)) duplicate.add(header || `Column ${index + 1}`);
+    seen.add(key);
+  });
+  return [...duplicate];
 }
 
 export function buildProductImportItems(

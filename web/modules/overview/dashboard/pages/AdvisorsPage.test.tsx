@@ -31,12 +31,19 @@ function finding(
 
 const FINDINGS = [
   finding('overdue', 'warning', 'Invoices past due', '/erp/sales/invoices'),
-  finding('approvals', 'info', 'Approvals waiting', '/erp/operations/approvals'),
+  {
+    ...finding('approvals', 'info', 'Approvals waiting', '/erp/operations/approvals'),
+    area: 'Operations' as const,
+    samples: [{ id: '1', label: 'Café North', detail: 'Pending', to: '/erp/operations/approvals' }],
+  },
 ];
 
+const run = vi.hoisted(() => ({ failed: false }));
 vi.mock('../hooks/useAdvisors', () => ({
   useAdvisors: () => ({
-    data: { findings: FINDINGS, ran: 3, failed: [] },
+    data: run.failed
+      ? { findings: [], ran: 2, failed: [{ title: 'Stock', message: 'Unavailable' }] }
+      : { findings: FINDINGS, ran: 3, failed: [] },
     loading: false,
     error: null,
     errorStatus: null,
@@ -66,6 +73,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 import AdvisorsPage from './AdvisorsPage';
 
 afterEach(() => {
+  run.failed = false;
   cleanup();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -87,6 +95,30 @@ function renderPage(search = '') {
 const location = () => screen.getByLabelText('Location').textContent;
 
 describe('AdvisorsPage', () => {
+  it('narrows findings by area and example and clears both filters together', () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Business area' }), {
+      target: { value: 'Operations' },
+    });
+    expect(location()).toBe('/erp/dashboard/advisors?area=Operations');
+    expect(screen.queryByText('Invoices past due')).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search findings' });
+    fireEvent.change(search, { target: { value: 'north cafe' } });
+    expect(screen.getByText('Approvals waiting')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'miss' } });
+    expect(screen.getByText('No matching findings')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(location()).toBe('/erp/dashboard/advisors');
+    expect(screen.getByText('Invoices past due')).toBeTruthy();
+  });
+
+  it('reports an incomplete run when the successful checks returned no findings', () => {
+    run.failed = true;
+    renderPage();
+    expect(screen.getByText('Checks incomplete')).toBeTruthy();
+    expect(screen.queryByText('All clear')).toBeNull();
+  });
+
   it('lists every finding with when the checks ran', () => {
     renderPage();
     const page = screen.getByRole('region', { name: 'Advisors' });

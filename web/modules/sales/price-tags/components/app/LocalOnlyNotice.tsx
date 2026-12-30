@@ -11,6 +11,9 @@ import { useProjectStore } from '../../store/projectStore';
 import './tabConflictBanner.css';
 
 const COPY: Record<LocalOnlyReason, string> = {
+  unavailable: 'This server cannot verify project versions. Your edits are saved on this device.',
+  conflict:
+    'Another device changed this project. Your edits are saved here. Reopen the studio to compare the copies.',
   'too-large': 'This project is saved on this device only because it is too large to sync.',
   full: 'This project is saved on this device only because your account storage is full.',
 };

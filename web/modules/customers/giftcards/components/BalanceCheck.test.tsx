@@ -28,6 +28,27 @@ function check(code: string, onOpen = vi.fn()) {
 }
 
 describe('BalanceCheck', () => {
+  it('hides a previous balance and its actions when the number changes', async () => {
+    mocks.request.mockResolvedValue({
+      data: {
+        id: 'g7',
+        card_number: 'GC-7',
+        balance: 20,
+        initial_balance: 50,
+        status: 'active',
+        expires_at: '2020-01-01',
+      },
+    });
+    check('GC-7');
+    expect(await screen.findByText('Expired')).toBeTruthy();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Card number' }), {
+      target: { value: 'GC-8' },
+    });
+    expect(screen.queryByRole('button', { name: 'Open card' })).toBeNull();
+    expect(screen.queryByText('$20.00')).toBeNull();
+    expect(mocks.request).toHaveBeenCalledOnce();
+  });
+
   it('reads a card by its number and opens it', async () => {
     mocks.request.mockResolvedValue({
       data: {

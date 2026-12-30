@@ -49,6 +49,28 @@ const VARIANTS = [
 
 const answers: Record<string, () => unknown> = {
   'entity:Product:detail:p1': () => ({ ...PRODUCT, ...mocks.tax }),
+  'entity:PriceHistory:product:p1': () => ({
+    items: [
+      {
+        id: 'h1',
+        old_price: 30,
+        new_price: 40,
+        old_cost_price: 15,
+        new_cost_price: 20,
+        reason: 'Spring revision',
+      },
+      { id: 'h2', variant_id: 'v1', old_price: 40, new_price: 45, reason: 'Size change' },
+      {
+        id: 'h3',
+        old_price: 30,
+        new_price: 30,
+        old_cost_price: 10,
+        new_cost_price: 15,
+        reason: 'Supplier change',
+      },
+    ],
+    total: 3,
+  }),
   'entity:Product:stats:p1': () => ({ stockQty: 4, forecastedQty: 4, soldQty: 2 }),
   'entity:Product:nav:p1': () => ({ previous_id: 'p0', next_id: 'p2', position: 2, total: 3 }),
   'entity:ProductVariant:count:of:p1': () => VARIANTS.length,
@@ -181,6 +203,46 @@ describe('ProductDetailPage', () => {
     const prices = screen.getByText('Selling price').closest('dl');
     expect(prices?.textContent).toContain('Tax rate');
     expect(prices?.textContent).not.toMatch(/Cost|Margin/);
+    expect(screen.queryByText('Margin')).toBeNull();
+    expect(screen.queryByText('Gross profit per unit')).toBeNull();
+    expect(screen.queryByRole('spinbutton', { name: 'Target margin (%)' })).toBeNull();
+    expect(screen.getByRole('list', { name: 'Variant prices' }).textContent).not.toContain(
+      'margin',
+    );
+    const history = screen.getByRole('list', { name: 'Price changes, newest first' });
+    expect(history.textContent).not.toMatch(/cost|Supplier change/);
+  });
+
+  it('previews unit profit, flags a floor violation and calculates a target price without saving', () => {
+    mocks.tax = { min_price: 25 };
+    renderProduct('/erp/catalog/products/p1?tab=pricing');
+    const price = screen.getByRole('spinbutton', { name: 'Proposed price' });
+    fireEvent.change(price, { target: { value: '22' } });
+    expect(screen.getByText(/^Below the minimum price/)).toBeTruthy();
+    expect(screen.getByText('Gross profit per unit').closest('div')?.textContent).toContain('2');
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Target margin (%)' }), {
+      target: { value: '40' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Use target' }));
+    expect(price).toHaveProperty('value', '33.34');
+    expect(screen.queryByText(/^Below the minimum price/)).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('scopes price history to the product or one variant', () => {
+    renderProduct('/erp/catalog/products/p1?tab=pricing');
+    const history = screen.getByRole('list', { name: 'Price changes, newest first' });
+    const item = screen.getByRole('combobox', { name: 'Price history item' });
+    fireEvent.change(item, { target: { value: 'v1' } });
+    expect(history.textContent).toContain('Size change');
+    expect(history.textContent).not.toContain('Spring revision');
+    fireEvent.change(item, { target: { value: 'product' } });
+    expect(history.textContent).toContain('Spring revision');
+    expect(history.textContent).not.toContain('Size change');
+    expect(screen.getByRole('button', { name: /Download changes/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
   });
 
   it('shows somebody held to some locations their own stock and no company totals', () => {

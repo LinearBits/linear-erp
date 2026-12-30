@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   AlarmClockIcon,
   BarChart3Icon,
@@ -10,9 +10,9 @@ import {
   Table2Icon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { addDays, localIsoDay } from '@erp/kit/days';
+import { addDays, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -24,16 +24,18 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { NewButton } from '@erp/components/NewButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed as LoadFailedPanel, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed as LoadFailedPanel, NoMatches, SearchField } from '@erp/components/HubParts';
 import {
   ErpColumns,
   ErpSection,
   ErpStack,
   ErpSwitch,
+  ErpToolbar,
   ViewToggle,
   type ViewToggleOption,
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { HEADING_CONTROL } from '@erp/components/focusRescue';
 import { Segments } from '@erp/components/Segments';
 import { KpiStrip, KpiStripSkeleton, LoadFailed, SeeAll } from '@erp/components/CommerceBlocks';
 import {
@@ -135,6 +137,9 @@ export default function B2bHubPage() {
   const data = useErpResource('entity:B2bContract:hub', loadB2b);
   const [showInactive, setShowInactive] = useScreenPref<boolean>('tiers:inactive', true);
   const [renewAll, setRenewAll] = useScreenPref<boolean>('renew:all', false);
+  const [query, setQuery] = useState('');
+  const [tierId, setTierId] = useState('');
+  const [pastOnly, setPastOnly] = useState(false);
   const [termsView, setTermsView] = useViewMode<TermsView>(TERMS_MODES, 'bars', 'terms');
   const contracts = useMemo(() => data.data?.contracts ?? [], [data.data]);
   const buckets = useMemo(
@@ -160,10 +165,24 @@ export default function B2bHubPage() {
     [tiers, showInactive],
   );
   const names = useRefLabels(CUSTOMER_REF, ending);
+  const search = query.trim().toLocaleLowerCase();
+  const filtered = Boolean(search || tierId || pastOnly);
+  const shownEnding = ending.filter((row) => {
+    const tier = String(row['tier_id'] ?? '');
+    if (tierId && (tierId === 'none' ? tier !== '' : tier !== tierId)) return false;
+    if (pastOnly && (isoDayOf(row['end_date']) ?? '') >= today) return false;
+    return (
+      !search ||
+      [row['contract_number'], names.get(String(row['customer_id'] ?? ''))].some(
+        (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(search),
+      )
+    );
+  });
   const soonCount = buckets
     .filter((b) => b.key === 'past' || b.key === '30')
     .reduce((sum, b) => sum + b.count, 0);
-  const deepest = tiers.reduce((max, t) => Math.max(max, t.discount), 0);
+  const activeTiers = tiers.filter((t) => t.active);
+  const deepest = activeTiers.reduce((max, t) => Math.max(max, t.discount), 0);
   const sampled = (data.data?.activeTotal ?? 0) > contracts.length;
   const drafts = data.data?.drafts ?? 0;
   const list = erpModulePath('b2b', 'contracts');
@@ -230,14 +249,26 @@ export default function B2bHubPage() {
                 />
                 <StatTile
                   label="Tiers"
-                  value={formatCount(tiers.filter((t) => t.active).length)}
-                  hint={tiers.length ? `Up to ${formatPercent(deepest, 2)} off` : undefined}
+                  value={formatCount(activeTiers.length)}
+                  hint={activeTiers.length ? `Up to ${formatPercent(deepest, 2)} off` : undefined}
                   icon={LayersIcon}
                   to={tiersPath}
                 />
               </KpiStrip>
             )}
 
+            {sampled && (
+              <Notice
+                compact
+                title={`Showing the latest ${formatCount(contracts.length)} active contracts`}
+                description="Renewals, values and tier totals use this sample."
+                actions={
+                  <ButtonLink to={`${list}?status=active`} variant="quiet">
+                    View all active contracts
+                  </ButtonLink>
+                }
+              />
+            )}
             <ErpSection
               title="Terms ending, next 12 months"
               icon={CalendarRangeIcon}
@@ -289,7 +320,7 @@ export default function B2bHubPage() {
                 icon={AlarmClockIcon}
                 landmark
                 resetKeys={[within, renewAll]}
-                count={data.data ? ending.length : undefined}
+                count={data.data ? shownEnding.length : undefined}
                 description={`Active contracts past their end date or ending within ${within} days.`}
                 actions={
                   <>
@@ -304,8 +335,55 @@ export default function B2bHubPage() {
                 }
               >
                 <div className="p-1.5">
+                  {(ending.length > 0 || filtered) && (
+                    <ErpToolbar
+                      label="Renewal filters"
+                      start={
+                        <>
+                          <SearchField
+                            label="Search renewals"
+                            placeholder="Customer or contract"
+                            value={query}
+                            onChange={setQuery}
+                            onClear={() => setQuery('')}
+                            slashFocus
+                            className="w-52 max-w-full"
+                          />
+                          <select
+                            aria-label="Renewal tier"
+                            className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                            value={tierId}
+                            onChange={(event) => setTierId(event.target.value)}
+                          >
+                            <option value="">All tiers</option>
+                            <option value="none">No tier</option>
+                            {tiers.map((tier) => (
+                              <option key={tier.id} value={tier.id}>
+                                {tier.name}
+                              </option>
+                            ))}
+                          </select>
+                          <ErpSwitch
+                            label="Past end date only"
+                            checked={pastOnly}
+                            onChange={setPastOnly}
+                          />
+                        </>
+                      }
+                    />
+                  )}
                   {!data.data ? (
                     <Skeleton className="m-1.5 h-24" />
+                  ) : filtered && shownEnding.length === 0 ? (
+                    <NoMatches
+                      bare
+                      title="No matching contracts"
+                      onClear={() => {
+                        setQuery('');
+                        setTierId('');
+                        setPastOnly(false);
+                      }}
+                    />
                   ) : ending.length === 0 && within !== '180' ? (
                     <NoMatches
                       bare
@@ -313,6 +391,7 @@ export default function B2bHubPage() {
                       title={`No terms end in the next ${within} days`}
                       hint=""
                       clearLabel="Look 180 days ahead"
+                      focusAfterClear={HEADING_CONTROL}
                       onClear={() => setWithin('180')}
                     />
                   ) : ending.length === 0 ? (
@@ -324,17 +403,17 @@ export default function B2bHubPage() {
                   ) : (
                     <>
                       <RenewList
-                        rows={renewAll ? ending : ending.slice(0, RENEW_PREVIEW)}
+                        rows={renewAll ? shownEnding : shownEnding.slice(0, RENEW_PREVIEW)}
                         names={names}
                         today={today}
                         currency={currency}
                       />
-                      {ending.length > RENEW_PREVIEW && (
+                      {shownEnding.length > RENEW_PREVIEW && (
                         <div className="mt-1 flex flex-wrap items-center gap-2 px-1.5">
                           <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
                             {showingOf(
-                              renewAll ? ending.length : RENEW_PREVIEW,
-                              ending.length,
+                              renewAll ? shownEnding.length : RENEW_PREVIEW,
+                              shownEnding.length,
                               'contract',
                             )}
                           </span>
@@ -345,7 +424,9 @@ export default function B2bHubPage() {
                             aria-expanded={renewAll}
                             onClick={() => setRenewAll(!renewAll)}
                           >
-                            {renewAll ? 'Show fewer' : `Show all ${formatCount(ending.length)}`}
+                            {renewAll
+                              ? 'Show fewer'
+                              : `Show all ${formatCount(shownEnding.length)}`}
                           </Btn>
                         </div>
                       )}

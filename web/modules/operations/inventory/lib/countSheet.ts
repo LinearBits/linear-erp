@@ -143,21 +143,26 @@ export function summarizeCount(lines: readonly CountLine[], entries: Entries): C
   };
 }
 
-export type CountView = '' | 'uncounted' | 'differences';
+export type CountView = '' | 'uncounted' | 'differences' | 'issues';
 
 /** Lines for the view and a name/SKU search (`labelOf` gives the searchable text). */
-export function filterCountLines(
-  lines: readonly CountLine[],
+export function filterCountLines<T extends CountLine>(
+  lines: readonly T[],
   entries: Entries,
   view: CountView,
   query: string,
-  labelOf: (line: CountLine) => string,
-): CountLine[] {
+  labelOf: (line: T) => string,
+  issues?: ReadonlySet<string>,
+): T[] {
   const needle = query.trim().toLowerCase();
   return lines.filter((line) => {
     const value = parseCounted(entries[line.key]);
     if (view === 'uncounted' && value !== undefined) return false;
-    if (view === 'differences' && (typeof value !== 'number' || value === line.expected)) {
+    if (view === 'issues' && !issues?.has(line.key)) return false;
+    if (
+      view === 'differences' &&
+      (typeof value !== 'number' || variance(line.expected, value) === 0)
+    ) {
       return false;
     }
     return !needle || labelOf(line).toLowerCase().includes(needle);
@@ -175,16 +180,23 @@ export interface ScannedLine {
   readonly pack: ItemUnit | null;
 }
 
-/** Each scan code (lower-cased) to the line it finds; a code two lines share finds the later one. */
+/** A shared code is ambiguous even when it identifies two different packs on one line. */
 export function codeIndex(
   info: ReadonlyMap<string, Scannable> | undefined,
-): Map<string, ScannedLine> {
-  const map = new Map<string, ScannedLine>();
+): Map<string, ScannedLine | null> {
+  const map = new Map<string, ScannedLine | null>();
+  const index = (code: string, match: ScannedLine) => {
+    const normalized = code.trim().toLowerCase();
+    if (!normalized) return;
+    const existing = map.get(normalized);
+    if (existing === undefined) map.set(normalized, match);
+    else if (existing?.key !== match.key || existing.pack !== match.pack) map.set(normalized, null);
+  };
   for (const [key, item] of info ?? []) {
     for (const pack of item.packs ?? []) {
-      if (pack.barcode) map.set(pack.barcode.toLowerCase(), { key, pack });
+      if (pack.barcode) index(pack.barcode, { key, pack });
     }
-    for (const code of item.codes) map.set(code.toLowerCase(), { key, pack: null });
+    for (const code of item.codes) index(code, { key, pack: null });
   }
   return map;
 }

@@ -100,9 +100,62 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('PosTerminalPage', () => {
+  it('prefills the pairing field from a scanned link and removes the credential from the address', async () => {
+    verifyTerminal.mockResolvedValueOnce(null);
+    const token = 'a'.repeat(64);
+    window.history.replaceState(null, '', `/erp/pos/pair?lang=en#pair=${token}`);
+    render(<PosTerminalPage />);
+    expect(await screen.findByDisplayValue(token)).toBeTruthy();
+    expect(window.location.search).toBe('?lang=en');
+    expect(window.location.hash).toBe('');
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('reads a pairing image locally and requires confirmation before claiming it', async () => {
+    verifyTerminal.mockResolvedValueOnce(null);
+    const token = 'b'.repeat(64);
+    const detect = vi.fn(async () => [{ rawValue: `/erp/pos/pair#pair=${token}` }]);
+    const bitmap = { close: vi.fn() };
+    const decode = vi.fn(async () => bitmap);
+    vi.stubGlobal('createImageBitmap', decode);
+    vi.stubGlobal(
+      'BarcodeDetector',
+      class {
+        detect = detect;
+      },
+    );
+    render(<PosTerminalPage />);
+    const input = await screen.findByLabelText('Pairing QR image');
+    const file = new File(['image'], 'pair.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByDisplayValue(token)).toBeTruthy();
+    expect(decode).toHaveBeenCalledWith(file);
+    expect(detect).toHaveBeenCalledWith(bitmap);
+    expect(bitmap.close).toHaveBeenCalledOnce();
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('refuses unrelated clipboard content and accepts a spaced numeric code', async () => {
+    verifyTerminal.mockResolvedValueOnce(null);
+    const readText = vi
+      .fn()
+      .mockResolvedValueOnce('unrelated text')
+      .mockResolvedValueOnce('1234 5678');
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { readText } });
+    render(<PosTerminalPage />);
+    const paste = await screen.findByRole('button', { name: 'Paste code or link' });
+    fireEvent.click(paste);
+    expect(await screen.findByText(/Use an 8-digit pairing code/)).toBeTruthy();
+    fireEvent.click(paste);
+    expect(await screen.findByDisplayValue('12345678')).toBeTruthy();
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
   it('never asks a paired till to pair again when the server cannot be reached', async () => {
     verifyTerminal.mockRejectedValueOnce(new Error('Network error'));
     verifyTerminal.mockResolvedValue({

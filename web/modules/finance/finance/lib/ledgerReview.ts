@@ -1,4 +1,5 @@
 import { callErpFunction } from '@erp-platform/api/client';
+import { matchTerms } from '@erp/kit/termSearch';
 
 /**
  * The ledger review (`getLedgerAnomalies`): the posted journals of a window
@@ -123,6 +124,51 @@ export function severityCopy(severity: string) {
 /** The journal's name in a list: its number, or that it has none. */
 export function journalName(flag: Pick<LedgerFlag, 'number'>): string {
   return flag.number || 'Unnumbered journal';
+}
+
+export function filterFlags(
+  flags: readonly LedgerFlag[],
+  query: string,
+  kind: string,
+  priority: string,
+): readonly LedgerFlag[] {
+  const matches = matchTerms(query);
+  return flags.filter((flag) => {
+    if (priority && flag.severity !== priority) return false;
+    if (kind && !flag.reasons.some((reason) => reason.kind === kind)) return false;
+    return matches(
+      journalName(flag),
+      flag.description,
+      flag.date,
+      flag.posted,
+      flag.manual ? 'By hand' : 'By the system',
+      ...flag.reasons.flatMap((reason) => [
+        kindLabel(reason.kind),
+        reason.detail,
+        reason.account_name ?? '',
+        reason.other_account_name ?? '',
+      ]),
+    );
+  });
+}
+
+export function reviewExport(flags: readonly LedgerFlag[], currency: string, decimals: number) {
+  return flags.map((flag) => [
+    journalName(flag),
+    flag.date,
+    flag.posted,
+    flag.manual ? 'By hand' : 'By the system',
+    severityCopy(flag.severity).label,
+    flag.amount.toFixed(decimals),
+    currency,
+    flag.description,
+    flag.reasons.map((reason) => kindLabel(reason.kind)).join(' · '),
+    flag.reasons
+      .flatMap((reason) => [reason.account_name, reason.other_account_name])
+      .filter(Boolean)
+      .join(' · '),
+    flag.reasons.map((reason) => reason.detail).join(' · '),
+  ]);
 }
 
 /** The summary's counts by reason, the most frequent first. */

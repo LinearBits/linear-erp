@@ -186,7 +186,8 @@ export function timeInputValue(at: Date): string {
  */
 export function atDayTime(day: string, time: string): Date | null {
   const t = /^(\d{2}):(\d{2})$/.exec(time);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !t) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !t || Number(t[1]) >= 24 || Number(t[2]) >= 60)
+    return null;
   const start = Date.parse(localDayStart(day));
   if (Number.isNaN(start)) return null;
   const target = Number(t[1]) * 60 + Number(t[2]);
@@ -232,7 +233,15 @@ export interface WaitingParty {
  */
 export function waitlist(reservations: readonly ErpRecord[], now: Date): readonly WaitingParty[] {
   return reservations
-    .filter((r) => text(r, 'status').toLowerCase() === 'pending' && !text(r, 'table_layout_id'))
+    .filter((r) => {
+      const arrival = timeOf(r);
+      return (
+        text(r, 'status').toLowerCase() === 'pending' &&
+        !text(r, 'table_layout_id') &&
+        arrival !== null &&
+        arrival <= now.getTime()
+      );
+    })
     .map((record) => {
       const since = timeOf(record) ?? now.getTime();
       return {

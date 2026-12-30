@@ -17,6 +17,14 @@ const order = {
 };
 
 describe('order invoicing', () => {
+  it('keeps fractional quantities at the precision used for deliveries', () => {
+    const lines = orderInvoiceLines({ items: [{ quantity: 0.3, invoiced_quantity: 0.1 }] });
+    expect(fullPartDraft(lines)).toEqual({ 0: '0.2' });
+    expect(partInvoiceRequest('so-1', lines, fullPartDraft(lines))['lines']).toEqual([
+      { line: 0, quantity: 0.2 },
+    ]);
+  });
+
   it('shows what each line has left to invoice', () => {
     const lines = orderInvoiceLines(order);
     expect(lines.map((l) => [l.name, l.ordered, l.invoiced, l.open])).toEqual([

@@ -41,8 +41,10 @@ function buildLines<S>(
   specs: readonly LineSpec<S>[],
   current: S,
   previous: S | null | undefined,
+  decimals = 2,
 ): StatementLine[] {
   const out: StatementLine[] = [];
+  const threshold = 0.5 / 10 ** decimals;
   for (const spec of specs) {
     if (!spec.get) {
       out.push({
@@ -57,14 +59,14 @@ function buildLines<S>(
     }
     const now = num(spec.get(current));
     const before = previous ? num(spec.get(previous)) : null;
-    if (spec.optional && Math.abs(now) < 0.005 && Math.abs(before ?? 0) < 0.005) continue;
+    if (spec.optional && Math.abs(now) < threshold && Math.abs(before ?? 0) < threshold) continue;
     out.push({
       key: spec.key,
       label: spec.label,
       kind: spec.kind,
       current: now,
       previous: before,
-      change: percentChange(now, before),
+      change: percentChange(now, before, decimals),
       ...(spec.costly ? { costly: true } : {}),
     });
   }
@@ -297,8 +299,9 @@ const BALANCE_SHEET: readonly LineSpec<BalanceSheet>[] = [
 export function balanceSheetLines(
   current: BalanceSheet,
   previous?: BalanceSheet | null,
+  decimals = 2,
 ): StatementLine[] {
-  return buildLines(BALANCE_SHEET, current, previous);
+  return buildLines(BALANCE_SHEET, current, previous, decimals);
 }
 
 const CASH_FLOW: readonly LineSpec<CashFlow>[] = [
@@ -369,10 +372,21 @@ export function cashFlowLines(current: CashFlow, previous?: CashFlow | null): St
   return buildLines(CASH_FLOW, current, previous);
 }
 
+/** Subtract the same minor units that the statement displays. */
+export function amountChange(line: StatementLine, decimals: number): number | null {
+  if (line.current === null || line.previous === null) return null;
+  const scale = 10 ** decimals;
+  return (Math.round(line.current * scale) - Math.round(line.previous * scale)) / scale;
+}
+
 /** Statement lines as CSV rows: label, current, and the comparison when there is one. */
 export function statementCsv(
   lines: readonly StatementLine[],
-  columns: { readonly current: string; readonly previous?: string | undefined },
+  columns: {
+    readonly current: string;
+    readonly previous?: string | undefined;
+    readonly showAmountChange?: boolean | undefined;
+  },
   /** The currency's minor-unit digits the amounts are written with. */
   decimals = 2,
 ): { header: string[]; rows: (string | number)[][] } {
@@ -380,7 +394,9 @@ export function statementCsv(
   const header = [
     'Line',
     columns.current,
-    ...(withPrevious ? [columns.previous ?? '', 'Change %'] : []),
+    ...(withPrevious
+      ? [columns.previous ?? '', columns.showAmountChange ? 'Change amount' : 'Change %']
+      : []),
   ];
   const rows = lines.map((line) => [
     line.kind === 'heading' ? line.label.toUpperCase() : line.label,
@@ -388,7 +404,11 @@ export function statementCsv(
     ...(withPrevious
       ? [
           line.previous === null ? '' : line.previous.toFixed(decimals),
-          line.change === null ? '' : line.change.toFixed(1),
+          columns.showAmountChange
+            ? (amountChange(line, decimals)?.toFixed(decimals) ?? '')
+            : line.change === null
+              ? ''
+              : line.change.toFixed(1),
         ]
       : []),
   ]);

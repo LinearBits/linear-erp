@@ -295,6 +295,15 @@ describe('the manager screen', () => {
     expect(tillRequestFrom(row, now + 10 * 60_000)?.stale).toBe(true);
   });
 
+  it('stops offering decisions at the countdown boundary or without a readable time', () => {
+    expect(tillRequestFrom(row, Date.parse('2026-11-28T12:10:00Z'))?.stale).toBe(true);
+    const unknownTime = {
+      id: 'apr-3',
+      raw_payload: { binding: { action: 'cash_out', resource_id: 'till-1' } },
+    };
+    expect(tillRequestFrom(unknownTime, now)).toMatchObject({ submittedAt: null, stale: true });
+  });
+
   it('shows a void at the sale total but decides it with no bound amount', () => {
     const voidRow = {
       id: 'apr-2',

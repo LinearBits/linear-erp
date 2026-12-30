@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, ScrollTextIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
 import { getEntity } from '@erp-platform/api/client';
@@ -24,6 +24,7 @@ import {
   type AuditDiff,
 } from '../lib/auditLog';
 import { ActionChip, ResultChip } from '../components/AuditParts';
+import { useQueryPatch } from '../hooks/useReportParams';
 
 function DetailSection({
   title,
@@ -101,6 +102,24 @@ function ChangesTable({
 }
 
 function EntryDetail({ entry }: { readonly entry: ErpRecord }) {
+  const [, update] = useQueryPatch();
+  const user = text(entry['user_id']);
+  const entity = text(entry['entity_type']);
+  const item = text(entry['entity_id']);
+  const follow = (filters: { user?: string; entity?: string; item?: string; q?: string }) =>
+    update(
+      {
+        view: null,
+        q: null,
+        user: null,
+        entity: null,
+        item: null,
+        page: null,
+        record: null,
+        ...filters,
+      },
+      { push: true },
+    );
   const diff = auditDiff(entry);
   const perms = permissionChanges(entry['permission_changes']);
   const name = actorName(entry);
@@ -157,6 +176,33 @@ function EntryDetail({ entry }: { readonly entry: ErpRecord }) {
           </Link>
         )}
       </DetailSection>
+
+      {(user || email || entity) && (
+        <DetailSection title="Related activity">
+          <div className="flex flex-wrap gap-1">
+            {user && (
+              <Btn variant="quiet" onClick={() => follow({ user })}>
+                Same user
+              </Btn>
+            )}
+            {!user && email && (
+              <Btn variant="quiet" onClick={() => follow({ q: email })}>
+                Search by email
+              </Btn>
+            )}
+            {entity && (
+              <Btn variant="quiet" onClick={() => follow({ entity })}>
+                Same record type
+              </Btn>
+            )}
+            {entity && item && (
+              <Btn variant="quiet" onClick={() => follow({ entity, item })}>
+                Same record
+              </Btn>
+            )}
+          </div>
+        </DetailSection>
+      )}
 
       {error && (
         <DetailSection title="Error">

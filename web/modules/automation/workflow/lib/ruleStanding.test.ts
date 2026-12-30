@@ -189,4 +189,14 @@ describe('finding rules', () => {
     ).toEqual(['pos.checkout.validate']);
     expect(keys(filterRules(rules, '', 'CREDIT_check'))).toEqual(['sales.credit_check']);
   });
+
+  it('finds rules by tags and input or output fields', () => {
+    const rule = {
+      ...byKey('sales.credit_check'),
+      tags: ['Crédit'],
+      inputs: ['customer_balance'],
+      outputs: ['allowed'],
+    };
+    expect(filterRules([rule], '', 'credit balance allowed')).toEqual([rule]);
+  });
 });

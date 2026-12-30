@@ -169,6 +169,26 @@ describe('CustomerInsightsPage', () => {
     expect(within(best).getByText('$500.00')).toBeTruthy();
   });
 
+  it('prioritizes overdue purchases and limits both lists to reachable customers', () => {
+    show();
+    const winBack = screen.getByRole('table', { name: 'Customers to win back' });
+    fireEvent.click(screen.getByRole('button', { name: 'Most overdue' }));
+    expect(within(winBack).getAllByRole('row')[1]?.textContent).toContain('Unnamed customer');
+    expect(within(winBack).getAllByText(/Expected /)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Has phone' }));
+    expect(screen.getByText('Win back 1 of 2 · Best customers 0 of 1')).toBeTruthy();
+    expect(screen.getByRole('link', { name: '+201000000002' }).getAttribute('href')).toBe(
+      'tel:+201000000002',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Has email' }));
+    expect(screen.getByRole('link', { name: 'amira@example.com' }).getAttribute('href')).toBe(
+      'mailto:amira@example.com',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Win back 2 of 2 · Best customers 1 of 1')).toBeTruthy();
+    expect(new Set(state.keys).size).toBe(1);
+  });
+
   it('narrows only the two ranked lists and keeps segment totals for the entire window', () => {
     show();
     const input = screen.getByRole('searchbox', { name: 'Search customer lists' });

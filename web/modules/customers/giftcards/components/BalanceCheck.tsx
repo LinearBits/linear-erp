@@ -8,7 +8,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
 import { BalanceBar } from './BalanceBar';
-import { cardStatus, formatDay } from '../lib/giftCards';
+import { cardStatus, effectiveCardStatus, formatDay } from '../lib/giftCards';
 import { useBalanceCheck } from '../lib/giftCardsApi';
 
 /** Numbers every check, so none is answered from an earlier one (even after a remount). */
@@ -67,7 +67,10 @@ export function BalanceCheck({
           autoCapitalize="characters"
           spellCheck={false}
           enterKeyHint="search"
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => {
+            setCode(e.target.value);
+            setChecked({ code: '', attempt: 0 });
+          }}
           className="font-mono"
         />
         <Btn
@@ -105,7 +108,11 @@ export function BalanceCheck({
                   {money(result.balance)}
                 </p>
               </div>
-              <StatusChip option={cardStatus(result.status)} />
+              <StatusChip
+                option={cardStatus(
+                  effectiveCardStatus({ status: result.status, expires_at: result.expiresAt }),
+                )}
+              />
             </div>
             <BalanceBar balance={result.balance} initial={result.initial} />
             <div className="flex items-center justify-between gap-2">

@@ -1,12 +1,12 @@
 import type { MouseEventHandler } from 'react';
-import { CrosshairIcon, ExternalLinkIcon, XIcon } from 'lucide-react';
+import { CrosshairIcon, ExternalLinkIcon, RefreshCwIcon, XIcon } from 'lucide-react';
+import { CopyButton } from '@erp/components/CopyButton';
 import { Btn, chromeText, cn, focusRing, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import {
   buildRunSteps,
-  failedStepId,
   formatDuration,
   runDurationMs,
   summarizeRunSteps,
@@ -18,6 +18,9 @@ import { RunStatusChip } from '../components/RunStatusChip';
 export function TestRunPanel({
   run,
   error,
+  loading,
+  onRefresh,
+  visibleSteps,
   now,
   onShowStep,
   onClose,
@@ -25,14 +28,23 @@ export function TestRunPanel({
 }: {
   readonly run: WorkflowRun | undefined;
   readonly error: string | null;
+  readonly loading: boolean;
+  readonly onRefresh: () => void;
+  readonly visibleSteps: readonly string[];
   readonly now: number;
   readonly onShowStep: (nodeId: string) => void;
   readonly onClose: () => void;
   /** Click handler for the link out of the designer (asks first while there are unsaved changes). */
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
 }) {
-  const summary = run ? summarizeRunSteps(buildRunSteps(run)) : null;
-  const failedId = run ? failedStepId(run) : undefined;
+  const steps = run ? buildRunSteps(run) : [];
+  const summary = run ? summarizeRunSteps(steps) : null;
+  const onCanvas = steps.filter((step) => visibleSteps.includes(step.nodeId));
+  const problem = onCanvas.find((step) => runPresentation(step.record?.status).phase === 'failed');
+  const waiting = onCanvas.find((step) => runPresentation(step.record?.status).phase === 'waiting');
+  const warning = onCanvas.find((step) => step.record?.warnings.length);
+  const focus = problem ?? waiting ?? warning;
+  const focusLabel = problem ? 'Show failed step' : waiting ? 'Show waiting step' : 'Show warning';
   const live = run ? runPresentation(run.status).live : true;
   const duration = run ? formatDuration(runDurationMs(run, now)) : '';
   const runPath = run ? erpModulePath('workflow', `executions/${encodeURIComponent(run.id)}`) : '';
@@ -49,7 +61,20 @@ export function TestRunPanel({
     >
       <header className="flex items-center gap-2">
         <h2 className={cn(chromeText.sm, 'flex-1 font-semibold text-ink')}>Test run</h2>
-        {run ? <RunStatusChip status={run.status} /> : <RunStatusChip status="submitted" />}
+        {run ? (
+          <RunStatusChip status={run.status} />
+        ) : (
+          !error && <RunStatusChip status="submitted" />
+        )}
+        {run && <CopyButton value={run.id} label="Copy test run ID" />}
+        <Btn
+          size="xs"
+          variant="ghost"
+          aria-label="Refresh test run"
+          loading={loading}
+          icon={<RefreshCwIcon aria-hidden="true" className="size-3.5" />}
+          onClick={onRefresh}
+        />
         <button
           tabIndex={0}
           type="button"
@@ -72,7 +97,7 @@ export function TestRunPanel({
           {progress}
           {summary.failed > 0 ? `, ${formatCount(summary.failed)} failed` : ''}
           {duration ? ` · ${duration}` : ''}
-          {live ? ' · updating…' : ''}
+          {live && !error ? ' · updating…' : ''}
         </p>
       )}
       {run?.error && (
@@ -86,20 +111,21 @@ export function TestRunPanel({
           {run.error}
         </p>
       )}
-      {error && !run && (
+      {error && (
         <p role="alert" className={cn(chromeText.sm, 'text-bad')}>
+          {run ? 'Could not refresh the run. ' : ''}
           {error}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {failedId && (
+        {focus && (
           <Btn
             variant="ghost"
             size="xs"
             icon={<CrosshairIcon aria-hidden="true" className="size-3.5" />}
-            onClick={() => onShowStep(failedId)}
+            onClick={() => onShowStep(focus.nodeId)}
           >
-            Show failed step
+            {focusLabel}
           </Btn>
         )}
         {run && (

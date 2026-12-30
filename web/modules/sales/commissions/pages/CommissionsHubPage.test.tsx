@@ -167,6 +167,36 @@ const bodyRows = (table: HTMLElement) =>
     .filter((row) => row.closest('tbody') !== null);
 
 describe('CommissionsHubPage', () => {
+  it('filters employees by name and entry status, then opens their entries', () => {
+    loaded();
+    render(page());
+    const board = () => within(screen.getByRole('list', { name: 'Employees by net commission' }));
+    const employee = screen.getByRole('searchbox', { name: 'Find an employee' });
+    fireEvent.change(employee, { target: { value: 'ruiz' } });
+    expect(board().queryByText('Bo Chen')).toBeNull();
+    expect(
+      board().getByRole('link', { name: 'Commission entries for Ana Ruiz' }).getAttribute('href'),
+    ).toBe('/erp/commissions/entries?f.employee_id=emp-1&status=all');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Employees with entries' }), {
+      target: { value: 'pending' },
+    });
+    expect(screen.getByText('No matching employees')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(board().getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('withholds payout amounts and actions when approved entries were cut short', () => {
+    loaded();
+    state.owed.data = {
+      items: [{ id: 'e-9', employee_id: 'emp-1', commission_amount: 20, status: 'approved' }],
+      total: 1001,
+    };
+    render(page());
+    expect(screen.getByText(/Only part of the approved history/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pay out Ana Ruiz' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Approved, not paid: $20.00' })).toBeNull();
+  });
+
   it('ranks the employees and shows what is owed once loaded', () => {
     loaded();
     render(page());
@@ -543,6 +573,7 @@ describe('CommissionsHubPage', () => {
       );
       vi.mocked(callErpFunction).mockResolvedValue({ results: [{ ok: true }, { ok: true }] });
       render(page());
+      expect(screen.getByRole('link', { name: 'Approved, not paid: $24.00' })).toBeTruthy();
       const sheet = openPayOut();
       expect(within(sheet).getByText('$15.00')).toBeTruthy();
       fireEvent.click(within(sheet).getByRole('button', { name: 'Bank' }));

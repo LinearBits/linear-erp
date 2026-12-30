@@ -156,6 +156,17 @@ export interface MonthGrid {
 
 const WORKED: ReadonlySet<CellKind> = new Set(['present', 'late', 'half_day']);
 
+/** The visible rows alone contribute to the daily headcount. */
+export function attendanceByDay(rows: MonthGrid['rows'], days: readonly string[]) {
+  const counts = new Map(days.map((day) => [day, 0]));
+  for (const row of rows) {
+    for (const cell of row.cells) {
+      if (WORKED.has(cell.kind)) counts.set(cell.day, (counts.get(cell.day) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /** A record's hours as payroll counts them: none for an absent or on-leave record. */
 export function countedHours(row: Pick<AttendanceRow, 'status' | 'clockIn' | 'clockOut'>): number {
   return WORKED.has(row.status) ? workedHours(row) : 0;
@@ -192,7 +203,6 @@ export function attendanceGrid(input: {
     list.push(leave);
     leaveBy.set(leave.employeeId, list);
   }
-  const inByDay = new Map<string, number>(input.days.map((d) => [d, 0]));
   const totals = { present: 0, late: 0, absent: 0, leave: 0, hours: 0, unrecorded: 0 };
   const rows = input.employeeIds.map((employeeId) => {
     let present = 0;
@@ -214,7 +224,6 @@ export function attendanceGrid(input: {
         if (record.status === 'on_leave') leaveDays += 1;
         if (WORKED.has(record.status)) {
           present += 1;
-          inByDay.set(day, (inByDay.get(day) ?? 0) + 1);
         }
         return { day, kind: record.status, records, hours: worked };
       }
@@ -237,7 +246,7 @@ export function attendanceGrid(input: {
     totals.unrecorded += unrecorded;
     return { employeeId, cells, present, late, absent, leave: leaveDays, hours, unrecorded };
   });
-  return { rows, inByDay, totals };
+  return { rows, inByDay: attendanceByDay(rows, input.days), totals };
 }
 
 /**

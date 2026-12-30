@@ -88,10 +88,10 @@ def test_predictor_per_key_locks_allow_parallel_loads_and_dedupe_same_key(
         f_slow_1 = pool.submit(p._load, "slow.task", ctx_1)
         assert slow_started.wait(timeout=5)
 
-        # A second thread loading the SAME (task, scope) waits for the first load (no duplicate load).
+        # A second thread loading the SAME (task, scope) waits instead of duplicating work.
         f_slow_2 = pool.submit(p._load, "slow.task", ctx_1)
 
-        # Meanwhile, a DIFFERENT (task, scope) MUST load immediately without blocking on global lock.
+        # Meanwhile, a DIFFERENT (task, scope) MUST load without blocking on a global lock.
         fast_loaded = p._load("fast.task", ctx_2)
         assert fast_loaded.model.startswith("model:fast.task:")
 

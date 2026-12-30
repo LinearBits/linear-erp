@@ -2,16 +2,18 @@ import { useId, useState, type Ref } from 'react';
 import { CalculatorIcon } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpStack } from '@erp/components/PageKit';
+import { Segments } from '@erp/components/Segments';
 import { ruleStudioPath } from '@erp/components/automationIndex';
 import type { TaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
 import { formatPercent } from '../lib/format';
 import { quoteTax, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCoverage';
 
-/** A typed net amount ("1,250.50" or "1.250,50" or "12,50"), or null when invalid. */
-function netAmount(text: string): number | null {
+/** A typed amount ("1,250.50" or "1.250,50" or "12,50"), or null when invalid. */
+function parseAmount(text: string, decimals: number): number | null {
   const cleaned = text.replace(/\s+/g, '');
-  if (!cleaned) return null;
+  if (!/^[\d.,]+$/.test(cleaned)) return null;
   let normalized = cleaned;
   const lastComma = cleaned.lastIndexOf(',');
   const lastDot = cleaned.lastIndexOf('.');
@@ -22,14 +24,15 @@ function netAmount(text: string): number | null {
         : cleaned.replace(/,/g, '');
   } else if (lastComma > -1) {
     const afterComma = cleaned.length - lastComma - 1;
-    normalized = afterComma === 3 ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
+    const grouped = afterComma === 3 && (decimals !== 3 || lastComma !== cleaned.indexOf(','));
+    normalized = grouped ? cleaned.replace(/,/g, '') : cleaned.replace(',', '.');
   }
   const net = Number(normalized);
-  return Number.isFinite(net) && net >= 0 ? net : null;
+  return Number.isSafeInteger(Math.round(net * 10 ** decimals)) ? net : null;
 }
 
 /**
- * The tax on a net amount in a zone for a tax category, rule by rule. A bad
+ * The tax on an amount in a zone for a tax category, rule by rule. A bad
  * amount is flagged once the field is left, not while a value such as "-" or
  * "." is still being typed, and the flag goes as soon as the amount is fixed.
  */
@@ -57,14 +60,33 @@ export function TaxCalculator({
   readonly money: (value: number) => string;
 }) {
   const categoryListId = useId();
-  const { zoneId, setZoneId, category, setCategory, amount, setAmount } = inputs;
+  const {
+    zoneId,
+    setZoneId,
+    category,
+    setCategory,
+    amount,
+    setAmount,
+    included,
+    setIncluded,
+    comparison,
+    setComparison,
+  } = inputs;
   const quoteZone = zones.some((z) => z.zone.id === zoneId)
     ? zoneId
     : defaultZoneId || zones[0]?.zone.id || '';
-  const net = netAmount(amount);
-  const [amountFlagged, setAmountFlagged] = useState(net === null);
+  const parsed = parseAmount(amount, decimals);
+  const [amountFlagged, setAmountFlagged] = useState(parsed === null);
   const quote =
-    quoteZone && net !== null ? quoteTax(rules, quoteZone, category, net, decimals) : null;
+    quoteZone && parsed !== null
+      ? quoteTax(rules, quoteZone, category, parsed, decimals, included)
+      : null;
+  const compared = zones.find(({ zone }) => zone.id === comparison && zone.id !== quoteZone);
+  const second =
+    compared && parsed !== null
+      ? quoteTax(rules, compared.zone.id, category, parsed, decimals, included)
+      : null;
+  const activeZone = zones.find(({ zone }) => zone.id === quoteZone)?.zone;
 
   if (loading && zones.length === 0) {
     return (
@@ -83,6 +105,15 @@ export function TaxCalculator({
 
   return (
     <ErpStack tight className="p-[var(--erp-panel-pad,0.75rem)]">
+      <Segments
+        label="Price basis"
+        value={included ? 'gross' : 'net'}
+        options={[
+          { value: 'net', label: 'Before tax' },
+          { value: 'gross', label: 'Tax included' },
+        ]}
+        onChange={(value) => setIncluded(value === 'gross')}
+      />
       <div className="grid grid-cols-2 gap-[var(--erp-gap,0.5rem)]">
         <Field label="Zone" dense className="col-span-2">
           <select
@@ -99,9 +130,9 @@ export function TaxCalculator({
           </select>
         </Field>
         <Field
-          label="Net amount"
+          label={included ? 'Amount including tax' : 'Net amount'}
           dense
-          error={amountFlagged && net === null ? 'Enter an amount of zero or more.' : undefined}
+          error={amountFlagged && parsed === null ? 'Enter an amount of zero or more.' : undefined}
         >
           <TextInput
             placeholder="100.00"
@@ -111,9 +142,9 @@ export function TaxCalculator({
             value={amount}
             onChange={(e) => {
               setAmount(e.target.value);
-              if (netAmount(e.target.value) !== null) setAmountFlagged(false);
+              if (parseAmount(e.target.value, decimals) !== null) setAmountFlagged(false);
             }}
-            onBlur={(e) => setAmountFlagged(netAmount(e.currentTarget.value) === null)}
+            onBlur={(e) => setAmountFlagged(parseAmount(e.currentTarget.value, decimals) === null)}
           />
         </Field>
         <Field label="Tax category" dense>
@@ -130,6 +161,24 @@ export function TaxCalculator({
             ))}
           </datalist>
         </Field>
+        {zones.length > 1 && (
+          <Field label="Compare with" dense className="col-span-2">
+            <select
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={compared?.zone.id ?? ''}
+              onChange={(e) => setComparison(e.target.value)}
+            >
+              <option value="">No comparison</option>
+              {zones
+                .filter(({ zone }) => zone.id !== quoteZone)
+                .map(({ zone }) => (
+                  <option key={zone.id} value={zone.id}>
+                    {zone.name}
+                  </option>
+                ))}
+            </select>
+          </Field>
+        )}
       </div>
       {quote ? (
         <dl
@@ -139,6 +188,12 @@ export function TaxCalculator({
           )}
           aria-live="polite"
         >
+          {included && (
+            <div className="flex justify-between gap-2 py-2">
+              <dt className="text-ink3">Before tax</dt>
+              <dd className="erp-num m-0 text-ink">{money(quote.net)}</dd>
+            </div>
+          )}
           {quote.lines.map((line) => (
             <div
               key={line.rule.id}
@@ -161,12 +216,34 @@ export function TaxCalculator({
             <dt className="text-ink3">Total with tax</dt>
             <dd className="erp-num m-0 text-ink2">{money(quote.gross)}</dd>
           </div>
-          <div className="flex items-center justify-between gap-2 py-2 text-xs">
+          {second && compared && (
+            <div className="flex flex-col gap-1 py-2">
+              <dt className="font-medium text-ink">
+                {compared.zone.name} · {formatPercent(second.rate)}
+              </dt>
+              <dd className="m-0 text-ink2">
+                {money(second.tax)} tax · {money(included ? second.net : second.gross)}{' '}
+                {included ? 'before tax' : 'total'}
+              </dd>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
             <span className="text-ink3">
-              {zones.find((z) => z.zone.id === quoteZone)?.zone.isDefault === false
+              {activeZone?.isDefault === false
                 ? 'Preview only — non-default zones need a tax rule override.'
                 : 'Uses active tax zone rules. A tax policy of your own goes first.'}
             </span>
+            <CopyButton
+              label="Copy tax quote"
+              text="Copy quote"
+              value={[
+                [activeZone?.name, category.trim()].filter(Boolean).join(' · '),
+                `Before tax: ${money(quote.net)}`,
+                ...quote.lines.map((line) => `${line.rule.name}: ${money(line.tax)}`),
+                `Tax at ${formatPercent(quote.rate)}: ${money(quote.tax)}`,
+                `Total with tax: ${money(quote.gross)}`,
+              ].join('\n')}
+            />
             <ButtonLink to={ruleStudioPath('tax.determine_rate')}>Tax policy</ButtonLink>
           </div>
         </dl>

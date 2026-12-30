@@ -74,6 +74,27 @@ afterEach(() => {
 });
 
 describe('SupplierOverviewPage', () => {
+  it('keeps the supplier balance available without reading orders for a vendor-only role', () => {
+    mocks.denied = ['purchaseorder:view'];
+    renderPage();
+    expect(mocks.keys.some((key) => key.startsWith('entity:PurchaseOrder:'))).toBe(false);
+    expect(screen.queryByText('Purchase orders')).toBeNull();
+    expect(screen.queryByText('Open orders')).toBeNull();
+    expect(screen.getByText('You owe')).toBeTruthy();
+  });
+
+  it('shows orders without receiving actions when the viewer lacks receive permission', () => {
+    mocks.denied = ['purchaseorder:receive'];
+    mocks.orders.data = {
+      items: [{ id: 'po-1', order_number: 'PO-1', status: 'sent', total: 40 }],
+      total: 250,
+    };
+    renderPage();
+    expect(screen.getByText('PO-1')).toBeTruthy();
+    expect(screen.getByText(/Latest 1 of 250/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Receive PO-1' })).toBeNull();
+  });
+
   it('raises one alert for failed orders and keeps the panels that need them quiet', () => {
     mocks.orders.error = 'Server unavailable';
     renderPage();

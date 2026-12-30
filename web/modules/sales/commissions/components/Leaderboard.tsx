@@ -36,6 +36,9 @@ export const RANKED_LIMIT = 12;
 const employeePath = (employeeId: string) =>
   `${erpModulePath('hr', 'employees')}?record=${encodeURIComponent(employeeId)}`;
 
+const entriesPath = (employeeId: string) =>
+  `${erpModulePath('commissions', 'entries')}?f.employee_id=${encodeURIComponent(employeeId)}&status=all`;
+
 const nameOf = (names: ReadonlyMap<string, string>, employeeId: string) =>
   names.get(employeeId) ?? 'Employee';
 
@@ -48,12 +51,12 @@ export function RankedLeaderboard({ rows, names, money, payout }: LeaderboardPro
         const name = nameOf(names, row.employeeId);
         const rate = effectiveRate(row);
         return (
-          <li key={row.employeeId}>
+          <li key={row.employeeId} className="flex flex-wrap items-center gap-1">
             <Link
               to={employeePath(row.employeeId)}
               className={cn(
                 focusRing,
-                'flex min-h-8 items-center gap-2.5 rounded px-1.5 py-[var(--erp-cell-y,0.4rem)] hover:bg-panel2',
+                'flex min-h-8 min-w-0 flex-1 items-center gap-2.5 rounded px-1.5 py-[var(--erp-cell-y,0.4rem)] hover:bg-panel2',
               )}
             >
               <span className={cn(chromeText.xs, 'erp-num w-4 text-ink3')}>
@@ -104,6 +107,13 @@ export function RankedLeaderboard({ rows, names, money, payout }: LeaderboardPro
                   style={{ width: `${Math.max(4, (Math.abs(row.net) / top) * 100)}%` }}
                 />
               </span>
+            </Link>
+            <Link
+              to={entriesPath(row.employeeId)}
+              aria-label={`Commission entries for ${name}`}
+              className={cn(focusRing, chromeText.xs, 'rounded p-1 text-ink2 hover:underline')}
+            >
+              Entries
             </Link>
           </li>
         );
@@ -158,12 +168,21 @@ export function LeaderboardTable({ rows, names, money, payout }: LeaderboardProp
       header: 'Employee',
       sortable: true,
       render: (row) => (
-        <Link
-          to={employeePath(row.employeeId)}
-          className={cn(focusRing, 'rounded text-ink hover:underline')}
-        >
-          {nameOf(names, row.employeeId)}
-        </Link>
+        <span className="flex flex-col items-start gap-0.5">
+          <Link
+            to={employeePath(row.employeeId)}
+            className={cn(focusRing, 'rounded text-ink hover:underline')}
+          >
+            {nameOf(names, row.employeeId)}
+          </Link>
+          <Link
+            to={entriesPath(row.employeeId)}
+            aria-label={`Commission entries for ${nameOf(names, row.employeeId)}`}
+            className={cn(focusRing, chromeText.xs, 'rounded text-ink2 hover:underline')}
+          >
+            Entries
+          </Link>
+        </span>
       ),
     },
     {

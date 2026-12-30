@@ -166,7 +166,11 @@ export function snippetOf(text: string, terms: readonly string[], width = 180): 
 export function searchIndex(
   index: SearchIndex,
   query: string,
-  options: { readonly limit?: number } = {},
+  options: {
+    readonly limit?: number;
+    readonly headingsOnly?: boolean;
+    readonly exact?: boolean;
+  } = {},
 ): SearchHit[] {
   const terms = queryTerms(query);
   if (!terms.length) return [];
@@ -174,12 +178,15 @@ export function searchIndex(
   const best = new Map<SearchSource, { chunk: Chunk; score: number }>();
   for (const chunk of index.chunks) {
     const title = chunk.titleLower;
+    const body = options.headingsOnly ? '' : chunk.lower;
+    if (options.exact && ![title, chunk.headingLower, body].some((value) => value.includes(phrase)))
+      continue;
     let score = 0;
     let all = true;
     for (const term of terms) {
       const inTitle = title.includes(term);
       const inHeading = chunk.headingLower.includes(term);
-      const inText = occurrences(chunk.lower, term, 5);
+      const inText = occurrences(body, term, 5);
       if (!inTitle && !inHeading && !inText) {
         all = false;
         break;
@@ -190,7 +197,7 @@ export function searchIndex(
     if (terms.length > 1) {
       if (title.includes(phrase)) score += 10;
       if (chunk.headingLower.includes(phrase)) score += 5;
-      if (chunk.lower.includes(phrase)) score += 3;
+      if (body.includes(phrase)) score += 3;
     }
     const current = best.get(chunk.source);
     if (!current || score > current.score) best.set(chunk.source, { chunk, score });

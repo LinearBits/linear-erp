@@ -68,11 +68,19 @@ describe('ProjectConflictMergeSheet', () => {
     const prodGroup = screen.getByRole('group', { name: 'Resolution for Tea' });
     fireEvent.click(prodGroup.querySelectorAll('button')[0]!); // Keep mine
 
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find changes' }), {
+      target: { value: 'tea' },
+    });
+    expect(screen.queryByRole('group', { name: 'Resolution for My label' })).toBeNull();
+    expect(screen.getByText('1 of 2 changes')).toBeTruthy();
+
     fireEvent.click(screen.getByRole('button', { name: /apply merge/i }));
     expect(onApply).toHaveBeenCalledTimes(1);
     const merged = onApply.mock.calls[0]![0] as ProjectDoc;
     expect(merged.nodes.map((n) => n.data.name)).toEqual(['Server label', 'My label (mine)']);
     expect(merged.products.p1?.price).toBe(450);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset choices' }));
+    expect(prodGroup.querySelectorAll('button')[1]?.getAttribute('aria-pressed')).toBe('true');
 
     fireEvent.click(screen.getByRole('button', { name: /save as copy instead/i }));
     expect(onKeepCopy).toHaveBeenCalledTimes(1);

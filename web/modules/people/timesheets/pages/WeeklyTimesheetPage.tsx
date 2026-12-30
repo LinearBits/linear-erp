@@ -12,7 +12,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField } from '@erp/kit/entity';
-import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatList, formatWeekday } from '@erp/kit/format';
 import { callErpFunction, createEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -24,6 +24,7 @@ import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
+import { PeriodStepper } from '@erp/components/PeriodStepper';
 import {
   ErpGrid,
   ErpSection,
@@ -40,12 +41,13 @@ import {
   hoursToLog,
   MAX_DAY_HOURS,
   isSheetOpen,
+  loggedEntries,
+  sheetWeek,
   sheetOptionLabel,
   sheetStatus,
   sheetStatusLabel,
   takesHours,
   totalHours,
-  weekOf,
   withoutDays,
 } from '../lib/weekly';
 import { loadSheetEntries } from '../lib/sheetEntries';
@@ -65,7 +67,9 @@ export default function WeeklyTimesheetPage() {
   const canCreate = can('timesheets:create');
   const formRef = useRef<HTMLElement>(null);
   const [projectId, setProjectId] = useState('');
-  const [hoursByDay, setHoursByDay] = useState<Record<string, string>>({});
+  const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
+  const [weeks, setWeeks] = useState<Record<string, string>>({});
+  const [dailyHours, setDailyHours] = useState('8');
   const [busy, setBusy] = useState<Busy>(null);
   const [showWeekend, setShowWeekend] = useScreenPref<boolean>('weekend', true);
   const weekend = useCompanyWeekend();
@@ -104,23 +108,44 @@ export default function WeeklyTimesheetPage() {
     (signal) => loadSheetEntries([selectedSheetId], signal),
   );
 
-  // The Monday week holding the company's today; the approvals queue groups sheets the same way.
-  const weekDays = useMemo(() => weekOf(localIsoDay(), weekend), [weekend]);
+  const selectedSheet = sheetRows.find((s) => String(s.id) === selectedSheetId);
+  const today = localIsoDay();
+  const week = sheetWeek(selectedSheet, weeks[selectedSheetId] ?? today, weekend);
+  const weekDays = week.days;
+  const hoursByDay = drafts[selectedSheetId] ?? {};
+  const setHoursByDay = (change: (previous: Record<string, string>) => Record<string, string>) =>
+    setDrafts((previous) => ({
+      ...previous,
+      [selectedSheetId]: change(previous[selectedSheetId] ?? {}),
+    }));
+  const logged = useMemo(() => loggedEntries(entries.data?.items ?? []), [entries.data]);
+  const loggedThisWeek = logged.filter(
+    (entry) => entry.day && entry.day >= week.first && entry.day <= week.last,
+  );
+  const blankWorkdays = weekDays.filter(
+    (day) =>
+      !day.weekend &&
+      !hoursByDay[day.date]?.trim() &&
+      !loggedThisWeek.some((entry) => entry.day === day.date && !entry.voided),
+  );
   const weekendNames = formatList(
     weekDays.filter((day) => day.weekend).map((day) => formatWeekday(day.date, 'long')),
   );
-  const weekRange = dayRangeLabel(weekDays[0]?.date ?? '', weekDays[6]?.date ?? '');
+  const weekRange = dayRangeLabel(week.first, week.last);
   const shownDays = showWeekend ? weekDays : weekDays.filter((day) => !day.weekend);
   const toLog = hoursToLog(hoursByDay, shownDays);
-  const unlogged = hoursToLog(hoursByDay, weekDays).length > 0;
+  const unlogged = Object.values(hoursByDay).some((value) => Number(value) > 0);
+  const hasDraft = Object.values(drafts).some((draft) =>
+    Object.values(draft).some((value) => Number(value) > 0),
+  );
   const invalidDay = shownDays.some((day) => dayHoursError(hoursByDay[day.date]) !== null);
-  const { guard, prompt } = useUnsavedChanges(unlogged, {
+  const { guard, prompt } = useUnsavedChanges(hasDraft, {
     title: 'Submit without the typed hours?',
     body: 'Hours typed in the grid are not logged yet. A submitted timesheet is locked, so they cannot be added to it later. Cancel, then choose Log entered hours, to keep them.',
     confirmLabel: 'Submit anyway',
   });
 
-  const selectedStatus = sheetStatus(sheetRows.find((s) => String(s.id) === selectedSheetId));
+  const selectedStatus = sheetStatus(selectedSheet);
   const sheetChosen = selectedSheetId !== '';
   // Logging creates entries; submitting edits the timesheet (submitTimesheet).
   const mayLog = can('timesheet_entries:create');
@@ -202,6 +227,7 @@ export default function WeeklyTimesheetPage() {
         { id: selectedSheetId },
       );
       invalidateErpResources('entity:Timesheet');
+      setHoursByDay(() => ({}));
       toast.push(
         sent?.status === 'approved'
           ? 'Timesheet approved. Your approval rule asks nobody to decide it.'
@@ -229,7 +255,9 @@ export default function WeeklyTimesheetPage() {
             disabled={submitDisabled}
             loading={busy === 'submit'}
             icon={<SendIcon className="size-3.5" />}
-            onClick={() => guard(() => void handleSubmitSheet())}
+            onClick={() =>
+              unlogged ? guard(() => void handleSubmitSheet()) : void handleSubmitSheet()
+            }
           >
             {busy === 'submit' ? 'Submitting…' : 'Submit timesheet'}
           </Btn>
@@ -318,7 +346,7 @@ export default function WeeklyTimesheetPage() {
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={selectedSheetId}
-                    disabled={sheetsLoading}
+                    disabled={sheetsLoading || busy !== null}
                     aria-busy={sheetsLoading}
                     onChange={(e) => setSelectedSheetId(e.target.value)}
                   >
@@ -336,6 +364,7 @@ export default function WeeklyTimesheetPage() {
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={projectId}
+                    disabled={busy !== null}
                     onChange={(e) => setProjectId(e.target.value)}
                   >
                     <option value="">General / no project</option>
@@ -348,6 +377,67 @@ export default function WeeklyTimesheetPage() {
                 </Field>
               </ErpGrid>
 
+              <ErpToolbar
+                label="Week and workdays"
+                start={
+                  <PeriodStepper
+                    label={weekRange}
+                    unit="week"
+                    onToday={() => {
+                      if (!busy)
+                        setWeeks((previous) => ({ ...previous, [selectedSheetId]: today }));
+                    }}
+                    todayLabel="Current week"
+                    onStep={(step) =>
+                      setWeeks((previous) => ({
+                        ...previous,
+                        [selectedSheetId]: addDays(week.first, step * 7),
+                      }))
+                    }
+                    canStepBack={busy === null && week.previous}
+                    canStepForward={busy === null && week.next}
+                  />
+                }
+                end={
+                  <div className="flex flex-wrap items-center gap-2">
+                    <TextInput
+                      aria-label="Hours per blank workday"
+                      type="number"
+                      min="0"
+                      max={MAX_DAY_HOURS}
+                      step="0.25"
+                      value={dailyHours}
+                      className="w-20"
+                      disabled={!canLog}
+                      onChange={(event) => setDailyHours(event.target.value)}
+                    />
+                    <Btn
+                      type="button"
+                      variant="quiet"
+                      disabled={
+                        !canLog ||
+                        !entries.data ||
+                        entries.loading ||
+                        !!entries.error ||
+                        entries.data.truncated ||
+                        !blankWorkdays.length ||
+                        Number(dailyHours) <= 0 ||
+                        !!dayHoursError(dailyHours)
+                      }
+                      onClick={() =>
+                        setHoursByDay((previous) => ({
+                          ...previous,
+                          ...Object.fromEntries(
+                            blankWorkdays.map(({ date }) => [date, dailyHours]),
+                          ),
+                        }))
+                      }
+                    >
+                      Fill blank workdays
+                    </Btn>
+                  </div>
+                }
+              />
               <ErpGrid min="5rem" fit role="group" label="Hours per day">
                 {shownDays.map((day) => {
                   const error = dayHoursError(hoursByDay[day.date]);
@@ -368,7 +458,7 @@ export default function WeeklyTimesheetPage() {
                         step="0.25"
                         placeholder="0"
                         className="erp-num"
-                        readOnly={busy === 'log'}
+                        readOnly={!canLog}
                         value={hoursByDay[day.date] ?? ''}
                         onChange={(e) =>
                           setHoursByDay((prev) => ({ ...prev, [day.date]: e.target.value }))
@@ -383,10 +473,17 @@ export default function WeeklyTimesheetPage() {
                 label="Week actions"
                 start={
                   <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-                    Week total{' '}
+                    Pending{' '}
                     <strong className="erp-num font-semibold text-ink">
                       {hoursLabel(totalHours(toLog))}
                     </strong>
+                    {entries.data && (
+                      <>
+                        {' '}
+                        · Logged {hoursLabel(totalHours(loggedThisWeek))}
+                        {entries.data.truncated ? '+' : ''}
+                      </>
+                    )}
                   </p>
                 }
                 end={

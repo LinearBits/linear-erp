@@ -47,6 +47,7 @@ function defaultGroups(): readonly ShortcutGroup[] {
       title: 'On a list',
       keys: [
         ['/', 'Search the list'],
+        [', / .', 'Previous or next page'],
         ['n', 'New record'],
         ['j / k', 'Move down or up the rows'],
         ['Enter', 'Open the highlighted row'],

@@ -38,6 +38,8 @@ function renderRunner({
       target="calc"
       payload="{}"
       onPayloadChange={onPayloadChange}
+      onFormat={vi.fn()}
+      onClearHistory={vi.fn()}
       payloadError={payloadError}
       payloadRef={createRef<HTMLTextAreaElement>()}
       result={result}
@@ -94,5 +96,18 @@ describe('TestRunner', () => {
     expect(within(items[0] as HTMLElement).getByText('Error')).toBeTruthy();
     expect(within(items[0] as HTMLElement).getByText('Boom')).toBeTruthy();
     expect(within(items[1] as HTMLElement).getByText(`${formatCount(1234)} ms`)).toBeTruthy();
+  });
+
+  it('only restores the payload for a run of the selected function', () => {
+    const onPayloadChange = vi.fn();
+    renderRunner({
+      onPayloadChange,
+      history: [
+        run({ payload: '{"a":1}' }),
+        run({ id: 'run-2', name: 'other', payload: '{"b":2}' }),
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore payload' }));
+    expect(onPayloadChange).toHaveBeenCalledWith('{"a":1}');
   });
 });

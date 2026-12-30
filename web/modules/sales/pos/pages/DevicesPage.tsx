@@ -3,12 +3,13 @@ import {
   ExternalLinkIcon,
   Link2Icon,
   MonitorSmartphoneIcon,
+  QrCodeIcon,
   UnlinkIcon,
   UsersIcon,
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { humanize, type ErpEntityField } from '@erp/kit/entity';
-import { erpModulePath } from '@erp/erpPaths';
+import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
@@ -27,6 +28,7 @@ import { usePageKeys } from '@erp/components/pageKeys';
 import { HardwarePrinterPanel } from '../components/HardwarePrinterPanel';
 import { PairSheet } from '../components/PairSheet';
 import { PosSecurityPanel } from '../components/PosSecurityPanel';
+import { TerminalAccessSheet } from '../components/TerminalAccessSheet';
 import { listDevices, unpairDevice, type PairedDevice } from '../lib/posApi';
 import { errorText } from '../lib/errors';
 
@@ -54,6 +56,7 @@ export default function DevicesPage() {
   const registerRefs = useMemo(() => rows.map((d) => ({ register_id: d.register_id })), [rows]);
   const registerNames = useRefLabels(REGISTER_REF, registerRefs);
   const [pairing, setPairing] = useState(false);
+  const [showAccess, setShowAccess] = useState(false);
   const [unpairing, setUnpairing] = useState<PairedDevice | null>(null);
   const [fleetFilter, setFleetFilter] = useState<'all' | 'recent' | 'stale'>('all');
   const [busy, setBusy] = useState(false);
@@ -175,7 +178,7 @@ export default function DevicesPage() {
             Till staff
           </ButtonLink>
           <a
-            href="/erp/pos/terminal"
+            href={ERP_PATHS.posTerminal}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(
@@ -186,6 +189,13 @@ export default function DevicesPage() {
             <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
             Open POS terminal
           </a>
+          <Btn
+            variant="quiet"
+            icon={<QrCodeIcon className="size-3.5" />}
+            onClick={() => setShowAccess(true)}
+          >
+            Terminal QR
+          </Btn>
           {mayManage && (
             <Btn
               variant="primary"
@@ -200,6 +210,7 @@ export default function DevicesPage() {
       }
     >
       <ErpStack>
+        {showAccess && <TerminalAccessSheet onClose={() => setShowAccess(false)} />}
         {devices.data && (
           <StudioStatBar
             label="Paired terminal health"

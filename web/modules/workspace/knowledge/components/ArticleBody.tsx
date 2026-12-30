@@ -43,7 +43,11 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
           )}
         >
           {items.map((item, index) => (
-            <li key={index} className="break-words whitespace-pre-wrap">
+            <li
+              key={index}
+              data-article-block={i - items.length + 1 + index}
+              className="break-words whitespace-pre-wrap"
+            >
               {item.kind === 'check' ? (
                 <span className="flex items-start gap-2">
                   {item.checked ? (
@@ -72,7 +76,7 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
       case 'heading': {
         const Tag = block.level === 1 ? 'h3' : block.level === 2 ? 'h4' : 'h5';
         out.push(
-          <Tag key={i} className={HEADING_CLASS[block.level]}>
+          <Tag key={i} data-article-block={i} className={HEADING_CLASS[block.level]}>
             {block.text}
           </Tag>,
         );
@@ -82,6 +86,7 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
         out.push(
           <blockquote
             key={i}
+            data-article-block={i}
             className="my-3 border-s-2 border-edge2 ps-3 break-words whitespace-pre-wrap text-ink2 italic"
           >
             {block.text}
@@ -92,6 +97,7 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
         out.push(
           <pre
             key={i}
+            data-article-block={i}
             className={cn(
               chromeText.xs,
               'my-3 overflow-x-auto rounded-md border border-edge bg-panel2 p-3 font-mono whitespace-pre text-ink',
@@ -106,11 +112,20 @@ export function ArticleBody({ blocks }: { readonly blocks: readonly ArticleBlock
         break;
       default:
         out.push(
-          <p key={i} className="my-2 break-words whitespace-pre-wrap">
+          <p key={i} data-article-block={i} className="my-2 break-words whitespace-pre-wrap">
             {block.text}
           </p>,
         );
     }
   }
-  return <div className={cn(chromeText.base, 'erp-article max-w-[72ch] text-ink')}>{out}</div>;
+  return (
+    <div
+      className={cn(
+        chromeText.base,
+        'erp-article text-ink [&_[data-article-block]:focus]:rounded [&_[data-article-block]:focus]:bg-accentbg',
+      )}
+    >
+      {out}
+    </div>
+  );
 }

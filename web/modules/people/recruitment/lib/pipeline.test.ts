@@ -52,6 +52,8 @@ describe('recruitment pipeline', () => {
 
   it('reads applications and postings, dropping unknown stages', () => {
     expect(toApplication({ id: 'a', status: 'archived' })).toBeNull();
+    expect(toApplication({ id: 'a', status: 'constructor' })).toBeNull();
+    expect(moveTarget('__proto__', 'hired')).toBeNull();
     expect(
       toApplication({ id: 'a', candidate_name: 'Jo', created_at: '2026-11-02T10:00:00Z' }),
     ).toEqual(expect.objectContaining({ status: 'applied', appliedDate: '2026-11-02' }));

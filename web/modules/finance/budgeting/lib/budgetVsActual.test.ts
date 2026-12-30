@@ -32,6 +32,19 @@ function row(partial: Partial<BudgetVsActualRow>): BudgetVsActualRow {
 }
 
 describe('budget against actual', () => {
+  it('shows a thousandth of a dinar posted and over budget', () => {
+    const lines = budgetLines(
+      {
+        rows: [row({ budgeted: 0, actual: 0.001, available: -0.001, encumbered: 0 })],
+      },
+      3,
+    );
+    expect(lines[0]?.health).toBe('over');
+    expect(filterBudgetLines(lines, { health: 'all', query: '', unused: false }, 3)).toHaveLength(
+      1,
+    );
+  });
+
   it('labels lines and measures what is used', () => {
     const [line] = budgetLines({ rows: [row({})] });
     expect(line).toMatchObject({

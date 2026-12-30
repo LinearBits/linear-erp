@@ -27,6 +27,9 @@ describe('b2b hub', () => {
 
   it('lists what ends by the horizon, past ones first', () => {
     expect(endingContracts(contracts, '2026-12-31').map((c) => c.id)).toEqual(['a', 'b']);
+    expect(endingContracts([{ ...contracts[0], end_date: '2026-11-31' }], '2026-12-31')).toEqual(
+      [],
+    );
   });
 
   it('spreads endings over the months ahead', () => {

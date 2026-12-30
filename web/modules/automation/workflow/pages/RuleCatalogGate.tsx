@@ -11,7 +11,8 @@ export function RuleCatalogGate({
   catalog,
   children,
 }: {
-  readonly catalog: Pick<ErpResource<readonly LogicRule[]>, 'data' | 'error' | 'reload'>;
+  readonly catalog: Pick<ErpResource<readonly LogicRule[]>, 'data' | 'error' | 'reload'> &
+    Partial<Pick<ErpResource<readonly LogicRule[]>, 'lastError'>>;
   readonly children: ReactNode;
 }) {
   if (!catalog.data) {
@@ -28,13 +29,14 @@ export function RuleCatalogGate({
       </ErpStack>
     );
   }
+  const refreshError = catalog.lastError ?? catalog.error;
   return (
     <>
-      {catalog.error && (
+      {refreshError && (
         <RefreshFailed
           quiet
           what="the latest business rules"
-          error={catalog.error}
+          error={refreshError}
           onRetry={catalog.reload}
         />
       )}

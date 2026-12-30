@@ -33,7 +33,7 @@ export function orderInvoiceLines(order: Record<string, unknown>): readonly Orde
       text(item['description']) ||
       text(item['sku']) ||
       `Line ${index + 1}`;
-    const open = ordered - invoiced;
+    const open = Math.round((ordered - invoiced) * 1e4) / 1e4;
     return {
       index,
       name,

@@ -60,7 +60,11 @@ const NEAR_LIMIT_PCT = 90;
 export const isRevenueLine = (row: Pick<BudgetVsActualRow, 'account_type'>): boolean =>
   (row.account_type ?? '').toLowerCase() === 'revenue';
 
-export function budgetLines(response: BudgetVsActualResponse | null | undefined): BudgetLineView[] {
+export function budgetLines(
+  response: BudgetVsActualResponse | null | undefined,
+  decimals = 2,
+): BudgetLineView[] {
+  const threshold = 0.5 / 10 ** decimals;
   return (response?.rows ?? []).map((row) => {
     const budgeted = numberOf(row.budgeted);
     const actual = numberOf(row.actual);
@@ -70,7 +74,7 @@ export function budgetLines(response: BudgetVsActualResponse | null | undefined)
       budgeted > 0 ? ((actual + encumbered) / budgeted) * 100 : actual + encumbered > 0 ? 100 : 0;
     const health: LineHealth = isRevenueLine(row)
       ? 'ok'
-      : available < -0.005
+      : available <= -threshold
         ? 'over'
         : usedPct >= NEAR_LIMIT_PCT
           ? 'near'
@@ -133,18 +137,17 @@ interface LineFilter {
   readonly unused: boolean;
 }
 
-const isUnused = (line: BudgetLineView): boolean =>
-  Math.abs(line.actual) < 0.005 && Math.abs(line.encumbered) < 0.005;
-
 /** The lines a report shows for its health tab, search, and unused-lines choice. */
 export function filterBudgetLines(
   lines: readonly BudgetLineView[],
   { health, query, unused }: LineFilter,
+  decimals = 2,
 ): readonly BudgetLineView[] {
+  const threshold = 0.5 / 10 ** decimals;
   return lines.filter(
     (line) =>
       (health === 'all' || line.health === health) &&
-      (unused || !isUnused(line)) &&
+      (unused || Math.abs(line.actual) >= threshold || Math.abs(line.encumbered) >= threshold) &&
       matchesQuery(query, line.label, line.account),
   );
 }
@@ -166,6 +169,7 @@ const LINE_SORT_VALUE: Readonly<Record<string, (line: BudgetLineView) => string 
   account: (l) => l.account,
   budgeted: (l) => l.budgeted,
   actual: (l) => l.actual,
+  variance: (l) => l.variance,
   encumbered: (l) => l.encumbered,
   available: (l) => l.available,
   used: (l) => l.usedPct,

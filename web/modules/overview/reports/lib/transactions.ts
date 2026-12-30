@@ -1,5 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
+import { currencyMinorUnits } from '@erp/kit/format';
 import { dayAxisLabel, dayOfInstant, daysBetween, isoDayOf } from '@erp/kit/days';
 import { num } from '@erp/kit/salesAnalytics';
 import { sortRowsBy } from '@erp/kit/sort';
@@ -59,8 +60,9 @@ export interface TransactionsView {
   readonly journals: number;
   readonly debit: number;
   readonly credit: number;
-  /** Debits less credits, rounded to cents; 0 when the window balances. */
+  /** Debits less credits in the company currency. */
   readonly difference: number;
+  readonly differences: ReadonlyMap<string, number>;
   readonly byType: readonly TypeTotal[];
   readonly byAccount: readonly AccountTotal[];
   /** Debits posted per day across the window (count = lines). */
@@ -70,7 +72,6 @@ export interface TransactionsView {
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-const cents = (value: number) => Math.round(value * 100) / 100;
 
 /** What posted the line; a line's own debit/credit side says nothing about that. */
 function postingType(row: Row): string {
@@ -110,9 +111,12 @@ export function compareLines(a: LedgerLine, b: LedgerLine): number {
 export function shapeTransactions(
   raw: RawTransactionReport,
   window: { readonly from: string; readonly to: string },
+  currency?: string,
 ): TransactionsView {
+  const scale = 10 ** currencyMinorUnits(currency);
+  const round = (value: number) => Math.round(value * scale) / scale;
   const lines = (raw.rows ?? []).map(mapLedgerLine).sort(compareLines);
-  const journals = new Set<string>();
+  const journals = new Map<string, number>();
   const types = new Map<string, { lines: number; debit: number }>();
   const accounts = new Map<string, { lines: number; debit: number; credit: number }>();
   const days = daysBetween(window.from, window.to);
@@ -123,7 +127,10 @@ export function shapeTransactions(
   let debit = 0;
   let credit = 0;
   for (const line of lines) {
-    if (line.journalId) journals.add(line.journalId);
+    if (line.journalId) {
+      const previous = journals.get(line.journalId) ?? 0;
+      journals.set(line.journalId, previous + (line.debit - line.credit));
+    }
     debit += line.debit;
     credit += line.credit;
     const t = types.get(line.type) ?? { lines: 0, debit: 0 };
@@ -143,24 +150,32 @@ export function shapeTransactions(
       point.count++;
     }
   }
+  const differences = new Map<string, number>();
+  if (!raw.incomplete) {
+    for (const [id, net] of journals) {
+      const difference = round(net);
+      if (difference) differences.set(id, difference);
+    }
+  }
   return {
     from: window.from,
     to: window.to,
     lines,
     journals: journals.size,
-    debit: cents(debit),
-    credit: cents(credit),
-    difference: cents(debit - credit),
+    debit: round(debit),
+    credit: round(credit),
+    difference: round(debit - credit),
+    differences,
     byType: [...types.entries()]
-      .map(([type, t]) => ({ type, label: typeLabel(type), ...t, debit: cents(t.debit) }))
+      .map(([type, t]) => ({ type, label: typeLabel(type), ...t, debit: round(t.debit) }))
       .sort((a, b) => b.debit - a.debit || b.lines - a.lines || a.label.localeCompare(b.label)),
     byAccount: [...accounts.entries()]
       .map(([accountId, a]) => ({
         accountId,
         lines: a.lines,
-        debit: cents(a.debit),
-        credit: cents(a.credit),
-        net: cents(a.debit - a.credit),
+        debit: round(a.debit),
+        credit: round(a.credit),
+        net: round(a.debit - a.credit),
       }))
       .sort((a, b) => b.debit + b.credit - (a.debit + a.credit)),
     daily: [...daily.values()],
@@ -172,15 +187,25 @@ export interface LineFilter {
   readonly account: string;
   readonly type: string;
   readonly q: string;
+  readonly side?: 'debit' | 'credit' | '';
+  readonly journal?: string;
+  readonly differencesOnly?: boolean;
 }
 
 /** `type` matches exactly ('' = any); `q` searches the reference and description. */
-export function filterLines(lines: readonly LedgerLine[], filter: LineFilter): LedgerLine[] {
+export function filterLines(
+  lines: readonly LedgerLine[],
+  filter: LineFilter,
+  differences?: ReadonlyMap<string, number>,
+): LedgerLine[] {
   const needle = filter.q.trim().toLowerCase();
   const anyType = filter.type === '';
   return lines.filter(
     (line) =>
       (!filter.account || line.accountId === filter.account) &&
+      (!filter.journal || line.journalId === filter.journal) &&
+      (!filter.side || line[filter.side] !== 0) &&
+      (!filter.differencesOnly || differences?.has(line.journalId)) &&
       (anyType || line.type === filter.type || (filter.type === '-' && line.type === '')) &&
       (!needle ||
         line.reference.toLowerCase().includes(needle) ||

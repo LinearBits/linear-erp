@@ -345,16 +345,16 @@ func TestRetryFromTheFailedStep_OtherRefusals(t *testing.T) {
 func TestStepLineage(t *testing.T) {
 	base := func() ([]wftypes.Node, []wftypes.Edge) {
 		return []wftypes.Node{
-			{ID: "t", Type: "receive-erp-event", Inputs: []wftypes.Parameter{{Name: "eventName", Value: "sale.created"}}},
-			{ID: "a", Type: "step", Metadata: map[string]string{"step": "a"}},
-			{ID: "b", Type: "step"},
-			{ID: "side", Type: "step"},
-			{ID: "note", Type: "sticky-note"},
-		}, []wftypes.Edge{
-			{Source: "t", Target: "a", SourceOutput: "payload", TargetInput: "record"},
-			{Source: "a", Target: "b"},
-			{Source: "t", Target: "side"},
-		}
+				{ID: "t", Type: "receive-erp-event", Inputs: []wftypes.Parameter{{Name: "eventName", Value: "sale.created"}}},
+				{ID: "a", Type: "step", Metadata: map[string]string{"step": "a"}},
+				{ID: "b", Type: "step"},
+				{ID: "side", Type: "step"},
+				{ID: "note", Type: "sticky-note"},
+			}, []wftypes.Edge{
+				{Source: "t", Target: "a", SourceOutput: "payload", TargetInput: "record"},
+				{Source: "a", Target: "b"},
+				{Source: "t", Target: "side"},
+			}
 	}
 	nodeList, edges := base()
 	reference := stepLineage(nodeList, edges)

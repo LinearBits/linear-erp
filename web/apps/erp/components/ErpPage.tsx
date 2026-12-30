@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { PinIcon, PinOffIcon, Rows3Icon, Rows4Icon, type LucideIcon } from 'lucide-react';
 import {
   cn,
@@ -98,6 +98,7 @@ export function ErpPage({
   readonly size?: PageContainerSize | undefined;
 }) {
   const titleId = useId();
+  const body = useRef<HTMLDivElement>(null);
   const screen = useModuleScreen();
   const contentWidth = useErpPrefsSlice((p) => p.contentWidth);
   const density = useErpPrefsSlice((p) => p.density);
@@ -141,12 +142,13 @@ export function ErpPage({
                 <Rows4Icon aria-hidden="true" className="size-4" />
               )}
             </button>
-            <ViewOptions registry={registry} />
+            <ViewOptions registry={registry} body={body} />
             <PinButton title={title} />
           </>
         }
       />
       <div
+        ref={body}
         className={cn(
           'erp-page__body min-h-0 min-w-0 flex-1',
           fill

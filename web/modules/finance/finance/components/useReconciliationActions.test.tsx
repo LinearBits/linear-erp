@@ -44,7 +44,6 @@ function renderActions() {
       useReconciliationActions({
         accountId,
         decimals,
-        data: undefined,
         range: { from: '2026-11-01', to: '2026-11-30' },
         onWiden: mocks.widen,
       }),

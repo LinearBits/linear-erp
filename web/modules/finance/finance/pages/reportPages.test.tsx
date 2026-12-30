@@ -201,6 +201,46 @@ afterEach(() => {
 });
 
 describe('Financial statements', () => {
+  it('compares a chosen date and shows the money change from a zero base', () => {
+    mocks.answers['fn:getBalanceSheet::2026-05-15'] = {
+      ...BALANCE_SHEET,
+      assets: { ...BALANCE_SHEET.assets, current: { ...BALANCE_SHEET.assets.current, cash: 0 } },
+    };
+    renderAt(<BalanceSheetPage />, '/?as_of=2026-11-30&compare=custom&against=2026-05-15');
+    expect(screen.getByLabelText('Comparison date')).toHaveProperty('value', '2026-05-15');
+    fireEvent.click(screen.getByRole('switch', { name: 'Show amount changes' }));
+    const cash = within(screen.getByRole('table', { name: 'Balance sheet' })).getByRole('row', {
+      name: /Cash & bank/,
+    });
+    expect(cash.textContent).toContain('$0.00');
+    expect(cash.textContent?.match(/\$800\.00/g)).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText('Comparison date'), { target: { value: '2026-12-31' } });
+    expect(screen.getByText('Choose a date before the balance sheet date.')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Change amount' })).toBeNull();
+  });
+
+  it('searches account names and codes without changing the statement', () => {
+    renderAt(<BalanceSheetPage />, '/?as_of=2026-11-30');
+    fireEvent.click(screen.getByRole('button', { name: /Accounts behind the figures/ }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find accounts' }), {
+      target: { value: '4000' },
+    });
+    expect(screen.queryByRole('link', { name: /1000 Cash/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /4000 Sales/ })).toBeTruthy();
+    expect(screen.getByText('Balanced')).toBeTruthy();
+  });
+
+  it('does not report a zero difference as an imbalance amount when accounts are unclassified', () => {
+    mocks.answers['fn:getBalanceSheet::2026-11-30'] = {
+      ...BALANCE_SHEET,
+      is_balanced: false,
+      unclassified: [ACCOUNTS[0]],
+    };
+    renderAt(<BalanceSheetPage />, '/?as_of=2026-11-30');
+    expect(screen.getByText('Out of balance')).toBeTruthy();
+    expect(screen.queryByText('Out by $0.00')).toBeNull();
+  });
+
   it('profit and loss shows its figures, statement, and freshness', () => {
     renderAt(<ProfitLossPage />, '/?from=2026-11-01&to=2026-11-30');
     expect(screen.getByRole('table', { name: 'Profit and loss' })).toBeTruthy();

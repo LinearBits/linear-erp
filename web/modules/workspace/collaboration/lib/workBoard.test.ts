@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayShortLabel } from '@erp/kit/days';
+import { dayShortLabel, setCompanyTimeZone } from '@erp/kit/days';
 import { boardStats, compareTasks, dueInfo, taskBoardFilter, taskMovePatch } from './workBoard';
 
 const now = new Date(2026, 10, 28, 12);
@@ -57,6 +57,26 @@ describe('work board', () => {
         now,
       ),
     ).toEqual({ open: 3, inProgress: 1, review: 1, completed: 1, overdue: 1, urgent: 2 });
+  });
+
+  it('uses the company calendar for timestamps and keeps date-only deadlines open until day end', () => {
+    setCompanyTimeZone('Asia/Tokyo');
+    try {
+      const now = new Date('2026-11-28T16:00:00Z');
+      expect(dueInfo({ status: 'todo', due_at: '2026-11-29' }, now)).toEqual({
+        label: 'Due today',
+        tone: 'warn',
+      });
+      expect(dueInfo({ status: 'todo', due_at: '2026-11-28T14:00:00Z' }, now)).toEqual({
+        label: 'Overdue 1 d',
+        tone: 'bad',
+      });
+      expect(dueInfo({ status: 'todo', due_at: '2026-11-29T15:00:00Z' }, now)?.label).toBe(
+        'Due tomorrow',
+      );
+    } finally {
+      setCompanyTimeZone(undefined);
+    }
   });
 
   it('orders urgent and soon-due work first', () => {

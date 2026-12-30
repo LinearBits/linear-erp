@@ -1,7 +1,13 @@
 import { CODE_LANGUAGES, type CodeLanguage } from '../shared/code-languages';
 import { epochKey, isDateMs } from './sidebar-tools';
 import { isValidZone } from './time-extras';
-import { formatClock, formatLongDate, formatZoneName, type EpochUnit } from './time-format';
+import {
+  formatClock,
+  formatLongDate,
+  formatZoneName,
+  parseEpoch,
+  type EpochUnit,
+} from './time-format';
 
 interface StoredEpoch {
   unit?: EpochUnit;
@@ -49,8 +55,7 @@ export function readStoredEpoch(read: (key: string) => string | null): StoredEpo
 }
 
 /**
- * A shared link's zone (`z`) and moment (`t`). More than eleven digits reads
- * as milliseconds, otherwise seconds.
+ * A shared link's zone (`z`) and moment (`t`). Earlier links infer the unit from length.
  */
 export function sharedEpochLink(search: string): {
   zone: string | null;
@@ -60,12 +65,20 @@ export function sharedEpochLink(search: string): {
   const sharedZone = params.get('z');
   const sharedMoment = params.get('t');
   let moment: { ms: number; unit: EpochUnit } | null = null;
-  if (sharedMoment && /^-?\d{1,13}$/.test(sharedMoment)) {
-    const unit: EpochUnit = sharedMoment.replace('-', '').length > 11 ? 'milliseconds' : 'seconds';
-    const ms = unit === 'milliseconds' ? Number(sharedMoment) : Number(sharedMoment) * 1000;
-    if (Number.isFinite(ms)) moment = { ms, unit };
+  if (sharedMoment && /^-?\d{1,16}$/.test(sharedMoment)) {
+    const unit: EpochUnit =
+      params.get('unit') === 'ms' || sharedMoment.replace('-', '').length > 11
+        ? 'milliseconds'
+        : 'seconds';
+    const ms = parseEpoch(sharedMoment, unit);
+    if (ms !== null) moment = { ms, unit };
   }
   return { zone: sharedZone && isValidZone(sharedZone) ? sharedZone : null, moment };
+}
+
+export function momentSearch(moment: number, zone: string): string {
+  const params = new URLSearchParams({ t: String(moment), z: zone, unit: 'ms' });
+  return params.toString();
 }
 
 /** The moment as plain text: its date and zone, Unix and ISO values, and the world clock. */

@@ -51,6 +51,10 @@ A typical module folder holds:
 - **The operator console.** The host shows it at `/admin/erp` to the platform owner and to people granted ERP platform access. It covers tenants, users, audit and roles, billing and plans, tenant modules, feature flags, templates, data tools, logs, failed events, announcements, demo requests and health. View-only access disables every control that changes something.
 - **The ERP API client** in `erpPlatform/api/`. `client.ts` sends requests with the LinearBits session cookie, adds the workspace and company headers, and gives each write an idempotency key. `session.ts` keeps the open workspace. `useErpResource` reads and caches data for screens.
 
+In platform collections, search for several words across fields, including names with accents.
+For more than 25 results, choose a page size or jump directly to a page. Changing the size
+keeps the first visible result on screen.
+
 ## Add or change a module
 
 1. Follow [Adding an ERP domain](apps/erp/README.md#adding-an-erp-domain) for the manifest.

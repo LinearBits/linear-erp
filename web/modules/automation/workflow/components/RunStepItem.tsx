@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Link, useHref, useLocation } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ruleStudioPath, workflowRunPath } from '@erp/components/automationPaths';
 import { ruleName, versionWords } from '@erp/components/automationWords';
+import { CopyButton } from '@erp/components/CopyButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -137,6 +138,7 @@ export function StepItem({
   mayDecide = false,
   runFailed = false,
   expandData = false,
+  selected = false,
 }: {
   readonly step: RunStep;
   readonly last: boolean;
@@ -148,7 +150,16 @@ export function StepItem({
   readonly runFailed?: boolean | undefined;
   /** Opens every step's data. */
   readonly expandData?: boolean | undefined;
+  readonly selected?: boolean | undefined;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const { key } = useLocation();
+  const href = useHref({ search: new URLSearchParams({ step: step.key }).toString() });
+  useEffect(() => {
+    if (!selected) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'center' });
+  }, [selected, key]);
   const Icon = stepIcon(step.kind, step.data);
   const rec = step.record;
   const failed = stepPresentation(rec?.status).phase === 'failed';
@@ -178,11 +189,20 @@ export function StepItem({
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2 pb-5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className={cn(chromeText.sm, 'min-w-0 truncate font-semibold text-ink')}>
+          <h3
+            ref={heading}
+            aria-current={selected ? 'step' : undefined}
+            tabIndex={-1}
+            className={cn(chromeText.sm, focusRing, 'min-w-0 truncate font-semibold text-ink')}
+          >
             {step.title}
           </h3>
           {kind !== step.title && <span className={cn(chromeText.xs, 'text-ink3')}>{kind}</span>}
           <span className="ms-auto flex items-center gap-2">
+            <CopyButton
+              value={new URL(href, window.location.href).href}
+              label={`Copy link to ${step.title}${rec && rec.attempt > 1 ? `, attempt ${formatCount(rec.attempt)}` : ''}`}
+            />
             {step.durationMs !== null && (
               <span className={cn(chromeText.xs, 'erp-num text-ink3')}>
                 {formatDuration(step.durationMs)}

@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { EqualIcon, PackagePlusIcon, ScanLineIcon } from 'lucide-react';
+import { ArrowDownIcon, EqualIcon, PackagePlusIcon, ScanLineIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, NoMatches, SearchField } from '@erp/components/HubParts';
-import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { CELL } from '../components/links';
+import { SHOWN_STEP } from '../hooks/useLineFocus';
 import type { Drafts, SheetLine } from '../lib/countSession';
 import type { CountSummary, CountView, Entries } from '../lib/countSheet';
 import type { PackCounts } from '../lib/countPacks';
@@ -15,9 +16,6 @@ import { CountLineRow, type LineActions } from './CountLineRow';
 
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
 
-/** Lines rendered at a time; the rest load on request. */
-export const SHOWN_STEP = 150;
-
 /**
  * The count sheet's lines: what the books expect, the counted entry, and the
  * difference. A blind sheet hides the books (and what gives them away) so the
@@ -25,6 +23,7 @@ export const SHOWN_STEP = 150;
  */
 export function CountSheetTable({
   lines,
+  start,
   shown,
   view,
   query,
@@ -39,11 +38,13 @@ export function CountSheetTable({
   infoOf,
   lineActions,
   onShowMore,
+  onShowEarlier,
   onShowAll,
   actions,
 }: {
   /** The lines the view and search leave. */
   readonly lines: readonly SheetLine[];
+  readonly start: number;
   /** How many of them are rendered. */
   readonly shown: number;
   readonly view: CountView;
@@ -63,13 +64,19 @@ export function CountSheetTable({
   readonly infoOf: (line: SheetLine) => LineInfo;
   readonly lineActions: LineActions;
   readonly onShowMore: () => void;
+  readonly onShowEarlier: () => void;
   /** Clears the search and the view, when either narrows the lines. */
   readonly onShowAll?: (() => void) | undefined;
   readonly actions?: ReactNode;
 }) {
-  const more = lines.length - shown;
+  const more = lines.length - start - shown;
   return (
     <ErpSection title="Lines" count={lines.length} collapsible={false} actions={actions} landmark>
+      {start > 0 && (
+        <Btn variant="ghost" size="sm" onClick={onShowEarlier}>
+          Show earlier lines
+        </Btn>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <caption className="sr-only">Count sheet</caption>
@@ -99,7 +106,7 @@ export function CountSheetTable({
             </tr>
           </thead>
           <tbody>
-            {lines.slice(0, shown).map((line) => (
+            {lines.slice(start, start + shown).map((line) => (
               <CountLineRow
                 key={line.key}
                 line={line}
@@ -130,11 +137,19 @@ export function CountSheetTable({
           />
         ) : (
           <EmptyState
-            title={view === 'differences' ? 'No differences so far' : 'Every line is counted'}
+            title={
+              view === 'issues'
+                ? 'No issues to resolve'
+                : view === 'differences'
+                  ? 'No differences so far'
+                  : 'Every line is counted'
+            }
             hint={
-              view === 'differences'
-                ? 'Counted lines that differ from the books show here.'
-                : 'Nothing is left to count.'
+              view === 'issues'
+                ? 'Invalid quantities and counts that need a decision show here.'
+                : view === 'differences'
+                  ? 'Counted lines that differ from the books show here.'
+                  : 'Nothing is left to count.'
             }
             action={
               onShowAll ? (
@@ -214,6 +229,10 @@ export function CountSheetToolbar({
   onScanChange,
   onScan,
   canScan,
+  locateOnly,
+  onLocateOnly,
+  issues,
+  onNextBlank,
   query,
   onQueryChange,
   summary,
@@ -227,6 +246,10 @@ export function CountSheetToolbar({
   readonly onScanChange: (value: string) => void;
   readonly onScan: () => void;
   readonly canScan: boolean;
+  readonly locateOnly: boolean;
+  readonly onLocateOnly: (value: boolean) => void;
+  readonly issues: number;
+  readonly onNextBlank: () => void;
   readonly query: string;
   readonly onQueryChange: (value: string) => void;
   readonly summary: CountSummary;
@@ -252,6 +275,9 @@ export function CountSheetToolbar({
       tone: 'warn',
     });
   }
+  if (issues > 0 || view === 'issues') {
+    views.push({ value: 'issues', label: 'Issues', count: issues, tone: 'warn' });
+  }
   return (
     <ErpToolbar
       label="Count sheet tools"
@@ -271,18 +297,23 @@ export function CountSheetToolbar({
             />
             <input
               className={cn(INPUT_CLS, 'ps-8')}
-              aria-label="Scan a barcode to add one"
-              placeholder="Scan a barcode: +1"
+              aria-label={
+                locateOnly ? 'Scan a barcode to locate a line' : 'Scan a barcode to add one'
+              }
+              placeholder={locateOnly ? 'Scan to locate' : 'Scan a barcode: +1'}
               value={scan}
               onChange={(e) => onScanChange(e.target.value)}
               disabled={!canScan}
             />
           </form>
+          <ErpSwitch label="Locate only" checked={locateOnly} onChange={onLocateOnly} />
           <SearchField
             value={query}
             onChange={onQueryChange}
             label="Find a line"
-            placeholder="Name or SKU"
+            placeholder="Name, SKU, bin or barcode"
+            onClear={() => onQueryChange('')}
+            clearLabel="Clear line search"
             className="min-w-0 flex-1 basis-48 sm:max-w-64"
             slashFocus
           />
@@ -291,6 +322,15 @@ export function CountSheetToolbar({
       }
       end={
         <>
+          <Btn
+            variant="ghost"
+            size="sm"
+            icon={<ArrowDownIcon className="size-3.5" />}
+            disabled={summary.counted + summary.invalid === summary.lines}
+            onClick={onNextBlank}
+          >
+            Next blank
+          </Btn>
           {!blind && (
             <Btn
               variant="ghost"

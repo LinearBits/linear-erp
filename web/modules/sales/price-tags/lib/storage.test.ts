@@ -106,7 +106,7 @@ describe('storageNote', () => {
   it('words each level once, for the dashboard and the studio alike', () => {
     const notes = (['ok', 'warn', 'full'] as const).map(storageNote);
     expect(new Set(notes).size).toBe(3);
-    expect(notes[0]).toMatch(/^Plenty of room\. .*this browser only/);
+    expect(notes[0]).toMatch(/^Plenty of room\. .*backup outside this browser/);
     expect(notes[1]).toMatch(/^Getting full\. /);
     expect(notes[2]).toMatch(/^Almost full — new changes may not save\. /);
     for (const note of notes) {

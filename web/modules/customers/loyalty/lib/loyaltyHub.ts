@@ -1,6 +1,5 @@
 import { dayAxisLabel, daysBetween, localDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { countOf, formatCount } from '@erp/kit/format';
 import type { TrendPoint } from '@erp/kit/trendChart';
 
 /**
@@ -52,9 +51,14 @@ export function recentEntries(
   return (includeVoided ? rows : rows.filter((row) => !isVoided(row))).slice(0, limit);
 }
 
+const pointsFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
+
+/** The ledger records movements to four decimal places. */
+export const formatPoints = (value: number): string => pointsFormat.format(value);
+
 /** Points moved, with their direction: +50, −20. */
 export const signedPoints = (value: number): string =>
-  `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatCount(Math.abs(value))}`;
+  `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatPoints(Math.abs(value))}`;
 
 /** Where a ledger entry came from (`reference_type`), as words. */
 export function ledgerSource(row: ErpRecord): string {
@@ -369,7 +373,7 @@ export function adjustBody(input: {
     return {
       ok: false,
       field: 'points',
-      error: `They hold only ${countOf(input.balance, 'point')}.`,
+      error: `They hold only ${formatPoints(input.balance)} ${input.balance === 1 ? 'point' : 'points'}.`,
     };
   }
   const reason = input.reason.trim().toLowerCase();

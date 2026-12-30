@@ -76,6 +76,26 @@ afterEach(() => {
 });
 
 describe('VariantImportPage', () => {
+  it('loads a CSV file and filters its preview without changing the rows to import', async () => {
+    renderImport();
+    const file = new File(
+      ['name,product_name,barcode\nSmall,Cup,001\nLarge,Tee,002'],
+      'variants.csv',
+    );
+    fireEvent.change(screen.getByLabelText('Upload variant CSV'), { target: { files: [file] } });
+    expect(await screen.findByText('Cup')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a variant, SKU or barcode' }), {
+      target: { value: '002' },
+    });
+    expect(screen.queryByText('Cup')).toBeNull();
+    expect(screen.getByText('Tee')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Import 2 variants' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    expect(screen.getByRole('button', { name: /Download template/ })).toBeTruthy();
+  });
+
   it('shows the latest variants and waits for a parent product before importing', () => {
     renderImport();
     expect(screen.getByRole('list', { name: 'Latest variants' }).textContent).toContain('Tee - S');
@@ -107,6 +127,10 @@ describe('VariantImportPage', () => {
     fireEvent.change(csv(), { target: { value: 'name,barcode\nLarge,001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Validate barcodes' }));
     await screen.findByText('Duplicate barcodes: 001 (Linen shirt)');
+    expect(screen.getByRole('button', { name: 'Import 1 variant' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(mocks.call).toHaveBeenCalledWith('validateBarcodesUnique', { codes: ['001'] });
   });
 

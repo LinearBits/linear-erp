@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   schedulesStaleError: null as string | null,
   schedulesTotal: null as number | null,
   activeTotal: 0,
+  entriesTruncated: false,
   denied: new Set<string>(),
   failed: new Map<string, number>(),
 }));
@@ -133,6 +134,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         ]),
       };
     }
+    if (key.startsWith('entity:DepreciationEntry:asset:') && mocks.entriesTruncated) {
+      return { ...base, updatedAt: READ_AT, data: { items: [], total: 1001, truncated: true } };
+    }
     return { ...base, updatedAt: READ_AT, data: page([]) };
   },
 }));
@@ -186,6 +190,7 @@ beforeEach(() => {
   mocks.schedulesStaleError = null;
   mocks.schedulesTotal = null;
   mocks.activeTotal = 0;
+  mocks.entriesTruncated = false;
   mocks.denied = new Set();
   mocks.failed = new Map();
 });
@@ -199,6 +204,14 @@ afterEach(() => {
 });
 
 describe('AssetsHubPage', () => {
+  it('does not project charges from a partial entry history', () => {
+    mocks.entriesTruncated = true;
+    renderPage();
+    expect(screen.getByRole('alert').textContent).toContain('exceed the overview limit');
+    expect(screen.queryByLabelText('Schedule figures')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Month by month' })).toBeNull();
+  });
+
   it('shows the register by type, the run, and when the figures were read', () => {
     renderPage();
     expect(screen.getByRole('rowheader', { name: 'Vehicles' })).toBeTruthy();

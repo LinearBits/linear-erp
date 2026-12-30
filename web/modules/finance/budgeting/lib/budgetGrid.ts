@@ -157,6 +157,7 @@ export function budgetLinesComplete(
   budgetId: string,
   budgetTotal: unknown,
   truncated: boolean,
+  decimals = 2,
 ): boolean {
   if (!truncated) return true;
   const total =
@@ -165,7 +166,7 @@ export function budgetLinesComplete(
       : Number.NaN;
   if (!Number.isFinite(total)) return false;
   const read = lines.reduce((s, l) => (l.budget_id === budgetId ? s + l.amount : s), 0);
-  return Math.abs(read - total) < 0.005;
+  return Math.abs(read - total) < 0.5 / 10 ** decimals;
 }
 
 /** A cell takes a new amount: no line yet, or one draft line. */
@@ -195,11 +196,12 @@ export function cellWrite(
     readonly month: MonthColumn;
     readonly year: number;
   },
+  decimals = 2,
 ): CellWrite {
   if (!isCellEditable(cell) || !(amount >= 0) || !Number.isFinite(amount)) return { kind: 'none' };
   const line = cell?.line;
   if (line) {
-    return Math.abs(line.amount - amount) < 0.005
+    return Math.abs(line.amount - amount) < 0.5 / 10 ** decimals
       ? { kind: 'none' }
       : { kind: 'update', id: line.id, amount, updatedAt: line.updated_at };
   }

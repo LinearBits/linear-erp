@@ -35,6 +35,7 @@ const read: { data: unknown; error: string | null; errorStatus?: number | null }
   error: null,
 };
 const callErpFunction = vi.fn();
+const denied = new Set<string>();
 const announce = vi.hoisted(() => vi.fn());
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -56,7 +57,7 @@ vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: (...args: unknown[]) => callErpFunction(...args),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -82,6 +83,7 @@ afterEach(() => {
   cleanup();
   reload.mockClear();
   callErpFunction.mockReset();
+  denied.clear();
   announce.mockClear();
   read.data = hub;
   read.error = null;
@@ -96,6 +98,40 @@ const page = () => (
 );
 
 describe('SubscriptionsHubPage', () => {
+  it('narrows renewals and their amounts to a selected billing day', () => {
+    render(page());
+    const day = screen.getByRole('combobox', { name: 'Billing day' });
+    fireEvent.change(day, { target: { value: addDays(today, 5) } });
+    const list = within(screen.getByRole('list', { name: 'Renewals coming up' }));
+    expect(list.getByText('Customer b')).toBeTruthy();
+    expect(list.queryByText('Customer a')).toBeNull();
+    expect(screen.getByText('$30.00 due')).toBeTruthy();
+  });
+
+  it('shows an active past-due renewal without a billing error and isolates follow-ups', () => {
+    read.data = {
+      ...hub,
+      billing: [...hub.billing, sub('old', { next_billing_date: addDays(today, -2) })],
+    };
+    render(page());
+    fireEvent.click(screen.getByRole('switch', { name: 'Needs follow-up' }));
+    const list = within(screen.getByRole('list', { name: 'Renewals coming up' }));
+    expect(list.getByText('Customer old')).toBeTruthy();
+    expect(list.queryByText('Customer a')).toBeNull();
+    expect(list.getByText(/Past due/)).toBeTruthy();
+  });
+
+  it('links the last invoice only with invoice access', () => {
+    read.data = { ...hub, billing: [sub('a', { last_invoice_id: 'inv 1' })] };
+    const view = render(page());
+    expect(screen.getByRole('link', { name: 'Last invoice' }).getAttribute('href')).toBe(
+      '/erp/sales/invoices?record=inv%201',
+    );
+    denied.add('invoices:view');
+    view.rerender(page());
+    expect(screen.queryByRole('link', { name: 'Last invoice' })).toBeNull();
+  });
+
   it('pages and searches loaded subscriptions without changing total counts or taking an action', () => {
     read.data = {
       ...hub,

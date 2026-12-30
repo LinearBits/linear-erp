@@ -10,6 +10,7 @@ interface RoomLike {
   readonly status: string;
   readonly jobApplicationId: string;
   readonly guestLinkEnabled: boolean;
+  readonly guestLinkExpiresAt?: string;
 }
 
 /** A timestamp as a medium date and short time; a dash when missing or unreadable. */
@@ -18,8 +19,9 @@ export function stampLabel(value: string): string {
 }
 
 /** A guest link's state: off, on, or on until its expiry when the room has one. */
-export function guestLinkLabel(enabled: boolean, expiresAt: string): string {
+export function guestLinkLabel(enabled: boolean, expiresAt: string, now = Date.now()): string {
   if (!enabled) return 'Off';
+  if (Date.parse(expiresAt) <= now) return 'Expired';
   const until = formatDateTime(expiresAt);
   return until ? `On until ${until}` : 'On';
 }
@@ -34,6 +36,14 @@ export function isLiveSession(session: { readonly status: string }): boolean {
   return session.status === 'active';
 }
 
+export function guestLinkActive(session: RoomLike, now = Date.now()): boolean {
+  return (
+    isLiveSession(session) &&
+    session.guestLinkEnabled &&
+    !(Date.parse(session.guestLinkExpiresAt ?? '') <= now)
+  );
+}
+
 export interface InterviewStats {
   readonly total: number;
   readonly live: number;
@@ -43,7 +53,7 @@ export interface InterviewStats {
   readonly guestLinksOn: number;
 }
 
-export function interviewStats(sessions: readonly RoomLike[]): InterviewStats {
+export function interviewStats(sessions: readonly RoomLike[], now = Date.now()): InterviewStats {
   let live = 0;
   let linked = 0;
   let guestLinksOn = 0;
@@ -51,7 +61,7 @@ export function interviewStats(sessions: readonly RoomLike[]): InterviewStats {
     const open = isLiveSession(session);
     if (open) live += 1;
     if (session.jobApplicationId) linked += 1;
-    if (open && session.guestLinkEnabled) guestLinksOn += 1;
+    if (guestLinkActive(session, now)) guestLinksOn += 1;
   }
   return { total: sessions.length, live, ended: sessions.length - live, linked, guestLinksOn };
 }

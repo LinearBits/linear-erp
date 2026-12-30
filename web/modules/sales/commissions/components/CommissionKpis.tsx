@@ -10,6 +10,7 @@ export function CommissionKpis({
   totals,
   owed,
   owedTotal,
+  incomplete,
   busy,
   money,
   windowLabel,
@@ -18,6 +19,7 @@ export function CommissionKpis({
   readonly totals: ReturnType<typeof payoutTotals>;
   readonly owed: Pick<ErpResource<{ readonly total: number }>, 'data' | 'error'>;
   readonly owedTotal: number;
+  readonly incomplete: boolean;
   readonly busy: boolean;
   readonly money: (value: number) => string;
   readonly windowLabel: string;
@@ -42,13 +44,15 @@ export function CommissionKpis({
       />
       <StatTile
         label="Approved, not paid"
-        value={owed.data ? money(owedTotal) : owed.error ? '—' : '…'}
+        value={incomplete ? '—' : owed.data ? money(owedTotal) : owed.error ? '—' : '…'}
         hint={
-          owed.data
-            ? `${countOf(owed.data.total, 'entry', 'entries')} · any date`
-            : owed.error
-              ? 'Could not load'
-              : undefined
+          incomplete
+            ? 'Incomplete history'
+            : owed.data
+              ? `${countOf(owed.data.total, 'entry', 'entries')} · any date`
+              : owed.error
+                ? 'Could not load'
+                : undefined
         }
         icon={CheckCircle2Icon}
         to={`${entriesPath}?status=approved`}

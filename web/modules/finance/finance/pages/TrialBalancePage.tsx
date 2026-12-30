@@ -1,6 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDownLeftIcon, ArrowUpRightIcon, ListOrderedIcon, ScaleIcon } from 'lucide-react';
-import { Chip, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { Chip, cn, Field, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
 import { isIsoDay, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
 import { currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
@@ -10,13 +12,14 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { KpiStripSkeleton, LoadFailed as CompactLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { rangeTitle, yearStart } from '../lib/periods';
+import { accountLedgerPath } from '../lib/links';
 import type { TrialBalance, TrialBalanceRow } from '../lib/statements';
 import { BalanceChip, CELL } from '../components/ReportParts';
 import { useStatement } from '../components/useStatement';
@@ -49,23 +52,50 @@ export default function TrialBalancePage() {
     pin: true,
   });
   const [sort, setSort] = useQueryParam('sort', '');
+  const [query, setQuery] = useState('');
+  const [side, setSide] = useState('');
+  const [type, setType] = useState('');
+  const filtered = Boolean(query.trim() || side || type);
+  const clearFilters = () => {
+    setQuery('');
+    setSide('');
+    setType('');
+  };
   const from = rawFrom === '' || isIsoDay(rawFrom) ? rawFrom : fromFallback;
   const setDates = (next: { readonly from?: string; readonly to?: string }) => {
     setFrom(next.from ?? from);
     setTo(next.to ?? to);
   };
-  const rangeError = from && to && from > to ? 'The start is after the end.' : null;
+  const rangeError = !to
+    ? 'Choose an end date.'
+    : from && from > to
+      ? 'The start is after the end.'
+      : null;
 
   const report = useStatement<TrialBalance>(
     'getTrialBalance',
     rangeError || !to ? null : { from, to },
   );
-  const totals = report.data;
-  const accounts = useMemo(
-    () => sortRowsBy(totals?.rows ?? [], sort, SORT_VALUES),
-    [totals?.rows, sort],
-  );
+  const totals = rangeError ? undefined : report.data;
+  const refreshError = report.lastError ?? report.error;
+  const accounts = useMemo(() => {
+    const matches = matchTerms(query);
+    const visible = (totals?.rows ?? []).filter(
+      (row) =>
+        (!type || type === row.account_type) &&
+        (!side || (side === 'debit' ? row.debit_balance > 0 : row.credit_balance > 0)) &&
+        matches(row.account_code, row.account_name, humanize(row.account_type)),
+    );
+    return sortRowsBy(visible, sort, SORT_VALUES);
+  }, [totals?.rows, query, side, type, sort]);
   const accountCount = totals?.rows?.length ?? 0;
+  const types = [...new Set((totals?.rows ?? []).map((row) => row.account_type))].sort();
+  const scale = 10 ** decimals;
+  const subtotal = (key: 'debit_balance' | 'credit_balance') =>
+    accounts.reduce((sum, row) => sum + Math.round(row[key] * scale), 0) / scale;
+  const debit = filtered ? subtotal('debit_balance') : (totals?.total_debit ?? 0);
+  const credit = filtered ? subtotal('credit_balance') : (totals?.total_credit ?? 0);
+  const totalLabel = filtered ? 'Visible subtotal' : 'Total';
 
   const columns = useMemo<DataTableColumn<TrialBalanceRow>[]>(() => {
     const amount = (value: number) =>
@@ -81,7 +111,17 @@ export default function TrialBalancePage() {
         key: 'account_name',
         header: 'Account',
         sortable: true,
-        render: (row) => <span className="text-ink">{row.account_name}</span>,
+        render: (row) =>
+          from && to ? (
+            <Link
+              to={accountLedgerPath(row.account_id, from, to)}
+              className={cn(focusRing, 'text-accent hover:underline')}
+            >
+              {row.account_name}
+            </Link>
+          ) : (
+            <span className="text-ink">{row.account_name}</span>
+          ),
       },
       {
         key: 'account_type',
@@ -104,7 +144,7 @@ export default function TrialBalancePage() {
         render: (row) => amount(row.credit_balance),
       },
     ];
-  }, [currency]);
+  }, [currency, from, to]);
 
   return (
     <ErpPage
@@ -116,7 +156,15 @@ export default function TrialBalancePage() {
       actions={
         <>
           <ReportCsvButton
-            title={['Trial balance', from || (to && 'through'), to].filter(Boolean).join(' ')}
+            title={[
+              filtered ? 'Filtered trial balance' : 'Trial balance',
+              from || (to && 'through'),
+              to,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            label={filtered ? 'Filtered CSV' : 'CSV'}
+            accessibleLabel={filtered ? 'Download filtered trial balance as CSV' : undefined}
             header={['Code', 'Account', 'Type', 'Debit', 'Credit']}
             rows={() => [
               ...accounts.map((row) => [
@@ -126,19 +174,11 @@ export default function TrialBalancePage() {
                 row.debit_balance ? row.debit_balance.toFixed(decimals) : '',
                 row.credit_balance ? row.credit_balance.toFixed(decimals) : '',
               ]),
-              ...(totals && accountCount > 0
-                ? [
-                    [
-                      '',
-                      'Total',
-                      '',
-                      totals.total_debit.toFixed(decimals),
-                      totals.total_credit.toFixed(decimals),
-                    ],
-                  ]
+              ...(totals && accounts.length > 0
+                ? [['', totalLabel, '', debit.toFixed(decimals), credit.toFixed(decimals)]]
                 : []),
             ]}
-            disabled={accountCount === 0}
+            disabled={accounts.length === 0}
           />
           <ScheduleReportLink report="trial_balance" />
           <RefreshButton
@@ -180,7 +220,7 @@ export default function TrialBalancePage() {
             </>
           }
           end={
-            totals && !report.error ? (
+            totals && !refreshError ? (
               <span className="mb-1.5">
                 <BalanceChip
                   balanced={totals.is_balanced}
@@ -217,11 +257,11 @@ export default function TrialBalancePage() {
           )
         )}
 
-        {report.error && totals && (
+        {refreshError && totals && (
           <CompactLoadFailed
             quiet
             what="the trial balance"
-            error={report.error}
+            error={refreshError}
             onRetry={report.reload}
           />
         )}
@@ -236,11 +276,52 @@ export default function TrialBalancePage() {
           <ErpSection
             id="accounts"
             title="Accounts"
-            count={totals ? accountCount : undefined}
+            count={totals ? accounts.length : undefined}
             description={rangeError ? undefined : rangeTitle(from, to) || undefined}
             landmark
             resetKeys={[from, to]}
           >
+            {accountCount > 0 && (
+              <ErpToolbar
+                label="Filter accounts"
+                start={
+                  <>
+                    <SearchField
+                      label="Search accounts"
+                      placeholder="Account name or code"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      className="w-full max-w-xs"
+                      slashFocus
+                    />
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select w-auto')}
+                      aria-label="Account type"
+                      value={type}
+                      onChange={(e) => setType(e.target.value)}
+                    >
+                      <option value="">All types</option>
+                      {types.map((value) => (
+                        <option key={value} value={value}>
+                          {humanize(value)}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select w-auto')}
+                      aria-label="Balance side"
+                      value={side}
+                      onChange={(e) => setSide(e.target.value)}
+                    >
+                      <option value="">Both sides</option>
+                      <option value="debit">Debit balances</option>
+                      <option value="credit">Credit balances</option>
+                    </select>
+                  </>
+                }
+              />
+            )}
             <DataTable
               label="Trial balance"
               columns={columns}
@@ -250,25 +331,27 @@ export default function TrialBalancePage() {
               failed={report.error !== null}
               sort={sort || undefined}
               onSort={(next) => setSort(next ?? null)}
-              empty={{
-                icon: <ScaleIcon />,
-                title: rangeError
-                  ? 'Pick a start on or before the end'
-                  : 'No postings in these dates',
-                hint: 'Accounts appear once journals inside the dates are posted.',
-              }}
+              empty={
+                filtered && accountCount > 0
+                  ? noMatchesEmpty({
+                      title: 'No matching accounts',
+                      hint: 'Try another account, type or balance side.',
+                      onClear: clearFilters,
+                    })
+                  : {
+                      icon: <ScaleIcon />,
+                      title: rangeError ? 'Choose valid dates' : 'No postings in these dates',
+                      hint: 'Accounts appear once journals inside the dates are posted.',
+                    }
+              }
               footer={
-                totals && accountCount > 0 ? (
+                totals && accounts.length > 0 ? (
                   <tr>
                     <th scope="row" colSpan={3} className={cn(CELL, 'text-start')}>
-                      Total
+                      {totalLabel}
                     </th>
-                    <td className={cn(CELL, 'erp-num font-semibold')}>
-                      {money(totals.total_debit)}
-                    </td>
-                    <td className={cn(CELL, 'erp-num font-semibold')}>
-                      {money(totals.total_credit)}
-                    </td>
+                    <td className={cn(CELL, 'erp-num font-semibold')}>{money(debit)}</td>
+                    <td className={cn(CELL, 'erp-num font-semibold')}>{money(credit)}</td>
                   </tr>
                 ) : undefined
               }

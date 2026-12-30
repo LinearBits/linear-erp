@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { SendIcon } from 'lucide-react';
 import { Btn, Field, INPUT_CLS, Notice, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
+import { erpModulePath } from '@erp/erpPaths';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -37,6 +39,7 @@ export function PayoutForm({
   onEmployee,
   onUpTo,
   onPaid,
+  incomplete = false,
 }: {
   readonly owed: readonly Owed[];
   readonly employeeId: string;
@@ -47,6 +50,7 @@ export function PayoutForm({
   readonly onUpTo: (day: string) => void;
   /** After a payout succeeds. */
   readonly onPaid?: (() => void) | undefined;
+  readonly incomplete?: boolean;
 }) {
   const toast = useToast();
   const can = useErpCan();
@@ -104,6 +108,7 @@ export function PayoutForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!mayPayout || busy || incomplete) return;
     if (!employeeId || !row) return fail('Choose an employee who is owed tips.', 'employee');
     const till = (tills.data?.items ?? []).find((s) => s.id === sessionId);
     const registerId = till ? String(till['register_id'] ?? '') : '';
@@ -159,6 +164,16 @@ export function PayoutForm({
           label="Employee"
         />
       </Field>
+      {row && (
+        <ButtonLink
+          variant="quiet"
+          size="xs"
+          className="self-start"
+          to={`${erpModulePath('tips', 'entries')}?status=unpaid&f.employee_id=${encodeURIComponent(employeeId)}`}
+        >
+          Review unpaid tips
+        </ButtonLink>
+      )}
       <Field label="Tips up to" required hint="Pays every unpaid tip dated on or before this day.">
         <TextInput type="date" value={upTo} onChange={(e) => onUpTo(e.target.value)} required />
       </Field>
@@ -207,14 +222,16 @@ export function PayoutForm({
           type="submit"
           variant="primary"
           loading={busy}
-          disabled={!row && !busy}
+          disabled={(!row || incomplete) && !busy}
           icon={<SendIcon className="size-3.5" />}
         >
           {busy
             ? 'Paying…'
-            : row
-              ? `Pay ${money(row.total)} · ${countOf(row.count, 'tip')}`
-              : 'Nothing owed'}
+            : incomplete
+              ? 'Check unpaid tips first'
+              : row
+                ? `Pay ${money(row.total)} · ${countOf(row.count, 'tip')}`
+                : 'Nothing owed'}
         </Btn>
       ) : (
         <Notice

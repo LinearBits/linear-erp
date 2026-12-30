@@ -28,7 +28,7 @@ This repository owns the Linear ERP suite:
 
 - Keep this checkout beside `../linear-bits`.
 - **Go:** import only `github.com/LinearBits/linear-bits/shared/*`, never the host's `internal/` packages. The host reaches the ERP only through `shared/erpcontract` and two build-tagged wiring files, `backend/internal/app/subsystem_erp_embedded.go` and `backend/cmd/migrate/erp_embedded.go`, both in the host.
-- **Schema:** ERP tables are migrated from `../linear-bits/backend/db/migrations/`. Add migrations there under the host's Database rules, and never apply ad-hoc SQL.
+- **Schema:** Canonical ERP migrations live in `backend/db/migrations/erp/` (verified by `internal/quality/fk_index_gate_test.go` and `scripts/check-migrations.sh`); never apply ad-hoc SQL.
 - **Web:** modules import only the host seams (`@/lib`, `@/platform`, `@/design`, `@/shell/<slice>`) plus `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk`. Modules never import one another. The suite's mount record is in `../linear-bits/web/scripts/lib/siblingSuites.mjs`.
 - After committing a change the host consumes, update `../linear-bits/.github/workspace-revisions.json` (`make -C ../linear-bits workspace-sync`).
 

@@ -20,16 +20,17 @@ WITH baseline AS (
       AND e2.deleted_at IS NULL
     GROUP BY 1
 )
-SELECT e.id::text                                                                        AS expense_id,
+SELECT e.id::text AS expense_id,
        e.amount                                                                          AS amount,
-       COALESCE(v.avg_amount, e.amount)                                                  AS vendor_avg_amount,
+       COALESCE(v.avg_amount, e.amount) AS vendor_avg_amount,
        CASE WHEN COALESCE(v.std_amount, 0) > 0
-            THEN (e.amount - v.avg_amount) / v.std_amount ELSE 0 END                     AS amount_zscore,
-       COALESCE(NULLIF(e.raw_payload->>'line_items', '')::int, 1)                        AS line_items,
+            THEN (e.amount - v.avg_amount) / v.std_amount ELSE 0 END AS amount_zscore,
+       COALESCE(NULLIF(e.raw_payload->>'line_items', '')::int, 1) AS line_items,
        CASE WHEN e.amount > 0
             THEN COALESCE(NULLIF(e.raw_payload->>'tax_amount', '')::double precision, 0) / e.amount
-            ELSE 0 END                                                                   AS tax_ratio,
-       COALESCE(EXTRACT(DAY FROM (e.paid_at - COALESCE(e.expense_date, e.created_at))), 0) AS days_to_pay
+            ELSE 0 END AS tax_ratio,
+       COALESCE(EXTRACT(DAY FROM (e.paid_at - COALESCE(e.expense_date, e.created_at))), 0)
+           AS days_to_pay
 FROM expenses e
 LEFT JOIN baseline v
        ON v.group_key = COALESCE(e.raw_payload->>'vendor_id', e.category, 'uncategorized')

@@ -9,7 +9,6 @@
  * (0 for JPY, 3 for KWD).
  */
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 /** `n` rounded to `decimals` places, half away from zero. */
 const roundTo = (n: number, decimals: number) => {
   const scale = 10 ** decimals;
@@ -172,7 +171,9 @@ export interface RegisterSummary {
  */
 export function registerSummary(
   assets: readonly Readonly<Record<string, unknown>>[] | undefined,
+  decimals = 2,
 ): RegisterSummary {
+  const round = (value: number) => roundTo(value, decimals);
   const groups = new Map<string, { count: number; inUse: number; cost: number; book: number }>();
   let inUse = 0;
   let drafts = 0;
@@ -205,8 +206,8 @@ export function registerSummary(
       category,
       count: g.count,
       inUse: g.inUse,
-      cost: round2(g.cost),
-      bookValue: round2(g.book),
+      cost: round(g.cost),
+      bookValue: round(g.book),
       remainingShare: g.cost > 0 ? Math.max(0, Math.min(1, g.book / g.cost)) : 0,
     }))
     .sort(
@@ -218,9 +219,9 @@ export function registerSummary(
     inUse,
     drafts,
     disposed,
-    cost: round2(cost),
-    bookValue: round2(book),
-    accumulated: round2(cost - book),
+    cost: round(cost),
+    bookValue: round(book),
+    accumulated: round(cost - book),
   };
 }
 

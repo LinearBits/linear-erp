@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { createRetryKey } from '@erp/kit/retryKey';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { callErpFunction } from '@erp-platform/api/client';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -39,6 +40,7 @@ export function MembershipSaleSheet({
   readonly onSaved?: (() => void) | undefined;
 }) {
   const toast = useToast();
+  const can = useErpCan();
   const formId = useId();
   const formRef = useRef<HTMLElement>(null);
   const retry = useRef(createRetryKey());
@@ -50,9 +52,12 @@ export function MembershipSaleSheet({
   const [failedTries, setFailedTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
   const renew = memberId !== '';
   const quote = useMembershipQuote({ memberId, customerId, tierId });
   const offer = quote.data;
+  const quoteUnavailable = quote.loading || Boolean(quote.error || quote.lastError);
+  const mayRenew = can('members:edit');
   const dirty = tierId !== '' || number.trim() !== '' || (!renew && customerId !== startCustomer);
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: renew ? 'The renewal has not been recorded.' : 'The membership has not been sold.',
@@ -73,14 +78,14 @@ export function MembershipSaleSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (writing.current || quoteUnavailable) return;
     const gap = renew ? null : !customerId ? 'customer' : !tierId ? 'tier' : null;
     setMissing(gap);
     if (gap) {
       setFailedTries((n) => n + 1);
       return;
     }
-    if (!offer?.allowed) return;
+    if (!offer?.allowed || !offer.starts_on || (renew && !mayRenew)) return;
     const payload = {
       ...(renew
         ? { id: memberId, membership_tier_id: tierId }
@@ -88,6 +93,7 @@ export function MembershipSaleSheet({
       starts_on: offer.starts_on ?? '',
     };
     setError(null);
+    writing.current = true;
     setSaving(true);
     try {
       const sale = await callErpFunction<MembershipSale>(
@@ -106,6 +112,7 @@ export function MembershipSaleSheet({
         err instanceof Error && err.message ? err.message : 'Nothing was recorded. Try again.',
       );
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
@@ -128,7 +135,12 @@ export function MembershipSaleSheet({
               form={formId}
               variant="primary"
               loading={saving}
-              disabled={offer !== undefined && !offer.allowed}
+              disabled={
+                saving ||
+                quoteUnavailable ||
+                (renew && !mayRenew) ||
+                (offer !== undefined && !offer.allowed)
+              }
             >
               {offer?.allowed && offer.price <= 0 ? `${verb} for free` : `${verb} and invoice`}
             </Btn>
@@ -180,9 +192,14 @@ export function MembershipSaleSheet({
             </Field>
           )}
           <div aria-live="polite">
-            {quote.error && !offer ? (
-              <LoadFailed quiet what="the price" error={quote.error} onRetry={quote.reload} />
-            ) : quote.loading && !offer ? (
+            {quote.error || quote.lastError ? (
+              <LoadFailed
+                quiet
+                what="the price"
+                error={quote.error ?? quote.lastError ?? ''}
+                onRetry={quote.reload}
+              />
+            ) : quote.loading ? (
               <Skeleton className="h-12 w-full" ariaLabel="Working out the price" />
             ) : !offer ? null : offer.allowed ? (
               <dl className="m-0 flex flex-col gap-0.5 rounded border border-edge bg-panel2 px-3 py-2">
@@ -194,7 +211,7 @@ export function MembershipSaleSheet({
             ) : (
               <div className="flex flex-wrap items-center gap-2">
                 <p className={cn(chromeText.sm, 'm-0 min-w-0 flex-1 text-warn')}>{offer.reason}</p>
-                {!renew && offer.member_id && (
+                {!renew && mayRenew && offer.member_id && (
                   <Btn
                     variant="ghost"
                     onClick={() => {

@@ -11,7 +11,7 @@ export function textOf(value: unknown): string {
  * A CSV row keyed by its header: a known column by its lower-case name (an
  * alias by the name it stands for), any other column as written.
  */
-type CsvRow = Readonly<Record<string, string>>;
+export type CsvRow = Readonly<Record<string, string>>;
 
 /** Columns the importer reads itself; every other column is an attribute of the variant. */
 const KNOWN_COLUMNS = new Set([
@@ -44,6 +44,7 @@ export function parseVariantCsv(csv: string): CsvRow[] {
   if (firstError) throw new Error(firstError.message);
   const [head, ...body] = data;
   if (!head || body.length === 0) return [];
+  if (body.length > 1000) throw new Error('Import at most 1,000 variants at a time.');
   const headers = head.map(columnKey);
   if (!headers.includes('name') && !headers.includes('sku')) {
     throw new Error('Include a name or sku column.');
@@ -67,6 +68,12 @@ export function parseVariantCsv(csv: string): CsvRow[] {
       }
     }
     const barcode = row['barcode'];
+    if (
+      row['scale_number'] &&
+      (!Number.isInteger(Number(row['scale_number'])) || Number(row['scale_number']) <= 0)
+    ) {
+      throw new Error(`Row ${rowNumber} needs a positive whole scale_number.`);
+    }
     if (barcode) {
       if (barcodes.has(barcode)) throw new Error(`Row ${rowNumber} repeats barcode ${barcode}.`);
       barcodes.add(barcode);

@@ -8,7 +8,7 @@ interface DetectedCode {
 }
 
 interface BarcodeDetectorLike {
-  detect: (source: HTMLVideoElement) => Promise<DetectedCode[]>;
+  detect: (source: HTMLVideoElement | Blob | ImageBitmap) => Promise<DetectedCode[]>;
 }
 
 type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
@@ -17,6 +17,30 @@ function getBarcodeDetector(): BarcodeDetectorCtor | null {
   if (typeof window === 'undefined') return null;
   const ctor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
   return typeof ctor === 'function' ? ctor : null;
+}
+
+export function isQrImageSupported(): boolean {
+  return getBarcodeDetector() !== null;
+}
+
+export async function readQrImage(file: File): Promise<string> {
+  const Detector = getBarcodeDetector();
+  if (!Detector) throw new Error('Use a pairing code or paste a link instead.');
+  if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+    throw new Error('Choose a QR image up to 10 MB.');
+  }
+  const detector = new Detector({ formats: ['qr_code'] });
+  const bitmap = typeof createImageBitmap === 'function' ? await createImageBitmap(file) : null;
+  try {
+    const codes = await detector.detect(bitmap ?? file);
+    const value = codes[0]?.rawValue?.trim();
+    if (!value || codes.length !== 1) {
+      throw new Error('Choose an image with exactly one pairing QR code.');
+    }
+    return value;
+  } finally {
+    bitmap?.close();
+  }
 }
 
 export function isCameraScannerSupported(): boolean {
@@ -57,7 +81,7 @@ function startBarcodeCameraScanner(
         const value = found.find(
           (f) => typeof f.rawValue === 'string' && f.rawValue.trim() !== '',
         )?.rawValue;
-        if (value && !firedRef.current) {
+        if (active && value && !firedRef.current) {
           firedRef.current = true;
           stop();
           callbacks.onDetected(value.trim());

@@ -7,8 +7,9 @@ Two destinations:
   business tables is touched.
 * **Opt-in ERP adapters** — when ``settings.write_to_erp`` is true, predictions
   are routed by each task's ``output_target`` into the ERP's own tables
-  (``ai_predictions``, ``customers.ai_segment*``, pgvector embedding columns). These require a WRITABLE role and are never used
-  unless explicitly enabled, so read-only deployments stay read-only.
+  (``ai_predictions``, ``customers.ai_segment*``, pgvector embedding columns).
+  These require a WRITABLE role and are never used unless explicitly enabled,
+  so read-only deployments stay read-only.
 
 Dispatch is keyed on ``output_target``; unknown ERP targets fall back to the
 safe ml schema so a mislabelled task can never fail a scoring run.

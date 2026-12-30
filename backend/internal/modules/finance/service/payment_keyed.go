@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -127,6 +129,18 @@ func samePaymentRequest(stored, sent map[string]any) bool {
 	if want, ok := conv.AsFloat64(sent["withholding_amount"]); ok && want != conv.ToFloat64(stored["withholding_amount"]) {
 		return false
 	}
-	return !dateValueProvided(sent["paid_at"]) ||
-		parseJournalDate(sent["paid_at"]).Equal(parseJournalDate(stored["paid_at"]))
+	if !dateValueProvided(sent["paid_at"]) {
+		return true
+	}
+	paidAt := parseJournalDate(sent["paid_at"])
+	switch sent["paid_at"].(type) {
+	case time.Time, *time.Time:
+		paidAt = paidAt.Truncate(time.Microsecond)
+	default:
+		// PostgreSQL parses the fraction as seconds before rounding to the nearest even microsecond.
+		fraction := float64(paidAt.Nanosecond()) / float64(time.Second)
+		micros := math.RoundToEven(fraction * 1e6)
+		paidAt = paidAt.Truncate(time.Second).Add(time.Duration(micros) * time.Microsecond)
+	}
+	return paidAt.Equal(parseJournalDate(stored["paid_at"]))
 }

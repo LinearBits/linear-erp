@@ -7,7 +7,15 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const tasks = {
   items: [
-    { id: 't1', title: 'Write the brief', status: 'todo', priority: 'medium' },
+    {
+      id: 't1',
+      title: 'Write the brief',
+      status: 'todo',
+      priority: 'medium',
+      assigned_to: 'u1',
+      assigned_to_name: 'Mona',
+      due_at: '2001-01-01',
+    },
     { id: 't2', title: 'Book the venue', status: 'in_progress', priority: 'high' },
   ],
   total: 2,
@@ -172,6 +180,25 @@ describe('WorkBoardPage', () => {
     expect(screen.queryByText('The tasks could not load')).toBeNull();
     const notice = screen.getByText('Could not load the latest tasks. The server is away.');
     expect(notice.closest('[role="status"]')).toBeTruthy();
+  });
+
+  it('restores assignee, deadline and ordering from a shared link and clears only filters', () => {
+    renderAt('/erp/collaboration/board?assignee=u1&due=overdue&sort=due');
+    expect(screen.getByRole('link', { name: 'Write the brief' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Book the venue' })).toBeNull();
+    const deadline = screen.getByRole<HTMLSelectElement>('combobox', {
+      name: 'Filter by deadline',
+    });
+    expect(deadline.value).toBe('overdue');
+    fireEvent.change(deadline, { target: { value: 'undated' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByTestId('search').textContent).toBe('?sort=due');
+    expect(screen.getByRole('combobox', { name: 'Filter by assignee' })).toHaveProperty(
+      'value',
+      '',
+    );
+    expect(screen.getByRole('combobox', { name: 'Sort tasks' })).toHaveProperty('value', 'due');
+    expect(screen.getByRole('link', { name: 'Book the venue' })).toBeTruthy();
   });
 
   it('opens a new task with n and shows when the board was read', () => {

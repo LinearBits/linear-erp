@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState, type JSX } from 'react';
 import { CheckIcon, CopyPlusIcon, GitMergeIcon, XIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
+import { ErpSwitch } from '@erp/components/PageKit';
 import type { ProjectDoc } from '../../lib/types';
 import {
   applyMergeChoices,
@@ -30,6 +33,13 @@ export function ProjectConflictMergeSheet({
   onClose(): void;
 }): JSX.Element {
   const diff = useMemo(() => diffProjectDocs(local, remote), [local, remote]);
+  const [query, setQuery] = useState('');
+  const [changedOnly, setChangedOnly] = useState(false);
+  const matches = matchTerms(query);
+  const visible = diff.items.filter(
+    (item) =>
+      (!changedOnly || item.status === 'modified') && matches(item.title, item.summary, item.kind),
+  );
   const [choices, setChoices] = useState<Record<string, MergeChoice>>(() =>
     defaultMergeChoices(diff),
   );
@@ -102,9 +112,33 @@ export function ProjectConflictMergeSheet({
         </div>
 
         {diff.hasChanges && (
-          <div className="flex items-center justify-between gap-2 border-b border-edge bg-panel2/50 px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-panel2/50 px-4 py-2">
+            <SearchField
+              label="Find changes"
+              placeholder="Label or product"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery('')}
+              className="max-w-56"
+            />
+            <ErpSwitch label="Changed in both" checked={changedOnly} onChange={setChangedOnly} />
+            <span role="status" className={cn(chromeText.xs, 'text-ink3')}>
+              {visible.length} of {diff.items.length} changes
+            </span>
+          </div>
+        )}
+        {diff.hasChanges && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-panel2/50 px-4 py-2">
             <span className={cn(chromeText.xs, 'text-ink2')}>Bulk choice</span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Btn
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setChoices(defaultMergeChoices(diff))}
+              >
+                Reset choices
+              </Btn>
               <Btn type="button" variant="ghost" size="sm" onClick={() => setAll('local')}>
                 Keep all mine
               </Btn>
@@ -117,7 +151,7 @@ export function ProjectConflictMergeSheet({
 
         <div className="flex-1 overflow-y-auto px-4 py-3">
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {diff.items.map((item) => {
+            {visible.map((item) => {
               const selected = choices[item.key] ?? 'remote';
               return (
                 <li

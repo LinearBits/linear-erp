@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +27,15 @@ const answers: Record<string, (key: string) => unknown> = {
   'entity:Product:catalog-labels:search:': (key) =>
     key.endsWith(':zzz')
       ? { items: [], total: 0 }
-      : { items: [{ id: 'p3', name: 'Cotton cap', sku: 'CC-3' }], total: 30 },
+      : key.endsWith(':multi')
+        ? {
+            items: [
+              { id: 'p1', name: 'Linen shirt' },
+              { id: 'p2', name: 'Wool scarf' },
+            ],
+            total: 30,
+          }
+        : { items: [{ id: 'p3', name: 'Cotton cap', sku: 'CC-3' }], total: 30 },
 };
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -101,6 +109,40 @@ afterEach(() => {
 });
 
 describe('LabelsPage', () => {
+  it('adds only the visible results and blocks printing until the complete queue loads', async () => {
+    let resolve: (items: LabelItem[]) => void = () => {};
+    mocks.loadLabelItems.mockReturnValue(
+      new Promise<LabelItem[]>((done) => {
+        resolve = done;
+      }),
+    );
+    renderLabels('/erp/catalog/labels?ids=p1&q=multi');
+    fireEvent.click(screen.getByRole('button', { name: 'Add all 2 shown' }));
+    expect(mocks.loadLabelItems).toHaveBeenCalledWith(['p1', 'p2'], []);
+    expect(screen.getByRole('button', { name: 'Print 2 labels' })).toHaveProperty('disabled', true);
+    expect(document.querySelector('.erp-label-print')).toBeNull();
+    await act(async () => resolve(PICKED));
+    expect(screen.getByRole('button', { name: 'Print 4 labels' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('sorts the print queue and restores a removed row with its copies', async () => {
+    mocks.loadLabelItems.mockResolvedValue([item('p3', 'Cotton cap', '88001003')]);
+    renderLabels('/erp/catalog/labels?ids=p1,p2');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Cotton cap' }));
+    const list = screen.getByRole('list', { name: 'Labels to print' });
+    const copies = await within(list).findByRole('spinbutton', { name: 'Copies of Cotton cap' });
+    fireEvent.change(copies, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sort by name' }));
+    expect(list.firstElementChild?.textContent).toContain('Cotton cap');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Cotton cap' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }));
+    expect(list.firstElementChild?.textContent).toContain('Cotton cap');
+    expect(screen.getByRole('button', { name: 'Print 5 labels' })).toBeTruthy();
+  });
+
   it('lists the products picked by link and prints them with the p key', () => {
     const print = vi.fn();
     Object.defineProperty(window, 'print', { value: print, configurable: true });

@@ -11,13 +11,15 @@ import {
 } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
 import { csvFileName } from '@erp/kit/csv';
+import { sortRowsBy } from '@erp/kit/sort';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { saveBlob } from '@erp-platform/api/attachments';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { byteLength } from '../lib/assistant';
@@ -106,6 +108,8 @@ function ReportView({
   readonly onRefresh: () => void;
 }) {
   const companyCurrency = useErpCurrency();
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<string | undefined>();
   // Amounts are in the records' own currency, which need not be the company's.
   const currency = rowCurrency(report, undefined, companyCurrency);
   const format = (column: ReportColumn, value: unknown, row?: ReportRow) =>
@@ -123,9 +127,26 @@ function ReportView({
   const axis = (value: number) =>
     measure?.kind === 'money' ? formatMoney(value, currency, true) : formatQuantity(value);
 
+  const term = query.trim().toLowerCase();
+  const matches = term
+    ? report.rows.filter((row) =>
+        report.columns.some((column) =>
+          format(column, row[column.key], row).toLowerCase().includes(term),
+        ),
+      )
+    : report.rows;
+  const rows = sortRowsBy(matches, sort, (row, key) => {
+    const value = row[key];
+    if (value === null || value === undefined || value === '') return null;
+    const column = report.columns.find((field) => field.key === key);
+    if (column?.kind === 'money' || column?.kind === 'number') return Number(value);
+    return String(value);
+  });
+  const visible = { ...report, rows };
   const columns: readonly DataTableColumn<ReportRow>[] = report.columns.map((column) => ({
     key: column.key,
     header: column.title,
+    sortable: true,
     align: column.kind === 'money' || column.kind === 'number' ? 'right' : 'left',
     render: (row) => (
       <span className={column.role === 'measure' ? 'erp-num text-ink' : undefined}>
@@ -173,16 +194,52 @@ function ReportView({
           />
         )}
         {!trend && <Bars report={report} format={format} />}
+        {report.rows.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Search report rows"
+              placeholder="Search returned rows"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery('')}
+              className="w-56 max-w-full"
+            />
+            {term && (
+              <span role="status" className={cn(chromeText.sm, 'text-ink3')}>
+                {formatCount(rows.length)} of {formatCount(report.rows.length)} rows shown
+              </span>
+            )}
+            {sort && (
+              <Btn size="xs" variant="quiet" onClick={() => setSort(undefined)}>
+                Original order
+              </Btn>
+            )}
+          </div>
+        )}
         <DataTable
           label={`Rows: ${title}`}
           columns={columns}
-          rows={report.rows}
+          rows={rows}
+          sort={sort}
+          onSort={(next) => setSort(next ?? undefined)}
           rowKey={(_, index) => String(index)}
-          empty={{
-            icon: <SearchXIcon />,
-            title: 'No records match',
-            hint: 'Nothing fits the period and filters above. Ask for a wider period or fewer filters.',
-          }}
+          empty={
+            term && report.rows.length
+              ? {
+                  icon: <SearchXIcon />,
+                  title: 'No matching rows',
+                  action: (
+                    <Btn variant="quiet" onClick={() => setQuery('')}>
+                      Clear search
+                    </Btn>
+                  ),
+                }
+              : {
+                  icon: <SearchXIcon />,
+                  title: 'No records match',
+                  hint: 'Nothing fits the period and filters above. Ask for a wider period or fewer filters.',
+                }
+          }
         />
         {totals && measures.length > 0 && (
           <p className={cn(chromeText.sm, 'm-0 text-ink')}>
@@ -207,10 +264,13 @@ function ReportView({
             <Btn icon={<RefreshCwIcon />} onClick={onRefresh} disabled={refreshing}>
               {refreshing ? 'Refreshing…' : 'Refresh figures'}
             </Btn>
+            {rows.length > 0 && (
+              <CopyButton value={reportCsv(visible, true)} label="Copy rows for spreadsheet" />
+            )}
             <Btn
               icon={<DownloadIcon />}
-              onClick={() => download(report, title)}
-              disabled={report.rows.length === 0}
+              onClick={() => download(visible, title)}
+              disabled={rows.length === 0}
             >
               Download CSV
             </Btn>
@@ -264,6 +324,10 @@ export default function ReportPage() {
         change ? report?.spec : undefined,
         controller.signal,
       );
+      if (controller.signal.aborted) {
+        setDraft((current) => current || question);
+        return;
+      }
       // A change that gave no report leaves the one on screen in place.
       setAnswer((shown) =>
         made.report || !change || !shown ? made : { ...shown, summary: made.summary },
@@ -411,6 +475,7 @@ export default function ReportPage() {
             )}
             {answer && report && (
               <ReportView
+                key={JSON.stringify(report.spec)}
                 answer={answer}
                 report={report}
                 datasets={info.datasets}

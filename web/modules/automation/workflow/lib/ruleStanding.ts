@@ -8,6 +8,7 @@ import {
   type StandingRule,
 } from '@erp/components/automationStanding';
 import { isCustomRule, type LogicRule } from './logicCatalog';
+import { matchTerms } from '@erp/kit/termSearch';
 
 export { isAsked, isOnlyExample, isOwnRule, isSwitchedOff, ruleRuns };
 
@@ -107,12 +108,18 @@ export function filterRules(
   query: string,
   appTitle: (module: string) => string = (module) => module,
 ): LogicRule[] {
-  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = matchTerms(query);
   return rules.filter((rule) => {
     if (!SHOWS[show](rule)) return false;
-    const shown = [rule.title, ruleWhen(rule), rule.description, appTitle(rule.module), rule.key]
-      .join(' ')
-      .toLowerCase();
-    return words.every((word) => shown.includes(word));
+    return matches(
+      rule.title,
+      ruleWhen(rule),
+      rule.description,
+      appTitle(rule.module),
+      rule.key,
+      ...rule.tags,
+      ...rule.inputs,
+      ...rule.outputs,
+    );
   });
 }

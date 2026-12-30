@@ -16,6 +16,32 @@ func agg(id, typ, subtype string, debit, credit float64) plugincaps.FinanceLedge
 	}
 }
 
+func TestStatementBalancesKeepLedgerPrecision(t *testing.T) {
+	for _, amount := range []float64{0.001, 0.0001} {
+		accounts := statementAccounts([]plugincaps.FinanceLedgerAggregateRow{
+			agg("cash", "asset", "cash", amount, 0),
+			agg("capital", "equity", "equity", 0, amount),
+			agg("noise", "asset", "cash", 0.1+0.2, 0.3),
+		})
+		tb := buildTrialBalance(accounts)
+		if !tb.IsBalanced || len(tb.Rows) != 2 || tb.TotalDebit != amount || tb.TotalCredit != amount {
+			t.Fatalf("trial balance lost %v: %+v", amount, tb)
+		}
+		if bs := buildBalanceSheet(accounts, 0); !bs.IsBalanced || bs.Difference != 0 {
+			t.Fatalf("balanced ledger reported a difference: %+v", bs)
+		}
+		unbalanced := statementAccounts([]plugincaps.FinanceLedgerAggregateRow{
+			agg("cash", "asset", "cash", amount, 0),
+		})
+		if tb := buildTrialBalance(unbalanced); tb.IsBalanced || tb.Difference != amount {
+			t.Fatalf("trial balance missed %v: %+v", amount, tb)
+		}
+		if bs := buildBalanceSheet(unbalanced, 0); bs.IsBalanced || bs.Difference != amount {
+			t.Fatalf("balance sheet missed %v: %+v", amount, bs)
+		}
+	}
+}
+
 // Earnings before the fiscal year are retained earnings; this year's are the
 // current-year profit. Both come from the ledger, no closing entry.
 func TestGetBalanceSheet_SplitsEarningsAtFiscalYearStart(t *testing.T) {

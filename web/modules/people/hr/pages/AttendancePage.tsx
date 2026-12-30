@@ -15,6 +15,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatPercent, monthLabel, showingOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
@@ -24,7 +25,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { loadAttendanceBetween, loadHolidays, loadLeaveOverlapping } from '../lib/data';
 import { useDepartments, usePatchParams, useStaff, useWeekend } from '../hooks/hooks';
 import { useEmployeeNames } from '../hooks/useEmployeeNames';
@@ -34,11 +35,22 @@ import { AttendanceLegend, AttendanceMonthGrid } from '../components/AttendanceM
 import { ClockCard } from '../components/ClockCard';
 import { NotOnTimesheet } from '../components/NotOnTimesheet';
 
-type Show = 'all' | 'issues';
+type Show = 'all' | 'issues' | 'late' | 'absent' | 'unrecorded';
 const SHOWS: readonly { readonly value: Show; readonly label: string }[] = [
   { value: 'all', label: 'Everyone' },
   { value: 'issues', label: 'Late, absent or missing' },
+  { value: 'late', label: 'Late' },
+  { value: 'absent', label: 'Absent' },
+  { value: 'unrecorded', label: 'Missing' },
 ];
+const ORDERS = [
+  { value: 'name', label: 'Name' },
+  { value: 'hours', label: 'Most hours' },
+  { value: 'late', label: 'Most late arrivals' },
+  { value: 'absent', label: 'Most absences' },
+  { value: 'unrecorded', label: 'Most missing days' },
+] as const;
+type Order = (typeof ORDERS)[number]['value'];
 
 /**
  * `/erp/hr/time-clock`: the member's own clock (`clockAttendance`) over a
@@ -50,12 +62,21 @@ export default function AttendancePage() {
   const [params, patch] = usePatchParams();
   const month = monthOf(params.get('month'), today);
   const departmentId = params.get('dept') ?? '';
-  const show: Show = params.get('show') === 'issues' ? 'issues' : 'all';
+  const [show, setShow] = useQueryParam<Show>('show', 'all', {
+    allowed: SHOWS.map((item) => item.value),
+  });
+  const [order, setOrder] = useQueryParam<Order>('sort', 'name', {
+    allowed: ORDERS.map((item) => item.value),
+  });
+  const [query, setQuery] = useQueryText('q');
   const span = useMemo(() => calendarWindow(`${month}-01`, 'month'), [month]);
 
   const setParam = (key: string, value: string | null) =>
     patch({ [key]: value || null }, { push: true });
-  const clearFilters = () => patch({ dept: null, show: null }, { push: true });
+  const clearFilters = () => {
+    setQuery('');
+    patch({ dept: null, show: null, q: null }, { push: true });
+  };
   const [showWeekends, setShowWeekends] = useScreenPref<boolean>('weekends', true);
 
   const timesheetsOn = useBackendModuleOn();
@@ -105,13 +126,24 @@ export default function AttendancePage() {
       }),
     [employeeIds, span, records.data, leave.data, holidays.data, today, weekend, people],
   );
-  const rows = useMemo(
-    () =>
-      grid.rows
-        .filter((r) => show === 'all' || r.late + r.absent + r.unrecorded > 0)
-        .sort((a, b) => nameOf(a.employeeId).localeCompare(nameOf(b.employeeId))),
-    [grid, show, nameOf],
-  );
+  const daysOffKnown = Boolean(leave.data && holidays.data);
+  const missingKnown = daysOffKnown && !records.data?.truncated && !leave.data?.truncated;
+  const search = query.trim().toLocaleLowerCase();
+  const rows = useMemo(() => {
+    const candidates = missingKnown
+      ? grid.rows
+      : grid.rows.map((row) => ({ ...row, unrecorded: 0 }));
+    const matches = candidates.filter((row) => {
+      if (search && !nameOf(row.employeeId).toLocaleLowerCase().includes(search)) return false;
+      if (show === 'all') return true;
+      if (show === 'issues') return row.late + row.absent + row.unrecorded > 0;
+      return row[show] > 0;
+    });
+    return matches.sort((a, b) => {
+      const difference = order === 'name' ? 0 : b[order] - a[order];
+      return difference || nameOf(a.employeeId).localeCompare(nameOf(b.employeeId));
+    });
+  }, [grid, show, nameOf, order, search, missingKnown]);
   const days = useMemo(
     () => visibleDays(span.days, rows, showWeekends, weekend),
     [span, rows, showWeekends, weekend],
@@ -128,7 +160,6 @@ export default function AttendancePage() {
   const counted = totals.present + totals.absent + totals.unrecorded;
   const rate = counted > 0 ? Math.round((totals.present / counted) * 100) : null;
   const daysOffFailed = [leave, holidays].find((read) => read.error && !read.data);
-  const daysOffKnown = Boolean(leave.data && holidays.data);
   const ready = Boolean(records.data && staff.data && (daysOffKnown || daysOffFailed));
   const failed =
     records.error && !records.data ? records : staff.error && !staff.data ? staff : null;
@@ -146,7 +177,8 @@ export default function AttendancePage() {
   const caption = [
     `Attendance per person and day, ${monthLabel(month, 'long')}`,
     departmentName,
-    show === 'issues' ? 'late, absent or missing only' : '',
+    show !== 'all' ? SHOWS.find((item) => item.value === show)?.label : '',
+    query.trim(),
   ]
     .filter(Boolean)
     .join(', ');
@@ -192,10 +224,10 @@ export default function AttendancePage() {
               />
               <StatTile
                 label="Attendance"
-                value={rate === null || !daysOffKnown ? '—' : formatPercent(rate, 0)}
+                value={rate === null || !missingKnown ? '—' : formatPercent(rate, 0)}
                 icon={PercentIcon}
                 hint="Of working days recorded or missed"
-                tone={daysOffKnown && rate !== null && rate < 90 ? 'warn' : 'neutral'}
+                tone={missingKnown && rate !== null && rate < 90 ? 'warn' : 'neutral'}
               />
               <StatTile
                 label="Late arrivals"
@@ -212,10 +244,10 @@ export default function AttendancePage() {
               />
               <StatTile
                 label="Not recorded"
-                value={daysOffKnown ? formatCount(totals.unrecorded) : '—'}
+                value={missingKnown ? formatCount(totals.unrecorded) : '—'}
                 icon={CalendarX2Icon}
                 hint="Past working days, no clock or leave"
-                tone={daysOffKnown && totals.unrecorded > 0 ? 'warn' : 'neutral'}
+                tone={missingKnown && totals.unrecorded > 0 ? 'warn' : 'neutral'}
               />
               <StatTile label="Hours logged" value={hoursText(totals.hours)} icon={ClockIcon} />
             </KpiRow>
@@ -250,11 +282,41 @@ export default function AttendancePage() {
                   </option>
                 ))}
               </select>
+              <SearchField
+                value={query}
+                label="Search employees"
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-52 max-w-full"
+                slashFocus
+              />
+              <select
+                aria-label="Sort employees"
+                className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                value={order}
+                onChange={(event) => {
+                  const next = ORDERS.find((item) => item.value === event.target.value);
+                  if (next) setOrder(next.value, { push: true });
+                }}
+              >
+                {ORDERS.map((item) => (
+                  <option
+                    key={item.value}
+                    value={item.value}
+                    disabled={item.value === 'unrecorded' && !missingKnown}
+                  >
+                    {item.label}
+                  </option>
+                ))}
+              </select>
               <Segments
                 label="People to show"
-                options={SHOWS}
+                options={SHOWS.map((item) => ({
+                  ...item,
+                  disabled: item.value === 'unrecorded' && !missingKnown,
+                }))}
                 value={show}
-                onChange={(value) => setParam('show', value === 'all' ? null : value)}
+                onChange={(value) => setShow(value, { push: true })}
               />
             </>
           }
@@ -299,7 +361,7 @@ export default function AttendancePage() {
             count={ready ? rows.length : undefined}
             actions={<AttendanceLegend />}
             landmark
-            resetKeys={[month, departmentId, show]}
+            resetKeys={[month, departmentId, show, search, order]}
           >
             {!ready ? (
               <div
@@ -309,14 +371,28 @@ export default function AttendancePage() {
               >
                 <Skeleton className="h-48 w-full" />
               </div>
-            ) : rows.length === 0 && show === 'issues' && grid.rows.length > 0 ? (
+            ) : show === 'unrecorded' && !missingKnown ? (
+              <EmptyState
+                className="py-8"
+                icon={<ListChecksIcon />}
+                title="Missing days need a complete month"
+                hint="Check the attendance, leave and holiday records before following up."
+                action={
+                  <Btn variant="ghost" onClick={() => setShow(null)}>
+                    Show everyone
+                  </Btn>
+                }
+              />
+            ) : rows.length === 0 && search ? (
+              <NoMatches bare title="No employees match" onClear={clearFilters} />
+            ) : rows.length === 0 && show !== 'all' && grid.rows.length > 0 ? (
               <EmptyState
                 className="py-8"
                 icon={<ListChecksIcon />}
                 title="Nothing to follow up"
-                hint="Nobody was late, absent, or missed a clock this month."
+                hint="No employees match this attendance filter."
                 action={
-                  <Btn variant="ghost" onClick={() => setParam('show', null)}>
+                  <Btn variant="ghost" onClick={() => setShow(null, { push: true })}>
                     Show everyone
                   </Btn>
                 }

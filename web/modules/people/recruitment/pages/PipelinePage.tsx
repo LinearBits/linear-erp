@@ -50,6 +50,8 @@ const VIEWS: readonly { readonly value: View; readonly label: string }[] = [
   { value: 'all', label: 'Include past decisions' },
 ];
 const VIEW_VALUES: readonly View[] = VIEWS.map((v) => v.value);
+const SOURCES = ['', 'jobs', 'other'] as const;
+const ORDERS = ['', 'oldest', 'candidate', 'updated'] as const;
 
 function boardColumns(view: View): ErpBoardColumn[] {
   return STAGES.map((s) => ({
@@ -76,6 +78,8 @@ export default function PipelinePage() {
   const navigate = useNavigate();
   const [view, setView] = useQueryParam<View>('view', 'open', { allowed: VIEW_VALUES });
   const [opening, setOpening] = useQueryParam('opening', '');
+  const [source, setSource] = useQueryParam('source', '', { allowed: SOURCES });
+  const [order, setOrder] = useQueryParam('sort', '', { allowed: ORDERS });
   const [query, setQuery] = useQueryText('q');
   const [compact, setCompact] = useScreenPref<boolean>('compactCards', false);
   // Moves made since the list was read: kept until the next read lands.
@@ -101,17 +105,20 @@ export default function PipelinePage() {
   const canCreate = can('job_applications:create');
 
   const needle = useDeferredValue(query.trim().toLowerCase());
-  const cards = useMemo(
-    () =>
-      (apps.data?.rows ?? []).filter(
-        (app) =>
-          (!opening || app.postingId === opening) &&
-          (!needle ||
-            app.candidate.toLowerCase().includes(needle) ||
-            app.email.toLowerCase().includes(needle)),
-      ),
-    [apps.data, opening, needle],
-  );
+  const cards = useMemo(() => {
+    const filtered = (apps.data?.rows ?? []).filter(
+      (app) =>
+        (!opening || app.postingId === opening) &&
+        (!source || app.fromLinearJobs === (source === 'jobs')) &&
+        (!needle ||
+          app.candidate.toLowerCase().includes(needle) ||
+          app.email.toLowerCase().includes(needle)),
+    );
+    if (order === 'candidate') filtered.sort((a, b) => a.candidate.localeCompare(b.candidate));
+    if (order === 'oldest') filtered.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    if (order === 'updated') filtered.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return filtered;
+  }, [apps.data, opening, needle, source, order]);
   const columns = useMemo(() => boardColumns(view), [view]);
   const emptyMoves = useMemo<ReadonlyMap<string, Stage>>(() => new Map(), []);
   const overrides: ReadonlyMap<string, Stage> = moved.base === apps.data ? moved.map : emptyMoves;
@@ -176,10 +183,10 @@ export default function PipelinePage() {
 
   const confirm = confirming;
   const truncated = apps.data && apps.data.total > apps.data.rows.length;
-  const filtered = needle !== '' || opening !== '';
+  const filtered = needle !== '' || opening !== '' || source !== '';
   const clearFilters = () => {
     setQuery('');
-    setOpening(null);
+    setOpening(null, { resets: ['source'] });
   };
 
   return (
@@ -216,6 +223,9 @@ export default function PipelinePage() {
                   onChange={(e) => setOpening(e.target.value)}
                 >
                   <option value="">All openings</option>
+                  {opening && !postingName.has(opening) && (
+                    <option value={opening}>Selected opening</option>
+                  )}
                   {(postings.data ?? []).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.status === 'active'
@@ -240,6 +250,33 @@ export default function PipelinePage() {
                 placeholder="Name or email"
                 slashFocus
               />
+              <select
+                aria-label="Application source"
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                value={source}
+                onChange={(event) =>
+                  setSource(SOURCES.find((item) => item === event.target.value) ?? '', {
+                    push: true,
+                  })
+                }
+              >
+                <option value="">All sources</option>
+                <option value="jobs">Linear Jobs</option>
+                <option value="other">Other sources</option>
+              </select>
+              <select
+                aria-label="Order candidates"
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                value={order}
+                onChange={(event) =>
+                  setOrder(ORDERS.find((item) => item === event.target.value) ?? '', { push: true })
+                }
+              >
+                <option value="">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="candidate">Candidate name</option>
+                <option value="updated">Recently updated</option>
+              </select>
             </>
           }
           end={
@@ -296,7 +333,9 @@ export default function PipelinePage() {
                 {...noMatchesEmpty({
                   query,
                   onClear: clearFilters,
-                  hint: 'Try another name or email, or show every opening.',
+                  hint: source
+                    ? 'Try all sources or another opening.'
+                    : 'Try another name or email, or show every opening.',
                   ...(query.trim() ? {} : { title: 'No candidates match' }),
                 })}
               />
@@ -314,7 +353,10 @@ export default function PipelinePage() {
             )}
           </div>
         ) : (
-          <PanelBoundary what="the pipeline board" resetKeys={[view, opening, needle]}>
+          <PanelBoundary
+            what="the pipeline board"
+            resetKeys={[view, opening, needle, source, order]}
+          >
             <ErpBoard<Application>
               label="Applications by stage"
               headingLevel={2}

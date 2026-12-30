@@ -63,6 +63,30 @@ describe('visible tasks', () => {
     expect(ids(visibleTasks(tasks, { query: '  INVOICE ' }))).toEqual(['t1', 't3']);
     expect(ids(visibleTasks(tasks, { query: 'invoice', hideCompleted: true }))).toEqual(['t1']);
   });
+
+  it('combines an assignee with deadline filters and excludes completed tasks from date views', () => {
+    const now = new Date('2026-11-28T12:00:00');
+    const rows = [
+      { ...tasks[0]!, due_at: '2026-11-27' },
+      { ...tasks[1]!, due_at: '2026-11-28' },
+      { ...tasks[2]!, due_at: '2026-11-27' },
+      { ...tasks[3]!, due_at: '2026-12-04' },
+      { id: 't5', status: 'todo', due_at: '2026-12-05' },
+      { id: 't6', status: 'todo' },
+    ];
+    expect(visibleTasks(rows, { deadline: 'overdue', now }).map((task) => task.id)).toEqual(['t1']);
+    expect(visibleTasks(rows, { deadline: 'today', now }).map((task) => task.id)).toEqual(['t2']);
+    expect(visibleTasks(rows, { deadline: 'week', now }).map((task) => task.id)).toEqual([
+      't2',
+      't4',
+    ]);
+    expect(
+      visibleTasks(rows, { deadline: 'undated', assignee: UNASSIGNED, now }).map((task) => task.id),
+    ).toEqual(['t6']);
+    expect(
+      visibleTasks(rows, { deadline: 'week', assignee: 'u2', now }).map((task) => task.id),
+    ).toEqual(['t2']);
+  });
 });
 
 describe('task group columns', () => {

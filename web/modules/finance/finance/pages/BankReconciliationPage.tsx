@@ -28,7 +28,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpEmpty, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -42,7 +42,7 @@ import {
   type BankReconciliation,
   type BankStatementLine,
 } from '../lib/bankStatement';
-import { openLedgerLines, ruleSummary } from '../lib/bankMatch';
+import { matchesStatementSearch, openLedgerLines, ruleSummary } from '../lib/bankMatch';
 import { financePath } from '../lib/links';
 import { accountLabel, moneyAccounts } from '../lib/moneyAccounts';
 import { companyDay } from '../lib/periods';
@@ -64,7 +64,13 @@ import { usePeriodRange } from '../components/usePeriodRange';
 import { useReconciliationActions } from '../components/useReconciliationActions';
 import { useUrlParams } from '../components/useUrlParams';
 
-type LineFilter = 'all' | 'unmatched' | 'matched';
+type LineFilter = 'all' | 'unmatched' | 'matched' | 'suggested' | 'rules';
+
+function lineFilter(value: string | null): LineFilter {
+  return value === 'matched' || value === 'unmatched' || value === 'suggested' || value === 'rules'
+    ? value
+    : 'all';
+}
 
 /**
  * Bank reconciliation for one bank, cash or company card account: import the
@@ -87,12 +93,8 @@ export default function BankReconciliationPage() {
   const [sheet, setSheet] = useState<BankStatementLine | 'payout' | null>(null);
   const [removing, setRemoving] = useState<'ask' | 'busy' | null>(null);
   const [posting, setPosting] = useState<'ask' | 'busy' | null>(null);
-  const filter: LineFilter =
-    params.get('lines') === 'matched'
-      ? 'matched'
-      : params.get('lines') === 'unmatched'
-        ? 'unmatched'
-        : 'all';
+  const filter = lineFilter(params.get('lines'));
+  const [search, setSearch] = useState('');
 
   const accounts = useAccounts();
   const accountList = useMemo(
@@ -118,28 +120,46 @@ export default function BankReconciliationPage() {
   const progress = reconciliationProgress(data, decimals);
   const openLines = useMemo(() => openLedgerLines(data), [data]);
   const openIds = useMemo(() => new Set(openLines.map((l) => l.ledger_id)), [openLines]);
-  const suggestionFor = useMemo(
-    () =>
-      new Map((data?.suggestions ?? []).map((s) => [s.statement_line_id, s.ledger_id] as const)),
-    [data?.suggestions],
-  );
-  const ruleMatches = data?.rule_matches ?? [];
+  const suggestionFor = useMemo(() => {
+    const editable = new Set(
+      (data?.statement_lines ?? [])
+        .filter((line) => !line.ledger_id && !isSignedOff(data, line))
+        .map((line) => line.id),
+    );
+    return new Map(
+      (data?.suggestions ?? [])
+        .filter((suggestion) => editable.has(suggestion.statement_line_id))
+        .map((suggestion) => [suggestion.statement_line_id, suggestion.ledger_id] as const),
+    );
+  }, [data]);
   const ruleFor = useMemo(
     () => new Map((data?.rule_matches ?? []).map((m) => [m.statement_line_id, m] as const)),
     [data?.rule_matches],
   );
-  const statementLines = useMemo(
-    () =>
-      (data?.statement_lines ?? []).filter((l) =>
-        filter === 'all' ? true : filter === 'matched' ? Boolean(l.ledger_id) : !l.ledger_id,
-      ),
-    [data?.statement_lines, filter],
-  );
+  const { statementLines, suggestions, ruleMatches, unmatchedIds } = useMemo(() => {
+    const visible = (data?.statement_lines ?? []).filter((line) => {
+      if (!matchesStatementSearch(line, search, decimals)) return false;
+      if (filter === 'all') return true;
+      if (filter === 'matched') return Boolean(line.ledger_id);
+      if (line.ledger_id) return false;
+      if (filter === 'unmatched') return true;
+      if (isSignedOff(data, line)) return false;
+      return filter === 'suggested' ? suggestionFor.has(line.id) : ruleFor.has(line.id);
+    });
+    const editable = new Set(
+      visible.filter((line) => !line.ledger_id && !isSignedOff(data, line)).map((line) => line.id),
+    );
+    return {
+      statementLines: visible,
+      suggestions: (data?.suggestions ?? []).filter((s) => editable.has(s.statement_line_id)),
+      ruleMatches: (data?.rule_matches ?? []).filter((m) => editable.has(m.statement_line_id)),
+      unmatchedIds: [...editable],
+    };
+  }, [data, decimals, filter, ruleFor, search, suggestionFor]);
 
   const actions = useReconciliationActions({
     accountId,
     decimals,
-    data,
     range,
     onWiden: (from, to) => setParam({ from, to }),
   });
@@ -184,9 +204,7 @@ export default function BankReconciliationPage() {
   const tilesLoading = recon.loading && !data;
   const accountName = accountLabel(account);
   const cardPayouts = account?.['account_type'] === 'asset';
-  const unmatchedIds = (data?.statement_lines ?? [])
-    .filter((l) => !l.ledger_id && !isSignedOff(data, l))
-    .map((l) => l.id);
+  const filtered = filter !== 'all' || Boolean(search.trim());
   const query = new URLSearchParams(params);
   query.set('account', accountId);
   if (range) {
@@ -247,9 +265,11 @@ export default function BankReconciliationPage() {
           {data && (
             <ReportCsvButton
               title={`Bank reconciliation ${accountName} ${data.from} ${data.to}`}
+              label={filtered ? 'Filtered CSV' : 'CSV'}
+              accessibleLabel={filtered ? 'Download filtered statement lines as CSV' : undefined}
               header={['Date', 'Description', 'Reference', 'Amount', 'Matched journals']}
               rows={() =>
-                (data.statement_lines ?? []).map((l) => [
+                statementLines.map((l) => [
                   l.statement_date.slice(0, 10),
                   l.description,
                   l.reference,
@@ -257,7 +277,7 @@ export default function BankReconciliationPage() {
                   (l.matches ?? []).map((m) => m.journal_number).join(' '),
                 ])
               }
-              disabled={(data.statement_lines ?? []).length === 0}
+              disabled={statementLines.length === 0}
             />
           )}
           <RefreshButton
@@ -300,7 +320,10 @@ export default function BankReconciliationPage() {
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}
                     value={accountId}
-                    onChange={(e) => setParam({ account: e.target.value }, { push: true })}
+                    onChange={(e) => {
+                      setSearch('');
+                      setParam({ account: e.target.value }, { push: true });
+                    }}
                     disabled={!accounts.data}
                   >
                     {accountList.map((a) => (
@@ -377,21 +400,21 @@ export default function BankReconciliationPage() {
             <>
               <ErpSection
                 title="Statement lines"
-                count={data ? summary.statementLines : undefined}
+                count={data ? statementLines.length : undefined}
                 landmark
                 resetKeys={[accountId, range?.from, range?.to]}
                 actions={
                   <>
-                    {canWrite && summary.suggested > 0 && (
+                    {canWrite && suggestions.length > 0 && (
                       <Btn
                         size="xs"
                         variant="primary"
                         icon={<CheckCheckIcon className="size-3" />}
                         disabled={busy.size > 0 && !actions.accepting}
                         loading={actions.accepting}
-                        onClick={() => void actions.acceptAll()}
+                        onClick={() => void actions.acceptSuggestions(suggestions)}
                       >
-                        Accept {countOf(summary.suggested, 'suggestion')}
+                        Accept {countOf(suggestions.length, 'suggestion')}
                       </Btn>
                     )}
                     {canWrite && ruleMatches.length > 1 && (
@@ -430,6 +453,8 @@ export default function BankReconciliationPage() {
                           count: summary.matched,
                           tone: 'good',
                         },
+                        { value: 'suggested', label: 'Suggestions', count: suggestionFor.size },
+                        { value: 'rules', label: 'Bank rules', count: ruleFor.size },
                       ]}
                       value={filter}
                       onChange={(next) => setParam({ lines: next === 'all' ? '' : next })}
@@ -437,6 +462,18 @@ export default function BankReconciliationPage() {
                   </>
                 }
               >
+                <div className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
+                  <SearchField
+                    label="Find statement lines"
+                    value={search}
+                    onChange={setSearch}
+                    onClear={() => setSearch('')}
+                    autoComplete="off"
+                    placeholder="Description, reference, date, amount or journal"
+                    className="w-full sm:max-w-md"
+                    slashFocus
+                  />
+                </div>
                 <DataTable
                   label="Statement lines"
                   columns={statementColumns}
@@ -445,14 +482,19 @@ export default function BankReconciliationPage() {
                   loading={recon.loading}
                   failed={recon.error !== null}
                   empty={
-                    filter !== 'all' && summary.statementLines > 0
+                    filtered && summary.statementLines > 0
                       ? noMatchesEmpty({
-                          title: `No ${filter} statement lines`,
-                          hint:
-                            filter === 'unmatched'
-                              ? 'Every statement line in the period is matched to the ledger.'
-                              : 'No statement line in the period is matched to the ledger yet.',
-                          onClear: () => setParam({ lines: '' }),
+                          title:
+                            search.trim() || (filter !== 'matched' && filter !== 'unmatched')
+                              ? 'No matching statement lines'
+                              : `No ${filter} statement lines`,
+                          hint: search.trim()
+                            ? 'Try another search or show all lines in this period.'
+                            : 'Choose another filter or show all lines in this period.',
+                          onClear: () => {
+                            setSearch('');
+                            setParam({ lines: '' });
+                          },
                           clearLabel: 'Show all lines',
                         })
                       : {

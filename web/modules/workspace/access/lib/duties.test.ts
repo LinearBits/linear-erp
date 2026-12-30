@@ -62,6 +62,27 @@ describe('what one person should not do alone', () => {
     expect(ids(people, 'admins', '', now)).toEqual(['u-3']);
     expect(ids(people, 'all', 'giza', now)).toEqual(['u-1', 'u-2']);
     expect(ids(people, 'all', 'omar', now)).toEqual(['u-2']);
+    expect(ids(people, 'all', 'every company', now)).toEqual(['u-3']);
+  });
+
+  it('finds blocked accounts and roles ending in the next 30 days', () => {
+    const role = { role_type: 'cashier', every_company: false, branches: [] };
+    const people = [
+      person({ can_sign_in: false }),
+      person({ user_id: 'u-2', roles: [{ ...role, ends_at: '2027-01-21T12:00:00Z' }] }),
+      person({ user_id: 'u-3', roles: [{ ...role, ends_at: '2027-01-21T12:00:01Z' }] }),
+      person({ user_id: 'u-4', roles: [{ ...role, ends_at: '2026-12-21T12:00:00Z' }] }),
+      person({ user_id: 'u-5', roles: [{ ...role, ends_at: 'invalid' }] }),
+    ];
+    expect(filterPeople(people, 'blocked', '', now)).toEqual([people[0]]);
+    expect(filterPeople(people, 'expiring', '', now)).toEqual([people[1]]);
+  });
+
+  it('keeps accounts without roles in both live and signed review exports', () => {
+    const rows = reviewCsvRows([person({ roles: [], can_sign_in: false, administrator: true })]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.slice(4)).toEqual(['', '', '', 'Everything (administrator)']);
+    expect(rows[0]?.[2]).toBe('No');
   });
 
   it('exports one line per role', () => {

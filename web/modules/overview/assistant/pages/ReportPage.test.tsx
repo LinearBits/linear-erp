@@ -312,6 +312,38 @@ describe('ReportPage', () => {
     }
   });
 
+  it('sorts and searches returned rows without changing the report total', async () => {
+    render(<ReportPage />);
+    await makeReport();
+    const table = screen.getByRole('table');
+    fireEvent.click(within(table).getByRole('button', { name: 'Total' }));
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('$80.00');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search report rows' }), {
+      target: { value: 'Oct' },
+    });
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(screen.getByText('Over every matching record: Total $200.50')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy rows for spreadsheet' })).toBeTruthy();
+    expect(state.ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a late answer even if the stopped transport resolves successfully', async () => {
+    let finish!: (answer: ReportAnswer) => void;
+    state.ask.mockImplementationOnce(
+      () =>
+        new Promise<ReportAnswer>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    render(<ReportPage />);
+    describeReport('sales by month');
+    fireEvent.click(button('Make report'));
+    fireEvent.click(button('Stop'));
+    await act(async () => finish(made(byMonth)));
+    expect(box().value).toBe('sales by month');
+    expect(screen.queryByLabelText("Mona's sales by month")).toBeNull();
+  });
+
   it('explains a failure and lets the person ask again', async () => {
     state.ask.mockRejectedValue(new ErpApiError('raw', 400, undefined, { reason: 'refused' }));
     render(<ReportPage />);

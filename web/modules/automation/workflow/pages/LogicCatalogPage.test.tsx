@@ -68,6 +68,30 @@ afterEach(() => {
 });
 
 describe('the business rules of a company', () => {
+  it('combines app and approval filters and clears both on an empty result', async () => {
+    answers({
+      'GET /logic/revisions/pending': () => [
+        { id: 'r9', resourceId: 'sales.credit_check', revisionNumber: 4, content: {} },
+      ],
+    });
+    await open('?app=pos');
+    expect(titles()).toEqual(['Refunds at the till']);
+    fireEvent.click(screen.getByRole('switch', { name: 'Awaiting approval' }));
+    expect(titles()).toEqual([]);
+    await press('Clear filters');
+    expect(titles()).toHaveLength(RULES.length);
+    fireEvent.click(screen.getByRole('switch', { name: 'Awaiting approval' }));
+    expect(titles()).toEqual(['Credit check']);
+  });
+
+  it('clears rule data after a permission refusal on refresh', async () => {
+    await open();
+    answers({ 'GET /logic/catalog': fails('Access revoked', 403) });
+    await changedElsewhere('logic');
+    expect(titles()).toEqual([]);
+    expect(screen.getByText('Could not load the business rules')).toBeTruthy();
+  });
+
   it('lists them by app, each with when it is asked and whose version decides', async () => {
     await open();
     expect(within(list('Sales')).getAllByRole('listitem')).toHaveLength(3);

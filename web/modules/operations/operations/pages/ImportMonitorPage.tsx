@@ -9,18 +9,26 @@ import {
   XCircleIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDate, formatPercent, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -33,6 +41,7 @@ import {
   FINISHED_IMPORT,
   IMPORT_SORT,
   IMPORT_SORTS,
+  IMPORT_STATUS_FIELD,
   canStillUndo,
   monitorStats,
   recordNumber,
@@ -86,6 +95,10 @@ interface Tile {
  */
 export default function ImportMonitorPage() {
   const [openId, setOpenId] = useQueryParam('import', '');
+  const [query, setQuery] = useQueryText('q');
+  const [outcome, setOutcome] = useQueryParam<string>('outcome', '', {
+    allowed: ['', ...FINISHED_IMPORT, 'undoable'],
+  });
   const [leftOutOnly, setLeftOutOnly] = useScreenPref<boolean>('leftOutOnly', false);
   const [sort, setSort] = useQueryParam<string>('sort', '-when', { allowed: IMPORT_SORTS });
 
@@ -111,15 +124,27 @@ export default function ImportMonitorPage() {
   const running = useMemo(() => active.data?.items ?? [], [active.data]);
   const done = useMemo(() => finished.data?.items ?? [], [finished.data]);
   const stats = useMemo(() => monitorStats(running, done), [running, done]);
-  const shownDone = useMemo(
-    () =>
-      sortRowsBy(
-        leftOutOnly ? done.filter((r) => recordNumber(r, 'failed_records') > 0) : done,
-        sort,
-        IMPORT_SORT,
-      ),
-    [done, leftOutOnly, sort],
-  );
+  const term = query.trim().toLowerCase();
+  const shownDone = useMemo(() => {
+    const matches = done.filter((record) => {
+      if (leftOutOnly && recordNumber(record, 'failed_records') === 0) return false;
+      if (outcome === 'undoable' && !canStillUndo(record)) return false;
+      if (outcome && outcome !== 'undoable' && recordText(record, 'status') !== outcome)
+        return false;
+      return (
+        !term ||
+        ['file_name', 'entity_label', 'entity'].some((key) =>
+          recordText(record, key).toLowerCase().includes(term),
+        )
+      );
+    });
+    return sortRowsBy(matches, sort, IMPORT_SORT);
+  }, [done, leftOutOnly, sort, term, outcome]);
+  const clearFilters = () => {
+    setQuery('');
+    setOutcome('');
+    setLeftOutOnly(false);
+  };
   const openRecord = (record: ErpRecord) => setOpenId(String(record.id ?? ''), { push: true });
   const { activeKey } = useListCursor(shownDone, (r) => String(r.id), { onOpen: openRecord });
   const reload = () => {
@@ -165,7 +190,7 @@ export default function ImportMonitorPage() {
     {
       label: 'Failed imports',
       value: formatCount(stats.failedImports),
-      hint: 'Nothing went in',
+      hint: `In the latest ${countOf(done.length, 'import')}`,
       icon: XCircleIcon,
       tone: stats.failedImports > 0 ? 'bad' : undefined,
     },
@@ -313,14 +338,69 @@ export default function ImportMonitorPage() {
               : `The latest ${RECENT} imports that finished, with the rows each brought in.`
           }
           actions={
-            <ErpSwitch
-              checked={leftOutOnly}
-              onChange={setLeftOutOnly}
-              label="Only with rows left out"
-            />
+            <>
+              <SearchField
+                label="Search finished imports"
+                placeholder="File or record type"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-52 max-w-full"
+                slashFocus
+              />
+              <select
+                aria-label="Import outcome"
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                value={outcome}
+                onChange={(event) => setOutcome(event.target.value)}
+              >
+                <option value="">All outcomes</option>
+                <option value="undoable">Can be undone</option>
+                {IMPORT_STATUS_FIELD.options
+                  .filter(({ value }) => FINISHED_IMPORT.some((status) => status === value))
+                  .map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+              </select>
+              <ErpSwitch
+                checked={leftOutOnly}
+                onChange={setLeftOutOnly}
+                label="Only with rows left out"
+              />
+              <ReportCsvButton
+                title="Finished imports"
+                label="Download imports"
+                csvOnly
+                disabled={!shownDone.length || finished.loading || Boolean(finished.lastError)}
+                header={[
+                  'File',
+                  'Record type',
+                  'Status',
+                  'Imported',
+                  'Left out',
+                  'Undone',
+                  'Imported at',
+                  'Undo until',
+                ]}
+                rows={() =>
+                  shownDone.map((record) => [
+                    recordText(record, 'file_name'),
+                    recordText(record, 'entity_label'),
+                    recordText(record, 'status'),
+                    recordNumber(record, 'successful_records'),
+                    recordNumber(record, 'failed_records'),
+                    recordNumber(record, 'undone_records'),
+                    recordText(record, 'import_date'),
+                    canStillUndo(record) ? recordText(record, 'undo_until') : '',
+                  ])
+                }
+              />
+            </>
           }
           landmark
-          resetKeys={[leftOutOnly, sort]}
+          resetKeys={[leftOutOnly, sort, term, outcome]}
         >
           <RefreshFailed
             what="the latest finished imports"
@@ -357,13 +437,13 @@ export default function ImportMonitorPage() {
               onRowActivate={openRecord}
               activeKey={activeKey}
               empty={
-                leftOutOnly && done.length > 0
+                done.length > 0 && (leftOutOnly || term || outcome)
                   ? {
-                      icon: <CheckCircle2Icon />,
-                      title: 'Every row went in',
-                      hint: 'None of the latest imports left a row out.',
+                      icon: <HistoryIcon />,
+                      title: 'No matching imports',
+                      hint: 'Try another file name, record type or outcome.',
                       action: (
-                        <Btn variant="quiet" onClick={() => setLeftOutOnly(false)}>
+                        <Btn variant="quiet" onClick={clearFilters}>
                           Show every import
                         </Btn>
                       ),

@@ -35,7 +35,21 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 - [x] 22. Order from a supplier, approve, receive, and bill
 - [x] 23. The receive screen, transfer and count screens pass type checks
 
+On a stock count, **Locate only** lets you scan a barcode to find its line without
+changing the quantity. **Next blank** moves to the next uncounted item in shelf order.
+Use **Issues** to find invalid quantities and resolve conflicting counts before finishing.
+
 ## Selling
+
+In **Point of sale → Device pairing**, select **Terminal QR** to open the till on another
+device. Copy the link, share it through your device, or download the QR image for a sign.
+The same address works for each visit. New devices need a one-time pairing code and
+cashiers sign in on the paired till. For a second device, use an address it can reach.
+
+For a new register, select **Pair a terminal** and generate a one-time code or QR.
+On the new device, scan the QR, enter the code, or paste the pairing link. Browsers
+that support QR detection also accept a saved screenshot through **QR image**.
+The image stays on the device. Check the pairing field and select **Pair this device**.
 
 - [x] 24. Open the till, take cash and card, print a receipt
 - [x] 25. Two dozen sales at once get their own numbers and the right stock

@@ -1,11 +1,12 @@
 /** @vitest-environment happy-dom */
 import type { ReactElement } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
   points: { data: undefined, error: null, reload: vi.fn() } as Record<string, unknown>,
+  read: vi.fn(),
   ledger: { data: undefined, error: null, loading: false, reload: vi.fn() } as Record<
     string,
     unknown
@@ -14,7 +15,10 @@ const api = vi.hoisted(() => ({
 vi.mock('../lib/loyaltyApi', () => ({
   CUSTOMER_LEDGER_PAGE: 15,
   useCustomerPoints: () => api.points,
-  useCustomerLedger: () => api.ledger,
+  useCustomerLedger: (...args: unknown[]) => {
+    api.read(...args);
+    return api.ledger;
+  },
 }));
 
 import loyalty from '../module';
@@ -32,6 +36,39 @@ const show = (body: ReactElement) => render(<MemoryRouter>{body}</MemoryRouter>)
 afterEach(cleanup);
 
 describe('loyalty on the customer page', () => {
+  it('shows fractional points, resets the page on filter changes and isolates customers', () => {
+    api.ledger = {
+      data: {
+        items: [{ id: 'l1', points: '0.1256', balance_after: '5.1256', transaction_type: 'EARN' }],
+        total: 31,
+      },
+      error: null,
+      loading: false,
+      reload: vi.fn(),
+    };
+    const view = show(<CustomerPointsHistory {...props} />);
+    expect(screen.getByText('+0.1256')).toBeTruthy();
+    expect(screen.getByText('5.1256')).toBeTruthy();
+    expect(screen.getByText(/Net on this page: \+0.1256 points/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download page/ })).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(api.read).toHaveBeenLastCalledWith('c1', 1, { type: '', from: '' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Entry type' }), {
+      target: { value: 'EARN' },
+    });
+    expect(api.read).toHaveBeenLastCalledWith('c1', 0, { type: 'EARN', from: '' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'History period' }), {
+      target: { value: '7' },
+    });
+    expect(api.read).toHaveBeenLastCalledWith('c1', 0, { type: 'EARN', from: expect.any(String) });
+    view.rerender(
+      <MemoryRouter>
+        <CustomerPointsHistory {...props} recordId="c2" />
+      </MemoryRouter>,
+    );
+    expect(api.read).toHaveBeenLastCalledWith('c2', 0, { type: '', from: '' });
+  });
+
   it('adds a panel, a tab and an action to customers, each behind its own permission', () => {
     expect(
       loyalty.recordExtensions?.map(({ slot, entity, permission }) => [slot, entity, permission]),

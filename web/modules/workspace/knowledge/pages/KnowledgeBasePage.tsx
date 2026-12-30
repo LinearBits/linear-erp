@@ -90,8 +90,15 @@ export default function KnowledgeBasePage() {
     return bookmarks
       .map((b) => byId.get(b))
       .filter((d): d is ErpRecord => d !== undefined)
-      .filter((d) => !needle || text(d, 'title').toLowerCase().includes(needle));
-  }, [savedDocs.data, bookmarks, q]);
+      .filter((d) => d['status'] === 'published' && (manages || d['is_public'] === true))
+      .filter(
+        (d) =>
+          !needle ||
+          [text(d, 'title'), text(d, 'category')].some((value) =>
+            value.toLowerCase().includes(needle),
+          ),
+      );
+  }, [savedDocs.data, bookmarks, q, manages]);
   const source = showSaved ? savedDocs : list;
   const rows = showSaved ? savedRows : (list.data?.items ?? []);
   const total = showSaved ? savedRows.length : (list.data?.total ?? 0);
@@ -158,7 +165,7 @@ export default function KnowledgeBasePage() {
         }
         hint={
           showSaved
-            ? 'Only the titles of your saved articles are searched.'
+            ? 'The search looks at saved article titles and categories.'
             : 'The search looks at article titles and categories.'
         }
         onClear={() => setQuery('')}

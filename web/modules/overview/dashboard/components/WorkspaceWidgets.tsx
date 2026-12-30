@@ -40,14 +40,20 @@ export function AttentionWidget({
       more={{ label: 'All advisors', to: erpModulePath('dashboard', 'advisors') }}
     >
       {run ? (
-        run.findings.length === 0 ? (
+        run.findings.length === 0 && run.failed.length === 0 && run.ran > 0 ? (
           <EmptyState
             icon={<ShieldCheckIcon />}
             title="All clear"
-            hint="No overdue invoices, stuck payroll, lapsing contracts or waiting approvals."
+            hint="The checks that ran found nothing to act on."
           />
         ) : (
           <div className="flex flex-col gap-2">
+            {run.ran === 0 && <p role="status">No checks ran. Open Advisors for details.</p>}
+            {run.failed.length > 0 && (
+              <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+                {countOf(run.failed.length, 'check')} could not run. Open Advisors for details.
+              </p>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {counts.critical > 0 && (
                 <Chip tone="bad">{`${formatCount(counts.critical)} critical`}</Chip>

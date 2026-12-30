@@ -104,10 +104,50 @@ afterEach(() => {
   state.reloads.clear();
   state.fixtures.clear();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('PipelinePage', () => {
+  it('filters by application source and clears it with the other filters', () => {
+    renderPipeline('/erp/recruitment/pipeline?source=jobs', [
+      { ...app('a1', 'Ada Lovelace', 'applied'), fromLinearJobs: true },
+      app('a2', 'Bo Chen', 'applied'),
+    ]);
+    expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Bo Chen' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Application source' }), {
+      target: { value: 'other' },
+    });
+    expect(screen.getByRole('link', { name: 'Bo Chen' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ada Lovelace' })).toBeNull();
+  });
+
+  it('reorders candidates inside a stage without changing their stage', () => {
+    renderPipeline('/erp/recruitment/pipeline', [
+      { ...app('a1', 'Ada Lovelace', 'applied'), createdAt: '2026-12-02T10:00:00Z' },
+      { ...app('a2', 'Bo Chen', 'applied'), createdAt: '2026-12-01T10:00:00Z' },
+    ]);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order candidates' }), {
+      target: { value: 'oldest' },
+    });
+    expect(screen.getByTestId('search').textContent).toContain('sort=oldest');
+    const board = within(screen.getByRole('listitem', { name: 'Applied: 2' }));
+    expect(board.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Bo Chen',
+      'Ada Lovelace',
+    ]);
+    expect(client.updateEntity).not.toHaveBeenCalled();
+  });
+
+  it('copies the candidate email without opening a new interview', () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    renderPipeline();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy email for Ada Lovelace' }));
+    expect(write).toHaveBeenCalledWith('a1@example.com');
+    expect(client.erpRequest).not.toHaveBeenCalled();
+  });
+
   it('lays the candidates out by stage', () => {
     renderPipeline();
     const board = screen.getByRole('list', { name: 'Applications by stage' });

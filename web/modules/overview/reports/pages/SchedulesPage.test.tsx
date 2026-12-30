@@ -93,6 +93,30 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('finds failed deliveries by recipient without putting addresses in the URL', () => {
+  state.page = one;
+  show();
+  fireEvent.change(screen.getByPlaceholderText('Name, report or recipient'), {
+    target: { value: 'owner@' },
+  });
+  fireEvent.change(screen.getByLabelText('Schedule status'), { target: { value: 'failed' } });
+  expect(screen.getByText('Morning sales')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Schedule status'), { target: { value: 'paused' } });
+  expect(screen.getByText('No matching schedules')).toBeTruthy();
+});
+
+it('copies a schedule into a paused draft with no recipients', () => {
+  state.page = one;
+  show();
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate Morning sales' }));
+  const form = within(screen.getByRole('dialog', { name: 'New email schedule' }));
+  expect(form.getByLabelText(/^Send to/)).toHaveProperty('value', '');
+  expect(
+    form.getByRole('switch', { name: /Send it on schedule/ }).getAttribute('aria-checked'),
+  ).toBe('false');
+  expect(call).not.toHaveBeenCalled();
+});
+
 it('adds a schedule for the report the person came from', async () => {
   show('/erp/reports/schedules?new=low_stock');
   const form = within(screen.getByRole('dialog', { name: 'New email schedule' }));

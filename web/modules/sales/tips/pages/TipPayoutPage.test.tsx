@@ -50,6 +50,13 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
 }));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () =>
+    new Map([
+      ['emp-1', 'Zoe'],
+      ['emp-2', 'Ada'],
+    ]),
+}));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => () => true,
@@ -166,6 +173,49 @@ const people = () =>
   within(screen.getByRole('list', { name: 'People owed tips' })).getAllByRole('button');
 
 describe('TipPayoutPage', () => {
+  it('searches and orders the payout list while keeping the whole team total', () => {
+    withTips();
+    open();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order employees' }), {
+      target: { value: 'name' },
+    });
+    expect(people()[0]?.textContent).toContain('Ada');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search employees' }), {
+      target: { value: 'Zoe' },
+    });
+    expect(people()).toHaveLength(1);
+    expect(people()[0]?.textContent).toContain('Zoe');
+    expect(screen.getByLabelText('Tip figures').textContent).toContain('$42.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(people()).toHaveLength(2);
+  });
+
+  it('links the selected employee’s unpaid tips', () => {
+    withTips();
+    open('/erp/tips?employee=emp-1');
+    expect(screen.getByRole('link', { name: 'Review unpaid tips' }).getAttribute('href')).toBe(
+      '/erp/tips/entries?status=unpaid&f.employee_id=emp-1',
+    );
+  });
+
+  it('waits for the employee-specific count when the overall read is capped', () => {
+    withTips();
+    state.unpaid.data = { rows: TIPS, capped: true };
+    open('/erp/tips?employee=emp-1');
+    expect(
+      screen.getByRole('button', { name: 'Check unpaid tips first' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('uses the company day when the link has a malformed date', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+    withTips();
+    open('/erp/tips?upto=2026-02-31');
+    expect(screen.getByLabelText<HTMLInputElement>(/^Tips up to/).value).toBe('2026-12-02');
+  });
+
   it('pays tips up to the UTC day, the day checkout dates them, when the company has no zone', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     state.unpaid = {

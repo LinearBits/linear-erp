@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import {
   Btn,
   Chip,
@@ -21,6 +21,9 @@ import { ruleStudioPath } from '@erp/components/automationIndex';
 const PROMOTION_REF: readonly ErpEntityField[] = [
   { key: 'promotion_id', label: 'Promotion', type: 'ref', refEntity: 'Promotion' },
 ];
+const MAX_LINES = 20;
+const firstLine = { id: 1, productId: '', qty: '1' };
+type CartLine = typeof firstLine;
 
 /** `applyPromotions` reply; its amounts are decimals, sent as strings. */
 interface SimulationResult {
@@ -31,12 +34,18 @@ interface SimulationResult {
     readonly promotion_name?: string;
     readonly discount?: number | string;
     readonly type?: string;
+    readonly lines?: readonly { readonly index: number; readonly discount: string | number }[];
+  }[];
+  readonly left_out?: readonly {
+    readonly promotion_id: string;
+    readonly promotion_name: string;
+    readonly reason: string;
   }[];
   readonly rejected?: Readonly<Record<string, string>>;
 }
 
 /**
- * Runs the promotion engine (`applyPromotions`) against a one-line test cart:
+ * Runs the promotion engine (`applyPromotions`) against a test cart:
  * which active rules and coupon codes match, and what the cart comes to.
  * Enter in any box evaluates the cart; nothing is saved.
  */
@@ -51,9 +60,11 @@ export function PromotionSimulator({
 }) {
   const toast = useToast();
   const [customerId, setCustomerId] = useState('');
-  const [productId, setProductId] = useState('');
+  const [lines, setLines] = useState([firstLine]);
+  const nextId = useRef(2);
+  const updateLine = (id: number, patch: Partial<CartLine>) =>
+    setLines((current) => current.map((line) => (line.id === id ? { ...line, ...patch } : line)));
   const [channel, setChannel] = useState<'pos' | 'web' | 'wholesale' | 'api'>('pos');
-  const [qty, setQty] = useState('1');
   const [coupon, setCoupon] = useState('');
   const [busy, setBusy] = useState(false);
   const [evaluated, setEvaluated] = useState<{
@@ -63,9 +74,24 @@ export function PromotionSimulator({
   const formId = useId();
   const money = (value: number | string | undefined) => formatMoney(Number(value ?? 0), currency);
   // A result stands only for the cart it was evaluated on.
-  const quantity = Number(qty);
-  const canEvaluate = productId !== '' && Number.isSafeInteger(quantity) && quantity > 0;
-  const asked = [customerId, productId, channel, qty, coupon].join('\n');
+  const items = lines.map(({ productId, qty }) => ({
+    product_id: productId,
+    quantity: Number(qty),
+  }));
+  const canEvaluate = items.every(
+    ({ product_id, quantity }) =>
+      product_id !== '' && Number.isSafeInteger(quantity) && quantity > 0,
+  );
+  const coupons = [
+    ...new Set(
+      coupon
+        .split(',')
+        .map((code) => code.trim())
+        .filter(Boolean),
+    ),
+  ];
+  const cart = { customer_id: customerId || undefined, channel, items, coupons };
+  const asked = JSON.stringify(cart);
   const result = evaluated?.asked === asked ? evaluated.result : null;
   const applied = result?.applied_promotions ?? [];
   const rejected = Object.entries(result?.rejected ?? {});
@@ -74,6 +100,7 @@ export function PromotionSimulator({
     rejected.map(([id]) => ({ promotion_id: id })),
   );
   const close = () => {
+    if (busy) return;
     onClose();
     setEvaluated(null);
   };
@@ -82,13 +109,9 @@ export function PromotionSimulator({
     event.preventDefault();
     if (busy || !canEvaluate) return;
     setBusy(true);
+    setEvaluated(null);
     try {
-      const res = await callErpFunction<SimulationResult>('applyPromotions', {
-        customer_id: customerId || undefined,
-        channel,
-        items: [{ product_id: productId, quantity }],
-        coupons: coupon.trim() ? [coupon.trim()] : [],
-      });
+      const res = await callErpFunction<SimulationResult>('applyPromotions', cart);
       setEvaluated({ asked, result: res });
     } catch (err) {
       toast.push(
@@ -105,7 +128,7 @@ export function PromotionSimulator({
       open={open}
       onClose={close}
       title="Test promotions"
-      subtitle="Choose a product to test discounts at its catalog price. Select a customer to use their pricing."
+      subtitle="Test a basket at catalog prices. Select a customer to use their pricing."
       footer={
         <>
           <Btn variant="ghost" onClick={close} disabled={busy}>
@@ -132,16 +155,58 @@ export function PromotionSimulator({
             onChange={setCustomerId}
           />
         </Field>
-        <Field label="Product" required>
-          <RefPicker
-            entity="Product"
-            required
-            name="promo_product"
-            label="Product"
-            value={productId}
-            onChange={setProductId}
-          />
-        </Field>
+        {lines.map((line, index) => (
+          <div key={line.id} className="flex flex-wrap items-end gap-2">
+            <Field
+              label={lines.length === 1 ? 'Product' : `Product ${index + 1}`}
+              required
+              className="min-w-0 flex-1"
+            >
+              <RefPicker
+                entity="Product"
+                required
+                name={`promo_product_${line.id}`}
+                label={`Product ${index + 1}`}
+                value={line.productId}
+                onChange={(productId) => updateLine(line.id, { productId })}
+              />
+            </Field>
+            <Field label="Quantity" required className="w-24">
+              <TextInput
+                required
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                value={line.qty}
+                onChange={(event) => updateLine(line.id, { qty: event.target.value })}
+              />
+            </Field>
+            {lines.length > 1 && (
+              <Btn
+                variant="quiet"
+                size="xs"
+                type="button"
+                aria-label={`Remove product ${index + 1}`}
+                onClick={() => setLines((current) => current.filter((item) => item.id !== line.id))}
+              >
+                Remove
+              </Btn>
+            )}
+          </div>
+        ))}
+        <Btn
+          type="button"
+          variant="quiet"
+          className="self-start"
+          disabled={lines.length >= MAX_LINES}
+          onClick={() => {
+            const id = nextId.current++;
+            setLines((current) => [...current, { ...firstLine, id }]);
+          }}
+        >
+          Add product
+        </Btn>
         <Field label="Channel">
           <select
             className={cn(INPUT_CLS, 'erp-select')}
@@ -154,19 +219,7 @@ export function PromotionSimulator({
             <option value="api">API</option>
           </select>
         </Field>
-        <Field label="Quantity" required>
-          <TextInput
-            placeholder="3"
-            required
-            type="number"
-            inputMode="numeric"
-            min="1"
-            step="1"
-            value={qty}
-            onChange={(e) => setQty(e.target.value)}
-          />
-        </Field>
-        <Field label="Coupon code (optional)">
+        <Field label="Coupon code (optional)" hint="Separate multiple codes with commas.">
           <TextInput
             value={coupon}
             onChange={(e) => setCoupon(e.target.value)}
@@ -178,9 +231,14 @@ export function PromotionSimulator({
         <div role="status">
           {result && (
             <div className="flex flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel2 p-3">
-              {rejected.length > 0 && (
+              {(rejected.length > 0 || result.left_out?.length) && (
                 <div className="flex flex-col gap-1 border-t border-edge pt-2 text-xs text-ink2">
                   <span className="font-medium text-ink">Not applied</span>
+                  {result.left_out?.map((promo) => (
+                    <span key={promo.promotion_id}>
+                      {promo.promotion_name || 'Promotion'} · {promo.reason}
+                    </span>
+                  ))}
                   {rejected.map(([promoId, reason]) => (
                     <span key={promoId}>
                       <span className="text-ink3">
@@ -213,12 +271,18 @@ export function PromotionSimulator({
                   {applied.map((p, index) => (
                     <li
                       key={`${p.promotion_name ?? p.type ?? 'rule'}-${index}`}
-                      className="flex items-center justify-between gap-2 text-ink2"
+                      className="flex flex-wrap items-center justify-between gap-2 text-ink2"
                     >
                       <span className="min-w-0 truncate">
                         {p.promotion_name || p.type || 'Rule'}
                       </span>
                       <span className="erp-num">−{money(p.discount)}</span>
+                      {lines.length > 1 &&
+                        p.lines?.map((share) => (
+                          <span key={share.index} className="basis-full text-ink3">
+                            Product {share.index + 1} · −{money(share.discount)}
+                          </span>
+                        ))}
                     </li>
                   ))}
                 </ul>

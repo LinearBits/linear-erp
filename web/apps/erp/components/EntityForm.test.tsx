@@ -23,6 +23,31 @@ const surface: ErpEntitySurface = {
 };
 
 describe('EntityForm', () => {
+  it('jumps to the next empty field and restores a reset draft until another edit', () => {
+    render(<EntityForm formId="contact" surface={surface} record={null} onSubmit={vi.fn()} />);
+    const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });
+    const city = screen.getByRole<HTMLInputElement>('textbox', { name: 'City' });
+    fireEvent.click(screen.getByRole('button', { name: '2 required · Name' }));
+    expect(document.activeElement).toBe(name);
+    fireEvent.change(name, { target: { value: 'Lee' } });
+    fireEvent.click(screen.getByRole('button', { name: '1 required · City' }));
+    expect(document.activeElement).toBe(city);
+    fireEvent.change(city, { target: { value: 'Seoul' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes (2)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Name' }));
+    expect(document.activeElement).toBe(name);
+    const reset = () => fireEvent.click(screen.getByRole('button', { name: 'Reset all changes' }));
+    reset();
+    expect([name.value, city.value]).toEqual(['', '']);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Undo reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo reset' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Review changes (2)' }));
+    expect([name.value, city.value]).toEqual(['Lee', 'Seoul']);
+    reset();
+    fireEvent.change(city, { target: { value: 'Lima' } });
+    expect(screen.queryByRole('button', { name: 'Undo reset' })).toBeNull();
+  });
+
   it('names the company’s own fields on a new record even when all are left empty', () => {
     const own: ErpEntitySurface = {
       ...surface,
@@ -106,6 +131,17 @@ describe('EntityForm', () => {
       render(form(null));
       fireEvent.invalid(screen.getByLabelText('Address'));
       expect(row().open).toBe(true);
+    });
+
+    it('reopens a folded section when reviewing an edit', () => {
+      render(form({ id: 'e1', full_name: 'Mona', tax_id: 'EG-1' }));
+      const input = screen.getByLabelText('Tax number');
+      fireEvent.change(input, { target: { value: 'EG-2' } });
+      row().open = false;
+      fireEvent.click(screen.getByRole('button', { name: 'Review changes (1)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Tax number' }));
+      expect(row().open).toBe(true);
+      expect(document.activeElement).toBe(input);
     });
   });
 

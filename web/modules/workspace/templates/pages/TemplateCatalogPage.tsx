@@ -12,7 +12,7 @@ import { chromeText, cn, EmptyStatePresentational, focusRing, Skeleton } from '@
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatDate, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -118,8 +118,9 @@ export default function TemplateCatalogPage() {
   const [view, setView] = useViewMode<View>(VIEW_VALUES, 'cards');
   const [showInactive, setShowInactive] = useScreenPref<boolean>('inactive', true);
   const [preview, setPreview] = useState<PreviewTarget | null>(null);
-  const [partial, setPartial] = useState<PartialRow | null>(null);
-  const templates = useErpResource('templates:catalog', async (signal) => {
+  const [partialId, setPartialId] = useState('');
+  const [partialQuery, setPartialQuery] = useState('');
+  const templates = useReviewResource('templates:catalog', async (signal) => {
     const page = await listEntities('Template', {
       size: TEMPLATE_LIMIT,
       sort: '-updated_at',
@@ -128,7 +129,16 @@ export default function TemplateCatalogPage() {
     });
     return { rows: readTemplateRows(page.items), total: page.total };
   });
-  const partials = useErpResource('templates:catalog:partials', loadPartials);
+  const partials = useReviewResource('templates:catalog:partials', loadPartials);
+  const partial = partials.data?.find((item) => item.id === partialId) ?? null;
+  const search = partialQuery.trim().toLocaleLowerCase();
+  const filteredPartials = (partials.data ?? []).filter(
+    (item) =>
+      !search ||
+      [item.name, item.description, item.content].some((value) =>
+        value.toLocaleLowerCase().includes(search),
+      ),
+  );
   const rows: readonly TemplateRow[] = useMemo(() => templates.data?.rows ?? [], [templates.data]);
   const total = Math.max(templates.data?.total ?? 0, rows.length);
   const kinds = useMemo(() => summarizeKinds(rows), [rows]);
@@ -366,7 +376,19 @@ export default function TemplateCatalogPage() {
         <ErpSection
           title="Partials"
           description={<>Blocks a template includes with {'{{> name}}'}</>}
-          count={partials.data?.length}
+          count={partials.data ? filteredPartials.length : undefined}
+          actions={
+            partials.data?.length ? (
+              <SearchField
+                label="Search partials"
+                placeholder="Name, description or markup"
+                className="w-56 max-w-full"
+                value={partialQuery}
+                onChange={setPartialQuery}
+                onClear={() => setPartialQuery('')}
+              />
+            ) : undefined
+          }
           landmark
         >
           {partials.error && !partials.data ? (
@@ -390,33 +412,46 @@ export default function TemplateCatalogPage() {
               <DataTable
                 label="Template partials"
                 columns={PARTIAL_COLUMNS}
-                rows={partials.data ?? []}
+                rows={filteredPartials}
                 rowKey={(p) => p.id}
                 loading={partials.loading}
                 failed={partials.error !== null}
-                onRowActivate={setPartial}
-                empty={{
-                  icon: <PuzzleIcon />,
-                  title: 'No partials yet',
-                  hint: 'A partial is a block (a header, a totals table) several templates share.',
-                  ...(canEditPartials
-                    ? {
-                        action: (
-                          <Link to={newPartialPath()} className={LINK}>
-                            Add one in the designer
-                          </Link>
-                        ),
+                onRowActivate={(item) => setPartialId(item.id)}
+                empty={
+                  search
+                    ? noMatchesEmpty({
+                        title: 'No matching partials',
+                        clearLabel: 'Clear partial search',
+                        onClear: () => setPartialQuery(''),
+                      })
+                    : {
+                        icon: <PuzzleIcon />,
+                        title: 'No partials yet',
+                        hint: 'A partial is a block (a header, a totals table) several templates share.',
+                        ...(canEditPartials
+                          ? {
+                              action: (
+                                <Link to={newPartialPath()} className={LINK}>
+                                  Add one in the designer
+                                </Link>
+                              ),
+                            }
+                          : {}),
                       }
-                    : {}),
-                }}
+                }
               />
             </>
           )}
         </ErpSection>
       </ErpStack>
 
-      <PreviewSheet target={preview} onClose={() => setPreview(null)} />
-      <PartialSheet partial={partial} onClose={() => setPartial(null)} />
+      <PreviewSheet target={templates.data ? preview : null} onClose={() => setPreview(null)} />
+      <PartialSheet
+        partial={partial}
+        rows={partials.data ?? []}
+        onOpen={setPartialId}
+        onClose={() => setPartialId('')}
+      />
     </ErpPage>
   );
 }

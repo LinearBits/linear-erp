@@ -3,7 +3,13 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayLongLabel, dayOfMonthLabel } from '@erp/kit/days';
 import { formatCount, formatWeekday } from '@erp/kit/format';
 import { profileLink, recordLink } from '../lib/links';
-import { hoursText, type AttendanceCell, type CellKind, type MonthGrid } from '../lib/attendance';
+import {
+  attendanceByDay,
+  hoursText,
+  type AttendanceCell,
+  type CellKind,
+  type MonthGrid,
+} from '../lib/attendance';
 import { ATTENDANCE_KINDS } from './attendanceKinds';
 
 const LEGEND: readonly CellKind[] = ['present', 'late', 'half_day', 'leave', 'absent', 'none'];
@@ -98,6 +104,7 @@ export function AttendanceMonthGrid({
   readonly nameOf: (employeeId: string) => string;
 }) {
   const shown = new Set(days);
+  const inByDay = rows.length === grid.rows.length ? grid.inByDay : attendanceByDay(rows, days);
   return (
     <div className="overflow-x-auto p-2 print:overflow-visible">
       <table className="w-full min-w-[52rem] table-fixed border-separate border-spacing-0">
@@ -159,11 +166,12 @@ export function AttendanceMonthGrid({
                 ))}
               <td className={cn(chromeText.xs, 'erp-num px-1 text-ink2')}>
                 {`${formatCount(row.present)} · ${hoursText(row.hours)}`}
-                {(row.late > 0 || row.absent > 0) && (
+                {(row.late > 0 || row.absent > 0 || row.unrecorded > 0) && (
                   <span className="block text-[12px] text-ink3">
                     {[
                       row.late && `${formatCount(row.late)} late`,
                       row.absent && `${formatCount(row.absent)} absent`,
+                      row.unrecorded && `${formatCount(row.unrecorded)} missing`,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -186,7 +194,7 @@ export function AttendanceMonthGrid({
             </th>
             {days.map((day) => (
               <td key={day} className="px-px pt-1 text-center text-[12px] text-ink3 tabular-nums">
-                {grid.inByDay.get(day) ? formatCount(grid.inByDay.get(day) ?? 0) : ''}
+                {inByDay.get(day) ? formatCount(inByDay.get(day) ?? 0) : ''}
               </td>
             ))}
             <td />

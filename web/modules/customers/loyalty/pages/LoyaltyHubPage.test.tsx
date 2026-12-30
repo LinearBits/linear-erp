@@ -98,6 +98,11 @@ const containing = (role: 'alert' | 'status', text: string) =>
   screen.queryAllByRole(role).filter((node) => node.textContent?.includes(text));
 
 describe('LoyaltyHubPage', () => {
+  it('hides both simulator shortcuts without the sales module', () => {
+    renderHub();
+    expect(screen.queryByRole('button', { name: /simulator/i })).toBeNull();
+  });
+
   it('shows the loaded hub with when its figures were read', () => {
     answers['entity:LoyaltyAccount:hub'] = {
       sample: [],

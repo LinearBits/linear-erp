@@ -148,6 +148,36 @@ describe('RfqComparePage', () => {
     expect(within(table).getByText('Acme Supplies')).toBeTruthy();
   });
 
+  it('sorts current complete quotes by price or lead time and shows the difference and supplier notes', () => {
+    const first = { ...QUOTE, valid_until: '2099-12-31' };
+    const second = {
+      ...first,
+      id: 'q2',
+      supplier_name: 'Zenith Parts',
+      total_amount: 420,
+      lead_time_days: 10,
+      notes: 'Includes shipping',
+      items: [{ product_id: 'p1', unit_price: 42 }],
+    };
+    mocks.quotes = [
+      first,
+      second,
+      { ...first, id: 'q3', supplier_name: 'Expired offer', valid_until: '2001-01-01' },
+    ];
+    renderPage();
+    const table = within(screen.getByRole('region', { name: 'Supplier quote comparison' }));
+    const sort = screen.getByRole('combobox', { name: 'Sort supplier quotes' });
+    fireEvent.change(sort, { target: { value: 'total' } });
+    expect(table.getAllByRole('columnheader')[1]?.textContent).toContain('Zenith Parts');
+    expect(table.getByText('$80.00 above lowest')).toBeTruthy();
+    expect(table.getByText('Includes shipping')).toBeTruthy();
+    fireEvent.change(sort, { target: { value: 'lead' } });
+    expect(table.getAllByRole('columnheader')[1]?.textContent).toContain('Acme Supplies');
+    fireEvent.click(screen.getByRole('switch', { name: 'Current, complete only' }));
+    expect(table.queryByText('Expired offer')).toBeNull();
+    expect(table.getAllByRole('columnheader')).toHaveLength(3);
+  });
+
   it('dismisses a confirmation when a refresh replaces the selected quote', () => {
     const rerender = renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Award to Acme Supplies' }));

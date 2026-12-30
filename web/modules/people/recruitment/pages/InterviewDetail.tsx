@@ -8,7 +8,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
 import { getInterviewSession } from '../lib/data';
-import { guestLinkLabel, isLiveSession, stampLabel } from '../lib/interviews';
+import { guestLinkActive, guestLinkLabel, isLiveSession, stampLabel } from '../lib/interviews';
 import { applicationLink, interviewRoomLink } from '../lib/links';
 import type { Application } from '../lib/pipeline';
 import {
@@ -86,7 +86,7 @@ export function InterviewDetail({
         '—'
       ),
     ],
-    ['Guest link', guestLinkLabel(s.guestLinkEnabled, s.guestLinkExpiresAt)],
+    ['Guest link', guestLinkLabel(isLiveSession(s) && s.guestLinkEnabled, s.guestLinkExpiresAt)],
     [
       'Recommendation',
       recommendationLabel(s.recommendation) || s.recommendation.replace(/_/g, ' ') || 'None yet',
@@ -113,7 +113,7 @@ export function InterviewDetail({
         >
           Open live room
         </ButtonLink>
-        {s.guestToken && <CopyGuestLink token={s.guestToken} />}
+        {s.guestToken && guestLinkActive(s) && <CopyGuestLink token={s.guestToken} />}
       </div>
       <dl className={cn(chromeText.sm, 'grid grid-cols-[auto_1fr] gap-x-4 gap-y-2')}>
         {rows.map(([label, value]) => (

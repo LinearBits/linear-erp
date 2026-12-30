@@ -11,10 +11,8 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/format';
-import { approvalHint, isLate } from '../lib/procurement';
+import { approvalHint, AWAITING_GOODS, isLate } from '../lib/procurement';
 import { refreshPurchasing } from '../lib/refresh';
-
-const RECEIVABLE = new Set(['approved', 'sent', 'partially_received']);
 
 /** The purchase order's page, with its lines, receipts and bills. */
 export const orderPath = (id: string) =>
@@ -48,7 +46,7 @@ export function OrderCard({
   const expected = isoDayOf(order['expected_at']);
   const outcome = context.approveOutcome(id);
   const canEmail = context.canEmail && status === 'approved';
-  const canReceive = context.canReceive && RECEIVABLE.has(status);
+  const canReceive = context.canReceive && AWAITING_GOODS.has(status);
   const email = async () => {
     setSending(true);
     try {

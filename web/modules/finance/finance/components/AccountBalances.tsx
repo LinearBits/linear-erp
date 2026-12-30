@@ -1,7 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
-import { formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection } from '@erp/components/PageKit';
 import { accountLedgerPath } from '../lib/links';
 import { groupAccounts, num, type StatementAccount } from '../lib/statements';
@@ -17,6 +19,7 @@ export function AccountBalances({
   from,
   to,
   title = 'Accounts behind the figures',
+  searchable = false,
 }: {
   readonly accounts: readonly StatementAccount[] | null | undefined;
   readonly currency: string | undefined;
@@ -24,9 +27,29 @@ export function AccountBalances({
   readonly from: string;
   readonly to: string;
   readonly title?: string | undefined;
+  readonly searchable?: boolean | undefined;
 }) {
-  const groups = useMemo(() => groupAccounts(accounts), [accounts]);
-  if (groups.length === 0) return null;
+  const [query, setQuery] = useState('');
+  const decimals = currencyMinorUnits(currency);
+  const matches = matchTerms(query);
+  const all = useMemo(() => groupAccounts(accounts, decimals), [accounts, decimals]);
+  if (all.length === 0) return null;
+  const filtered = searchable && query.trim() !== '';
+  const groups = filtered
+    ? all
+        .map((group) => ({
+          ...group,
+          accounts: group.accounts.filter((account) =>
+            matches(
+              account.account_code,
+              account.account_name,
+              account.account_subtype,
+              group.label,
+            ),
+          ),
+        }))
+        .filter((group) => group.accounts.length > 0)
+    : all;
   const count = groups.reduce((sum, g) => sum + g.accounts.length, 0);
   return (
     <ErpSection
@@ -37,6 +60,19 @@ export function AccountBalances({
       padded
       resetKeys={[from, to]}
     >
+      {searchable && (
+        <SearchField
+          label="Find accounts"
+          placeholder="Name, code or type"
+          value={query}
+          onChange={setQuery}
+          onClear={() => setQuery('')}
+          className="mb-3 w-full max-w-xs"
+        />
+      )}
+      {groups.length === 0 && (
+        <NoMatches bare title="No matching accounts" query={query} onClear={() => setQuery('')} />
+      )}
       <ErpGrid min="20rem">
         {groups.map((group) => (
           <section key={group.type} aria-label={group.label} className="min-w-0">
@@ -47,7 +83,7 @@ export function AccountBalances({
               )}
             >
               <span>{group.label}</span>
-              <span className="erp-num">{formatMoney(group.total, currency)}</span>
+              {!filtered && <span className="erp-num">{formatMoney(group.total, currency)}</span>}
             </h3>
             <ul className="m-0 flex list-none flex-col p-0">
               {group.accounts.map((account) => (

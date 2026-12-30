@@ -4,9 +4,10 @@ import { FileQuestionIcon, TrophyIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
-import { num, str } from '@erp/kit/supplyStock';
+import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -92,25 +93,30 @@ function RfqCompare({ id }: { readonly id: string }) {
   const quotes = useErpResource(
     id && canSeeQuotes ? `entity:VendorQuotation:compare:${id}` : null,
     (signal) =>
-      listEntities('VendorQuotation', {
-        size: 50,
-        sort: '-created_at',
-        filter: { rfq_id: id },
-        fields: [
-          'id',
-          'quote_number',
-          'supplier_id',
-          'supplier_name',
-          'total_amount',
-          'lead_time_days',
-          'valid_until',
-          'status',
-          'items',
-          'currency',
-          'notes',
-        ],
-        signal,
-      }),
+      collectPages(
+        (page, size) =>
+          listEntities('VendorQuotation', {
+            page,
+            size,
+            sort: '-created_at',
+            filter: { rfq_id: id },
+            fields: [
+              'id',
+              'quote_number',
+              'supplier_id',
+              'supplier_name',
+              'total_amount',
+              'lead_time_days',
+              'valid_until',
+              'status',
+              'items',
+              'currency',
+              'notes',
+            ],
+            signal,
+          }),
+        { maxPages: Infinity },
+      ),
   );
   const r = rfq.data;
   const lines = useMemo(() => rfqLines(r), [r]);
@@ -398,7 +404,7 @@ function RfqCompare({ id }: { readonly id: string }) {
         title={award ? `Award to ${award.supplier}?` : 'Award'}
         body={
           award
-            ? `The RFQ goes to this quote (${formatMoney(num(award.quote.quote['total_amount']) || award.quote.total, currency)}); the other quotes are marked not chosen, and a draft purchase order is raised with the RFQ quantities at these prices.${award.quote.expired ? ' This quote has expired: check its prices still hold.' : ''}`
+            ? `The RFQ goes to this quote (${formatMoney(award.quote.total, currency)}); the other quotes are marked not chosen, and a draft purchase order is raised with the RFQ quantities at these prices.${award.quote.expired ? ' This quote has expired: check its prices still hold.' : ''}`
             : ''
         }
         confirmLabel="Award and raise order"

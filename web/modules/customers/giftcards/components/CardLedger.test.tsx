@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,6 +55,31 @@ describe('CardLedger', () => {
     const table = screen.getByRole('table', { name: 'Ledger entries' });
     expect(table.querySelectorAll('tbody tr')).toHaveLength(50);
     expect(screen.getByText(/newest 50 of 61 entries/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show older entries' }));
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(61);
+    expect(screen.queryByRole('button', { name: 'Show older entries' })).toBeNull();
+  });
+
+  it('filters across the whole card while preserving lifetime totals', () => {
+    ledger.rows = [
+      { id: 'r1', transaction_type: 'REDEEM', amount: -10, description: 'Counter sale' },
+      { id: 'r2', transaction_type: 'ISSUE', amount: 25, description: 'Counter issue' },
+      { id: 'r3', transaction_type: 'REDEEM', amount: -3, description: 'Online sale' },
+    ];
+    renderLedger();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Transaction type' }), {
+      target: { value: 'REDEEM' },
+    });
+    const search = screen.getByRole('searchbox', { name: 'Find a ledger entry' });
+    fireEvent.change(search, { target: { value: 'counter' } });
+    const table = screen.getByRole('table', { name: 'Ledger entries' });
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(table.textContent).toContain('Counter sale');
+    expect(total('Spent')).toBe('$13.00');
+    const download = screen.getByRole('button', { name: /Download statement/ });
+    expect(download).toHaveProperty('disabled', false);
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(download).toHaveProperty('disabled', true);
   });
 
   it('shows value taken to income at expiry as its own entry and total', () => {

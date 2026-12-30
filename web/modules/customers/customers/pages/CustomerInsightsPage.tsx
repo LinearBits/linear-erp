@@ -9,7 +9,7 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { dayLongLabel } from '@erp/kit/days';
+import { dayLongLabel, isIsoDay } from '@erp/kit/days';
 import { formatCount, formatMoney, countOf, formatPercent } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
@@ -55,7 +55,9 @@ function CustomerCell({ score }: { readonly score: CustomerScore }) {
       </Link>
       {(score.email || score.phone) && (
         <span className={cn(chromeText.xs, 'truncate text-ink3')}>
-          {[score.email, score.phone].filter(Boolean).join(' · ')}
+          {score.email && <a href={`mailto:${score.email}`}>{score.email}</a>}
+          {score.email && score.phone && ' · '}
+          {score.phone && <a href={`tel:${score.phone.replace(/\s/g, '')}`}>{score.phone}</a>}
         </span>
       )}
     </span>
@@ -70,6 +72,8 @@ function CustomerCell({ score }: { readonly score: CustomerScore }) {
  */
 export default function CustomerInsightsPage() {
   const [query, setQuery] = useState('');
+  const [channel, setChannel] = useState<'all' | 'phone' | 'email'>('all');
+  const [priority, setPriority] = useState<'spent' | 'late'>('spent');
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const [windowDays, setWindowDays] = useScreenPref<WindowChoice>('insightWindow', '365', {
@@ -83,13 +87,22 @@ export default function CustomerInsightsPage() {
   const segments = useMemo(() => summary?.segments ?? [], [summary]);
   const matches = matchTerms(query);
   const matchesCustomer = (s: CustomerScore) =>
+    (channel === 'all' || Boolean(s[channel]?.trim())) &&
     matches(s.name.trim() || 'Unnamed customer', s.phone, s.email, segmentCopy(s.segment).label);
   const winBack = insights?.win_back.filter(matchesCustomer) ?? [];
+  if (priority === 'late') winBack.sort((a, b) => b.overdue_ratio - a.overdue_ratio);
   const best = insights?.best.filter(matchesCustomer) ?? [];
-  const clear = () => setQuery('');
+  const clear = () => {
+    setQuery('');
+    setChannel('all');
+  };
+  const filtered = query.trim() || channel !== 'all';
   const noMatch = noMatchesEmpty({
-    query,
-    hint: 'Try a different name, phone, email or segment.',
+    query: query.trim() || (channel === 'email' ? 'Has email' : 'Has phone'),
+    hint:
+      channel === 'all'
+        ? 'Try a different name, phone, email or segment.'
+        : 'Try another contact method or clear the filters.',
     onClear: clear,
   });
 
@@ -152,7 +165,20 @@ export default function CustomerInsightsPage() {
         </span>
       ),
     },
-    { key: 'overdue', header: 'How late', render: (s) => overdueLabel(s) },
+    {
+      key: 'overdue',
+      header: 'How late',
+      render: (s) => (
+        <span className="flex flex-col">
+          {overdueLabel(s)}
+          {isIsoDay(s.expected_next) && (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              Expected {dayLongLabel(s.expected_next)}
+            </span>
+          )}
+        </span>
+      ),
+    },
     {
       key: 'orders',
       header: 'Orders',
@@ -304,14 +330,26 @@ export default function CustomerInsightsPage() {
               <ErpToolbar
                 label="Customer lists"
                 start={
-                  <SearchField
-                    label="Search customer lists"
-                    value={query}
-                    onChange={setQuery}
-                    onClear={clear}
-                    slashFocus
-                    className="w-full max-w-sm"
-                  />
+                  <>
+                    <SearchField
+                      label="Search customer lists"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      slashFocus
+                      className="w-full max-w-sm"
+                    />
+                    <Segments
+                      label="Contact method"
+                      value={channel}
+                      onChange={setChannel}
+                      options={[
+                        { value: 'all', label: 'All customers' },
+                        { value: 'phone', label: 'Has phone' },
+                        { value: 'email', label: 'Has email' },
+                      ]}
+                    />
+                  </>
                 }
                 end={
                   <span role="status" className={cn(chromeText.sm, 'erp-num text-ink2')}>
@@ -322,17 +360,29 @@ export default function CustomerInsightsPage() {
               />
             )}
             <ErpPanel title="Win back" collapsible={false}>
-              <p className={cn(chromeText.sm, 'm-0 px-3 py-2 text-ink2')}>
-                Customers whose next purchase is late against their own rhythm, the most valuable
-                first.
-              </p>
+              {insights.win_back.length > 1 && (
+                <ErpToolbar
+                  label="Win-back priority"
+                  start={
+                    <Segments
+                      label="Prioritize customers by"
+                      value={priority}
+                      onChange={setPriority}
+                      options={[
+                        { value: 'spent', label: 'Most spent' },
+                        { value: 'late', label: 'Most overdue' },
+                      ]}
+                    />
+                  }
+                />
+              )}
               <DataTable
                 label="Customers to win back"
                 columns={winBackColumns}
                 rows={winBack}
                 rowKey={scoreKey}
                 empty={
-                  insights.win_back.length > 0 && query.trim()
+                  insights.win_back.length > 0 && filtered
                     ? noMatch
                     : {
                         icon: <HeartHandshakeIcon />,
@@ -358,7 +408,7 @@ export default function CustomerInsightsPage() {
                 rows={best}
                 rowKey={scoreKey}
                 empty={
-                  insights.best.length > 0 && query.trim()
+                  insights.best.length > 0 && filtered
                     ? noMatch
                     : {
                         icon: <SparklesIcon />,

@@ -143,6 +143,34 @@ afterEach(() => {
 });
 
 describe('RunsPage', () => {
+  it('searches the current page by run reference and filters retries without hiding pagination', () => {
+    mocks.page = {
+      runs: [RUN, { ...RUN, id: 'r2', mode: 'retry', retryOf: 'r0', workflowName: 'Follow-up' }],
+      total: 60,
+      page: 1,
+      size: 25,
+    };
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search this page' }), {
+      target: { value: 'r0' },
+    });
+    expect(within(screen.getByRole('table')).queryByText('Invoice reminders')).toBeNull();
+    expect(screen.getByText('Follow-up')).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Run pages' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Started by' }), {
+      target: { value: 'manual' },
+    });
+    expect(screen.getByText('No matching runs on this page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear page filters' }));
+    expect(within(screen.getByRole('table')).getByText('Invoice reminders')).toBeTruthy();
+  });
+
+  it('steps back one page when an uncounted result set ends', () => {
+    mocks.page = { runs: [], total: -1, page: 5, size: 25 };
+    renderPage('/erp/workflow/executions?page=5');
+    expect(where()).toBe('/erp/workflow/executions?page=4');
+  });
+
   it('keeps runs readable without inferring deletion from a failed workflow lookup', () => {
     mocks.page = { runs: [RUN], total: 1, page: 1, size: 25 };
     mocks.nameError = 'Directory unavailable';

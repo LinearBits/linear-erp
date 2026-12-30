@@ -234,6 +234,27 @@ describe('docs pages render without a backend', () => {
     expect(screen.getByRole('status').textContent).toMatch(/^Showing 60 of \d+ results$/);
   });
 
+  it('pages through results and starts again at the first result when scope changes', async () => {
+    open('/docs/search?q=the');
+    const list = await screen.findByRole('list', { name: 'Search results' });
+    const first = within(list).getAllByRole('link')[0]?.getAttribute('href');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByTestId('address').textContent).toContain('page=2');
+    expect(within(list).getAllByRole('link')[0]?.getAttribute('href')).not.toBe(first);
+    expect(screen.getByRole('status').textContent).toMatch(/^61–/);
+    fireEvent.click(screen.getByRole('switch', { name: 'Titles and headings only' }));
+    expect(screen.getByTestId('address').textContent).not.toContain('page=');
+    expect(screen.getByTestId('address').textContent).toContain('scope=headings');
+  });
+
+  it('shares exact-phrase searches through the address', async () => {
+    open('/docs/search?q=backend+architecture');
+    await screen.findByRole('list', { name: 'Search results' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Exact phrase' }));
+    expect(screen.getByTestId('address').textContent).toContain('phrase=1');
+    expect(screen.getByRole('link', { name: /Backend Architecture/, current: true })).toBeTruthy();
+  });
+
   it('search with no hits offers to clear the search and returns focus to the field', async () => {
     open('/docs/search?q=zzqxwvnomatch');
     expect(await screen.findByText('No matches for “zzqxwvnomatch”')).toBeTruthy();

@@ -21,6 +21,7 @@ import {
   accountLedgerLink,
   accountText,
   type AccountName,
+  type LedgerLine,
   type TransactionsView,
 } from '../lib/transactions';
 import { EmptyPanel, Notice, ShareBar } from '../components/ReportParts';
@@ -37,6 +38,7 @@ export function TransactionsBody({
   currency,
   reportWindow,
   filter,
+  matches,
   setFilter,
   setQuery,
 }: {
@@ -45,6 +47,7 @@ export function TransactionsBody({
   readonly currency: string | undefined;
   readonly reportWindow: ReportWindow;
   readonly filter: LedgerFilter;
+  readonly matches: readonly LedgerLine[];
   readonly setFilter: (patch: ParamPatch) => void;
   readonly setQuery: (query: string) => void;
 }) {
@@ -68,7 +71,7 @@ export function TransactionsBody({
     );
   }
 
-  const balanced = Math.abs(view.difference) < 0.005;
+  const balanced = !view.incomplete && view.difference === 0 && view.differences.size === 0;
   const accounts = view.byAccount.slice(0, BUSIEST);
   const movement = accounts.map((a) => a.debit + a.credit);
   const typeDebits = view.byType.map((t) => t.debit);
@@ -102,13 +105,21 @@ export function TransactionsBody({
         <StatTile
           label="Balance check"
           icon={ScaleIcon}
-          value={balanced ? 'Balanced' : money(Math.abs(view.difference))}
+          value={
+            view.incomplete ? 'Partial' : balanced ? 'Balanced' : money(Math.abs(view.difference))
+          }
           hint={
             balanced
               ? 'Debits equal credits'
               : view.incomplete
                 ? 'Not every line was read'
-                : `${view.difference > 0 ? 'Debits' : 'Credits'} ahead`
+                : view.differences.size > 0
+                  ? countOf(
+                      view.differences.size,
+                      'journal with a difference',
+                      'journals with differences',
+                    )
+                  : `${view.difference > 0 ? 'Debits' : 'Credits'} ahead`
           }
           tone={balanced ? 'good' : 'warn'}
         />
@@ -202,6 +213,7 @@ export function TransactionsBody({
         currency={currency}
         reportWindow={reportWindow}
         filter={filter}
+        matches={matches}
         setFilter={setFilter}
         setQuery={setQuery}
       />

@@ -29,7 +29,8 @@ WITH po_lines AS (
 supplier_hist AS (
     SELECT po2.supplier_id,
            avg((COALESCE(gr2.received_at, gr2.receipt_date)::date
-                - COALESCE(po2.issued_at, po2.created_at)::date)::double precision) AS avg_lead_time_days
+                - COALESCE(po2.issued_at, po2.created_at)::date)::double precision)
+                    AS avg_lead_time_days
     FROM purchase_orders po2
     JOIN goods_receipts gr2
       ON gr2.purchase_order_id = po2.id
@@ -44,14 +45,14 @@ supplier_hist AS (
     GROUP BY po2.supplier_id
 )
 SELECT po.id::text                                                                      AS po_id,
-       COALESCE(po.supplier_id, 'unknown')::text                                        AS supplier_id,
-       COALESCE(pl.product_category, 'unknown')::text                                   AS product_category,
-       COALESCE(pl.total_quantity, 0)                                                   AS order_qty,
-       COALESCE(sh.avg_lead_time_days, 7)                                               AS supplier_avg_leadtime,
-       COALESCE(NULLIF(po.raw_payload->>'distance_km', '')::double precision, 0)        AS distance_km,
-       COALESCE(pl.num_line_items, 0)                                                   AS num_line_items,
+       COALESCE(po.supplier_id, 'unknown')::text AS supplier_id,
+       COALESCE(pl.product_category, 'unknown')::text AS product_category,
+       COALESCE(pl.total_quantity, 0) AS order_qty,
+       COALESCE(sh.avg_lead_time_days, 7) AS supplier_avg_leadtime,
+       COALESCE(NULLIF(po.raw_payload->>'distance_km', '')::double precision, 0) AS distance_km,
+       COALESCE(pl.num_line_items, 0) AS num_line_items,
        (COALESCE(gr.received_at, gr.receipt_date)::date
-        - COALESCE(po.issued_at, po.created_at)::date)                                  AS lead_time_days
+        - COALESCE(po.issued_at, po.created_at)::date) AS lead_time_days
 FROM purchase_orders po
 JOIN goods_receipts gr
   ON gr.purchase_order_id = po.id

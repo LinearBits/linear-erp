@@ -54,6 +54,7 @@ export function BankFileSection({
       actions={
         file ? (
           <ReportCsvButton
+            csvOnly
             title={`Bank file ${runName}`}
             header={BANK_FILE_HEADER}
             rows={() => bankFileRows(file)}

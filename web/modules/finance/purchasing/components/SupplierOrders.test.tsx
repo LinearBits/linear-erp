@@ -29,6 +29,8 @@ function renderOrders(
               supplierId="s1"
               name="Acme"
               orders={orders}
+              total={orders.length}
+              canReceive
               loading={false}
               error={error}
               onRetry={onRetry}
@@ -46,6 +48,49 @@ function renderOrders(
 }
 
 describe('SupplierOrders', () => {
+  it('finds an order beyond the first twelve and clears the search back to the first page', () => {
+    const orders = Array.from({ length: 15 }, (_, i) => ({
+      id: String(i),
+      order_number: `PO-${i}`,
+      status: 'sent',
+    }));
+    renderOrders(orders, vi.fn(), null);
+    expect(screen.queryByText('PO-14')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more orders' }));
+    expect(screen.getByText('PO-14')).toBeTruthy();
+    const search = screen.getByRole('searchbox', { name: 'Find an order number' });
+    fireEvent.change(search, { target: { value: ' po-14 ' } });
+    expect(screen.queryByText('PO-0')).toBeNull();
+    expect(screen.getByText('PO-14')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear order search' }));
+    expect(screen.getByText('PO-0')).toBeTruthy();
+    expect(screen.queryByText('PO-14')).toBeNull();
+    expect(document.activeElement).toBe(search);
+  });
+
+  it('filters late deliveries and opens receiving for the selected order without activating the row', () => {
+    renderOrders(
+      [
+        {
+          id: 'po/1',
+          order_number: 'PO-1',
+          status: 'partially_received',
+          expected_at: '2026-11-30',
+        },
+        { id: 'po-2', order_number: 'PO-2', status: 'received', expected_at: '2026-11-01' },
+        { id: 'po-3', order_number: 'PO-3', status: 'sent', expected_at: '2026-12-03' },
+      ],
+      vi.fn(),
+      null,
+    );
+    expect(screen.queryByRole('link', { name: 'Receive PO-2' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: /Late only/ }));
+    expect(screen.queryByText('PO-2')).toBeNull();
+    expect(screen.queryByText('PO-3')).toBeNull();
+    fireEvent.click(screen.getByRole('link', { name: 'Receive PO-1' }));
+    expect(screen.getByTestId('where').textContent).toBe('/erp/inventory/receive?order=po%2F1');
+  });
+
   it('shows the section failure card in place of the table when no orders loaded', () => {
     const onRetry = renderOrders([]);
     const alert = screen.getByRole('alert');

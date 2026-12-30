@@ -108,6 +108,42 @@ module, screen and pin counts. Use the shared `EntityTablePage` for record lists
 `?view=review` layout pairs the filtered queue with the selected record, keeping row actions
 and permissions in the owning module. Approval screens start in Review and keep their list view.
 
+On Home, press `/` to find a screen. Choose a category to narrow the directory and search.
+Press Enter to open the first result or pin a screen directly from its result. Escape clears
+the search and category.
+
+In Dashboard → Advisors, search by a finding or example, select a business area, and export
+the visible findings. A failed check appears in the dashboard widget and the detailed report.
+
+In Timesheets → Weekly grid, step through the selected pay period. **Fill blank workdays**
+skips weekends, logged days, and days with typed hours. Pending hours stay with the selected
+sheet when you switch sheets. The logged total uses the same counted entries as payroll.
+
+In Benefits, search plan names, providers, or codes. The annual projection multiplies current
+monthly costs by 12. The table footer and export cover the visible plans.
+
+In Knowledge, jump to an article heading or search within the article. Use Enter and Shift+Enter
+to move between matching text blocks. Copy the article link to open it in the same company.
+
+When PriceTag Studio detects a conflict, **Compare & merge** lets you search changes and
+show just the items changed in both copies. **Reset choices** restores the initial selections.
+When keeping both labels and products, each label stays linked to its own product copy.
+If a newer cloud version arrives while a closed project has a pending upload, the project
+list keeps the local edits under a separate copy. The open project uses the merge prompt.
+Uploads compare the stored project with the version the editor started from. If another device
+saves between the read and the write, the account store rejects the stale upload and the studio
+offers the same merge choices. This requires a host with conditional account storage enabled.
+
+### Record details
+
+In a record sheet or review queue, search by field name or displayed value. Pin a field
+to put it first on that screen across records. The preference stores only the field key.
+**Copy values** copies the displayed scalar fields, including zero and false, as plain
+text. Search narrows the copy. For line tables and JSON, use the individual field controls.
+
+In a record’s Files panel, drop files onto the panel or use **Add file**. Search by filename
+or uploader. **Retry failed uploads** resends only failed files using their original upload IDs.
+
 ## Adding an ERP domain
 
 Create `web/modules/<domain>/<id>/module.ts` with a default export using `defineModule` from `@linearbits/sdk`. The registry discovers it by glob, so there is no central table to edit; run `make menu` to add it to the sidebar and launcher:
@@ -179,7 +215,13 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   `__if_updated_at`, so a concurrent save fails with 412 instead of being overwritten.
 - The list's view state lives in the URL (`?status=&q=&sort=&page=`), and `?record=<id>` opens a
   record's detail sheet, so any filtered list or record is a link. `/` focuses search and `n`
-  starts a new record.
+  starts a new record. **Copy list link** shares the current search, filters, sort and layout
+  from the first page. **Sort records** offers the server-supported columns in cards, boards,
+  review and grouped tables. Use `,` and `.` to move between pages in a paginated list.
+- On shared create and edit forms, select the remaining required field count to jump to the first
+  empty field. **Review changes** lists edited fields and opens folded options when selected.
+  **Reset all changes** restores the opening values. **Undo reset** restores the draft and its
+  template until the next edit.
 - A **page** is a custom screen under `web/modules/<domain>/<id>/pages/`. Build it from
   `@erp/components/*` and the SDK UI kit (`@linearbits/sdk/ui`: buttons, fields, `Card`, `Chip`,
   `EmptyState`, `Skeleton`, `Pager`, `DataTable`, `Sheet`, `useToast`, `cn`). `make web-arch`
@@ -225,6 +267,8 @@ the `fields` it shows and the detail sheet loads the full record.
 
 The workflow designer is built on Learn's React Flow foundation (`@xyflow/react`,
 `ensureReactFlowCssLoaded`, the canvas dot grid, and edge styling), not on linear-erp's studio.
+In **Runs**, select a timeline entry to jump to that step. **Needs attention** includes failures
+and warnings. Copy a step link to reopen that occurrence in the same run with normal access checks.
 
 ## Extending another module's records
 
@@ -349,6 +393,9 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   that start folded) and resets the screen's layout. `Shift D`, `Shift W`, `Shift K`, and
   `Shift F` flip density, width, summary tiles, and focus mode; they match the physical key, so
   they work on any keyboard layout, and they never fire while typing or behind an open sheet.
+  **Navigate** jumps to a section heading, copies the screen address, or opens it in a new tab.
+  Screen links open the current company and omit transient query parameters. Use **Copy list link**
+  to include the current filters and layout.
 - **Layout kit.** `components/PageKit.tsx` is what a screen composes instead of hand-rolled flex and
   grid classes: `ErpSection` (titled, foldable, with `count`, `description`, `actions`, `padded`, an
   anchor `domId` that opens the section when the URL hash targets it, `landmark` for a screen's main
@@ -428,7 +475,9 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   in the `?` sheet; turn it on for one stepper per page; it prints as "Year: 2026", where
   `printLabel` replaces the capitalised `unit`), `ButtonLink` (anchor attributes pass through),
   `ReportCsvButton` (`accessibleLabel`, `fileName`, `tooltip` for the button's own `title` such as a
-  disabled reason, and other button attributes), `ErpMenu` (toolbar popover; Escape or `close()`
+  disabled reason, and other button attributes). The adjacent menu downloads TSV or JSON
+  (aligned `header` and `rows` arrays) or copies the report for pasting into a spreadsheet.
+  Use `csvOnly` for a fixed-format upload or template. `ErpMenu` (toolbar popover; Escape or `close()`
   after an action returns focus to its trigger; it closes when focus moves out of it, and an item
   that removes itself, such as a deleted saved view, hands focus to the item now in its place), `Sheet`, and `RefPicker` (a reference field whose
   results open as a top-layer popover pinned to the field, so a scrolling panel, sticky column, or

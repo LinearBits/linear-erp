@@ -27,25 +27,27 @@ WITH scoped_payments AS (
       AND p.deleted_at IS NULL
 )
 SELECT sp.id::text                                                                        AS txn_id,
-       sp.channel                                                                         AS channel,
+       sp.channel AS channel,
        sp.method                                                                          AS method,
        sp.amount                                                                          AS amount,
-       COALESCE(NULLIF(sp.raw_payload->>'num_txn_last_hour', '')::int, 0)                 AS num_txn_last_hour,
+       COALESCE(NULLIF(sp.raw_payload->>'num_txn_last_hour', '')::int, 0) AS num_txn_last_hour,
        COALESCE(
            avg(sp.amount) OVER (PARTITION BY sp.customer_id),
            sp.amount
-       )                                                                                  AS avg_amount,
+       ) AS avg_amount,
        COALESCE(
            EXTRACT(
                EPOCH FROM (
-                   sp.event_at - lag(sp.event_at) OVER (PARTITION BY sp.customer_id ORDER BY sp.event_at, sp.id)
+                   sp.event_at - lag(sp.event_at) OVER (
+                       PARTITION BY sp.customer_id ORDER BY sp.event_at, sp.id
+                   )
                )
            ),
            0
-       )                                                                                  AS time_since_last,
+       ) AS time_since_last,
        (COALESCE(NULLIF(sp.raw_payload->>'is_fraud', '')::boolean, false)
         OR sp.status = 'chargeback'
-        OR sp.refund_status = 'disputed')::int                                            AS is_fraud
+        OR sp.refund_status = 'disputed')::int AS is_fraud
 FROM scoped_payments sp
 """
 

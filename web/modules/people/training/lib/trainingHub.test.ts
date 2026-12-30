@@ -117,6 +117,7 @@ describe('training hub', () => {
     expect(summary.overdue.map((e) => e.id)).toEqual(['late1', 'late2']);
     expect(summary.expiring.map((e) => e.id)).toEqual(['exp']);
     expect(summary.expired).toBe(1);
+    expect(summary.expiredRows.map((e) => e.id)).toEqual(['gone']);
     expect(summary.enrolled).toBe(4);
     expect(summary.completion).toBeCloseTo(0.5);
     expect(completionRate({ assigned: 0, in_progress: 0, completed: 0, cancelled: 2 })).toBeNull();
@@ -138,6 +139,7 @@ describe('summarizeTraining renewals', () => {
     );
     expect(summary.expiring).toEqual([]);
     expect(summary.expired).toBe(0);
+    expect(summary.expiredRows).toEqual([]);
     expect(summary.counts.completed).toBe(3);
   });
 

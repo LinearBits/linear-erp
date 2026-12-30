@@ -33,6 +33,7 @@ import {
   atDayTime,
   daySummary,
   DEFAULT_TURN_MS,
+  fittingLayouts,
   floorSummary,
   layoutOccupancy,
   MAX_TURN_MS,
@@ -57,7 +58,7 @@ import {
 
 /** The live floor re-reads its bookings this often. */
 const LIVE_REFRESH_MS = 60_000;
-const TIME_PARAM = /^\d{2}:\d{2}$/;
+const TIME_PARAM = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const FLOOR_VIEWS: readonly FloorView[] = ['tables', 'list'];
 const FLOOR_VIEW_OPTIONS = [
@@ -106,10 +107,13 @@ export default function FloorPage() {
   const at = live ? now : (atDayTime(day, time) ?? new Date());
   const atMs = at.getTime();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [partySizeText, setPartySizeText] = useState('');
+  const party = /^[1-9]\d*$/.test(partySizeText) ? Number(partySizeText) : 0;
   const [floorView, setFloorView] = useViewMode<FloorView>(FLOOR_VIEWS, 'tables', 'floorView');
   const [showInactive, setShowInactive] = useScreenPref<boolean>('inactiveLayouts', true);
 
   const showDay = (next: string) => {
+    setOpenId(null);
     setNow(new Date());
     setDate(next);
     setTimeText('');
@@ -168,8 +172,11 @@ export default function FloorPage() {
     [live, dayList, now],
   );
   const hasInactive = occupancy.some((layout) => !layout.active);
-  const shownLayouts =
-    showInactive || !hasInactive ? occupancy : occupancy.filter((layout) => layout.active);
+  const shownLayouts = party
+    ? fittingLayouts(occupancy, party)
+    : showInactive || !hasInactive
+      ? occupancy
+      : occupancy.filter((layout) => layout.active);
   const reloadBookings = bookings.reload;
   useEffect(() => {
     if (!live) return undefined;
@@ -256,7 +263,25 @@ export default function FloorPage() {
           }
           end={
             <>
-              {hasInactive && (
+              <label className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink3')}>
+                Seats needed
+                <TextInput
+                  className="w-20"
+                  type="number"
+                  min={1}
+                  step={1}
+                  placeholder="Any"
+                  value={partySizeText}
+                  onChange={(event) => setPartySizeText(event.target.value)}
+                  aria-invalid={Boolean(partySizeText && !party)}
+                />
+              </label>
+              {party > 0 && (
+                <Btn variant="quiet" size="xs" onClick={() => setPartySizeText('')}>
+                  Show all layouts
+                </Btn>
+              )}
+              {hasInactive && !party && (
                 <ErpSwitch
                   label="Inactive layouts"
                   checked={showInactive}
@@ -335,6 +360,8 @@ export default function FloorPage() {
             onRetry={reload}
             layouts={occupancy}
             shown={shownLayouts}
+            party={party}
+            onClearParty={() => setPartySizeText('')}
             at={at}
             isToday={day === today}
             refs={refs}
@@ -347,7 +374,7 @@ export default function FloorPage() {
                 : undefined
             }
             canOpenLayouts={can('table_layouts:view')}
-            resetKeys={[day, chosenTime, floorView]}
+            resetKeys={[day, chosenTime, floorView, party]}
           />
         </SplitView>
       </ErpStack>

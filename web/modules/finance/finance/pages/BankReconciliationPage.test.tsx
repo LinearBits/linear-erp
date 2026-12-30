@@ -13,8 +13,10 @@ const mocks = vi.hoisted(() => ({
   create: vi.fn(async (_entity: string, _row: Record<string, unknown>): Promise<unknown> => ({})),
   toast: vi.fn(),
   refresh: vi.fn(),
+  saveBlob: vi.fn<(file: Blob, name: string) => void>(),
 }));
 
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: mocks.saveBlob }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: mocks.refresh,
   useErpResource: (key: string | null) => {
@@ -129,6 +131,7 @@ beforeEach(() => {
   mocks.create.mockReset().mockResolvedValue({});
   mocks.toast.mockClear();
   mocks.refresh.mockClear();
+  mocks.saveBlob.mockClear();
 });
 afterEach(cleanup);
 
@@ -280,6 +283,62 @@ describe('Bank reconciliation', () => {
     ).toContain('JE-cheque');
   });
 
+  it('searches statement details and matched journals and clears an empty result', async () => {
+    reconciliation({
+      statement_lines: [
+        statement('s1', -12.5, { reference: 'ACH-1' }),
+        statement('s2', 42, {
+          ledger_id: 'a',
+          matches: [{ ledger_id: 'a', journal_id: 'j', journal_number: 'JE-5', amount: 42 }],
+        }),
+      ],
+    });
+    open();
+    const search = screen.getByRole('searchbox', { name: 'Find statement lines' });
+    for (const term of ['ach-1', '-12.50', 'line s1']) {
+      fireEvent.change(search, { target: { value: term } });
+      expect(screen.getByText('Line s1')).toBeTruthy();
+      expect(screen.queryByText('Line s2')).toBeNull();
+    }
+    fireEvent.change(search, { target: { value: 'je-5' } });
+    expect(screen.getByText('Line s2')).toBeTruthy();
+    expect(screen.queryByText('Line s1')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download filtered statement lines as CSV' }),
+    );
+    const csv = await mocks.saveBlob.mock.calls[0]?.[0].text();
+    expect(csv).toContain('Line s2');
+    expect(csv).not.toContain('Line s1');
+    fireEvent.change(search, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show all lines' }));
+    expect(screen.getByText('Line s1')).toBeTruthy();
+    expect(screen.getByText('Line s2')).toBeTruthy();
+  });
+
+  it('limits bulk suggestions to searched, editable statement lines', async () => {
+    reconciliation({
+      signed_off_to: '2026-11-04',
+      statement_lines: [
+        statement('s1', 5),
+        statement('s2', 6, { statement_date: '2026-11-05', reference: 'ACH' }),
+        statement('s3', 7, { statement_date: '2026-11-06' }),
+        statement('s4', 8, { statement_date: '2026-11-07' }),
+      ],
+      suggestions: ['s1', 's2', 's3'].map((id) => ({ statement_line_id: id, ledger_id: id })),
+      ledger_lines: [ledger('s1', 5), ledger('s2', 6), ledger('s3', 7)],
+    });
+    open();
+    fireEvent.click(screen.getByRole('button', { name: /^Suggestions/ }));
+    expect(screen.queryByText('Line s1')).toBeNull();
+    expect(screen.queryByText('Line s4')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'ACH' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Accept 1 suggestion' }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('1 line matched', 'success'));
+    expect(mocks.call.mock.calls).toEqual([
+      ['matchBankStatementLine', { statement_line_id: 's2', ledger_id: 's2' }],
+    ]);
+  });
+
   it('removes lines imported by mistake after asking', async () => {
     reconciliation({ statement_lines: [statement('s1', 5), statement('s2', 6)] });
     open('/?account=bank&from=2026-11-01&to=2026-11-30&lines=unmatched');
@@ -307,6 +366,8 @@ describe('Bank reconciliation', () => {
       rule_matches: [rule('s1', 'Account fee'), rule('s2')],
     });
     open();
+    fireEvent.click(screen.getByRole('button', { name: /^Bank rules/ }));
+    expect(screen.queryByText('Line s3')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Post -$6.00 to 6700 Bank Charges' }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('1 line posted', 'success'));
     expect(mocks.call.mock.calls).toEqual([

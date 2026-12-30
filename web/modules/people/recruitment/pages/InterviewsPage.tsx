@@ -5,7 +5,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { fetchEntitiesById } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
@@ -22,10 +22,11 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
+import { Segments } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { listInterviewSessions, type InterviewSession } from '../lib/data';
-import { interviewStats, isLiveSession, localDayOf } from '../lib/interviews';
+import { guestLinkActive, interviewStats, isLiveSession, localDayOf } from '../lib/interviews';
 import { errorText, pageParam } from '../lib/links';
 import { toApplication, type Application } from '../lib/pipeline';
 import { sessionsByDay } from '../lib/scorecard';
@@ -36,6 +37,8 @@ import { NewInterviewForm } from './NewInterviewForm';
 
 type View = 'list' | 'days';
 const VIEW_MODES: readonly View[] = ['list', 'days'];
+const FILTERS = ['', 'guest', 'review'] as const;
+type Filter = (typeof FILTERS)[number];
 const VIEWS: readonly ViewToggleOption<View>[] = [
   { value: 'list', label: 'List', icon: ListIcon },
   { value: 'days', label: 'By day', icon: CalendarDaysIcon },
@@ -53,6 +56,8 @@ export default function InterviewsPage() {
   const [pageText, setPageText] = useQueryParam('page', '');
   const [urlView, setUrlView] = useQueryParam<View | ''>('view', '', { allowed: VIEW_MODES });
   const [sessionId, setSessionId] = useQueryParam('session', '');
+  const [query, setQuery] = useQueryText('q');
+  const [filter, setFilter] = useQueryParam<Filter>('show', '', { allowed: FILTERS });
   const page = pageParam(pageText);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -90,9 +95,21 @@ export default function InterviewsPage() {
   const view: View = urlView || savedView;
   const selectedId = sessionId || null;
   const selected = selectedId ? items.find((s) => s.id === selectedId) : undefined;
-  const stats = useMemo(() => interviewStats(items), [items]);
-  const shown = useMemo(() => (liveOnly ? items.filter(isLiveSession) : items), [items, liveOnly]);
-  const days = useMemo(() => sessionsByDay(shown, localDayOf), [shown]);
+  const now = Date.now();
+  const stats = interviewStats(items, now);
+  const search = query.trim().toLocaleLowerCase();
+  const shown = items.filter((session) => {
+    if (filter !== 'review' && liveOnly && !isLiveSession(session)) return false;
+    if (filter === 'guest' && !guestLinkActive(session, now)) return false;
+    if (filter === 'review' && (session.status !== 'ended' || session.recommendation)) return false;
+    const candidate = linked.data?.get(session.jobApplicationId)?.candidate;
+    return (
+      !search ||
+      session.title.toLocaleLowerCase().includes(search) ||
+      candidate?.toLocaleLowerCase().includes(search)
+    );
+  });
+  const days = sessionsByDay(shown, localDayOf);
 
   const openSession = (id: string | null) => setSessionId(id);
   const setPage = (next: number) => setPageText(next > 1 ? String(next) : null, { push: true });
@@ -190,22 +207,53 @@ export default function InterviewsPage() {
               label="Interview view"
               sticky
               start={
-                view === 'days' ? (
-                  <span className={cn(chromeText.xs, 'text-ink3')}>
-                    Rooms carry no booked time, so they are grouped by the day they were opened.
-                  </span>
-                ) : sessions.data ? (
-                  <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
-                    {`${countOf(shown.length, 'room')} on this page`}
-                  </span>
-                ) : null
+                <>
+                  <SearchField
+                    label="Search interviews on this page"
+                    placeholder="Room or candidate"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    slashFocus
+                    className="w-56 max-w-full"
+                  />
+                  <Segments<Filter>
+                    label="Filter interviews"
+                    value={filter}
+                    options={[
+                      { value: '', label: 'All' },
+                      { value: 'guest', label: 'Guest links on' },
+                      { value: 'review', label: 'Needs recommendation' },
+                    ]}
+                    onChange={(value) => {
+                      if (value === 'review') setLiveOnly(false);
+                      setFilter(value, { push: true });
+                    }}
+                  />
+                  {view === 'days' ? (
+                    <span className={cn(chromeText.xs, 'text-ink3')}>
+                      Rooms carry no booked time, so they are grouped by the day they were opened.
+                    </span>
+                  ) : sessions.data ? (
+                    <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                      {`${countOf(shown.length, 'room')} on this page`}
+                    </span>
+                  ) : null}
+                </>
               }
               end={
                 <>
                   {view === 'list' && (
                     <ErpSwitch checked={showScores} onChange={setShowScores} label="Scores" />
                   )}
-                  <ErpSwitch checked={liveOnly} onChange={setLiveOnly} label="Live rooms only" />
+                  <ErpSwitch
+                    checked={filter !== 'review' && liveOnly}
+                    onChange={(value) => {
+                      if (value && filter === 'review') setFilter(null);
+                      setLiveOnly(value);
+                    }}
+                    label="Live rooms only"
+                  />
                   <ViewToggle<View>
                     label="Show interviews"
                     options={VIEWS}
@@ -216,7 +264,18 @@ export default function InterviewsPage() {
                 </>
               }
             />
-            <PanelBoundary what="the interview list" resetKeys={[view, liveOnly, showScores, page]}>
+            <PanelBoundary
+              what="the interview list"
+              resetKeys={[view, liveOnly, showScores, page, search, filter]}
+            >
+              {linked.error && (
+                <RefreshFailed
+                  quiet
+                  what="candidate names"
+                  error={linked.error}
+                  onRetry={linked.reload}
+                />
+              )}
               {firstVisit ? (
                 <EmptyStatePresentational
                   icon={MonitorPlayIcon}
@@ -250,31 +309,41 @@ export default function InterviewsPage() {
                   loading={sessions.loading && !sessions.data}
                   failed={sessions.error !== null && !sessions.data}
                   empty={
-                    hiddenEnded
-                      ? {
-                          icon: <MonitorPlayIcon />,
-                          title: 'No live rooms on this page',
-                          hint: 'Every room here has ended. Turn off “Live rooms only” to see them.',
-                          action: (
-                            <Btn variant="ghost" onClick={() => setLiveOnly(false)}>
-                              Show ended rooms
-                            </Btn>
-                          ),
-                        }
-                      : {
-                          icon: <MonitorPlayIcon />,
-                          title: 'No interviews on this page',
-                          ...(page > 1
-                            ? {
-                                hint: 'Go back a page.',
-                                action: (
-                                  <Btn variant="ghost" onClick={() => setPage(page - 1)}>
-                                    Previous page
-                                  </Btn>
-                                ),
-                              }
-                            : {}),
-                        }
+                    (search || filter) && items.length > 0
+                      ? noMatchesEmpty({
+                          query,
+                          title: 'No matching interviews on this page',
+                          onClear: () => {
+                            setQuery('');
+                            setFilter(null);
+                            setLiveOnly(false);
+                          },
+                        })
+                      : hiddenEnded
+                        ? {
+                            icon: <MonitorPlayIcon />,
+                            title: 'No live rooms on this page',
+                            hint: 'Every room here has ended. Turn off “Live rooms only” to see them.',
+                            action: (
+                              <Btn variant="ghost" onClick={() => setLiveOnly(false)}>
+                                Show ended rooms
+                              </Btn>
+                            ),
+                          }
+                        : {
+                            icon: <MonitorPlayIcon />,
+                            title: 'No interviews on this page',
+                            ...(page > 1
+                              ? {
+                                  hint: 'Go back a page.',
+                                  action: (
+                                    <Btn variant="ghost" onClick={() => setPage(page - 1)}>
+                                      Previous page
+                                    </Btn>
+                                  ),
+                                }
+                              : {}),
+                          }
                   }
                 />
               )}

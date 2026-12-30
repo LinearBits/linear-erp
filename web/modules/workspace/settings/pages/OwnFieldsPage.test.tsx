@@ -72,6 +72,68 @@ const saved = (name: string) =>
   vi.mocked(callErpFunction).mock.calls.filter(([called]) => called === name);
 
 describe('OwnFieldsPage', () => {
+  it('finds active choices and retired keys, and prevents moving hidden fields', async () => {
+    const list = await open();
+    const search = screen.getByRole('searchbox', { name: 'Search fields' });
+    fireEvent.change(search, { target: { value: 'West' } });
+    expect(list.getAllByRole('listitem')).toHaveLength(1);
+    expect(list.getByRole<HTMLButtonElement>('button', { name: 'Move Route up' }).disabled).toBe(
+      true,
+    );
+    fireEvent.change(search, { target: { value: 'custom_fields.old' } });
+    expect(screen.getByText('Old code')).toBeTruthy();
+    expect(screen.queryByText('Route')).toBeNull();
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText('No matching fields')).toBeTruthy();
+  });
+
+  it('duplicates a choice field as a new field with an empty name', async () => {
+    const list = await open();
+    fireEvent.click(list.getByRole('button', { name: 'Duplicate Route' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const name = dialog.getByRole<HTMLInputElement>('textbox', { name: /Name/ });
+    expect(name.value).toBe('');
+    fireEvent.change(name, { target: { value: 'Backup route' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Add field' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(saved('saveCustomField')).toEqual([
+      [
+        'saveCustomField',
+        {
+          entity: 'Customer',
+          type: 'choice',
+          all_companies: false,
+          label: 'Backup route',
+          options: ['East', 'West'],
+          help: '',
+          required: false,
+          in_list: false,
+        },
+      ],
+    ]);
+  });
+
+  it('does not move a company field past a workspace field without owner access', async () => {
+    const list = await open();
+    expect(list.getByRole<HTMLButtonElement>('button', { name: 'Move Route down' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('flags duplicate choices and blank names before sending a change', async () => {
+    const list = await open();
+    fireEvent.click(list.getByRole('button', { name: 'Change Route' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox', { name: /Name/ }), { target: { value: '   ' } });
+    fireEvent.change(dialog.getByRole('textbox', { name: /Choices/ }), {
+      target: { value: 'East\n east ' },
+    });
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(saved('saveCustomField')).toHaveLength(0);
+    expect(dialog.getByText('Enter a field name.')).toBeTruthy();
+    expect(dialog.getByText(/listed twice/)).toBeTruthy();
+  });
+
   it('lists the fields of a record with what each holds, and the ones no longer in use apart', async () => {
     const list = await open();
     expect(list.getAllByRole('listitem')).toHaveLength(3);

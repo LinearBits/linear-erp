@@ -44,6 +44,7 @@ const KINDS: readonly { readonly value: PlanKind; readonly label: string }[] = [
   { value: 'all', label: 'All accounts' },
 ];
 const KIND_VALUES = KINDS.map((k) => k.value);
+const QUARTERS = ['', '1', '2', '3', '4'] as const;
 
 /**
  * A budget as a grid of accounts by month: type an amount into a month to
@@ -61,6 +62,7 @@ export default function BudgetPlannerPage() {
     [currency],
   );
   const [picked, setPicked] = useQueryParam('budget', '');
+  const [quarter, setQuarter] = useQueryParam('quarter', '', { allowed: QUARTERS });
   const [kind, setKind] = useQueryParam<PlanKind>('kind', 'expense', { allowed: KIND_VALUES });
   const [query, setQuery] = useQueryText('q');
   const shownQuery = useDeferredValue(query);
@@ -97,7 +99,10 @@ export default function BudgetPlannerPage() {
     extra,
     today: localIsoDay(),
     canSeeActuals,
+    decimals,
   });
+  const first = quarter ? (Number(quarter) - 1) * 3 : 0;
+  const visibleMonths = quarter ? grid.months.slice(first, first + 3) : grid.months;
   const shownTotal = useMemo(() => rows.reduce((s, r) => s + r.total, 0), [rows]);
   const readOnly = closed || pending;
   const canCreate = can('budget:create') && !readOnly && complete;
@@ -106,7 +111,7 @@ export default function BudgetPlannerPage() {
   const editableFor = (cell: GridCell | undefined) =>
     isCellEditable(cell) && (cell?.line ? canUpdate : canCreate);
 
-  const { error, isSaving, writeCell, spreadRow } = usePlanWriter({
+  const { error, isSaving, writeCell, spreadRow, fillBlanks } = usePlanWriter({
     budgetId,
     year,
     months: grid.months,
@@ -146,7 +151,10 @@ export default function BudgetPlannerPage() {
           <ButtonLink
             size="sm"
             variant="quiet"
-            to={budgetingPath('budget-vs-actual', `year=${year}`)}
+            to={budgetingPath(
+              'budget-vs-actual',
+              `year=${year}${budgetId ? `&budget=${encodeURIComponent(budgetId)}` : ''}`,
+            )}
             icon={<TargetIcon className="size-3.5" />}
           >
             Against actual
@@ -232,6 +240,20 @@ export default function BudgetPlannerPage() {
                     </option>
                   ))}
                 </ToolbarSelect>
+                <ToolbarSelect
+                  label="Months"
+                  value={quarter}
+                  onChange={(next) =>
+                    setQuarter(QUARTERS.find((q) => q === next) ?? '', { push: true })
+                  }
+                >
+                  <option value="">Full year</option>
+                  {QUARTERS.slice(1).map((q) => (
+                    <option value={q} key={q}>
+                      Q{q}
+                    </option>
+                  ))}
+                </ToolbarSelect>
                 <Segments<PlanKind>
                   label="Accounts"
                   options={KINDS}
@@ -264,11 +286,16 @@ export default function BudgetPlannerPage() {
                 )}
                 <ReportCsvButton
                   title={`Budget ${textOf(budget?.['name'])} ${year}`}
-                  header={['Account', ...grid.months.map((m) => m.label), 'Other periods', 'Total']}
+                  header={[
+                    'Account',
+                    ...visibleMonths.map((m) => m.label),
+                    'Other periods',
+                    'Year total',
+                  ]}
                   rows={() =>
                     rows.map((r) => [
                       accountLabel(r.accountId),
-                      ...grid.months.map((m) => (r.cells[m.key]?.amount ?? 0).toFixed(decimals)),
+                      ...visibleMonths.map((m) => (r.cells[m.key]?.amount ?? 0).toFixed(decimals)),
                       r.other.toFixed(decimals),
                       r.total.toFixed(decimals),
                     ])
@@ -338,7 +365,11 @@ export default function BudgetPlannerPage() {
             icon={CalendarRangeIcon}
             landmark
             count={lines.data && accounts.data ? rows.length : undefined}
-            description="A month holds one draft line per account; approved and locked lines are read only. Typing a yearly total spreads it evenly over the months."
+            description={
+              quarter
+                ? 'The quarter shows three months. Year includes all months and other periods. Use the full year to spread a yearly total.'
+                : 'A month holds one draft line per account; approved and locked lines are read only. Typing a yearly total spreads it evenly over the months.'
+            }
             resetKeys={[budgetId, kind, shownQuery]}
             actions={
               canCreate && addable.length > 0 ? (
@@ -391,9 +422,9 @@ export default function BudgetPlannerPage() {
               />
             ) : (
               <PlanGrid
-                key={budgetId}
+                key={`${budgetId}:${quarter}`}
                 year={year}
-                months={grid.months}
+                months={visibleMonths}
                 rows={rows}
                 currentMonth={currentMonth}
                 accountLabel={accountLabel}
@@ -401,10 +432,11 @@ export default function BudgetPlannerPage() {
                 money={money}
                 compactMoney={compactMoney}
                 editableFor={editableFor}
-                canSpread={canCreate || canUpdate}
+                canSpread={!quarter && (canCreate || canUpdate)}
                 isSaving={isSaving}
                 onCommit={writeCell}
                 onSpread={spreadRow}
+                onFill={canCreate && !lines.loading && !lines.error ? fillBlanks : undefined}
                 actuals={actualsOffered && showActuals ? (actual.data ?? null) : null}
                 decimals={decimals}
               />

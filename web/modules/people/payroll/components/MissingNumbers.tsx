@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf } from '@erp/kit/format';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import {
   missingNumbers,
   type PayrollRegister,
@@ -17,6 +18,7 @@ function Who({
   readonly people: readonly RegisterEmployee[];
   readonly what: string;
 }) {
+  const canOpenEmployee = useErpCan()('employees:view');
   if (people.length === 0) return null;
   return (
     <p>
@@ -24,12 +26,16 @@ function Who({
       {people.slice(0, NAMED).map((person, i) => (
         <span key={person.id}>
           {i > 0 && ', '}
-          <Link
-            to={`${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(person.id)}`}
-            className={cn(focusRing, 'rounded font-medium text-ink underline')}
-          >
-            {person.name}
-          </Link>
+          {canOpenEmployee ? (
+            <Link
+              to={`${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(person.id)}`}
+              className={cn(focusRing, 'rounded font-medium text-ink underline')}
+            >
+              {person.name}
+            </Link>
+          ) : (
+            person.name
+          )}
         </span>
       ))}
       {people.length > NAMED ? ` and ${people.length - NAMED} more.` : '.'}

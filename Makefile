@@ -1,14 +1,25 @@
 .DEFAULT_GOAL := help
 .PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-lint backend-arch web-arch ml-arch menu generated arch check
 
+ZEN_SENTINEL := backend/bin/zen-go/.prepared.json
+
 help:
 	@echo "make backend-native | backend-vet | backend-lint | backend-test | backend-database | backend-test-database | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
 
-backend-native:
+$(ZEN_SENTINEL): backend/go.mod ../linear-bits/backend/scripts/prepare-zen-native.py
 	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend
 
+backend-native: $(ZEN_SENTINEL)
+
+BACKEND_TEST_EXCLUDE ?=
+
 backend-test: backend-native
-	GOWORK=off go -C backend test -short ./...
+	@if [ -n "$(BACKEND_TEST_EXCLUDE)" ]; then \
+		pkgs=$$(GOWORK=off go -C backend list ./... | grep -vE '$(BACKEND_TEST_EXCLUDE)'); \
+		GOWORK=off go -C backend test -short $$pkgs; \
+	else \
+		GOWORK=off go -C backend test -short ./...; \
+	fi
 
 # Migrates INTEGRATION_DATABASE_URL, which must name an empty, disposable database.
 backend-database: backend-native
@@ -30,7 +41,7 @@ backend-lint: backend-native
 	cd backend && GOWORK=off golangci-lint run --config .golangci.yml ./...
 
 backend-arch: backend-native
-	GOWORK=off go -C backend test ./internal/quality/...
+	GOWORK=off go -C backend test ./internal/quality/... -count=1
 
 web-arch:
 	node scripts/check-arch.mjs
@@ -50,4 +61,14 @@ generated:
 
 arch: backend-arch web-arch ml-arch
 
-check: backend-vet arch backend-test generated
+check: backend-native
+	@set -e; logdir=$$(mktemp -d); trap 'rm -rf -- "$$logdir"' EXIT; \
+	$(MAKE) --no-print-directory backend-vet >"$$logdir/vet.log" 2>&1 & p_vet=$$!; \
+	$(MAKE) --no-print-directory arch >"$$logdir/arch.log" 2>&1 & p_arch=$$!; \
+	$(MAKE) --no-print-directory backend-test BACKEND_TEST_EXCLUDE='/internal/quality(/|$$)' >"$$logdir/test.log" 2>&1 & p_test=$$!; \
+	$(MAKE) --no-print-directory generated >"$$logdir/gen.log" 2>&1 & p_gen=$$!; \
+	rc=0; for pair in "vet:$$p_vet" "arch:$$p_arch" "test:$$p_test" "gen:$$p_gen"; do \
+		name="$${pair%%:*}"; pid="$${pair#*:}"; \
+		if ! wait "$$pid"; then rc=1; echo "--- FAILED: $$name ---" >&2; fi; \
+		cat "$$logdir/$$name.log"; \
+	done; exit $$rc

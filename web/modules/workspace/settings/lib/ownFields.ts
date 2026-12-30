@@ -73,6 +73,29 @@ export function ownFieldDraft(field: ErpCustomField | null): OwnFieldDraft {
   };
 }
 
+function choicesOf(draft: OwnFieldDraft): string[] {
+  return draft.type === 'choice'
+    ? draft.options
+        .split('\n')
+        .map((option) => option.trim().replace(/\s+/g, ' '))
+        .filter(Boolean)
+    : [];
+}
+
+export function choiceError(draft: OwnFieldDraft): string | undefined {
+  if (draft.type !== 'choice') return undefined;
+  const options = choicesOf(draft);
+  if (options.length < 1 || options.length > 100) return 'Enter between 1 and 100 choices.';
+  const seen = new Set<string>();
+  for (const option of options) {
+    if ([...option].length > 100) return 'Keep each choice within 100 characters.';
+    const key = option.toLowerCase();
+    if (seen.has(key)) return `“${option}” is listed twice.`;
+    seen.add(key);
+  }
+  return undefined;
+}
+
 /** What `saveCustomField` is sent: a new field of `entity`, or a change to `field`. */
 export function ownFieldRequest(
   draft: OwnFieldDraft,
@@ -82,13 +105,7 @@ export function ownFieldRequest(
   return {
     ...(field ? { id: field.id } : { entity, type: draft.type, all_companies: draft.allCompanies }),
     label: draft.label.trim(),
-    options:
-      draft.type === 'choice'
-        ? draft.options
-            .split('\n')
-            .map((option) => option.trim())
-            .filter(Boolean)
-        : [],
+    options: choicesOf(draft),
     help: draft.help.trim(),
     required: draft.required,
     in_list: draft.inList,

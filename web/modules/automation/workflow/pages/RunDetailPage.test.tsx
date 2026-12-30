@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
@@ -157,12 +157,12 @@ const MODULES = [
   },
 ] as unknown as readonly PlatformModule[];
 
-function renderPage() {
+function renderPage(search = '', state?: { readonly runSearch: string }) {
   const page = () => (
     <ErpRegistryContext.Provider
       value={{ modules: MODULES, enabledModules: undefined, can: () => true }}
     >
-      <MemoryRouter initialEntries={['/erp/workflow/executions/r1']}>
+      <MemoryRouter initialEntries={[{ pathname: '/erp/workflow/executions/r1', search, state }]}>
         <Routes>
           <Route path="/erp/workflow/executions/:runId" element={<RunDetailPage />} />
         </Routes>
@@ -183,9 +183,78 @@ afterEach(() => {
   mocks.reload.mockClear();
   mocks.retryRun.mockReset();
   mocks.cancelRun.mockReset();
+  vi.restoreAllMocks();
 });
 
 describe('RunDetailPage', () => {
+  it('filters steps by failures, warnings, waiting and done without changing the run totals', () => {
+    mocks.run = {
+      ...RUN,
+      steps: [
+        STEP,
+        {
+          ...STEP,
+          nodeId: 'n2',
+          status: 'completed',
+          error: '',
+          warnings: [{ code: 'missing_field', input: 'message', read: 'entity.due_date' }],
+        },
+        { ...STEP, nodeId: 'n3', status: 'waiting', error: '' },
+        { ...STEP, nodeId: 'n4', status: 'completed', error: '' },
+      ],
+    };
+    renderPage();
+    const list = () => within(screen.getByRole('list', { name: 'Steps of the run' }));
+    const filter = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    filter(/Needs attention/);
+    expect(
+      list()
+        .getAllByRole('heading')
+        .map((item) => item.textContent),
+    ).toEqual(['n1', 'n2']);
+    filter(/Waiting/);
+    expect(list().getByRole('heading').textContent).toBe('n3');
+    filter(/Done/);
+    expect(
+      list()
+        .getAllByRole('heading')
+        .map((item) => item.textContent),
+    ).toEqual(['n2', 'n4']);
+    expect(screen.getByText('2 of 4')).toBeTruthy();
+  });
+
+  it('jumps from the timeline to the exact attempt and reports the actual failed attempt', async () => {
+    mocks.run = {
+      ...RUN,
+      steps: [
+        { ...STEP, status: 'completed', error: '' },
+        { ...STEP, attempt: 2 },
+      ],
+    };
+    renderPage('?steps=done');
+    const alert = screen.getByRole('alert', { name: 'What went wrong' });
+    expect(alert.textContent).toContain('The mail server refused the message');
+    const timeline = within(screen.getByRole('list', { name: 'When each step ran' }));
+    fireEvent.click(timeline.getAllByRole('button')[1]!);
+    const list = within(screen.getByRole('list', { name: 'Steps of the run' }));
+    await waitFor(() => expect(document.activeElement).toBe(list.getAllByRole('heading')[1]));
+    expect(document.activeElement?.getAttribute('aria-current')).toBe('step');
+  });
+
+  it('copies a link to one attempt and opens that step from the link', async () => {
+    mocks.run = { ...RUN, steps: [STEP, { ...STEP, attempt: 2 }] };
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    renderPage('?step=n1%232');
+    const list = within(screen.getByRole('list', { name: 'Steps of the run' }));
+    expect(document.activeElement).toBe(list.getAllByRole('heading')[1]);
+    fireEvent.click(list.getByRole('button', { name: 'Copy link to n1, attempt 2' }));
+    await waitFor(() =>
+      expect(write).toHaveBeenCalledWith(
+        new URL('/erp/workflow/executions/r1?step=n1%232', window.location.href).href,
+      ),
+    );
+  });
+
   it('shows the run, its times as dates, its steps, and when it was read', () => {
     mocks.run = RUN;
     renderPage();
@@ -308,6 +377,21 @@ describe('RunDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Retry from failed step' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.getByText('When an invoice is paid')).toBeTruthy();
+  });
+
+  it('offers only a full retry when the run failed before reaching a step', () => {
+    mocks.run = { ...RUN, steps: [] };
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Retry from failed step' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('returns to the filtered list of runs', () => {
+    mocks.run = RUN;
+    renderPage('', { runSearch: '?status=error&page=2' });
+    expect(screen.getByRole('link', { name: 'Back to runs' }).getAttribute('href')).toBe(
+      '/erp/workflow/executions?status=error&page=2',
+    );
   });
 
   it('says what a step waits for and where it is decided', () => {

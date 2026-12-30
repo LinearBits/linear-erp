@@ -267,6 +267,71 @@ describe('CountStartPage', () => {
 });
 
 describe('CountSheetPage', () => {
+  it('locates a barcode without adding units or looking up off-sheet products', async () => {
+    await openSheet();
+    fireEvent.click(screen.getByRole('switch', { name: 'Locate only' }));
+    scan('111');
+    expect(screen.getByText('Located Bolt. Count unchanged.')).toBeTruthy();
+    expect(box('Counted Bolt').value).toBe('');
+    scan('999');
+    expect(screen.getByText('No line on this sheet has that code.')).toBeTruthy();
+    expect(sent('lookupBarcode')).toHaveLength(0);
+    expect(sent('saveStockCountLines')).toHaveLength(0);
+  });
+
+  it('jumps to an uncounted line beyond the render limit and returns to earlier lines', async () => {
+    server.lines.set('p1', {
+      product_id: 'p1',
+      expected: 5,
+      counted_quantity: 5,
+      counted_at: NOW(),
+    });
+    server.lines.set('p2', {
+      product_id: 'p2',
+      expected: 2,
+      counted_quantity: 2,
+      counted_at: NOW(),
+    });
+    for (let i = 0; i < 150; i++) {
+      const id = `p${i + 10}`;
+      server.lines.set(id, { product_id: id, expected: 1, counted_quantity: 1, counted_at: NOW() });
+    }
+    server.lines.set('p9', { product_id: 'p9', expected: 1 });
+    await openSheet();
+    expect(screen.queryByRole('textbox', { name: 'Counted Washer' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next blank' }));
+    const target = await screen.findByRole('textbox', { name: 'Counted Washer' });
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier lines' }));
+    expect(box('Counted Bolt').value).toBe('5');
+  });
+
+  it('keeps an invalid draft on scan and isolates the affected line without exposing blind counts', async () => {
+    server.blind = true;
+    await openSheet();
+    count('Bolt', '-1');
+    scan('111');
+    expect(box('Counted Bolt').value).toBe('-1');
+    expect(screen.getByText(/Resolve the issue on Bolt/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Issues/ }));
+    expect(screen.queryByRole('textbox', { name: 'Counted Nut' })).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Books' })).toBeNull();
+    count('Bolt', '2');
+    expect(screen.getByText('No issues to resolve')).toBeTruthy();
+  });
+
+  it('finds barcode text and jumps to tracked items using the next blank action', async () => {
+    server.lines.set('p3', { product_id: 'p3', expected: 2, tracks_serials: true });
+    await openSheet();
+    const search = screen.getByRole('searchbox', { name: 'Find a line' });
+    fireEvent.change(search, { target: { value: '111' } });
+    expect(screen.queryByRole('textbox', { name: 'Counted Nut' })).toBeNull();
+    count('Bolt', '1');
+    fireEvent.click(screen.getByRole('button', { name: 'Next blank' }));
+    const tracked = await screen.findByRole('button', { name: 'Serial numbers of Drill' });
+    await waitFor(() => expect(document.activeElement).toBe(tracked));
+  });
+
   it('saves each count as it is made, with the time the shelf was counted', async () => {
     await openSheet();
     count('Bolt', '3');
@@ -329,6 +394,19 @@ describe('CountSheetPage', () => {
     act(() => void window.dispatchEvent(new Event('online')));
     await saved();
     expect(server.lines.get('p1')?.counted_quantity).toBe(3);
+  });
+
+  it('focuses the quantity when an item is added manually', async () => {
+    await openSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a found item' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a found item' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Item' }), { target: { value: 'p9' } });
+    const add = dialog.getByRole('button', { name: 'Add to the sheet' });
+    await waitFor(() => expect(add).toHaveProperty('disabled', false));
+    fireEvent.click(add);
+    const quantity = await screen.findByRole('textbox', { name: 'Counted Washer' });
+    await waitFor(() => expect(document.activeElement).toBe(quantity));
+    expect(sent('saveStockCountLines')).toHaveLength(0);
   });
 
   it('puts a scanned item the books do not expect on the sheet', async () => {

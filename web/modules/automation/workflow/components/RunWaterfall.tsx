@@ -1,4 +1,4 @@
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatDuration } from '../lib/runTimeline';
 import type { RunTone } from '../lib/runs';
 import type { Waterfall } from '../lib/waterfall';
@@ -12,7 +12,13 @@ const BAR_TONE: Readonly<Record<RunTone, string>> = {
 };
 
 /** Each step on one time axis: where in the run it started and how long it took. */
-export function RunWaterfall({ waterfall }: { readonly waterfall: Waterfall }) {
+export function RunWaterfall({
+  waterfall,
+  onSelect,
+}: {
+  readonly waterfall: Waterfall;
+  readonly onSelect: (key: string) => void;
+}) {
   const total = formatDuration(waterfall.totalMs) || '0 s';
   return (
     <figure className="m-0 flex flex-col gap-1.5">
@@ -27,9 +33,19 @@ export function RunWaterfall({ waterfall }: { readonly waterfall: Waterfall }) {
               key={bar.key}
               className="grid grid-cols-[minmax(6rem,30%)_1fr_4.5rem] items-center gap-2"
             >
-              <span className={cn(chromeText.xs, 'truncate text-ink2')} title={bar.title}>
+              <button
+                tabIndex={0}
+                type="button"
+                className={cn(
+                  chromeText.xs,
+                  focusRing,
+                  'truncate rounded text-start text-accent hover:underline',
+                )}
+                title={bar.title}
+                onClick={() => onSelect(bar.key)}
+              >
                 {bar.title}
-              </span>
+              </button>
               <span aria-hidden="true" className="relative h-3 rounded-sm bg-panel2">
                 <span
                   className={cn(

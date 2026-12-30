@@ -48,11 +48,11 @@ const money = (value: unknown) => {
 
 /** A drawer counted at close has a saved count and difference; a force close may have neither. */
 export function wasCounted(session: ErpRecord): boolean {
-  return (
-    session['closing_balance'] !== null &&
-    session['closing_balance'] !== undefined &&
-    session['variance'] !== null &&
-    session['variance'] !== undefined
+  if (session['drawer_uncounted'] === true) return false;
+  return [session['closing_balance'], session['variance']].every(
+    (value) =>
+      (typeof value === 'number' || (typeof value === 'string' && value.trim() !== '')) &&
+      Number.isFinite(Number(value)),
   );
 }
 

@@ -87,6 +87,16 @@ describe('schedule projection', () => {
 });
 
 describe('asset register', () => {
+  it('uses company precision for the register and each category', () => {
+    const assets = [
+      { category: 'vehicles', status: 'active', purchase_cost: 10.125, current_value: 7.124 },
+    ];
+    const dinars = registerSummary(assets, 3);
+    expect(dinars).toMatchObject({ cost: 10.125, bookValue: 7.124, accumulated: 3.001 });
+    expect(dinars.categories[0]).toMatchObject({ cost: 10.125, bookValue: 7.124 });
+    expect(registerSummary(assets, 0)).toMatchObject({ cost: 10, bookValue: 7, accumulated: 3 });
+  });
+
   it('groups the register by type, counting book values of assets in use only', () => {
     const summary = registerSummary([
       { category: 'vehicles', status: 'active', purchase_cost: 30000, current_value: 20000 },

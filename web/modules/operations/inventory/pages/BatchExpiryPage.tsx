@@ -16,9 +16,10 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
-import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -95,11 +96,20 @@ export default function BatchExpiryPage() {
   });
   const today = localIsoDay();
   const [sort, setSort] = useState<string | undefined>(undefined);
+  const [query, setQuery] = useState('');
+  const [heldOnly, setHeldOnly] = useState(false);
+  const [limit, setLimit] = useState(SHOWN);
+  const term = query.trim().toLowerCase();
+  const search = (value: string) => {
+    setQuery(value);
+    setLimit(SHOWN);
+  };
   const data = useErpResource('entity:Batch:inventory-expiry', loadBatches);
   const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
   const showAll = () => {
-    setWindow('');
-    setWarehouseId(null);
+    setWindow('', { resets: ['warehouse'] });
+    setHeldOnly(false);
+    search('');
   };
   const placesOf = useMemo(
     () =>
@@ -134,9 +144,25 @@ export default function BatchExpiryPage() {
   const peak = Math.max(1, ...weeks.map((w) => w.quantity));
   const names = data.data?.names;
   const nameOf = (b: ErpRecord) => str(names?.get(str(b['product_id']))?.['name']) || 'Product';
+  const locationOf = (b: ErpRecord) => {
+    const places = placesOf.get(String(b.id)) ?? [];
+    if (warehouseId) return places.find((p) => p.id === warehouseId)?.name ?? '—';
+    if (!places.length) return 'Between warehouses';
+    return places.length === 1
+      ? (places[0]?.name ?? '—')
+      : places.map((p) => `${p.name} ${formatQuantity(p.quantity)}`).join(', ');
+  };
   const rows = useMemo(() => {
     const due = batches
       .filter((b) => inWindow(expiryWindow(b['expiry_date'], today), filter))
+      .filter((b) => !heldOnly || b['status'] === 'on_hold')
+      .filter((b) => {
+        if (!term) return true;
+        const product = names?.get(str(b['product_id']));
+        return [b['batch_number'], product?.['name'], product?.['sku']].some((value) =>
+          str(value).toLowerCase().includes(term),
+        );
+      })
       .sort(expiresFirst);
     return sortRowsBy(due, sort, {
       batch_number: (b) => str(b['batch_number']),
@@ -144,8 +170,8 @@ export default function BatchExpiryPage() {
       quantity: (b) => num(b['quantity']),
       expiry_date: (b) => str(b['expiry_date']) || '9999',
     });
-  }, [batches, today, filter, sort, names]);
-  const shownRows = useMemo(() => rows.slice(0, SHOWN), [rows]);
+  }, [batches, today, filter, sort, names, heldOnly, term]);
+  const shownRows = useMemo(() => rows.slice(0, limit), [rows, limit]);
   const openBatch = (b: ErpRecord) =>
     void navigate(
       `${erpModulePath('inventory', 'batches')}?record=${encodeURIComponent(String(b.id))}`,
@@ -191,13 +217,7 @@ export default function BatchExpiryPage() {
     {
       key: 'where',
       header: 'Where',
-      render: (b) => {
-        const places = placesOf.get(String(b.id)) ?? [];
-        if (places.length === 0) return <span className="text-ink3">Between warehouses</span>;
-        return places.length === 1
-          ? places[0]?.name
-          : places.map((p) => `${p.name} ${formatQuantity(p.quantity)}`).join(', ');
-      },
+      render: locationOf,
     },
     {
       key: 'expiry_date',
@@ -266,9 +286,9 @@ export default function BatchExpiryPage() {
             />
             <StatTile
               label="Within 30 days"
-              value={formatQuantity(totals.month.quantity)}
-              hint={countOf(totals.month.batches, 'batch', 'batches')}
-              tone={totals.month.batches > 0 ? 'warn' : 'neutral'}
+              value={formatQuantity(totals.week.quantity + totals.month.quantity)}
+              hint={countOf(totals.week.batches + totals.month.batches, 'batch', 'batches')}
+              tone={totals.week.batches + totals.month.batches > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
               label="No expiry date"
@@ -344,18 +364,41 @@ export default function BatchExpiryPage() {
                       : {}),
                   }))}
                   value={filter}
-                  onChange={setWindow}
+                  onChange={(value) => {
+                    setWindow(value);
+                    setLimit(SHOWN);
+                  }}
                 />
               }
               end={
                 data.data ? (
                   <span className="flex flex-wrap items-center gap-2">
-                    {warehouses.length > 1 && (
+                    <SearchField
+                      label="Search batches"
+                      placeholder="Batch, product or SKU"
+                      value={query}
+                      onChange={search}
+                      onClear={() => search('')}
+                      className="w-56 max-w-full"
+                      slashFocus
+                    />
+                    <ErpSwitch
+                      label="On hold only"
+                      checked={heldOnly}
+                      onChange={(value) => {
+                        setHeldOnly(value);
+                        setLimit(SHOWN);
+                      }}
+                    />
+                    {(warehouses.length > 1 || warehouseId) && (
                       <select
                         aria-label="Warehouse"
                         className={cn(INPUT_CLS, 'w-auto')}
                         value={warehouseId}
-                        onChange={(e) => setWarehouseId(e.target.value || null, { push: true })}
+                        onChange={(e) => {
+                          setWarehouseId(e.target.value || null, { push: true });
+                          setLimit(SHOWN);
+                        }}
                       >
                         <option value="">All warehouses</option>
                         {warehouses.map(([id, name]) => (
@@ -368,6 +411,32 @@ export default function BatchExpiryPage() {
                     <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
                       {showingOf(shownRows.length, rows.length, 'batch', 'batches')}
                     </span>
+                    <ReportCsvButton
+                      title="Batch expiry"
+                      label="Download batches"
+                      csvOnly
+                      disabled={!rows.length || data.loading || Boolean(data.error)}
+                      header={[
+                        'Batch',
+                        'Product',
+                        'SKU',
+                        'On hand',
+                        'Warehouse',
+                        'Expiry',
+                        'Status',
+                      ]}
+                      rows={() =>
+                        rows.map((b) => [
+                          str(b['batch_number']),
+                          nameOf(b),
+                          str(names?.get(str(b['product_id']))?.['sku']),
+                          num(b['quantity']),
+                          locationOf(b),
+                          str(b['expiry_date']),
+                          str(b['status']),
+                        ])
+                      }
+                    />
                   </span>
                 ) : undefined
               }
@@ -386,15 +455,20 @@ export default function BatchExpiryPage() {
               empty={{
                 icon: <PackageCheckIcon />,
                 title:
-                  filter === 'soon'
-                    ? 'Nothing expires in the next 30 days'
-                    : filter !== ''
-                      ? 'No batch in this window'
-                      : warehouseId
-                        ? 'No batch in this warehouse'
-                        : 'No batch holds stock yet',
-                hint: 'Batches are recorded when goods are received with a batch number.',
-                ...(filter !== '' || warehouseId
+                  term || heldOnly
+                    ? 'No matching batches'
+                    : filter === 'soon'
+                      ? 'Nothing expires in the next 30 days'
+                      : filter !== ''
+                        ? 'No batch in this window'
+                        : warehouseId
+                          ? 'No batch in this warehouse'
+                          : 'No batch holds stock yet',
+                hint:
+                  term || heldOnly
+                    ? 'Try another search or show all batches.'
+                    : 'Batches are recorded when goods are received with a batch number.',
+                ...(filter !== '' || warehouseId || term || heldOnly
                   ? {
                       action: (
                         <Btn variant="quiet" onClick={showAll}>
@@ -405,9 +479,14 @@ export default function BatchExpiryPage() {
                   : {}),
               }}
             />
+            {shownRows.length < rows.length && (
+              <Btn variant="quiet" onClick={() => setLimit(limit + SHOWN)}>
+                Show more batches
+              </Btn>
+            )}
             {data.data && !data.data.complete && (
               <p className={cn(chromeText.xs, 'text-ink3')}>
-                {`The newest ${countOf(data.data.items.length, 'active batch', 'active batches')} are counted.`}
+                {`Only the first ${countOf(data.data.items.length, 'batch', 'batches')} by expiry date are counted.`}
               </p>
             )}
           </>

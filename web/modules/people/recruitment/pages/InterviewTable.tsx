@@ -10,7 +10,7 @@ import {
   setInterviewGuestLink,
   type InterviewSession,
 } from '../lib/data';
-import { isLiveSession } from '../lib/interviews';
+import { guestLinkActive, guestLinkLabel, isLiveSession } from '../lib/interviews';
 import type { Application } from '../lib/pipeline';
 import { MAX_SCORE, recommendationLabel, summarizeRubric } from '../lib/scorecard';
 import { SessionStatusChip } from '../components/InterviewParts';
@@ -109,7 +109,7 @@ export function InterviewTable({
       key: 'guest',
       header: 'Guest link',
       render: (s) =>
-        s.guestLinkEnabled ? (
+        guestLinkActive(s) ? (
           <span className="inline-flex items-center gap-1 text-ink2">
             <Link2Icon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
             On
@@ -117,7 +117,7 @@ export function InterviewTable({
         ) : (
           <span className="inline-flex items-center gap-1 text-ink3">
             <Link2OffIcon aria-hidden="true" className="size-3.5" />
-            Off
+            {guestLinkLabel(isLiveSession(s) && s.guestLinkEnabled, s.guestLinkExpiresAt)}
           </span>
         ),
     },
