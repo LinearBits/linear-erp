@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { MonitorPlayIcon, SaveIcon } from 'lucide-react';
 import {
@@ -13,7 +13,10 @@ import {
   TextArea,
   useToast,
 } from '@linearbits/sdk/ui';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -48,27 +51,59 @@ function readCanvasString(
   return typeof val === 'string' ? val : fallback;
 }
 
+function snapshotOf(canvas: InterviewSession['canvas']) {
+  return {
+    language: readCanvasString(canvas, 'language', 'typescript'),
+    prompt: readCanvasString(canvas, 'prompt'),
+    code: readCanvasString(canvas, 'code'),
+  };
+}
+
+type Snapshot = ReturnType<typeof snapshotOf>;
+
+function sameSnapshot(a: Snapshot, b: Snapshot) {
+  return a.language === b.language && a.code === b.code && a.prompt === b.prompt;
+}
+
 function InterviewCanvasWorkspace({
   session,
   canEdit,
+  refreshError,
   onReload,
 }: {
   readonly session: InterviewSession;
   readonly canEdit: boolean;
+  readonly refreshError: string | null | undefined;
   readonly onReload: () => void;
 }) {
   const toast = useToast();
   const currentWorkspace = useErpCurrentWorkspace();
-  const [language, setLanguage] = useState(() =>
-    readCanvasString(session.canvas, 'language', 'typescript'),
-  );
-  const [prompt, setPrompt] = useState(() => readCanvasString(session.canvas, 'prompt', ''));
-  const [code, setCode] = useState(() => readCanvasString(session.canvas, 'code', ''));
+  const incoming = useMemo(() => snapshotOf(session.canvas), [session.canvas]);
+  const [draft, setDraft] = useState(incoming);
+  const [saved, setSaved] = useState(incoming);
+  const [expanded, setExpanded] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [conflict, setConflict] = useState(false);
+  const previous = useRef(incoming);
+  const saving = useRef(false);
+  const editable = canEdit && isLiveSession(session);
+  const dirty = !sameSnapshot(draft, saved);
+  const { code, language, prompt } = draft;
   const [savingCanvas, setSavingCanvas] = useState(false);
   const [toolsDirty, setToolsDirty] = useState(false);
-  const leave = useUnsavedChanges(toolsDirty, {
-    body: 'Your private notes or scorecard edits have not been saved.',
+  const leave = useUnsavedChanges(toolsDirty || (canEdit && dirty), {
+    body: 'Your canvas snapshot, private notes or scorecard edits have not been saved.',
+    cancelLabel: 'Keep editing',
   });
+  useEffect(() => {
+    if (!dirty && conflict) setConflict(false);
+    if (sameSnapshot(previous.current, incoming)) return;
+    previous.current = incoming;
+    if (sameSnapshot(incoming, saved)) return;
+    if (!dirty) setDraft(incoming);
+    setSaved(incoming);
+    setConflict(dirty && !sameSnapshot(draft, incoming));
+  }, [incoming, saved, dirty, draft, conflict]);
   const toolsContent = useMemo(
     () => (
       <PanelBoundary what="the interviewer tools" bare>
@@ -82,26 +117,40 @@ function InterviewCanvasWorkspace({
     token: session.guestToken,
     live: isLiveSession(session),
     name: currentWorkspace?.email || 'Interviewer',
-    onCanvas: (patch) => {
-      if (patch.code !== undefined) setCode(patch.code);
-      if (patch.language !== undefined) setLanguage(patch.language);
-      if (patch.prompt !== undefined) setPrompt(patch.prompt);
-    },
+    onCanvas: (patch) => setDraft((current) => ({ ...current, ...patch })),
   });
 
   const saveCanvas = async () => {
+    if (!editable || saving.current || conflict || !dirty) return;
+    saving.current = true;
     setSavingCanvas(true);
     try {
-      await updateInterviewSession(session.id, {
-        canvas: { ...session.canvas, language, prompt, code },
+      const updated = await updateInterviewSession(session.id, {
+        canvas: { ...session.canvas, ...draft },
       });
+      setSaved(snapshotOf(updated.canvas));
       invalidateErpResources('recruitment:interviews:');
       toast.push('Canvas snapshot saved', 'success');
     } catch (err) {
       toast.push(errorText(err, 'Could not save canvas.'), 'error');
     } finally {
+      saving.current = false;
       setSavingCanvas(false);
     }
+  };
+
+  const saveShortcut = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!editable || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+    event.preventDefault();
+    void saveCanvas();
+  };
+  const restore = () => {
+    if (!editable || saving.current) return;
+    setDraft(saved);
+    setConflict(false);
+    setRestoring(false);
+    room.broadcast({ kind: 'prompt', prompt: saved.prompt });
+    room.broadcast({ kind: 'code', code: saved.code, language: saved.language });
   };
 
   return (
@@ -121,6 +170,9 @@ function InterviewCanvasWorkspace({
       }
     >
       <ErpStack>
+        {refreshError && (
+          <LoadFailed quiet what="this interview" error={refreshError} onRetry={onReload} />
+        )}
         <RoomStatus session={session} socket={room.state} peers={room.peers} />
         <SplitView
           inspectorTitle="Private interviewer tools"
@@ -142,10 +194,11 @@ function InterviewCanvasWorkspace({
                     className={cn(INPUT_CLS, 'h-8 py-0 text-xs')}
                     value={language}
                     onChange={(e) => {
-                      setLanguage(e.target.value);
+                      if (!editable) return;
+                      setDraft((current) => ({ ...current, language: e.target.value }));
                       room.broadcast({ kind: 'code', code, language: e.target.value });
                     }}
-                    disabled={!canEdit}
+                    disabled={!editable}
                   >
                     {LANGUAGES.map((lang) => (
                       <option key={lang.value} value={lang.value}>
@@ -154,44 +207,75 @@ function InterviewCanvasWorkspace({
                     ))}
                   </select>
                 </label>
-                {canEdit && (
-                  <Btn
-                    variant="primary"
-                    size="sm"
-                    loading={savingCanvas}
-                    icon={<SaveIcon className="size-3.5" />}
-                    onClick={() => void saveCanvas()}
-                  >
-                    Save snapshot
-                  </Btn>
+                <Btn
+                  size="sm"
+                  variant="quiet"
+                  aria-pressed={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                >
+                  {expanded ? 'Compact editor' : 'Expand editor'}
+                </Btn>
+                {editable && (
+                  <>
+                    <Btn
+                      variant="quiet"
+                      size="sm"
+                      disabled={!dirty || savingCanvas}
+                      onClick={() => setRestoring(true)}
+                    >
+                      Restore snapshot
+                    </Btn>
+                    <Btn
+                      variant="primary"
+                      size="sm"
+                      loading={savingCanvas}
+                      disabled={!dirty || conflict}
+                      icon={<SaveIcon className="size-3.5" />}
+                      onClick={() => void saveCanvas()}
+                    >
+                      Save snapshot
+                    </Btn>
+                  </>
                 )}
               </>
             }
           >
+            <p role="status" className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              {conflict
+                ? 'The saved snapshot changed. Restore it before saving again.'
+                : dirty
+                  ? 'Canvas changes since the last snapshot'
+                  : 'Canvas matches the saved snapshot'}
+              {editable && ' · Ctrl or ⌘ + S to save'}
+            </p>
             <Field label="Problem prompt (visible to candidate)">
               <TextArea
                 rows={4}
                 value={prompt}
                 onChange={(e) => {
-                  setPrompt(e.target.value);
+                  if (!editable) return;
+                  setDraft((current) => ({ ...current, prompt: e.target.value }));
                   room.broadcast({ kind: 'prompt', prompt: e.target.value });
                 }}
                 placeholder="Write the coding task, constraints, and sample inputs/outputs…"
-                readOnly={!canEdit}
+                onKeyDown={saveShortcut}
+                readOnly={!editable}
               />
             </Field>
             <Field label="Shared scratchpad / solution code">
               <TextArea
-                rows={16}
+                rows={expanded ? 32 : 16}
                 value={code}
                 onChange={(e) => {
-                  setCode(e.target.value);
+                  if (!editable) return;
+                  setDraft((current) => ({ ...current, code: e.target.value }));
                   room.broadcast({ kind: 'code', code: e.target.value, language });
                 }}
                 spellCheck={false}
                 className="font-mono text-xs leading-relaxed"
                 placeholder="// Collaborative code buffer synced with the candidate…"
-                readOnly={!canEdit}
+                onKeyDown={saveShortcut}
+                readOnly={!editable}
               />
             </Field>
           </ErpSection>
@@ -199,6 +283,14 @@ function InterviewCanvasWorkspace({
         {tools.kept}
       </ErpStack>
       {leave.prompt}
+      <ConfirmDialog
+        open={restoring && editable && dirty}
+        title="Restore the saved canvas?"
+        body="This replaces the shared prompt, language and code with the last saved snapshot."
+        confirmLabel="Restore"
+        onConfirm={restore}
+        onClose={() => setRestoring(false)}
+      />
     </ErpPage>
   );
 }
@@ -211,7 +303,7 @@ export default function InterviewCanvasPage() {
   const { sessionId = '' } = useParams();
   const can = useErpCan();
   const canEdit = can('job_applications:update');
-  const session = useErpResource(
+  const session = useReviewResource(
     sessionId ? `recruitment:interviews:canvas:${sessionId}` : null,
     (signal) => getInterviewSession(sessionId, signal),
   );
@@ -271,7 +363,8 @@ export default function InterviewCanvasPage() {
     <InterviewCanvasWorkspace
       key={session.data.id}
       session={session.data}
-      canEdit={canEdit}
+      canEdit={canEdit && !session.error && !session.lastError}
+      refreshError={session.lastError ?? session.error}
       onReload={session.reload}
     />
   );
