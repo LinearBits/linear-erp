@@ -5,6 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  invoice: undefined as Record<string, unknown> | undefined,
+  refused: new Set<string>(),
   accounts: [
     {
       id: 'bank',
@@ -54,7 +56,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     data:
       key === 'entity:Account:finance-all'
         ? { items: mocks.accounts, truncated: false }
-        : undefined,
+        : key?.startsWith('entity:Invoice:payment:')
+          ? mocks.invoice
+          : undefined,
     error: null,
     loading: false,
     reload: () => undefined,
@@ -71,7 +75,7 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: async () => ({ items: [], total: 0, hasMore: false }),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !mocks.refused.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => ({ timezone: 'UTC' }),
 }));
@@ -109,11 +113,34 @@ const options = (label: RegExp) =>
 beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') }));
 afterEach(() => {
   cleanup();
+  mocks.invoice = undefined;
+  mocks.refused.clear();
   vi.clearAllMocks();
   vi.useRealTimers();
 });
 
 describe('Transfer money', () => {
+  it('shows the fee-exclusive exchange rate and clears old amounts when reversing currencies', () => {
+    renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=102');
+    type(/^Fee/, '2');
+    type(/^Amount that arrived/, '90');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Amount includes the fee' }));
+    expect(screen.getByText('$102.00')).toBeTruthy();
+    expect(screen.getByText(/1 USD = 0.9 EUR/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap accounts' }));
+    expect(screen.getByLabelText(/^Money leaves/)).toHaveProperty('value', 'euro');
+    expect(screen.getByLabelText(/^Money goes into/)).toHaveProperty('value', 'bank');
+    expect(screen.getByLabelText(/^Total debit \(EUR\)/)).toHaveProperty('value', '');
+    expect(screen.getByLabelText(/^Amount that arrived \(USD\)/)).toHaveProperty('value', '');
+    expect(screen.getByLabelText(/^Fee/)).toHaveProperty('value', '');
+  });
+
+  it('rejects an ineligible account supplied by a link', () => {
+    renderAt(<TransferMoneyPage />, '?from=rent&to=safe&amount=100');
+    fireEvent.click(screen.getByRole('button', { name: 'Record transfer' }));
+    expect(screen.getByText('Choose an available account.')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
   it('records the transfer with its fee and goes to the transfers list', async () => {
     renderAt(<TransferMoneyPage />);
     expect(options(/^Money leaves/)).toEqual([
@@ -182,6 +209,53 @@ describe('Transfer money', () => {
 });
 
 describe('Record payment', () => {
+  it('fills whole and half balances in document currency without rounding away minor units', () => {
+    mocks.invoice = { currency: 'KWD', balance_due: 27.125, invoice_number: 'INV-12' };
+    renderAt(<RecordPaymentPage />, '?invoice=i1&amount=10');
+    expect(screen.getByText(/Remaining after payment.*17\.125/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use half' }));
+    expect(screen.getByLabelText(/^Amount \(KWD\)/)).toHaveProperty('value', '13.563');
+    fireEvent.click(screen.getByRole('button', { name: 'Use full balance' }));
+    expect(screen.getByLabelText(/^Amount \(KWD\)/)).toHaveProperty('value', '27.125');
+    expect(screen.getByText(/Remaining after payment.*0\.000/)).toBeTruthy();
+  });
+
+  it('requires a real date, corrects the time explicitly and rejects sub-cent amounts', () => {
+    renderAt(<RecordPaymentPage />, '?party=c1&date=2026-02-30&amount=0.001');
+    const submit = () =>
+      fireEvent.submit(screen.getByLabelText(/^Amount/).closest('form') as HTMLFormElement);
+    submit();
+    expect(screen.getByText('Choose the payment date and time.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use current time' }));
+    submit();
+    expect(screen.getByText(/Enter a positive amount/)).toBeTruthy();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it('hides unauthorized allocation options and blocks direct requests', () => {
+    mocks.refused.add('payment:edit');
+    mocks.refused.add('invoice:edit');
+    renderAt(<RecordPaymentPage />, '?mode=allocate&payment=p1&invoice=i1');
+    expect(screen.queryByText('Allocate existing payment')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allocate payment' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByText('You need permission for this payment operation.')).toBeTruthy();
+  });
+
+  it('keeps blank allocation amounts out of the request', async () => {
+    mocks.invoice = { currency: 'USD', balance_due: 25 };
+    renderAt(<RecordPaymentPage />, '?mode=allocate&payment=p1&invoice=i1');
+    fireEvent.submit(screen.getByLabelText(/^Amount/).closest('form') as HTMLFormElement);
+    await waitFor(() =>
+      expect(mocks.call).toHaveBeenCalledWith('allocatePayment', {
+        payment_id: 'p1',
+        invoice_id: 'i1',
+        idempotency_key: expect.any(String),
+      }),
+    );
+  });
   it('names the account the money comes out of and the check number', async () => {
     renderAt(<RecordPaymentPage />, '?kind=disbursement&party=s1&amount=40');
     expect(options(/^Paid from/)).toEqual([

@@ -1,4 +1,6 @@
 import type { ErpEntityField } from '@erp/kit/entity';
+import { currencyMinorUnits } from '@erp/kit/format';
+import { amountMinor } from '@erp/kit/refundCredit';
 import { PAYMENT_METHODS } from './paymentOptions';
 
 export type Mode = 'record' | 'deposit' | 'allocate' | 'credit-note';
@@ -114,6 +116,15 @@ export function documentField(kind: Kind): ErpEntityField {
 }
 
 export type Draft = Readonly<Record<string, string>>;
+
+export function paymentAmount(text: string, currency: string | undefined): number | null {
+  const value = text.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
+  if (!currency) return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
+  const digits = currencyMinorUnits(currency);
+  const minor = amountMinor(value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''), digits);
+  return minor ? minor / 10 ** digits : null;
+}
 
 export function sameDraft(a: Draft, b: Draft): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);

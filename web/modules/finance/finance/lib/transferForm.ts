@@ -1,6 +1,7 @@
 /** The "Transfer money" form: what it asks for and the `transferFunds` request it makes. */
 import { currencyMinorUnits, countOf } from '@erp/kit/format';
 import { amountMinor } from '@erp/kit/refundCredit';
+import { isIsoDay } from '@erp/kit/days';
 
 export interface TransferDraft {
   readonly from: string;
@@ -35,12 +36,6 @@ export interface TransferPayload {
 
 export type TransferProblem = { readonly field: TransferField; readonly error: string };
 
-function amountOf(text: string, currency: string): number | null {
-  const decimals = currencyMinorUnits(currency);
-  const minor = amountMinor(text, decimals);
-  return minor === null ? null : minor / 10 ** decimals;
-}
-
 const wholeAmount = (currency: string) => {
   const decimals = currencyMinorUnits(currency);
   return decimals > 0
@@ -48,25 +43,49 @@ const wholeAmount = (currency: string) => {
     : 'Enter a whole amount above zero.';
 };
 
+function transferAmounts(
+  draft: TransferDraft,
+  currencies: TransferCurrencies,
+  includesFee: boolean,
+): { amount: number; fee: number; leaves: number; received: number } | TransferProblem {
+  const digits = currencyMinorUnits(currencies.from);
+  const scale = 10 ** digits;
+  const entered = amountMinor(draft.amount, digits);
+  if (!entered) return { field: 'amount', error: wholeAmount(currencies.from) };
+  const fee = draft.fee.trim() ? amountMinor(draft.fee, digits) : 0;
+  if (fee === null) {
+    return { field: 'fee', error: 'Enter the fee as an amount, or leave it blank.' };
+  }
+  const principal = includesFee ? entered - fee : entered;
+  if (principal <= 0) return { field: 'fee', error: 'The fee must be less than the total debit.' };
+  if (!Number.isSafeInteger(principal + fee))
+    return { field: 'amount', error: 'The total debit is too large.' };
+  const arrivalDigits = currencyMinorUnits(currencies.to);
+  const arrival =
+    currencies.from === currencies.to ? principal : amountMinor(draft.received, arrivalDigits);
+  if (!arrival) return { field: 'received', error: wholeAmount(currencies.to) };
+  return {
+    amount: principal / scale,
+    fee: fee / scale,
+    leaves: (principal + fee) / scale,
+    received: arrival / 10 ** arrivalDigits,
+  };
+}
+
 /** The transfer the form asks for, or the first field to fix. */
 export function buildTransfer(
   draft: TransferDraft,
   currencies: TransferCurrencies,
   today: string,
+  includesFee = false,
 ): { readonly payload: TransferPayload } | TransferProblem {
   if (!draft.from) return { field: 'from', error: 'Choose the account the money leaves.' };
   if (!draft.to) return { field: 'to', error: 'Choose the account the money goes into.' };
   if (draft.from === draft.to) return { field: 'to', error: 'Choose two different accounts.' };
-  const amount = amountOf(draft.amount, currencies.from);
-  if (!amount) return { field: 'amount', error: wholeAmount(currencies.from) };
-  const converts = currencies.from !== currencies.to;
-  const received = converts ? amountOf(draft.received, currencies.to) : null;
-  if (converts && !received) return { field: 'received', error: wholeAmount(currencies.to) };
-  const fee = draft.fee.trim() ? amountOf(draft.fee, currencies.from) : 0;
-  if (fee === null) {
-    return { field: 'fee', error: 'Enter the fee as an amount, or leave it blank.' };
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) {
+  const amounts = transferAmounts(draft, currencies, includesFee);
+  if ('error' in amounts) return amounts;
+  const { amount, fee, received } = amounts;
+  if (!isIsoDay(draft.date)) {
     return { field: 'date', error: 'Enter the day the money moved.' };
   }
   if (draft.date > today) return { field: 'date', error: 'The date is in the future.' };
@@ -77,7 +96,7 @@ export function buildTransfer(
       amount,
       currency: currencies.from,
       received_currency: currencies.to,
-      ...(received ? { received_amount: received } : {}),
+      ...(currencies.from !== currencies.to ? { received_amount: received } : {}),
       ...(fee ? { fee_amount: fee } : {}),
       date: draft.date,
       ...(draft.reference.trim() ? { reference: draft.reference.trim() } : {}),
@@ -90,12 +109,13 @@ export function buildTransfer(
 export function transferTotals(
   draft: TransferDraft,
   currencies: TransferCurrencies,
-): { readonly leaves: number; readonly arrives: number } | null {
-  const amount = amountOf(draft.amount, currencies.from);
-  const fee = draft.fee.trim() ? amountOf(draft.fee, currencies.from) : 0;
-  const arrives =
-    currencies.from === currencies.to ? amount : amountOf(draft.received, currencies.to);
-  if (!amount || fee === null || !arrives) return null;
-  const scale = 10 ** currencyMinorUnits(currencies.from);
-  return { leaves: Math.round((amount + fee) * scale) / scale, arrives };
+  includesFee = false,
+): { readonly leaves: number; readonly arrives: number; readonly rate?: number } | null {
+  const amounts = transferAmounts(draft, currencies, includesFee);
+  if ('error' in amounts) return null;
+  return {
+    leaves: amounts.leaves,
+    arrives: amounts.received,
+    ...(currencies.from !== currencies.to ? { rate: amounts.received / amounts.amount } : {}),
+  };
 }
