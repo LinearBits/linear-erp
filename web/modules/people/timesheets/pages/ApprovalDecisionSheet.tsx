@@ -14,6 +14,9 @@ export type PendingDecision =
 /** Confirms sending one timesheet back (with a reason) or approving a batch. */
 export function ApprovalDecisionSheet({
   pending,
+  allowed = true,
+  excluded,
+  onExclude,
   reason,
   onReasonChange,
   busy,
@@ -24,6 +27,9 @@ export function ApprovalDecisionSheet({
   onConfirm,
 }: {
   readonly pending: PendingDecision | null;
+  readonly allowed?: boolean;
+  readonly excluded?: ReadonlySet<string>;
+  readonly onExclude?: (id: string) => void;
   readonly reason: string;
   readonly onReasonChange: (reason: string) => void;
   readonly busy: boolean;
@@ -35,7 +41,9 @@ export function ApprovalDecisionSheet({
   readonly onConfirm: () => void;
 }) {
   const rejecting = pending?.kind === 'reject';
-  const bulkHours = pending?.kind === 'bulk' && hours ? sumHours(pending.sheets, hours) : null;
+  const selected =
+    pending?.kind === 'bulk' ? pending.sheets.filter((sheet) => !excluded?.has(sheet.id)) : [];
+  const bulkHours = pending?.kind === 'bulk' && hours ? sumHours(selected, hours) : null;
   return (
     <Sheet
       open={pending !== null}
@@ -47,7 +55,7 @@ export function ApprovalDecisionSheet({
         pending?.kind === 'reject'
           ? nameOf(pending.sheet.employeeId)
           : pending
-            ? countOf(pending.sheets.length, 'timesheet')
+            ? countOf(selected.length, 'timesheet')
             : undefined
       }
       footer={
@@ -55,16 +63,27 @@ export function ApprovalDecisionSheet({
           <SheetCancel />
           <Btn
             variant={rejecting ? 'danger' : 'primary'}
-            disabled={rejecting && !reason.trim()}
+            disabled={!allowed || (rejecting ? !reason.trim() : !selected.length)}
             loading={busy}
             onClick={onConfirm}
           >
-            {busy ? 'Working…' : rejecting ? 'Send back' : 'Approve all'}
+            {busy
+              ? 'Working…'
+              : rejecting
+                ? 'Send back'
+                : excluded?.size
+                  ? 'Approve selected'
+                  : 'Approve all'}
           </Btn>
         </>
       }
     >
       <ErpStack tight>
+        {!allowed && (
+          <ErpFormError>
+            The queue changed or could not refresh. Review it again before deciding.
+          </ErpFormError>
+        )}
         {error && (
           <ErpFormError>
             <span className="whitespace-pre-line">{error}</span>
@@ -89,7 +108,7 @@ export function ApprovalDecisionSheet({
         ) : pending?.kind === 'bulk' ? (
           <>
             <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-              {`Approves ${countOf(pending.sheets.length, 'timesheet')}${bulkHours === null ? '' : ` totalling ${formatQuantity(bulkHours)} ${plural(bulkHours, 'hour')}`}. Hourly staff are paid these hours in the next payroll run.`}
+              {`Approves ${countOf(selected.length, 'timesheet')}${bulkHours === null ? '' : ` totalling ${formatQuantity(bulkHours)} ${plural(bulkHours, 'hour')}`}. Hourly staff are paid these hours in the next payroll run.`}
             </p>
             <ul
               aria-label="Timesheets to approve"
@@ -103,7 +122,21 @@ export function ApprovalDecisionSheet({
                   key={s.id}
                   className="flex items-center justify-between gap-2 px-2 py-1 text-ink2"
                 >
-                  <span className="truncate">{nameOf(s.employeeId)}</span>
+                  <label className="flex min-w-0 items-center gap-2">
+                    {onExclude && (
+                      <input
+                        type="checkbox"
+                        className="erp-check accent-[var(--eh)]"
+                        checked={!excluded?.has(s.id)}
+                        disabled={busy}
+                        onChange={() => onExclude(s.id)}
+                      />
+                    )}
+                    <span className="truncate">
+                      {nameOf(s.employeeId)}
+                      {s.name ? ` · ${s.name}` : ''}
+                    </span>
+                  </label>
                   <span className="erp-num shrink-0">
                     {hours ? hoursLabel(hours.get(s.id) ?? 0) : '—'}
                   </span>

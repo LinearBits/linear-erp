@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -24,8 +24,21 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
   const [busy, setBusy] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const submitting = useRef(false);
+
+  const toggleExclusion = (id: string) => {
+    if (submitting.current) return;
+    setExcluded((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  };
 
   const approve = async (sheet: QueuedSheet) => {
+    if (submitting.current) return;
+    submitting.current = true;
     setWorking(sheet.id);
     try {
       await callErpFunction('approveTimesheet', { id: sheet.id });
@@ -34,6 +47,7 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
     } catch (err) {
       toast.push(errorText(err, 'Could not approve the timesheet.'), 'error');
     } finally {
+      submitting.current = false;
       setWorking(null);
     }
   };
@@ -46,11 +60,13 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
 
   const approveAll = (sheets: readonly QueuedSheet[]) => {
     setError(null);
+    setExcluded(new Set());
     setPending({ kind: 'bulk', sheets });
   };
 
   const confirm = async () => {
-    if (!pending) return;
+    if (!pending || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -61,7 +77,9 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
       } else {
         let approved = 0;
         const failed: { readonly sheet: QueuedSheet; readonly message: string }[] = [];
-        for (const sheet of pending.sheets) {
+        const selected = pending.sheets.filter((sheet) => !excluded.has(sheet.id));
+        if (!selected.length) return;
+        for (const sheet of selected) {
           try {
             await callErpFunction('approveTimesheet', { id: sheet.id });
             approved += 1;
@@ -75,6 +93,7 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
         if (approved > 0) toast.push(`${countOf(approved, 'timesheet')} approved`, 'success');
         if (failed.length > 0) {
           refresh();
+          setExcluded(new Set());
           setPending({ kind: 'bulk', sheets: failed.map((f) => f.sheet) });
           setError(failed.map((f) => f.message).join('\n'));
           return;
@@ -85,6 +104,7 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
     } catch (err) {
       setError(errorText(err, 'That did not save.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -96,6 +116,8 @@ export function useApprovalDecisions(nameOf: (employeeId: string) => string) {
     busy,
     working,
     error,
+    excluded,
+    toggleExclusion,
     approve,
     sendBack,
     approveAll,

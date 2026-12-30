@@ -50,6 +50,7 @@ const fixtures: Record<string, unknown> = {
   'entity:Timesheet:timesheets-approvals-chained': new Set<string>(),
 };
 const errors: Record<string, string> = {};
+const initialEntries = fixtures['entity:TimesheetEntry:timesheets-approvals'];
 const staleErrors: Record<string, string> = {};
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -108,6 +109,8 @@ afterEach(() => {
   for (const key of Object.keys(errors)) delete errors[key];
   for (const key of Object.keys(staleErrors)) delete staleErrors[key];
   fixtures['entity:Timesheet:timesheets-approvals'] = SHEETS;
+  fixtures['entity:TimesheetEntry:timesheets-approvals'] = initialEntries;
+  fixtures['entity:Timesheet:timesheets-approvals-chained'] = new Set<string>();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -141,6 +144,77 @@ const employees = () =>
 const location = () => screen.getByRole('status', { name: 'Location' }).textContent;
 
 describe('TimesheetApprovalsPage', () => {
+  it('selects earlier weeks beyond the six quick options', () => {
+    const items = Array.from({ length: 8 }, (_, index) => ({
+      ...SHEETS.items[0],
+      id: `t${index}`,
+      name: `Sheet ${index}`,
+      period_start: `2026-0${index + 1}-01`,
+    }));
+    fixtures['entity:Timesheet:timesheets-approvals'] = { items, total: 8, truncated: false };
+    renderTable();
+    const older = screen.getByRole('combobox', { name: 'Older weeks' });
+    fireEvent.change(older, { target: { value: '2025-12-29' } });
+    expect(location()).toContain('week=2025-12-29');
+    expect(within(table()).getByText('Sheet 0')).toBeTruthy();
+    expect(employees()).toHaveLength(1);
+  });
+
+  it('filters by time waiting and by hours worked', () => {
+    fixtures['entity:Timesheet:timesheets-approvals'] = {
+      ...SHEETS,
+      items: [
+        { ...SHEETS.items[0], submitted_at: '2020-01-01' },
+        { ...SHEETS.items[1], submitted_at: new Date().toISOString() },
+      ],
+    };
+    fixtures['entity:TimesheetEntry:timesheets-approvals'] = {
+      items: [{ id: 'n1', timesheet_id: 't1', hours: 42, status: 'active' }],
+      total: 1,
+      truncated: false,
+    };
+    renderTable();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Waiting time' }), {
+      target: { value: '7' },
+    });
+    expect(employees()).toEqual(['Bo Lund']);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    const hours = screen.getByRole('combobox', { name: 'Hours worked' });
+    fireEvent.change(hours, { target: { value: 'over40' } });
+    expect(employees()).toEqual(['Bo Lund']);
+    fireEvent.change(hours, { target: { value: 'empty' } });
+    expect(employees()).toEqual(['Ana Ruiz']);
+  });
+
+  it('approves only the checked sheets and updates the hours shown', async () => {
+    callErpFunction.mockResolvedValue({});
+    renderQueue();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve all shown (2)' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'Approve these timesheets?' }));
+    fireEvent.click(dialog.getByRole('checkbox', { name: /Ana Ruiz/ }));
+    expect(dialog.getByText(/^Approves 1 timesheet totalling 8 hours/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: 'Approve selected' }));
+    await waitFor(() => expect(callErpFunction).toHaveBeenCalledTimes(1));
+    expect(callErpFunction).toHaveBeenCalledWith('approveTimesheet', { id: 't1' });
+  });
+
+  it('withholds decisions on incomplete hours or changed approval chains', () => {
+    const { rerender } = renderQueue();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve all shown (2)' }));
+    fixtures['entity:Timesheet:timesheets-approvals-chained'] = new Set(['t1']);
+    rerender();
+    expect(screen.getByRole('button', { name: 'Approve all' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fixtures['entity:TimesheetEntry:timesheets-approvals'] = {
+      items: [],
+      total: 2,
+      truncated: true,
+    };
+    rerender();
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('reviews the active timesheet with the employee’s own entries', () => {
     renderQueue();
     const queue = screen.getByRole('list', { name: 'Submitted timesheets' });

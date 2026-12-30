@@ -7,7 +7,7 @@ import {
   PanelRightIcon,
   Table2Icon,
 } from 'lucide-react';
-import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { dayRangeLabel } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
@@ -68,6 +68,10 @@ export default function TimesheetApprovalsPage() {
   const [query, setQuery] = useQueryText('q');
   const [sort, setSort] = useQueryParam<QueueSort>('sort', '-period', { allowed: QUEUE_SORTS });
   const [weekParam, setWeekParam] = useQueryParam<string>('week', ALL_WEEKS, { keepEmpty: true });
+  const [wait, setWait] = useQueryParam<string>('wait', '', { allowed: ['', '7', '14'] });
+  const [workload, setWorkload] = useQueryParam<string>('hours', '', {
+    allowed: ['', 'empty', 'over40'],
+  });
   const [hideChained, setHideChained] = useScreenPref<boolean>('hide-chained', false);
   const [layout, setLayout] = useViewMode(['review', 'table'] as const, 'review', 'approvalLayout');
 
@@ -89,7 +93,6 @@ export default function TimesheetApprovalsPage() {
   const entries = useReviewResource(
     sheetIds ? `entity:TimesheetEntry:timesheets-approvals:${sheetIds.join()}` : null,
     (signal) => loadSheetEntries(sheetIds ?? [], signal),
-    { keepPrevious: 'timesheets-approvals' },
   );
   const chained = useReviewResource(
     'entity:Timesheet:timesheets-approvals-chained',
@@ -99,7 +102,8 @@ export default function TimesheetApprovalsPage() {
         {},
         signal,
       );
-      return new Set(result?.ids ?? []) as ReadonlySet<string>;
+      if (!Array.isArray(result?.ids)) throw new Error('Approval-chain membership is unavailable.');
+      return new Set(result.ids) as ReadonlySet<string>;
     },
   );
 
@@ -116,11 +120,11 @@ export default function TimesheetApprovalsPage() {
     [sheets.data],
   );
   const hours = useMemo(() => hoursBySheet(entries.data?.items ?? []), [entries.data]);
-  const hoursKnown = entries.data !== undefined;
+  const hoursKnown = entries.data !== undefined && !entries.data.truncated && !entries.previous;
   const allWeeks = useMemo(() => weekGroups(queue), [queue]);
   const weeks = allWeeks.slice(0, WEEKS_SHOWN);
   const week =
-    weekParam !== ALL_WEEKS && weeks.some((w) => w.week === weekParam) ? weekParam : null;
+    weekParam !== ALL_WEEKS && allWeeks.some((w) => w.week === weekParam) ? weekParam : null;
   const names = useRefLabels(EMPLOYEE_REF, sheets.data?.items ?? []);
   const nameOf = useCallback(
     (id: string) => (id ? (names.get(id) ?? 'Employee') : 'No employee'),
@@ -129,22 +133,46 @@ export default function TimesheetApprovalsPage() {
   const decisions = useApprovalDecisions(nameOf);
   const { busy, working } = decisions;
   const chainedIds = chained.data;
+  const loading = sheets.loading || entries.loading || chained.loading;
+  const current =
+    canDecide &&
+    !loading &&
+    hoursKnown &&
+    chainedIds !== undefined &&
+    [sheets, entries, chained].every((read) => !read.error && !read.lastError);
   const onChain = (sheet: QueuedSheet) => chainedIds?.has(sheet.id) === true;
-  const shown = useMemo(
-    () =>
-      queue.filter(
-        (s) =>
-          inWeek(s, week) &&
-          !(hideChained && chainedIds?.has(s.id)) &&
-          matchesSheet(s, names.get(s.employeeId) ?? '', query),
-      ),
-    [queue, week, hideChained, chainedIds, names, query],
-  );
+  const shown = useMemo(() => {
+    const now = new Date();
+    return queue.filter(
+      (s) =>
+        inWeek(s, week) &&
+        !(hideChained && chainedIds?.has(s.id)) &&
+        (!wait || (oldestWaitDays([s], now) ?? -1) >= Number(wait)) &&
+        (!workload ||
+          (hoursKnown &&
+            (workload === 'empty' ? !hours.get(s.id) : (hours.get(s.id) ?? 0) > 40))) &&
+        matchesSheet(s, names.get(s.employeeId) ?? '', query),
+    );
+  }, [queue, week, hideChained, chainedIds, names, query, wait, workload, hoursKnown, hours]);
   const rows = useMemo(
     () => sortQueue(shown, sort, nameOf, hoursKnown ? hours : null),
     [shown, sort, nameOf, hoursKnown, hours],
   );
-  const actionable = canDecide && chainedIds ? shown.filter((s) => !onChain(s)) : [];
+  const actionable = current ? shown.filter((s) => !onChain(s)) : [];
+  const pending = decisions.pending;
+  const pendingSheets = pending?.kind === 'bulk' ? pending.sheets : pending ? [pending.sheet] : [];
+  const canConfirm =
+    current &&
+    pendingSheets.every((sheet) =>
+      actionable.some(
+        (row) =>
+          row.id === sheet.id &&
+          row.submittedAt === sheet.submittedAt &&
+          row.employeeId === sheet.employeeId &&
+          row.start === sheet.start &&
+          row.end === sheet.end,
+      ),
+    );
   const hoursShown = sumHours(shown, hours);
   const chainCount = useMemo(
     () => (chainedIds ? queue.filter((s) => chainedIds.has(s.id)).length : 0),
@@ -165,19 +193,22 @@ export default function TimesheetApprovalsPage() {
   const setWeek = (value: string) =>
     setWeekParam(value === ALL_WEEKS ? null : value, { push: true });
   const clearFilters = () => {
-    setWeekParam(null);
+    setWeekParam(null, { resets: ['q', 'wait', 'hours'] });
     setQuery('');
     setHideChained(false);
   };
 
-  const loading = sheets.loading || entries.loading || chained.loading;
   const reload = () => {
     sheets.reload();
     entries.reload();
     chained.reload();
   };
   const refreshError =
-    [sheets, entries, chained].find((read) => read.error && read.data !== undefined)?.error ?? null;
+    [sheets, entries, chained].find(
+      (read) => read.data !== undefined && (read.lastError || read.error),
+    )?.lastError ??
+    [sheets, entries, chained].find((read) => read.data !== undefined && read.error)?.error ??
+    null;
 
   return (
     <ErpPage
@@ -272,7 +303,7 @@ export default function TimesheetApprovalsPage() {
             {(entries.data?.truncated || sheets.data?.truncated) && (
               <p role="status" className={cn(chromeText.xs, 'm-0 text-warn')}>
                 {entries.data?.truncated
-                  ? `Hours are summed from ${countOf(entries.data.items.length, 'entry', 'entries')}; a timesheet may show fewer hours than it holds.`
+                  ? `Only ${countOf(entries.data.items.length, 'entry', 'entries')} loaded. Refresh before making decisions.`
                   : `${showingOf(queue.length, sheets.data?.total ?? queue.length, 'submitted timesheet')}, newest first.`}
               </p>
             )}
@@ -317,6 +348,47 @@ export default function TimesheetApprovalsPage() {
                           })),
                         ]}
                       />
+                    )}
+                    {allWeeks.length > WEEKS_SHOWN && (
+                      <select
+                        aria-label="Older weeks"
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        value={weeks.some((w) => w.week === week) ? ALL_WEEKS : (week ?? ALL_WEEKS)}
+                        onChange={(event) => setWeek(event.target.value)}
+                      >
+                        <option value={ALL_WEEKS}>Older weeks</option>
+                        {allWeeks.slice(WEEKS_SHOWN).map((w) => (
+                          <option key={w.week} value={w.week}>
+                            {w.week ? dayRangeLabel(w.week, w.week) : 'No period'} ({w.count})
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    <select
+                      aria-label="Waiting time"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={wait}
+                      onChange={(event) => setWait(event.target.value)}
+                    >
+                      <option value="">Any wait</option>
+                      <option value="7">At least 7 days</option>
+                      <option value="14">At least 14 days</option>
+                    </select>
+                    <select
+                      aria-label="Hours worked"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={workload}
+                      disabled={!hoursKnown}
+                      onChange={(event) => setWorkload(event.target.value)}
+                    >
+                      <option value="">Any hours</option>
+                      <option value="empty">No hours</option>
+                      <option value="over40">More than 40 hours</option>
+                    </select>
+                    {(wait || workload) && (
+                      <Btn variant="quiet" onClick={clearFilters}>
+                        Clear filters
+                      </Btn>
                     )}
                   </>
                 }
@@ -367,7 +439,7 @@ export default function TimesheetApprovalsPage() {
                   hours={hoursKnown ? hours : null}
                   nameOf={nameOf}
                   onChain={onChain}
-                  canDecide={canDecide && chainedIds !== undefined}
+                  canDecide={current}
                   working={working}
                   busy={busy}
                   onApprove={(sheet) => void decisions.approve(sheet)}
@@ -383,7 +455,7 @@ export default function TimesheetApprovalsPage() {
                       ? {
                           select: setActiveKey,
                           entries: (sheet) =>
-                            entries.data ? (
+                            entries.data && !entries.previous ? (
                               <LoggedEntries
                                 sheetChosen
                                 locked
@@ -408,7 +480,10 @@ export default function TimesheetApprovalsPage() {
       </ErpStack>
 
       <ApprovalDecisionSheet
-        pending={decisions.pending}
+        pending={pending}
+        allowed={canConfirm}
+        excluded={decisions.excluded}
+        onExclude={decisions.toggleExclusion}
         reason={decisions.reason}
         onReasonChange={decisions.setReason}
         busy={busy}
@@ -416,7 +491,9 @@ export default function TimesheetApprovalsPage() {
         hours={hoursKnown ? hours : null}
         nameOf={nameOf}
         onCancel={decisions.cancel}
-        onConfirm={() => void decisions.confirm()}
+        onConfirm={() => {
+          if (canConfirm) void decisions.confirm();
+        }}
       />
     </ErpPage>
   );
