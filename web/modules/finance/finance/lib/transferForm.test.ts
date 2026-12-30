@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { accountCurrency, accountLabel, moneyAccounts } from './moneyAccounts';
-import { buildTransfer, transferTotals, type TransferDraft } from './transferForm';
+import {
+  buildTransfer,
+  calculateArrival,
+  transferTotals,
+  type TransferDraft,
+} from './transferForm';
 
 const draft: TransferDraft = {
   from: 'bank',
@@ -43,6 +48,23 @@ describe('money accounts', () => {
 });
 
 describe('transfer form', () => {
+  it('rounds a calculated arrival once in the destination currency and excludes fees', () => {
+    expect(
+      calculateArrival(
+        { ...draft, amount: '10.01', fee: '0.01' },
+        { from: 'USD', to: 'KWD' },
+        true,
+        '0.10005',
+      ),
+    ).toEqual({ received: '1.001' });
+    expect(
+      calculateArrival({ ...draft, amount: '5' }, { from: 'USD', to: 'JPY' }, false, '0.5'),
+    ).toEqual({ received: '3' });
+    expect(calculateArrival(draft, { from: 'USD', to: 'EUR' }, false, '-2')).toMatchObject({
+      field: 'received',
+    });
+  });
+
   it('sends the amount, the day and what was typed', () => {
     expect(buildTransfer(draft, USD, today)).toEqual({
       payload: {

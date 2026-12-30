@@ -43,15 +43,14 @@ const wholeAmount = (currency: string) => {
     : 'Enter a whole amount above zero.';
 };
 
-function transferAmounts(
+function transferDebit(
   draft: TransferDraft,
-  currencies: TransferCurrencies,
+  currency: string,
   includesFee: boolean,
-): { amount: number; fee: number; leaves: number; received: number } | TransferProblem {
-  const digits = currencyMinorUnits(currencies.from);
-  const scale = 10 ** digits;
+): { principal: number; fee: number; scale: number } | TransferProblem {
+  const digits = currencyMinorUnits(currency);
   const entered = amountMinor(draft.amount, digits);
-  if (!entered) return { field: 'amount', error: wholeAmount(currencies.from) };
+  if (!entered) return { field: 'amount', error: wholeAmount(currency) };
   const fee = draft.fee.trim() ? amountMinor(draft.fee, digits) : 0;
   if (fee === null) {
     return { field: 'fee', error: 'Enter the fee as an amount, or leave it blank.' };
@@ -60,6 +59,54 @@ function transferAmounts(
   if (principal <= 0) return { field: 'fee', error: 'The fee must be less than the total debit.' };
   if (!Number.isSafeInteger(principal + fee))
     return { field: 'amount', error: 'The total debit is too large.' };
+  return { principal, fee, scale: 10 ** digits };
+}
+
+export function changeDebitConvention(
+  draft: TransferDraft,
+  currency: string,
+  includesFee: boolean,
+) {
+  const debit = transferDebit(draft, currency, includesFee);
+  if ('error' in debit) return draft.amount;
+  const next = includesFee ? debit.principal : debit.principal + debit.fee;
+  return String(next / debit.scale);
+}
+
+export function calculateArrival(
+  draft: TransferDraft,
+  currencies: TransferCurrencies,
+  includesFee: boolean,
+  rate: string,
+): { received: string } | TransferProblem {
+  const debit = transferDebit(draft, currencies.from, includesFee);
+  if ('error' in debit) return debit;
+  const digits = currencyMinorUnits(currencies.to);
+  const typed = rate.trim();
+  const units = /^\d+(?:\.\d{1,10})?$/.test(typed) ? amountMinor(typed, 10) : null;
+  if (!units)
+    return {
+      field: 'received',
+      error: 'Enter a positive exchange rate with up to 10 decimal places.',
+    };
+  // Round once in the destination currency, including exact half-unit cases.
+  const denominator = BigInt(debit.scale) * 10n ** 10n;
+  const product = BigInt(debit.principal) * BigInt(units) * BigInt(10 ** digits);
+  const arrival = Number((product + denominator / 2n) / denominator);
+  if (!arrival || !Number.isSafeInteger(arrival)) {
+    return { field: 'received', error: 'The calculated arrival is outside the supported range.' };
+  }
+  return { received: (arrival / 10 ** digits).toFixed(digits) };
+}
+
+function transferAmounts(
+  draft: TransferDraft,
+  currencies: TransferCurrencies,
+  includesFee: boolean,
+): { amount: number; fee: number; leaves: number; received: number } | TransferProblem {
+  const debit = transferDebit(draft, currencies.from, includesFee);
+  if ('error' in debit) return debit;
+  const { principal, fee, scale } = debit;
   const arrivalDigits = currencyMinorUnits(currencies.to);
   const arrival =
     currencies.from === currencies.to ? principal : amountMinor(draft.received, arrivalDigits);

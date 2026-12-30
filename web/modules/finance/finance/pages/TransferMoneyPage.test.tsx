@@ -120,8 +120,28 @@ afterEach(() => {
 });
 
 describe('Transfer money', () => {
+  it('calculates the arrival and restores the original reconciliation values', () => {
+    renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=100&reference=R9');
+    type(/^Fee/, '2');
+    type(/^Exchange rate/, '0.9');
+    expect(screen.getByRole('button', { name: 'Record transfer' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rate' }));
+    expect(screen.getByLabelText(/^Amount that arrived/)).toHaveProperty('value', '90.00');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Amount includes the fee' }));
+    expect(screen.getByLabelText(/^Total debit/)).toHaveProperty('value', '102');
+    expect(screen.getByText(/1 USD = 0.9 EUR/)).toBeTruthy();
+    type(/^Reference/, 'R10');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset transfer' }));
+    expect(screen.getByLabelText(/^Amount moved/)).toHaveProperty('value', '100');
+    expect(screen.getByLabelText(/^Reference/)).toHaveProperty('value', 'R9');
+    expect(screen.getByLabelText(/^Fee/)).toHaveProperty('value', '');
+  });
+
   it('shows the fee-exclusive exchange rate and clears old amounts when reversing currencies', () => {
-    renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=102');
+    renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=100');
     type(/^Fee/, '2');
     type(/^Amount that arrived/, '90');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Amount includes the fee' }));
