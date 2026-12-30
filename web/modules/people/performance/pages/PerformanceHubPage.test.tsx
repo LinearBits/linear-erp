@@ -174,6 +174,32 @@ describe('PerformanceHubPage', () => {
     expect(screen.getByText(/Could not load which reviews are yours/)).toBeTruthy();
   });
 
+  it('offers every year when the review cycle spans more than four', () => {
+    const original = answers[REVIEWS];
+    answers[REVIEWS] = {
+      items: [2022, 2023, 2024, 2025, 2026].map((year) => ({
+        id: String(year),
+        employee_id: 'e1',
+        reviewer_id: 'e2',
+        review_period_start: `${year}-01-01`,
+        review_period_end: `${year}-12-31`,
+        overall_score: 4,
+        status: 'approved',
+      })),
+      total: 5,
+      truncated: false,
+    };
+    try {
+      renderHub('/erp/performance?period=2022');
+      expect(screen.getByRole('heading', { name: /Scores, reviews ending 2022/ })).toBeTruthy();
+      const period = screen.getByRole('combobox', { name: 'Review period' });
+      fireEvent.change(period, { target: { value: '2023' } });
+      expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe('?period=2023');
+    } finally {
+      answers[REVIEWS] = original;
+    }
+  });
+
   it('keeps the reviews when the goals fail, with a retry in the goals panel', () => {
     failing.add(GOALS);
     renderHub();

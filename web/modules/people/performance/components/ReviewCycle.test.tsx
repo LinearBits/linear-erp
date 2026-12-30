@@ -61,14 +61,17 @@ function draft(id: string, employeeId: string): Review {
   };
 }
 
-function renderCycle(reviews: readonly Review[]) {
+function renderCycle(
+  reviews: readonly Review[],
+  canMove = (_review: Review, _to: string) => false,
+) {
   render(
     <MemoryRouter initialEntries={['/erp/performance']}>
       <ReviewCycle
         reviews={reviews}
         stageOf={(review) => review.stage}
         onMove={async () => undefined}
-        canMove={() => false}
+        canMove={canMove}
         nameOf={(id) => id}
         canCreate={false}
         loading={false}
@@ -82,6 +85,33 @@ function renderCycle(reviews: readonly Review[]) {
 }
 
 describe('ReviewCycle', () => {
+  it('keeps reviewer search and the actionable queue across board and list modes', () => {
+    const reviews: Review[] = [
+      { ...draft('r1', 'e1'), reviewerId: 'boss', score: 4 },
+      { ...draft('r2', 'e2'), reviewerId: 'boss' },
+      { ...draft('r3', 'e3'), reviewerId: 'other', stage: 'approved', score: 5 },
+    ];
+    renderCycle(reviews, (review, to) => review.id === 'r1' && to === 'submitted');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a review' }), {
+      target: { value: 'boss' },
+    });
+    const queue = screen.getByRole('combobox', { name: 'Review queue' });
+    fireEvent.change(queue, { target: { value: 'actionable' } });
+    expect(screen.getByText('e1')).toBeTruthy();
+    expect(screen.queryByText('e2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    const table = within(screen.getByRole('table', { name: 'Reviews in the cycle' }));
+    expect(table.getByText('e1')).toBeTruthy();
+    fireEvent.change(queue, { target: { value: 'unscored' } });
+    expect(table.getByText('e2')).toBeTruthy();
+    expect(table.queryByText('e1')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a review' }), {
+      target: { value: 'other' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('e3')).toBeTruthy();
+  });
+
   it('lists the row cursor keys for the shortcuts sheet only while the list shows reviews', () => {
     renderCycle([draft('r1', 'e1')]);
     expect(listedKeys()).toEqual([]);

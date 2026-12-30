@@ -132,11 +132,14 @@ describe('performance hub', () => {
   });
 
   it('offers a board move only to whom the server lets make it', () => {
-    const review = { employeeId: 'e1', reviewerId: 'r1' };
+    const review = { employeeId: 'e1', reviewerId: 'r1', score: 4 };
     const editor = { edit: true, approve: false };
     const approver = { edit: true, approve: true };
     // The reviewer submits their draft; an editor who is not the reviewer cannot.
     expect(canMoveReview(review, 'draft', 'submitted', 'r1', editor)).toBe(true);
+    expect(canMoveReview({ ...review, score: null }, 'draft', 'submitted', 'r1', editor)).toBe(
+      false,
+    );
     expect(canMoveReview(review, 'draft', 'submitted', 'x1', editor)).toBe(false);
     expect(canMoveReview(review, 'draft', 'submitted', '', editor)).toBe(false);
     expect(canMoveReview(review, 'draft', 'submitted', 'x1', approver)).toBe(true);

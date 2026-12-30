@@ -227,7 +227,7 @@ export function reviewMove(
  * back. `me` is the viewer's employee id ('' when they have none).
  */
 export function canMoveReview(
-  review: Pick<Review, 'employeeId' | 'reviewerId'>,
+  review: Pick<Review, 'employeeId' | 'reviewerId' | 'score'>,
   from: ReviewStage,
   to: ReviewStage,
   me: string,
@@ -237,7 +237,9 @@ export function canMoveReview(
   const move = reviewMove(from, to);
   if (!move) return false;
   if (move.fn === 'submitPerformanceReview') {
-    return can.edit && (can.approve || (me !== '' && review.reviewerId === me));
+    return (
+      review.score !== null && can.edit && (can.approve || (me !== '' && review.reviewerId === me))
+    );
   }
   if (move.fn === 'approvePerformanceReview' && me && review.reviewerId === me) return false;
   return can.approve;

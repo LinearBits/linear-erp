@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ClipboardCheckIcon, Columns3Icon, ListIcon, StarIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayRangeLabel } from '@erp/kit/days';
 import { sortRowsBy } from '@erp/kit/sort';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -9,7 +9,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ViewToggle, type ViewToggleOption } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -84,21 +84,37 @@ export function ReviewCycle({
   readonly onRetry: () => void;
 }) {
   const navigate = useNavigate();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
   const [view, setView] = useViewMode<CycleView>(VIEW_IDS, 'board', 'review-view');
   const [sort, setSort] = useScreenPref<string>('review-sort', DEFAULT_REVIEW_SORT, {
     allowed: REVIEW_SORTS,
   });
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return reviews.filter((review) => {
+      if (filter === 'unscored' && review.score !== null) return false;
+      if (filter === 'actionable' && !REVIEW_STAGES.some(({ id }) => canMove(review, id)))
+        return false;
+      return (
+        !query ||
+        [nameOf(review.employeeId), nameOf(review.reviewerId), review.name].some((text) =>
+          text.toLowerCase().includes(query),
+        )
+      );
+    });
+  }, [reviews, filter, search, nameOf, canMove]);
   const listed = useMemo(
     () =>
-      view === 'list' ? sortRowsBy(reviews, sort, reviewSortReaders(nameOf, stageOf)) : reviews,
-    [view, reviews, sort, nameOf, stageOf],
+      view === 'list' ? sortRowsBy(visible, sort, reviewSortReaders(nameOf, stageOf)) : visible,
+    [view, visible, sort, nameOf, stageOf],
   );
   const openReview = (review: Review) => void navigate(reviewLink(review.id));
   const { activeKey } = useListCursor(listed, (review) => review.id, {
     onOpen: openReview,
     enabled: view === 'list' && !failed && !loading && listed.length > 0,
   });
-  const boardShown = view === 'board' && !failed && (loading || reviews.length > 0);
+  const boardShown = view === 'board' && !failed && (loading || visible.length > 0);
   const empty = {
     icon: <ClipboardCheckIcon />,
     title: 'No reviews',
@@ -161,20 +177,55 @@ export function ReviewCycle({
       title="Review cycle"
       icon={ClipboardCheckIcon}
       landmark
-      count={loading || failed ? undefined : reviews.length}
-      resetKeys={[reviews, view]}
+      count={loading || failed ? undefined : visible.length}
+      resetKeys={[reviews, view, search, filter]}
       description={
         boardShown
           ? 'Drag a card or use its menu: a reviewer submits a scored draft, an approver approves or sends it back with a reason.'
           : undefined
       }
       actions={
-        <ViewToggle label="Review cycle layout" options={VIEWS} value={view} onChange={setView} />
+        <>
+          {!failed && reviews.length > 0 && (
+            <>
+              <SearchField
+                label="Find a review"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+                placeholder="Employee, reviewer or title"
+                className="w-full sm:w-56"
+              />
+              <select
+                aria-label="Review queue"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                className={cn(INPUT_CLS, 'erp-select w-auto')}
+              >
+                <option value="">All reviews</option>
+                <option value="actionable">I can act on</option>
+                <option value="unscored">Needs a score</option>
+              </select>
+            </>
+          )}
+          <ViewToggle label="Review cycle layout" options={VIEWS} value={view} onChange={setView} />
+        </>
       }
       padded={view === 'board' || failed}
     >
       {failed ? (
         <LoadFailed bare title="Reviews could not load" error={error} onRetry={onRetry} />
+      ) : !loading && reviews.length > 0 && visible.length === 0 ? (
+        <NoMatches
+          bare
+          title="No matching reviews"
+          hint="Try another employee, reviewer or queue."
+          clearLabel="Clear filters"
+          onClear={() => {
+            setSearch('');
+            setFilter('');
+          }}
+        />
       ) : view === 'list' ? (
         <DataTable
           label="Reviews in the cycle"
@@ -194,7 +245,7 @@ export function ReviewCycle({
         <ErpBoard<Review>
           label="Reviews by stage"
           columns={COLUMNS}
-          items={reviews}
+          items={visible}
           itemKey={(r) => r.id}
           columnOf={stageOf}
           loading={loading}

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { ClipboardCheckIcon, FlagIcon, TargetIcon } from 'lucide-react';
-import { chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
@@ -93,7 +93,7 @@ export default function PerformanceHubPage() {
     () => (reviews.data?.items ?? []).map(toReview).filter((r): r is Review => r !== null),
     [reviews.data],
   );
-  const years = useMemo(() => reviewYears(reviewRows).slice(0, 4), [reviewRows]);
+  const years = useMemo(() => reviewYears(reviewRows), [reviewRows]);
   const yearKeys = useMemo(() => years.map(String), [years]);
   const [period, setPeriod] = useQueryParam<string>('period', 'all', { allowed: yearKeys });
   const year = period === 'all' ? null : Number(period);
@@ -131,6 +131,7 @@ export default function PerformanceHubPage() {
   const canDecide = can('performance_reviews:approve');
 
   const allowed = (review: Review, to: string): boolean =>
+    Boolean(actor.data && !actor.error) &&
     canMoveReview(review, stageOf(review), to as ReviewStage, myEmployeeId, {
       edit: canSubmit,
       approve: canDecide,
@@ -147,6 +148,7 @@ export default function PerformanceHubPage() {
   };
 
   const move = async (review: Review, to: string) => {
+    if (!allowed(review, to)) return;
     const step = reviewMove(stageOf(review), to as ReviewStage);
     if (!step) return;
     if (step.needsReason) {
@@ -183,6 +185,7 @@ export default function PerformanceHubPage() {
   const reload = () => {
     goals.reload();
     reviews.reload();
+    if (canReviews) actor.reload();
   };
   const truncated = goals.data?.truncated || reviews.data?.truncated;
   const refreshing = goals.loading || reviews.loading;
@@ -227,7 +230,27 @@ export default function PerformanceHubPage() {
             label="Review filters"
             print="params"
             start={
-              <Segments label="Review period" value={period} onChange={setYear} options={periods} />
+              periods.length > 5 ? (
+                <select
+                  aria-label="Review period"
+                  className={cn(INPUT_CLS, 'erp-select w-auto')}
+                  value={period}
+                  onChange={(event) => setYear(event.target.value)}
+                >
+                  {periods.map(({ value, label, count }) => (
+                    <option key={value} value={value}>
+                      {label} ({count})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Segments
+                  label="Review period"
+                  value={period}
+                  onChange={setYear}
+                  options={periods}
+                />
+              )
             }
           />
         )}
