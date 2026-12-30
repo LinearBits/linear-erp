@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   row: {} as Record<string, unknown>,
   status: null as number | null,
   denied: new Set<string>(),
+  memberCount: 1,
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -32,7 +33,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           ? [{ value: 'g1', label: 'Trade' }]
           : key.startsWith('customers:segment-members')
             ? {
-                total: 1,
+                total: mocks.memberCount,
                 members: [
                   {
                     customer: { id: 'c1', full_name: 'Amal' },
@@ -83,6 +84,7 @@ afterEach(() => {
   mocks.row = {};
   mocks.status = null;
   mocks.denied.clear();
+  mocks.memberCount = 1;
 });
 
 const show = (row: Record<string, unknown> = {}) => {
@@ -97,6 +99,66 @@ const press = (name: string) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })));
 
 describe('A customer segment', () => {
+  it('returns from an out-of-range member page after a membership refresh', () => {
+    mocks.memberCount = 26;
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/segment?id=s1']}>
+        <SegmentPage />
+      </MemoryRouter>
+    );
+    const { rerender } = show({ rules: [{ field: 'group', op: 'in', value: ['g1'] }] });
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    mocks.memberCount = 1;
+    rerender(page());
+    expect(screen.getByText('Amal')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /next/i })).toBeNull();
+    mocks.memberCount = 26;
+    rerender(page());
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /previous/i }).disabled).toBe(
+      true,
+    );
+  });
+  it('duplicates a rule independently and undoes removal at the original position', async () => {
+    show({ rules: [{ field: 'spent', op: 'at_least', value: 150 }] });
+    await press('Duplicate rule 1');
+    fireEvent.change(screen.getByLabelText('Rule 2: amount in USD'), { target: { value: '250' } });
+    await press('Remove rule 1');
+    expect(screen.getByLabelText<HTMLInputElement>('Rule 1: amount in USD').value).toBe('250');
+    await press('Undo remove');
+    expect(screen.getByLabelText<HTMLInputElement>('Rule 1: amount in USD').value).toBe('150');
+    expect(screen.getByLabelText<HTMLInputElement>('Rule 2: amount in USD').value).toBe('250');
+  });
+
+  it('keeps the matching mode stable while counting and shows the change from saved membership', async () => {
+    let resolvePreview: (figures: {
+      customers: number;
+      avg_spent: number;
+      avg_orders: number;
+    }) => void = () => {};
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePreview = resolve;
+        }),
+    );
+    show({
+      customer_count: 5,
+      rules: [
+        { field: 'spent', op: 'at_least', value: 150 },
+        { field: 'orders', op: 'at_least', value: 3 },
+      ],
+    });
+    await press('Count them');
+    await press('Any of these');
+    expect(screen.getByRole('button', { name: 'All of these' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    await act(async () => resolvePreview({ customers: 3, avg_spent: 150, avg_orders: 3 }));
+    expect(screen.getByText('2 fewer than the saved segment')).toBeTruthy();
+    await press('Any of these');
+    expect(screen.queryByText('2 fewer than the saved segment')).toBeNull();
+  });
+
   it('is given rules, counted and saved', async () => {
     mocks.call.mockResolvedValue({ customers: 3, avg_spent: 650, avg_orders: 2 });
     show();

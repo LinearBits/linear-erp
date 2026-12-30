@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Trash2Icon } from 'lucide-react';
+import { CopyIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { isList, newRule, ruleFields, ruleOps, type RuleDraft } from '../lib/segmentRules';
@@ -71,6 +71,7 @@ export function SegmentRuleRow({
   disabled,
   onChange,
   onRemove,
+  onDuplicate,
 }: {
   readonly n: number;
   readonly rule: RuleDraft;
@@ -81,6 +82,7 @@ export function SegmentRuleRow({
   readonly disabled: boolean;
   readonly onChange: (rule: RuleDraft) => void;
   readonly onRemove: () => void;
+  readonly onDuplicate: (() => void) | undefined;
 }) {
   const errorId = useId();
   const mine = own.find((f) => f.key === rule.field);
@@ -182,13 +184,23 @@ export function SegmentRuleRow({
             ))}
         </div>
         {!disabled && (
-          <Btn
-            type="button"
-            variant="quiet"
-            aria-label={`Remove rule ${n}`}
-            icon={<Trash2Icon className="size-3.5" />}
-            onClick={onRemove}
-          />
+          <div className="flex gap-1">
+            <Btn
+              type="button"
+              variant="quiet"
+              aria-label={`Duplicate rule ${n}`}
+              disabled={!onDuplicate}
+              icon={<CopyIcon className="size-3.5" />}
+              onClick={onDuplicate}
+            />
+            <Btn
+              type="button"
+              variant="quiet"
+              aria-label={`Remove rule ${n}`}
+              icon={<Trash2Icon className="size-3.5" />}
+              onClick={onRemove}
+            />
+          </div>
         )}
       </fieldset>
       {error && (

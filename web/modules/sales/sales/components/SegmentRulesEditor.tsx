@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ListChecksIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { countOf, formatMoney } from '@erp/kit/format';
+import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
@@ -11,7 +11,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { text } from '../lib/documents';
+import { num, text } from '../lib/documents';
 import { errorText } from '../lib/format';
 import {
   describeRule,
@@ -71,6 +71,8 @@ export function SegmentRulesEditor({
   const [busy, setBusy] = useState<'save' | 'count' | null>(null);
   const [error, setError] = useState<{ readonly key: string; readonly text: string } | null>(null);
   const [preview, setPreview] = useState<SegmentFigures | null>(null);
+  const [removed, setRemoved] = useState<{ rule: RuleDraft; index: number } | null>(null);
+  const delta = preview ? preview.customers - num(segment['customer_count']) : 0;
   const dirty = match !== storedMatch || !sameRules(rules, stored);
   const { prompt } = useUnsavedChanges(dirty && busy !== 'save');
 
@@ -107,6 +109,7 @@ export function SegmentRulesEditor({
       } else {
         const figures = await saveSegmentRules(id, match, asked.rules);
         setPreview(null);
+        setRemoved(null);
         toast.push(
           asked.rules.length
             ? `Saved. ${countOf(figures.customers, 'customer')} in the segment`
@@ -143,8 +146,8 @@ export function SegmentRulesEditor({
               {storedMatch === 'any' ? 'Any of these holds:' : 'All of these hold:'}
             </p>
             <ul className={cn(chromeText.sm, 'm-0 flex flex-col gap-1 ps-5 text-ink')}>
-              {stored.map((r) => (
-                <li key={JSON.stringify(r)}>{describeRule(r, words)}</li>
+              {stored.map((r, index) => (
+                <li key={index}>{describeRule(r, words)}</li>
               ))}
             </ul>
           </>
@@ -169,15 +172,19 @@ export function SegmentRulesEditor({
       >
         {error && !error.key && <ErpFormError>{error.text}</ErpFormError>}
         {rules.length > 1 && (
-          <Segments
-            label="How many of the rules must hold"
-            value={match}
-            options={MATCH}
-            onChange={(next: SegmentMatch) => {
-              setMatch(next);
-              setPreview(null);
-            }}
-          />
+          <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy !== null}>
+            <Segments
+              label="How many of the rules must hold"
+              value={match}
+              options={MATCH}
+              onChange={(next: SegmentMatch) => {
+                if (busy) return;
+                setMatch(next);
+                setPreview(null);
+                setError(null);
+              }}
+            />
+          </fieldset>
         )}
         {rules.length > 0 && (
           <ol aria-label="Rules" className="m-0 flex list-none flex-col gap-2 p-0">
@@ -192,7 +199,20 @@ export function SegmentRulesEditor({
                 disabled={busy !== null}
                 error={error?.key === rule.key ? error.text : null}
                 onChange={(next) => change(rules.map((r) => (r.key === rule.key ? next : r)))}
-                onRemove={() => change(rules.filter((r) => r.key !== rule.key))}
+                onRemove={() => {
+                  setRemoved({ rule, index: i });
+                  change(rules.filter((r) => r.key !== rule.key));
+                }}
+                onDuplicate={
+                  rules.length < 20
+                    ? () =>
+                        change([
+                          ...rules.slice(0, i + 1),
+                          { ...rule, key: crypto.randomUUID() },
+                          ...rules.slice(i + 1),
+                        ])
+                    : undefined
+                }
               />
             ))}
           </ol>
@@ -206,6 +226,23 @@ export function SegmentRulesEditor({
           >
             Add a rule
           </Btn>
+          {removed && (
+            <Btn
+              type="button"
+              variant="quiet"
+              disabled={busy !== null || rules.length >= 20}
+              onClick={() => {
+                change([
+                  ...rules.slice(0, removed.index),
+                  removed.rule,
+                  ...rules.slice(removed.index),
+                ]);
+                setRemoved(null);
+              }}
+            >
+              Undo remove
+            </Btn>
+          )}
           {rules.length > 0 && (
             <Btn
               type="button"
@@ -220,6 +257,13 @@ export function SegmentRulesEditor({
           <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
             {preview &&
               `${countOf(preview.customers, 'customer')}, who spent ${formatMoney(preview.avg_spent, currency)} on average`}
+            {preview && segment['customer_count'] != null && (
+              <span className="block">
+                {delta
+                  ? `${formatCount(Math.abs(delta))} ${delta > 0 ? 'more' : 'fewer'} than the saved segment`
+                  : 'Same count as the saved segment'}
+              </span>
+            )}
           </span>
           {dirty && (
             <span className="ms-auto flex gap-2">
@@ -230,6 +274,7 @@ export function SegmentRulesEditor({
                 onClick={() => {
                   change(draftsOf(stored));
                   setMatch(storedMatch);
+                  setRemoved(null);
                 }}
               >
                 Discard
