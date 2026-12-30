@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { Btn, EmptyState, Pager, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, EmptyState, Pager, Select, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpResource } from './api/useErpResource';
 
-const PAGE_SIZE = 25;
+const PAGE_SIZES = [25, 50, 100].map((size) => ({
+  value: String(size),
+  label: `${size} per page`,
+}));
 type Read = Pick<ErpResource<unknown>, 'loading' | 'data' | 'error' | 'reload'>;
 
 export function PlatformReadNotice({ read, label }: { read: Read; label: string }) {
@@ -45,11 +48,13 @@ export function PlatformResults<T>({
   children: (rows: readonly T[]) => ReactNode;
 }) {
   const [page, setPage] = useState(0);
-  const pageCount = Math.ceil(rows.length / PAGE_SIZE);
+  const [size, setSize] = useState(25);
+  const pageCount = Math.ceil(rows.length / size);
   const current = Math.max(0, Math.min(page, pageCount - 1));
-  const start = current * PAGE_SIZE;
+  const start = current * size;
   if (!read.data && (read.error || read.loading))
     return <PlatformReadNotice read={read} label={label} />;
+  if (page !== current) setPage(current);
   return (
     <>
       <PlatformReadNotice read={read} label={label} />
@@ -66,19 +71,46 @@ export function PlatformResults<T>({
         />
       ) : (
         <>
-          {children(rows.slice(start, start + PAGE_SIZE))}
+          {children(rows.slice(start, start + size))}
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
             <span role="status" className="text-xs text-ink3 tabular-nums">
-              {pageCount > 1 ? `${start + 1}–${Math.min(start + PAGE_SIZE, rows.length)} of ` : ''}
+              {pageCount > 1 ? `${start + 1}–${Math.min(start + size, rows.length)} of ` : ''}
               {rows.length.toLocaleString()} {rows.length === 1 ? 'result' : 'results'}
             </span>
-            {pageCount > 1 && (
-              <Pager
-                page={current}
-                pageCount={pageCount}
-                onPageChange={setPage}
-                label={`Pages of ${label}`}
-              />
+            {rows.length > 25 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  aria-label={`Rows per page for ${label}`}
+                  className="w-auto"
+                  options={PAGE_SIZES}
+                  value={String(size)}
+                  onChange={(event) => {
+                    const next = Number(event.target.value);
+                    setSize(next);
+                    setPage(Math.floor(start / next));
+                  }}
+                />
+                {pageCount > 1 && (
+                  <>
+                    <Select
+                      aria-label={`Go to page of ${label}`}
+                      className="w-auto"
+                      options={Array.from({ length: pageCount }, (_, index) => ({
+                        value: String(index),
+                        label: `Page ${index + 1}`,
+                      }))}
+                      value={String(current)}
+                      onChange={(event) => setPage(Number(event.target.value))}
+                    />
+                    <Pager
+                      page={current}
+                      pageCount={pageCount}
+                      onPageChange={setPage}
+                      label={`Pages of ${label}`}
+                    />
+                  </>
+                )}
+              </div>
             )}
           </footer>
         </>

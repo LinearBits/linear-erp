@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { Btn, TextInput } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
 import type { ErpResource } from './api/useErpResource';
 import { PlatformResults } from './PlatformResults';
 import { ErpPanel, Segments } from './ui';
@@ -30,12 +31,13 @@ export function PlatformCollection<T>({
 }: CollectionProps<T>) {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('All');
-  const search = query.trim().toLowerCase();
+  const search = query.trim();
+  const matchesSearch = matchTerms(search);
   const filter = filters?.find((option) => option.label === status);
   const matches = (rows ?? []).filter(
     (item) =>
       (!filter || filter.matches(item)) &&
-      (!search || terms(item).some((value) => value?.toLowerCase().includes(search))),
+      (!search || matchesSearch(...terms(item).map((value) => value ?? ''))),
   );
   const filtering = !!(filter || search);
   return (
