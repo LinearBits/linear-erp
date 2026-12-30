@@ -1,6 +1,8 @@
 import { useCallback, useId, useState, type ReactNode } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import {
   ErpSection,
   ErpStack,
@@ -15,7 +17,7 @@ const SECTIONS = [
   { id: 'anatomy', title: 'What the anatomy decoder shows' },
   { id: 'formats', title: 'Every output format' },
   { id: 'collisions', title: 'Collision odds' },
-  { id: 'privacy', title: 'Everything runs in your browser' },
+  { id: 'privacy', title: 'Local generation and account sync' },
   { id: 'limits', title: 'Limits, and what this tool will not do' },
   { id: 'faq', title: 'Frequently asked questions' },
   { id: 'capabilities', title: 'What uuidForge does' },
@@ -136,6 +138,11 @@ export function GuideContents() {
 
 export function FaqList({ open }: { readonly open: boolean }) {
   const baseId = useId();
+  const [query, setQuery] = useState('');
+  const matches = matchTerms(query);
+  const visible = FAQ.flatMap((entry, index) =>
+    matches(entry.question, entry.answer) ? [{ entry, index }] : [],
+  );
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(
     () => new Set(open ? FAQ.map((_, index) => index) : []),
   );
@@ -147,7 +154,18 @@ export function FaqList({ open }: { readonly open: boolean }) {
     });
   return (
     <div className="divide-y divide-edge">
-      {FAQ.map((entry, index) => {
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        label="Search questions"
+        placeholder="Search questions and answers"
+      />
+      {visible.length === 0 && (
+        <p role="status" className={P}>
+          No matching questions
+        </p>
+      )}
+      {visible.map(({ entry, index }) => {
         const isOpen = expanded.has(index);
         const answerId = `${baseId}-answer-${index}`;
         return (
