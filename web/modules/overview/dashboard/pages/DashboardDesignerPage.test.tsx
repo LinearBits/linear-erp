@@ -13,6 +13,7 @@ const saveTemplate = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => vi.fn());
 const readKeys = vi.hoisted(() => [] as string[]);
 const failures = vi.hoisted(() => ({ roles: null as string | null, rolesRetrying: false }));
+const state = vi.hoisted(() => ({ extra: [] as WidgetInstanceRecord[] }));
 
 const POOL: readonly WidgetInstanceRecord[] = [
   {
@@ -32,7 +33,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     if (key) readKeys.push(key);
     const data = key?.startsWith('dashboard:designer:pool:')
-      ? POOL
+      ? [...POOL, ...state.extra]
       : key?.startsWith('dashboard:designer:templates:') ||
           key?.startsWith('dashboard:designer:types:')
         ? []
@@ -91,6 +92,7 @@ afterEach(() => {
   readKeys.length = 0;
   failures.roles = null;
   failures.rolesRetrying = false;
+  state.extra = [];
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -115,6 +117,36 @@ describe('DashboardDesignerPage', () => {
     const create = screen.getByRole('link', { name: 'New widget' });
     expect(create.getAttribute('aria-keyshortcuts')).toBe('n');
     expect(create.getAttribute('href')).toBe('/erp/dashboard/widget-builder?dashboard=main');
+  });
+
+  it('filters pool rows by title, visibility and scope without exposing actions on workspace widgets', () => {
+    state.extra = [
+      {
+        ...POOL[0]!,
+        id: 'w-2',
+        company_id: undefined,
+        title: 'Sales today',
+        is_visible_default: false,
+      },
+    ];
+    renderPage();
+    const pool = within(screen.getByRole('region', { name: /Custom widget pool/ }));
+    const search = pool.getByRole('searchbox', { name: 'Search widgets' });
+    const visibility = pool.getByRole('combobox', { name: 'Default visibility' });
+    const scope = pool.getByRole('combobox', { name: 'Widget scope' });
+    fireEvent.change(search, { target: { value: 'ínvoices' } });
+    expect(pool.queryByText('Sales today')).toBeNull();
+    expect(pool.getByRole('link', { name: 'Duplicate' }).getAttribute('href')).toBe(
+      '/erp/dashboard/widget-builder?dashboard=main&copy=w-1',
+    );
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(visibility, { target: { value: 'catalog' } });
+    expect(pool.getByText('Sales today')).toBeTruthy();
+    expect(pool.queryByRole('link', { name: 'Duplicate' })).toBeNull();
+    fireEvent.change(scope, { target: { value: 'company' } });
+    expect(pool.getByText('0 of 2 widgets')).toBeTruthy();
+    fireEvent.click(pool.getByRole('button', { name: 'Clear filters' }));
+    expect(pool.getByText('2 of 2 widgets')).toBeTruthy();
   });
 
   it('keeps the surface in the address and reads that surface', () => {
