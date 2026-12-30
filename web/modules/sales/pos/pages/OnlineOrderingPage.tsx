@@ -85,7 +85,7 @@ export default function OnlineOrderingPage() {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draft || !saved || saving) return;
+    if (!draft || !saved || saving || !dirty) return;
     const problem = draftProblem(draft, saved.table_service);
     if (problem) {
       setError(problem);
@@ -94,9 +94,17 @@ export default function OnlineOrderingPage() {
     setSaving(true);
     setError(null);
     try {
-      await callErpFunction('saveOnlineOrderPage', draft);
-      setChanges({});
-      page.reload();
+      const latest = await callErpFunction<OnlineOrderPageSettings>('saveOnlineOrderPage', draft);
+      if (latest?.link)
+        await page.mutateOptimistic(latest, async () => undefined, { revalidate: false });
+      else page.reload();
+      setChanges((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([key, value]) => value !== changes[key as keyof OnlineOrderPageDraft],
+          ),
+        ),
+      );
       toast.push(draft.open ? 'Your ordering page is open.' : 'Ordering page saved.', 'success');
     } catch (err) {
       setError(errorText(err, 'Could not save the ordering page.'));
@@ -106,10 +114,13 @@ export default function OnlineOrderingPage() {
   };
 
   const replaceLink = async () => {
+    if (!saved || saving) return;
     setSaving(true);
     try {
-      await callErpFunction('replaceOnlineOrderLink', {});
-      page.reload();
+      const latest = await callErpFunction<OnlineOrderPageSettings>('replaceOnlineOrderLink', {});
+      if (latest?.link)
+        await page.mutateOptimistic(latest, async () => undefined, { revalidate: false });
+      else page.reload();
       toast.push('The page has a new link. The old one no longer works.', 'success');
     } catch (err) {
       toast.push(errorText(err, 'Could not make a new link.'), 'error');
@@ -176,7 +187,11 @@ export default function OnlineOrderingPage() {
             />
             <PublicPageLink
               url={orderingLink(saved.link, window.location.origin)}
-              live={saved.open && saved.table_service}
+              live={
+                saved.open &&
+                saved.table_service &&
+                (saved.payment !== 'online' || saved.pay_online_ready)
+              }
               copyLabel="Copy the ordering link"
               onReplace={() => setReplacing(true)}
             />
@@ -220,7 +235,7 @@ export default function OnlineOrderingPage() {
             />
             <ProductListField
               label="Sold out today"
-              hint="Guests see them but cannot order them. The list empties itself overnight."
+              hint="Guests see them but cannot order them. The list clears at 4 a.m. in the company’s time zone."
               name="sold_out_product"
               value={draft.sold_out_ids}
               disabled={false}
@@ -289,7 +304,8 @@ export default function OnlineOrderingPage() {
                   min="0"
                   max="600"
                   value={String(draft.prep_minutes)}
-                  onChange={(e) => set('prep_minutes', Math.trunc(Number(e.target.value)))}
+                  step="1"
+                  onChange={(e) => set('prep_minutes', Number(e.target.value))}
                 />
               </Field>
               <Field

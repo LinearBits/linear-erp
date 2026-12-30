@@ -55,6 +55,7 @@ export interface KitchenTicketRecord {
   readonly notes: string;
   readonly fired_by_name: string;
   readonly fired_at: string;
+  readonly served_at?: string | undefined;
   readonly items: readonly KitchenTicketItemRecord[];
 }
 

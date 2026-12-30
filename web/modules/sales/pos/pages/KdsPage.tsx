@@ -13,7 +13,9 @@ import { humanize } from '@erp/kit/entity';
 import { formatTime } from '@erp/kit/format';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -48,20 +50,29 @@ const NEXT_STEP: Readonly<
 };
 
 function elapsedLabel(
-  firedAt: string,
+  ticket: KitchenTicketRecord,
   now: number,
 ): { readonly label: string; readonly late: boolean } {
-  const ts = Date.parse(firedAt);
-  if (Number.isNaN(ts)) return { label: 'Now', late: false };
-  const mins = Math.max(0, Math.floor((now - ts) / 60_000));
-  return { label: mins === 0 ? '<1m' : `${mins}m`, late: mins >= 10 };
+  const ts = Date.parse(ticket.fired_at);
+  const served = ticket.status === 'served';
+  const end = served ? Date.parse(ticket.served_at ?? '') : now;
+  if (!Number.isFinite(ts) || !Number.isFinite(end)) return { label: '—', late: false };
+  const mins = Math.max(0, Math.floor((end - ts) / 60_000));
+  return { label: mins === 0 ? '<1m' : `${mins}m`, late: !served && mins >= 10 };
 }
+
+const STATIONS = ['kitchen', 'grill', 'bar', 'pastry'];
+const STAGES = ['', 'new', 'in_prep', 'ready', 'served', 'late'] as const;
 
 /** Kitchen Display System (`/erp/pos/kds`): live kitchen queue with bump, recall, and station filters. */
 export default function KdsPage() {
   const toast = useToast();
-  const [station, setStation] = useState('all');
-  const [includeServed, setIncludeServed] = useState(false);
+  const [station, setStation] = useQueryParam<string>('station', 'all');
+  const [query, setQuery] = useQueryText('q');
+  const [stage, setStage] = useQueryParam<string>('stage', '', { allowed: STAGES });
+  const [cancelling, setCancelling] = useState<KitchenTicketRecord | null>(null);
+  const [showServed, setShowServed] = useQueryParam('served', '');
+  const includeServed = stage === 'served' || showServed === '1';
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
@@ -122,8 +133,7 @@ export default function KdsPage() {
     try {
       await fn();
       toast.push(label, 'success');
-      invalidateErpResources('pos:hospitality-floor');
-      tickets.reload();
+      invalidateErpResources('pos:hospitality-floor', 'pos:kds:');
     } catch (err) {
       toast.push(errorText(err, 'Could not update the kitchen ticket. Try again.'), 'error');
     } finally {
@@ -150,7 +160,36 @@ export default function KdsPage() {
     }
   };
 
-  const rows = tickets.data ?? [];
+  const loaded = tickets.data ?? [];
+  const stations = [
+    ...new Set([...STATIONS, ...loaded.map((ticket) => ticket.station), station]),
+  ].filter((value) => value && value !== 'all');
+  const term = query.trim().toLowerCase();
+  const rows = loaded
+    .filter((ticket) => {
+      if (stage === 'late' ? !elapsedLabel(ticket, now).late : stage && ticket.status !== stage)
+        return false;
+      return (
+        !term ||
+        [
+          ticket.ticket_number,
+          ticket.table_label,
+          ticket.notes,
+          ticket.fired_by_name,
+          ...ticket.items.flatMap((item) => [item.product_name, item.kitchen_notes]),
+        ].some((value) => value?.toLowerCase().includes(term))
+      );
+    })
+    .sort((a, b) => Date.parse(a.fired_at) - Date.parse(b.fired_at));
+  const clearFilters = () => {
+    setQuery('');
+    setStage(null);
+  };
+  const selected = loaded.find((ticket) => ticket.id === cancelling?.id);
+  const canCancel =
+    selected &&
+    selected.status === cancelling?.status &&
+    ['new', 'in_prep'].includes(selected.status);
 
   return (
     <div className={fullscreen ? 'fixed inset-0 z-40 overflow-y-auto bg-canvas p-3' : 'contents'}>
@@ -194,10 +233,7 @@ export default function KdsPage() {
                 onChange={setStation}
                 options={[
                   { value: 'all', label: 'All stations' },
-                  { value: 'kitchen', label: 'Kitchen' },
-                  { value: 'grill', label: 'Grill' },
-                  { value: 'bar', label: 'Bar' },
-                  { value: 'pastry', label: 'Pastry' },
+                  ...stations.map((value) => ({ value, label: humanize(value) })),
                 ]}
               />
             }
@@ -210,12 +246,62 @@ export default function KdsPage() {
                 />
                 <ErpSwitch
                   checked={includeServed}
-                  onChange={setIncludeServed}
+                  onChange={(next) => {
+                    setShowServed(next ? '1' : null);
+                    if (!next && stage === 'served') setStage(null);
+                  }}
                   label="Show served"
                 />
               </div>
             }
           />
+          <ErpToolbar
+            label="Ticket filters"
+            start={
+              <>
+                <SearchField
+                  label="Search tickets"
+                  placeholder="Ticket, table, item or note"
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  className="w-60 max-w-full"
+                  slashFocus
+                />
+                <Segments<string>
+                  label="Ticket stage"
+                  value={stage}
+                  onChange={setStage}
+                  options={STAGES.filter((value) => value !== 'served' || includeServed).map(
+                    (value) => ({
+                      value,
+                      label:
+                        value === ''
+                          ? 'All tickets'
+                          : value === 'in_prep'
+                            ? 'Preparing'
+                            : `${humanize(value)} tickets`,
+                      count: tickets.data
+                        ? loaded.filter(
+                            (ticket) =>
+                              !value ||
+                              (value === 'late'
+                                ? elapsedLabel(ticket, now).late
+                                : ticket.status === value),
+                          ).length
+                        : undefined,
+                    }),
+                  )}
+                />
+              </>
+            }
+          />
+          {loaded.length >= 200 && (
+            <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+              Only 200 tickets are shown. Choose a station or hide served tickets to narrow the
+              queue.
+            </p>
+          )}
           {tickets.data && tickets.lastError && (
             <RefreshFailed
               quiet
@@ -232,6 +318,8 @@ export default function KdsPage() {
             />
           ) : tickets.loading && !tickets.data ? (
             <Skeleton className="h-48 w-full" ariaLabel="Loading kitchen tickets" />
+          ) : rows.length === 0 && (term || stage) ? (
+            <NoMatches query={query} onClear={clearFilters} />
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<ChefHatIcon />}
@@ -256,7 +344,7 @@ export default function KdsPage() {
           ) : (
             <ErpGrid min="19rem" align="start" label="Active kitchen tickets">
               {rows.map((ticket: KitchenTicketRecord) => {
-                const wait = elapsedLabel(ticket.fired_at, now);
+                const wait = elapsedLabel(ticket, now);
                 const busy = busyIds.has(ticket.id);
                 return (
                   <article
@@ -269,7 +357,11 @@ export default function KdsPage() {
                           {ticket.table_label || ticket.ticket_number}
                         </p>
                         <p className={cn(chromeText.xs, 'text-ink3')}>
-                          {[ticket.ticket_number, humanize(ticket.station), humanize(ticket.course)]
+                          {[
+                            ticket.table_label && ticket.ticket_number,
+                            humanize(ticket.station ?? ''),
+                            humanize(ticket.course ?? ''),
+                          ]
                             .filter(Boolean)
                             .join(' · ')}
                           {orderTypeLabel(ticket.order_type) &&
@@ -291,9 +383,18 @@ export default function KdsPage() {
                         <li key={item.id} className="flex flex-col gap-0.5 py-1.5">
                           <span className={cn(chromeText.sm, 'font-medium text-ink')}>
                             {item.quantity} × {item.product_name}{' '}
-                            <span className={cn(chromeText.xs, 'text-ink3')}>
-                              (Seat {item.seat_number} · {humanize(item.course)})
-                            </span>
+                            {(item.seat_number > 0 || item.course) && (
+                              <span className={cn(chromeText.xs, 'text-ink3')}>
+                                (
+                                {[
+                                  item.seat_number > 0 && `Seat ${item.seat_number}`,
+                                  humanize(item.course ?? ''),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                                )
+                              </span>
+                            )}
                           </span>
                           {item.modifiers?.length > 0 && (
                             <span className={cn(chromeText.xs, 'text-[var(--eh-ink)]')}>
@@ -314,7 +415,7 @@ export default function KdsPage() {
                       </p>
                     )}
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {ticket.status !== 'served' && (
+                      {NEXT_STEP[ticket.status] && (
                         <Btn
                           size="xs"
                           variant="primary"
@@ -364,13 +465,7 @@ export default function KdsPage() {
                           variant="quiet"
                           icon={<XIcon className="size-3.5" />}
                           disabled={busy}
-                          onClick={() =>
-                            void act(
-                              ticket.id,
-                              () => updateKitchenTicketStatus(ticket.id, 'cancelled'),
-                              'Ticket cancelled',
-                            )
-                          }
+                          onClick={() => setCancelling(ticket)}
                         >
                           Cancel
                         </Btn>
@@ -382,6 +477,30 @@ export default function KdsPage() {
             </ErpGrid>
           )}
         </ErpStack>
+        <ConfirmDialog
+          open={cancelling !== null}
+          title={`Cancel ticket ${cancelling?.ticket_number ?? ''}?`}
+          body={
+            canCancel
+              ? 'This removes the ticket from the kitchen queue. A cancelled ticket cannot be reopened.'
+              : 'The ticket has changed. Close this dialog and check its current status.'
+          }
+          confirmLabel="Cancel ticket"
+          cancelLabel="Keep ticket"
+          tone="danger"
+          busy={Boolean(cancelling && busyIds.has(cancelling.id))}
+          onClose={() => setCancelling(null)}
+          onConfirm={() => {
+            if (selected && canCancel) {
+              void act(
+                selected.id,
+                () => updateKitchenTicketStatus(selected.id, 'cancelled'),
+                'Ticket cancelled',
+              );
+            }
+            setCancelling(null);
+          }}
+        />
       </ErpPage>
     </div>
   );

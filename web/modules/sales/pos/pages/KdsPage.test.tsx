@@ -61,6 +61,102 @@ describe('POS Kitchen Display Page', () => {
     }
   });
 
+  it('finds a late order by its item and offers custom stations from the queue', async () => {
+    const tickets = [
+      {
+        id: 'kt1',
+        ticket_number: 'KT-101',
+        station: 'salads',
+        status: 'new',
+        fired_at: new Date(Date.now() - 12 * 60_000).toISOString(),
+        items: [{ id: 'i1', product_name: 'Greek salad', quantity: 1, modifiers: [] }],
+      },
+      {
+        id: 'kt2',
+        ticket_number: 'KT-102',
+        station: 'grill',
+        status: 'in_prep',
+        fired_at: new Date().toISOString(),
+        items: [],
+      },
+    ];
+    vi.mocked(callErpFunction).mockResolvedValue({ tickets });
+    render(
+      <MemoryRouter>
+        <KdsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('button', { name: 'Salads' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Late tickets/ }));
+    expect(screen.queryByText('KT-102')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tickets' }), {
+      target: { value: 'Greek' },
+    });
+    expect(screen.getByText(/Greek salad/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search tickets' }), {
+      target: { value: 'KT-102' },
+    });
+    expect(screen.getByText('No matches for “KT-102”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('KT-102')).toBeTruthy();
+  });
+
+  it('stops the wait at service and hides served tickets from the late queue', async () => {
+    vi.mocked(callErpFunction).mockResolvedValue({
+      tickets: [
+        {
+          id: 'kt1',
+          ticket_number: 'KT-101',
+          station: 'bar',
+          status: 'served',
+          fired_at: '2026-12-26T11:55:00Z',
+          served_at: '2026-12-26T12:02:00Z',
+          items: [],
+        },
+      ],
+    });
+    render(
+      <MemoryRouter initialEntries={['/erp/pos/kds?served=1']}>
+        <KdsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('7m')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Late tickets/ }));
+    expect(screen.queryByText('KT-101')).toBeNull();
+  });
+
+  it('requires explicit confirmation before cancelling a kitchen ticket', async () => {
+    vi.mocked(callErpFunction).mockResolvedValue({
+      tickets: [
+        {
+          id: 'kt1',
+          ticket_number: 'KT-101',
+          station: 'bar',
+          status: 'new',
+          fired_at: new Date().toISOString(),
+          items: [],
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <KdsPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Keep ticket' }));
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel ticket' }));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith('updateKitchenTicketStatus', {
+        ticket_id: 'kt1',
+        status: 'cancelled',
+      }),
+    );
+  });
+
   it('prints a copy of a ticket on its station’s printer, and says why one did not print', async () => {
     let printers: Record<string, string> = { grill: '192.168.1.60:9101' };
     const sent: Record<string, unknown>[] = [];
