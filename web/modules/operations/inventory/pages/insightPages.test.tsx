@@ -948,6 +948,28 @@ describe('StockMatrixPage', () => {
 });
 
 describe('WarehouseOverviewPage', () => {
+  it('hides export for viewers who cannot export inventory reports', () => {
+    denied.add('inventory_reports:export');
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    expect(screen.getByRole('list', { name: 'Warehouses' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toBeNull();
+  });
+
+  it('suspends stock filters on incomplete rows even when selected in the URL', () => {
+    reads['entity:StockLevel:inventory-warehouse-overview'] = {
+      data: { items: [], complete: false },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview?status=negative');
+    expect(screen.getByRole('option', { name: 'Negative stock' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('option', { name: 'Reserved stock' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/stock filter needs complete data/)).toBeTruthy();
+    expect(screen.getByText('Main')).toBeTruthy();
+    expect(screen.queryByText('No matching warehouses')).toBeNull();
+  });
+
   it('filters by location and reservations and keeps negative stock visible', () => {
     const key = 'entity:StockLevel:inventory-warehouse-overview';
     reads[key] = {
@@ -1037,6 +1059,13 @@ describe('WarehouseOverviewPage', () => {
 });
 
 describe('MovementFlowPage', () => {
+  it('hides export without the inventory report export permission', () => {
+    denied.add('inventory_reports:export');
+    show(MovementFlowPage, '/erp/inventory/flow');
+    expect(screen.getByLabelText('Flow')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Download Stock flow .* as CSV/ })).toBeNull();
+  });
+
   it('filters incoming and outgoing movements and retains type in the ledger link', () => {
     show(MovementFlowPage, '/erp/inventory/flow?type=sale');
     expect(screen.getByRole('link', { name: 'Stock ledger' }).getAttribute('href')).toContain(

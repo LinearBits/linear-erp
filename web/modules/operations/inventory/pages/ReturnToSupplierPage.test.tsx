@@ -1,8 +1,9 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { receiptsSurface } from '../lib/surfaces';
 import ReturnToSupplierPage from './ReturnToSupplierPage';
 
@@ -95,6 +96,32 @@ const quantityFor = (item: string) =>
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Send back to supplier' }));
 
 describe('ReturnToSupplierPage', () => {
+  it('blocks a partial submission when a refresh removes one selected line', async () => {
+    const id = 'gr-refreshed';
+    open(id);
+    fireEvent.change(await quantityFor('Bolt'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'S-3' }));
+    const original = receipt(id);
+    api.getEntity.mockResolvedValue({
+      ...original,
+      items: [{ ...original.items[0], returned_quantity: 10 }, original.items[1]],
+    });
+    await act(async () => invalidateErpResources('entity:GoodsReceipt:return:gr-refreshed'));
+    expect(await screen.findByText(/A selected line is no longer available/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send back to supplier' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.submit(screen.getByRole('checkbox', { name: 'S-3' }).closest('form')!);
+    expect(api.callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.queryByText(/A selected line is no longer available/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Send back to supplier' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('fills only what is still held, including remaining serials, and clears the selection', async () => {
     open('gr-remaining');
     const bolt = await quantityFor('Bolt');

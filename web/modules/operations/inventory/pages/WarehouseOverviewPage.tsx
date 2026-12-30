@@ -177,16 +177,20 @@ export default function WarehouseOverviewPage() {
   const empty = rows.filter(isEmpty).length;
   const loadingStock = !levels.data;
   const partial = warehouses.data?.truncated || levels.data?.complete === false;
+  const stockFilterUnavailable =
+    loadingStock || partial || Boolean(levels.lastError || levels.error);
+  const stockFilter = status === 'negative' || status === 'reserved';
+  const stockFilterBlocked = stockFilter && stockFilterUnavailable;
   const stockPending = levels.data ? null : levels.error ? '—' : '…';
   // Until the stock lines load every warehouse reads as empty, so nothing is hidden yet.
   const term = query.trim().toLowerCase();
   const shown = rows.filter(
     (row) =>
       [row.name, row.code, row.place].some((value) => value.toLowerCase().includes(term)) &&
-      (!hideEmpty || loadingStock || partial || !isEmpty(row)) &&
+      (!hideEmpty || stockFilterUnavailable || !isEmpty(row)) &&
       (status !== 'inactive' || !row.active) &&
-      (status !== 'negative' || Boolean(row.stock?.negative)) &&
-      (status !== 'reserved' || Boolean(row.stock?.reserved)),
+      (stockFilterBlocked || status !== 'negative' || Boolean(row.stock?.negative)) &&
+      (stockFilterBlocked || status !== 'reserved' || Boolean(row.stock?.reserved)),
   );
   const filtered = Boolean(term || status || hideEmpty);
   const clear = () => {
@@ -241,36 +245,38 @@ export default function WarehouseOverviewPage() {
       description="What each warehouse holds: value at cost, SKUs, units, and how much is already reserved for orders."
       actions={
         <>
-          <ReportCsvButton
-            title="Warehouses at a glance"
-            disabled={exportDisabled}
-            header={[
-              'Warehouse',
-              'Code',
-              'Location',
-              'Status',
-              'SKUs',
-              'Units',
-              'Reserved',
-              'Negative lines',
-              ...(canValue ? ['Value', 'Currency'] : []),
-            ]}
-            rows={() =>
-              tableRows.map((row) => [
-                row.name,
-                row.code,
-                row.place,
-                row.active ? 'Active' : 'Inactive',
-                row.stock?.skus ?? 0,
-                row.units,
-                row.stock?.reserved ?? 0,
-                row.stock?.negative ?? 0,
-                ...(canValue
-                  ? [row.value?.toFixed(currencyMinorUnits(currency)) ?? '', currency]
-                  : []),
-              ])
-            }
-          />
+          {can('inventory_reports:export') && (
+            <ReportCsvButton
+              title="Warehouses at a glance"
+              disabled={exportDisabled}
+              header={[
+                'Warehouse',
+                'Code',
+                'Location',
+                'Status',
+                'SKUs',
+                'Units',
+                'Reserved',
+                'Negative lines',
+                ...(canValue ? ['Value', 'Currency'] : []),
+              ]}
+              rows={() =>
+                tableRows.map((row) => [
+                  row.name,
+                  row.code,
+                  row.place,
+                  row.active ? 'Active' : 'Inactive',
+                  row.stock?.skus ?? 0,
+                  row.units,
+                  row.stock?.reserved ?? 0,
+                  row.stock?.negative ?? 0,
+                  ...(canValue
+                    ? [row.value?.toFixed(currencyMinorUnits(currency)) ?? '', currency]
+                    : []),
+                ])
+              }
+            />
+          )}
           <RefreshButton
             loading={warehouses.loading || levels.loading || valuation.loading}
             onClick={() => {
@@ -416,10 +422,10 @@ export default function WarehouseOverviewPage() {
                     onChange={(e) => setStatus(e.target.value)}
                   >
                     <option value="">All warehouses</option>
-                    <option value="negative" disabled={loadingStock}>
+                    <option value="negative" disabled={stockFilterUnavailable}>
                       Negative stock
                     </option>
-                    <option value="reserved" disabled={loadingStock}>
+                    <option value="reserved" disabled={stockFilterUnavailable}>
                       Reserved stock
                     </option>
                     <option value="inactive">Inactive</option>
@@ -435,7 +441,7 @@ export default function WarehouseOverviewPage() {
                 <>
                   <ErpSwitch
                     label="Hide empty warehouses"
-                    disabled={loadingStock || Boolean(partial)}
+                    disabled={stockFilterUnavailable}
                     checked={hideEmpty}
                     onChange={setHideEmpty}
                   />
@@ -448,6 +454,11 @@ export default function WarehouseOverviewPage() {
                 </>
               }
             />
+            {stockFilterBlocked && (
+              <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+                The stock filter needs complete data. Showing warehouses without that filter.
+              </p>
+            )}
             {view === 'table' ? (
               <DataTable
                 label="Warehouses"

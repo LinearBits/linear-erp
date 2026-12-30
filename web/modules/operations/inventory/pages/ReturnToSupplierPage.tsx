@@ -114,6 +114,11 @@ function SupplierReturn({ receiptId }: { readonly receiptId: string }) {
   };
 
   const open = lines.filter((l) => l.held > 0);
+  const unavailable = [...entries].some(
+    ([index, entry]) =>
+      (entry.serials.length > 0 || Number(entry.quantity) > 0) &&
+      !open.some((line) => line.index === index),
+  );
   const selected = open.filter((line) => quantityOf(line) > 0);
   const clearSelection = () => {
     setEntries(new Map());
@@ -130,7 +135,8 @@ function SupplierReturn({ receiptId }: { readonly receiptId: string }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || submitting.current || !current || !ready || !posted || result) return;
+    if (saving || submitting.current || !current || !ready || !posted || result || unavailable)
+      return;
     const found = new Map<number, string>();
     const picked: Record<string, unknown>[] = [];
     for (const line of open) {
@@ -307,6 +313,12 @@ function SupplierReturn({ receiptId }: { readonly receiptId: string }) {
     body = (
       <ErpStack as="form" ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {unavailable && (
+          <ErpFormError>
+            A selected line is no longer available. Clear the selection and review the remaining
+            goods.
+          </ErpFormError>
+        )}
         {stale && (
           <LoadFailed
             title="Could not refresh the receipt"
@@ -489,7 +501,12 @@ function SupplierReturn({ receiptId }: { readonly receiptId: string }) {
                   {formatMoney(value, currency)}
                 </span>
               </span>
-              <Btn variant="primary" type="submit" loading={saving} disabled={!ready || saving}>
+              <Btn
+                variant="primary"
+                type="submit"
+                loading={saving}
+                disabled={!ready || saving || unavailable}
+              >
                 {saving ? 'Sending back…' : 'Send back to supplier'}
               </Btn>
             </>

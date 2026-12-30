@@ -226,20 +226,22 @@ export default function MovementFlowPage() {
       description="How stock moved day by day: receipts, sales, transfers, returns and adjustments."
       actions={
         <>
-          <ReportCsvButton
-            title={`Stock flow ${from} ${today}`}
-            header={['Date', 'Movements', 'Units in', 'Units out', 'Net change']}
-            disabled={!rows.length || sampled || data.loading || Boolean(error)}
-            rows={() =>
-              inOut.map((day) => [
-                day.day,
-                day.count,
-                day.in.toFixed(4),
-                day.out.toFixed(4),
-                (day.in - day.out).toFixed(4),
-              ])
-            }
-          />
+          {can('inventory_reports:export') && (
+            <ReportCsvButton
+              title={`Stock flow ${from} ${today}`}
+              header={['Date', 'Movements', 'Units in', 'Units out', 'Net change']}
+              disabled={!rows.length || sampled || data.loading || Boolean(error)}
+              rows={() =>
+                inOut.map((day) => [
+                  day.day,
+                  day.count,
+                  day.in.toFixed(4),
+                  day.out.toFixed(4),
+                  (day.in - day.out).toFixed(4),
+                ])
+              }
+            />
+          )}
           <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
         </>
       }
