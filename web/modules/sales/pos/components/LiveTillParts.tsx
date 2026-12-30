@@ -26,7 +26,11 @@ export function TillTile({
   readonly card: TillCard;
   readonly now: number;
   readonly currency: string | undefined;
-  readonly liveCart: { readonly items: number; readonly total: number | null } | null;
+  readonly liveCart: {
+    readonly items: number;
+    readonly total: number | null;
+    readonly currency?: string;
+  } | null;
   readonly canSell: boolean;
 }) {
   const session = card.session;
@@ -102,7 +106,9 @@ export function TillTile({
               <ShoppingCartIcon aria-hidden="true" className="size-3.5" />
               {`Ringing up ${countOf(liveCart.items, 'item')}`}
               {liveCart.total !== null && (
-                <span className="ms-auto tabular-nums">{money(liveCart.total)}</span>
+                <span className="ms-auto tabular-nums">
+                  {formatMoney(liveCart.total, liveCart.currency || currency)}
+                </span>
               )}
             </p>
           ) : null}

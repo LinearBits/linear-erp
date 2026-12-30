@@ -55,7 +55,7 @@ export function roundMoney(value: number, decimals: number): number {
   return (sign * Math.round(scaled(value, decimals))) / 10 ** decimals;
 }
 
-function toMinor(value: number, decimals: number): number {
+export function toMinor(value: number, decimals: number): number {
   return (value < 0 ? -1 : 1) * Math.round(scaled(value, decimals));
 }
 

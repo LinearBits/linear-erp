@@ -36,7 +36,8 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
-    if (key?.startsWith('entity:Sale:ledger')) state.loaders.set(key, load);
+    if (key?.startsWith('entity:Sale:ledger') || key?.startsWith('entity:TipEntry:report:'))
+      state.loaders.set(key, load);
     const hit =
       key === null
         ? undefined
@@ -213,6 +214,69 @@ describe('Open tills', () => {
 });
 
 describe('Live tills', () => {
+  it('finds quiet terminals and sorts open shifts by sales', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [
+          { id: 'reg-1', name: 'Front till' },
+          { id: 'reg-2', name: 'Back till' },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('entity:CashierSession:live', {
+      data: {
+        items: [
+          { ...SESSION, last_heartbeat: new Date(NOW - 10 * 60_000).toISOString() },
+          { ...SESSION, id: 'sess-2', register_id: 'reg-2', cashier_name: 'Mira', total_sales: 80 },
+        ],
+        total: 2,
+      },
+    });
+    show(<LiveTillsPage />);
+    const registers = screen.getByRole('list', { name: 'Registers' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Register order' }), {
+      target: { value: '-total' },
+    });
+    expect(registers.firstElementChild?.textContent).toContain('Front till');
+    fireEvent.click(screen.getByRole('switch', { name: /Quiet or silent terminals/ }));
+    expect(within(registers).queryByText('Mira')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search registers' }), {
+      target: { value: 'Mira' },
+    });
+    expect(screen.getByText('No matches for “Mira”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Mira')).toBeTruthy();
+  });
+
+  it('keeps takings in separate currencies and reveals all cashiers', () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      status: 'completed',
+      total: 10,
+      currency: 'USD',
+      cashier_id: `emp-${i}`,
+      cashier_name: `Cashier ${i}`,
+    }));
+    state.reads.set('entity:Sale:live:', {
+      data: {
+        rows: [...rows, { status: 'completed', total: 75, currency: 'EGP', cashier_name: 'Ahmed' }],
+        total: 8,
+        capped: false,
+      },
+    });
+    show(<LiveTillsPage />);
+    expect(screen.getByText('$70.00')).toBeTruthy();
+    const cashiers = screen.getByRole('list', { name: 'Takings by cashier' });
+    expect(cashiers.children).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all cashiers' }));
+    expect(cashiers.children).toHaveLength(7);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Takings currency' }), {
+      target: { value: 'EGP' },
+    });
+    expect(cashiers.textContent).toContain('Ahmed');
+    expect(screen.queryByText('$70.00')).toBeNull();
+  });
+
   it('shows each register and when the board was read', () => {
     state.reads.set('entity:Register:live', {
       data: {
@@ -896,6 +960,55 @@ describe('Tips report', () => {
     tip_date: '2026-11-18',
     status,
     voided: false,
+  });
+
+  it('uses a historical company window and drills into an employee without opening the tip', async () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: { rows: [tip('t1', 5, 'paid')], capped: false, total: 1 },
+    });
+    show(<TipsReportPage />, '/?span=7&through=2026-11-18');
+    fireEvent.click(screen.getByRole('button', { name: 'Show tips for Ana Ruiz' }));
+    expect(search()).toBe('?span=7&through=2026-11-18&employee=emp-1');
+    const load = state.loaders.get('entity:TipEntry:report:2026-11-12:2026-11-18:emp-1');
+    expect(load).toBeDefined();
+    await load?.(new AbortController().signal);
+    expect(listEntities).toHaveBeenCalledWith(
+      'TipEntry',
+      expect.objectContaining({
+        filter: {
+          employee_id: 'emp-1',
+          voided: false,
+          tip_date: { $gte: '2026-11-12', $lte: '2026-11-18' },
+        },
+      }),
+    );
+  });
+
+  it('filters payment method and currency before displaying totals', () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: {
+        rows: [
+          tip('t1', 5, 'paid'),
+          { ...tip('t2', 10, 'unpaid'), payment_method: 'cash' },
+          { ...tip('t3', 20, 'unpaid'), payment_method: 'cash', currency: 'EGP' },
+        ],
+        capped: false,
+        total: 3,
+      },
+    });
+    show(<TipsReportPage />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Payment method' }), {
+      target: { value: 'cash' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tip currency' }), {
+      target: { value: 'USD' },
+    });
+    const table = screen.getByRole('table', { name: 'Tip entries' });
+    expect(within(table).getByText('$10.00')).toBeTruthy();
+    expect(within(table).queryByText('$5.00')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('');
+    expect(within(table).getByText('3 tips')).toBeTruthy();
   });
 
   it('lists the tips with their total', () => {

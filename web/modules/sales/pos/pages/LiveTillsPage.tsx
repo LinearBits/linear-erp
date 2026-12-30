@@ -16,25 +16,35 @@ import {
   EmptyState,
   EmptyStatePresentational,
   LiveButton,
+  INPUT_CLS,
   Skeleton,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { HourlyTakings, TillTile } from '../components/LiveTillParts';
 import { isLiveCart, itemCount } from '../lib/customerDisplay';
 import { businessDay } from '../lib/endOfDay';
-import { takingsByCashier, takingsByHour, tillBoard, tradingHours } from '../lib/liveTills';
+import {
+  heartbeat,
+  takingsByCashier,
+  takingsByHour,
+  tillBoard,
+  tradingHours,
+} from '../lib/liveTills';
 import { loadPages, READ_PAGE, READ_PAGES } from '../lib/loadPages';
 import { periodWindow, saleDateFilter, summarizeSales } from '../lib/salesLedger';
 import { useDisplaySubscriber } from '../lib/useDisplayChannel';
@@ -108,6 +118,7 @@ export default function LiveTillsPage() {
           fields: [
             'id',
             'total',
+            'currency',
             'status',
             'sale_date',
             'cashier_id',
@@ -127,8 +138,8 @@ export default function LiveTillsPage() {
   const refreshAll = useCallback(() => {
     reloadRegisters();
     reloadSessions();
-    reloadSales();
-  }, [reloadRegisters, reloadSessions, reloadSales]);
+    if (salesAllowed) reloadSales();
+  }, [reloadRegisters, reloadSessions, reloadSales, salesAllowed]);
   useEffect(() => {
     if (!live) return undefined;
     const timer = window.setInterval(() => {
@@ -142,15 +153,58 @@ export default function LiveTillsPage() {
     [registers.data, sessions.data],
   );
   const carts = useDisplaySubscriber(board.map((c) => c.registerId));
-  const rows = useMemo(() => sales.data?.rows ?? [], [sales.data]);
-  const summary = useMemo(() => summarizeSales(rows), [rows]);
-  const hours = useMemo(() => tradingHours(takingsByHour(rows, zone)), [rows, zone]);
-  const cashiers = useMemo(() => takingsByCashier(rows).slice(0, 6), [rows]);
+  const [selectedCurrency, setSelectedCurrency] = useQueryParam('currency', '');
+  const [allCashiers, setAllCashiers] = useState(false);
+  const [query, setQuery] = useQueryText('q');
+  const [attention, setAttention] = useQueryParam('attention', '');
+  const [sort, setSort] = useQueryParam<string>('sort', '', { allowed: ['', 'opened', '-total'] });
+  const term = query.trim().toLowerCase();
+  const byCurrency = useMemo(() => {
+    const groups = new Map<string, ErpRecord[]>();
+    for (const row of sales.data?.rows ?? []) {
+      const value = (String(row['currency'] ?? '').trim() || currency || '').toUpperCase();
+      const group = groups.get(value) ?? [];
+      group.push(row);
+      groups.set(value, group);
+    }
+    return groups;
+  }, [sales.data, currency]);
+  const currencies = [...byCurrency.keys()];
+  const code = currencies.includes(selectedCurrency)
+    ? selectedCurrency
+    : (currencies.find((value) => value === currency?.toUpperCase()) ?? currencies[0] ?? currency);
+  const rows = useMemo(() => byCurrency.get(code ?? '') ?? [], [byCurrency, code]);
+  const summary = useMemo(() => summarizeSales(rows, code), [rows, code]);
+  const hours = useMemo(() => tradingHours(takingsByHour(rows, zone, code)), [rows, zone, code]);
+  const cashiers = useMemo(() => takingsByCashier(rows, code), [rows, code]);
   const open = board.filter((c) => c.session !== null).length;
   const [showClosed, setShowClosed] = useScreenPref<boolean>('show-closed', true);
-  const visibleBoard = useMemo(
-    () => (showClosed ? board : board.filter((c) => c.session !== null)),
-    [board, showClosed],
+  const visibleBoard = sortRowsBy(
+    board.filter((card) => {
+      if (!showClosed && !card.session) return false;
+      if (attention === '1') {
+        const health = heartbeat(card.session?.['last_heartbeat'], now);
+        if (health !== 'quiet' && health !== 'silent') return false;
+      }
+      return (
+        !term ||
+        [
+          card.registerName,
+          card.location,
+          card.session?.['cashier_name'],
+          card.session?.['session_number'],
+        ].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(term),
+        )
+      );
+    }),
+    sort,
+    {
+      opened: (card) => Date.parse(String(card.session?.['opened_at'] ?? '')),
+      total: (card) => (card.session ? Number(card.session['total_sales']) : null),
+    },
   );
   const canSell = can('sale:create');
   const cashierMax = cashiers[0]?.amount ?? 0;
@@ -201,6 +255,23 @@ export default function LiveTillsPage() {
       }
     >
       <ErpStack>
+        {salesAllowed && currencies.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={cn(chromeText.sm, 'text-ink2')}>Today’s takings by currency</span>
+            <select
+              className={cn(INPUT_CLS, 'w-auto')}
+              aria-label="Takings currency"
+              value={code}
+              onChange={(event) => setSelectedCurrency(event.target.value)}
+            >
+              {currencies.map((value) => (
+                <option key={value} value={value}>
+                  {value}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         {loading ? (
           <KpiStripSkeleton count={4} />
         ) : (
@@ -215,9 +286,7 @@ export default function LiveTillsPage() {
             {salesAllowed && (
               <StatTile
                 label="Takings today"
-                value={
-                  sales.data ? formatMoney(summary.takings, currency) : salesFailed ? '—' : '…'
-                }
+                value={sales.data ? formatMoney(summary.takings, code) : salesFailed ? '—' : '…'}
                 hint={
                   sales.data?.capped
                     ? `Latest ${countOf(READ_PAGE * READ_PAGES, 'sale')}`
@@ -239,9 +308,7 @@ export default function LiveTillsPage() {
             {salesAllowed && (
               <StatTile
                 label="Average sale"
-                value={
-                  sales.data ? formatMoney(summary.average, currency) : salesFailed ? '—' : '…'
-                }
+                value={sales.data ? formatMoney(summary.average, code) : salesFailed ? '—' : '…'}
               />
             )}
           </KpiStrip>
@@ -254,11 +321,42 @@ export default function LiveTillsPage() {
           count={loading || boardFailed ? undefined : visibleBoard.length}
           landmark
           padded
-          resetKeys={[showClosed]}
+          resetKeys={[showClosed, term, attention, sort]}
           actions={
-            <ErpSwitch checked={showClosed} onChange={setShowClosed} label="Closed registers" />
+            <div className="flex flex-wrap items-center gap-2">
+              <SearchField
+                label="Search registers"
+                placeholder="Register, location or cashier"
+                value={query}
+                onChange={setQuery}
+                className="w-56 max-w-full"
+                slashFocus
+              />
+              <select
+                aria-label="Register order"
+                value={sort}
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                onChange={(event) => setSort(event.target.value)}
+              >
+                <option value="">Open first</option>
+                <option value="opened">Longest shifts first</option>
+                <option value="-total">Highest shift sales first</option>
+              </select>
+              <ErpSwitch
+                checked={attention === '1'}
+                onChange={(on) => setAttention(on ? '1' : null)}
+                label="Quiet or silent terminals"
+              />
+              <ErpSwitch checked={showClosed} onChange={setShowClosed} label="Closed registers" />
+            </div>
           }
         >
+          {((registers.data && registers.data.total > registers.data.items.length) ||
+            (sessions.data && sessions.data.total > sessions.data.items.length)) && (
+            <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+              Only the first 100 registers or open shifts are included.
+            </p>
+          )}
           {loading ? (
             <ErpGrid min="18rem" aria-busy="true">
               {[0, 1, 2].map((i) => (
@@ -297,6 +395,15 @@ export default function LiveTillsPage() {
                 />
               )}
             </EmptyStatePresentational>
+          ) : visibleBoard.length === 0 && (term || attention === '1') ? (
+            <NoMatches
+              query={query}
+              onClear={() => {
+                setQuery('');
+                setAttention(null);
+                setShowClosed(true);
+              }}
+            />
           ) : visibleBoard.length === 0 ? (
             <EmptyState
               className="py-10"
@@ -322,7 +429,11 @@ export default function LiveTillsPage() {
                     canSell={canSell}
                     liveCart={
                       cart && isLiveCart(cart, now)
-                        ? { items: itemCount(cart.lines), total: cart.total }
+                        ? {
+                            items: itemCount(cart.lines),
+                            total: cart.total,
+                            currency: cart.currency,
+                          }
                         : null
                     }
                   />
@@ -351,12 +462,20 @@ export default function LiveTillsPage() {
               ) : !sales.data ? (
                 <Skeleton className="h-36 w-full" ariaLabel="Loading today’s takings" />
               ) : (
-                <HourlyTakings hours={hours} currency={currency} />
+                <HourlyTakings hours={hours} currency={code} />
               )}
             </ErpSection>
             <ErpSection
               id="cashiers-today"
               title="Cashiers today"
+              count={sales.data ? cashiers.length : undefined}
+              actions={
+                cashiers.length > 6 && (
+                  <Btn variant="quiet" size="xs" onClick={() => setAllCashiers(!allCashiers)}>
+                    {allCashiers ? 'Show top six' : 'Show all cashiers'}
+                  </Btn>
+                )
+              }
               icon={UsersIcon}
               padded
               resetKeys={[today]}
@@ -380,10 +499,10 @@ export default function LiveTillsPage() {
               ) : (
                 <BreakdownList
                   label="Takings by cashier"
-                  rows={cashiers.map((c) => ({
+                  rows={(allCashiers ? cashiers : cashiers.slice(0, 6)).map((c) => ({
                     key: c.key,
                     name: c.name,
-                    value: formatMoney(c.amount, currency),
+                    value: formatMoney(c.amount, code),
                     detail: countOf(c.count, 'sale'),
                     share: cashierMax > 0 ? c.amount / cashierMax : 0,
                   }))}

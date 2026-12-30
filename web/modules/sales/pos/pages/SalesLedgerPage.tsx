@@ -135,7 +135,7 @@ export default function SalesLedgerPage() {
         }),
       ]);
       return {
-        summary: summarizeSales(standing.rows),
+        summary: summarizeSales(standing.rows, currency),
         capped: standing.capped,
         voided: voided.total,
       };
