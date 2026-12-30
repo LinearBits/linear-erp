@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/redis/go-redis/v9/maintnotifications"
 
 	platformcfg "github.com/LinearBits/linear-erp/internal/platform/config"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -47,6 +48,11 @@ func buildRedisClient(ctx context.Context, cfg platformcfg.Config) (*redis.Clien
 	}
 	if opts.ConnMaxIdleTime == 0 {
 		opts.ConnMaxIdleTime = 5 * time.Minute
+	}
+	// Garnet does not implement Redis 8+'s CLIENT MAINT_NOTIFICATIONS subcommand;
+	// disable auto-probing to avoid spurious boot warnings.
+	opts.MaintNotificationsConfig = &maintnotifications.Config{
+		Mode: maintnotifications.ModeDisabled,
 	}
 
 	rdb := redis.NewClient(opts)
