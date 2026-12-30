@@ -173,11 +173,13 @@ export function ComposerForm({
       : pricing === 'unavailable'
         ? 'Enter a price for each product whose price could not be loaded.'
         : null;
-  const reason = missing
-    ? `${missing} to ${editing ? 'save' : 'create'} it.`
-    : (priceReason ??
-      discountError(draft.lines) ??
-      (currencyUnknown ? `The company's currencies must load before you create it.` : null));
+  const reason = outdated
+    ? 'Load the saved version before saving again.'
+    : missing
+      ? `${missing} to ${editing ? 'save' : 'create'} it.`
+      : (priceReason ??
+        discountError(draft.lines) ??
+        (currencyUnknown ? `The company's currencies must load before you create it.` : null));
   const blocked = reason !== null || (editing !== null && !dirty);
   const allowed = (field: ErpEntityField) => {
     const permission = FIELD_PERMISSION[field.key];
@@ -231,200 +233,210 @@ export function ComposerForm({
   return (
     <>
       <form ref={formRef} onSubmit={(e) => void submit(e)}>
-        {outdated && (
-          <div
-            role="alert"
-            className={cn(
-              chromeText.sm,
-              'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-field p-3 text-ink',
-            )}
-          >
-            <span>
-              {`Someone else changed this ${noun} while you were editing. Your changes are not saved. Load their version, then make your changes again.`}
-            </span>
-            <Btn size="xs" variant="primary" onClick={onReload}>
-              Load the saved version
-            </Btn>
-          </div>
-        )}
-        {error && <ErpFormError>{error}</ErpFormError>}
-        <ErpColumns template="minmax(0, 1fr) 20rem">
-          <ErpStack className="min-w-0">
-            {!locked && (
-              <OrderTemplateBar
-                kind={kind}
-                kinds={kinds}
-                onKind={onKind}
-                start={start}
-                draft={draft}
-                laid={laid}
-                currency={currency}
-                allowed={allowed}
-                onChange={(next, nextLaid) => {
-                  setDraft(next);
-                  setLaid(nextLaid);
-                  model.requote(next.customerId, next.lines, next.currency === currency);
-                }}
-              />
-            )}
-            <ErpSection
-              id="header-customer"
-              title="Header and customer"
-              padded
-              landmark
-              bodyClassName="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2"
+        <fieldset disabled={saving} className="min-w-0">
+          {outdated && (
+            <div
+              role="alert"
+              className={cn(
+                chromeText.sm,
+                'mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-field p-3 text-ink',
+              )}
             >
-              {kinds.length > 0 && (
-                <Field label="Document type" dense>
-                  <select
-                    className={cn(INPUT_CLS, 'erp-select')}
-                    value={kind}
-                    onChange={(e) =>
-                      onKind(kinds.find((option) => option === e.target.value) ?? kind)
+              <span>
+                {`Someone else changed this ${noun} while you were editing. Your changes are not saved. Load their version, then make your changes again.`}
+              </span>
+              <Btn size="xs" variant="primary" onClick={onReload}>
+                Load the saved version
+              </Btn>
+            </div>
+          )}
+          {error && <ErpFormError>{error}</ErpFormError>}
+          <ErpColumns template="minmax(0, 1fr) 20rem">
+            <ErpStack className="min-w-0">
+              {!locked && (
+                <OrderTemplateBar
+                  kind={kind}
+                  kinds={kinds}
+                  onKind={onKind}
+                  start={start}
+                  draft={draft}
+                  laid={laid}
+                  currency={currency}
+                  allowed={allowed}
+                  onChange={(next, nextLaid) => {
+                    model.resetQuotes();
+                    setDraft(next);
+                    setLaid(nextLaid);
+                    model.requote(next.customerId, next.lines, next.currency === currency);
+                  }}
+                />
+              )}
+              <ErpSection
+                id="header-customer"
+                title="Header and customer"
+                padded
+                landmark
+                bodyClassName="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2"
+              >
+                {kinds.length > 0 && (
+                  <Field label="Document type" dense>
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select')}
+                      value={kind}
+                      onChange={(e) =>
+                        onKind(kinds.find((option) => option === e.target.value) ?? kind)
+                      }
+                    >
+                      {kinds.map((option) => (
+                        <option key={option} value={option}>
+                          {DOC_KINDS[option].label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {locked ? (
+                  <Field label="Customer" dense>
+                    <TextInput value={text(editing?.['customer_name'])} readOnly />
+                  </Field>
+                ) : (
+                  <Field label="Customer" dense required>
+                    <RefPicker
+                      entity="Customer"
+                      value={draft.customerId}
+                      onChange={(customerId) => {
+                        set({ customerId });
+                        model.requote(customerId);
+                      }}
+                      name="customer_id"
+                      label="Customer"
+                      required
+                    />
+                  </Field>
+                )}
+                {kind !== 'SalesOrder' && !locked && currencies.length > 1 && (
+                  <Field
+                    label="Currency"
+                    dense
+                    hint={
+                      draft.currency !== currency
+                        ? `Type the prices in ${draft.currency}: price lists are in ${currency}.`
+                        : undefined
                     }
                   >
-                    {kinds.map((option) => (
-                      <option key={option} value={option}>
-                        {DOC_KINDS[option].label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              {locked ? (
-                <Field label="Customer" dense>
-                  <TextInput value={text(editing?.['customer_name'])} readOnly />
-                </Field>
-              ) : (
-                <Field label="Customer" dense required>
-                  <RefPicker
-                    entity="Customer"
-                    value={draft.customerId}
-                    onChange={(customerId) => {
-                      set({ customerId });
-                      model.requote(customerId);
-                    }}
-                    name="customer_id"
-                    label="Customer"
-                    required
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select')}
+                      value={draft.currency}
+                      onChange={(e) => {
+                        set({ currency: e.target.value });
+                        model.requote(draft.customerId, draft.lines, e.target.value === currency);
+                      }}
+                    >
+                      {currencies.map((code) => (
+                        <option key={code} value={code}>
+                          {code}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {fields.map((field) => {
+                  const value = draft.fields[field.key] ?? '';
+                  const validity = field.key === 'valid_until';
+                  return (
+                    <div
+                      key={field.key}
+                      className={
+                        validity || field.type === 'longtext' ? 'sm:col-span-2' : undefined
+                      }
+                    >
+                      <Field label={field.label} dense hint={field.hint}>
+                        <FieldInput
+                          field={field}
+                          value={value}
+                          onChange={(next) => changeField(field.key, next)}
+                        />
+                      </Field>
+                      {validity && (
+                        <QuotationValidity
+                          value={value}
+                          editing={editing !== null}
+                          onChange={(day) => changeField(field.key, day)}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </ErpSection>
+              {!editing && <CustomFieldInputs custom={custom} />}
+              <ComposerLines
+                model={model}
+                requiresProduct={hasProductLines(kind)}
+                locked={locked}
+                money={money}
+              />
+            </ErpStack>
+
+            <ErpSection
+              id="summary-totals"
+              title="Summary and totals"
+              collapsible={false}
+              padded
+              landmark
+              className="lg:sticky lg:top-0"
+              bodyClassName={cn(chromeText.sm, 'flex flex-col gap-3')}
+            >
+              {!locked && (
+                <Field label="Discount amount" dense hint="Taken off the line subtotal.">
+                  <TextInput
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    max={subtotal}
+                    step="any"
+                    value={draft.discount}
+                    onChange={(e) => set({ discount: e.target.value })}
                   />
                 </Field>
               )}
-              {kind !== 'SalesOrder' && !locked && currencies.length > 1 && (
-                <Field
-                  label="Currency"
-                  dense
-                  hint={
-                    draft.currency !== currency
-                      ? `Type the prices in ${draft.currency}: price lists are in ${currency}.`
-                      : undefined
-                  }
-                >
-                  <select
-                    className={cn(INPUT_CLS, 'erp-select')}
-                    value={draft.currency}
-                    onChange={(e) => {
-                      set({ currency: e.target.value });
-                      model.requote(draft.customerId, draft.lines, e.target.value === currency);
-                    }}
-                  >
-                    {currencies.map((code) => (
-                      <option key={code} value={code}>
-                        {code}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              )}
-              {fields.map((field) => {
-                const value = draft.fields[field.key] ?? '';
-                const validity = field.key === 'valid_until';
-                return (
-                  <div
-                    key={field.key}
-                    className={validity || field.type === 'longtext' ? 'sm:col-span-2' : undefined}
-                  >
-                    <Field label={field.label} dense hint={field.hint}>
-                      <FieldInput
-                        field={field}
-                        value={value}
-                        onChange={(next) => changeField(field.key, next)}
-                      />
-                    </Field>
-                    {validity && (
-                      <QuotationValidity
-                        value={value}
-                        editing={editing !== null}
-                        onChange={(day) => changeField(field.key, day)}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-            </ErpSection>
-            {!editing && <CustomFieldInputs custom={custom} />}
-            <ComposerLines
-              model={model}
-              requiresProduct={hasProductLines(kind)}
-              locked={locked}
-              money={money}
-            />
-          </ErpStack>
-
-          <ErpSection
-            id="summary-totals"
-            title="Summary and totals"
-            collapsible={false}
-            padded
-            landmark
-            className="lg:sticky lg:top-0"
-            bodyClassName={cn(chromeText.sm, 'flex flex-col gap-3')}
-          >
-            {!locked && (
-              <Field label="Discount amount" dense hint="Taken off the line subtotal.">
-                <TextInput
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max={subtotal}
-                  step="any"
-                  value={draft.discount}
-                  onChange={(e) => set({ discount: e.target.value })}
+              <Field label="Notes" dense>
+                <TextArea
+                  rows={3}
+                  placeholder="Deliver to the rear entrance before noon."
+                  value={draft.notes}
+                  onChange={(e) => set({ notes: e.target.value })}
                 />
               </Field>
-            )}
-            <Field label="Notes" dense>
-              <TextArea
-                rows={3}
-                placeholder="Deliver to the rear entrance before noon."
-                value={draft.notes}
-                onChange={(e) => set({ notes: e.target.value })}
-              />
-            </Field>
-            <DocumentTextTemplates value={draft.notes} onChange={(notes) => set({ notes })} />
-            <dl className={cn(chromeText.xs, 'm-0 flex flex-col gap-1 border-t border-edge pt-3')}>
-              <TotalRow label="Line subtotal" value={money(subtotal)} />
-              {discount > 0 && <TotalRow label="Discount" value={`−${money(discount)}`} />}
-            </dl>
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Tax and the final total are calculated when you save.
-            </p>
-            <Btn
-              type="submit"
-              variant="primary"
-              loading={saving}
-              disabled={blocked}
-              aria-describedby={reason ? reasonId : undefined}
-            >
-              {editing ? `Save ${noun}` : `Create ${noun}`}
-            </Btn>
-            {reason && (
-              <p id={reasonId} className={cn(chromeText.xs, 'text-ink3')}>
-                {reason}
+              <DocumentTextTemplates value={draft.notes} onChange={(notes) => set({ notes })} />
+              <dl
+                className={cn(chromeText.xs, 'm-0 flex flex-col gap-1 border-t border-edge pt-3')}
+              >
+                <TotalRow label="Line subtotal" value={money(subtotal)} />
+                {discount > 0 && <TotalRow label="Discount" value={`−${money(discount)}`} />}
+                {discount > 0 && discount <= subtotal && (
+                  <TotalRow label="Before tax" value={money(subtotal - discount)} />
+                )}
+              </dl>
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                Tax and the final total are calculated when you save.
               </p>
-            )}
-          </ErpSection>
-        </ErpColumns>
+              <Btn
+                type="submit"
+                variant="primary"
+                loading={saving}
+                disabled={blocked}
+                aria-describedby={reason ? reasonId : undefined}
+              >
+                {editing ? `Save ${noun}` : `Create ${noun}`}
+              </Btn>
+              {reason && (
+                <p id={reasonId} className={cn(chromeText.xs, 'text-ink3')}>
+                  {reason}
+                </p>
+              )}
+            </ErpSection>
+          </ErpColumns>
+        </fieldset>
       </form>
       <PendingChangesBar
         count={dirty ? 1 : 0}

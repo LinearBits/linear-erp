@@ -222,6 +222,51 @@ describe('templates of a sales document', () => {
 });
 
 describe('OrderComposerPage', () => {
+  it('duplicates the chosen line with its own quote, then restores a removed line', async () => {
+    renderComposer('/erp/sales/compose?type=order');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'boxed-product' },
+    });
+    await waitFor(() => expect(screen.getByLabelText('Unit price')).toHaveProperty('value', '11'));
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
+    expect(screen.getAllByRole('combobox', { name: 'Product' })).toHaveLength(2);
+    await waitFor(() =>
+      expect(screen.getAllByLabelText('Unit price')[1]).toHaveProperty('value', '11'),
+    );
+    fireEvent.change(screen.getAllByLabelText('Description')[1]!, {
+      target: { value: 'Second line' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    expect(screen.queryByDisplayValue('Second line')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo remove' }));
+    expect(screen.getByDisplayValue('Second line')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Undo remove' })).toBeNull();
+  });
+
+  it('restores the quoted price and requires entry after switching currency', async () => {
+    renderComposer('/erp/sales/compose?type=quote');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'boxed-product' },
+    });
+    const price = screen.getByLabelText<HTMLInputElement>('Unit price');
+    await waitFor(() => expect(price.value).toBe('11'));
+    fireEvent.change(price, { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Use list price' }));
+    await waitFor(() => expect(price.value).toBe('11'));
+    fireEvent.change(screen.getByLabelText(/^Currency/), { target: { value: 'EUR' } });
+    const submit = screen.getByRole('button', { name: 'Create quotation' });
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.submit(submit.closest('form')!);
+    expect(createEntity).not.toHaveBeenCalled();
+    fireEvent.change(price, { target: { value: '10' } });
+    expect(submit).toHaveProperty('disabled', false);
+    fireEvent.change(screen.getByLabelText('Discount amount'), { target: { value: '11' } });
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('Discount amount'), { target: { value: '2' } });
+    expect(screen.getByText('Before tax').nextElementSibling?.textContent).toContain('8.00');
+    expect(submit).toHaveProperty('disabled', false);
+  });
+
   it('sets quotation validity from the company calendar, warns on past dates and restores the default', () => {
     renderComposer();
     const today = localIsoDay();
@@ -263,6 +308,9 @@ describe('OrderComposerPage', () => {
     const variant = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Variant' });
     expect(variant.required).toBe(true);
     expect(variant.value).toBe('');
+    expect(submit.disabled).toBe(true);
+    fireEvent.submit(submit.closest('form')!);
+    expect(createEntity).not.toHaveBeenCalled();
     fireEvent.change(variant, { target: { value: 'variant' } });
     await waitFor(() => expect(price.value).toBe('14'));
     expect(callErpFunction).toHaveBeenLastCalledWith(
