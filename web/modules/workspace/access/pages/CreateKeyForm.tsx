@@ -34,6 +34,7 @@ export function CreateKeyForm({
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const scopesErrorId = useId();
   const [name, setName] = useState('');
   const [scopes, setScopes] = useState<readonly string[]>(DEFAULT_SCOPES);
@@ -65,6 +66,7 @@ export function CreateKeyForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting.current) return;
     if (!name.trim()) return reject('name', 'Name the key after what uses it.');
     const all = [...scopes, ...areaScopes(areas)];
     if (all.length === 0) return reject('scopes', 'Choose at least one thing the key may do.');
@@ -78,6 +80,7 @@ export function CreateKeyForm({
       return reject('limit', `The server allows one key ${formatCount(most)} a minute.`);
     setInvalid(null);
     setError(null);
+    submitting.current = true;
     onBusy(true);
     try {
       const created = await createApiKey(companyId, {
@@ -91,6 +94,7 @@ export function CreateKeyForm({
     } catch (err) {
       setError(errorText(err, 'Could not create the key.'));
     } finally {
+      submitting.current = false;
       onBusy(false);
     }
   };

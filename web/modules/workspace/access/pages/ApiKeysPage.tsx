@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { KeyRoundIcon } from 'lucide-react';
 import {
   Btn,
@@ -7,11 +7,13 @@ import {
   cn,
   EmptyState,
   EmptyStatePresentational,
+  INPUT_CLS,
   useToast,
 } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -33,6 +35,12 @@ import { errorText } from '../lib/format';
 import { When } from '../components/When';
 
 const LIST_LABEL = 'API keys';
+const EXPIRY_WINDOW = 30 * 86_400_000;
+
+function expiring(key: ApiKey) {
+  const remaining = Date.parse(key.expiresAt) - Date.now();
+  return remaining > 0 && remaining <= EXPIRY_WINDOW;
+}
 
 type SheetState =
   | { readonly kind: 'closed' }
@@ -48,15 +56,20 @@ type Pending = { readonly kind: 'revoke' | 'roll'; readonly key: ApiKey } | null
  * a new key.
  */
 export default function ApiKeysPage() {
+  const companyId = useErpCompanyId();
+  return <CompanyKeys key={companyId} companyId={companyId} />;
+}
+
+function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) {
   const toast = useToast();
   const can = useErpCan();
-  const companyId = useErpCompanyId();
   const formId = useId();
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
   const [creating, setCreating] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const [sort, setSort] = useQueryParam<ApiKeySort | ''>('sort', '', { allowed: API_KEY_SORTS });
   const { guard, prompt } = useUnsavedChanges(sheet.kind === 'create' && draftDirty);
   const closeSheet = () =>
@@ -67,30 +80,47 @@ export default function ApiKeysPage() {
 
   const [showExpired, setShowExpired] = useScreenPref<boolean>('showExpired', true);
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const keys = useErpResource(companyId ? 'access:api-keys' : null, (signal) =>
-    listApiKeys(companyId ?? '', signal),
+  const keys = useReviewResource(
+    companyId && can('apikey:view') ? 'access:api-keys' : null,
+    (signal) => listApiKeys(companyId ?? '', signal),
   );
   const all = useMemo(() => keys.data ?? [], [keys.data]);
   const expiredCount = useMemo(() => all.filter(isKeyExpired).length, [all]);
+  const readError = keys.lastError ?? keys.error;
+  const ready = Boolean(companyId && keys.data && !keys.loading && !readError);
+  const canCreate = ready && can('apikey:create');
+  const canRevoke = ready && can('apikey:delete');
+  const validPending =
+    pending &&
+    all.includes(pending.key) &&
+    (pending.kind === 'revoke' ? canRevoke : canCreate && !isKeyExpired(pending.key));
+  useEffect(() => {
+    if (pending && !validPending) setPending(null);
+  }, [pending, validPending]);
   const rows = useMemo(() => {
     const matches = matchTerms(search);
     return sortApiKeys(
       all.filter(
         (key) =>
           (showExpired || !isKeyExpired(key)) &&
+          (filter !== 'expiring' || expiring(key)) &&
+          (filter !== 'unused' || !key.lastUsedAt) &&
+          (filter !== 'permanent' || !key.expiresAt) &&
           matches(key.name, key.prefix, ...key.scopes, ...scopeLabels(key.scopes)),
       ),
       sort,
     );
-  }, [all, showExpired, sort, search]);
-  const filtering = search.trim() !== '';
+  }, [all, showExpired, sort, search, filter]);
+  const filtering = search.trim() !== '' || filter !== '';
   const listRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(listRef);
 
   const act = async () => {
-    if (!pending || !companyId) return;
+    if (!pending || !companyId || !validPending || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       if (pending.kind === 'revoke') {
@@ -106,12 +136,12 @@ export default function ApiKeysPage() {
     } catch (err) {
       toast.push(errorText(err, 'Could not change the key.'), 'error');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
 
-  const firstVisit = keys.data !== undefined && !keys.error && all.length === 0;
-  const canCreate = Boolean(companyId) && can('apikey:create');
+  const firstVisit = keys.data !== undefined && !readError && all.length === 0;
   const openCreate = () => setSheet({ kind: 'create' });
 
   const columns: DataTableColumn<ApiKey>[] = [
@@ -166,8 +196,8 @@ export default function ApiKeysPage() {
       key: 'status',
       header: 'Status',
       render: (key) => (
-        <Chip tone={isKeyExpired(key) ? 'bad' : 'good'} icon={null}>
-          {isKeyExpired(key) ? 'Expired' : 'Active'}
+        <Chip tone={isKeyExpired(key) ? 'bad' : expiring(key) ? 'warn' : 'good'} icon={null}>
+          {isKeyExpired(key) ? 'Expired' : expiring(key) ? 'Expiring soon' : 'Active'}
         </Chip>
       ),
     },
@@ -178,7 +208,7 @@ export default function ApiKeysPage() {
       align: 'right',
       render: (key) => (
         <span className="inline-flex justify-end gap-1">
-          {can('apikey:create') && !isKeyExpired(key) && (
+          {canCreate && !isKeyExpired(key) && (
             <Btn
               size="xs"
               aria-label={`Rotate ${key.name}`}
@@ -187,7 +217,7 @@ export default function ApiKeysPage() {
               Rotate
             </Btn>
           )}
-          {can('apikey:delete') && (
+          {canRevoke && (
             <Btn
               size="xs"
               variant="danger"
@@ -224,14 +254,27 @@ export default function ApiKeysPage() {
           <ErpToolbar
             label="API key options"
             start={
-              <SearchField
-                label="Search API keys"
-                placeholder="Search API keys"
-                inputRef={searchRef}
-                value={search}
-                onChange={setSearch}
-                onClear={() => setSearch('')}
-              />
+              <>
+                <SearchField
+                  label="Search API keys"
+                  placeholder="Search API keys"
+                  inputRef={searchRef}
+                  value={search}
+                  onChange={setSearch}
+                  onClear={() => setSearch('')}
+                />
+                <select
+                  aria-label="Filter API keys"
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                >
+                  <option value="">All keys</option>
+                  <option value="expiring">Expires within 30 days</option>
+                  <option value="unused">Never used</option>
+                  <option value="permanent">No expiry</option>
+                </select>
+              </>
             }
             end={
               <>
@@ -254,8 +297,8 @@ export default function ApiKeysPage() {
               </>
             }
           />
-          {keys.error && (
-            <LoadFailed title="API keys could not load" error={keys.error} onRetry={keys.reload} />
+          {readError && (
+            <LoadFailed title="API keys could not load" error={readError} onRetry={keys.reload} />
           )}
           {(keys.data || !keys.error) && (
             <div ref={listRef} className="erp-stacked-records">
@@ -278,7 +321,7 @@ export default function ApiKeysPage() {
                   sort={sort || undefined}
                   onSort={(next) => setSort((next ?? '') as ApiKeySort | '')}
                   empty={
-                    filtering && (showExpired || expiredCount < all.length)
+                    filtering
                       ? noMatchesEmpty({
                           title: 'No matching API keys',
                           hint:
@@ -286,7 +329,10 @@ export default function ApiKeysPage() {
                               ? 'Try showing expired keys or clear the search.'
                               : 'Try a different name, prefix or permission.',
                           clearLabel: 'Clear key search',
-                          onClear: () => setSearch(''),
+                          onClear: () => {
+                            setSearch('');
+                            setFilter('');
+                          },
                           focusAfterClear: searchRef,
                         })
                       : {
@@ -322,7 +368,13 @@ export default function ApiKeysPage() {
               <Btn variant="quiet" disabled={creating} onClick={closeSheet}>
                 Cancel
               </Btn>
-              <Btn type="submit" form={formId} variant="primary" loading={creating}>
+              <Btn
+                type="submit"
+                form={formId}
+                variant="primary"
+                loading={creating}
+                disabled={!canCreate}
+              >
                 Create key
               </Btn>
             </>
@@ -337,7 +389,7 @@ export default function ApiKeysPage() {
             </p>
             <CopyValue label="API key" value={sheet.secret} />
           </div>
-        ) : sheet.kind === 'create' && companyId ? (
+        ) : sheet.kind === 'create' && companyId && can('apikey:create') ? (
           <CreateKeyForm
             formId={formId}
             companyId={companyId}
@@ -353,7 +405,7 @@ export default function ApiKeysPage() {
       {prompt}
 
       <ConfirmDialog
-        open={pending !== null}
+        open={Boolean(validPending)}
         title={pending?.kind === 'roll' ? 'Rotate this key?' : 'Revoke this key?'}
         body={
           pending?.kind === 'roll'

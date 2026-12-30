@@ -122,6 +122,33 @@ afterEach(() => {
 });
 
 describe('API keys', () => {
+  it('distinguishes unused, expiring and permanent keys and closes a stale rotation', () => {
+    mocks.fixtures['access:api-keys'] = [
+      key('k1', 'Website orders', ''),
+      {
+        ...key('k2', 'Connector', new Date(Date.now() + 86_400_000).toISOString()),
+        lastUsedAt: '2026-01-01',
+      },
+    ];
+    const view = renderPage(<ApiKeysPage />);
+    const filter = screen.getByLabelText('Filter API keys');
+    fireEvent.change(filter, { target: { value: 'expiring' } });
+    expect(screen.getByText('Expiring soon')).toBeTruthy();
+    expect(screen.queryByText('Website orders')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'unused' } });
+    expect(screen.queryByText('Connector')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'permanent' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate Website orders' }));
+    expect(screen.getByRole('alertdialog', { name: 'Rotate this key?' })).toBeTruthy();
+    mocks.fixtures['access:api-keys'] = [];
+    view.rerender(
+      <MemoryRouter>
+        <ApiKeysPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('finds keys across names, prefixes and permissions without echoing the search in empty results', () => {
     renderPage(<ApiKeysPage />);
     const input = screen.getByRole('searchbox', { name: 'Search API keys' }) as HTMLInputElement;
