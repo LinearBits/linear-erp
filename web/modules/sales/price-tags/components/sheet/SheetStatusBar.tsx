@@ -2,12 +2,15 @@ import type { JSX } from 'react';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
   Maximize2Icon,
   MinusIcon,
   PlusIcon,
 } from 'lucide-react';
 import type { SheetPlan } from '../../lib/sheetMath';
 import { tooltipProps } from '../app/useTooltip';
+import { DraftNumberInput } from './DraftNumberInput';
 import { MAX_ZOOM, MIN_ZOOM, formatMm, plural } from './sheetPreviewModel';
 
 export function SheetStatusBar({
@@ -26,6 +29,7 @@ export function SheetStatusBar({
   goToPage,
   zoomBy,
   setZoomMode,
+  fitWidth,
 }: {
   designCount: number;
   itemCount: number;
@@ -38,10 +42,11 @@ export function SheetStatusBar({
   lastPage: number;
   zoom: number;
   zoomPercent: number;
-  zoomMode: 'fit' | number;
+  zoomMode: 'fit' | 'width' | number;
   goToPage(page: number): void;
   zoomBy(step: -1 | 1): void;
-  setZoomMode(mode: 'fit' | number): void;
+  setZoomMode(mode: 'fit' | 'width' | number): void;
+  fitWidth: () => void;
 }): JSX.Element {
   const { grid } = plan;
   return (
@@ -74,6 +79,18 @@ export function SheetStatusBar({
       </p>
 
       <div className="sheet-statusbar__pages" role="group" aria-label="Pages">
+        {pageCount > 2 && (
+          <button
+            type="button"
+            className="sheet-icon-button"
+            disabled={safePage === 0}
+            onClick={() => goToPage(0)}
+            aria-label="First page"
+            {...tooltipProps('First page', 'home')}
+          >
+            <ChevronsLeftIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
+          </button>
+        )}
         <button
           type="button"
           className="sheet-icon-button"
@@ -85,7 +102,22 @@ export function SheetStatusBar({
         >
           <ChevronLeftIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
         </button>
-        {pageCount > 1 ? (
+        {pageCount > 100 ? (
+          <>
+            <DraftNumberInput
+              key={safePage}
+              live={false}
+              className="sheet-statusbar__page-select"
+              aria-label="Go to page"
+              value={safePage + 1}
+              min={1}
+              max={pageCount}
+              integer
+              onCommit={(next) => goToPage(next - 1)}
+            />
+            <span>of {pageCount}</span>
+          </>
+        ) : pageCount > 1 ? (
           <select
             className="sheet-statusbar__page-select"
             value={safePage}
@@ -112,6 +144,18 @@ export function SheetStatusBar({
         >
           <ChevronRightIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
         </button>
+        {pageCount > 2 && (
+          <button
+            type="button"
+            className="sheet-icon-button"
+            disabled={safePage >= lastPage}
+            onClick={() => goToPage(lastPage)}
+            aria-label="Last page"
+            {...tooltipProps('Last page', 'end')}
+          >
+            <ChevronsRightIcon size={15} aria-hidden="true" className="pt-flip-rtl" />
+          </button>
+        )}
       </div>
 
       <div className="sheet-statusbar__zoom" role="group" aria-label="Zoom">
@@ -150,6 +194,15 @@ export function SheetStatusBar({
         >
           <Maximize2Icon size={13} aria-hidden="true" />
           Fit
+        </button>
+        <button
+          type="button"
+          className={`sheet-icon-button sheet-icon-button--text${zoomMode === 'width' ? ' is-active' : ''}`}
+          aria-pressed={zoomMode === 'width'}
+          onClick={fitWidth}
+          {...tooltipProps('Fit width')}
+        >
+          Width
         </button>
         <button
           type="button"

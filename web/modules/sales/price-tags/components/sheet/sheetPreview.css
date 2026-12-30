@@ -646,6 +646,11 @@
   border-color: var(--pt-line);
 }
 
+.erp-price-tags input.sheet-statusbar__page-select {
+  width: 5.5rem;
+  border-color: var(--pt-line);
+}
+
 .erp-price-tags .sheet-statusbar__page-label {
   padding: 0 var(--pt-s-2);
   font-weight: 600;
