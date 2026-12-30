@@ -112,6 +112,19 @@ describe('an action with `when` on the entity table', () => {
     expect(within(rowOf('Theirs')).getByRole('button', { name: 'Approve' })).toBeTruthy();
   });
 
+  it('reviews an eligible action on a loaded record before running it', async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText('Theirs'));
+    const review = await screen.findByText(/Review available actions/);
+    fireEvent.click(review);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Approve' }));
+    expect(approve).not.toHaveBeenCalled();
+    const sheet = await screen.findByRole('dialog', { name: /Approve: Theirs/ });
+    expect(within(sheet).getByText('Apply Approve to Theirs?')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(approve).toHaveBeenCalledTimes(1));
+  });
+
   it('runs in bulk on the ticked rows it holds for and says how many it skipped', async () => {
     renderPage();
     await screen.findByText('Mine');
