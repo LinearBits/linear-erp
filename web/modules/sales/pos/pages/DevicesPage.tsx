@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLinkIcon,
   Link2Icon,
@@ -7,10 +7,11 @@ import {
   UnlinkIcon,
   UsersIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
 import { humanize, type ErpEntityField } from '@erp/kit/entity';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -18,8 +19,8 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { StudioFilterPills, StudioStatBar } from '@erp/components/StudioStatBar';
@@ -51,11 +52,14 @@ function When({
 export default function DevicesPage() {
   const can = useErpCan();
   const toast = useToast();
-  const devices = useErpResource('pos:devices', listDevices);
+  const devices = useReviewResource('pos:devices', listDevices);
   const rows = useMemo(() => devices.data ?? [], [devices.data]);
   const registerRefs = useMemo(() => rows.map((d) => ({ register_id: d.register_id })), [rows]);
   const registerNames = useRefLabels(REGISTER_REF, registerRefs);
-  const [pairing, setPairing] = useState(false);
+  const [pairing, setPairing] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [register, setRegister] = useState('');
+  const submitting = useRef(false);
   const [showAccess, setShowAccess] = useState(false);
   const [unpairing, setUnpairing] = useState<PairedDevice | null>(null);
   const [fleetFilter, setFleetFilter] = useState<'all' | 'recent' | 'stale'>('all');
@@ -68,24 +72,36 @@ export default function DevicesPage() {
     (d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000,
   ).length;
   const activeCount = rows.filter((d) => d.status === 'active').length;
-  const filteredRows = useMemo(() => {
+  const matches = matchTerms(search);
+  const registers = [...new Set(rows.map((d) => d.register_id).filter(Boolean))];
+  const filteredRows = rows.filter((d) => {
+    if (register && d.register_id !== register) return false;
+    if (!matches(d.label ?? '', d.device_id, registerNames.get(d.register_id) ?? '')) return false;
     if (fleetFilter === 'recent') {
-      return rows.filter((d) => d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000);
+      return Boolean(d.last_seen_at && nowMs - d.last_seen_at <= 5 * 60_000);
     }
     if (fleetFilter === 'stale') {
-      return rows.filter((d) => !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000);
+      return !d.last_seen_at || nowMs - d.last_seen_at > 60 * 60_000;
     }
-    return rows;
-  }, [fleetFilter, nowMs, rows]);
+    return true;
+  });
   const mayManage = can('pos:manage');
+  const readError = devices.lastError ?? devices.error;
+  const ready = mayManage && !devices.loading && !readError;
+  const canUnpair = ready && unpairing && rows.includes(unpairing);
+  useEffect(() => {
+    if (unpairing && !canUnpair) setUnpairing(null);
+    if (!mayManage) setPairing(null);
+  }, [unpairing, canUnpair, mayManage]);
   const listRef = useRef<HTMLDivElement>(null);
   useFocusRescue(listRef, { control: 'button[data-variant="danger"]' });
   const [scannerTest, setScannerTest] = useState(false);
   const pairKey = mayManage && !scannerTest;
-  usePageKeys({ n: { run: () => setPairing(true), label: 'Pair a terminal' } }, pairKey);
+  usePageKeys({ n: { run: () => setPairing(''), label: 'Pair a terminal' } }, pairKey);
 
   const unpair = async () => {
-    if (!unpairing) return;
+    if (!unpairing || !canUnpair || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       await unpairDevice(unpairing.device_id);
@@ -95,6 +111,7 @@ export default function DevicesPage() {
     } catch (err) {
       toast.push(errorText(err, 'The terminal was not unpaired.'), 'error');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -141,15 +158,29 @@ export default function DevicesPage() {
             header: 'Actions',
             align: 'right' as const,
             render: (d: PairedDevice) => (
-              <Btn
-                size="xs"
-                variant="danger"
-                icon={<UnlinkIcon className="size-3" />}
-                data-print="hide"
-                onClick={() => setUnpairing(d)}
-              >
-                Unpair
-              </Btn>
+              <span className="inline-flex flex-wrap gap-1">
+                {d.register_id && (
+                  <Btn
+                    size="xs"
+                    variant="quiet"
+                    data-print="hide"
+                    disabled={!ready || busy}
+                    onClick={() => setPairing(d.register_id)}
+                  >
+                    Pair another
+                  </Btn>
+                )}
+                <Btn
+                  size="xs"
+                  variant="danger"
+                  disabled={!ready || busy}
+                  icon={<UnlinkIcon className="size-3" />}
+                  data-print="hide"
+                  onClick={() => setUnpairing(d)}
+                >
+                  Unpair
+                </Btn>
+              </span>
             ),
           },
         ]
@@ -201,7 +232,7 @@ export default function DevicesPage() {
               variant="primary"
               icon={<Link2Icon className="size-3.5" />}
               aria-keyshortcuts={pairKey ? 'n' : undefined}
-              onClick={() => setPairing(true)}
+              onClick={() => setPairing('')}
             >
               Pair a terminal
             </Btn>
@@ -259,10 +290,38 @@ export default function DevicesPage() {
             ]}
           />
         )}
-        {devices.error && (
+        {rows.length > 0 && (
+          <ErpToolbar
+            label="Find terminals"
+            start={
+              <>
+                <SearchField
+                  label="Search terminals"
+                  placeholder="Name, register or device ID"
+                  value={search}
+                  onChange={setSearch}
+                />
+                <select
+                  aria-label="Terminal register"
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  value={register}
+                  onChange={(event) => setRegister(event.target.value)}
+                >
+                  <option value="">All registers</option>
+                  {registers.map((id) => (
+                    <option key={id} value={id}>
+                      {registerNames.get(id) ?? id}
+                    </option>
+                  ))}
+                </select>
+              </>
+            }
+          />
+        )}
+        {readError && (
           <LoadFailed
             title="Could not load the paired terminals."
-            error={devices.error}
+            error={readError}
             onRetry={devices.reload}
           />
         )}
@@ -280,15 +339,21 @@ export default function DevicesPage() {
               rows={filteredRows}
               rowKey={(d) => d.device_id}
               loading={devices.loading}
-              failed={devices.error !== null}
+              failed={Boolean(readError)}
               empty={
                 rows.length > 0
                   ? noMatchesEmpty({
-                      onClear: () => setFleetFilter('all'),
+                      onClear: () => {
+                        setSearch('');
+                        setRegister('');
+                        setFleetFilter('all');
+                      },
                       title:
-                        fleetFilter === 'recent'
-                          ? 'No terminal was seen recently'
-                          : 'No terminal is idle or offline',
+                        search.trim() || register
+                          ? 'No matching terminals'
+                          : fleetFilter === 'recent'
+                            ? 'No terminal was seen recently'
+                            : 'No terminal is idle or offline',
                       hint: 'Clear the filter to see every paired terminal.',
                       clearLabel: 'Clear filter',
                     })
@@ -303,7 +368,7 @@ export default function DevicesPage() {
                                 size="xs"
                                 variant="primary"
                                 icon={<Link2Icon className="size-3" />}
-                                onClick={() => setPairing(true)}
+                                onClick={() => setPairing('')}
                               >
                                 Pair a terminal
                               </Btn>
@@ -318,9 +383,15 @@ export default function DevicesPage() {
         <PosSecurityPanel canManage={mayManage} />
         <HardwarePrinterPanel onScannerTest={setScannerTest} />
       </ErpStack>
-      {pairing && <PairSheet onClose={() => setPairing(false)} onPaired={devices.reload} />}
+      {pairing !== null && mayManage && (
+        <PairSheet
+          initialRegisterId={pairing}
+          onClose={() => setPairing(null)}
+          onPaired={devices.reload}
+        />
+      )}
       <ConfirmDialog
-        open={unpairing !== null}
+        open={Boolean(canUnpair)}
         title="Unpair this terminal?"
         body="It signs out at once and needs a new pairing code before it can take sales again."
         confirmLabel="Unpair"
