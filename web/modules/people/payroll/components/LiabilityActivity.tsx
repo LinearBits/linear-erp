@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HandCoinsIcon, ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
@@ -7,6 +7,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpColumns, ErpSection } from '@erp/components/PageKit';
+import { noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import { loadFailureKind } from '../lib/failure';
 import { firstDay } from '../lib/labels';
 import { liabilityLabel, runAccrual } from '../lib/liabilities';
@@ -47,6 +49,11 @@ export function LiabilityActivity({
   readonly money: (value: number) => string;
 }) {
   const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const matches = matchTerms(query);
+  const visibleRemits = scopedRemits.filter((r) =>
+    matches(liabilityLabel(String(r['liability'] ?? '')), String(r['reference'] ?? '')),
+  );
   const runsFailure = loadFailureKind([runs]);
   const remitsFailure = loadFailureKind([remittances]);
   const runTotals = useMemo(() => {
@@ -59,10 +66,7 @@ export function LiabilityActivity({
     }
     return totals;
   }, [scopedRuns]);
-  const remitTotal = useMemo(
-    () => scopedRemits.reduce((sum, r) => sum + num(r['amount']), 0),
-    [scopedRemits],
-  );
+  const remitTotal = visibleRemits.reduce((sum, r) => sum + num(r['amount']), 0);
   const runColumns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'run',
@@ -174,6 +178,18 @@ export function LiabilityActivity({
         description="Payments of the liabilities, each posted to the ledger."
         count={remittances.data ? scopedRemits.length : undefined}
         resetKeys={[scopeLabel]}
+        actions={
+          scopedRemits.length > 0 && (
+            <SearchField
+              label="Search remittances"
+              placeholder="Reference or liability"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery('')}
+              className="w-48 max-w-full"
+            />
+          )
+        }
       >
         <SectionLoadFailed
           kind={remitsFailure}
@@ -187,24 +203,28 @@ export function LiabilityActivity({
           <DataTable
             label={`Remittances, ${scopeLabel}`}
             columns={remitColumns}
-            rows={scopedRemits}
+            rows={visibleRemits}
             rowKey={(r, i) => String(r.id ?? i)}
             loading={remittances.loading && !remittances.data}
             onRowActivate={(r) => {
               if (typeof r.id === 'string')
                 void navigate(`${REMITTANCES_PATH}?record=${encodeURIComponent(r.id)}`);
             }}
-            empty={{
-              icon: <HandCoinsIcon />,
-              title: 'Nothing remitted',
-              hint: remitFromTiles
-                ? 'Remit an outstanding liability from its tile above.'
-                : `No payments in ${scopeLabel}.`,
-            }}
+            empty={
+              scopedRemits.length
+                ? noMatchesEmpty({ query, onClear: () => setQuery('') })
+                : {
+                    icon: <HandCoinsIcon />,
+                    title: 'Nothing remitted',
+                    hint: remitFromTiles
+                      ? 'Remit an outstanding liability from its tile above.'
+                      : `No payments in ${scopeLabel}.`,
+                  }
+            }
             footer={
               <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>
                 <th scope="row" colSpan={3} className="text-start font-semibold">
-                  Total
+                  {query.trim() ? 'Matching total' : 'Total'}
                 </th>
                 <td className="erp-num">{money(remitTotal)}</td>
               </tr>

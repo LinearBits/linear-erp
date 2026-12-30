@@ -64,13 +64,17 @@ export function OwedTiles({
       ))}
       <StatTile
         label="Owed since"
-        value={open?.since ? monthLabel(open.since, 'long') : totalOwed > 0 ? 'Earlier' : '—'}
+        value={
+          open?.since ? monthLabel(open.since, 'long') : totalOwed > 0 && open ? 'Earlier' : '—'
+        }
         hint={
           totalOwed <= 0
             ? 'Everything is remitted'
-            : open && open.unattributed > 0
-              ? `${money(open.unattributed)} predates the runs read`
-              : 'Oldest month not yet paid over'
+            : !open
+              ? 'Waiting for approved runs'
+              : open.unattributed > 0
+                ? `${money(open.unattributed)} predates the runs read`
+                : 'Oldest month not yet paid over'
         }
         tone={totalOwed > 0 ? 'warn' : 'good'}
         icon={CalendarClockIcon}

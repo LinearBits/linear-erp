@@ -179,6 +179,63 @@ describe('LiabilityCalendarPage', () => {
     expect(screen.getByText('No runs approved')).toBeTruthy();
   });
 
+  it('keeps the month and calendar year aligned, even when a month link supplies no year', () => {
+    loaded();
+    render(page(`?month=${YEAR - 1}-03`));
+    expect(
+      screen.getByRole('list', { name: `Payroll liabilities by month, ${YEAR - 1}` }),
+    ).toBeTruthy();
+    const month = screen.getByRole('combobox', { name: 'Jump to month' });
+    fireEvent.change(month, { target: { value: '' } });
+    expect(screen.getByTestId('where').textContent).toBe(`?year=${YEAR - 1}`);
+    fireEvent.change(month, { target: { value: `${YEAR - 1}-07` } });
+    expect(screen.getByRole('table', { name: /^Approved runs, July/ })).toBeTruthy();
+  });
+
+  it('shows only months with activity or open balances and keeps the year totals', () => {
+    loaded();
+    render(page());
+    const filter = screen.getByRole('combobox', { name: 'Show months' });
+    fireEvent.change(filter, { target: { value: 'open' } });
+    const list = screen.getByRole('list', { name: `Payroll liabilities by month, ${YEAR}` });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText(new RegExp(`${YEAR}:.*added by approved runs`))).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'activity' } });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('matches remittances by liability or reference and totals only matching entries', () => {
+    loaded();
+    state.remits = {
+      ...state.remits,
+      data: {
+        total: 2,
+        items: [
+          {
+            id: 'r1',
+            reference: 'TX-33',
+            payment_date: `${YEAR}-03-15`,
+            amount: 100,
+            liability: 'income_tax',
+          },
+          {
+            id: 'r2',
+            reference: 'BF-44',
+            payment_date: `${YEAR}-03-16`,
+            amount: 80,
+            liability: 'benefits',
+          },
+        ],
+      },
+    };
+    render(page());
+    const search = screen.getByRole('searchbox', { name: 'Search remittances' });
+    fireEvent.change(search, { target: { value: 'benefit BF-44' } });
+    const table = screen.getByRole('table', { name: `Remittances, ${YEAR}` });
+    expect(within(table).queryByText('TX-33')).toBeNull();
+    expect(table.querySelector('tfoot')?.textContent).toBe('Matching total$80.00');
+  });
+
   it('opens the Remit sheet and asks before dropping a typed remittance', () => {
     loaded();
     render(page());

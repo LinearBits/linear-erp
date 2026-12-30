@@ -16,11 +16,13 @@ const STATE_LABEL: Readonly<Record<MonthState, string>> = {
   open: 'Open',
   settled: 'Settled',
   quiet: '—',
+  unknown: 'Balance unavailable',
 };
 const STATE_INK: Readonly<Record<MonthState, string>> = {
   open: 'text-warn',
   settled: 'text-good',
   quiet: 'text-ink3',
+  unknown: 'text-ink3',
 };
 
 interface MonthsProps {
@@ -137,12 +139,14 @@ function MonthTable({ year, rows, selected, onSelect, money }: MonthsProps) {
       footer={
         <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>
           <th scope="row" className="text-start font-semibold">
-            {year}
+            {rows.length === 12 ? year : 'Shown months'}
           </th>
           <td />
           <td className="erp-num">{money(totals.added)}</td>
           <td className="erp-num">{money(totals.remitted)}</td>
-          <td className="erp-num">{money(totals.stillOwed)}</td>
+          <td className="erp-num">
+            {rows.some((row) => row.state === 'unknown') ? '—' : money(totals.stillOwed)}
+          </td>
         </tr>
       }
     />

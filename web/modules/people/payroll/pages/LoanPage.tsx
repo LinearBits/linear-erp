@@ -8,10 +8,12 @@ import {
   PencilIcon,
   ScaleIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
+import { matchTerms } from '@erp/kit/termSearch';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatMoney } from '@erp/kit/format';
+import { formatCount, formatMoney } from '@erp/kit/format';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -24,7 +26,8 @@ import { KpiStrip, KpiStripSkeleton, StatusChip } from '@erp/components/Commerce
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
-import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
+import { noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { loadFailureKind } from '../lib/failure';
@@ -51,6 +54,10 @@ const EMPLOYEE_FIELD: readonly ErpEntityField[] = [
 ];
 
 const day = (value: unknown) => dayMediumLabel(text(value).slice(0, 10));
+const entryDetails = (row: ErpRecord) =>
+  [paymentMethodLabel(row['payment_method']), text(row['reference']), text(row['reason'])]
+    .filter(Boolean)
+    .join(' · ');
 
 /**
  * `/erp/payroll/loan?id=…`: one salary advance or loan. What is owed, what
@@ -71,25 +78,38 @@ function Loan({ id }: { readonly id: string }) {
   const money = (value: unknown) => formatMoney(num(value), currency);
   const [open, setOpen] = useState<Open | null>(null);
   const [undoing, setUndoing] = useState<ErpRecord | null>(null);
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('');
+  const [order, setOrder] = useState('newest');
   const loan = useReviewResource(`entity:EmployeeLoan:payroll-record:${id}`, (signal) =>
     getEntity('EmployeeLoan', id, signal),
   );
   const planned = useReviewResource(`entity:PayrollPayItem:loan:${id}`, (signal) =>
-    listEntities('PayrollPayItem', {
-      filter: { source_type: 'employee_loan', source_id: id, status: 'approved' },
-      sort: 'effective_date',
-      fields: ['id', 'effective_date', 'amount', 'split_from_id'],
-      size: 200,
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('PayrollPayItem', {
+          filter: { source_type: 'employee_loan', source_id: id, status: 'approved' },
+          sort: 'effective_date',
+          fields: ['id', 'effective_date', 'amount', 'split_from_id'],
+          page,
+          size,
+          signal,
+        }),
+      { maxPages: Infinity },
+    ),
   );
   const entries = useReviewResource(`entity:EmployeeLoanEntry:loan:${id}`, (signal) =>
-    listEntities('EmployeeLoanEntry', {
-      filter: { loan_id: id },
-      sort: '-entry_date',
-      size: 200,
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('EmployeeLoanEntry', {
+          filter: { loan_id: id },
+          sort: '-entry_date',
+          page,
+          size,
+          signal,
+        }),
+      { maxPages: Infinity },
+    ),
   );
   const record = loan.data;
   const names = useRefLabels(EMPLOYEE_FIELD, record ? [record] : []);
@@ -97,8 +117,25 @@ function Loan({ id }: { readonly id: string }) {
   const status = text(record?.['status']);
   const instalments = useMemo(() => planned.data?.items ?? [], [planned.data]);
   const history = useMemo(() => entries.data?.items ?? [], [entries.data]);
-  const undoable = useMemo(() => undoableEntries(history), [history]);
-  const held = planned.data ? onUnapprovedRuns(record?.['outstanding'], instalments) : 0;
+  const undoable = useMemo(
+    () => (entries.data?.truncated ? new Set<string>() : undoableEntries(history)),
+    [history, entries.data?.truncated],
+  );
+  const planComplete = Boolean(planned.data && !planned.data.truncated);
+  const held = planComplete ? onUnapprovedRuns(record?.['outstanding'], instalments) : 0;
+  const plannedTotal = instalments.reduce((sum, item) => sum + num(item['amount']), 0);
+  const kinds = [...new Set(history.map((row) => text(row['entry_type'])))].filter(Boolean);
+  const matches = matchTerms(query);
+  const visibleHistory = history.filter(
+    (row) =>
+      (!kind || text(row['entry_type']) === kind) &&
+      matches(loanEntryKind(row['entry_type']).label, entryDetails(row), day(row['entry_date'])),
+  );
+  if (order === 'oldest') visibleHistory.reverse();
+  const clearHistory = () => {
+    setKind('');
+    setQuery('');
+  };
   const next = instalments[0];
 
   const reload = () => {
@@ -138,10 +175,7 @@ function Loan({ id }: { readonly id: string }) {
     {
       key: 'note',
       header: 'Details',
-      render: (r) =>
-        [paymentMethodLabel(r['payment_method']), text(r['reference']), text(r['reason'])]
-          .filter(Boolean)
-          .join(' · ') || '—',
+      render: (r) => entryDetails(r) || '—',
     },
     {
       key: 'amount',
@@ -196,7 +230,7 @@ function Loan({ id }: { readonly id: string }) {
             <Btn
               size="sm"
               variant="primary"
-              disabled={!planned.data || instalments.length === 0}
+              disabled={!planComplete || instalments.length === 0}
               onClick={() => openSheet('repayment')}
             >
               Record repayment
@@ -206,7 +240,7 @@ function Loan({ id }: { readonly id: string }) {
             <Btn
               size="sm"
               variant="ghost"
-              disabled={!planned.data || instalments.length === 0}
+              disabled={!planComplete || instalments.length === 0}
               onClick={() => openSheet('reschedule')}
             >
               Change deductions
@@ -263,7 +297,13 @@ function Loan({ id }: { readonly id: string }) {
             <StatTile
               label="Taken each month"
               value={money(record['installment_amount'])}
-              hint={monthsToRepay(num(record['principal']), num(record['installment_amount']))}
+              hint={
+                status === 'active' &&
+                num(record['outstanding']) > 0 &&
+                num(record['installment_amount']) > 0
+                  ? `${monthsToRepay(num(record['outstanding']), num(record['installment_amount']))} left`
+                  : monthsToRepay(num(record['principal']), num(record['installment_amount']))
+              }
               icon={HandCoinsIcon}
             />
             <StatTile
@@ -295,6 +335,11 @@ function Loan({ id }: { readonly id: string }) {
                     error={planned.error}
                     onRetry={planned.reload}
                   />
+                  {planned.data?.truncated && (
+                    <p className={cn(chromeText.sm, 'text-warn')}>
+                      The deduction schedule is incomplete. Refresh it before making a change.
+                    </p>
+                  )}
                   {loadFailureKind([planned]) !== 'card' && (
                     <DataTable
                       label="Deductions still to come"
@@ -303,6 +348,16 @@ function Loan({ id }: { readonly id: string }) {
                       rowKey={(r, i) => String(r.id ?? i)}
                       loading={planned.loading}
                       failed={planned.error !== null}
+                      footer={
+                        instalments.length > 0 && (
+                          <tr>
+                            <th scope="row" className="text-start">
+                              {planComplete ? 'Planned total' : 'Loaded deductions'}
+                            </th>
+                            <td className="erp-num font-semibold">{money(plannedTotal)}</td>
+                          </tr>
+                        )
+                      }
                       empty={{
                         icon: <CalendarClockIcon />,
                         title: 'Nothing left to plan',
@@ -327,19 +382,73 @@ function Loan({ id }: { readonly id: string }) {
                   error={entries.error}
                   onRetry={entries.reload}
                 />
+                {entries.data?.truncated && (
+                  <p className={cn(chromeText.sm, 'text-warn')}>
+                    The history is incomplete. Refresh it before undoing an entry.
+                  </p>
+                )}
+                {history.length > 0 && (
+                  <ErpToolbar
+                    label="Loan history filters"
+                    start={
+                      <>
+                        <SearchField
+                          label="Search loan history"
+                          placeholder="Reference, reason or payment method"
+                          value={query}
+                          onChange={setQuery}
+                          onClear={() => setQuery('')}
+                          className="w-56 max-w-full"
+                        />
+                        <select
+                          aria-label="Entry type"
+                          className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                          value={kind}
+                          onChange={(event) => setKind(event.target.value)}
+                        >
+                          <option value="">All entries</option>
+                          {kinds.map((value) => (
+                            <option key={value} value={value}>
+                              {loanEntryKind(value).label}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="History order"
+                          className={cn(INPUT_CLS, 'erp-select w-40 max-w-full')}
+                          value={order}
+                          onChange={(event) => setOrder(event.target.value)}
+                        >
+                          <option value="newest">Newest first</option>
+                          <option value="oldest">Oldest first</option>
+                        </select>
+                      </>
+                    }
+                    end={
+                      <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+                        {formatCount(visibleHistory.length)} of {formatCount(history.length)}{' '}
+                        entries
+                      </span>
+                    }
+                  />
+                )}
                 {loadFailureKind([entries]) !== 'card' && (
                   <DataTable
                     label="History of this loan"
                     columns={historyColumns}
-                    rows={history}
+                    rows={visibleHistory}
                     rowKey={(r, i) => String(r.id ?? i)}
                     loading={entries.loading}
                     failed={entries.error !== null}
-                    empty={{
-                      icon: <HistoryIcon />,
-                      title: 'No money has moved yet',
-                      hint: 'Once approved, pay it out from here.',
-                    }}
+                    empty={
+                      history.length
+                        ? noMatchesEmpty({ query, onClear: clearHistory })
+                        : {
+                            icon: <HistoryIcon />,
+                            title: 'No money has moved yet',
+                            hint: 'Once approved, pay it out from here.',
+                          }
+                    }
                   />
                 )}
               </ErpSection>
@@ -347,27 +456,33 @@ function Loan({ id }: { readonly id: string }) {
           </SplitView>
         </ErpStack>
       )}
-      {open?.sheet === 'pay-out' && (
+      {open?.sheet === 'pay-out' && can('payroll_runs:edit') && status === 'approved' && (
         <PayOutSheet key={open.key} {...sheetProps} amount={num(record?.['principal'])} />
       )}
-      {open?.sheet === 'repayment' && (
-        <RepaymentSheet
-          key={open.key}
-          {...sheetProps}
-          repaymentId={open.key}
-          owed={num(record?.['outstanding']) - held}
-        />
-      )}
-      {open?.sheet === 'reschedule' && (
-        <RescheduleSheet
-          key={open.key}
-          {...sheetProps}
-          monthly={num(record?.['installment_amount'])}
-          nextDate={text(next?.['effective_date']).slice(0, 10)}
-          planned={num(record?.['outstanding']) - held}
-        />
-      )}
-      {undoing && (
+      {open?.sheet === 'repayment' &&
+        can('payroll_runs:edit') &&
+        status === 'active' &&
+        planComplete && (
+          <RepaymentSheet
+            key={open.key}
+            {...sheetProps}
+            repaymentId={open.key}
+            owed={num(record?.['outstanding']) - held}
+          />
+        )}
+      {open?.sheet === 'reschedule' &&
+        can('payroll_runs:approve') &&
+        status === 'active' &&
+        planComplete && (
+          <RescheduleSheet
+            key={open.key}
+            {...sheetProps}
+            monthly={num(record?.['installment_amount'])}
+            nextDate={text(next?.['effective_date']).slice(0, 10)}
+            planned={num(record?.['outstanding']) - held}
+          />
+        )}
+      {undoing && can('payroll_runs:approve') && undoable.has(String(undoing.id)) && (
         <UndoEntrySheet
           entryId={String(undoing.id ?? '')}
           what={`${loanEntryKind(undoing['entry_type']).label}, ${day(undoing['entry_date'])}, ${money(Math.abs(num(undoing['amount'])))}`}
