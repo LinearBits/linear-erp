@@ -73,6 +73,18 @@ describe('who else is away', () => {
   it('finds the busiest day', () => {
     expect(peakAway(request, approved)).toBe(2);
   });
+  it('counts distinct employees across long requests and clips days outside the request', () => {
+    const long = { ...request, start: '2026-01-01', end: '2026-06-01' };
+    const rows = [
+      leave('a', 'x', '2026-05-05', '2026-05-10'),
+      leave('b', 'x', '2026-05-06', '2026-05-09'),
+      leave('c', 'y', '2026-05-06', '2026-05-07'),
+      leave('d', 'z', '2025-12-03', '2026-01-01'),
+      leave('e', 'm', '2025-12-03', '2025-12-31'),
+    ];
+    expect(peakAway(long, rows)).toBe(2);
+    expect(peakAway({ ...long, end: '2026-01-01' }, rows)).toBe(1);
+  });
 });
 
 describe('startWindow', () => {

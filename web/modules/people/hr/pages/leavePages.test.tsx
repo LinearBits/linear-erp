@@ -401,6 +401,41 @@ describe('LeaveCalendarPage', () => {
 });
 
 describe('LeaveApprovalsPage', () => {
+  it('filters by employee, leave type, decision rights and overdrawn balances', () => {
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        ['p1', { id: 'p1', decision: 'direct', years: [{ year: 2026, days: 3, available: 2 }] }],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    const search = screen.getByRole('searchbox', { name: 'Search leave requests' });
+    fireEvent.change(search, { target: { value: 'ada annual' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'My decisions only' }));
+    const attention = screen.getByRole('combobox', { name: 'Requests needing attention' });
+    fireEvent.change(attention, { target: { value: 'balance' } });
+    expect(screen.getByText('Family visit')).toBeTruthy();
+    fireEvent.change(attention, { target: { value: 'overlaps' } });
+    expect(screen.getByText('No waiting leave matches these filters')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all waiting' }));
+    expect(search).toHaveProperty('value', '');
+    expect(screen.getByText('Family visit')).toBeTruthy();
+  });
+
+  it('does not show duplicate decisions while refreshed waiting and recent lists overlap', () => {
+    reads.set('entity:LeaveRequest:hr-approvals-decided', {
+      rows: [leave('p1', 'approved', soon, soon)],
+      total: 1,
+      truncated: false,
+      reasons: new Map(),
+    });
+    show(<LeaveApprovalsPage />);
+    const queue = screen.getByRole('list', { name: 'Leave requests' });
+    expect(within(queue).getAllByRole('button', { name: /Ada Lovelace/ })).toHaveLength(1);
+    expect(within(queue).getByText('Approved')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve Ada Lovelace’s leave' })).toBeNull();
+  });
+
   it('withholds review actions without the leave approval permission', () => {
     state.denied.add('leave_requests:approve');
     show(<LeaveApprovalsPage />);

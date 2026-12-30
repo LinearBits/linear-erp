@@ -5,14 +5,16 @@ import {
   KanbanSquareIcon,
   PanelRightIcon,
 } from 'lucide-react';
-import { useToast } from '@linearbits/sdk/ui';
+import { INPUT_CLS, cn, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatList } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpBoard, type ErpBoardColumn } from '@erp/components/ErpBoard';
@@ -22,7 +24,7 @@ import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import {
@@ -35,6 +37,7 @@ import { useLeaveTypeNames, usePatchParams, useStaff } from '../hooks/hooks';
 import { useEmployeeNames } from '../hooks/useEmployeeNames';
 import {
   awayAlongside,
+  exceedsBalance,
   peakAway,
   pendingSummary,
   START_WINDOWS,
@@ -78,6 +81,9 @@ export default function LeaveApprovalsPage() {
   const [showDetails, setShowDetails] = useScreenPref<boolean>('cardDetails', true);
   const [view, setView] = useViewMode(['review', 'board'] as const, 'review', 'approvalLayout');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useQueryText('q');
+  const [mine, setMine] = useState(false);
+  const [attention, setAttention] = useState('');
   const when: When = startWindowParam(params.get('when'));
   const [rejecting, setRejecting] = useState<LeaveRow | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -93,7 +99,10 @@ export default function LeaveApprovalsPage() {
   const recent = useReviewResource(`entity:LeaveRequest:hr-approvals-decided:${since}`, (signal) =>
     loadLeaveByStatus(['approved', 'rejected'], since, signal),
   );
-  const pendingRows = useMemo(() => pending.data?.rows ?? [], [pending.data]);
+  const pendingRows = useMemo(() => {
+    const settled = new Set(recent.data?.rows.map((row) => row.id));
+    return (pending.data?.rows ?? []).filter((row) => !settled.has(row.id));
+  }, [pending.data, recent.data]);
   const ids = useMemo(() => pendingRows.map((r) => r.id).sort(), [pendingRows]);
   const reviews = useReviewResource(
     ids.length ? `hr:leave-review:${ids.join(',')}` : null,
@@ -139,51 +148,49 @@ export default function LeaveApprovalsPage() {
   const typeOf = (id: string) => types.data?.get(id) ?? 'Leave';
   const awayRows = useMemo(() => away.data?.rows ?? [], [away.data]);
 
-  const base = useMemo<BoardItem[]>(() => {
-    const notMine = (row: LeaveRow) => reviews.data?.get(row.id)?.decision === 'none';
-    return [
-      // What the viewer decides comes first; each group keeps the soonest start on top.
-      ...pendingRows
-        .map((row) => ({ row, column: 'pending' as const }))
-        .sort((a, b) => Number(notMine(a.row)) - Number(notMine(b.row))),
-      ...(recent.data?.rows ?? []).map((row) => ({
-        row,
-        column: row.status === 'approved' ? ('approved' as const) : ('rejected' as const),
-      })),
-    ];
-  }, [pendingRows, recent.data, reviews.data]);
-  const items = useMemo(
-    () =>
-      base
-        .map((item) => ({ ...item, column: decided.get(item.row.id) ?? item.column }))
-        .filter(
-          (item) =>
-            when === 'all' ||
-            item.column !== 'pending' ||
-            startWindow(item.row.start, today) === when,
-        ),
-    [base, decided, when, today],
-  );
-  const waiting = useMemo(
-    () => base.filter((item) => (decided.get(item.row.id) ?? item.column) === 'pending').length,
-    [base, decided],
-  );
-  const waitingHidden =
-    when !== 'all' && waiting > 0 && !items.some((item) => item.column === 'pending');
-  const summary = useMemo(
-    () => pendingSummary(pendingRows, reviews.data, today),
-    [pendingRows, reviews.data, today],
-  );
-  const windowCounts = summary.windows;
-
   const decisionOf = (row: LeaveRow): ReviewDetails['decision'] =>
     reviews.data?.get(row.id)?.decision ?? 'none';
   const canDecide = (row: LeaveRow) => {
     const decision = decisionOf(row);
     if (decision === 'direct') return can('leave_requests:approve');
-    if (decision === 'workflow') return can('approval_workflows:approve');
+    if (decision === 'workflow')
+      return Boolean(reviews.data?.get(row.id)?.approvalId) && can('approval_workflows:approve');
     return false;
   };
+  const waitingRows = pendingRows.filter((row) => !decided.has(row.id));
+  const waiting = waitingRows.length;
+  const summary = pendingSummary(waitingRows, reviews.data, today);
+  const windowCounts = summary.windows;
+  const matches = matchTerms(search);
+  const extraFilters = Boolean(search.trim() || mine || attention);
+  const clearFilters = () => {
+    setSearch('');
+    setMine(false);
+    setAttention('');
+    patch({ when: null, q: null }, { push: true });
+  };
+  const base: BoardItem[] = [
+    ...pendingRows
+      .map((row) => ({ row, column: decided.get(row.id) ?? ('pending' as const) }))
+      .sort((a, b) => Number(canDecide(b.row)) - Number(canDecide(a.row))),
+    ...(recent.data?.rows ?? []).map((row) => ({
+      row,
+      column: row.status === 'approved' ? ('approved' as const) : ('rejected' as const),
+    })),
+  ];
+  const items = base.filter(({ row, column }) => {
+    if (!matches(nameOf(row.employeeId), typeOf(row.typeId))) return false;
+    if (column !== 'pending') return !mine && !attention;
+    if (when !== 'all' && startWindow(row.start, today) !== when) return false;
+    if (mine && !canDecide(row)) return false;
+    if (attention === 'balance') return exceedsBalance(reviews.data?.get(row.id));
+    if (attention === 'overlaps') return awayAlongside(row, awayRows).size > 0;
+    return true;
+  });
+  const waitingHidden =
+    (when !== 'all' || extraFilters) &&
+    waiting > 0 &&
+    !items.some((item) => item.column === 'pending');
 
   const settle = (row: LeaveRow, column: Column) => {
     setDecided((current) => new Map(current).set(row.id, column));
@@ -193,6 +200,7 @@ export default function LeaveApprovalsPage() {
   };
 
   const decide = async (row: LeaveRow, column: 'approved' | 'rejected', reason = '') => {
+    if (busy || !canDecide(row) || !waitingRows.some((item) => item.id === row.id)) return;
     const details = reviews.data?.get(row.id);
     setBusy(row.id);
     try {
@@ -234,10 +242,16 @@ export default function LeaveApprovalsPage() {
       empty: waitingHidden ? (
         <NoMatches
           bare
-          title="No waiting leave starts then"
-          hint={`Other start dates hold ${countOf(waiting, 'waiting request')}.`}
+          title={
+            extraFilters ? 'No waiting leave matches these filters' : 'No waiting leave starts then'
+          }
+          hint={
+            extraFilters
+              ? `There are ${countOf(waiting, 'waiting request')} in all.`
+              : `Other start dates hold ${countOf(waiting, 'waiting request')}.`
+          }
           clearLabel="Show all waiting"
-          onClear={() => patch({ when: null }, { push: true })}
+          onClear={clearFilters}
         />
       ) : undefined,
     },
@@ -309,7 +323,11 @@ export default function LeaveApprovalsPage() {
           />
         ) : (
           <ApprovalTiles
-            waiting={pending.data?.total}
+            waiting={
+              pending.data
+                ? Math.max(0, pending.data.total - pending.data.rows.length + waiting)
+                : undefined
+            }
             windowCounts={windowCounts}
             short={reviews.data ? summary.short : undefined}
             chained={reviews.data ? summary.chained : undefined}
@@ -351,7 +369,7 @@ export default function LeaveApprovalsPage() {
               value={when}
               onChange={(value) => patch({ when: value === 'all' ? null : value }, { push: true })}
               options={[
-                { value: 'all', label: 'All', count: pendingRows.length },
+                { value: 'all', label: 'All', count: waiting },
                 ...START_WINDOWS.map((w) => ({
                   value: w,
                   label: WHEN_LABELS[w],
@@ -379,6 +397,33 @@ export default function LeaveApprovalsPage() {
               >
                 Leave calendar
               </ButtonLink>
+            </>
+          }
+        />
+        <ErpToolbar
+          label="Find leave requests"
+          start={
+            <>
+              <SearchField
+                label="Search leave requests"
+                placeholder="Employee or leave type"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+                slashFocus
+                className="w-56 max-w-full"
+              />
+              <ErpSwitch label="My decisions only" checked={mine} onChange={setMine} />
+              <select
+                aria-label="Requests needing attention"
+                className={cn(INPUT_CLS, 'erp-select w-52 max-w-full')}
+                value={attention}
+                onChange={(event) => setAttention(event.target.value)}
+              >
+                <option value="">All requests</option>
+                <option value="balance">Over available balance</option>
+                <option value="overlaps">Others away at the same time</option>
+              </select>
             </>
           }
         />

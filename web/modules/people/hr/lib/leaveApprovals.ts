@@ -1,5 +1,5 @@
 import { addDays } from '@erp/kit/days';
-import { coversDay, type LeaveRow } from './people';
+import type { LeaveRow } from './people';
 
 /**
  * Deciding leave: who may decide each pending request and how
@@ -28,7 +28,12 @@ export interface ReviewDetails {
 }
 
 function num(value: unknown): number | null {
-  const n = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim()
+        ? Number(value)
+        : NaN;
   return Number.isFinite(n) ? n : null;
 }
 
@@ -102,16 +107,30 @@ export function awayAlongside(request: LeaveRow, approved: readonly LeaveRow[]):
 
 /** The busiest day of `request`: how many others are away on it. */
 export function peakAway(request: LeaveRow, approved: readonly LeaveRow[]): number {
+  const changes: { day: string; employee: string; delta: number }[] = [];
+  for (const leave of approved) {
+    if (leave.employeeId === request.employeeId || leave.status !== 'approved') continue;
+    if (leave.end < request.start || leave.start > request.end) continue;
+    changes.push({
+      day: leave.start < request.start ? request.start : leave.start,
+      employee: leave.employeeId,
+      delta: 1,
+    });
+    changes.push({
+      day: addDays(leave.end > request.end ? request.end : leave.end, 1),
+      employee: leave.employeeId,
+      delta: -1,
+    });
+  }
+  const active = new Map<string, number>();
   let peak = 0;
-  for (
-    let day = request.start, i = 0;
-    day <= request.end && i < 62;
-    day = addDays(day, 1), i += 1
-  ) {
-    const count = approved.filter(
-      (l) => l.employeeId !== request.employeeId && l.status === 'approved' && coversDay(l, day),
-    ).length;
-    peak = Math.max(peak, count);
+  for (const { employee, delta } of changes.sort(
+    (a, b) => a.day.localeCompare(b.day) || a.delta - b.delta,
+  )) {
+    const count = (active.get(employee) ?? 0) + delta;
+    if (count === 0) active.delete(employee);
+    else active.set(employee, count);
+    peak = Math.max(peak, active.size);
   }
   return peak;
 }
@@ -144,6 +163,12 @@ interface PendingSummary {
   readonly chained: number;
 }
 
+export function exceedsBalance(details: ReviewDetails | undefined): boolean {
+  return Boolean(
+    details?.years.some((y) => y.available !== null && balanceFit(y.days, y.available).short),
+  );
+}
+
 /** What the pending requests add up to: how soon they start, which overdraw, which wait on a chain. */
 export function pendingSummary(
   rows: readonly LeaveRow[],
@@ -157,12 +182,7 @@ export function pendingSummary(
     windows[startWindow(row.start, today)] += 1;
     const details = reviews?.get(row.id);
     if (details?.decision === 'workflow') chained += 1;
-    if (
-      (details?.years ?? []).some(
-        (y) => y.available !== null && balanceFit(y.days, y.available).short,
-      )
-    )
-      short += 1;
+    if (exceedsBalance(details)) short += 1;
   }
   return { windows, short, chained };
 }
