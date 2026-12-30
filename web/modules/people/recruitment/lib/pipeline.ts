@@ -36,7 +36,7 @@ const MOVES: Readonly<Record<Stage, readonly Stage[]>> = {
 };
 
 function isStage(value: string): value is Stage {
-  return value in MOVES;
+  return Object.hasOwn(MOVES, value);
 }
 
 function stageMeta(stage: string) {

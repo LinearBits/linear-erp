@@ -114,6 +114,55 @@ afterEach(() => {
 });
 
 describe('InterviewsPage', () => {
+  it('finds a room by name and keeps the same search in the day view', () => {
+    seed([room('s1', 'Interview — Ada', 'active'), room('s2', 'Interview — Bo', 'ended')]);
+    renderPage();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search interviews on this page' }), {
+      target: { value: 'ADA' },
+    });
+    expect(screen.queryByText('Interview — Bo')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'By day' }));
+    expect(screen.getByRole('button', { name: /Interview — Ada/ })).toBeTruthy();
+    expect(screen.queryByText('Interview — Bo')).toBeNull();
+  });
+
+  it('shows only ended interviews awaiting a recommendation', () => {
+    seed([
+      room('s1', 'Ada', 'active'),
+      room('s2', 'Bo', 'ended'),
+      {
+        ...room('s3', 'Cy', 'ended'),
+        recommendation: 'hire',
+      },
+    ]);
+    renderPage();
+    fireEvent.click(screen.getByRole('switch', { name: 'Live rooms only' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Needs recommendation' }));
+    expect(screen.getByText('Bo')).toBeTruthy();
+    expect(screen.queryByText('Ada')).toBeNull();
+    expect(screen.queryByText('Cy')).toBeNull();
+  });
+
+  it('filters by usable guest links and hides the copy action for expired links', () => {
+    seed([
+      { ...room('s1', 'Ada', 'active'), guestLinkEnabled: true },
+      {
+        ...room('s2', 'Bo', 'active'),
+        guestLinkEnabled: true,
+        guestToken: 'expired',
+        guestLinkExpiresAt: '2020-01-01T00:00:00Z',
+      },
+    ]);
+    renderPage('/erp/recruitment/interviews?session=s2');
+    const details = within(screen.getByRole('dialog', { name: 'Bo' }));
+    expect(details.getByText('Expired')).toBeTruthy();
+    expect(details.queryByRole('button', { name: 'Copy guest link' })).toBeNull();
+    fireEvent.click(details.getByRole('button', { name: 'Close panel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Guest links on' }));
+    expect(screen.getByText('Ada')).toBeTruthy();
+    expect(screen.queryByText('Bo')).toBeNull();
+  });
+
   it('lists the rooms on the page with when each last changed', () => {
     seed([room('s1', 'Interview — Ada', 'active'), room('s2', 'Interview — Bo', 'ended')]);
     renderPage();

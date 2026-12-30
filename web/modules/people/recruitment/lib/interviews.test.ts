@@ -43,9 +43,18 @@ describe('interview rooms', () => {
     expect(guestLinkLabel(false, '2026-11-30T10:00:00Z')).toBe('Off');
     expect(guestLinkLabel(true, '')).toBe('On');
     expect(guestLinkLabel(true, 'not a date')).toBe('On');
-    expect(guestLinkLabel(true, '2026-11-30T10:00:00Z')).toBe(
+    expect(guestLinkLabel(true, '2026-11-30T10:00:00Z', 0)).toBe(
       `On until ${stampLabel('2026-11-30T10:00:00Z')}`,
     );
+  });
+
+  it('excludes expired links even when the room is live and the link remains enabled', () => {
+    const guestLinkExpiresAt = '2026-11-30T10:00:00Z';
+    const now = Date.parse(guestLinkExpiresAt);
+    expect(guestLinkLabel(true, guestLinkExpiresAt, now)).toBe('Expired');
+    expect(
+      interviewStats([{ ...room('active', 'a1', true), guestLinkExpiresAt }], now).guestLinksOn,
+    ).toBe(0);
   });
 
   it('reads the viewer’s calendar day of a timestamp, not its UTC day', () => {

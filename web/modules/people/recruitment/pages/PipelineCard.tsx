@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MailIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayShortLabel } from '@erp/kit/days';
+import { CopyButton } from '@erp/components/CopyButton';
 import { applicationLink } from '../lib/links';
 import type { Application } from '../lib/pipeline';
 import { LinearJobsBadge } from '../components/LinearJobsBadge';
@@ -37,6 +38,7 @@ export function PipelineCard({
         <span className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1 text-ink3')}>
           <MailIcon aria-hidden="true" className="size-3 shrink-0" />
           <span className="truncate">{app.email}</span>
+          <CopyButton value={app.email} label={`Copy email for ${app.candidate}`} />
         </span>
       )}
       {!compact && app.appliedDate && (
