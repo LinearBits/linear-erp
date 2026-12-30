@@ -13,13 +13,15 @@ import { addDays, dayMediumLabel } from '@erp/kit/days';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
+import { matchTerms } from '@erp/kit/termSearch';
 import { getEntity, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -81,11 +83,15 @@ export default function AccountLedgerPage() {
   const money = (value: number) => formatMoney(value, currency);
   const [params, setParam] = useUrlParams();
   const accountId = params.get('account') ?? '';
+  const [query, setQuery] = useQueryText('line');
+  const lineSide = params.get('side');
+  const lineFilter = lineSide === 'credit' || lineSide === 'debit' ? lineSide : '';
+  const filtered = Boolean(query.trim() || lineFilter);
   const sort = params.get('sort') ?? undefined;
   const period = usePeriodRange('this-month', 'off');
   const range = period.problem ? null : period.range;
 
-  const accounts = useErpResource<EntityPage>('entity:Account:finance-ledger-picker', (signal) =>
+  const accounts = useReviewResource<EntityPage>('entity:Account:finance-ledger-picker', (signal) =>
     listEntities('Account', {
       sort: 'account_code',
       size: PAGE_SIZE,
@@ -95,11 +101,12 @@ export default function AccountLedgerPage() {
   );
   const listed = accounts.data?.items.find((a) => a.id === accountId);
   // An account past the picker's first page (linked from a statement) is read on its own.
-  const single = useErpResource<ErpRecord>(
+  const single = useReviewResource<ErpRecord>(
     accountId && accounts.data && !listed ? `entity:Account:record:${accountId}` : null,
     (signal) => getEntity('Account', accountId, signal),
   );
   const account = listed ?? single.data;
+  const accountError = accounts.error ?? single.error;
   const side = normalSide(account ? text(account, 'account_type') : undefined);
 
   // The period's movement on every account, to choose from.
@@ -123,9 +130,10 @@ export default function AccountLedgerPage() {
     () => runningLedger(lines.data?.lines ?? [], openingBalance, side),
     [lines.data, openingBalance, side],
   );
+  const ledgerMissing = !lines.data || !opening.data || !account;
   const rows = useMemo<readonly LedgerRow[]>(
     () =>
-      lines.data
+      !ledgerMissing
         ? [
             {
               id: OPENING_ID,
@@ -143,10 +151,27 @@ export default function AccountLedgerPage() {
             ...ledger.rows,
           ]
         : [],
-    [lines.data, ledger.rows, openingBalance, range?.from],
+    [ledgerMissing, ledger.rows, openingBalance, range?.from],
   );
 
-  const setAccount = (id: string) => setParam({ account: id }, { push: true });
+  const visible = useMemo(() => {
+    if (!filtered) return rows;
+    const matches = matchTerms(query);
+    return rows.filter(
+      (row) =>
+        row.id !== OPENING_ID &&
+        (!lineFilter || row[lineFilter] !== 0) &&
+        matches(row.reference, row.memo, row.postedBy, row.sourceType, row.date, row.journalId),
+    );
+  }, [filtered, query, lineFilter, rows]);
+  const clearLines = () => {
+    setQuery('');
+    setParam({ line: '', side: '' });
+  };
+  const setAccount = (id: string) => {
+    setQuery('');
+    setParam({ account: id, line: '', side: '' }, { push: true });
+  };
   const movementRows = useMemo(
     () => sortRowsBy(movement.data?.rows ?? [], sort, movementSortValue),
     [movement.data?.rows, sort],
@@ -169,9 +194,17 @@ export default function AccountLedgerPage() {
   const accountLabel = account
     ? `${text(account, 'account_code')} ${text(account, 'account_name')}`.trim()
     : '';
-  const loadingLedger = (lines.loading && !lines.data) || (opening.loading && !opening.data);
-  const ledgerError = lines.error ?? opening.error;
-  const ledgerMissing = !lines.data || !opening.data;
+  const loadingLedger =
+    ledgerMissing && (lines.loading || opening.loading || accounts.loading || single.loading);
+  const ledgerError = lines.error ?? opening.error ?? accountError;
+  const refreshError =
+    lines.lastError ?? opening.lastError ?? accounts.lastError ?? single.lastError;
+  const reloadLedger = () => {
+    lines.reload();
+    opening.reload();
+    accounts.reload();
+    single.reload();
+  };
 
   return (
     <ErpPage
@@ -185,9 +218,9 @@ export default function AccountLedgerPage() {
           {accountId && (
             <ReportCsvButton
               title={`Ledger ${accountLabel} ${range?.from ?? ''} ${range?.to ?? ''}`}
-              header={['Date', 'Reference', 'Description', 'Debit', 'Credit', 'Balance']}
+              header={['Date', 'Reference', 'Description', 'Debit', 'Credit', 'Running balance']}
               rows={() =>
-                rows.map((r) => [
+                visible.map((r) => [
                   r.id === OPENING_ID ? '' : r.date,
                   r.reference,
                   r.memo,
@@ -196,7 +229,7 @@ export default function AccountLedgerPage() {
                   r.balance.toFixed(decimals),
                 ])
               }
-              disabled={rows.length === 0}
+              disabled={visible.length === 0 || Boolean(lines.data?.truncated)}
             />
           )}
           <RefreshButton
@@ -204,12 +237,11 @@ export default function AccountLedgerPage() {
             loading={lines.loading || opening.loading || movement.loading}
             onClick={() => {
               if (accountId) {
-                lines.reload();
-                opening.reload();
+                reloadLedger();
               } else {
                 movement.reload();
+                accounts.reload();
               }
-              accounts.reload();
             }}
           />
         </>
@@ -312,7 +344,7 @@ export default function AccountLedgerPage() {
           <>
             {loadingLedger ? (
               <KpiStripSkeleton count={5} />
-            ) : ledgerError ? null : (
+            ) : ledgerMissing ? null : (
               <KpiRow label="Account ledger summary" busy={lines.loading || opening.loading}>
                 <StatTile
                   icon={WalletIcon}
@@ -332,9 +364,15 @@ export default function AccountLedgerPage() {
                 />
                 <StatTile
                   icon={ScaleIcon}
-                  label="Closing balance"
+                  label={lines.data?.truncated ? 'Partial balance' : 'Closing balance'}
                   value={money(ledger.closing)}
-                  hint={range ? `On ${dayMediumLabel(range.to)}` : undefined}
+                  hint={
+                    lines.data?.truncated
+                      ? 'After the last loaded line'
+                      : range
+                        ? `On ${dayMediumLabel(range.to)}`
+                        : undefined
+                  }
                   tone={ledger.closing < 0 ? 'warn' : 'neutral'}
                 />
                 <StatTile
@@ -352,49 +390,117 @@ export default function AccountLedgerPage() {
                 closing balance covers only the lines shown.
               </Notice>
             )}
+            {!ledgerMissing && refreshError && (
+              <RefreshFailed
+                quiet
+                what="the account ledger"
+                error={refreshError}
+                onRetry={reloadLedger}
+              />
+            )}
             {ledgerError && ledgerMissing ? (
               <LoadFailed
                 title="Could not load this account's ledger"
                 error={ledgerError}
-                onRetry={() => {
-                  lines.reload();
-                  opening.reload();
-                }}
+                onRetry={reloadLedger}
               />
-            ) : (
+            ) : !ledgerMissing ? (
               <ErpSection
                 id="ledger"
                 title="Ledger lines"
-                count={lines.data ? ledger.rows.length : undefined}
+                count={filtered ? visible.length : ledger.rows.length}
                 description={range ? rangeTitle(range.from, range.to) : undefined}
                 landmark
                 resetKeys={[accountId, range?.from, range?.to]}
               >
+                <ErpToolbar
+                  label="Ledger filters"
+                  print="params"
+                  start={
+                    <>
+                      <SearchField
+                        label="Search ledger lines"
+                        placeholder="Journal, source or description"
+                        value={query}
+                        onChange={setQuery}
+                      />
+                      <select
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        aria-label="Posting side"
+                        value={lineFilter}
+                        onChange={(e) => setParam({ side: e.target.value })}
+                      >
+                        <option value="">Both sides</option>
+                        <option value="debit">Debits</option>
+                        <option value="credit">Credits</option>
+                      </select>
+                      {filtered && (
+                        <Btn variant="quiet" onClick={clearLines}>
+                          Clear line filters
+                        </Btn>
+                      )}
+                    </>
+                  }
+                />
+                {filtered && (
+                  <Notice size="xs">
+                    Balances include every posting up to each line. The footer totals only the lines
+                    shown.
+                  </Notice>
+                )}
                 <DataTable
                   label={`Ledger of ${accountLabel || 'the account'}${range ? `, ${rangeTitle(range.from, range.to)}` : ''}`}
                   columns={ledgerRowColumns(money)}
-                  rows={rows}
+                  rows={visible}
                   rowKey={(row) => row.id}
                   loading={lines.loading || opening.loading}
                   failed={ledgerError !== null}
-                  empty={{
-                    icon: <BookOpenTextIcon />,
-                    title: 'No postings in this period',
-                    hint: 'Pick a longer period, or another account.',
-                  }}
+                  empty={
+                    filtered
+                      ? noMatchesEmpty({
+                          query,
+                          onClear: clearLines,
+                          hint: 'Try another journal, description or side.',
+                        })
+                      : {
+                          icon: <BookOpenTextIcon />,
+                          title: 'No postings in this period',
+                          hint: 'Pick a longer period, or another account.',
+                        }
+                  }
                   footer={
-                    <tr>
-                      <th scope="row" colSpan={4} className={cn(CELL, 'text-start')}>
-                        Closing balance
-                      </th>
-                      <td className={cn(CELL, 'erp-num')}>{money(ledger.totalDebit)}</td>
-                      <td className={cn(CELL, 'erp-num')}>{money(ledger.totalCredit)}</td>
-                      <td className={cn(CELL, 'erp-num font-semibold')}>{money(ledger.closing)}</td>
-                    </tr>
+                    visible.length > 0 ? (
+                      <tr>
+                        <th scope="row" colSpan={4} className={cn(CELL, 'text-start')}>
+                          {filtered
+                            ? 'Total shown'
+                            : lines.data?.truncated
+                              ? 'Partial balance'
+                              : 'Closing balance'}
+                        </th>
+                        <td className={cn(CELL, 'erp-num')}>
+                          {money(
+                            filtered
+                              ? visible.reduce((sum, r) => sum + r.debit, 0)
+                              : ledger.totalDebit,
+                          )}
+                        </td>
+                        <td className={cn(CELL, 'erp-num')}>
+                          {money(
+                            filtered
+                              ? visible.reduce((sum, r) => sum + r.credit, 0)
+                              : ledger.totalCredit,
+                          )}
+                        </td>
+                        <td className={cn(CELL, 'erp-num font-semibold')}>
+                          {filtered ? '—' : money(ledger.closing)}
+                        </td>
+                      </tr>
+                    ) : undefined
                   }
                 />
               </ErpSection>
-            )}
+            ) : null}
           </>
         )}
       </ErpStack>

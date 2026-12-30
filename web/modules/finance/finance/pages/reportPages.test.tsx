@@ -363,6 +363,56 @@ describe('Financial statements', () => {
 });
 
 describe('Account ledger', () => {
+  const ledgerUrl = '/?account=a1&from=2026-11-01&to=2026-11-30';
+  const seedLedger = () => {
+    mocks.answers['entity:TransactionLedger:account:a1:'] = {
+      lines: [
+        {
+          id: 'a',
+          transaction_date: '2026-11-05',
+          reference_number: 'J-1',
+          debit: 30,
+          notes: 'Deposit',
+        },
+        {
+          id: 'b',
+          transaction_date: '2026-11-06',
+          reference_number: 'J-2',
+          credit: 10,
+          notes: 'Refund',
+        },
+      ],
+      total: 2,
+      truncated: false,
+    };
+  };
+
+  it('keeps the original running balance when filtering to one side and one journal', () => {
+    seedLedger();
+    renderAt(<AccountLedgerPage />, ledgerUrl);
+    const table = screen.getByRole('table', { name: /^Ledger of/ });
+    fireEvent.change(screen.getByLabelText('Posting side'), { target: { value: 'credit' } });
+    expect(within(table).queryByText('J-1')).toBeNull();
+    expect(within(table).getByText('J-2').closest('tr')?.textContent).toContain('$820.00');
+    expect(within(table).getByText('Total shown').closest('tr')?.textContent).toContain('$10.00');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search ledger lines' }), {
+      target: { value: 'deposit' },
+    });
+    expect(within(table).queryByText('J-2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear line filters' }));
+    expect(within(table).getByText('Opening balance')).toBeTruthy();
+    expect(within(table).getByText('J-1')).toBeTruthy();
+  });
+
+  it('does not display or export a zero opening balance when the trial balance fails', () => {
+    seedLedger();
+    mocks.failing.add('fn:getTrialBalance:');
+    renderAt(<AccountLedgerPage />, ledgerUrl);
+    expect(screen.getByText("Could not load this account's ledger")).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /^Ledger of/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /CSV/ })).toHaveProperty('disabled', true);
+  });
+
   it('lists every account’s movement, sortable, and opens one', () => {
     renderAt(<AccountLedgerPage />, '/?from=2026-11-01&to=2026-11-30');
     const table = screen.getByRole('table', { name: 'Movement per account' });
