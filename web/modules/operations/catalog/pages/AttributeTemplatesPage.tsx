@@ -3,17 +3,19 @@ import { Link } from 'react-router-dom';
 import { CheckIcon, PlusIcon, ShapesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatCount } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { createEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpEmpty, ErpGrid, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import {
   ATTRIBUTE_TEMPLATES,
@@ -21,7 +23,15 @@ import {
   type AttributeTemplate,
 } from '../lib/attributeTemplates';
 
-function TemplateValues({ template }: { readonly template: AttributeTemplate }) {
+function TemplateValues({
+  template,
+  picked,
+  onPick,
+}: {
+  readonly template: AttributeTemplate;
+  readonly picked?: readonly string[] | undefined;
+  readonly onPick?: ((values: readonly string[]) => void) | undefined;
+}) {
   return (
     <ul className="m-0 flex list-none flex-wrap gap-1 p-0" aria-label={`${template.name} values`}>
       {template.values.map((v) => (
@@ -39,7 +49,25 @@ function TemplateValues({ template }: { readonly template: AttributeTemplate }) 
               style={{ backgroundColor: v.color }}
             />
           )}
-          {v.value}
+          {onPick ? (
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={picked?.includes(v.value)}
+                onChange={(event) => {
+                  const next = picked ?? [];
+                  onPick(
+                    event.target.checked
+                      ? [...next, v.value]
+                      : next.filter((value) => value !== v.value),
+                  );
+                }}
+              />
+              {v.value}
+            </label>
+          ) : (
+            v.value
+          )}
         </li>
       ))}
     </ul>
@@ -58,44 +86,91 @@ export default function AttributeTemplatesPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hideAdded, setHideAdded] = useScreenPref<boolean>('hideAdded', false);
+  const [query, setQuery] = useQueryText('q');
+  const [custom, setCustom] = useState<ReadonlyMap<string, readonly string[]>>(new Map());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [created, setCreated] = useState<ReadonlyMap<string, string>>(new Map());
   const listRef = useRef<HTMLDivElement>(null);
   useFocusRescue(listRef);
   const attributes = useErpResource('entity:ProductAttribute:catalog-templates', (signal) =>
-    listEntities('ProductAttribute', {
-      size: 200,
-      fields: ['id', 'attribute_code', 'attribute_name'],
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('ProductAttribute', {
+          page,
+          size,
+          sort: 'attribute_name',
+          fields: ['id', 'attribute_code', 'attribute_name'],
+          signal,
+        }),
+      { maxPages: Infinity },
+    ),
   );
   const codes = useMemo(
     () =>
-      new Map((attributes.data?.items ?? []).map((a) => [str(a['attribute_code']), String(a.id)])),
-    [attributes.data],
+      new Map([
+        ...created,
+        ...(attributes.data?.items ?? []).map(
+          (a) => [str(a['attribute_code']).toLowerCase(), String(a.id)] as const,
+        ),
+      ]),
+    [attributes.data, created],
   );
   const addedCount = ATTRIBUTE_TEMPLATES.filter((t) => codes.has(t.code)).length;
-  const shown =
-    hideAdded && attributes.data
-      ? ATTRIBUTE_TEMPLATES.filter((t) => !codes.has(t.code))
-      : ATTRIBUTE_TEMPLATES;
+  const term = query.trim().toLowerCase();
+  const shown = ATTRIBUTE_TEMPLATES.filter(
+    (template) =>
+      (!hideAdded || !attributes.data || !codes.has(template.code)) &&
+      (!term ||
+        [template.name, template.code, template.hint, ...template.values.map((v) => v.value)].some(
+          (value) => value.toLowerCase().includes(term),
+        )),
+  );
+  const canCreate =
+    can('productattribute:create') &&
+    Boolean(attributes.data && !attributes.data.truncated && !attributes.error);
+  const chosen = shown.filter((t) => selected.has(t.id) && !codes.has(t.code));
+  const subset = (template: AttributeTemplate) => {
+    const values = custom.get(template.id);
+    return values
+      ? template.values.filter((value) => values.includes(value.value))
+      : template.values;
+  };
+  const changeSelection = (id: string, checked: boolean) => {
+    const next = new Set(selected);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setSelected(next);
+  };
 
-  const create = async (template: AttributeTemplate) => {
-    if (busy !== null) return;
-    setBusy(template.id);
+  const create = async (templates: readonly AttributeTemplate[]) => {
+    if (
+      busy !== null ||
+      !canCreate ||
+      templates.some((t) => codes.has(t.code) || subset(t).length === 0)
+    )
+      return;
     setError(null);
-    try {
-      await createEntity('ProductAttribute', templateAttribute(template));
-      invalidateErpResources('entity:ProductAttribute:');
-      toast.push(
-        `${template.name} added with ${countOf(template.values.length, 'value')}`,
-        'success',
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error && err.message ? err.message : `${template.name} was not added.`,
-      );
-    } finally {
-      setBusy(null);
+    let completed = 0;
+    for (const template of templates) {
+      setBusy(template.id);
+      try {
+        const record = await createEntity(
+          'ProductAttribute',
+          templateAttribute({ ...template, values: subset(template) }),
+        );
+        const id = str(record?.id);
+        setCreated((prev) => new Map(prev).set(template.code, id));
+        completed += 1;
+      } catch (err) {
+        const reason =
+          err instanceof Error && err.message ? err.message : 'Could not add this template.';
+        setError(`${template.name}: ${reason}`);
+        break;
+      }
     }
+    invalidateErpResources('entity:ProductAttribute:');
+    setBusy(null);
+    if (completed) toast.push(`Added ${countOf(completed, 'attribute')}`, 'success');
   };
 
   return (
@@ -116,6 +191,9 @@ export default function AttributeTemplatesPage() {
     >
       <ErpStack>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {attributes.data?.truncated && (
+          <ErpFormError>Only some attributes loaded. Refresh before adding templates.</ErpFormError>
+        )}
         {attributes.error && (
           <LoadFailed
             title="Could not check your attributes."
@@ -126,16 +204,43 @@ export default function AttributeTemplatesPage() {
         <ErpToolbar
           label="Templates"
           start={
-            <p className={cn(chromeText.sm, 'tabular-nums text-ink2')}>
-              {attributes.data
-                ? `${countOf(ATTRIBUTE_TEMPLATES.length, 'template')} · ${formatCount(addedCount)} added`
-                : countOf(ATTRIBUTE_TEMPLATES.length, 'template')}
-            </p>
+            <>
+              <SearchField
+                label="Find a template or value"
+                value={query}
+                onChange={setQuery}
+                className="w-full max-w-xs"
+                slashFocus
+              />
+              <p className={cn(chromeText.sm, 'tabular-nums text-ink2')}>
+                {attributes.data
+                  ? `${countOf(ATTRIBUTE_TEMPLATES.length, 'template')} · ${formatCount(addedCount)} added`
+                  : countOf(ATTRIBUTE_TEMPLATES.length, 'template')}
+              </p>
+            </>
           }
-          end={<ErpSwitch label="Hide added" checked={hideAdded} onChange={setHideAdded} />}
+          end={
+            <>
+              <ErpSwitch label="Hide added" checked={hideAdded} onChange={setHideAdded} />
+              {chosen.length > 0 && (
+                <Btn
+                  size="sm"
+                  variant="primary"
+                  disabled={
+                    busy !== null || !canCreate || chosen.some((t) => subset(t).length === 0)
+                  }
+                  onClick={() => void create(chosen)}
+                >
+                  Add selected ({formatCount(chosen.length)})
+                </Btn>
+              )}
+            </>
+          }
         />
         <div ref={listRef} tabIndex={-1} className="outline-none">
-          {shown.length === 0 ? (
+          {shown.length === 0 && term ? (
+            <NoMatches title="No matching templates" onClear={() => setQuery('')} query={query} />
+          ) : shown.length === 0 ? (
             <ErpEmpty
               icon={<CheckIcon />}
               title="Every template is added"
@@ -167,7 +272,7 @@ export default function AttributeTemplatesPage() {
                           {template.name}
                         </p>
                         <p className={cn(chromeText.xs, 'text-ink3')}>
-                          {`${countOf(template.values.length, 'value')} · ${template.hint}`}
+                          {`${countOf(subset(template).length, 'value')} · ${template.hint}`}
                         </p>
                       </div>
                       {!attributes.data ? (
@@ -183,6 +288,10 @@ export default function AttributeTemplatesPage() {
                             Added
                           </Chip>
                         </Link>
+                      ) : codes.has(template.code) ? (
+                        <Chip tone="good" icon={<CheckIcon className="size-3" />}>
+                          Added
+                        </Chip>
                       ) : (
                         <Btn
                           variant="ghost"
@@ -190,16 +299,60 @@ export default function AttributeTemplatesPage() {
                           loading={busy === template.id}
                           disabled={
                             (busy !== null && busy !== template.id) ||
-                            !can('productattribute:create')
+                            !canCreate ||
+                            subset(template).length === 0
                           }
                           icon={<PlusIcon className="size-3.5" />}
-                          onClick={() => void create(template)}
+                          onClick={() => void create([template])}
                         >
                           {busy === template.id ? 'Adding…' : 'Add'}
                         </Btn>
                       )}
                     </div>
-                    <TemplateValues template={template} />
+                    {!codes.has(template.code) && canCreate && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className={cn(chromeText.sm, 'flex items-center gap-1')}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${template.name}`}
+                            checked={selected.has(template.id)}
+                            disabled={busy !== null}
+                            onChange={(event) => changeSelection(template.id, event.target.checked)}
+                          />
+                          Select
+                        </label>
+                        <Btn
+                          variant="quiet"
+                          size="xs"
+                          aria-expanded={custom.has(template.id)}
+                          disabled={busy !== null}
+                          onClick={() => {
+                            const next = new Map(custom);
+                            if (next.has(template.id)) next.delete(template.id);
+                            else
+                              next.set(
+                                template.id,
+                                template.values.map((value) => value.value),
+                              );
+                            setCustom(next);
+                          }}
+                        >
+                          {custom.has(template.id) ? 'Reset values' : 'Choose values'}
+                        </Btn>
+                      </div>
+                    )}
+                    <fieldset className="m-0 min-w-0 border-0 p-0" disabled={busy !== null}>
+                      <TemplateValues
+                        template={template}
+                        picked={custom.get(template.id)}
+                        onPick={
+                          custom.has(template.id) && !codes.has(template.code)
+                            ? (values) =>
+                                setCustom((prev) => new Map(prev).set(template.id, values))
+                            : undefined
+                        }
+                      />
+                    </fieldset>
                   </li>
                 );
               })}

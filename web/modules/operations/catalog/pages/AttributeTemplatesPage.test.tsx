@@ -77,6 +77,51 @@ afterEach(() => {
 });
 
 describe('AttributeTemplatesPage', () => {
+  it('finds templates by their values and creates the selected subset in template order', async () => {
+    mocks.createEntity.mockResolvedValue({ id: 'a1' });
+    renderTemplates();
+    fireEvent.change(screen.getByLabelText('Find a template or value'), {
+      target: { value: 'Navy' },
+    });
+    const card = screen.getByRole('list', { name: 'Color values' }).closest('li')!;
+    expect(screen.queryByRole('list', { name: 'Size values' })).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'Choose values' }));
+    fireEvent.click(within(card).getByRole('checkbox', { name: 'Black' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(mocks.createEntity).toHaveBeenCalledOnce());
+    expect(mocks.createEntity.mock.calls[0]?.[1].values[0]).toEqual({
+      value: 'White',
+      color: '#ffffff',
+      display_order: 0,
+    });
+  });
+
+  it('retries only the remaining selected templates after a partial batch failure', async () => {
+    mocks.createEntity
+      .mockResolvedValueOnce({ id: 'a1' })
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ id: 'a2' });
+    renderTemplates();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Color' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Size' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected (2)' }));
+    expect(await screen.findByText('Size: Offline')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add selected (1)' }));
+    await waitFor(() => expect(mocks.createEntity).toHaveBeenCalledTimes(3));
+    expect(mocks.createEntity.mock.calls.map((call) => call[1].attribute_code)).toEqual([
+      'color',
+      'size',
+      'size',
+    ]);
+  });
+
+  it('recognizes existing codes regardless of case', () => {
+    mocks.codes = ['COLOR'];
+    renderTemplates();
+    expect(screen.getByRole('link', { name: 'Added' }).getAttribute('href')).toBe(
+      '/erp/catalog/attributes?record=a0',
+    );
+  });
   it('shows every template and links the ones already added', () => {
     mocks.codes = [first.code];
     renderTemplates();
