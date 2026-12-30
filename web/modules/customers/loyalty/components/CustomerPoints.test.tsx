@@ -79,6 +79,24 @@ describe('loyalty on the customer page', () => {
     ]);
   });
 
+  it('copies fractional balances and refreshes the customer summary', async () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      api.points = {
+        data: { balance: 1.1256, earned: 2.1256, redeemed: 1, tier: 'Gold', status: 'active' },
+        reload: vi.fn(),
+      };
+      show(<CustomerPointsPanel {...props} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Copy points summary' }));
+      expect(write).toHaveBeenCalledWith(
+        'Balance: 1.1256 points\nEarned: 2.1256\nRedeemed: 1\nTier: Gold',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh points' }));
+      expect(api.points.reload).toHaveBeenCalledTimes(1);
+    } finally {
+      write.mockRestore();
+    }
+  });
   it('shows what they hold', () => {
     api.points = {
       data: {

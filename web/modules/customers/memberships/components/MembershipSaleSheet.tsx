@@ -1,3 +1,4 @@
+import { CopyButton } from '@erp/components/CopyButton';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { createRetryKey } from '@erp/kit/retryKey';
@@ -206,6 +207,12 @@ export function MembershipSaleSheet({
                 <dt className={cn(chromeText.xs, 'text-ink3')}>{quoteTerms(offer)}</dt>
                 <dd className={cn(chromeText.base, 'erp-num m-0 text-start font-medium text-ink')}>
                   {priceText(offer.price, offer.currency)}
+                </dd>
+                <dd className="m-0">
+                  <CopyButton
+                    text="Copy quote"
+                    value={`${quoteTerms(offer)}\n${priceText(offer.price, offer.currency)}`}
+                  />
                 </dd>
               </dl>
             ) : (

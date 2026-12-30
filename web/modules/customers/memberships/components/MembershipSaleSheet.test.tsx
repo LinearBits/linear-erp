@@ -117,6 +117,15 @@ describe('MembershipSaleSheet', () => {
     type('Tier', 't1');
     expect(screen.getByText('Gold, 12 months: Jan 1, 2027 to Dec 31, 2027')).toBeTruthy();
     expect(screen.getByText('$120.00 before tax')).toBeTruthy();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy quote' }));
+      expect(write).toHaveBeenCalledWith(
+        'Gold, 12 months: Jan 1, 2027 to Dec 31, 2027\n$120.00 before tax',
+      );
+    } finally {
+      write.mockRestore();
+    }
     send(/^Sell and invoice/);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mocks.call).toHaveBeenCalledWith('sellMembership', {

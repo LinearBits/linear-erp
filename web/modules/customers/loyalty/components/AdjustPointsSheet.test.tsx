@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   balanceError: null as string | null,
   balanceRetrying: false,
+  balance: 40,
 }));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -19,7 +20,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('../lib/loyaltyApi', () => ({
   usePointsBalance: () => ({
-    data: mocks.balanceError ? undefined : 40,
+    data: mocks.balanceError ? undefined : mocks.balance,
     error: mocks.balanceRetrying ? null : mocks.balanceError,
     errorStatus: null,
     loading: mocks.balanceRetrying,
@@ -46,6 +47,7 @@ afterEach(() => {
   vi.clearAllMocks();
   mocks.balanceError = null;
   mocks.balanceRetrying = false;
+  mocks.balance = 40;
 });
 
 function openSheet(onClose = vi.fn()) {
@@ -56,6 +58,22 @@ function openSheet(onClose = vi.fn()) {
 const points = () => screen.getByRole('spinbutton', { name: 'Points' });
 
 describe('AdjustPointsSheet', () => {
+  it('fills a whole-point reversal and previews its fractional remainder', () => {
+    mocks.balance = 40.1256;
+    openSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Take points back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use available whole points' }));
+    expect((points() as HTMLInputElement).value).toBe('40');
+    expect(screen.getByText('Holds 40.1256 points · 0.1256 after this')).toBeTruthy();
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+  it('blocks reversal from an unreadable balance even on form submission', () => {
+    mocks.balanceError = 'Offline';
+    openSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Take points back' }));
+    fireEvent.submit(points().closest('form')!);
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
   it('puts a refused amount on the points field and focuses it', () => {
     openSheet();
     fireEvent.click(screen.getByRole('button', { name: 'Take points back' }));

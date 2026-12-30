@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
-import { countOf, formatCount } from '@erp/kit/format';
+import { countOf } from '@erp/kit/format';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -18,6 +18,7 @@ import {
   adjustPath,
   draftChanged,
   errorText,
+  formatPoints,
   newAdjustKey,
   type AdjustDraft,
   type AdjustField,
@@ -54,6 +55,7 @@ export function AdjustPointsSheet({
   const [failedTries, setFailedTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
   const attemptKey = useRef<string | null>(null);
   const { kind, customerId, points, reason, reference } = draft;
   const balance = usePointsBalance(customerId, open);
@@ -89,7 +91,11 @@ export function AdjustPointsSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (
+      writing.current ||
+      (kind === 'take-back' && (balance.loading || balanceError || current === null))
+    )
+      return;
     attemptKey.current ??= newAdjustKey();
     const result = adjustBody({ ...draft, balance: current, key: attemptKey.current });
     if (!result.ok) {
@@ -98,6 +104,7 @@ export function AdjustPointsSheet({
       setFailedTries((n) => n + 1);
       return;
     }
+    writing.current = true;
     setSaving(true);
     try {
       await erpRequest(adjustPath(kind), { method: 'POST', body: result.body });
@@ -117,6 +124,7 @@ export function AdjustPointsSheet({
     } catch (err) {
       setError(errorText(err, 'The points did not change.'));
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
@@ -138,7 +146,11 @@ export function AdjustPointsSheet({
               form={formId}
               variant="primary"
               loading={saving}
-              disabled={!customerId}
+              disabled={
+                !customerId ||
+                (kind === 'take-back' &&
+                  (balance.loading || Boolean(balanceError) || current === null))
+              }
             >
               {kind === 'award' ? 'Give points' : 'Take points back'}
             </Btn>
@@ -173,9 +185,22 @@ export function AdjustPointsSheet({
                 ? 'Reading their balance…'
                 : current === null
                   ? 'Not enrolled yet: giving points opens their account.'
-                  : `Holds ${countOf(current, 'point')}${after !== null && amount > 0 ? ` · ${formatCount(after)} after this` : ''}`}
+                  : `Holds ${formatPoints(current)} ${current === 1 ? 'point' : 'points'}${after !== null && amount > 0 ? ` · ${formatPoints(after)} after this` : ''}`}
             </p>
           ) : null}
+          {kind === 'take-back' &&
+            !balance.loading &&
+            !balanceError &&
+            current !== null &&
+            current >= 1 && (
+              <Btn
+                variant="quiet"
+                size="xs"
+                onClick={() => edit({ points: String(Math.floor(current)) })}
+              >
+                Use available whole points
+              </Btn>
+            )}
           <div className="grid grid-cols-2 gap-3">
             <Field label="Points" required error={fieldError('points')}>
               <TextInput
