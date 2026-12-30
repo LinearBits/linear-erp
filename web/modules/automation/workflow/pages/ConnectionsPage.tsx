@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { CableIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, RADIUS_SHELL, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, RADIUS_SHELL, Skeleton } from '@linearbits/sdk/ui';
 import { LoadFailed as PartFailed } from '@erp/components/CommerceBlocks';
 import {
   AutomationList,
@@ -71,7 +71,11 @@ function useOpened() {
     if (next.has(id)) setAsked(id);
     else if (asked === id) setAsked(null);
   };
-  return { opened, linked, toggle } as const;
+  const collapse = () => {
+    setOpened(new Set());
+    setAsked(null);
+  };
+  return { opened, linked, toggle, collapse } as const;
 }
 
 /** `/erp/workflow/connections`: what happens by itself in every app, record by record. */
@@ -81,17 +85,29 @@ export default function ConnectionsPage() {
   const { access, connections, failures, ready } = read;
   const [query, setQuery] = useQueryText('q');
   const [app, setApp] = useQueryParam('app', '');
-  const { opened, linked, toggle } = useOpened();
+  const [coverage, setCoverage] = useQueryParam('coverage', '', {
+    allowed: ['used', 'unused', 'approval'],
+  });
+  const { opened, linked, toggle, collapse } = useOpened();
 
   const inApp = useMemo(
     () => (candidate: ConnectedApp) =>
       !app || candidate.modules.includes(app) || candidate.title === appTitle(app),
     [app, appTitle],
   );
-  const found = useMemo(
-    () => findConnections(connections.apps, query, inApp),
-    [connections.apps, inApp, query],
-  );
+  const found = useMemo(() => {
+    const matches = findConnections(connections.apps, query, inApp);
+    if (!coverage) return matches;
+    return matches.flatMap(({ app, records }) => {
+      const active = new Set(app.records.slice(0, app.used));
+      const selected = records.filter(({ record }) => {
+        if (!isKindOfRecord(record)) return false;
+        if (coverage === 'approval') return record.chains.length > 0;
+        return active.has(record) === (coverage === 'used');
+      });
+      return selected.length ? [{ app, records: selected }] : [];
+    });
+  }, [connections.apps, inApp, query, coverage]);
   const searching = query.trim() !== '';
   const total = connections.apps.flatMap(({ records }) => records.filter(isKindOfRecord)).length;
   const used = connections.apps.flatMap((each) =>
@@ -109,12 +125,12 @@ export default function ConnectionsPage() {
 
   const matches = matchTerms(query);
   const loose = (workflows: readonly WorkflowRow[]) =>
-    app ? NO_WORKFLOWS : workflows.filter(({ name, starts }) => matches(name, starts));
+    app || coverage ? NO_WORKFLOWS : workflows.filter(({ name, starts }) => matches(name, starts));
   const byHand = loose(connections.workflows);
   const paused = loose(connections.paused);
-  const tables = app ? [] : connections.rules.filter(({ title }) => matches(title));
+  const tables = app || coverage ? [] : connections.rules.filter(({ title }) => matches(title));
 
-  const whole = searching || app !== '';
+  const whole = searching || app !== '' || coverage !== '';
   const active = whole ? found : found.filter(({ app: each }) => each.used > 0);
   const idle = whole ? [] : found.filter(({ app: each }) => each.used === 0);
   const unseen = [!access.rules && 'rules', !access.chains && 'approval chains'].filter(
@@ -123,6 +139,7 @@ export default function ConnectionsPage() {
   const showAll = () => {
     setQuery('');
     setApp(null);
+    setCoverage(null);
   };
   const section = (heading: 'h2' | 'h3') => (each: (typeof found)[number]) => (
     <ConnectedAppSection
@@ -182,6 +199,27 @@ export default function ConnectionsPage() {
                   .filter(([module]) => module !== '')}
                 onChange={(next) => setApp(next || null)}
               />
+              <FilterSelect
+                label="Record coverage"
+                everything="All records"
+                value={coverage}
+                current={coverage}
+                options={[
+                  ['used', 'In use'],
+                  ['unused', 'No visible connections'],
+                  ...(access.chains ? [['approval', 'Approval chains'] as const] : []),
+                ]}
+                onChange={(next) =>
+                  setCoverage(
+                    next === 'used' || next === 'unused' || next === 'approval' ? next : null,
+                  )
+                }
+              />
+              {opened.size > 0 && (
+                <Btn variant="quiet" onClick={collapse}>
+                  Collapse all
+                </Btn>
+              )}
             </>
           }
           end={
@@ -215,7 +253,9 @@ export default function ConnectionsPage() {
           whole ? (
             <NoMatches
               query={query}
-              {...(searching ? {} : { title: 'Nothing is known about this app' })}
+              {...(searching
+                ? {}
+                : { title: coverage ? 'No matching records' : 'Nothing is known about this app' })}
               hint="Try the name of a record, or what happens to it."
               onClear={showAll}
             />

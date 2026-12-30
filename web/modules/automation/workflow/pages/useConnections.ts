@@ -10,7 +10,8 @@ import { PLACES_KEY } from '@erp/components/EntityAutomationsRules';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { oldestRead, readTimeOf } from '@erp/kit/format';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   refreshWorkflows,
   useAutomationCatalog,
@@ -23,8 +24,7 @@ import { workflowRows } from '../lib/workflowList';
 const NOTHING: readonly never[] = [];
 
 /** A failure stays one while it is tried again. */
-const failureOf = ({ data, error, lastError }: ErpResource<unknown>) =>
-  data === undefined ? (error ?? lastError ?? null) : null;
+const failureOf = ({ error, lastError }: ErpResource<unknown>) => lastError ?? error ?? null;
 
 const answered = (read: ErpResource<unknown>) =>
   read.data !== undefined || failureOf(read) !== null || !read.loading;
@@ -35,13 +35,13 @@ export function useConnections() {
   const appTitle = useModuleTitle();
   useAutomationChangeSync(refreshWorkflows);
   const catalog = useAutomationCatalog();
-  const workflows = useErpResource(access.workflows ? WORKFLOWS_KEY : null, listWorkflows);
-  const places = useErpResource(access.rules ? PLACES_KEY : null, fetchRulePlaces);
-  const rules = useErpResource(
+  const workflows = useReviewResource(access.workflows ? WORKFLOWS_KEY : null, listWorkflows);
+  const places = useReviewResource(access.rules ? PLACES_KEY : null, fetchRulePlaces);
+  const rules = useReviewResource(
     access.rules ? `${RECORD_AUTOMATION_KEY}logic:all` : null,
     (signal) => fetchRuleIndex(signal),
   );
-  const chains = useErpResource(access.chains ? `${CHAINS_KEY}all` : null, (signal) =>
+  const chains = useReviewResource(access.chains ? `${CHAINS_KEY}all` : null, (signal) =>
     fetchApprovalChains(signal),
   );
 
