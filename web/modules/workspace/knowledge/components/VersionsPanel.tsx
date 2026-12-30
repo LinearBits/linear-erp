@@ -13,7 +13,9 @@ import { countOf, formatCount, formatDate } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { CopyButton } from '@erp/components/CopyButton';
+import { matchTerms } from '@erp/kit/termSearch';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ArticleBody } from './ArticleBody';
@@ -58,7 +60,19 @@ export function VersionsPanel({
   const [open, setOpen] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const rows = versions.data?.items ?? [];
-  const chosen = rows.find((v) => v.id === open);
+  const [query, setQuery] = useState('');
+  const [oldest, setOldest] = useState(false);
+  const matches = matchTerms(query);
+  const visible = rows.filter((v) =>
+    matches(
+      text(v, 'title'),
+      text(v, 'change_summary'),
+      text(v, 'created_by_name'),
+      String(v['version_number'] ?? ''),
+    ),
+  );
+  if (oldest) visible.reverse();
+  const chosen = visible.find((v) => v.id === open);
   const chosenText = chosen ? versionText(chosen['content']) : '';
   const chosenBlocks = useMemo(() => articleBlocks(chosenText), [chosenText]);
   const compared = useDeferredValue(current);
@@ -102,8 +116,18 @@ export function VersionsPanel({
           <p className={cn(chromeText.xs, 'px-1 text-ink3')}>
             {countOf(rows.length, 'earlier version')}
           </p>
+          <SearchField
+            label="Search loaded versions"
+            value={query}
+            onChange={setQuery}
+            placeholder="Version, author or summary"
+          />
+          <Btn variant="quiet" aria-pressed={oldest} onClick={() => setOldest(!oldest)}>
+            Oldest first
+          </Btn>
+          {!visible.length && <p role="status">No matching versions</p>}
           <ol className="flex max-h-72 flex-col gap-0.5 overflow-y-auto" aria-label="Versions">
-            {rows.map((v) => {
+            {visible.map((v) => {
               const id = String(v.id);
               const active = id === open;
               const author = text(v, 'created_by_name');
@@ -123,7 +147,7 @@ export function VersionsPanel({
                     )}
                   >
                     <span className={cn(chromeText.sm, 'flex items-baseline gap-2 text-ink')}>
-                      <span className="font-semibold tabular-nums">{`v${text(v, 'version_number') || '?'}`}</span>
+                      <span className="font-semibold tabular-nums">{`v${v['version_number'] ?? '?'}`}</span>
                       <span className="truncate text-ink2">
                         {text(v, 'change_summary') || 'Saved'}
                       </span>
@@ -150,6 +174,7 @@ export function VersionsPanel({
               {text(chosen, 'title') || 'Untitled'}
             </p>
             <ArticleBody blocks={chosenBlocks} />
+            <CopyButton label="Copy version text" value={chosenText} />
           </div>
           {canRestore && (
             <Btn

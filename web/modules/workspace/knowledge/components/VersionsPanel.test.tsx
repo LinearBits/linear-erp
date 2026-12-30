@@ -38,6 +38,24 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('VersionsPanel', () => {
+  it('searches revisions, reverses their order and offers the selected version text for copying', async () => {
+    listEntities.mockResolvedValueOnce({
+      items: [{ ...version, id: 'v2', version_number: 2, change_summary: 'Second draft' }, version],
+      total: 2,
+    });
+    renderPanel();
+    await screen.findByText('Second draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Oldest first' }));
+    expect(
+      within(screen.getByRole('list', { name: 'Versions' })).getAllByRole('button')[0]?.textContent,
+    ).toContain('v1');
+    fireEvent.change(screen.getByLabelText('Search loaded versions'), {
+      target: { value: 'ana second' },
+    });
+    expect(screen.queryByText('First draft')).toBeNull();
+    fireEvent.click(screen.getByText('Second draft'));
+    expect(screen.getByLabelText('Copy version text')).toBeTruthy();
+  });
   it('shows the failure card in place of the list when the versions never loaded', async () => {
     listEntities.mockRejectedValueOnce(new Error('The server is down.'));
     renderPanel();

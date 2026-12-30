@@ -89,6 +89,29 @@ const panel = (url = '/erp/collaboration/board') => (
 const rowOf = (text: string) => screen.getByText(text).closest('li')!;
 
 describe('RecordCommentsPanel', () => {
+  it('finds loaded text, isolates pinned comments and narrows to the current author', () => {
+    state.comments = [
+      comment('1', 'Count stock', 5),
+      {
+        ...comment('2', 'Review total', 2),
+        is_pinned: true,
+        created_by_id: 'u2',
+        user_name: 'Omar',
+      },
+    ];
+    render(panel());
+    fireEvent.change(screen.getByLabelText('Search loaded comments'), {
+      target: { value: 'omar total' },
+    });
+    expect(screen.getByText('Review total')).toBeTruthy();
+    expect(screen.queryByText('Count stock')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Search loaded comments'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Discussion filter'), { target: { value: 'pinned' } });
+    expect(screen.queryByText('Count stock')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Discussion filter'), { target: { value: 'mine' } });
+    expect(screen.getByText('Count stock')).toBeTruthy();
+    expect(screen.queryByText('Review total')).toBeNull();
+  });
   it('offers Delete only to an author the server lets delete', () => {
     state.comments = [
       comment('c1', 'Mine', 5),
@@ -285,7 +308,9 @@ describe('RecordCommentsPanel', () => {
     const composer = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Write a comment' });
     expect(screen.getByText('Type @ to mention a teammate.')).toBeTruthy();
     fireEvent.change(composer, { target: { value: 'Can @om' } });
-    const options = screen.getAllByRole('option');
+    const options = within(screen.getByRole('listbox', { name: 'People to mention' })).getAllByRole(
+      'option',
+    );
     expect(options.map((o) => o.textContent)).toEqual(['Omar Saidomar@example.com']);
     fireEvent.click(options[0]!);
     expect(composer.value).toBe('Can @Omar Said ');
