@@ -912,6 +912,22 @@ describe('Chart of accounts', () => {
 });
 
 describe('Billing history', () => {
+  it('filters the current invoice page and handles invalid page links', () => {
+    renderAt(<BillingHistoryPage />, '/?page=2.5');
+    expect(mocks.reads.has('billing:invoices:1')).toBe(true);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find invoices on this page' }), {
+      target: { value: 'eur' },
+    });
+    expect(screen.getByText('No matching invoices on this page')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download Billing invoices page 1 as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      screen.getByRole('button', { name: /Download Billing invoices page 1 as CSV/ }),
+    ).toHaveProperty('disabled', false);
+  });
+
   it('lists the plan invoices and pages through them', () => {
     renderAt(<BillingHistoryPage />);
     const nav = screen.getByRole('navigation', { name: 'Invoice pages' });

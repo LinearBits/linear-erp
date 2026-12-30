@@ -60,6 +60,13 @@ export function fromMinor(amount: number | undefined, currency: string | undefin
   return n / 10 ** currencyDecimals(currency?.toUpperCase());
 }
 
+export function invoiceBalance(invoice: BillingInvoice): number | undefined {
+  if (invoice.status !== 'open') return 0;
+  if (invoice.amount_remaining !== undefined) return Math.max(0, invoice.amount_remaining);
+  if (invoice.amount_due === undefined || invoice.amount_paid === undefined) return undefined;
+  return Math.max(0, invoice.amount_due - invoice.amount_paid);
+}
+
 export interface BillingTotals {
   /** Per currency: what was paid. */
   readonly paid: ReadonlyMap<string, number>;
@@ -67,6 +74,7 @@ export interface BillingTotals {
   readonly due: ReadonlyMap<string, number>;
   readonly paidCount: number;
   readonly openCount: number;
+  readonly incomplete: boolean;
 }
 
 export function billingTotals(invoices: readonly BillingInvoice[]): BillingTotals {
@@ -74,19 +82,25 @@ export function billingTotals(invoices: readonly BillingInvoice[]): BillingTotal
   const due = new Map<string, number>();
   let paidCount = 0;
   let openCount = 0;
+  let incomplete = false;
   for (const invoice of invoices) {
     const currency = (invoice.currency ?? '').toUpperCase();
-    const amountPaid = fromMinor(invoice.amount_paid, currency);
+    const amountPaid = invoice.amount_paid ?? 0;
     if (amountPaid > 0) {
       paid.set(currency, (paid.get(currency) ?? 0) + amountPaid);
       paidCount += 1;
     }
     if (invoice.status === 'open') {
       openCount += 1;
-      due.set(currency, (due.get(currency) ?? 0) + fromMinor(invoice.amount_remaining, currency));
+      const remaining = invoiceBalance(invoice);
+      if (remaining === undefined) incomplete = true;
+      else due.set(currency, (due.get(currency) ?? 0) + remaining);
     }
   }
-  return { paid, due, paidCount, openCount };
+  for (const amounts of [paid, due]) {
+    for (const [code, total] of amounts) amounts.set(code, fromMinor(total, code));
+  }
+  return { paid, due, paidCount, openCount, incomplete };
 }
 
 export type BillingTone = 'good' | 'warn' | 'bad' | 'default' | 'accent';

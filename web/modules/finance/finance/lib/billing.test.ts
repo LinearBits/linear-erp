@@ -30,6 +30,15 @@ describe('workspace billing', () => {
     expect(totals.openCount).toBe(1);
   });
 
+  it('uses the unpaid balance when the provider omits the remaining amount', () => {
+    const totals = billingTotals([
+      { id: '1', status: 'open', currency: 'kwd', amount_due: 1001, amount_paid: 1 },
+    ]);
+    expect(totals.due.get('KWD')).toBe(1);
+    expect(totals.incomplete).toBe(false);
+    expect(billingTotals([{ id: '2', status: 'open', currency: 'usd' }]).incomplete).toBe(true);
+  });
+
   it('tones statuses and keeps only https links', () => {
     expect(invoiceTone('paid')).toBe('good');
     expect(invoiceTone('open')).toBe('warn');
