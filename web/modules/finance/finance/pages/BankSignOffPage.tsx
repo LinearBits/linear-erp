@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpenTextIcon, StampIcon } from 'lucide-react';
+import { StampIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -11,12 +11,12 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { dayMediumLabel } from '@erp/kit/days';
+import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
-import { DataTable } from '@erp/components/DataTable';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
@@ -27,9 +27,10 @@ import {
   type OutstandingBankLine,
 } from '../lib/bankSignOff';
 import { currencyDecimals } from '../lib/bankStatement';
-import { financePath, journalPath, recordPath } from '../lib/links';
-import { companyDay, monthStart } from '../lib/periods';
+import { financePath, recordPath } from '../lib/links';
+import { companyDay, monthStart, presetRange } from '../lib/periods';
 import { MoneyAccountSelect } from '../components/MoneyAccountSelect';
+import { OutstandingLines } from '../components/OutstandingLines';
 import { Notice } from '../components/Notice';
 import { PanelSkeleton } from '../components/ReportParts';
 import { EarlierLines, SignOffSteps, SignOffSums } from '../components/SignOffParts';
@@ -37,7 +38,6 @@ import { useAccounts } from '../components/useAccounts';
 import { useUrlParams } from '../components/useUrlParams';
 
 const LINK = cn(focusRing, 'rounded font-medium text-[var(--eh-ink)] hover:underline');
-const isDay = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 
 /**
  * Signs a bank or card statement off (`getBankSignOff`,
@@ -67,12 +67,14 @@ export default function BankSignOffPage() {
   const [closing, setClosing] = useState('');
   const [notes, setNotes] = useState('');
   const [earlier, setEarlier] = useState<ReadonlySet<string>>(new Set());
+  const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const start = isDay(from) ? from : isDay(date) ? monthStart(date) : '';
-  const preview = useErpResource<BankSignOffPreview>(
-    accountId && isDay(date) ? `fn:getBankSignOff:${accountId}:${start}:${date}` : null,
+  const start = from || (isIsoDay(date) ? monthStart(date) : '');
+  const validRange = isIsoDay(date) && date <= today && isIsoDay(start) && start <= date;
+  const preview = useReviewResource<BankSignOffPreview>(
+    accountId && validRange ? `fn:getBankSignOff:${accountId}:${start}:${date}` : null,
     (signal) =>
       callErpFunction(
         'getBankSignOff',
@@ -81,6 +83,9 @@ export default function BankSignOffPage() {
       ),
   );
   const data = preview.data;
+  const stale = Boolean(preview.error || preview.lastError || accounts.error || accounts.lastError);
+  const ready = Boolean(account && !stale && !accounts.loading && !preview.loading && validRange);
+  const lastMonth = presetRange('last-month', today);
   const typed = {
     opening: opening.trim() ? balanceMinor(opening, decimals) : null,
     closing: closing.trim() ? balanceMinor(closing, decimals) : null,
@@ -102,13 +107,25 @@ export default function BankSignOffPage() {
     ],
     [data, earlier],
   );
-  const changed = () => {
+  useEffect(() => {
     setEarlier(new Set());
+    setOpening('');
+    setClosing('');
+    setNotes('');
     setError(null);
-  };
+  }, [accountId, start, date]);
 
   const signOff = async () => {
-    if (!data || !figures?.ready || saving) return;
+    if (
+      !data ||
+      !figures?.ready ||
+      !ready ||
+      saving ||
+      submitting.current ||
+      !can('journalentry:create')
+    )
+      return;
+    submitting.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -141,6 +158,7 @@ export default function BankSignOffPage() {
       );
       preview.reload();
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -163,7 +181,7 @@ export default function BankSignOffPage() {
           <Btn
             variant="primary"
             icon={<StampIcon className="size-3.5" />}
-            disabled={!figures.ready}
+            disabled={!figures.ready || !ready}
             loading={saving}
             onClick={() => void signOff()}
           >
@@ -182,10 +200,7 @@ export default function BankSignOffPage() {
                 value={accountId}
                 empty="Choose an account"
                 onChange={(id) => {
-                  setParam({ account: id });
-                  setOpening('');
-                  setClosing('');
-                  changed();
+                  if (!saving) setParam({ account: id, from: '' });
                 }}
               />
             </Field>
@@ -194,12 +209,20 @@ export default function BankSignOffPage() {
                 type="date"
                 max={today}
                 value={date}
-                onChange={(e) => {
-                  setParam({ date: e.target.value });
-                  changed();
-                }}
+                disabled={saving}
+                onChange={(e) =>
+                  setParam({ date: e.target.value, from: from > e.target.value ? '' : from })
+                }
               />
             </Field>
+            <Btn
+              size="sm"
+              variant="quiet"
+              disabled={saving}
+              onClick={() => setParam({ from: lastMonth.from, date: lastMonth.to })}
+            >
+              Last month
+            </Btn>
             {data && !data.previous && (
               <>
                 <Field
@@ -211,10 +234,8 @@ export default function BankSignOffPage() {
                     type="date"
                     max={date}
                     value={start}
-                    onChange={(e) => {
-                      setParam({ from: e.target.value });
-                      changed();
-                    }}
+                    disabled={saving}
+                    onChange={(e) => setParam({ from: e.target.value })}
                   />
                 </Field>
                 <Field
@@ -267,13 +288,23 @@ export default function BankSignOffPage() {
           )}
         </ErpSection>
 
+        {date && !validRange && (
+          <Notice tone="warn">
+            Choose valid statement dates in order, ending today or earlier.
+          </Notice>
+        )}
+        {stale && data && (
+          <Notice tone="warn">
+            The statement or account could not be refreshed. Reload before signing off.
+          </Notice>
+        )}
         {preview.error && !data ? (
           <LoadFailed
             title="Could not read the statement"
             error={preview.error}
             onRetry={preview.reload}
           />
-        ) : preview.loading && !data && accountId && isDay(date) ? (
+        ) : preview.loading && !data && accountId && validRange ? (
           <PanelSkeleton label="Reading the statement and the books" lines={5} />
         ) : !data || !figures ? (
           <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
@@ -369,49 +400,15 @@ export default function BankSignOffPage() {
                 }
               />
             )}
-            <ErpSection
-              title="Ledger lines not on the statement yet"
-              count={outstanding.length}
-              landmark
-            >
-              <DataTable<OutstandingBankLine>
-                label="Ledger lines not on the statement yet"
-                columns={[
-                  {
-                    key: 'date',
-                    header: 'Date',
-                    render: (l) => dayMediumLabel(l.date.slice(0, 10)) || '—',
-                  },
-                  {
-                    key: 'journal',
-                    header: 'Journal',
-                    render: (l) => (
-                      <Link to={journalPath(l.journal_id)} className={cn(LINK, 'font-mono')}>
-                        {l.journal_number || 'Journal'}
-                      </Link>
-                    ),
-                  },
-                  {
-                    key: 'description',
-                    header: 'Description',
-                    render: (l) =>
-                      l.later ? `${l.description} (booked after the statement)` : l.description,
-                  },
-                  {
-                    key: 'amount',
-                    header: 'Amount',
-                    align: 'right',
-                    render: (l) => money(l.amount),
-                  },
-                ]}
-                rows={outstanding}
-                rowKey={(l) => l.ledger_id}
-                empty={{
-                  icon: <BookOpenTextIcon />,
-                  title: 'The statement shows everything in the books',
-                }}
-              />
-            </ErpSection>
+            <OutstandingLines
+              key={accountId + ':' + start + ':' + date}
+              lines={outstanding}
+              money={money}
+              sign={sign}
+              decimals={decimals}
+              title={accountId + ' ' + date}
+              disabled={!ready}
+            />
             {can('journalentry:create') && (
               <ErpSection title="Notes" padded collapsible={false}>
                 <Field label="Notes for whoever reads this later">
