@@ -183,17 +183,17 @@ describe('DocumentDesignerPage', () => {
     await waitFor(() => expect(layoutName()).toBe('Branded order (copy)'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(createEntity).toHaveBeenCalledWith('Template', {
-        name: 'Branded order (copy)',
-        category: 'sales_order',
-        content: '<p>Ours</p>',
-        is_active: true,
-      }),
+      expect(screen.getByLabelText('Template address').textContent).toBe(
+        '?kind=sales_order&template=t8',
+      ),
     );
+    expect(createEntity).toHaveBeenCalledWith('Template', {
+      name: 'Branded order (copy)',
+      category: 'sales_order',
+      content: '<p>Ours</p>',
+      is_active: true,
+    });
     expect(updateEntity).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('Template address').textContent).toBe(
-      '?kind=sales_order&template=t8',
-    );
   });
 
   it('asks before opening another layout over unsaved edits', async () => {
