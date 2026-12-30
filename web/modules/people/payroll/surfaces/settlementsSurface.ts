@@ -39,6 +39,7 @@ export const SETTLEMENT_ACTIONS: readonly ErpEntityAction[] = [
     reason: { label: 'Why it is discarded', required: true },
     run: callForRecord('cancelFinalSettlement'),
     done: 'Settlement discarded',
+    ...NOT_OWN,
   },
   {
     id: 'cancel',

@@ -15,7 +15,7 @@ import { Btn, chromeText, cn, EmptyState, focusRing, Notice, Skeleton } from '@l
 import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, isoDayOf, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatMoney } from '@erp/kit/format';
+import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -43,11 +43,19 @@ import {
   readSettlement,
   serviceLabel,
   SETTLEMENT_STATUS,
+  settlementNet,
   settlementProgress,
   type Settlement,
   type SettlementLine,
 } from '../lib/finalSettlement';
-import { finalPayPath, runDetailPath, SETTLEMENTS_PATH, settlementPath } from '../lib/paths';
+import {
+  finalPayPath,
+  payslipPath,
+  runDetailPath,
+  SETTLEMENTS_PATH,
+  settlementPath,
+} from '../lib/paths';
+import { payrollRunStatusOption } from '../lib/runLifecycle';
 import { text } from '../lib/values';
 import { SETTLEMENT_ACTIONS } from '../surfaces/settlementsSurface';
 import { RecordPicker } from '../components/RecordPicker';
@@ -104,12 +112,28 @@ function PickLeaver() {
  * final pay run.
  */
 export default function FinalSettlementPage() {
+  const can = useErpCan();
   const [employee] = useQueryParam('employee', '');
   const [id] = useQueryParam('id', '');
+  if (
+    !can('payroll_runs:view') ||
+    !can('employeecompensation:view') ||
+    (!id.trim() && !employee.trim() && !can('employees:view'))
+  ) {
+    return (
+      <ErpPage title="Final settlement" icon={DoorOpenIcon}>
+        <EmptyState
+          icon={<DoorOpenIcon />}
+          title="Settlement access required"
+          hint="Viewing settlements requires payroll and employee compensation access. The employee picker also needs employee access."
+        />
+      </ErpPage>
+    );
+  }
   if (!employee.trim() && !id.trim()) return <PickLeaver />;
   return (
     <SettlementView
-      key={id || employee}
+      key={id.trim() ? `settlement:${id.trim()}` : `employee:${employee.trim()}`}
       ask={id.trim() ? { id: id.trim() } : { employee_id: employee.trim() }}
     />
   );
@@ -133,6 +157,9 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
   const settlement = resource.data?.settlement ?? null;
   const blocked = resource.data?.blocked ?? '';
   const employeeId = settlement?.employeeId ?? ('id' in ask ? '' : ask.employee_id);
+  const current = Boolean(
+    resource.data && !resource.loading && !resource.error && !resource.lastError,
+  );
   const own = (viewer.employeeIds ?? []).includes(employeeId);
   const currency = settlement?.currency || company?.currency;
   const money = (value: number) => formatMoney(value, currency);
@@ -142,14 +169,22 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
     resource.reload();
   };
   const canPrepare =
+    current &&
     can('payroll_runs:create') &&
     !own &&
     employeeId !== '' &&
     !blocked &&
     (settlement === null || settlement.status === 'draft');
+  const canAct = current && !own && Boolean(employeeId);
+  const actions = SETTLEMENT_ACTIONS.filter((action) => {
+    if (action.id === 'approve')
+      return !blocked && !settlement?.changed && Boolean(settlement?.lines.length);
+    if (action.id === 'cancel') return can('payroll_runs:create') && !settlement?.runs.length;
+    return true;
+  });
 
   const print = () => {
-    if (!settlement) return;
+    if (!settlement || !current) return;
     const html = buildSettlementHtml(settlement, {
       company: company?.name ?? '',
       money,
@@ -179,8 +214,12 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
               {settlement ? 'Prepare again' : 'Prepare the settlement'}
             </Btn>
           )}
-          {settlement?.status === 'approved' &&
+          {canAct &&
+            settlement?.status === 'approved' &&
             settlement.waiting > 0 &&
+            !settlement.changed &&
+            !blocked &&
+            can('employees:view') &&
             can('payroll_runs:create') && (
               <ButtonLink
                 to={finalPayPath(settlement.employeeId, settlement.lastDay)}
@@ -189,7 +228,7 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
                 Calculate the final pay
               </ButtonLink>
             )}
-          {settlement && (
+          {settlement && canAct && (
             <RunSteps
               record={{
                 id: settlement.id,
@@ -197,7 +236,7 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
                 employee_id: settlement.employeeId,
                 prepared_by: settlement.preparedBy,
               }}
-              actions={SETTLEMENT_ACTIONS}
+              actions={actions}
               resource="payroll_runs"
               onDone={reload}
               title={settlement.employee}
@@ -208,6 +247,7 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
               size="sm"
               variant="ghost"
               icon={<PrinterIcon className="size-3.5" />}
+              disabled={!current}
               onClick={print}
             >
               Print or save as PDF
@@ -221,11 +261,11 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
         </>
       }
     >
-      {resource.data && resource.lastError && (
+      {resource.data && (resource.lastError ?? resource.error) && (
         <RefreshFailed
           quiet
           what="the settlement"
-          error={resource.lastError}
+          error={resource.lastError ?? resource.error}
           onRetry={resource.reload}
         />
       )}
@@ -247,7 +287,12 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
             recordId={settlement.id}
             recordLabel={settlement.employee}
           />
-          <SettlementBody settlement={settlement} money={money} />
+          {blocked && <Notice title="Employee details need attention" description={blocked} />}
+          <SettlementBody
+            settlement={settlement}
+            money={money}
+            canOpenPayslips={can('payslips:view')}
+          />
         </ErpStack>
       ) : (
         <EmptyState
@@ -274,6 +319,7 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
       {preparing && (
         <SettlementSheet
           employeeId={employeeId}
+          current={canPrepare}
           settlement={settlement}
           currency={currency}
           onClose={() => setPreparing(false)}
@@ -287,9 +333,11 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
 function SettlementBody({
   settlement,
   money,
+  canOpenPayslips,
 }: {
   readonly settlement: Settlement;
   readonly money: (value: number) => string;
+  readonly canOpenPayslips: boolean;
 }) {
   const columns: DataTableColumn<SettlementLine>[] = [
     {
@@ -322,11 +370,25 @@ function SettlementBody({
     },
   ];
   const facts: readonly { readonly label: string; readonly value: ReactNode }[] = [
+    { label: 'Employee code', value: settlement.employeeNumber },
+    { label: 'Job', value: settlement.jobTitle },
     { label: 'Hired', value: day(settlement.serviceStart) },
     { label: 'Last day', value: day(settlement.lastDay) },
     { label: 'Left', value: optionIn(LEAVING_AS, settlement.leavingAs).label },
     { label: 'A month of pay', value: money(settlement.monthPay) },
     { label: 'A day of pay', value: settlement.dayPay > 0 ? money(settlement.dayPay) : 'Not set' },
+    {
+      label: 'Prepared',
+      value: settlement.preparedAt ? formatDateTime(settlement.preparedAt) : '',
+    },
+    {
+      label: 'Approved',
+      value: settlement.approvedAt ? formatDateTime(settlement.approvedAt) : '',
+    },
+    {
+      label: 'Cancelled',
+      value: settlement.cancelledAt ? formatDateTime(settlement.cancelledAt) : '',
+    },
     { label: 'Notes', value: settlement.notes },
     { label: 'Why it was cancelled', value: settlement.cancelReason },
   ];
@@ -346,7 +408,24 @@ function SettlementBody({
           }
         />
       )}
+      {settlement.status === 'draft' && !settlement.lines.length && (
+        <Notice
+          title="Nothing to approve"
+          description="Prepare the settlement again to add any other pay or deductions."
+        />
+      )}
+      {settlement.status === 'approved' && settlement.runs.length > 0 && (
+        <Notice
+          title="Already on a payroll run"
+          description="Cancel or reverse the linked run before cancelling this settlement."
+        />
+      )}
       <KpiStrip label="The settlement">
+        <StatTile
+          label="Before tax and loans"
+          value={money(settlementNet(settlement))}
+          icon={WalletIcon}
+        />
         <StatTile label="Pay" value={money(settlement.totalPay)} icon={WalletIcon} />
         <StatTile label="Taken off" value={money(settlement.totalDeductions)} icon={ScaleIcon} />
         <StatTile
@@ -402,9 +481,17 @@ function SettlementBody({
           <p role="status" className={cn(chromeText.sm, 'flex flex-wrap gap-2 text-ink2')}>
             {progress}
             {settlement.runs.map((run) => (
-              <Link key={run.id} className={LINK} to={runDetailPath(run.id)}>
-                {run.number || 'Open the run'}
-              </Link>
+              <span key={run.id} className="inline-flex flex-wrap items-center gap-2">
+                <Link className={LINK} to={runDetailPath(run.id)}>
+                  {run.number || 'Open the run'}
+                </Link>
+                {run.status && <StatusChip option={payrollRunStatusOption(run.status)} />}
+                {canOpenPayslips && run.payslipId && (
+                  <Link className={LINK} to={payslipPath(run.payslipId)}>
+                    Open payslip
+                  </Link>
+                )}
+              </span>
             ))}
           </p>
         )}
