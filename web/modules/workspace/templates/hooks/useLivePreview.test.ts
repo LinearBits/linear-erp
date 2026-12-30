@@ -84,6 +84,16 @@ describe('useLivePreview', () => {
     expect(result.current[0]).toEqual({ html: 'new', error: null, busy: false });
   });
 
+  it('drops a pending render when the markup changes before the next request starts', async () => {
+    const slow = deferred();
+    preview.mockReturnValueOnce(slow.promise);
+    const { result, rerender } = setup({ content: 'a', kind: 'invoice', live: false });
+    await act(async () => result.current[1]());
+    rerender({ content: 'b', kind: 'invoice', live: false });
+    await act(async () => slow.resolve({ html: 'old' }));
+    expect(result.current[0]).toEqual({ html: '', error: null, busy: false });
+  });
+
   it('keeps the last good render beside the error when a render fails', async () => {
     preview
       .mockResolvedValueOnce({ html: 'good' })

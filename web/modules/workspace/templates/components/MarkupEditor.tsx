@@ -1,6 +1,6 @@
-import type { Ref } from 'react';
+import { useState, type RefObject } from 'react';
 import { AlertTriangleIcon } from 'lucide-react';
-import { Chip, chromeText, cn, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatCount, formatList } from '@erp/kit/format';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
@@ -16,7 +16,7 @@ export function MarkupEditor({
   loading,
   failed,
 }: {
-  readonly textRef: Ref<HTMLTextAreaElement>;
+  readonly textRef: RefObject<HTMLTextAreaElement | null>;
   readonly content: string;
   readonly onChange: (content: string) => void;
   readonly canEdit: boolean;
@@ -27,6 +27,17 @@ export function MarkupEditor({
   readonly failed: { readonly error: string; readonly onRetry: () => void } | null;
 }) {
   const settled = !loading && !failed;
+  const [query, setQuery] = useState('');
+  const [replacement, setReplacement] = useState('');
+  const matches = query ? content.split(query).length - 1 : 0;
+  const find = () => {
+    const el = textRef.current;
+    if (!el || !matches) return;
+    const next = content.indexOf(query, el.selectionEnd);
+    const start = next < 0 ? content.indexOf(query) : next;
+    el.focus();
+    el.setSelectionRange(start, start + query.length);
+  };
   return (
     <ErpSection
       title="Markup"
@@ -39,6 +50,47 @@ export function MarkupEditor({
       }
     >
       <div className="flex flex-col gap-2 p-2">
+        {settled && (
+          <div className="flex flex-wrap items-center gap-2">
+            <TextInput
+              aria-label="Find in markup"
+              placeholder="Find in markup"
+              value={query}
+              className="min-w-32 flex-1"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') find();
+              }}
+            />
+            <Btn size="xs" variant="quiet" disabled={!matches} onClick={find}>
+              Find next
+            </Btn>
+            {canEdit && (
+              <>
+                <TextInput
+                  aria-label="Replace with"
+                  placeholder="Replace with"
+                  value={replacement}
+                  className="min-w-32 flex-1"
+                  onChange={(event) => setReplacement(event.target.value)}
+                />
+                <Btn
+                  size="xs"
+                  variant="quiet"
+                  disabled={!matches || query === replacement}
+                  onClick={() => onChange(content.split(query).join(replacement))}
+                >
+                  Replace all
+                </Btn>
+              </>
+            )}
+            {query && (
+              <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                {formatCount(matches)} matches
+              </span>
+            )}
+          </div>
+        )}
         {failed ? (
           <LoadFailed
             title="Could not load this template."

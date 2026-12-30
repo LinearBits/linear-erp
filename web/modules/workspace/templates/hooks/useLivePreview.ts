@@ -25,6 +25,7 @@ export function useLivePreview(
   const [preview, setPreview] = useState<PreviewState>({ html: '', error: null, busy: false });
   const seq = useRef(0);
   const render = useCallback(async (markup: string, category: DocumentKind) => {
+    if (!markup.trim()) return;
     const current = ++seq.current;
     setPreview((p) => ({ ...p, busy: true }));
     try {
@@ -44,6 +45,10 @@ export function useLivePreview(
   }, []);
 
   useEffect(() => {
+    seq.current += 1;
+    setPreview((old) =>
+      old.html || old.error || old.busy ? { html: '', error: null, busy: false } : old,
+    );
     if (!live || !content.trim()) return;
     const timer = window.setTimeout(() => void render(content, kind), PREVIEW_DELAY_MS);
     return () => window.clearTimeout(timer);
