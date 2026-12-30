@@ -683,6 +683,77 @@ describe('InventoryDashboardPage', () => {
 });
 
 describe('StockMatrixPage', () => {
+  it('focuses a warehouse without changing totals and opens the matching movements', () => {
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Warehouse columns' }), {
+      target: { value: 'w1' },
+    });
+    expect(where()).toContain('warehouse=w1');
+    expect(screen.queryByRole('columnheader', { name: 'ANX' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'All locations' })).toBeTruthy();
+    const row = screen.getByText('Nut').closest('tr')!;
+    expect(within(row).getByText('7')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /Stock movements for Bolt at Main/ }));
+    expect(where()).toBe('/erp/inventory/movements?f.product_id=p1&f.warehouse_id=w1');
+  });
+
+  it('hides mixed-unit totals and movement links when restricted', () => {
+    denied.add('stockmovement:view');
+    reads['entity:Product:matrix:'] = {
+      data: {
+        items: [
+          { id: 'p1', name: 'Bolt', unit_of_measure: 'pc' },
+          { id: 'p2', name: 'Nut', unit_of_measure: 'kg' },
+        ],
+        total: 2,
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table');
+    expect(screen.getByText(/items use different units/)).toBeTruthy();
+    expect(screen.getByText('kg')).toBeTruthy();
+    expect(screen.getByText('pc')).toBeTruthy();
+    expect(screen.queryByText('This page (2)')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Stock movements for/ })).toBeNull();
+  });
+
+  it('explains a variant shortage without treating its threshold as a product threshold', () => {
+    reads['entity:StockLevel:low-stock:products'] = {
+      data: {
+        count: 1,
+        items: [
+          {
+            product_id: 'p1',
+            variant_id: 'v1',
+            variant_name: 'Small',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            on_hand: 1,
+            threshold: 9,
+            suggested_quantity: 12,
+          },
+        ],
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=review&warehouse=w2');
+    const panel = within(screen.getByRole('region', { name: 'Bolt' }));
+    expect(panel.getByText('Small · Annex')).toBeTruthy();
+    expect(panel.getByText(/Short by 8/)).toBeTruthy();
+    expect(panel.getByText('Suggested order 12')).toBeTruthy();
+    expect(panel.getByText('5')).toBeTruthy();
+    expect(panel.queryByRole('link', { name: /^Main/ })).toBeNull();
+  });
+
+  it('flags incomplete low-stock results and ignores unavailable warehouse selections', () => {
+    reads['entity:StockLevel:low-stock:products'] = { data: undefined, error: 'Failed' };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table&warehouse=missing');
+    expect(screen.getByText(/Low stock results are incomplete/)).toBeTruthy();
+    expect(screen.getByText(/selected warehouse is unavailable/)).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'MAIN' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'ANX' })).toBeTruthy();
+  });
+
   it('defaults to a product review on a phone and permits an explicit matrix view', () => {
     const native = window.matchMedia.bind(window);
     const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {

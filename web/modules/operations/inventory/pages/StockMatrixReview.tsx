@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
 import { ChevronRightIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
-import { erpModulePath } from '@erp/erpPaths';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { CHIP_TONE } from '@erp/components/tones';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
 import { HEALTH_LABEL, HEALTH_TONE, str } from '@erp/kit/supplyStock';
-import type { MatrixRow } from '../lib/matrix';
+import { movementPath, type MatrixRow } from '../lib/matrix';
+import { shortBy } from '../lib/lowStock';
 
 function quantity(value: number, unit: string) {
   return unit ? `${formatQuantity(value)} ${unit}` : formatQuantity(value);
@@ -79,6 +79,7 @@ export function StockMatrixReview({
               </div>
             )}
           </dl>
+          {row.complete && row.lowItem && <LowStockDetails row={row} />}
           {warehouses.length > 0 ? (
             <ul
               aria-label="Stock by location"
@@ -88,10 +89,6 @@ export function StockMatrixReview({
                 const id = String(warehouse.id);
                 const name = str(warehouse['name']) || str(warehouse['code']) || 'Warehouse';
                 const value = row.complete ? row.cells.get(id) : undefined;
-                const params = new URLSearchParams({
-                  'f.product_id': row.id,
-                  'f.warehouse_id': id,
-                });
                 const item = (
                   <>
                     <span className="min-w-0 flex-1">{name}</span>
@@ -121,7 +118,7 @@ export function StockMatrixReview({
                   <li key={id}>
                     {canSeeMovements ? (
                       <Link
-                        to={`${erpModulePath('inventory', 'movements')}?${params.toString()}`}
+                        to={movementPath(row.id, id)}
                         className={cn(itemClass, focusRing, 'hover:bg-panel2')}
                       >
                         {item}
@@ -160,5 +157,28 @@ export function StockMatrixReview({
         </div>
       )}
     </ReviewQueue>
+  );
+}
+
+function LowStockDetails({ row }: { readonly row: MatrixRow }) {
+  const low = row.lowItem;
+  if (!low) return null;
+  const scope = [
+    low.variant_name || (low.variant_id ? 'Variant' : ''),
+    low.warehouse_name || (low.warehouse_id ? 'Warehouse' : ''),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div className={cn(chromeText.sm, 'rounded border border-edge bg-panel2 p-3 text-ink2')}>
+      <strong className="text-ink">{scope || 'Low stock'}</strong>
+      <p className="m-0">
+        {quantity(low.on_hand, row.unit)} on hand · Reorder at {quantity(low.threshold, row.unit)}
+        {shortBy(low) > 0 && ` · Short by ${quantity(shortBy(low), row.unit)}`}
+      </p>
+      {low.suggested_quantity != null && (
+        <p className="m-0">Suggested order {quantity(low.suggested_quantity, row.unit)}</p>
+      )}
+    </div>
   );
 }

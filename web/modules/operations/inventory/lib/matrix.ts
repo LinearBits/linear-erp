@@ -1,6 +1,7 @@
+import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { num, stockHealth, stockMatrix, str, type StockHealth } from '@erp/kit/supplyStock';
-import type { LowStockResponse } from './lowStock';
+import type { LowStockItem, LowStockResponse } from './lowStock';
 
 export interface MatrixRow {
   readonly complete: boolean;
@@ -13,6 +14,7 @@ export interface MatrixRow {
   readonly cells: ReadonlyMap<string, number>;
   readonly total: number;
   readonly health: StockHealth;
+  readonly lowItem?: LowStockItem;
 }
 
 /** One row per product, in the products' order, with its stock in each warehouse. */
@@ -67,10 +69,17 @@ export function markListed(
     if (!item && cut) return row;
     return {
       ...row,
-      reorderLevel: item?.threshold ?? row.reorderLevel,
+      ...(item && { lowItem: item }),
+      reorderLevel:
+        item && !item.warehouse_id && !item.variant_id ? item.threshold : row.reorderLevel,
       health: row.total <= 0 ? 'out' : item ? 'low' : 'ok',
     };
   });
+}
+
+export function movementPath(productId: string, warehouseId: string): string {
+  const params = new URLSearchParams({ 'f.product_id': productId, 'f.warehouse_id': warehouseId });
+  return `${erpModulePath('inventory', 'movements')}?${params}`;
 }
 
 /** Rows whose name or SKU contains the query (case-insensitive). */
