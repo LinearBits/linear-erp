@@ -68,6 +68,21 @@ describe('SharedWorkflowPage', () => {
     const steps = screen.getByRole('list', { name: 'Steps' });
     expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
     expect(steps.textContent).toContain('Then: Mail');
+    fireEvent.change(screen.getByLabelText('Search steps'), { target: { value: 'morning' } });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('switch', { name: 'Compact view' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mail' }));
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByLabelText('Search steps')).toHaveProperty('value', '');
+  });
+
+  it('hides a previously cached workflow as soon as the link is revoked', () => {
+    mocks.view = { name: 'Private workflow', description: '', steps: [] };
+    mocks.error = 'Revoked';
+    mocks.errorStatus = 403;
+    renderPage();
+    expect(screen.queryByText('Private workflow')).toBeNull();
+    expect(screen.getByText('This link does not open a workflow')).toBeTruthy();
   });
 
   it('explains a link that opens nothing', () => {
