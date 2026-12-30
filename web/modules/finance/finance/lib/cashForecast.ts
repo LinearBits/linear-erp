@@ -61,6 +61,8 @@ export type SlipChoice = (typeof SLIP_CHOICES)[number];
 /** The share of overdue receivables to count on. */
 export const OVERDUE_CHOICES = ['100', '75', '50', '0'] as const;
 export type OverdueChoice = (typeof OVERDUE_CHOICES)[number];
+export const HORIZONS = ['4', '13', '26'] as const;
+export type Horizon = (typeof HORIZONS)[number];
 
 export const SLIP_LABELS: Readonly<Record<SlipChoice, string>> = {
   '0': 'On time',
@@ -70,8 +72,13 @@ export const SLIP_LABELS: Readonly<Record<SlipChoice, string>> = {
 };
 
 /** What to send for the planner's choices; the defaults are left to the server. */
-export function forecastPayload(slip: SlipChoice, overdue: OverdueChoice): Record<string, number> {
+export function forecastPayload(
+  slip: SlipChoice,
+  overdue: OverdueChoice,
+  horizon: Horizon = '13',
+): Record<string, number> {
   return {
+    ...(horizon === '13' ? {} : { weeks: Number(horizon) }),
     ...(slip === '0' ? {} : { collection_slip_days: Number(slip) }),
     ...(overdue === '100' ? {} : { overdue_collection_percent: Number(overdue) }),
   };
@@ -105,7 +112,7 @@ interface ForecastTotals {
   readonly weeksToShortfall: number | null;
 }
 
-export function forecastTotals(forecast: CashForecast): ForecastTotals {
+export function forecastTotals(forecast: CashForecast, decimals = 2): ForecastTotals {
   let receipts = 0;
   let payments = 0;
   for (const week of forecast.weeks) {
@@ -113,11 +120,46 @@ export function forecastTotals(forecast: CashForecast): ForecastTotals {
     payments += week.payments;
   }
   const index = forecast.weeks.findIndex((week) => week.start === forecast.shortfall_week);
+  const scale = 10 ** decimals;
   return {
-    receipts: Math.round(receipts * 100) / 100,
-    payments: Math.round(payments * 100) / 100,
+    receipts: Math.round(receipts * scale) / scale,
+    payments: Math.round(payments * scale) / scale,
     weeksToShortfall: forecast.shortfall_week && index >= 0 ? index : null,
   };
+}
+
+export const FORECAST_HEADER = [
+  'As of',
+  'Week starts',
+  'Week ends',
+  'Currency',
+  'Opening',
+  'Receipts',
+  'Payments',
+  'Net',
+  'Closing',
+  'Receipt documents',
+  'Payment documents',
+  'Collection delay (days)',
+  'Overdue share (%)',
+];
+
+export function forecastExport(forecast: CashForecast, currency: string, decimals: number) {
+  return forecast.weeks.map((week) => [
+    forecast.as_of,
+    week.start,
+    week.end,
+    currency,
+    week.opening.toFixed(decimals),
+    week.receipts.toFixed(decimals),
+    week.payments.toFixed(decimals),
+    week.net.toFixed(decimals),
+    week.closing.toFixed(decimals),
+    week.receipt_docs,
+    week.payment_docs,
+    forecast.assumptions.collection_slip_days,
+    forecast.assumptions.overdue_collection_percent,
+  ]);
 }
 
 /** The headline under the lowest point: when cash runs short, or that it does not. */

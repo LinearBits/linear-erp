@@ -89,21 +89,45 @@ const review: LedgerReview = {
 const state = vi.hoisted(() => ({
   data: null as unknown,
   error: null as string | null,
+  lastError: null as string | null,
+  saveBlob: vi.fn<(file: Blob, name: string) => void>(),
   keys: [] as string[],
 }));
 
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: state.saveBlob }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string) => {
     state.keys.push(key);
-    return { data: state.data, loading: false, error: state.error, reload: vi.fn() };
+    return {
+      data: state.data,
+      loading: false,
+      error: state.error,
+      lastError: state.lastError,
+      reload: vi.fn(),
+    };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
 vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPage: ({
+    title,
+    children,
+    actions,
+  }: {
+    readonly title: string;
+    readonly children: ReactNode;
+    readonly actions: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
   ),
   ErpPanel: ({ title, children }: { readonly title?: string; readonly children: ReactNode }) => (
     <section aria-label={title}>{children}</section>
@@ -127,12 +151,52 @@ function showTable() {
 beforeEach(() => {
   state.data = review;
   state.error = null;
+  state.lastError = null;
+  state.saveBlob.mockReset();
   state.keys = [];
 });
 
 afterEach(cleanup);
 
 describe('LedgerReviewPage', () => {
+  it('warns when the cached review fails to refresh', () => {
+    state.lastError = 'offline';
+    show();
+    expect(screen.getByRole('alert').textContent).toContain('Could not refresh (offline)');
+  });
+
+  it('searches accounts across layouts and exports only the matching journals', async () => {
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search journals' }), {
+      target: { value: '4000 sales' },
+    });
+    expect(screen.getByRole('region', { name: 'Unnumbered journal' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.queryByText('JV-0042')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Download filtered ledger review as CSV/i }),
+    );
+    const csv = await state.saveBlob.mock.calls[0]![0].text();
+    expect(csv).toContain('4000 Sales');
+    expect(csv).not.toContain('JV-0042');
+    expect(csv).not.toContain('JV-0050');
+  });
+
+  it('combines reasons and priority, showing an empty search instead of a clean review', () => {
+    show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Reason' }), {
+      target: { value: 'duplicate' },
+    });
+    expect(screen.getByRole('region', { name: 'JV-0050' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Priority' }), {
+      target: { value: 'low' },
+    });
+    expect(screen.getByText('No matching journals')).toBeTruthy();
+    expect(screen.queryByText('Nothing stands out')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('region', { name: 'JV-0042' })).toBeTruthy();
+  });
+
   it('reviews the selected journal inline and keeps the selection through layout switches', () => {
     show();
     const queue = screen.getByRole('list', { name: 'Flagged journals' });

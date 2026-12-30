@@ -83,14 +83,28 @@ const short: CashForecast = {
 const state = vi.hoisted(() => ({
   forecast: null as unknown,
   error: null as string | null,
+  lastErrorStatus: null as number | null,
+  saveBlob: vi.fn<(file: Blob, name: string) => void>(),
   keys: [] as (string | null)[],
 }));
 
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: state.saveBlob }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
     state.keys.push(key);
-    return { data: state.forecast, loading: false, error: state.error, reload: vi.fn() };
+    return {
+      data: state.forecast,
+      loading: false,
+      error: state.error,
+      lastError: state.error,
+      lastErrorStatus: state.lastErrorStatus,
+      reload: vi.fn(),
+    };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -103,8 +117,19 @@ vi.mock('@erp/hooks/useRefLabels', () => ({
     ]),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPage: ({
+    title,
+    children,
+    actions,
+  }: {
+    readonly title: string;
+    readonly children: ReactNode;
+    readonly actions: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
   ),
   ErpPanel: ({ title, children }: { readonly title?: string; readonly children: ReactNode }) => (
     <section aria-label={title}>{children}</section>
@@ -123,6 +148,8 @@ const show = () =>
 beforeEach(() => {
   state.forecast = short;
   state.error = null;
+  state.lastErrorStatus = null;
+  state.saveBlob.mockReset();
   state.keys.length = 0;
 });
 
@@ -132,6 +159,46 @@ afterEach(() => {
 });
 
 describe('CashForecastPage', () => {
+  it('discards a previously visible forecast when access is revoked', () => {
+    state.error = 'Forbidden';
+    state.lastErrorStatus = 403;
+    show();
+    expect(screen.getByText('Could not load the cash forecast')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('requests another horizon independently of the collection assumptions', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '26 weeks' }));
+    expect(state.keys).toContain('entity:Invoice:cash-forecast:0:100:26');
+  });
+
+  it('filters expected amounts without changing the forecast totals', () => {
+    show();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Expected cash' }), {
+      target: { value: 'overdue' },
+    });
+    expect(screen.queryByText('BILL-1')).toBeNull();
+    expect(screen.getByText('INV-1')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search expected cash' }), {
+      target: { value: 'delta' },
+    });
+    expect(screen.getByText('No matching documents')).toBeTruthy();
+    expect(screen.getByText('$1,700.00 in, $2,000.00 out')).toBeTruthy();
+  });
+
+  it('exports weekly balances with the actual assumptions and document counts', async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Download weekly cash forecast as CSV' }));
+    const csv = await state.saveBlob.mock.calls[0]![0].text();
+    expect(csv).toContain('2026-09-02');
+    expect(csv).toContain('2026-08-31');
+    expect(csv).toContain('2026-09-20');
+    expect(csv).toContain('-500.00');
+    expect(csv).toContain('Overdue share (%)');
+    expect(csv).toContain('Receipt documents');
+  });
+
   it('shows where cash stands, where it runs short and what is overdue', () => {
     show();
     expect(screen.getByText('Cash today')).toBeTruthy();
@@ -194,6 +261,12 @@ describe('CashForecastPage', () => {
     expect(screen.getByText('Nothing is past due')).toBeTruthy();
     expect(screen.getByText('Nothing is owed either way')).toBeTruthy();
     expect(screen.queryByText(/After these weeks/)).toBeNull();
+  });
+
+  it('does not claim nothing is owed when overdue receipts are excluded', () => {
+    state.forecast = { ...short, overdue_counted: 0, largest: [] };
+    show();
+    expect(screen.getByText('No amounts expected in these weeks')).toBeTruthy();
   });
 
   it('offers a retry when the forecast cannot be read', () => {

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BanknoteIcon,
   CalendarClockIcon,
@@ -6,28 +6,33 @@ import {
   TrendingDownIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
+  FORECAST_HEADER,
+  forecastExport,
   forecastPayload,
   forecastTone,
   forecastTotals,
+  HORIZONS,
   OVERDUE_CHOICES,
   shortfallNote,
   SLIP_CHOICES,
@@ -36,6 +41,7 @@ import {
   type CashForecast,
   type CashWeek,
   type ExpectedCash,
+  type Horizon,
   type OverdueChoice,
   type SlipChoice,
 } from '../lib/cashForecast';
@@ -58,18 +64,32 @@ const expectedKey = (item: ExpectedCash) => `${item.side}:${item.id}`;
  */
 export default function CashForecastPage() {
   const currency = useErpCurrency();
+  const decimals = currencyMinorUnits(currency);
   const money = (value: number) => formatMoney(value, currency);
+  const [horizon, setHorizon] = useScreenPref<Horizon>('forecastWeeks', '13', {
+    allowed: HORIZONS,
+  });
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
   const [slip, setSlip] = useScreenPref<SlipChoice>('collectionSlip', '0', {
     allowed: SLIP_CHOICES,
   });
   const [overdue, setOverdue] = useScreenPref<OverdueChoice>('overdueShare', '100', {
     allowed: OVERDUE_CHOICES,
   });
-  const resource = useErpResource(`entity:Invoice:cash-forecast:${slip}:${overdue}`, (signal) =>
-    callErpFunction<CashForecast>('getCashForecast', forecastPayload(slip, overdue), signal),
+  const key = `entity:Invoice:cash-forecast:${slip}:${overdue}`;
+  const resource = useReviewResource(horizon === '13' ? key : `${key}:${horizon}`, (signal) =>
+    callErpFunction<CashForecast>(
+      'getCashForecast',
+      forecastPayload(slip, overdue, horizon),
+      signal,
+    ),
   );
   const forecast = resource.data;
-  const totals = useMemo(() => (forecast ? forecastTotals(forecast) : null), [forecast]);
+  const totals = useMemo(
+    () => (forecast ? forecastTotals(forecast, decimals) : null),
+    [forecast, decimals],
+  );
   const parties = useMemo(
     () =>
       (forecast?.largest ?? []).map((item): ErpRecord =>
@@ -78,6 +98,12 @@ export default function CashForecastPage() {
     [forecast],
   );
   const labels = useRefLabels(PARTY_FIELDS, parties);
+  const matches = matchTerms(query);
+  const visible = (forecast?.largest ?? []).filter(
+    (item) =>
+      (!filter || (filter === 'overdue' ? item.overdue : item.side === filter)) &&
+      matches(item.number || item.id, labels.get(item.party_id) ?? '', item.due, item.expected),
+  );
 
   const weekColumns: readonly DataTableColumn<CashWeek>[] = [
     {
@@ -202,6 +228,15 @@ export default function CashForecastPage() {
       description="Cash over the coming weeks, from what is owed to you and what you owe."
       actions={
         <>
+          {forecast && (
+            <ReportCsvButton
+              title={`Weekly cash forecast ${forecast.as_of}`}
+              accessibleLabel="Download weekly cash forecast as CSV"
+              header={FORECAST_HEADER}
+              rows={() => forecastExport(forecast, currency ?? '', decimals)}
+              disabled={forecast.weeks.length === 0}
+            />
+          )}
           <ButtonLink size="sm" variant="quiet" to={financePath('ar-aging')}>
             Receivables aging
           </ButtonLink>
@@ -221,6 +256,12 @@ export default function CashForecastPage() {
           label="Forecast assumptions"
           start={
             <>
+              <Segments
+                label="Forecast horizon"
+                value={horizon}
+                onChange={setHorizon}
+                options={HORIZONS.map((value) => ({ value, label: `${value} weeks` }))}
+              />
               <Segments
                 label="Customers pay"
                 value={slip}
@@ -320,17 +361,67 @@ export default function CashForecastPage() {
               </p>
             </ErpPanel>
             <ErpPanel title="Largest amounts expected">
-              <DataTable
-                label="Largest expected receipts and payments"
-                columns={expectedColumns}
-                rows={forecast.largest}
-                rowKey={expectedKey}
-                empty={{
-                  icon: <BanknoteIcon />,
-                  title: 'Nothing is owed either way',
-                  hint: 'There are no open invoices or bills in these weeks.',
-                }}
-              />
+              {forecast.largest.length > 0 && (
+                <ErpToolbar
+                  label="Filter expected cash"
+                  start={
+                    <>
+                      <SearchField
+                        label="Search expected cash"
+                        placeholder="Document, customer or supplier"
+                        value={query}
+                        onChange={setQuery}
+                        onClear={() => setQuery('')}
+                        className="w-full max-w-xs"
+                        slashFocus
+                      />
+                      <select
+                        className={cn(INPUT_CLS, 'erp-select w-auto')}
+                        aria-label="Expected cash"
+                        value={filter}
+                        onChange={(event) => setFilter(event.target.value)}
+                      >
+                        <option value="">All documents</option>
+                        <option value="receipt">Receipts</option>
+                        <option value="payment">Payments</option>
+                        <option value="overdue">Overdue</option>
+                      </select>
+                    </>
+                  }
+                  end={
+                    <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                      {visible.length} of {forecast.largest.length} listed
+                    </span>
+                  }
+                />
+              )}
+              {forecast.largest.length > 0 && !visible.length ? (
+                <NoMatches
+                  bare
+                  title="No matching documents"
+                  hint="Try another document, customer or supplier."
+                  clearLabel="Clear filters"
+                  onClear={() => {
+                    setQuery('');
+                    setFilter('');
+                  }}
+                />
+              ) : (
+                <DataTable
+                  label="Largest expected receipts and payments"
+                  columns={expectedColumns}
+                  rows={visible}
+                  rowKey={expectedKey}
+                  empty={{
+                    icon: <BanknoteIcon />,
+                    title:
+                      forecast.overdue_receivables || forecast.overdue_payables || later
+                        ? 'No amounts expected in these weeks'
+                        : 'Nothing is owed either way',
+                    hint: 'No receipts or payments are included in this period under the selected assumptions.',
+                  }}
+                />
+              )}
             </ErpPanel>
           </>
         )}

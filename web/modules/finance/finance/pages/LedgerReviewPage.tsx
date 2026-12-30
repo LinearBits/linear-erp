@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CircleCheckIcon,
@@ -7,9 +7,9 @@ import {
   ScanSearchIcon,
   ShieldAlertIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
-import { formatCount, formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -18,9 +18,10 @@ import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -29,10 +30,12 @@ import {
   digitList,
   digitsThatStandOut,
   fetchLedgerReview,
+  filterFlags,
   journalName,
   kindCounts,
   kindLabel,
   REVIEW_WINDOWS,
+  reviewExport,
   reviewWindowLabel,
   severityCopy,
   type AnomalyReason,
@@ -104,17 +107,39 @@ export default function LedgerReviewPage() {
   });
   const [selected, setSelected] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('');
+  const [priority, setPriority] = useState('');
+  const clearFilters = () => {
+    setQuery('');
+    setKind('');
+    setPriority('');
+  };
   const resource = useReviewResource(`entity:JournalEntry:review:${days}`, (signal) =>
     fetchLedgerReview(Number(days), signal),
   );
   const review = resource.data;
   const summary = review?.summary;
-  const openFlag = review?.flags.find((flag) => flag.journal_id === open);
+  const refreshError = resource.lastError ?? resource.error;
+  const filtered = Boolean(query.trim() || kind || priority);
+  const visible = useMemo(
+    () => filterFlags(review?.flags ?? [], query, kind, priority),
+    [review, query, kind, priority],
+  );
+  const reasons = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const flag of review?.flags ?? []) {
+      for (const reason of flag.reasons)
+        counts.set(reason.kind, (counts.get(reason.kind) ?? 0) + 1);
+    }
+    return kindCounts(Object.fromEntries(counts));
+  }, [review]);
+  const openFlag = visible.find((flag) => flag.journal_id === open);
   const selectedIndex = Math.max(
     0,
-    review?.flags.findIndex((flag) => flag.journal_id === selected) ?? -1,
+    visible.findIndex((flag) => flag.journal_id === selected),
   );
-  const activeId = review?.flags[selectedIndex]?.journal_id;
+  const activeId = visible[selectedIndex]?.journal_id;
   const money = (value: number) => formatMoney(value, currency);
   const digits = conformityCopy(review?.benford ?? null);
   const standOut = digitsThatStandOut(review?.benford ?? null);
@@ -250,6 +275,28 @@ export default function LedgerReviewPage() {
       description="Posted journals worth a second look before the books are closed."
       actions={
         <>
+          {review && (
+            <ReportCsvButton
+              title={`Ledger review ${review.from} ${review.as_of}`}
+              label={filtered ? 'Filtered CSV' : 'CSV'}
+              accessibleLabel={filtered ? 'Download filtered ledger review as CSV' : undefined}
+              header={[
+                'Journal',
+                'Date',
+                'Posted',
+                'Entered',
+                'Priority',
+                'Amount',
+                'Currency',
+                'Description',
+                'Reasons',
+                'Accounts',
+                'Details',
+              ]}
+              rows={() => reviewExport(visible, currency ?? '', currencyMinorUnits(currency))}
+              disabled={visible.length === 0}
+            />
+          )}
           <ButtonLink size="sm" variant="quiet" to={financePath('journals')}>
             Journals
           </ButtonLink>
@@ -277,7 +324,12 @@ export default function LedgerReviewPage() {
             <Segments
               label="Look back over"
               value={days}
-              onChange={setDays}
+              onChange={(next) => {
+                clearFilters();
+                setSelected(null);
+                setOpen(null);
+                setDays(next);
+              }}
               options={REVIEW_WINDOWS.map((value) => ({
                 value,
                 label: reviewWindowLabel(value),
@@ -292,9 +344,9 @@ export default function LedgerReviewPage() {
             onRetry={resource.reload}
           />
         )}
-        {resource.error !== null && review && (
+        {refreshError && review && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-warn')}>
-            Could not refresh ({resource.error}). These are the figures from before.
+            Could not refresh ({refreshError}). These are the figures from before.
           </p>
         )}
         {review?.incomplete && (
@@ -350,13 +402,70 @@ export default function LedgerReviewPage() {
         )}
         {review && (
           <ErpPanel title="Journals to look at" collapsible={false}>
-            {layout === 'review' && review.flags.length > 0 ? (
+            {review.flags.length > 0 && (
+              <ErpToolbar
+                label="Filter journals"
+                start={
+                  <>
+                    <SearchField
+                      label="Search journals"
+                      placeholder="Journal, account or reason"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      className="w-full max-w-xs"
+                      slashFocus
+                    />
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select w-auto')}
+                      aria-label="Reason"
+                      value={kind}
+                      onChange={(event) => setKind(event.target.value)}
+                    >
+                      <option value="">All reasons</option>
+                      {reasons.map(({ kind, count }) => (
+                        <option key={kind} value={kind}>
+                          {kindLabel(kind)} ({count})
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select w-auto')}
+                      aria-label="Priority"
+                      value={priority}
+                      onChange={(event) => setPriority(event.target.value)}
+                    >
+                      <option value="">All priorities</option>
+                      {['high', 'medium', 'low'].map((value) => (
+                        <option key={value} value={value}>
+                          {severityCopy(value).label}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                }
+                end={
+                  <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                    {visible.length} of {review.flags.length} listed
+                  </span>
+                }
+              />
+            )}
+            {filtered && visible.length === 0 ? (
+              <NoMatches
+                bare
+                title="No matching journals"
+                hint="Try a different account, reason or priority."
+                onClear={clearFilters}
+                clearLabel="Clear filters"
+              />
+            ) : layout === 'review' && visible.length > 0 ? (
               <ReviewQueue
                 label="Flagged journals"
-                items={review.flags}
+                items={visible}
                 itemKey={flagKey}
                 activeIndex={selectedIndex}
-                onSelect={(index) => setSelected(review.flags[index]?.journal_id ?? null)}
+                onSelect={(index) => setSelected(visible[index]?.journal_id ?? null)}
                 summary={(flag) => ({
                   title: journalName(flag),
                   subtitle: [
@@ -390,7 +499,7 @@ export default function LedgerReviewPage() {
               <DataTable
                 label="Journals to look at, the most pressing first"
                 columns={columns}
-                rows={review.flags}
+                rows={visible}
                 rowKey={flagKey}
                 onRowActivate={(flag) => {
                   setSelected(flag.journal_id);

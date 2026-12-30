@@ -46,6 +46,11 @@ const forecast = (patch: Partial<CashForecast>): CashForecast => ({
 });
 
 describe('assumptions', () => {
+  it('sends a custom horizon and keeps the default 13-week request unchanged', () => {
+    expect(forecastPayload('0', '100', '26')).toEqual({ weeks: 26 });
+    expect(forecastPayload('0', '100', '13')).toEqual({});
+  });
+
   it('sends only what differs from on time and in full', () => {
     expect(forecastPayload('0', '100')).toEqual({});
     expect(forecastPayload('14', '100')).toEqual({ collection_slip_days: 14 });
@@ -57,6 +62,11 @@ describe('assumptions', () => {
 });
 
 describe('reading the forecast', () => {
+  it('retains three-decimal currency totals', () => {
+    const data = forecast({ weeks: [week('2026-08-31', 5.001, 2.002, 1000)] });
+    expect(forecastTotals(data, 3)).toMatchObject({ receipts: 5.001, payments: 2.002 });
+  });
+
   it('totals what comes in and goes out over the weeks', () => {
     expect(forecastTotals(forecast({}))).toEqual({
       receipts: 600.1,
