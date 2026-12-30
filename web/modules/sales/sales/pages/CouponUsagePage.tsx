@@ -9,13 +9,13 @@ import {
   TicketIcon,
   WalletIcon,
 } from 'lucide-react';
-import { EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
+import { EmptyState, EmptyStatePresentational, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney, showingOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -25,7 +25,11 @@ import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
-import { LoadFailed as SectionLoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import {
+  LoadFailed as SectionLoadFailed,
+  noMatchesEmpty,
+  SearchField,
+} from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -66,6 +70,8 @@ const SPANS: readonly { value: Span; label: string }[] = [
 type Show = 'all' | CouponState;
 const STATES = Object.keys(COUPON_STATE) as CouponState[];
 const SHOW_VALUES: readonly Show[] = ['all', ...STATES];
+const ATTENTION = ['all', 'expiring', 'limit'] as const;
+type Attention = (typeof ATTENTION)[number];
 
 /**
  * `/erp/sales/coupon-usage`: coupons by use (linear-erp `CouponsContent`
@@ -79,6 +85,13 @@ export default function CouponUsagePage() {
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
   const [span, setSpan] = useQueryParam<Span>('window', '30', { allowed: SPAN_VALUES });
   const [show, setShow] = useQueryParam<Show>('show', 'all', { allowed: SHOW_VALUES });
+  const [query, setQuery] = useQueryText('q');
+  const [attention, setAttention] = useQueryParam<Attention>('attention', 'all', {
+    allowed: ATTENTION,
+  });
+  const [metric, setMetric] = useQueryParam<'count' | 'discount'>('metric', 'count', {
+    allowed: ['count', 'discount'],
+  });
   const [onlyRedeemed, setOnlyRedeemed] = useScreenPref<boolean>('onlyRedeemed', false);
   const [sort, setSort] = useQueryParam('sort', '');
   const [batchOpen, setBatchOpen] = useState(false);
@@ -91,8 +104,8 @@ export default function CouponUsagePage() {
     loadRedemptions(from, signal),
   );
   const perCoupon = useMemo(
-    () => redemptionsByCoupon(redemptions.data?.rows ?? []),
-    [redemptions.data],
+    () => redemptionsByCoupon(redemptions.data?.rows ?? [], { from, to: today }),
+    [redemptions.data, from, today],
   );
   const trend = useMemo(
     () => redemptionsPerDay(redemptions.data?.rows ?? [], from, today),
@@ -114,33 +127,35 @@ export default function CouponUsagePage() {
     [coupons.data, perCoupon, today],
   );
   const byState = useMemo(() => countStates(rows.map((row) => row.usage.state)), [rows]);
-  const pool = useMemo(
-    () => (onlyRedeemed ? rows.filter((row) => row.redeemed > 0) : rows),
-    [rows, onlyRedeemed],
+  const available = redemptions.data !== undefined;
+  const term = query.trim().toLowerCase();
+  const nearLimit = (row: CouponRow) => row.usage.state === 'live' && (row.usage.fill ?? 0) >= 0.8;
+  const pool = rows.filter(
+    (row) =>
+      (!available || !onlyRedeemed || row.redeemed > 0) &&
+      (!term ||
+        [row.record['code'], row.record['name']].some((value) =>
+          text(value).toLowerCase().includes(term),
+        )) &&
+      (attention !== 'expiring' || row.usage.expiring) &&
+      (attention !== 'limit' || nearLimit(row)),
   );
-  const poolByState = useMemo(
-    () => (onlyRedeemed ? countStates(pool.map((row) => row.usage.state)) : byState),
-    [onlyRedeemed, pool, byState],
+  const poolByState = countStates(pool.map((row) => row.usage.state));
+  const shown = sortCouponRows(
+    show === 'all' ? pool : pool.filter((row) => row.usage.state === show),
+    sort,
   );
-  const shown = useMemo(
-    () =>
-      sortCouponRows(show === 'all' ? pool : pool.filter((row) => row.usage.state === show), sort),
-    [pool, show, sort],
-  );
-  const shownTotals = useMemo(
-    () =>
-      shown.reduce(
-        (sum, row) => ({
-          redeemed: sum.redeemed + row.redeemed,
-          discount: sum.discount + row.discount,
-        }),
-        { redeemed: 0, discount: 0 },
-      ),
-    [shown],
+  const shownTotals = shown.reduce(
+    (sum, row) => ({
+      redeemed: sum.redeemed + row.redeemed,
+      discount: sum.discount + row.discount,
+    }),
+    { redeemed: 0, discount: 0 },
   );
   const firstVisit = coupons.data !== undefined && rows.length === 0 && !coupons.error;
   const clearFilters = () => {
-    setShow(null);
+    setShow(null, { resets: ['attention'] });
+    setQuery('');
     setOnlyRedeemed(false);
   };
   const openCoupon = (row: CouponRow) =>
@@ -150,9 +165,7 @@ export default function CouponUsagePage() {
   const cursor = useListCursor(shown, (row) => String(row.record.id ?? ''), {
     onOpen: openCoupon,
   });
-  const nearCap = rows.filter(
-    (row) => row.usage.state === 'live' && (row.usage.fill ?? 0) >= 0.8,
-  ).length;
+  const nearCap = rows.filter(nearLimit).length;
   const redeemedTotal = trend.reduce((sum, p) => sum + p.count, 0);
   const discountTotal = trend.reduce((sum, p) => sum + p.value, 0);
   const mayCreate = can('coupons:create');
@@ -162,7 +175,10 @@ export default function CouponUsagePage() {
   );
   const redeemedHeader = `Redeemed, ${span} days`;
 
-  const columns = useMemo(() => couponColumns(money, redeemedHeader), [money, redeemedHeader]);
+  const columns = useMemo(
+    () => couponColumns(money, redeemedHeader, available),
+    [money, redeemedHeader, available],
+  );
 
   return (
     <ErpPage
@@ -213,27 +229,31 @@ export default function CouponUsagePage() {
           <KpiStrip label="Coupon figures" busy={coupons.loading || redemptions.loading}>
             <StatTile
               label="Live codes"
-              value={formatCount(byState.live)}
-              hint={`${formatCount(byState.scheduled)} ${byState.scheduled === 1 ? 'starts' : 'start'} later`}
+              value={coupons.data ? formatCount(byState.live) : '—'}
+              hint={
+                coupons.data
+                  ? `${formatCount(byState.scheduled)} ${byState.scheduled === 1 ? 'starts' : 'start'} later`
+                  : 'Codes unavailable'
+              }
               icon={SparklesIcon}
               tone="good"
             />
             <StatTile
               label="Redemptions"
-              value={formatCount(redeemedTotal)}
+              value={available ? formatCount(redeemedTotal) : '—'}
               hint={windowLabel}
               icon={TicketIcon}
-              spark={trend.length > 1 ? trend.map((p) => p.count) : undefined}
+              spark={available && trend.length > 1 ? trend.map((p) => p.count) : undefined}
             />
             <StatTile
               label="Discount given"
-              value={money(discountTotal)}
+              value={available ? money(discountTotal) : '—'}
               hint={windowLabel}
               icon={WalletIcon}
             />
             <StatTile
               label="Near their limit"
-              value={formatCount(nearCap)}
+              value={coupons.data ? formatCount(nearCap) : '—'}
               hint="Live codes 80% used or more"
               icon={GaugeIcon}
               tone={nearCap > 0 ? 'warn' : 'neutral'}
@@ -242,9 +262,22 @@ export default function CouponUsagePage() {
         )}
 
         <ErpSection
-          title="Redemptions per day"
+          title={metric === 'count' ? 'Redemptions per day' : 'Discount per day'}
           icon={LineChartIcon}
-          actions={<HeaderNote>{windowLabel}</HeaderNote>}
+          actions={
+            <>
+              <HeaderNote>{windowLabel}</HeaderNote>
+              <Segments<'count' | 'discount'>
+                label="Trend metric"
+                value={metric}
+                onChange={setMetric}
+                options={[
+                  { value: 'count', label: 'Redemptions' },
+                  { value: 'discount', label: 'Discount' },
+                ]}
+              />
+            </>
+          }
           padded
           landmark
           resetKeys={[span]}
@@ -260,12 +293,12 @@ export default function CouponUsagePage() {
             <Skeleton className="h-40 w-full" />
           ) : redeemedTotal > 0 ? (
             <TrendChart
-              points={trend.map((p) => ({ ...p, value: p.count }))}
-              title={`Coupon redemptions per day, ${windowLabel}`}
+              points={metric === 'count' ? trend.map((p) => ({ ...p, value: p.count })) : trend}
+              title={`Coupon ${metric === 'count' ? 'redemptions' : 'discount'} per day, ${windowLabel}`}
               description={`${countOf(redeemedTotal, 'redemption')}, ${money(discountTotal)} off in all.`}
-              valueLabel="Redemptions"
-              formatValue={(v) => `${formatCount(v)} redeemed`}
-              formatAxis={(v) => formatCount(v)}
+              valueLabel={metric === 'count' ? 'Redemptions' : 'Discount'}
+              formatValue={metric === 'count' ? (v) => `${formatCount(v)} redeemed` : money}
+              formatAxis={metric === 'count' ? (v) => formatCount(v) : money}
             />
           ) : (
             <EmptyState
@@ -289,6 +322,23 @@ export default function CouponUsagePage() {
             print="params"
             start={
               <>
+                <SearchField
+                  label="Find a coupon by code or name"
+                  value={query}
+                  onChange={setQuery}
+                  className="w-full max-w-xs"
+                  slashFocus
+                />
+                <select
+                  className={INPUT_CLS}
+                  aria-label="Coupon attention"
+                  value={attention}
+                  onChange={(event) => setAttention(event.target.value as Attention)}
+                >
+                  <option value="all">All limits and dates</option>
+                  <option value="expiring">Expires within 7 days</option>
+                  <option value="limit">Near limit (80% used)</option>
+                </select>
                 <Segments<Show>
                   label="Show"
                   value={show}
@@ -312,11 +362,13 @@ export default function CouponUsagePage() {
             }
             end={
               <>
-                <ErpSwitch
-                  label="Only codes redeemed"
-                  checked={onlyRedeemed}
-                  onChange={setOnlyRedeemed}
-                />
+                {available && (
+                  <ErpSwitch
+                    label="Only codes redeemed"
+                    checked={onlyRedeemed}
+                    onChange={setOnlyRedeemed}
+                  />
+                )}
                 <ReportCsvButton
                   title="Coupon usage"
                   header={[
@@ -334,8 +386,8 @@ export default function CouponUsagePage() {
                       text(row.record['name']),
                       discountRule(row.record, money),
                       usedLabel(row.usage),
-                      row.redeemed,
-                      row.discount,
+                      available ? row.redeemed : '',
+                      available ? row.discount : '',
                       COUPON_STATE[row.usage.state].label,
                     ])
                   }
@@ -402,8 +454,10 @@ export default function CouponUsagePage() {
                     <th scope="row" colSpan={3} className="text-start font-medium">
                       {countOf(shown.length, 'code')}
                     </th>
-                    <td className="erp-num">{formatCount(shownTotals.redeemed)}</td>
-                    <td className="erp-num">{money(shownTotals.discount)}</td>
+                    <td className="erp-num">
+                      {available ? formatCount(shownTotals.redeemed) : '—'}
+                    </td>
+                    <td className="erp-num">{available ? money(shownTotals.discount) : '—'}</td>
                     <td />
                   </tr>
                 ) : undefined
@@ -411,15 +465,20 @@ export default function CouponUsagePage() {
               empty={noMatchesEmpty({
                 onClear: clearFilters,
                 icon: <BadgePercentIcon />,
-                ...(show === 'all'
+                ...(term || attention !== 'all'
                   ? {
-                      title: 'No codes redeemed in this window',
-                      hint: 'A redemption is counted when checkout takes a code.',
+                      title: 'No matching coupons',
+                      hint: 'Try another code, name or filter.',
                     }
-                  : {
-                      title: 'No coupons in this state',
-                      hint: 'Pick another state, or clear the filters to see every code.',
-                    }),
+                  : show === 'all'
+                    ? {
+                        title: 'No codes redeemed in this window',
+                        hint: 'A redemption is counted when checkout takes a code.',
+                      }
+                    : {
+                        title: 'No coupons in this state',
+                        hint: 'Pick another state, or clear the filters to see every code.',
+                      }),
               })}
             />
           )}

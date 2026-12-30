@@ -3,29 +3,36 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { collectPages } from './paged';
 
-const COUPON_SAMPLE = 200;
+const COUPON_PAGE = 200;
 export const REDEMPTION_PAGE = 200;
 export const REDEMPTION_PAGES = 5;
 
-export function loadCoupons(signal: AbortSignal) {
-  return listEntities('Coupon', {
-    sort: 'code',
-    size: COUPON_SAMPLE,
-    fields: [
-      'id',
-      'code',
-      'name',
-      'discount_type',
-      'discount_value',
-      'current_uses',
-      'max_uses',
-      'min_order_amount',
-      'valid_from',
-      'valid_to',
-      'status',
-    ],
-    signal,
-  });
+export async function loadCoupons(signal: AbortSignal) {
+  const result = await collectPages<ErpRecord>(
+    (page, size) =>
+      listEntities('Coupon', {
+        sort: 'code',
+        page,
+        size,
+        fields: [
+          'id',
+          'code',
+          'name',
+          'discount_type',
+          'discount_value',
+          'current_uses',
+          'max_uses',
+          'min_order_amount',
+          'valid_from',
+          'valid_to',
+          'status',
+        ],
+        signal,
+      }),
+    COUPON_PAGE,
+    Infinity,
+  );
+  return { items: result.rows, total: result.total };
 }
 
 /** Redemptions since `from`, a page at a time up to the cap. */
