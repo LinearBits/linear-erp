@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { ErpApiError } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
 import { companyDetails } from './offlineReceipt';
@@ -8,30 +8,28 @@ import { cashierPinLogin, type CashierSignIn } from './terminalAuth';
 const RETRY_MS = 15_000;
 
 /** Runs `attempt` now and then, and whenever the network returns, one at a time. */
-function useRetries(on: boolean, attempt: (signal: AbortSignal) => Promise<void>): void {
+function useRetries(on: boolean, attempt: (isActive: () => boolean) => Promise<void>): void {
   const run = useEffectEvent(attempt);
+  const inFlight = useRef<{ pending: boolean } | null>(null);
   useEffect(() => {
     if (!on) return undefined;
-    const lifetime = new AbortController();
-    let busy = false;
-    let pending = false;
     const tick = () => {
-      if (lifetime.signal.aborted) return;
-      if (busy) {
-        pending = true;
+      if (inFlight.current) {
+        inFlight.current.pending = true;
         return;
       }
-      busy = true;
-      pending = false;
-      void run(lifetime.signal).finally(() => {
-        busy = false;
-        if (pending) tick();
+      const request = { pending: false };
+      inFlight.current = request;
+      void run(() => inFlight.current === request).finally(() => {
+        if (inFlight.current !== request) return;
+        inFlight.current = null;
+        if (request.pending) tick();
       });
     };
     window.addEventListener('online', tick);
     const timer = window.setInterval(tick, RETRY_MS);
     return () => {
-      lifetime.abort();
+      inFlight.current = null;
       window.removeEventListener('online', tick);
       window.clearInterval(timer);
     };
@@ -59,12 +57,12 @@ export function useTillReconnect({
   readonly onRefused: () => void;
   readonly onServerBack: () => void;
 }): void {
-  useRetries(awaiting, async (signal) => {
+  useRetries(awaiting, async (isActive) => {
     const input = signIn();
     if (!input.pin) return;
     const stillCurrent = () => {
       const current = signIn();
-      return !signal.aborted && current.pin === input.pin && current.userId === input.userId;
+      return isActive() && current.pin === input.pin && current.userId === input.userId;
     };
     try {
       const next = await cashierPinLogin(input);
