@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   CameraIcon,
   CheckCircle2Icon,
+  ClipboardPasteIcon,
+  ImageIcon,
   Link2Icon,
   NfcIcon,
   ShieldCheckIcon,
@@ -21,12 +23,22 @@ import {
   type PairedTerminal,
 } from '../lib/terminalAuth';
 import { useRegisters } from '../lib/usePos';
-import { isCameraScannerSupported, QrCodeScannerSheet } from './QrCodeScannerSheet';
+import {
+  isCameraScannerSupported,
+  isQrImageSupported,
+  QrCodeScannerSheet,
+  readQrImage,
+} from './QrCodeScannerSheet';
 
 function codeFromLink(): string {
   if (typeof window === 'undefined') return '';
   const params = new URLSearchParams(window.location.search);
-  return params.get('code') ?? params.get('token') ?? '';
+  return (
+    new URLSearchParams(window.location.hash.slice(1)).get('pair') ??
+    params.get('code') ??
+    params.get('token') ??
+    ''
+  );
 }
 
 function AdminDirectBind({ onBound }: { readonly onBound: (terminal: PairedTerminal) => void }) {
@@ -123,29 +135,71 @@ export function TerminalPairing({
   const [scanningQr, setScanningQr] = useState(false);
   const [listeningNfc, setListeningNfc] = useState(false);
   const nfcAbortRef = useRef<AbortController | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const claiming = useRef(false);
+  const [reading, setReading] = useState(false);
   const cameraReady = isCameraScannerSupported();
   const nfcReady = isWebNfcSupported();
+  const blocked = busy || reading || listeningNfc;
 
   useEffect(() => () => nfcAbortRef.current?.abort(), []);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (!fragment.has('pair') && !url.searchParams.has('token') && !url.searchParams.has('code'))
+      return;
+    url.searchParams.delete('token');
+    url.searchParams.delete('code');
+    if (fragment.has('pair')) {
+      fragment.delete('pair');
+      url.hash = fragment.toString();
+    }
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
+
+  async function readInput(file?: File) {
+    setReading(true);
+    setProblem(null);
+    try {
+      const raw = file ? await readQrImage(file) : await navigator.clipboard.readText();
+      const token = parsePairingInput(raw);
+      if (!/^(?:\d{8}|[a-f0-9]{64})$/i.test(token)) {
+        setProblem('Use an 8-digit pairing code or a one-time QR link from Device pairing.');
+        return;
+      }
+      setCode(token);
+    } catch {
+      setProblem(
+        file
+          ? 'Choose an image up to 10 MB with one pairing QR code, or type the code.'
+          : 'Clipboard access failed. Paste the code or link into the field.',
+      );
+    } finally {
+      setReading(false);
+    }
+  }
 
   const submitToken = useCallback(
     async (raw: string) => {
       const token = parsePairingInput(raw);
-      if (busy || !token) return;
+      if (claiming.current || !token) return;
+      claiming.current = true;
       setBusy(true);
       setProblem(null);
       try {
         onPaired(await claimPairingCode(token));
       } catch (err) {
         setProblem(errorText(err, 'That code or link is wrong or has expired.'));
+        claiming.current = false;
         setBusy(false);
       }
     },
-    [busy, onPaired],
+    [onPaired],
   );
 
   const claim = (e: FormEvent) => {
     e.preventDefault();
+    if (blocked) return;
     void submitToken(code);
   };
 
@@ -161,6 +215,7 @@ export function TerminalPairing({
     setProblem(null);
     try {
       const payload = await readNfcTagOnce(ctrl.signal);
+      if (ctrl.signal.aborted) return;
       setCode(payload);
       await submitToken(payload);
     } catch (err) {
@@ -168,7 +223,7 @@ export function TerminalPairing({
         setProblem(errorText(err, 'Could not read that NFC tag.'));
       }
     } finally {
-      setListeningNfc(false);
+      if (nfcAbortRef.current === ctrl) setListeningNfc(false);
     }
   };
 
@@ -193,7 +248,9 @@ export function TerminalPairing({
           unstyled
           aria-label="Pairing mode"
           value={tab}
-          onChange={setTab}
+          onChange={(next) => {
+            if (!blocked) setTab(next);
+          }}
           className="grid grid-cols-2 gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5"
           items={[
             {
@@ -233,6 +290,7 @@ export function TerminalPairing({
               id="pos-pairing-code"
               name="pairing_code"
               value={code}
+              disabled={blocked}
               onChange={(e) => {
                 setCode(e.target.value);
                 setProblem(null);
@@ -249,7 +307,7 @@ export function TerminalPairing({
             variant="primary"
             className="min-h-11 w-full"
             loading={busy}
-            disabled={busy || !code.trim()}
+            disabled={blocked || !code.trim()}
             icon={<CheckCircle2Icon className="size-4" />}
           >
             {busy ? 'Pairing…' : 'Pair this device'}
@@ -259,6 +317,7 @@ export function TerminalPairing({
               type="button"
               variant="quiet"
               className="min-h-10"
+              disabled={blocked}
               icon={<CameraIcon className="size-3.5" />}
               onClick={() => setScanningQr(true)}
             >
@@ -268,16 +327,59 @@ export function TerminalPairing({
               type="button"
               variant="quiet"
               className="min-h-10"
-              disabled={!nfcReady}
+              disabled={!nfcReady || busy || reading}
               icon={<NfcIcon className="size-3.5" />}
               title={
                 nfcReady ? 'Tap an NFC pairing tag' : 'Web NFC requires a supported Android browser'
               }
               onClick={() => void handleNfcTap()}
             >
-              {listeningNfc ? 'Tap tag…' : 'Tap NFC'}
+              {listeningNfc ? 'Cancel NFC' : 'Tap NFC'}
             </Btn>
+            {isQrImageSupported() && (
+              <>
+                <input
+                  ref={imageInput}
+                  type="file"
+                  accept="image/*"
+                  hidden
+                  aria-label="Pairing QR image"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void readInput(file);
+                  }}
+                />
+                <Btn
+                  type="button"
+                  variant="quiet"
+                  className="min-h-10"
+                  disabled={blocked}
+                  icon={<ImageIcon className="size-3.5" />}
+                  onClick={() => imageInput.current?.click()}
+                >
+                  QR image
+                </Btn>
+              </>
+            )}
+            {typeof navigator.clipboard?.readText === 'function' && (
+              <Btn
+                type="button"
+                variant="quiet"
+                className="min-h-10"
+                disabled={blocked}
+                icon={<ClipboardPasteIcon className="size-3.5" />}
+                onClick={() => void readInput()}
+              >
+                Paste code or link
+              </Btn>
+            )}
           </div>
+          {reading && (
+            <p role="status" className="text-sm text-ink2">
+              Reading pairing details…
+            </p>
+          )}
         </form>
       )}
 

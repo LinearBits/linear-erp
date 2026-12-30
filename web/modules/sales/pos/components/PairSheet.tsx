@@ -315,24 +315,17 @@ export function PairSheet({
               </>
             )}
 
-            {link.method === 'qr' && (
+            {link.method === 'qr' && live && (
               <>
                 <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   Scan on the till device
                 </p>
-                <div
-                  className={cn(
-                    'rounded-[var(--radius)] border border-border-default bg-white p-3',
-                    !live && 'opacity-40 grayscale',
-                  )}
-                >
+                <div className="rounded-[var(--radius)] border border-border-default bg-white p-5">
                   <QrSvg value={qrHref} size={168} level="M" label="Terminal pairing QR code" />
                 </div>
                 <div className="flex w-full min-w-0 items-center gap-1 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1">
-                  <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-ink3">
-                    {qrHref}
-                  </code>
-                  {live && <CopyButton value={qrHref} label="Copy pairing link" />}
+                  <span className="min-w-0 flex-1 text-xs text-ink3">One-time pairing link</span>
+                  <CopyButton value={qrHref} label="Copy pairing link" />
                 </div>
               </>
             )}

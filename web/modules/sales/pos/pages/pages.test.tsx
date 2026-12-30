@@ -749,6 +749,24 @@ describe('Receipt preview', () => {
 });
 
 describe('Device pairing', () => {
+  it('shares the reusable terminal address without any current workspace or pairing parameters', async () => {
+    const share = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { ...navigator, share });
+    window.history.replaceState(null, '', '/erp/pos/devices?tenant=demo#pair=secret');
+    try {
+      show(<DevicesPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Terminal QR' }));
+      expect(screen.getByRole('img', { name: 'POS terminal QR code' })).toBeTruthy();
+      const url = `${window.location.origin}/erp/pos/terminal`;
+      expect(screen.getByText(url)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Share link' }));
+      expect(share).toHaveBeenCalledWith({ title: 'Open POS terminal', url });
+    } finally {
+      vi.unstubAllGlobals();
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
   it('lists the paired terminals and opens pairing with n', () => {
     state.reads.set('pos:devices', {
       data: [

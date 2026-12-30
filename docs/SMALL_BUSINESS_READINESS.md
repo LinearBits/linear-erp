@@ -37,6 +37,16 @@ selling when the connection drops. `[x]` is done and checked, `[ ]` is open.
 
 ## Selling
 
+In **Point of sale → Device pairing**, select **Terminal QR** to open the till on another
+device. Copy the link, share it through your device, or download the QR image for a sign.
+The same address works for each visit. New devices need a one-time pairing code and
+cashiers sign in on the paired till. For a second device, use an address it can reach.
+
+For a new register, select **Pair a terminal** and generate a one-time code or QR.
+On the new device, scan the QR, enter the code, or paste the pairing link. Browsers
+that support QR detection also accept a saved screenshot through **QR image**.
+The image stays on the device. Check the pairing field and select **Pair this device**.
+
 - [x] 24. Open the till, take cash and card, print a receipt
 - [x] 25. Two dozen sales at once get their own numbers and the right stock
 - [x] 26. The till warns when an order needs more than is in stock

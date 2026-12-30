@@ -1,7 +1,7 @@
 /**
  * Parsers and browser hardware helpers shared by POS pairing and cashier sign-in:
  * - Numeric pairing code (`1234 5678`)
- * - Pairing URL (`/erp/pos/pair?token=...` or `https://...?code=...`)
+ * - Pairing URL (`/erp/pos/pair#pair=...` or legacy query links)
  * - NFC pairing payload (`lb-pair:<token>`)
  * - Staff badge QR / NFC / wedge payloads (`lb-badge:<id>`, `?badge=<id>`, raw ID)
  */
@@ -13,10 +13,13 @@ export function parsePairingInput(raw: string): string {
   if (trimmed.toLowerCase().startsWith('lb-pair:')) {
     return trimmed.slice('lb-pair:'.length).trim();
   }
-  if (trimmed.includes('?') || /^https?:\/\//i.test(trimmed)) {
+  if (trimmed.includes('?') || trimmed.includes('#') || /^https?:\/\//i.test(trimmed)) {
     try {
       const url = new URL(trimmed, 'http://localhost');
-      const token = url.searchParams.get('token') ?? url.searchParams.get('code');
+      const token =
+        new URLSearchParams(url.hash.slice(1)).get('pair') ??
+        url.searchParams.get('token') ??
+        url.searchParams.get('code');
       if (token && token.trim()) return token.trim();
     } catch {
       // Fall through to raw whitespace stripping below.
