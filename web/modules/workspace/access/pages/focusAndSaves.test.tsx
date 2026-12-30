@@ -78,6 +78,7 @@ vi.mock('../lib/workspace', async (importOriginal) => ({
 import CompanyDirectoryPage from './CompanyDirectoryPage';
 import PeoplePage from './PeoplePage';
 import PersonPage from './PersonPage';
+import { loadPersonRoles, loadPersonSessions } from './usePersonResources';
 import { RoleDetail } from './RoleDetail';
 import RoleTemplatesPage from './RoleTemplatesPage';
 import SecurityPage from './SecurityPage';
@@ -140,8 +141,11 @@ beforeEach(() => {
     },
     'access:person:u-1': { id: 'u-1', email: 'ana@acme.io', full_name: 'Ana Lima' },
     'access:person:u-1:companies': { companies: [] },
-    'access:person:u-1:roles': [],
-    'access:person:u-1:sessions': [session('s-1', 'Firefox'), session('s-2', 'Safari')],
+    'access:person:u-1:roles': { rows: [], truncated: false },
+    'access:person:u-1:sessions': {
+      rows: [session('s-1', 'Firefox'), session('s-2', 'Safari')],
+      truncated: false,
+    },
     'entity:Company:directory': {
       items: [
         { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
@@ -262,14 +266,112 @@ describe('focus after the last row leaves', () => {
       fireEvent.click(within(ask).getByRole('button', { name: 'Sign out' }));
     });
     expect(mocks.call).toHaveBeenCalledWith('revokeUserSessions', { session_ids: ['s-1', 's-2'] });
-    mocks.fixtures['access:person:u-1:sessions'] = [
-      { ...session('s-1', 'Firefox'), active: false },
-      { ...session('s-2', 'Safari'), active: false },
-    ];
+    mocks.fixtures['access:person:u-1:sessions'] = {
+      rows: [
+        { ...session('s-1', 'Firefox'), active: false },
+        { ...session('s-2', 'Safari'), active: false },
+      ],
+      truncated: false,
+    };
     view.refresh();
     expect(screen.queryByRole('button', { name: 'Sign out everywhere' })).toBeNull();
     expect(document.activeElement).not.toBe(document.body);
     expect(document.activeElement?.closest('h2, h3')?.textContent).toContain('Sessions');
+  });
+});
+
+describe('Member details', () => {
+  it('reads all matching pages and excludes other members from roles and sessions', async () => {
+    const signal = new AbortController().signal;
+    const assignment = (id: string, owner: string) => ({ assignment: { id, member_id: owner } });
+    mocks.call
+      .mockResolvedValueOnce({ items: [assignment('a-1', 'u-2')], matched: 2 })
+      .mockResolvedValueOnce({ items: [assignment('a-2', 'u-1')], matched: 2 })
+      .mockResolvedValueOnce({
+        items: [{ ...session('s-1', 'Firefox'), owner_id: 'u-2' }],
+        matched: 2,
+      })
+      .mockResolvedValueOnce({ items: [session('s-2', 'Safari')], matched: 2 });
+    const roles = await loadPersonRoles('u-1', 'ana@acme.io', signal);
+    const sessions = await loadPersonSessions('u-1', 'ana@acme.io', signal);
+    expect(roles.rows.map((row) => row.key)).toEqual(['a-2']);
+    expect(sessions.rows.map((row) => row.id)).toEqual(['s-2']);
+    expect(sessions.truncated).toBe(false);
+  });
+
+  it('limits sign-out to the selected devices and cancels a stale confirmation', async () => {
+    const rows = [session('s-1', 'Firefox'), session('s-2', 'Firefox'), session('s-3', 'Safari')];
+    mocks.fixtures['access:person:u-1:sessions'] = { rows, truncated: false };
+    const view = renderAt(<PersonPage />, '/person/u-1', '/person/:userId');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a session' }), {
+      target: { value: 'Firefox' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out matching sessions' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Sign out selected sessions?' });
+    await act(async () => fireEvent.click(within(ask).getByRole('button', { name: 'Sign out' })));
+    expect(mocks.call).toHaveBeenCalledWith('revokeUserSessions', { session_ids: ['s-1', 's-2'] });
+    fireEvent.click(screen.getByRole('button', { name: 'Reset sessions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
+    mocks.fixtures['access:person:u-1:sessions'] = { rows: rows.slice(1), truncated: true };
+    view.refresh();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sign out everywhere' })).toBeNull();
+    expect(screen.getByText(/Some sessions are missing/)).toBeTruthy();
+  });
+
+  it('limits bulk sign-out to the server maximum', () => {
+    mocks.fixtures['access:person:u-1:sessions'] = {
+      rows: Array.from({ length: 101 }, (_, i) =>
+        session(`s-${i}`, i === 0 ? 'Safari' : 'Firefox'),
+      ),
+      truncated: false,
+    };
+    renderAt(<PersonPage />, '/person/u-1', '/person/:userId');
+    expect(screen.queryByRole('button', { name: 'Sign out everywhere' })).toBeNull();
+    expect(screen.getByText(/Narrow the list to 100 active sessions/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a session' }), {
+      target: { value: 'Firefox' },
+    });
+    expect(screen.getByRole('button', { name: 'Sign out matching sessions' })).toBeTruthy();
+  });
+
+  it('filters assignments by status and sessions by activity', () => {
+    mocks.fixtures['access:person:u-1:roles'] = {
+      rows: [
+        {
+          key: 'a1',
+          ids: ['a1'],
+          userId: 'u-1',
+          roleName: 'Sales',
+          roleType: 'custom',
+          status: 'active',
+          isActive: true,
+          warehouseIds: [],
+        },
+        {
+          key: 'a2',
+          ids: ['a2'],
+          userId: 'u-1',
+          roleName: 'Audit',
+          roleType: 'custom',
+          status: 'pending',
+          isActive: true,
+          warehouseIds: [],
+        },
+      ],
+      truncated: false,
+    };
+    renderAt(<PersonPage />, '/person/u-1', '/person/:userId');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role status' }), {
+      target: { value: 'pending' },
+    });
+    const roles = within(screen.getByRole('table', { name: 'Roles' }));
+    expect(roles.queryByText('Sales')).toBeNull();
+    expect(roles.getByText('Audit')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Session status' }), {
+      target: { value: 'ended' },
+    });
+    expect(screen.getByText('No matching sessions')).toBeTruthy();
   });
 });
 
