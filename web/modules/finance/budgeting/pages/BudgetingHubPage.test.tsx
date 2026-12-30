@@ -6,10 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const state = vi.hoisted(() => ({
+  csv: vi.fn((_header: readonly string[], _rows: readonly (readonly unknown[])[]) => ''),
   budgets: { data: undefined as unknown, error: null as string | null },
   report: { data: undefined as unknown, error: null as string | null },
   reloadBudgets: vi.fn(),
   reloadReport: vi.fn(),
+}));
+vi.mock('@erp/kit/csv', async (original) => ({
+  ...(await original<typeof import('@erp/kit/csv')>()),
+  toCsv: state.csv,
 }));
 const announce = vi.hoisted(() => vi.fn());
 
@@ -208,4 +213,16 @@ describe('BudgetingHubPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(state.reloadBudgets).toHaveBeenCalledOnce();
   });
+});
+
+it('exports just the matching budget and preserves an unknown amount', () => {
+  renderPage();
+  fireEvent.change(screen.getByLabelText('Search listed budgets'), {
+    target: { value: '2025 closed' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Export listed budgets' }));
+  expect(state.csv).toHaveBeenCalledWith(
+    ['Budget', 'Fiscal year', 'Status', 'Total'],
+    [['Operating 2025', '2025', 'Closed', '']],
+  );
 });
