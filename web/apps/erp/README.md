@@ -238,6 +238,8 @@ the `fields` it shows and the detail sheet loads the full record.
 
 The workflow designer is built on Learn's React Flow foundation (`@xyflow/react`,
 `ensureReactFlowCssLoaded`, the canvas dot grid, and edge styling), not on linear-erp's studio.
+In **Runs**, select a timeline entry to jump to that step. **Needs attention** includes failures
+and warnings. Copy a step link to reopen that occurrence in the same run with normal access checks.
 
 ## Extending another module's records
 
