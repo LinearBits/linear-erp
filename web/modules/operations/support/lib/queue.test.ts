@@ -35,6 +35,7 @@ describe('support queue views', () => {
       items.filter((item) => inQueueView(item, view)).map((item) => item.record.id);
     expect(ids('all')).toEqual(['a', 'b', 'c']);
     expect(ids('breached')).toEqual(['a']);
+    expect(ids('due_soon')).toEqual(['b']);
     expect(ids('unassigned')).toEqual(['a']);
   });
 

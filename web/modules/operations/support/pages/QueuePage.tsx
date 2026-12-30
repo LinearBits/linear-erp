@@ -9,19 +9,19 @@ import {
   Rows3Icon,
   UserXIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, SeeAll } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import {
   ErpEmpty,
   ErpSection,
@@ -46,6 +46,7 @@ import {
   type QueueView,
 } from '../lib/queue';
 import { PRIORITY_LABEL, priorityQueue, SLA_TARGETS, slaMetRate } from '../lib/sla';
+import { textOf } from '../lib/records';
 import {
   SUPPORT_REFS,
   supportFields,
@@ -61,12 +62,14 @@ const DONE_LIMIT = 100;
 const VIEW_LABEL: Readonly<Record<QueueView, string>> = {
   all: 'Everything open',
   breached: 'Past target',
+  due_soon: 'Due soon',
   unassigned: 'Unassigned',
 };
 
 const VIEW_EMPTY: Readonly<Record<QueueView, string>> = {
   all: 'Nothing is open right now.',
   breached: 'Nothing is past its target right now.',
+  due_soon: 'Nothing is due soon right now.',
   unassigned: 'Everything open has someone on it.',
 };
 
@@ -92,13 +95,15 @@ export default function QueuePage() {
   const navigate = useNavigate();
   const [kindParam, setKindParam] = useQueryParam('kind', '');
   const [showParam, setShowParam] = useQueryParam<string>('show', 'all');
+  const [query, setQuery] = useQueryText('q');
+  const [assignee, setAssignee] = useQueryParam('assignee', '');
   const kind = kinds.find((k) => k.id === kindParam) ?? kinds[0];
   const show = queueView(showParam);
   const [hideEmpty, setHideEmpty] = useScreenPref<boolean>('hideEmptyLanes', false);
   const [layout, setLayout] = useViewMode<QueueLayout>(QUEUE_LAYOUTS, 'lanes');
   const now = useNow();
   const entity = kind?.entity ?? 'Ticket';
-  const fields = kind ? [...supportFields(kind), 'updated_at'] : [];
+  const fields = kind ? [...supportFields(kind), 'updated_at', 'raw_payload'] : [];
 
   const active = useErpResource(kind ? `entity:${entity}:support-queue:active` : null, (signal) =>
     listEntities(entity, {
@@ -120,7 +125,32 @@ export default function QueuePage() {
   );
   const records = useMemo(() => active.data?.items ?? [], [active.data]);
   const refs = useRefLabels(SUPPORT_REFS, records);
-  const lanes = useMemo(() => priorityQueue(records, now), [records, now]);
+  const search = query.trim().toLocaleLowerCase();
+  const assignees = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const record of records) {
+      const id = textOf(record, 'assigned_to_id');
+      const name = refs.get(id);
+      if (id && name) names.set(id, name);
+    }
+    return [...names].sort(([, a], [, b]) => a.localeCompare(b));
+  }, [records, refs]);
+  const matching = useMemo(
+    () =>
+      records.filter((record) => {
+        const owner = textOf(record, 'assigned_to_id');
+        if (assignee && owner !== assignee) return false;
+        if (!search) return true;
+        return [
+          textOf(record, 'subject'),
+          textOf(record, kind?.numberField ?? ''),
+          refs.get(textOf(record, 'customer_id')),
+          refs.get(owner),
+        ].some((value) => value?.toLocaleLowerCase().includes(search));
+      }),
+    [records, refs, kind, search, assignee],
+  );
+  const lanes = useMemo(() => priorityQueue(matching, now), [matching, now]);
   const totals = useMemo(() => queueTotals(lanes), [lanes]);
   const shownLanes = useMemo(
     () =>
@@ -164,12 +194,18 @@ export default function QueuePage() {
   const viewCount: Readonly<Record<QueueView, number>> = {
     all: totals.open,
     breached: totals.breached,
+    due_soon: totals.dueSoon,
     unassigned: totals.unassigned,
   };
   const nothingShown =
     layout === 'lanes'
       ? shownLanes.every(({ items }) => items.length === 0)
       : listItems.length === 0;
+  const filtered = Boolean(search || assignee);
+  const clear = () => {
+    setQuery('');
+    setShowParam(null, { push: true, resets: ['assignee', 'q'] });
+  };
 
   const seeAll = (to: string, what: string) => (
     <SeeAll to={to} accessibleLabel={`See all ${what}`}>
@@ -211,6 +247,33 @@ export default function QueuePage() {
                   value={kind.id}
                   onChange={(id) => setKindParam(id === kinds[0]?.id ? null : id, { push: true })}
                 />
+              )}
+              <SearchField
+                label="Search queue"
+                placeholder="Subject, number or name"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                slashFocus
+                className="w-56 max-w-full"
+              />
+              {(assignees.length > 0 || assignee) && (
+                <select
+                  aria-label="Assigned to"
+                  value={assignee}
+                  onChange={(event) => setAssignee(event.target.value, { push: true })}
+                  className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                >
+                  <option value="">All assignees</option>
+                  {assignee && !assignees.some(([id]) => id === assignee) && (
+                    <option value={assignee}>Selected assignee</option>
+                  )}
+                  {assignees.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
               )}
               <Segments<QueueView>
                 label="Show"
@@ -254,7 +317,7 @@ export default function QueuePage() {
                     ? `Oldest ${formatCount(ACTIVE_LIMIT)} of ${formatCount(active.data?.total ?? 0)}`
                     : 'Open or escalated'
                 }
-                to={show === 'all' ? undefined : everythingOpenPath}
+                to={show === 'all' || filtered ? undefined : everythingOpenPath}
               />
               <StatTile
                 label="Past target"
@@ -310,7 +373,7 @@ export default function QueuePage() {
 
         {failedFirst ? null : loadingFirst ? (
           <QueueSkeleton />
-        ) : settled && totals.open === 0 ? (
+        ) : settled && records.length === 0 ? (
           <ErpEmpty
             className="py-7"
             icon={<InboxIcon />}
@@ -326,9 +389,9 @@ export default function QueuePage() {
           <NoMatches
             icon={<InboxIcon />}
             title="Nothing matches this view"
-            hint={VIEW_EMPTY[show]}
+            hint={filtered ? 'Try another search or assignee.' : VIEW_EMPTY[show]}
             clearLabel="Show everything open"
-            onClear={() => setShowParam(null, { push: true })}
+            onClear={clear}
             focusAfterClear={SHOW_FIRST}
           />
         ) : layout === 'list' ? (
@@ -336,7 +399,7 @@ export default function QueuePage() {
             id="due-first"
             title="Due first"
             landmark
-            resetKeys={[kind.id, show]}
+            resetKeys={[kind.id, show, search, assignee]}
             count={listItems.length}
             description="Every priority in one list, the one closest to missing its resolution target first."
             actions={seeAll(listPath, kind.label.toLowerCase())}
@@ -362,14 +425,14 @@ export default function QueuePage() {
                 key={lane.priority}
                 id={`lane-${lane.priority}`}
                 landmark
-                resetKeys={[kind.id, show]}
+                resetKeys={[kind.id, show, search, assignee]}
                 title={
                   <span className="inline-flex items-center gap-1.5">
                     <PriorityDot priority={lane.priority} />
                     {PRIORITY_LABEL[lane.priority]}
                   </span>
                 }
-                count={lane.items.length}
+                count={items.length}
                 description={[
                   lane.breached > 0 && `${formatCount(lane.breached)} past target`,
                   lane.dueSoon > 0 && `${formatCount(lane.dueSoon)} due soon`,
@@ -404,9 +467,8 @@ export default function QueuePage() {
           })
         )}
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          Targets are LinearBits&rsquo; standard service levels per priority, counted from when a
-          request is opened, nights and weekends included. They are guides on screen; the ERP stores
-          no service-level policy.
+          Clocks use the service policy stored with each request. The priority targets shown are the
+          defaults for requests without a policy.
         </p>
       </ErpStack>
     </ErpPage>

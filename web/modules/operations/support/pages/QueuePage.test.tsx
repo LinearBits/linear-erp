@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -36,7 +36,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: { enabledModules: new Set(['tickets']) } }),
   useErpCan: () => () => true,
 }));
-vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
+vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map([['u1', 'Ada']]) }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -100,6 +100,63 @@ function seedOpen() {
 }
 
 describe('QueuePage', () => {
+  it('searches open work and clears a no-match query without losing the desk', () => {
+    seedOpen();
+    renderQueue('/erp/support/queue?kind=tickets');
+    const search = screen.getByRole('searchbox', { name: 'Search queue' });
+    fireEvent.change(search, { target: { value: ' RECEIPT ' } });
+    expect(screen.queryByRole('link', { name: /Till offline/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Receipt reprint/ })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'unknown' } });
+    expect(screen.getByText('Nothing matches this view')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show everything open' }));
+    expect(screen.getByTestId('where').textContent).toBe('/erp/support/queue?kind=tickets');
+    expect(screen.getByRole('link', { name: /Till offline/ })).toBeTruthy();
+  });
+
+  it('filters the queue by assignee and restores the selection from the address', () => {
+    seedOpen();
+    renderQueue();
+    const assigned = screen.getByRole('combobox', { name: 'Assigned to' });
+    expect(within(assigned).getByRole('option', { name: 'Ada' })).toBeTruthy();
+    fireEvent.change(assigned, { target: { value: 'u1' } });
+    expect(screen.getByTestId('where').textContent).toContain('assignee=u1');
+    expect(screen.queryByRole('link', { name: /Till offline/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Receipt reprint/ })).toBeTruthy();
+    fireEvent.change(assigned, { target: { value: '' } });
+    expect(screen.getByRole('link', { name: /Till offline/ })).toBeTruthy();
+  });
+
+  it('shows due-soon work by stored deadline, excluding work already overdue', () => {
+    const opened = new Date(Date.now() - 3.5 * 3_600_000).toISOString();
+    answers[ACTIVE] = {
+      items: [
+        {
+          id: 't1',
+          subject: 'Due next',
+          status: 'open',
+          priority: 'low',
+          opened_at: opened,
+          raw_payload: { sla_policy: { resolution_hours: 4 } },
+        },
+        {
+          id: 't2',
+          subject: 'Overdue',
+          status: 'open',
+          priority: 'low',
+          opened_at: opened,
+          raw_payload: { sla_policy: { resolution_hours: 2 } },
+        },
+      ],
+      total: 2,
+    };
+    renderQueue();
+    fireEvent.click(screen.getByRole('button', { name: /^Due soon/ }));
+    expect(screen.getByTestId('where').textContent).toContain('show=due_soon');
+    expect(screen.getByRole('link', { name: /Due next/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Overdue/ })).toBeNull();
+  });
+
   it('shows the open work in priority lanes with when it was read', () => {
     seedOpen();
     renderQueue();

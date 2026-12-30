@@ -1,7 +1,7 @@
 import { textOf } from './records';
 import { byClock, type QueueItem, type QueueLane } from './sla';
 
-export const QUEUE_VIEWS = ['all', 'breached', 'unassigned'] as const;
+export const QUEUE_VIEWS = ['all', 'breached', 'due_soon', 'unassigned'] as const;
 export type QueueView = (typeof QUEUE_VIEWS)[number];
 
 /** How the queue is laid out: a lane per priority, or one list across priorities. */
@@ -15,7 +15,7 @@ export function queueView(raw: string | null): QueueView {
 const unassigned = (item: QueueItem) => !textOf(item.record, 'assigned_to_id');
 
 export function inQueueView(item: QueueItem, view: QueueView): boolean {
-  if (view === 'breached') return item.clock.state === 'breached';
+  if (view === 'breached' || view === 'due_soon') return item.clock.state === view;
   if (view === 'unassigned') return unassigned(item);
   return true;
 }
