@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -121,8 +122,8 @@ func ofTypes(accounts []types.StatementAccount, want ...string) []types.Statemen
 func buildTrialBalance(accounts []types.StatementAccount) types.TrialBalanceResponse {
 	resp := types.TrialBalanceResponse{Rows: []types.TrialBalanceRow{}}
 	for _, a := range accounts {
-		net := a.Debit - a.Credit
-		if round2(net) == 0 {
+		net := money.Round(a.Debit-a.Credit, money.MaxDecimals)
+		if net == 0 {
 			continue
 		}
 		row := types.TrialBalanceRow{StatementAccount: a}
@@ -135,8 +136,8 @@ func buildTrialBalance(accounts []types.StatementAccount) types.TrialBalanceResp
 		resp.TotalDebit += row.DebitBalance
 		resp.TotalCredit += row.CreditBalance
 	}
-	resp.Difference = resp.TotalDebit - resp.TotalCredit
-	resp.IsBalanced = math.Abs(resp.Difference) < balanceTolerance
+	resp.Difference = money.Round(resp.TotalDebit-resp.TotalCredit, money.MaxDecimals)
+	resp.IsBalanced = resp.Difference == 0
 	return resp
 }
 
@@ -215,8 +216,8 @@ func buildBalanceSheet(cumulative []types.StatementAccount, currentYearProfit fl
 	b.Equity.CurrentYearProfit = currentYearProfit
 	b.TotalEquity = equityAccounts + earnings
 	b.TotalLiabilitiesAndEquity = b.TotalLiabilities + b.TotalEquity
-	b.Difference = b.TotalAssets - b.TotalLiabilitiesAndEquity
-	b.IsBalanced = math.Abs(b.Difference) < balanceTolerance
+	b.Difference = money.Round(b.TotalAssets-b.TotalLiabilitiesAndEquity, money.MaxDecimals)
+	b.IsBalanced = b.Difference == 0
 
 	b.Unclassified = []types.StatementAccount{}
 	for _, a := range cumulative {
