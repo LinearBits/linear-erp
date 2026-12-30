@@ -161,6 +161,20 @@ afterEach(() => {
 });
 
 describe('PurchaseOrderPage', () => {
+  it('searches order lines, limits the list to outstanding quantities and retains the order total', async () => {
+    serve(order('review', 'submitted'), [paper('l1'), { ...toner('l2'), received_quantity: 1 }]);
+    renderPage('review');
+    const row = await screen.findByRole('row', { name: /Copy paper/ });
+    expect(within(row).getByText('8')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Still to receive' }));
+    expect(screen.queryByRole('row', { name: /Toner/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find order lines'), { target: { value: 'toner' } });
+    expect(screen.getByText('No order lines match these filters.')).toBeTruthy();
+    expect(screen.getByText('$154.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Still to receive' }));
+    expect(screen.getByRole('row', { name: /Toner/ })).toBeTruthy();
+  });
+
   it('shows a submitted order with its lines and says why they are fixed', async () => {
     serve(order('view', 'submitted', { notes: 'Deliver to the back door' }), [paper('l1')]);
     renderPage('view');
