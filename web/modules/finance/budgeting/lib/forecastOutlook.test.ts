@@ -5,9 +5,11 @@ import {
   driftHint,
   driftTone,
   fitSummaryOf,
+  forecastError,
   landedInRange,
   methodLabel,
   periodState,
+  periodLabel,
   profileCopy,
   trackingLabel,
   type FitSummary,
@@ -107,6 +109,14 @@ describe('predicted periods', () => {
       landedInRange(period({ actual: 35, closed: true, lower: null, upper: null })),
     ).toBeNull();
   });
+
+  it('uses signed errors only after a period closes, including zero demand', () => {
+    expect(forecastError(period({ actual: 12 }))).toBeNull();
+    expect(forecastError(period({ closed: true, actual: 0 }))).toBe(40);
+    expect(forecastError(period({ closed: true, actual: 53.125 }))).toBe(-13.125);
+    expect(periodLabel(period({ closed: true, actual: 0 }))).toBe('Below the range');
+    expect(periodLabel(period({ closed: true, actual: 53.125 }))).toBe('Above the range');
+  });
 });
 
 describe('tracking', () => {
@@ -141,6 +151,13 @@ describe('tracking', () => {
     expect(driftHint(tracking({ signal: -0.5, bias: -0.4, below: 2, drifting: true }))).toMatch(
       /too high/,
     );
+  });
+
+  it('uses the two most recent closed periods for a run of misses on one side', () => {
+    const mixed = tracking({ above: 1, below: 2, bias: -1, drifting: true });
+    const periods = [60, 20, 15].map((actual) => period({ actual, closed: true }));
+    expect(driftHint(mixed, periods)).toMatch(/too high/);
+    expect(driftHint(mixed, [...periods, period({ actual: 60 })])).toMatch(/too high/);
   });
 });
 
@@ -206,5 +223,11 @@ describe('chart', () => {
     expect(empty.xs).toEqual([]);
     expect(empty.forecastLine).toBe('');
     expect(empty.ticks.length).toBeGreaterThan(0);
+  });
+
+  it('does not draw an interval through a period with missing bounds', () => {
+    const g = chartGeometry(chartPoints(null, [period({}), period({ upper: null }), period({})]));
+    expect(g.band.split('Z')).toHaveLength(3);
+    expect(g.band).not.toContain('L50,');
   });
 });
