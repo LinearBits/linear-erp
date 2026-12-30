@@ -4,13 +4,15 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AudiencesPage from './AudiencesPage';
+import { listEntities } from '@erp-platform/api/client';
+import { loadGroups } from '../lib/audiencesLoad';
 
 const groups = {
   groups: [{ id: 'g1', name: 'Wholesale', discount_percentage: 10, is_active: false }],
   members: [3],
   customers: 12,
 };
-const segments = {
+const segments: { items: Record<string, unknown>[]; total: number } = {
   items: [{ id: 's1', name: 'Lapsed', code: 'LAP', customer_count: 4, status: 'inactive' }],
   total: 1,
 };
@@ -69,9 +71,62 @@ function renderPage() {
 afterEach(() => {
   cleanup();
   access.segmentsRefused = false;
+  groups.members = [3];
+  segments.items.splice(1);
+  vi.clearAllMocks();
 });
 
 describe('AudiencesPage', () => {
+  it('loads all group pages and uses the server grouping for unassigned customers', async () => {
+    const response = { page: 1, size: 1, total: 2, hasMore: false };
+    vi.mocked(listEntities).mockImplementation(async (entity, params) => {
+      if (entity === 'Customer') {
+        return { ...response, items: [], total: 9, groupCounts: { g1: 3, g2: 4, Ungrouped: 2 } };
+      }
+      return { ...response, items: [{ id: params?.page === 1 ? 'g1' : 'g2' }] };
+    });
+    const result = await loadGroups(new AbortController().signal);
+    expect(result).toMatchObject({ members: [3, 4], outside: 2, customers: 9 });
+    expect(listEntities).toHaveBeenCalledTimes(3);
+  });
+
+  it('does not count unknown group members as customers in none', () => {
+    groups.members = [-1];
+    renderPage();
+    expect(screen.getByText('Some member counts are unavailable')).toBeTruthy();
+    expect(screen.queryByText('12 in none')).toBeNull();
+  });
+
+  it('shares the search and segment sort across views and finds empty or troubled audiences', () => {
+    segments.items.push({
+      id: 's2',
+      name: 'Active',
+      customer_count: 0,
+      refresh_problem: 'Bad rule',
+    });
+    renderPage();
+    const filter = screen.getByLabelText('Audience filter');
+    fireEvent.change(screen.getByLabelText('Sort segments'), { target: { value: 'name' } });
+    const cards = screen.getByRole('list', { name: 'Customer segments' });
+    expect(cards.firstElementChild?.textContent).toContain('Active');
+    fireEvent.change(filter, { target: { value: 'empty' } });
+    expect(screen.queryByText('Lapsed')).toBeNull();
+    fireEvent.change(filter, { target: { value: 'problems' } });
+    expect(screen.getByText('Bad rule')).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'all' } });
+    fireEvent.change(screen.getByLabelText('Find groups or segments'), {
+      target: { value: 'LAP' },
+    });
+    expect(screen.queryByText('Wholesale')).toBeNull();
+    expect(screen.getByText('Lapsed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.getByRole('table', { name: 'Customer segments' }).textContent).toContain(
+      'Lapsed',
+    );
+    expect(screen.queryByText('Active')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+  });
+
   it('shows groups and segments, one primary create action, and when they were read', () => {
     renderPage();
     expect(screen.getByRole('list', { name: 'Customer groups' }).textContent).toContain(

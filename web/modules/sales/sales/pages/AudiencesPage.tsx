@@ -10,12 +10,12 @@ import {
   UsersIcon,
   UsersRoundIcon,
 } from 'lucide-react';
-import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney, formatPercent, readTimeOf } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useCustomFields } from '@erp/hooks/useRoleView';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -36,12 +36,13 @@ import {
   LoadFailed as SectionLoadFailed,
   NoMatches,
   noMatchesEmpty,
+  SearchField,
 } from '@erp/components/HubParts';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { KpiStrip, KpiStripSkeleton, LoadFailed, SeeAll } from '@erp/components/CommerceBlocks';
 import { ungrouped } from '../lib/audiences';
 import { loadGroups, loadSegments } from '../lib/audiencesLoad';
-import { num } from '../lib/documents';
+import { num, text } from '../lib/documents';
 import {
   GroupRow,
   isActiveGroup,
@@ -54,6 +55,8 @@ import {
 import { FootNote, HeaderNote } from '../components/layout';
 
 const SEGMENT_VIEWS = ['cards', 'table'] as const;
+const FILTERS = ['all', 'empty', 'problems'] as const;
+type Filter = (typeof FILTERS)[number];
 type SegmentView = (typeof SEGMENT_VIEWS)[number];
 
 /**
@@ -70,6 +73,15 @@ export default function AudiencesPage() {
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
   const groupsOn = can('customer_groups:view');
   const segmentsOn = can('customer_segments:view');
+  const customersOn = can('customers:view');
+  const [query, setQuery] = useQueryText('q');
+  const [filter, setFilter] = useQueryParam<Filter>('filter', 'all', { allowed: FILTERS });
+  const term = query.trim().toLowerCase();
+  const filtersOn = Boolean(term || filter !== 'all');
+  const clearFilters = () => {
+    setQuery('');
+    setFilter(null);
+  };
   const [showInactive, setShowInactive] = useScreenPref<boolean>('showInactive', true);
   const [segmentView, setSegmentView] = useViewMode<SegmentView>(
     SEGMENT_VIEWS,
@@ -77,8 +89,8 @@ export default function AudiencesPage() {
     'segmentView',
   );
   const groups = useErpResource(
-    groupsOn ? 'entity:CustomerGroup:sales-audiences' : null,
-    loadGroups,
+    groupsOn ? `entity:CustomerGroup:sales-audiences:${customersOn}` : null,
+    (signal) => loadGroups(signal, customersOn),
   );
   const segments = useErpResource(
     segmentsOn ? 'entity:CustomerSegment:sales-audiences' : null,
@@ -93,31 +105,44 @@ export default function AudiencesPage() {
       })),
     [groups.data],
   );
-  const outside = ungrouped(
-    totalCustomers,
-    groupRows.map((row) => row.members).filter((n) => n >= 0),
-  );
+  const countsComplete =
+    totalCustomers >= 0 && !groups.data?.truncated && groupRows.every((row) => row.members >= 0);
+  const outside =
+    groups.data?.outside ??
+    (countsComplete
+      ? ungrouped(
+          totalCustomers,
+          groupRows.map((row) => row.members),
+        )
+      : null);
   const activeGroups = groupRows.filter((row) => isActiveGroup(row.group));
   const bestDiscount = Math.max(
     0,
     ...activeGroups.map((row) => num(row.group['discount_percentage'])),
   );
-  const shownGroups = showInactive ? groupRows : activeGroups;
+  const shownGroups = (showInactive ? groupRows : activeGroups).filter(
+    ({ group, members }) =>
+      (!term || text(group['name']).toLowerCase().includes(term)) &&
+      (filter !== 'empty' || members === 0),
+  );
   const [segmentSort, setSegmentSort] = useQueryParam('sort', '');
   const segmentRows = useMemo(() => segments.data?.items ?? [], [segments.data]);
-  const shownSegments = useMemo(
-    () => (showInactive ? segmentRows : segmentRows.filter(isActiveSegment)),
-    [segmentRows, showInactive],
+  const shownSegments = segmentRows.filter(
+    (row) =>
+      (showInactive || isActiveSegment(row)) &&
+      (!term ||
+        [row['name'], row['code']].some((value) => text(value).toLowerCase().includes(term))) &&
+      (filter !== 'problems' || Boolean(text(row['refresh_problem']))) &&
+      (filter !== 'empty' || num(row['customer_count']) === 0),
   );
   const segmented = segmentRows.reduce((sum, s) => sum + num(s['customer_count']), 0);
   const topSegment = Math.max(1, ...segmentRows.map((s) => num(s['customer_count'])));
   const hiddenCount =
-    groupRows.length - activeGroups.length + segmentRows.length - shownSegments.length;
+    groupRows.length -
+    activeGroups.length +
+    segmentRows.filter((row) => !isActiveSegment(row)).length;
   const columns = useMemo(() => segmentColumns(money), [money]);
-  const sortedSegments = useMemo(
-    () => sortSegments(shownSegments, segmentSort),
-    [shownSegments, segmentSort],
-  );
+  const sortedSegments = sortSegments(shownSegments, segmentSort);
   const groupCreate = can('customer_groups:create');
   const segmentCreate = can('customer_segments:create');
   const newGroupPath = `${erpModulePath('sales', 'customer-groups')}?new=1`;
@@ -133,13 +158,21 @@ export default function AudiencesPage() {
     </ButtonLink>
   ) : undefined;
   const showAll = () => setShowInactive(true);
-  const inactiveSegments = {
-    onClear: showAll,
-    clearLabel: 'Show inactive',
-    icon: <ShapesIcon />,
-    title: 'No active segments',
-    hint: 'Every segment is inactive; show inactive segments to see them.',
-  };
+  const inactiveSegments = filtersOn
+    ? {
+        onClear: clearFilters,
+        clearLabel: 'Clear filters',
+        icon: <ShapesIcon />,
+        title: 'No matching segments',
+        hint: 'Try another name, code or filter.',
+      }
+    : {
+        onClear: showAll,
+        clearLabel: 'Show inactive',
+        icon: <ShapesIcon />,
+        title: 'No active segments',
+        hint: 'Every segment is inactive; show inactive segments to see them.',
+      };
 
   return (
     <ErpPage
@@ -191,7 +224,7 @@ export default function AudiencesPage() {
           <KpiStripSkeleton count={4} />
         ) : (
           <KpiStrip label="Audience figures" busy={groups.loading || segments.loading}>
-            {groupsOn && (
+            {groupsOn && groups.data && (
               <StatTile
                 label="Active groups"
                 value={formatCount(activeGroups.length)}
@@ -200,34 +233,30 @@ export default function AudiencesPage() {
                 to={erpModulePath('sales', 'customer-groups')}
               />
             )}
-            {groupsOn && (
+            {groupsOn && groups.data && (
               <StatTile
                 label="Customers in a group"
-                value={formatCount(
-                  totalCustomers >= 0
-                    ? Math.max(0, totalCustomers - outside)
-                    : groupRows.reduce((sum, row) => sum + Math.max(0, row.members), 0),
-                )}
+                value={outside === null ? '—' : formatCount(Math.max(0, totalCustomers - outside))}
                 hint={
-                  totalCustomers >= 0
-                    ? `${formatCount(outside)} in none`
-                    : 'The customer total could not be read'
+                  outside === null
+                    ? 'Some member counts are unavailable'
+                    : `${formatCount(outside)} in none`
                 }
                 icon={UsersIcon}
               />
             )}
-            {groupsOn && (
+            {groupsOn && groups.data && (
               <StatTile
                 label="Best group discount"
                 value={formatPercent(bestDiscount, 2)}
                 icon={PercentIcon}
               />
             )}
-            {segmentsOn && (
+            {segmentsOn && segments.data && (
               <StatTile
                 label="Segments"
                 value={formatCount(segmentRows.length)}
-                hint={`${countOf(segmented, 'customer')} placed`}
+                hint={countOf(segmented, 'membership')}
                 icon={ShapesIcon}
                 to={erpModulePath('sales', 'customer-segments')}
               />
@@ -239,9 +268,49 @@ export default function AudiencesPage() {
           label="Audience options"
           print="params"
           start={
-            !showInactive && hiddenCount > 0 ? (
-              <HeaderNote>{`${formatCount(hiddenCount)} inactive hidden`}</HeaderNote>
-            ) : undefined
+            <>
+              <SearchField
+                label="Find groups or segments"
+                value={query}
+                onChange={setQuery}
+                className="w-full max-w-xs"
+                slashFocus
+              />
+              <select
+                className={INPUT_CLS}
+                aria-label="Audience filter"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value as Filter)}
+              >
+                <option value="all">All audiences</option>
+                <option value="empty">No members</option>
+                {segmentsOn && <option value="problems">Segment refresh problems</option>}
+              </select>
+              {segmentsOn && (
+                <select
+                  className={INPUT_CLS}
+                  aria-label="Sort segments"
+                  value={segmentSort}
+                  onChange={(event) => setSegmentSort(event.target.value || null)}
+                >
+                  <option value="">Most customers</option>
+                  <option value="name">Name A–Z</option>
+                  <option value="-name">Name Z–A</option>
+                  <option value="-customers">Customers, high to low</option>
+                  <option value="customers">Customers, low to high</option>
+                  <option value="-ltv">Highest lifetime value</option>
+                  <option value="ltv">Lowest lifetime value</option>
+                  <option value="-orders">Most orders</option>
+                  <option value="orders">Fewest orders</option>
+                </select>
+              )}
+              {!showInactive && hiddenCount > 0 && (
+                <HeaderNote>{`${formatCount(hiddenCount)} inactive hidden`}</HeaderNote>
+              )}
+              {(groups.data?.truncated || segments.data?.truncated) && (
+                <HeaderNote>Some audiences could not be loaded</HeaderNote>
+              )}
+            </>
           }
           end={
             <ErpSwitch label="Show inactive" checked={showInactive} onChange={setShowInactive} />
@@ -249,9 +318,13 @@ export default function AudiencesPage() {
         />
 
         <ErpColumns
-          template={groupsOn && segmentsOn ? 'minmax(0, 2fr) minmax(0, 3fr)' : 'minmax(0, 1fr)'}
+          template={
+            groupsOn && segmentsOn && filter !== 'problems'
+              ? 'minmax(0, 2fr) minmax(0, 3fr)'
+              : 'minmax(0, 1fr)'
+          }
         >
-          {groupsOn && (
+          {groupsOn && filter !== 'problems' && (
             <ErpSection
               title="Customer groups"
               icon={UsersRoundIcon}
@@ -270,6 +343,14 @@ export default function AudiencesPage() {
                 />
               ) : groups.loading && !groups.data ? (
                 <Skeleton className="m-1.5 h-32" />
+              ) : shownGroups.length === 0 && groupRows.length > 0 && filtersOn ? (
+                <NoMatches
+                  onClear={clearFilters}
+                  clearLabel="Clear filters"
+                  title="No matching groups"
+                  hint="Try another name or filter."
+                  bare
+                />
               ) : shownGroups.length === 0 && groupRows.length > 0 ? (
                 <NoMatches
                   onClear={showAll}
@@ -369,7 +450,7 @@ export default function AudiencesPage() {
                 />
               ) : (
                 <ErpGrid as="ul" min="16rem" label="Customer segments">
-                  {shownSegments.map((segment) => (
+                  {sortedSegments.map((segment) => (
                     <li key={String(segment.id)}>
                       <SegmentCard segment={segment} largest={topSegment} money={money} own={own} />
                     </li>
