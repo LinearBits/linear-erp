@@ -61,7 +61,7 @@ function Where() {
   return (
     <>
       <output aria-label="address">{`${pathname}${search}`}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button type="button" tabIndex={0} onClick={() => void navigate(-1)}>
         Back
       </button>
     </>
