@@ -97,6 +97,15 @@ describe('NextRunsPanel', () => {
     expect(String(text).split('\n').slice(1, 4)).toEqual(shownRuns().slice(0, 3));
   });
 
+  it('compares UTC alongside scheduled local times and hides it again', () => {
+    render(<Runs zone="Asia/Tokyo" copy={() => undefined} />);
+    const button = screen.getByRole('button', { name: 'Compare UTC' });
+    fireEvent.click(button);
+    expect(shownRuns()[0]).toContain('Tue, Dec 1 · 00:05Mon, Nov 30 · 15:05 UTC');
+    fireEvent.click(button);
+    expect(shownRuns()[0]).toBe('Tue, Dec 1 · 00:05');
+  });
+
   it('reads the runs in a zone other than the viewer one', () => {
     render(<Runs zone="Asia/Tokyo" copy={() => undefined} />);
     expect(shownRuns().slice(0, 2)).toEqual(['Tue, Dec 1 · 00:05', 'Tue, Dec 1 · 14:05']);

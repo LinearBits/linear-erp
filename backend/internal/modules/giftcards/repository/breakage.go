@@ -8,22 +8,33 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 )
 
 // BreakageCandidates implements types.Repository.
 func (r *postgresRepository) BreakageCandidates(ctx context.Context, tenantID, companyID string, cutoff time.Time, afterID string, limit int) ([]types.GiftCard, error) {
-	rows, err := r.Querier(ctx).Query(ctx, `
+	return r.breakageCandidates(ctx, breakageCandidatesSQL+` AND id > $4 ORDER BY id LIMIT $5`, tenantID, companyID, cutoff, afterID, limit)
+}
+
+func (r *postgresRepository) LockBreakageCandidates(ctx context.Context, tenantID, companyID string, cutoff time.Time) ([]types.GiftCard, error) {
+	if db.TxFromContext(ctx) == nil {
+		return nil, errors.New("locking gift card breakage candidates requires a transaction")
+	}
+	return r.breakageCandidates(ctx, breakageCandidatesSQL+` ORDER BY id FOR UPDATE`, tenantID, companyID, cutoff)
+}
+
+const breakageCandidatesSQL = `
 		SELECT id, tenant_id, company_id, created_at, updated_at,
 		       card_number, COALESCE(initial_balance, balance, 0), COALESCE(balance, 0),
 		       currency, status, expiry_date, COALESCE(customer_id, '')
 		FROM gift_cards
-		WHERE tenant_id = $1 AND company_id = $2 AND `+giftCardActiveFilter+`
+		WHERE tenant_id = $1 AND company_id = $2 AND ` + giftCardActiveFilter + `
 		  AND balance > 0
 		  AND (upper(status) = 'EXPIRED'
-		       OR (upper(status) = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date <= $3))
-		  AND id > $4
-		ORDER BY id
-		LIMIT $5`, tenantID, companyID, cutoff, afterID, limit)
+		       OR (upper(status) = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date <= $3))`
+
+func (r *postgresRepository) breakageCandidates(ctx context.Context, query string, args ...any) ([]types.GiftCard, error) {
+	rows, err := r.Querier(ctx).Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

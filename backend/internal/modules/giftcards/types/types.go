@@ -226,6 +226,7 @@ type Repository interface {
 	// are EXPIRED, or ACTIVE with an expiry at or before cutoff, by id after
 	// afterID. The caller decides each by the whole-day rule under its lock.
 	BreakageCandidates(ctx context.Context, tenantID, companyID string, cutoff time.Time, afterID string, limit int) ([]GiftCard, error)
+	LockBreakageCandidates(ctx context.Context, tenantID, companyID string, cutoff time.Time) ([]GiftCard, error)
 	// ExpireForBreakage empties a locked card that still holds value and marks
 	// it EXPIRED; ErrBreakageNotApplied when it no longer holds value.
 	ExpireForBreakage(ctx context.Context, tenantID, cardID string) error
@@ -246,6 +247,12 @@ const (
 	// extended, taking it back out of income.
 	LedgerBreakageReversal = "BREAKAGE_REVERSAL"
 )
+
+type BreakageReview struct {
+	Currency string  `json:"currency"`
+	Cards    int     `json:"cards"`
+	Amount   float64 `json:"amount"`
+}
 
 // BreakageResult is what one breakage run recognised as income: the value
 // left on cards whose expiry has passed, and the cards it could not take.
@@ -358,6 +365,7 @@ type Service interface {
 	ReplaceCard(ctx context.Context, tenantID string, req ReplaceCardRequest) (*ReplaceCardResult, error)
 	// OutstandingSummary is what the caller's company still owes on its cards.
 	OutstandingSummary(ctx context.Context, tenantID string) (*OutstandingSummary, error)
+	RecognizeReviewedBreakage(ctx context.Context, tenantID string, review BreakageReview) (*BreakageResult, error)
 	// RecognizeBreakage recognises the value left on the caller's company's
 	// expired cards as income, card by card. Managers only.
 	RecognizeBreakage(ctx context.Context, tenantID string) (*BreakageResult, error)

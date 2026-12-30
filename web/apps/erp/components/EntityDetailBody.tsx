@@ -27,6 +27,7 @@ import { EInvoiceSection } from './EInvoiceSection';
 import { EntityRevisionsPanel } from './EntityRevisions';
 import type { FieldValueContext } from './FieldValue';
 import { RecordActions, RecordPanels } from './RecordExtensions';
+import { RecordActionReview } from './RecordActionReview';
 import { RecordProperties } from './RecordProperties';
 import { RecordTemplateSave } from './lazyTemplates';
 import { SisterDocument } from './SisterDocument';
@@ -126,7 +127,9 @@ export function EntityDetailBody({
   readonly onClearRecordParam: () => void;
   readonly onSetFormDirty: (dirty: boolean, count?: number) => void;
   readonly onSetSheet: (state: SheetState) => void;
-  readonly onStartAction?: ((record: ErpRecord, action: ErpEntityAction) => void) | undefined;
+  readonly onStartAction?:
+    | ((record: ErpRecord, action: ErpEntityAction, preview?: boolean) => void)
+    | undefined;
   readonly onSetAutomationsTarget: (
     target: {
       readonly recordId?: string | undefined;
@@ -264,6 +267,15 @@ export function EntityDetailBody({
         </>
       )}
 
+      {fullRecordHasData && !recordLoading && !!onStartAction && eligibleActions.length > 0 && (
+        <RecordActionReview
+          key={openRecord.id}
+          title={recordTitle(openRecord)}
+          actions={eligibleActions}
+          busy={busyAction !== null}
+          onPreview={(action) => onStartAction(openRecord, action, true)}
+        />
+      )}
       <RecordProperties
         key={openRecord.id}
         surface={properties}

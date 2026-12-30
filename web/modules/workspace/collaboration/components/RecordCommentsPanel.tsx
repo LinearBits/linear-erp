@@ -9,7 +9,8 @@ import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { LoadFailed } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -95,6 +96,16 @@ export function RecordCommentsPanel({
   const [pendingDelete, setPendingDelete] = useState<ErpRecord | null>(null);
 
   const ordered = useMemo(() => orderComments(comments.data?.items ?? []), [comments.data]);
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState('');
+  const matches = matchTerms(query);
+  const visible = ordered.filter(
+    (row) =>
+      String(row.id) === editingId ||
+      ((scope !== 'pinned' || row['is_pinned'] === true) &&
+        (scope !== 'mine' || (!!currentErpUserId && row['created_by_id'] === currentErpUserId)) &&
+        matches(text(row, 'content'), text(row, 'user_name'))),
+  );
   const errorId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -259,7 +270,7 @@ export function RecordCommentsPanel({
         kind: 'after-delete',
         removed: id,
         next: nextFocusId(
-          ordered.map((r) => String(r.id)),
+          visible.map((r) => String(r.id)),
           [id],
         ),
       };
@@ -333,6 +344,25 @@ export function RecordCommentsPanel({
         </form>
       )}
 
+      {ordered.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchField
+            label="Search loaded comments"
+            value={query}
+            onChange={setQuery}
+            placeholder="Comment or author"
+          />
+          <select
+            aria-label="Discussion filter"
+            value={scope}
+            onChange={(e) => setScope(e.target.value)}
+          >
+            <option value="">All comments</option>
+            <option value="pinned">Pinned comments</option>
+            {currentErpUserId && <option value="mine">My comments</option>}
+          </select>
+        </div>
+      )}
       {!comments.data ? (
         comments.loading && <ListSkeleton label="Loading discussion" rows={2} rowClassName="h-12" />
       ) : ordered.length === 0 ? (
@@ -344,9 +374,11 @@ export function RecordCommentsPanel({
             {...(mayCreate ? { hint: 'Leave the first update above.' } : {})}
           />
         )
+      ) : visible.length === 0 ? (
+        <p role="status">No matching comments in this discussion page</p>
       ) : (
         <ul ref={listRef} className="divide-y divide-edge">
-          {ordered.map((row) => {
+          {visible.map((row) => {
             const id = String(row.id);
             return (
               <CommentRow

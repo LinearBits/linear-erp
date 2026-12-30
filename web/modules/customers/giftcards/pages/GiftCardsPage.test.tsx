@@ -236,6 +236,7 @@ describe('GiftCardsPage', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: /^Recognize / }));
     });
     expect(writes.breakage).toHaveBeenCalledTimes(1);
+    expect(writes.breakage).toHaveBeenCalledWith({ amount: 35, cards: 1, currency: 'USD' });
     expect(writes.toast).toHaveBeenCalledWith(
       expect.stringMatching(/35(\.00)? from 1 card recognized as income/),
       'success',

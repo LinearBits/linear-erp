@@ -317,6 +317,10 @@
   },
   {
     "method": "POST",
+    "pattern": "/api/v1/giftcards/breakage/reviewed"
+  },
+  {
+    "method": "POST",
     "pattern": "/api/v1/giftcards/issue"
   },
   {

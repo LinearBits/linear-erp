@@ -198,6 +198,19 @@ describe('project list helpers', () => {
     summary('mid', 'Mango week', ago(1 * DAY)),
   ];
 
+  it('finds an exact project ID, identifies empty projects and combines content filters', () => {
+    const samples = [
+      { ...list[0]!, id: 'sale-1', name: 'Spring sale', productCount: 2, labelCount: 1 },
+      { ...list[1]!, id: 'sale-10', name: 'Summer sale', productCount: 0, labelCount: 1 },
+      { ...list[2]!, id: 'draft', name: 'New draft', productCount: 0, labelCount: 0 },
+    ];
+    expect(filterProjects(samples, 'id:sale-1').map((p) => p.id)).toEqual(['sale-1']);
+    expect(filterProjects(samples, 'sale has:labels has:products').map((p) => p.id)).toEqual([
+      'sale-1',
+    ]);
+    expect(filterProjects(samples, 'is:empty').map((p) => p.id)).toEqual(['draft']);
+  });
+
   it('sorts by most recent edit, or by name', () => {
     expect(sortProjects(list).map((p) => p.id)).toEqual(['new', 'mid', 'old']);
     expect(sortProjects(list, 'name').map((p) => p.id)).toEqual(['new', 'mid', 'old']);

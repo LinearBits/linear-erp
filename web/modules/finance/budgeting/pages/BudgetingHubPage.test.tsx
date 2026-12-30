@@ -6,10 +6,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const state = vi.hoisted(() => ({
+  csv: vi.fn((_header: readonly string[], _rows: readonly (readonly unknown[])[]) => ''),
   budgets: { data: undefined as unknown, error: null as string | null },
   report: { data: undefined as unknown, error: null as string | null },
   reloadBudgets: vi.fn(),
   reloadReport: vi.fn(),
+}));
+vi.mock('@erp/kit/csv', async (original) => ({
+  ...(await original<typeof import('@erp/kit/csv')>()),
+  toCsv: state.csv,
 }));
 const announce = vi.hoisted(() => vi.fn());
 
@@ -132,6 +137,26 @@ describe('BudgetingHubPage', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('searches listed budgets by year and status, orders the results and enables export only for matches', () => {
+    renderPage();
+    const query = screen.getByLabelText('Search listed budgets');
+    const order = screen.getByLabelText('Order budgets');
+    fireEvent.change(order, { target: { value: 'name' } });
+    const names = () =>
+      screen.getAllByRole('link', { name: /Operating 202/ }).map((link) => link.textContent);
+    expect(names()[0]).toContain('2025');
+    fireEvent.change(order, { target: { value: 'year' } });
+    expect(names()[0]).toContain('2026');
+    fireEvent.change(query, { target: { value: '2025 closed' } });
+    expect(names()).toHaveLength(1);
+    expect(names()[0]).toContain('2025');
+    fireEvent.change(query, { target: { value: 'no such budget' } });
+    expect(screen.getByText('No listed budgets match this search.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Export listed budgets' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it('offers a way back when hiding closed budgets leaves none', () => {
     state.budgets.data = { items: [CLOSED], total: 1 };
     renderPage();
@@ -188,4 +213,16 @@ describe('BudgetingHubPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(state.reloadBudgets).toHaveBeenCalledOnce();
   });
+});
+
+it('exports just the matching budget and preserves an unknown amount', () => {
+  renderPage();
+  fireEvent.change(screen.getByLabelText('Search listed budgets'), {
+    target: { value: '2025 closed' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Export listed budgets' }));
+  expect(state.csv).toHaveBeenCalledWith(
+    ['Budget', 'Fiscal year', 'Status', 'Total'],
+    [['Operating 2025', '2025', 'Closed', '']],
+  );
 });

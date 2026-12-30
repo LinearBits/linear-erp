@@ -119,7 +119,7 @@ it('sends a retry as the same booking, and reads the times again when one was ta
   await screen.findByText('That time was just taken.');
   const ids = api.bookVisit.mock.calls.map((call) => (call[1] as BookingRequest).request_id);
   expect(ids[0]).toBe(ids[1]);
-  expect(api.fetchBookingTimes).toHaveBeenCalledTimes(2);
+  await waitFor(() => expect(api.fetchBookingTimes).toHaveBeenCalledTimes(2));
   expect(screen.queryByRole('button', { name: 'Book this time' })).toBeNull();
 });
 

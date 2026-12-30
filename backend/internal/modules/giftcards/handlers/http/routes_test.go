@@ -30,6 +30,7 @@ func TestProtectedRouteRequiresAuth(t *testing.T) {
 		{http.MethodGet, "/giftcards/balance/CODE"},
 		{http.MethodGet, "/giftcards/outstanding"},
 		{http.MethodPost, "/giftcards/breakage"},
+		{http.MethodPost, "/giftcards/breakage/reviewed"},
 		{http.MethodPost, "/giftcards/verify"},
 		{http.MethodPost, "/giftcards/reset-pin/card-1"},
 	}
@@ -49,6 +50,7 @@ func TestProtectedRouteRequiresAuth(t *testing.T) {
 type routingGiftCardService struct {
 	giftcardstypes.Service
 	operation, identifier, tenantID string
+	review                          giftcardstypes.BreakageReview
 }
 
 func (s *routingGiftCardService) LoadCard(_ context.Context, tenantID string, req giftcardstypes.LoadRequest) (*giftcardstypes.LoadResult, error) {
@@ -131,6 +133,25 @@ func TestOutstandingReadsTheSummaryWithViewPermission(t *testing.T) {
 func (s *routingGiftCardService) RecognizeBreakage(_ context.Context, tenantID string) (*giftcardstypes.BreakageResult, error) {
 	s.operation, s.tenantID = "breakage", tenantID
 	return &giftcardstypes.BreakageResult{Currency: "EGP", Cards: 2, Amount: 35, Failed: []giftcardstypes.BreakageFailure{}}, nil
+}
+
+func (s *routingGiftCardService) RecognizeReviewedBreakage(_ context.Context, tenantID string, review giftcardstypes.BreakageReview) (*giftcardstypes.BreakageResult, error) {
+	s.tenantID, s.review = tenantID, review
+	return &giftcardstypes.BreakageResult{}, nil
+}
+
+func TestReviewedBreakageCarriesManagerConfirmation(t *testing.T) {
+	svc, auth := &routingGiftCardService{}, &routingGiftCardAuth{}
+	r := chi.NewRouter()
+	r.Route("/giftcards", func(r chi.Router) { NewRoutes(svc, auth).Mount(r) })
+	req := httptest.NewRequest(http.MethodPost, "/giftcards/breakage/reviewed", strings.NewReader(`{"cards":2,"amount":35,"currency":"EGP"}`))
+	req = req.WithContext(testutil.ScopedContext(t, "t1", "c1", "u1", "manager"))
+	rec := httptest.NewRecorder()
+	r.ServeHTTP(rec, req)
+	want := giftcardstypes.BreakageReview{Cards: 2, Amount: 35, Currency: "EGP"}
+	if rec.Code != http.StatusOK || svc.review != want || svc.tenantID != "t1" || auth.resource != "giftcard" || auth.action != plugincaps.ActionEdit {
+		t.Fatalf("status %d, review %+v, scope %q, authorization %s:%s", rec.Code, svc.review, svc.tenantID, auth.resource, auth.action)
+	}
 }
 
 // Recognising expired balances changes the books, so it needs edit

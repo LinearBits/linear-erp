@@ -93,6 +93,25 @@ afterEach(() => {
 });
 
 describe('DeliveryView', () => {
+  it('opens a linked delivery note directly and offers its number to copy', async () => {
+    delivery.data = DRAFT;
+    show('?id=d-1&paper=delivery-note');
+    const paper = await screen.findByRole('region', { name: 'Print preview' });
+    expect(within(paper).getByText('Signature')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy delivery number' })).toBeTruthy();
+  });
+
+  it('refreshes the bundle parts when the pick list is refreshed', async () => {
+    delivery.data = DRAFT;
+    show();
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([name]) => name === 'getSalesDeliveryParts')).toHaveLength(1),
+    );
+    press('Refresh');
+    await waitFor(() =>
+      expect(call.mock.calls.filter(([name]) => name === 'getSalesDeliveryParts')).toHaveLength(2),
+    );
+  });
   it('prints a pick list, then a delivery note, without prices', async () => {
     delivery.data = DRAFT;
     show();

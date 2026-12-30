@@ -17,8 +17,9 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { matchTerms } from '@erp/kit/termSearch';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -56,7 +57,7 @@ const LINE_FIELDS = [
 ];
 /** The server takes line changes only while an order is a draft or was rejected. */
 const REWORKABLE = new Set(['draft', 'rejected']);
-const FIGURES = ['Quantity', 'Received', 'Unit price', 'Discount', 'Line total'];
+const FIGURES = ['Quantity', 'Received', 'Remaining', 'Unit price', 'Discount', 'Line total'];
 const CELL = 'px-[var(--erp-cell-x,0.625rem)] py-[var(--erp-cell-y,0.4rem)]';
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
 const PAD = 'px-[var(--erp-panel-pad,0.75rem)] py-2';
@@ -92,6 +93,10 @@ export default function PurchaseOrderPage() {
   );
 }
 
+function remainingUnits(line: ErpRecord): number {
+  return Math.max(0, num(line.quantity) - num(line.received_quantity));
+}
+
 function OrderScreen({ id }: { readonly id: string }) {
   const can = useErpCan();
   const enabled = useErpBootstrap().data?.enabledModules;
@@ -99,6 +104,8 @@ function OrderScreen({ id }: { readonly id: string }) {
   const companyCurrency = useErpCurrency();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [outstandingOnly, setOutstandingOnly] = useState(false);
   const [added, setAdded] = useState(0);
 
   // Both keys start with `entity:PurchaseOrder`, so `refreshPurchasing` re-reads them.
@@ -182,6 +189,20 @@ function OrderScreen({ id }: { readonly id: string }) {
   const busy = pending !== null || order.loading || lines.loading;
   const currency = str(po['currency']) || companyCurrency;
   const money = (value: unknown) => formatMoney(num(value), currency);
+  const matches = matchTerms(query);
+  const visibleLines = new Set(
+    rows.filter(
+      (line) =>
+        (!outstandingOnly || remainingUnits(line) > 0) &&
+        matches(
+          str(line.description),
+          str(line.product_id),
+          str(line.product_variant_id),
+          names.data?.get(str(line.product_id)) ?? '',
+          names.data?.get(str(line.product_variant_id)) ?? '',
+        ),
+    ),
+  );
   const terms = str(po['payment_terms']);
   const notes = str(po['notes']);
   const rejection = status === 'rejected' ? str(po['rejection_reason']) : '';
@@ -322,7 +343,25 @@ function OrderScreen({ id }: { readonly id: string }) {
         </ErpSection>
         <CustomFieldsSection entity="PurchaseOrder" record={po} permission="purchaseorder:edit" />
         <RecordPanels entity="PurchaseOrder" record={po} tabs />
-        <ErpSection title="Lines" count={lines.data ? rows.length : undefined}>
+        <ErpSection title="Lines" count={lines.data ? visibleLines.size : undefined}>
+          {rows.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3 p-2">
+              <SearchField
+                label="Find order lines"
+                value={query}
+                onChange={setQuery}
+                placeholder="Product, variant or description"
+              />
+              <ErpSwitch
+                label="Still to receive"
+                checked={outstandingOnly}
+                onChange={setOutstandingOnly}
+              />
+            </div>
+          )}
+          {rows.length > 0 && !visibleLines.size && (
+            <p role="status">No order lines match these filters.</p>
+          )}
           {!editable && (
             <p className={cn(chromeText.sm, PAD, 'm-0 border-b border-edge text-ink3')}>
               {reworkable
@@ -356,6 +395,7 @@ function OrderScreen({ id }: { readonly id: string }) {
                   {rows.map((line) => (
                     <LineRow
                       key={String(line.id)}
+                      hidden={!visibleLines.has(line)}
                       line={line}
                       names={names.data}
                       currency={currency}
@@ -405,6 +445,7 @@ function OrderScreen({ id }: { readonly id: string }) {
 
 function LineRow({
   line,
+  hidden,
   names,
   currency,
   editable,
@@ -414,6 +455,7 @@ function LineRow({
   onRemove,
 }: {
   readonly line: ErpRecord;
+  readonly hidden: boolean;
   readonly names: ReadonlyMap<string, string> | undefined;
   readonly currency: string | undefined;
   readonly editable: boolean;
@@ -471,7 +513,7 @@ function LineRow({
     </td>
   );
   return (
-    <tr className="border-b border-edge last:border-b-0">
+    <tr hidden={hidden} className="border-b border-edge last:border-b-0">
       <th scope="row" className={cn(CELL, 'text-start font-normal')}>
         <span className={cn(chromeText.sm, 'block text-ink')}>{name}</span>
         {variant && <span className={cn(chromeText.xs, 'block text-ink3')}>{variant}</span>}
@@ -500,6 +542,10 @@ function LineRow({
             inUnits(num(line['received_quantity'])),
           )
         : figure(formatQuantity(num(line['received_quantity'])))}
+      {figure(
+        formatQuantity(remainingUnits(line) / (packs?.unit.units ?? 1)),
+        inUnits(remainingUnits(line)),
+      )}
       {editable
         ? amount('price', packs ? `Price of a ${packs.unit.name} of` : 'Unit price of')
         : figure(formatMoney(packs?.price ?? num(line['unit_price']), currency))}

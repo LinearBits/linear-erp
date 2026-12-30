@@ -426,3 +426,20 @@ describe('Aging reports', () => {
     expect(screen.queryByText('Nothing is past due')).toBeNull();
   });
 });
+
+it('finds suppliers with a credit balance and carries the report date into payables', () => {
+  renderAt(<ApAgingPage />, '/?as_of=2026-11-30', [
+    ...ITEMS,
+    { ...ITEMS[1], id: 'v3', party_id: 'v3', party_name: 'West Supply', amount: -30 },
+  ]);
+  fireEvent.change(screen.getByLabelText('Balance type'), { target: { value: 'credit' } });
+  const table = screen.getByRole('table', { name: 'Payables aging by supplier' });
+  fireEvent.change(screen.getByLabelText('Find suppliers'), { target: { value: 'west' } });
+  expect(within(table).getByText('West Supply')).toBeTruthy();
+  expect(within(table).queryByText('Acme')).toBeNull();
+  fireEvent.click(within(table).getByText('West Supply'));
+  const target = new URLSearchParams(screen.getByLabelText('Location').textContent ?? '');
+  expect(target.get('party')).toBe('v3');
+  expect(target.get('view')).toBe('items');
+  expect(target.get('as_of')).toBe('2026-11-30');
+});

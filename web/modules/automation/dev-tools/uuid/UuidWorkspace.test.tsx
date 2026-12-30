@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BulkCard } from './BulkCard';
 import { useUuidWorkspace } from './useUuidWorkspace';
 import UuidWorkspace from './UuidWorkspace';
@@ -26,6 +26,25 @@ describe('UuidWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '10' }));
     expect(size.value).toBe('10');
     expect(screen.getByText('… 4 more')).toBeTruthy();
+  });
+
+  it('finds and copies matching identifiers without regenerating the batch', () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    function Batch() {
+      return <BulkCard uuid={useUuidWorkspace()} onFocus={() => undefined} />;
+    }
+    render(<Batch />);
+    const search = screen.getByLabelText('Find identifiers in batch');
+    const first = document.querySelector('.bulk-preview > div')?.textContent ?? '';
+    expect(first.length).toBeGreaterThan(30);
+    fireEvent.change(search, { target: { value: first.toUpperCase() } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy matching identifiers' }));
+    expect(write).toHaveBeenCalledWith(first);
+    fireEvent.change(search, { target: { value: 'unmatched' } });
+    expect(screen.getByText('No matching identifiers')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(document.querySelector('.bulk-preview > div')?.textContent).toBe(first);
+    write.mockRestore();
   });
 
   it('renders all five puzzle cards, each titled below the page heading', () => {

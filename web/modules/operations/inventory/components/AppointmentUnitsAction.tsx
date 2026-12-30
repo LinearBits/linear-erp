@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PackageCheckIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import type { RecordActionProps } from '@linearbits/sdk';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { CopyButton } from '@erp/components/CopyButton';
 import { Sheet } from '@erp/components/Sheet';
 import {
   EMPTY_UNIT_PICK,
@@ -18,10 +19,23 @@ import {
  * batch (instead of automatic oldest-in-stock / earliest-expiry) when
  * completing or billing the booking.
  */
-export default function AppointmentUnitsAction({ record, onChanged }: RecordActionProps) {
+export default function AppointmentUnitsAction(props: RecordActionProps) {
+  const { record } = props;
+  return (
+    <AppointmentPick
+      key={JSON.stringify([props.recordId, record.service_id, record.status])}
+      {...props}
+    />
+  );
+}
+
+function AppointmentPick({ record, onChanged }: RecordActionProps) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<UnitPickSelection>(EMPTY_UNIT_PICK);
+  const [reviewing, setReviewing] = useState(false);
+  const [previous, setPrevious] = useState<UnitPickSelection | null>(null);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,7 +66,22 @@ export default function AppointmentUnitsAction({ record, onChanged }: RecordActi
   const isCompleted = status === 'completed';
   const label = isCompleted ? 'Bill with picked unit' : 'Complete & pick unit';
 
+  const picked = Boolean(
+    selection.warehouseId || selection.serialNumbers.length || selection.batches.length,
+  );
+  const summary = [
+    `Appointment ${String(record.id)}`,
+    isCompleted ? 'Bill completed booking' : 'Complete and bill booking',
+    selection.warehouseId ? `Warehouse: ${selection.warehouseId}` : '',
+    ...selection.serialNumbers.map((serial) => `Serial: ${serial}`),
+    ...selection.batches.map((batch) => `Batch: ${batch.batch_number} × ${batch.quantity}`),
+    selection.serialNumbers.length || selection.batches.length ? '' : 'Automatic stock allocation',
+  ]
+    .filter(Boolean)
+    .join('\n');
   const submit = async () => {
+    if (!reviewing || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -76,6 +105,7 @@ export default function AppointmentUnitsAction({ record, onChanged }: RecordActi
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Could not bill the booking.');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -88,6 +118,8 @@ export default function AppointmentUnitsAction({ record, onChanged }: RecordActi
         icon={<PackageCheckIcon className="size-3.5" />}
         onClick={() => {
           setSelection(EMPTY_UNIT_PICK);
+          setPrevious(null);
+          setReviewing(false);
           setError(null);
           setOpen(true);
         }}
@@ -107,9 +139,25 @@ export default function AppointmentUnitsAction({ record, onChanged }: RecordActi
               <Btn disabled={busy} onClick={() => setOpen(false)}>
                 Cancel
               </Btn>
-              <Btn variant="primary" loading={busy} disabled={busy} onClick={() => void submit()}>
-                {isCompleted ? 'Bill booking' : 'Complete & bill'}
-              </Btn>
+              {reviewing ? (
+                <>
+                  <Btn disabled={busy} onClick={() => setReviewing(false)}>
+                    Edit selection
+                  </Btn>
+                  <Btn
+                    variant="primary"
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => void submit()}
+                  >
+                    {isCompleted ? 'Bill booking' : 'Complete & bill'}
+                  </Btn>
+                </>
+              ) : (
+                <Btn variant="primary" onClick={() => setReviewing(true)}>
+                  Review billing
+                </Btn>
+              )}
             </div>
           }
         >
@@ -119,12 +167,44 @@ export default function AppointmentUnitsAction({ record, onChanged }: RecordActi
                 {error}
               </p>
             )}
-            <UnitPickFields
-              productId={productId}
-              value={selection}
-              onChange={setSelection}
-              disabled={busy}
-            />
+            {reviewing ? (
+              <div>
+                <p className={cn(chromeText.sm, 'whitespace-pre-line')}>{summary}</p>
+                <CopyButton value={summary} label="Copy billing summary" />
+              </div>
+            ) : (
+              <>
+                <UnitPickFields
+                  productId={productId}
+                  value={selection}
+                  onChange={(next) => {
+                    setPrevious(null);
+                    setSelection(next);
+                  }}
+                  disabled={busy}
+                />
+                {picked && (
+                  <Btn
+                    onClick={() => {
+                      setPrevious(selection);
+                      setSelection(EMPTY_UNIT_PICK);
+                    }}
+                  >
+                    Use automatic allocation
+                  </Btn>
+                )}
+                {previous && (
+                  <Btn
+                    onClick={() => {
+                      setSelection(previous);
+                      setPrevious(null);
+                    }}
+                  >
+                    Undo reset
+                  </Btn>
+                )}
+              </>
+            )}
           </div>
         </Sheet>
       )}

@@ -29,15 +29,16 @@ import (
 
 type itFinance struct {
 	plugincaps.FinancePostPort
-	mu       sync.Mutex
-	refuse   bool
-	requests []plugincaps.JournalEntryRequest
+	mu              sync.Mutex
+	refuse          bool
+	refuseOnRequest int
+	requests        []plugincaps.JournalEntryRequest
 }
 
 func (f *itFinance) PostJournalEntry(_ context.Context, req plugincaps.JournalEntryRequest) (plugincaps.JournalPostResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.refuse {
+	if f.refuse || f.refuseOnRequest == len(f.requests)+1 {
 		return plugincaps.JournalPostResult{Posted: false, ValidationErrors: []string{"period closed"}}, nil
 	}
 	f.requests = append(f.requests, req)

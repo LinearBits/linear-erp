@@ -23,7 +23,8 @@ import { matchTerms } from '@erp/kit/termSearch';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
-import { useQueryText } from '@erp/hooks/useQueryParam';
+import { CopyButton } from '@erp/components/CopyButton';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpPage } from '@erp/components/ErpPage';
 import {
@@ -42,6 +43,7 @@ import { getDeliveryStatus, getSsoConfig } from '../lib/workspace';
 
 interface Tool {
   readonly key: string;
+  readonly category: 'automation' | 'data' | 'access';
   readonly to: string;
   readonly icon: LucideIcon;
   readonly title: string;
@@ -53,6 +55,7 @@ interface Tool {
 const TOOLS: readonly Tool[] = [
   {
     key: 'api-keys',
+    category: 'access',
     to: erpModulePath('access', 'api-keys'),
     icon: KeyRoundIcon,
     title: 'API keys',
@@ -61,6 +64,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     key: 'webhooks',
+    category: 'automation',
     to: erpModulePath('access', 'webhooks'),
     icon: WebhookIcon,
     title: 'Webhooks',
@@ -69,6 +73,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     key: 'workflows',
+    category: 'automation',
     to: erpModulePath('workflow'),
     icon: WorkflowIcon,
     title: 'Workflows',
@@ -78,6 +83,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     key: 'imports',
+    category: 'data',
     to: erpModulePath('operations', 'imports'),
     icon: FileUpIcon,
     title: 'Imports',
@@ -86,6 +92,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     key: 'apps',
+    category: 'data',
     to: erpModulePath('settings', 'apps'),
     icon: PuzzleIcon,
     title: 'Apps',
@@ -94,6 +101,7 @@ const TOOLS: readonly Tool[] = [
   },
   {
     key: 'sso',
+    category: 'access',
     to: erpModulePath('access', 'sso'),
     icon: ShieldCheckIcon,
     title: 'Single sign-on',
@@ -213,6 +221,10 @@ export default function IntegrationsPage() {
   const companyId = useErpCompanyId();
   const enabled = bootstrap.data?.enabledModules;
   const [search, setSearch] = useQueryText('q');
+  const [group, setGroup] = useQueryParam('category', '', {
+    allowed: ['automation', 'data', 'access'],
+  });
+  const [order, setOrder] = useQueryParam('sort', '', { allowed: ['name'] });
   const [view, setView] = useViewMode(TOOL_VIEWS, 'cards');
 
   const delivery = useErpResource('access:delivery-status', getDeliveryStatus);
@@ -243,7 +255,10 @@ export default function IntegrationsPage() {
       ),
     [can, enabled],
   );
-  const tools = available.filter((t) => matches(t.key, t.title, t.hint));
+  const tools = available.filter(
+    (t) => (!group || t.category === group) && matches(t.key, t.title, t.hint),
+  );
+  if (order === 'name') tools.sort((a, b) => a.title.localeCompare(b.title));
   const hookTotal = hooks.data?.total;
   const liveKeys = keys.data?.filter((k) => !isKeyExpired(k)).length;
   const metaFor = (key: string): string | undefined => {
@@ -442,6 +457,38 @@ export default function IntegrationsPage() {
                     <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')} role="status">
                       {showingOf(tools.length, available.length, 'tool')}
                     </span>
+                    <select
+                      aria-label="Integration category"
+                      value={group}
+                      onChange={(e) =>
+                        setGroup(
+                          e.target.value === 'data' ||
+                            e.target.value === 'automation' ||
+                            e.target.value === 'access'
+                            ? e.target.value
+                            : null,
+                        )
+                      }
+                    >
+                      <option value="">All categories</option>
+                      <option value="automation">Automation</option>
+                      <option value="data">Apps and data</option>
+                      <option value="access">Access</option>
+                    </select>
+                    <select
+                      aria-label="Integration order"
+                      value={order}
+                      onChange={(e) => setOrder(e.target.value === 'name' ? 'name' : null)}
+                    >
+                      <option value="">Recommended order</option>
+                      <option value="name">Name A–Z</option>
+                    </select>
+                    {tools.length > 0 && (
+                      <CopyButton
+                        label="Copy visible integration links"
+                        value={tools.map((tool) => tool.title + ' — ' + tool.to).join('\n')}
+                      />
+                    )}
                     <ViewToggle
                       label="Show tools as"
                       options={VIEW_OPTIONS}
@@ -455,7 +502,10 @@ export default function IntegrationsPage() {
                 <NoMatches
                   bare
                   query={search}
-                  onClear={() => setSearch('')}
+                  onClear={() => {
+                    setSearch('');
+                    setGroup(null);
+                  }}
                   clearLabel="Clear the search"
                   title="No tool matches"
                   hint="Try another word."

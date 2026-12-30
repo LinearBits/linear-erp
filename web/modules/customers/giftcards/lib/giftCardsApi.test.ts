@@ -236,15 +236,16 @@ describe('recognizeGiftCardBreakage', () => {
     mocks.request.mockResolvedValue({
       data: { currency: 'EGP', cards: 2, amount: 35, failed: [] },
     });
-    await expect(recognizeGiftCardBreakage()).resolves.toEqual({
+    const review = { amount: 35, cards: 2, currency: 'EGP' };
+    await expect(recognizeGiftCardBreakage(review)).resolves.toEqual({
       amount: 35,
       cards: 2,
       currency: 'EGP',
       failed: [],
     });
-    expect(mocks.request).toHaveBeenCalledWith('/api/v1/giftcards/breakage', {
+    expect(mocks.request).toHaveBeenCalledWith('/api/v1/giftcards/breakage/reviewed', {
       method: 'POST',
-      body: {},
+      body: review,
     });
   });
 });

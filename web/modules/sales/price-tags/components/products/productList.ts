@@ -62,14 +62,24 @@ function searchText(value: string): string {
 export function productMatches(product: Product, query: string): boolean {
   const needle = searchText(query.trim());
   if (needle === '') return true;
-  return [
+  const fields = [
     product.name,
     product.nameAr,
     product.sku,
     product.barcode,
     product.category,
     product.brand,
-  ].some((value) => value !== undefined && searchText(value).includes(needle));
+  ]
+    .filter((value): value is string => Boolean(value))
+    .map(searchText);
+  return needle.split(/\s+/).every((word) => {
+    if (word === 'missing:sku') return !product.sku?.trim();
+    if (word === 'missing:barcode') return !product.barcode?.trim();
+    if (word === 'missing:translation') return !product.nameAr?.trim();
+    if (word.startsWith('sku:') && word.length > 4)
+      return searchText(product.sku?.trim() ?? '') === word.slice(4);
+    return fields.some((field) => field.includes(word));
+  });
 }
 
 /**

@@ -72,7 +72,9 @@ interface EntityTableSheetsProps {
   onSetFormDirty: (dirty: boolean, changedCount?: number) => void;
   onClearRecordParam: () => void;
   onReloadFullRecord: () => void;
-  onStartAction?: ((record: ErpRecord, action: ErpEntityAction) => void) | undefined;
+  onStartAction?:
+    | ((record: ErpRecord, action: ErpEntityAction, preview?: boolean) => void)
+    | undefined;
   onRunAction: (record: ErpRecord, action: ErpEntityAction, input: ErpActionInput) => Promise<void>;
   onSaveForm: (payload: Record<string, unknown>) => Promise<void>;
   onRequestDelete: (record: ErpRecord) => void;
@@ -248,6 +250,11 @@ export function EntityTableSheets({
         {acting ? (
           <div className="flex flex-col gap-3">
             {acting.error && <ErpFormError>{acting.error}</ErpFormError>}
+            {!acting.action.confirm && !acting.action.input && !acting.reasonPrompt && (
+              <p className={cn(chromeText.sm, 'text-ink2')}>
+                Apply {acting.action.label} to {recordTitle(acting.record)}?
+              </p>
+            )}
             {acting.action.confirm && (
               <p className={cn(chromeText.sm, 'text-ink2')}>{acting.action.confirm}</p>
             )}

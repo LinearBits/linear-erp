@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatDate } from '@erp/kit/format';
 import { ConverterCard } from './ConverterCard';
@@ -17,6 +17,15 @@ describe('ConverterCard', () => {
   afterEach(() => {
     cleanup();
     window.localStorage.clear();
+  });
+
+  it('jumps to UTC midnight of the selected moment', async () => {
+    window.localStorage.setItem(epochKey('epoc-recents'), JSON.stringify([MOMENT]));
+    render(<Converter />);
+    const recents = await screen.findByRole('group', { name: 'Recently used moments' });
+    fireEvent.click(within(recents).getByRole('button'));
+    fireEvent.click(screen.getByRole('button', { name: 'UTC midnight' }));
+    expect(screen.getByDisplayValue(String(Date.UTC(2026, 10, 30) / 1000))).toBeTruthy();
   });
 
   it('shows a recent moment as its day and 24-hour time, without the year', async () => {

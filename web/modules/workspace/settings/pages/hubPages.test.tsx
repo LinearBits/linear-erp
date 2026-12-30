@@ -62,7 +62,7 @@ const ANSWERS: Record<string, unknown> = {
     { symbol: 'REV', label: 'Sales revenue', accountType: 'revenue', accountId: '' },
   ],
   'entity:Product:setup:': 3,
-  'entity:StockAdjustment:setup:{"adjustment_type":"opening","status":"posted"}': 0,
+  'entity:StockAdjustment:setup:posted-opening': 0,
   'entity:OpeningBalance:setup:': 0,
   'entity:Customer:setup:': 0,
   'entity:Sale:setup:': 0,
@@ -360,7 +360,7 @@ describe('SettingsIndexPage', () => {
 
 describe('GettingStartedPage', () => {
   it('shows optional and unchecked steps without changing essential progress', () => {
-    failing.add('entity:StockAdjustment:setup:{"adjustment_type":"opening","status":"posted"}');
+    failing.add('entity:StockAdjustment:setup:posted-opening');
     renderAt('/erp/settings/getting-started?steps=optional', <GettingStartedPage />);
     const steps = within(screen.getByRole('list', { name: 'Set-up steps' }));
     expect(steps.queryByText(/Add your first product/)).toBeNull();
@@ -413,7 +413,7 @@ describe('GettingStartedPage', () => {
   });
 
   it('offers a retry while keeping the steps whose data loaded', () => {
-    failing.add('entity:StockAdjustment:setup:{"adjustment_type":"opening","status":"posted"}');
+    failing.add('entity:StockAdjustment:setup:posted-opening');
     renderAt('/erp/settings/getting-started', <GettingStartedPage />);
     expect(screen.getByRole('alert').textContent).toContain('Some steps could not be checked');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();

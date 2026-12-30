@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Btn, chromeText, cn, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
+import { parseAmount, roundMoney } from '../lib/checkout';
 import { pressPad } from '../lib/keypad';
 import { isReferenced, pointsValue, quickCash, REFERENCE_MISSING } from '../lib/tender';
 import { paysTheRest, type TillAccount, type TillMethod } from '../lib/tillMethods';
@@ -133,6 +134,10 @@ export function AmountForm({
 }) {
   const simple = paysTheRest(method);
   const referenceField = REFERENCE_FIELD[method];
+  const cashGiven = method === 'cash' ? parseAmount(amount, decimals) : null;
+  const difference =
+    cashGiven === null || cashGiven <= 0 ? null : roundMoney(cashGiven - suggested, decimals);
+  const half = roundMoney(suggested / 2, decimals);
   return (
     <form
       className="flex flex-col gap-2"
@@ -141,6 +146,17 @@ export function AmountForm({
         onAdd();
       }}
     >
+      {method === 'cash' && half > 0 && half < suggested && (
+        <Btn type="button" size="sm" variant="quiet" onClick={() => onAmount(() => String(half))}>
+          Half the remaining balance
+        </Btn>
+      )}
+      {difference !== null && difference !== 0 && (
+        <p role="status" className={cn(chromeText.sm, 'text-ink2')}>
+          {difference > 0 ? 'Change to give' : 'Left for another payment'} ·{' '}
+          {money(Math.abs(difference))}
+        </p>
+      )}
       {balance && <p className={cn(chromeText.sm, 'text-ink2')}>{balance}</p>}
       <div className={cn('grid gap-2', referenceField ? 'grid-cols-2' : 'grid-cols-1')}>
         <Field

@@ -14,7 +14,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { errorText } from '../lib/errors';
-import { changedSettings, needsPayAnchor, settingsChanged } from '../lib/hrSettings';
+import { changedSettings, needsPayAnchor } from '../lib/hrSettings';
 import {
   CommissionPaySettings,
   type CommissionPayValues,
@@ -53,7 +53,10 @@ export default function HrSettingsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const cur: HRSettings = { ...(settings.data ?? {}), ...(draft ?? {}) };
-  const dirty = settingsChanged(settings.data ?? {}, draft);
+  const changes = Object.keys(changedSettings(settings.data ?? {}, draft)) as (keyof HRSettings)[];
+  const dirty = changes.length > 0;
+  const cannotSave =
+    !canEdit || !dirty || saving || settings.loading || Boolean(settings.lastError);
   const { prompt } = useUnsavedChanges(dirty);
   const weekends = cur.weekend_days ?? ['friday', 'saturday'];
   const autoNumber = cur.employee_number_auto ?? true;
@@ -71,7 +74,7 @@ export default function HrSettingsPage() {
 
   const handleSave = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canEdit || !dirty || saving) return;
+    if (cannotSave) return;
     setSaving(true);
     setError(null);
     try {
@@ -119,6 +122,42 @@ export default function HrSettingsPage() {
               error={settings.lastError}
               onRetry={settings.reload}
             />
+          )}
+          {dirty && canEdit && (
+            <ErpSection title="Unsaved settings" count={changes.length} padded>
+              <ul className="grid gap-1">
+                {changes.map((key) => (
+                  <li key={key} className="flex items-center justify-between">
+                    <span>{key.replaceAll('_', ' ')}</span>
+                    <Btn
+                      type="button"
+                      size="sm"
+                      variant="quiet"
+                      disabled={saving}
+                      aria-label={`Undo ${key.replaceAll('_', ' ')}`}
+                      onClick={() =>
+                        setDraft((previous) => {
+                          const next = { ...previous };
+                          delete next[key];
+                          return next;
+                        })
+                      }
+                    >
+                      Undo
+                    </Btn>
+                  </li>
+                ))}
+              </ul>
+              <Btn
+                type="button"
+                size="sm"
+                variant="quiet"
+                disabled={saving}
+                onClick={() => setDraft(null)}
+              >
+                Discard all changes
+              </Btn>
+            </ErpSection>
           )}
           {error && <ErpFormError>{error}</ErpFormError>}
           <ErpSection
@@ -315,7 +354,7 @@ export default function HrSettingsPage() {
               <Btn
                 type="submit"
                 variant="primary"
-                disabled={!dirty}
+                disabled={cannotSave}
                 loading={saving}
                 icon={<SaveIcon className="size-3.5" />}
               >

@@ -195,6 +195,7 @@ export function ProductsListControls({
           type="search"
           placeholder="Search name, SKU, barcode…"
           aria-label="Search products"
+          title="Combine words across fields, use sku:CODE for an exact SKU, or add missing:sku, missing:barcode or missing:translation."
           aria-controls={listId}
           aria-keyshortcuts={slashFocus ? '/' : undefined}
           value={search}

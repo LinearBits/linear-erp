@@ -165,6 +165,19 @@ afterEach(() => {
 });
 
 describe('PeopleHubPage', () => {
+  it('finds hires beyond the preview, filters upcoming starts and expands all matches', () => {
+    const rows = Array.from({ length: 10 }, (_, i) =>
+      person('hire' + i, 'New hire ' + i, { hireDate: addDays(today, i + 1) }),
+    );
+    reads.set('entity:Employee:hr-staff', { rows, total: rows.length, truncated: false });
+    show(<PeopleHubPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all matching hires' }));
+    expect(screen.getByText('New hire 9')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find hires'), { target: { value: 'hire 9' } });
+    expect(screen.queryByText('New hire 1')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Hire date period'), { target: { value: 'recent' } });
+    expect(screen.getByText('No matching hires')).toBeTruthy();
+  });
   it('omits the approval shortcut for staff who cannot decide requests', () => {
     state.mayApprove = false;
     show(<PeopleHubPage />);

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   address,
   answers,
@@ -36,6 +36,23 @@ afterEach(cleanup);
 const NEW_RULE = { newRule: { name: 'Large orders', shape: 'table' } };
 
 describe('a rule that comes with the ERP', () => {
+  it('copies the rule key and sample input and opens its filtered review queue', async () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      await openRule(`?rule=${CREDIT}`);
+      await press('Copy rule key');
+      expect(write).toHaveBeenCalledWith(CREDIT);
+      await press('Copy sample input');
+      expect(Object.keys(JSON.parse(write.mock.calls.at(-1)![0]))).toContain('amount');
+      const link = screen.getByRole('link', { name: 'Review changes for this rule' });
+      expect(
+        new URL(link.getAttribute('href')!, window.location.origin).searchParams.get('q'),
+      ).toBe(CREDIT);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it('reads out what runs now, and changes a copy of it', async () => {
     answers({
       [`POST /logic/${CREDIT}/decision-tables`]: () => {

@@ -3,6 +3,7 @@ import { RocketIcon, SlidersIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { useAutomationAccess } from '@erp/components/automationAccess';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
@@ -237,6 +238,28 @@ export function LogicRuleStudio({
       actions={
         <>
           <ButtonLink to={erpModulePath('workflow', 'logic')}>All rules</ButtonLink>
+          {bundle && !read.error && !read.lastError && (
+            <>
+              <CopyButton value={ruleKey} text="Copy rule key" />
+              {mayTry && Object.keys(bundle.sample).length > 0 && (
+                <CopyButton
+                  value={JSON.stringify(bundle.sample, null, 2)}
+                  text="Copy sample input"
+                />
+              )}
+              {(may.publish || may.approve) && (
+                <ButtonLink
+                  to={
+                    erpModulePath('workflow', 'logic-changes') +
+                    '?' +
+                    new URLSearchParams({ q: ruleKey }).toString()
+                  }
+                >
+                  Review changes for this rule
+                </ButtonLink>
+              )}
+            </>
+          )}
           {publishable && (
             <Btn
               variant="primary"

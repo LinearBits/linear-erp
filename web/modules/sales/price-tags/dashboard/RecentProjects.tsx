@@ -237,6 +237,7 @@ export function RecentProjects({
                   dir="auto"
                   placeholder={narrow ? 'Search' : 'Search projects'}
                   aria-label="Search projects"
+                  title="Combine a project name with has:products, has:labels or is:empty. Use id:PROJECT-ID for an exact match."
                   aria-keyshortcuts="/"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}

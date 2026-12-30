@@ -17,6 +17,10 @@ import (
 // The stub's breakage store: what the Postgres repository does, over the
 // stub's cards and ledger.
 
+func (r *giftCardRepoStub) LockBreakageCandidates(ctx context.Context, tenantID, companyID string, cutoff time.Time) ([]types.GiftCard, error) {
+	return r.BreakageCandidates(ctx, tenantID, companyID, cutoff, "", len(r.cardsByID))
+}
+
 func (r *giftCardRepoStub) BreakageCandidates(_ context.Context, tenantID, companyID string, cutoff time.Time, afterID string, limit int) ([]types.GiftCard, error) {
 	out := []types.GiftCard{}
 	for _, c := range r.cardsByID {
@@ -201,6 +205,9 @@ func TestRecognizeBreakageNeedsAManager(t *testing.T) {
 	}
 	if _, err := h.svc.RecognizeBreakage(ctx, "tenant-1"); err == nil || !strings.Contains(err.Error(), "needs a manager") {
 		t.Fatalf("cashier = %v", err)
+	}
+	if _, err := h.svc.RecognizeReviewedBreakage(ctx, "tenant-1", types.BreakageReview{Cards: 2, Amount: 35, Currency: "EGP"}); err == nil || !strings.Contains(err.Error(), "needs a manager") {
+		t.Fatalf("reviewed run as cashier: %v", err)
 	}
 	if len(h.finance.requests) != 0 || h.repo.cardsByID["card-a"].CurrentBalance != 10 {
 		t.Fatal("a refused run moved value")
