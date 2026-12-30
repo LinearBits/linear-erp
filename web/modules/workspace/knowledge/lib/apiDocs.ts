@@ -42,11 +42,12 @@ function titleCase(id: string): string {
 
 /** Routes grouped by area (the documented ones first), keeping those matching `filter`. */
 export function apiAreas(routes: readonly ApiRoute[], filter: string): ApiArea[] {
-  const needle = filter.trim().toLowerCase();
+  const terms = filter.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const groups = new Map<string, ApiRoute[]>();
   for (const route of routes) {
     const [method, path] = route;
-    if (needle && !`${method} ${path}`.toLowerCase().includes(needle)) continue;
+    const endpoint = `${method} ${path}`.toLowerCase();
+    if (!terms.every((term) => endpoint.includes(term))) continue;
     const area = areaOf(path);
     const list = groups.get(area);
     if (list) list.push(route);
@@ -69,15 +70,42 @@ export function apiAreas(routes: readonly ApiRoute[], filter: string): ApiArea[]
 }
 
 /** The generic record routes with `{entityName}` filled in. */
-export function entityEndpoints(routes: readonly ApiRoute[], entity: string): ApiRoute[] {
+export function entityEndpoints(
+  routes: readonly ApiRoute[],
+  entity: string,
+  readOnly = false,
+): ApiRoute[] {
   const name = encodeURIComponent(entity);
   return routes
-    .filter(([, path]) => path.startsWith('/api/v1/entities/{entityName}'))
-    .map(
-      ([method, path]) => [method, path.replace('{entityName}', name).replace(/\/$/, '')] as const,
-    );
+    .filter(
+      ([method, path]) =>
+        path.startsWith('/api/v1/entities/{entityName}/') &&
+        (!readOnly ||
+          method === 'GET' ||
+          (method === 'POST' && /\/(filter|list|search)$/.test(path))),
+    )
+    .map(([method, path]) => [method, path.replace('{entityName}', name)] as const);
 }
 
 export function functionEndpoint(name: string): string {
   return `/api/v1/functions/${encodeURIComponent(name)}`;
+}
+
+/** A read-only request with no embedded credential and no write retry key. */
+export function listExample(base: string, entity: string): string {
+  const endpoint = `${base}/entities/${encodeURIComponent(entity)}/filter`;
+  const body = JSON.stringify({
+    filters: {},
+    page: 1,
+    size: 10,
+    fields: ['id'],
+    response_mode: 'paginated',
+  });
+  return [
+    `curl --request POST '${endpoint.replaceAll("'", "'\\''")}'`,
+    '  --header "X-API-Key: ${LINEARBITS_API_KEY:?Set LINEARBITS_API_KEY}"',
+    "  --header 'X-API-Version: v1'",
+    "  --header 'Content-Type: application/json'",
+    `  --data '${body}'`,
+  ].join(' \\\n');
 }

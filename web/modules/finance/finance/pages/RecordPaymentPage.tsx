@@ -6,8 +6,9 @@ import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
 import type { DepositDocument } from '@erp/kit/deposits';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
@@ -22,6 +23,7 @@ import {
   AMOUNT,
   CREDIT_NOTE_REF,
   documentField,
+  initialPaymentDrafts,
   INVOICE_REF,
   KINDS,
   METHOD,
@@ -29,6 +31,7 @@ import {
   MODES,
   PAID_AT,
   partyField,
+  paymentAmount,
   PAYMENT_REF,
   REFERENCE,
   sameDraft,
@@ -45,6 +48,7 @@ import { createPaymentAttempt } from '../lib/paymentAttempt';
 import { DepositPayment, useDepositDocuments } from '../components/DepositPayment';
 import { Notice } from '../components/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../components/OpenDocumentSelect';
+import { PaymentBalancePreview } from '../components/PaymentBalancePreview';
 import { PaymentWithholdingFields } from '../components/PaymentWithholdingFields';
 import { usePaymentWithholding } from '../components/usePaymentWithholding';
 import { useRetryKey } from '../components/useRetryKey';
@@ -70,9 +74,11 @@ const FORM_PAD = 'p-[var(--erp-panel-pad,0.75rem)]';
  */
 export default function RecordPaymentPage() {
   const toast = useToast();
+  const can = useErpCan();
   const navigate = useNavigate();
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const retry = useRetryKey();
   const [attempt] = useState(createPaymentAttempt);
   // `?mode=&kind=&party=&invoice=&amount=` (from receivables and payables) and
@@ -89,49 +95,41 @@ export default function RecordPaymentPage() {
   const [kind, setKind] = useState<Kind>(() =>
     params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt',
   );
-  const [initial] = useState<{ readonly record: Draft; readonly alloc: Draft }>(() => {
-    const linkedKind = params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt';
-    const party = params.get('party') ?? '';
-    const amount = Number(params.get('amount'));
-    const day = new Date(`${params.get('date') ?? ''}T12:00`);
-    return {
-      record: {
-        paid_at: inputValueOf(
-          PAID_AT,
-          (Number.isNaN(day.getTime()) ? new Date() : day).toISOString(),
-        ),
-        amount: Number.isFinite(amount) && amount > 0 ? String(amount) : '',
-        payment_method: params.get('method') || 'cash',
-        payment_account_id: params.get('account') ?? '',
-        reference_number: params.get('reference') ?? '',
-        status: 'completed',
-        customer_id: linkedKind === 'receipt' ? party : '',
-        supplier_id: linkedKind === 'disbursement' ? party : '',
-        reference_id: params.get('invoice') ?? '',
-      },
-      alloc: {
-        payment_id: params.get('payment') ?? '',
-        credit_note_id: params.get('creditNote') ?? '',
-        invoice_id: params.get('invoice') ?? '',
-        alloc_amount: '',
-      },
-    };
-  });
+  const [initial] = useState(() => initialPaymentDrafts(params));
   const [allocDraft, setAllocDraft] = useState<Draft>(initial.alloc);
   const [draft, setDraft] = useState<Draft>(initial.record);
   const companyCurrency = useErpCurrency();
   const documentId = draft['reference_id']?.trim() ?? '';
-  const document = useErpResource(
-    mode === 'record' && documentId ? `entity:Invoice:payment:${documentId}` : null,
-    (signal) => getEntity('Invoice', documentId, signal),
+  const target =
+    mode === 'record'
+      ? documentId
+      : mode === 'deposit'
+        ? ''
+        : (allocDraft['invoice_id']?.trim() ?? '');
+  const document = useReviewResource(
+    target && can('invoice:view') ? `entity:Invoice:payment:${target}` : null,
+    (signal) => getEntity('Invoice', target, signal),
   );
-  const paymentCurrency = documentId
+  const paymentCurrency = target
     ? String(
         document.data?.['currency'] ||
-          (documentId === params.get('invoice') && params.get('currency')) ||
+          (target === params.get('invoice') && params.get('currency')) ||
           '',
       )
     : companyCurrency;
+  const documentError = document.lastError ?? document.error;
+  const canSubmit = can(
+    mode === 'allocate'
+      ? 'payment:edit'
+      : mode === 'credit-note'
+        ? 'invoice:edit'
+        : 'payment:create',
+  );
+  const blocked = !canSubmit || Boolean(target && document.loading);
+  const amount = paymentAmount(
+    (mode === 'record' ? draft['amount'] : allocDraft['alloc_amount']) ?? '',
+    paymentCurrency,
+  );
   const amountField = {
     ...AMOUNT,
     label: paymentCurrency ? `Amount (${paymentCurrency})` : 'Amount in document currency',
@@ -164,7 +162,7 @@ export default function RecordPaymentPage() {
   const withholding = usePaymentWithholding({
     enabled: mode === 'record',
     kind,
-    amount: Number(draft['amount']),
+    amount: amount ?? 0,
     currency: paymentCurrency || companyCurrency,
     documentId,
     partyId: draft[party.key]?.trim() ?? '',
@@ -179,8 +177,12 @@ export default function RecordPaymentPage() {
     );
   const set = (key: string) => (value: string | boolean) => {
     settles(key);
+    setError(null);
     setDraft((d) => ({
       ...d,
+      ...(key === party.key && value !== d[key] && d['reference_id']
+        ? { reference_id: '', amount: '' }
+        : {}),
       ...(key === 'reference_id' && value !== d[key] ? { amount: '' } : {}),
       [key]: String(value),
     }));
@@ -188,6 +190,7 @@ export default function RecordPaymentPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || saved || submitting.current || blocked) return;
     const partyId = draft[party.key]?.trim() ?? '';
     if (!partyId && !documentId) {
       setFieldError({
@@ -199,9 +202,22 @@ export default function RecordPaymentPage() {
       });
       return;
     }
-    const amount = Number(draft['amount']);
-    if (!Number.isFinite(amount) || amount <= 0) {
-      setFieldError({ key: 'amount', message: 'Enter an amount greater than zero.' });
+    if (!draft['paid_at'] || !Number.isFinite(Date.parse(draft['paid_at']))) {
+      setFieldError({ key: 'paid_at', message: 'Choose the payment date and time.' });
+      return;
+    }
+    if (amount === null) {
+      setFieldError({
+        key: 'amount',
+        message:
+          Number(draft['amount']) > 0
+            ? 'Enter a positive amount in whole currency units or valid fractions.'
+            : 'Enter an amount greater than zero.',
+      });
+      return;
+    }
+    if (withholding.error) {
+      setError('Refresh the withholding calculation before recording this payment.');
       return;
     }
     if (withholding.pending) {
@@ -216,7 +232,7 @@ export default function RecordPaymentPage() {
     const payload: Record<string, unknown> = {
       payment_type: kind,
       paid_at: coerceFormValue(PAID_AT, draft['paid_at'] ?? ''),
-      amount: coerceFormValue(AMOUNT, draft['amount'] ?? ''),
+      amount,
       payment_method: draft['payment_method'],
       status: draft['status'],
       ...(draft['payment_account_id'] ? { payment_account_id: draft['payment_account_id'] } : {}),
@@ -228,6 +244,7 @@ export default function RecordPaymentPage() {
       ...(documentId ? { reference_id: documentId, reference_type: 'invoice' } : {}),
       ...withholding.payload.payload,
     };
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setFieldError(null);
@@ -251,16 +268,18 @@ export default function RecordPaymentPage() {
       attempt.settle(err);
       setError(err instanceof Error && err.message ? err.message : 'Could not record the payment.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
 
   const submitAllocation = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || saved || submitting.current || blocked) return;
     const invoiceId = allocDraft['invoice_id']?.trim() ?? '';
-    const amountVal = Number(allocDraft['alloc_amount']);
+    const amountVal = amount;
     const hasAmount = Boolean(allocDraft['alloc_amount']?.trim());
-    if (hasAmount && (!Number.isFinite(amountVal) || amountVal <= 0)) {
+    if (hasAmount && amountVal === null) {
       setFieldError({
         key: 'alloc_amount',
         message: 'Enter a positive amount or leave it blank to apply the open balance.',
@@ -278,6 +297,7 @@ export default function RecordPaymentPage() {
       });
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setFieldError(null);
@@ -313,9 +333,27 @@ export default function RecordPaymentPage() {
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Allocation failed.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
+
+  const fillAmount = (value: string) => {
+    if (mode === 'record') set('amount')(value);
+    else {
+      settles('alloc_amount');
+      setAllocDraft((current) => ({ ...current, alloc_amount: value }));
+    }
+  };
+  const balancePreview = target && paymentCurrency && !blocked && !documentError && (
+    <PaymentBalancePreview
+      rawBalance={document.data?.['balance_due']}
+      paymentCurrency={paymentCurrency}
+      amount={amount}
+      saving={saving}
+      onFill={fillAmount}
+    />
+  );
 
   return (
     <ErpPage
@@ -332,9 +370,18 @@ export default function RecordPaymentPage() {
           start={
             <Segments<Mode>
               label="Payment operation"
-              options={depositDocuments.length ? MODES : MODES.filter((m) => m.value !== 'deposit')}
+              options={MODES.filter((m) =>
+                m.value === 'deposit'
+                  ? depositDocuments.length > 0
+                  : m.value === 'allocate'
+                    ? can('payment:edit')
+                    : m.value === 'credit-note'
+                      ? can('invoice:edit')
+                      : true,
+              )}
               value={mode}
               onChange={(next) => {
+                if (saving) return;
                 setMode(next, { push: true });
                 setError(null);
                 setFieldError(null);
@@ -342,6 +389,15 @@ export default function RecordPaymentPage() {
             />
           }
         />
+        {!canSubmit && <Notice>You need permission for this payment operation.</Notice>}
+        {documentError && (
+          <Notice>
+            {documentError}{' '}
+            <Btn size="sm" variant="quiet" onClick={document.reload}>
+              Retry
+            </Btn>
+          </Notice>
+        )}
         {mode === 'deposit' ? (
           <DepositPayment
             documents={depositDocuments}
@@ -373,6 +429,7 @@ export default function RecordPaymentPage() {
                 options={KINDS}
                 value={kind}
                 onChange={(next) => {
+                  if (saving) return;
                   setKind(next);
                   setFieldError(null);
                   setDraft((d) => ({
@@ -431,11 +488,22 @@ export default function RecordPaymentPage() {
                 state={withholding}
                 invalid={taxError}
               />
+              {balancePreview}
+              <Btn
+                type="button"
+                size="sm"
+                variant="quiet"
+                className="self-start"
+                disabled={saving}
+                onClick={() => set('paid_at')(inputValueOf(PAID_AT, new Date().toISOString()))}
+              >
+                Use current time
+              </Btn>
               <div className="flex justify-end gap-2 pt-1">
-                <Btn variant="ghost" onClick={() => leave(back)}>
+                <Btn variant="ghost" onClick={() => leave(back)} disabled={saving}>
                   Cancel
                 </Btn>
-                <Btn variant="primary" type="submit" loading={saving}>
+                <Btn variant="primary" type="submit" loading={saving} disabled={blocked || saved}>
                   {saving ? 'Recording…' : 'Record payment'}
                 </Btn>
               </div>
@@ -456,7 +524,11 @@ export default function RecordPaymentPage() {
                 (field) => (
                   <Field
                     key={field.key}
-                    label={field.label}
+                    label={
+                      field === ALLOC_AMOUNT && paymentCurrency
+                        ? `Amount (${paymentCurrency})`
+                        : field.label
+                    }
                     required={field.required === true}
                     error={errorOf(field.key)}
                     hint={field.hint}
@@ -466,17 +538,28 @@ export default function RecordPaymentPage() {
                       value={allocDraft[field.key] ?? ''}
                       onChange={(val) => {
                         settles(field.key);
-                        setAllocDraft((prev) => ({ ...prev, [field.key]: String(val) }));
+                        setAllocDraft((prev) => ({
+                          ...prev,
+                          ...(field === INVOICE_REF && prev[field.key] !== val
+                            ? { alloc_amount: '' }
+                            : {}),
+                          [field.key]: String(val),
+                        }));
                       }}
                     />
                   </Field>
                 ),
               )}
+              {balancePreview}
               <div className="flex justify-end gap-2 pt-1">
-                <Btn variant="ghost" onClick={() => leave(erpModulePath('finance', 'receivables'))}>
+                <Btn
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => leave(erpModulePath('finance', 'receivables'))}
+                >
                   Cancel
                 </Btn>
-                <Btn variant="primary" type="submit" loading={saving}>
+                <Btn variant="primary" type="submit" loading={saving} disabled={blocked || saved}>
                   {saving
                     ? 'Applying…'
                     : mode === 'allocate'

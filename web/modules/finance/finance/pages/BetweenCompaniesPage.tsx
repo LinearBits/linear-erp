@@ -3,7 +3,7 @@ import { Building2Icon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   useErpBootstrap,
   useErpCan,
@@ -42,13 +42,20 @@ export default function BetweenCompaniesPage() {
   const [paying, setPaying] = useState<SisterCompany | null>(null);
   const seesCompanies = can('account:view');
   const seesDocuments = can('invoice:view');
-  const companies = useErpResource<{ readonly companies: readonly SisterCompany[] }>(
+  const companies = useReviewResource<{ readonly companies: readonly SisterCompany[] }>(
     seesCompanies ? SISTER_COMPANIES_KEY : null,
     (signal) => callErpFunction('getSisterCompanies', {}, signal),
   );
   const list = companies.data?.companies;
+  const companiesReady = !companies.loading && !companies.lastError && !companies.error;
+  const payingCompany =
+    paying?.company_id && seesCompanies && can('journalentry:create')
+      ? list?.find(
+          (company) => company.known && company.can_pay && company.company_id === paying.company_id,
+        )
+      : undefined;
   const marked = !list || list.some((c) => c.customer_id || c.supplier_id);
-  const documents = useErpResource<SisterDocuments>(
+  const documents = useReviewResource<SisterDocuments>(
     seesDocuments && marked ? 'fn:getSisterDocuments:all' : null,
     (signal) => callErpFunction('getSisterDocuments', {}, signal),
   );
@@ -78,6 +85,13 @@ export default function BetweenCompaniesPage() {
             count={list?.length}
             landmark
           >
+            {companies.lastError && list && (
+              <LoadFailed
+                title="Could not refresh your other companies"
+                error={companies.lastError}
+                onRetry={companies.reload}
+              />
+            )}
             {companies.error && !list ? (
               <LoadFailed
                 title="Could not load your other companies"
@@ -99,9 +113,13 @@ export default function BetweenCompaniesPage() {
                   <SisterCompanyCard
                     key={`${company.company_id ?? ''}|${company.customer_id}|${company.supplier_id}`}
                     company={company}
-                    canEdit={can('account:edit')}
+                    canEdit={companiesReady && can('account:edit')}
                     picks={picks}
-                    onPay={can('journalentry:create') ? () => setPaying(company) : undefined}
+                    onPay={
+                      companiesReady && can('journalentry:create') && company.company_id
+                        ? () => setPaying(company)
+                        : undefined
+                    }
                   />
                 ))}
               </ul>
@@ -115,6 +133,13 @@ export default function BetweenCompaniesPage() {
             count={documents.data?.rows.length}
             landmark
           >
+            {documents.lastError && documents.data && (
+              <LoadFailed
+                title="Could not refresh the invoices"
+                error={documents.lastError}
+                onRetry={documents.reload}
+              />
+            )}
             {documents.error && !documents.data ? (
               <LoadFailed
                 title="Could not compare the invoices"
@@ -127,13 +152,16 @@ export default function BetweenCompaniesPage() {
               <>
                 {documents.data.rows.length === 0 ? (
                   <p className={cn(chromeText.sm, 'm-0 px-3 py-4 text-ink3')}>
-                    Every invoice between your companies says the same on both sides.
+                    {documents.data.more || documents.data.unreadable > 0
+                      ? 'No differences found in the invoices compared.'
+                      : 'Every invoice between your companies says the same on both sides.'}
                   </p>
                 ) : (
                   <SisterDocumentsTable
                     rows={documents.data.rows}
                     tenantId={tenantId}
                     canDraft={can('invoice:create')}
+                    ready={!documents.loading && !documents.lastError && !documents.error}
                   />
                 )}
                 {(documents.data.more || documents.data.unreadable > 0) && (
@@ -159,9 +187,11 @@ export default function BetweenCompaniesPage() {
           <SisterPaymentsList />
         </ErpSection>
       </ErpStack>
-      {paying && (
+      {payingCompany && (
         <SisterPaymentSheet
-          company={paying}
+          key={payingCompany.company_id}
+          company={payingCompany}
+          companyReady={companiesReady}
           currency={currency}
           today={today}
           onClose={() => setPaying(null)}

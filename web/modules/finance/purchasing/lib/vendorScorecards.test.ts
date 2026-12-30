@@ -12,6 +12,7 @@ import {
   rateTone,
   supplierPath,
   weightsNote,
+  weightedMeasures,
   windowLabel,
   type VendorScorecard,
 } from './vendorScorecards';
@@ -54,8 +55,9 @@ describe('grade and rates', () => {
     });
   });
 
-  it('writes a rate as a whole percentage and a missing one as a dash', () => {
-    expect(rateText(73.3)).toBe('73%');
+  it('preserves fractional rates and shows a missing one as a dash', () => {
+    expect(rateText(73.3)).toBe('73.3%');
+    expect(rateText(99.6)).toBe('99.6%');
     expect(rateText(0)).toBe('0%');
     expect(rateText(null)).toBe('—');
     expect(rateTone(null)).toBe('muted');
@@ -63,6 +65,26 @@ describe('grade and rates', () => {
     expect(rateTone(90)).toBe('accent');
     expect(rateTone(84.9)).toBe('warn');
     expect(rateTone(69.9)).toBe('bad');
+  });
+
+  it('uses the report weights and redistributes absent measures without treating zero as absent', () => {
+    const weights = { on_time: 40, in_full: 25, price: 20, quality: 15 };
+    const parts = weightedMeasures(
+      card({ on_time_rate: 73.3, in_full_rate: 93.3, price_rate: 90, quality_rate: 75 }),
+      weights,
+    );
+    expect(parts.map((part) => part.share)).toEqual([40, 25, 20, 15]);
+    expect(
+      parts.reduce((sum, part) => sum + ((part.rate ?? 0) * (part.share ?? 0)) / 100, 0),
+    ).toBeCloseTo(81.9, 1);
+    const sparse = weightedMeasures(
+      card({ on_time_rate: 0, price_rate: null, quality_rate: null }),
+      weights,
+    );
+    expect(sparse[0]?.share).toBeCloseTo((100 * 40) / 65);
+    expect(sparse[1]?.share).toBeCloseTo((100 * 25) / 65);
+    expect(sparse[2]?.share).toBeNull();
+    expect(sparse[3]?.share).toBeNull();
   });
 
   it('writes days and windows in words', () => {
@@ -94,7 +116,7 @@ describe('notes', () => {
     );
     expect(notes[0]).toBe('2 orders are past their promised day and still short.');
     expect(notes[1]).toBe('What came late came 7 days late on average.');
-    expect(notes[2]).toBe('1 of 10 billed lines were charged above the ordered price.');
+    expect(notes[2]).toBe('90% of 10 compared lines were within price tolerance.');
     expect(notes[3]).toMatch(/rests on 2 orders due/);
   });
 
@@ -102,7 +124,7 @@ describe('notes', () => {
     const quiet = cardNotes(card({ quality_rate: null, price_rate: null }));
     expect(quiet).toHaveLength(2);
     expect(quiet[0]).toMatch(/no inspection result/);
-    expect(quiet[1]).toMatch(/No bill was raised/);
+    expect(quiet[1]).toMatch(/No billed lines could be compared/);
     const none = cardNotes(
       card({
         score: null,
@@ -117,12 +139,12 @@ describe('notes', () => {
       'Nothing to score yet: no order was due in this window, and no bill or inspection was recorded.',
     ]);
     expect(cardNotes(card({ overdue_orders: 1 }))[0]).toMatch(/^1 order is past/);
-    // One line in 250 is one line, not "0%".
+    // A rounded rate alone cannot always recover the exact numerator.
     expect(cardNotes(card({ price_rate: 99.6, billed_lines: 250 }))[0]).toBe(
-      '1 of 250 billed lines were charged above the ordered price.',
+      '99.6% of 250 compared lines were within price tolerance.',
     );
     expect(cardNotes(card({ price_rate: 0, billed_lines: 1 }))[0]).toBe(
-      '1 of 1 billed line was charged above the ordered price.',
+      '0% of 1 compared line was within price tolerance.',
     );
     // Plenty of orders, none of them due: the score is not "a first impression".
     const undue = cardNotes(card({ orders: 12, orders_due: 0, thin: true }));
@@ -137,7 +159,7 @@ describe('fetchVendorScorecards', () => {
   it('asks for the window as a number of days', async () => {
     call.mockResolvedValue({ suppliers: [] });
     await fetchVendorScorecards(365);
-    expect(call).toHaveBeenCalledWith('getVendorScorecards', { days: 365 }, undefined);
+    expect(call).toHaveBeenCalledWith('getVendorScorecards', { days: 365, limit: 200 }, undefined);
   });
 });
 

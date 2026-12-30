@@ -11,13 +11,11 @@ import {
   TextInput,
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatDateTime } from '@erp/kit/format';
+import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { saleStatusOption } from './ReceiptSheet';
-
-type Money = (n: number) => string;
 
 const SALE_FIELDS = [
   'id',
@@ -31,15 +29,27 @@ const SALE_FIELDS = [
   'currency',
 ];
 
+function receiptNumbers(sale: ErpRecord): string[] {
+  return [
+    ...new Set(
+      [sale['sale_number'], sale['invoice_number']]
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 function SaleRow({
   sale,
-  money,
+  currency,
   onPick,
 }: {
   readonly sale: ErpRecord;
-  readonly money: Money;
+  readonly currency: string;
   readonly onPick: () => void;
 }) {
+  const numbers = receiptNumbers(sale);
+  const code = typeof sale['currency'] === 'string' ? sale['currency'].trim() : '';
   return (
     <li>
       <button
@@ -54,7 +64,7 @@ function SaleRow({
         <ReceiptTextIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
         <span className="min-w-0 flex-1">
           <span className={cn(chromeText.sm, 'block truncate font-mono text-ink')}>
-            {String(sale['sale_number'] ?? sale['invoice_number'] ?? 'Sale')}
+            {numbers.join(' · ') || 'Sale'}
           </span>
           <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
             {[
@@ -67,7 +77,7 @@ function SaleRow({
         </span>
         <StatusChip option={saleStatusOption(sale['status'])} />
         <span className={cn(chromeText.sm, 'erp-num w-20 text-ink')}>
-          {money(Number(sale['total']) || 0)}
+          {formatMoney(Number(sale['total']) || 0, code || currency || undefined)}
         </span>
       </button>
     </li>
@@ -77,11 +87,11 @@ function SaleRow({
 /** Finds the sale on a receipt: by its number, or among this till's latest sales. */
 export function FindSale({
   session,
-  money,
+  currency,
   onPick,
 }: {
   readonly session: ErpRecord;
-  readonly money: Money;
+  readonly currency: string;
   readonly onPick: (id: string) => void;
 }) {
   const [text, setText] = useState('');
@@ -106,16 +116,23 @@ export function FindSale({
     }),
   );
   const shown = query ? results : recent;
-  const rows = shown.data?.items ?? [];
+  const matches = (sale: ErpRecord) =>
+    receiptNumbers(sale).some((number) => number.toLowerCase() === query.toLowerCase());
+  const items = shown.data?.items ?? [];
+  const rows = query
+    ? [...items.filter(matches), ...items.filter((sale) => !matches(sale))]
+    : items;
   const heading = query ? `Sales matching “${query}”` : 'Latest sales on this till';
 
   return (
     <div className="flex flex-col gap-3">
       <form
-        className="flex items-end gap-2"
+        className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          setQuery(text.trim());
+          const next = text.trim();
+          if (next === query) shown.reload();
+          else setQuery(next);
         }}
       >
         <Field label="Receipt or invoice number" className="flex-1">
@@ -129,9 +146,26 @@ export function FindSale({
             onChange={(e) => setText(e.target.value)}
           />
         </Field>
-        <Btn variant="primary" type="submit" icon={<SearchIcon className="size-3.5" />}>
+        <Btn
+          variant="primary"
+          type="submit"
+          loading={shown.loading}
+          icon={<SearchIcon className="size-3.5" />}
+        >
           Find
         </Btn>
+        {(query || text) && (
+          <Btn
+            variant="quiet"
+            type="button"
+            onClick={() => {
+              setText('');
+              setQuery('');
+            }}
+          >
+            Clear search
+          </Btn>
+        )}
       </form>
       <h3 className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
         {heading}
@@ -167,11 +201,17 @@ export function FindSale({
             <SaleRow
               key={String(sale.id)}
               sale={sale}
-              money={money}
+              currency={currency}
               onPick={() => typeof sale.id === 'string' && onPick(sale.id)}
             />
           ))}
         </ul>
+      )}
+      {query && shown.data && shown.data.total > rows.length && (
+        <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+          Showing {rows.length} of {shown.data.total} sales. Enter the full number to narrow the
+          results.
+        </p>
       )}
     </div>
   );

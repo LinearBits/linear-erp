@@ -1,6 +1,7 @@
 import {
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -14,12 +15,15 @@ import { Btn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { createEntity, getEntity, updateEntity } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed } from '@erp/components/HubParts';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
@@ -37,6 +41,7 @@ import { ARTICLE_CATEGORIES, ARTICLE_PARTS, ARTICLE_VARIABLES } from '../lib/art
 import { ARTICLE_TEMPLATES } from '../lib/articleTemplates';
 import {
   ArticleFields,
+  ArticleSearch,
   ArticleStatusBar,
   OutlineNav,
   PreviewPanel,
@@ -82,7 +87,7 @@ function justCreated(state: unknown): boolean {
  */
 export default function ArticleEditorPage() {
   const [id] = useQueryParam('id', '');
-  const article = useErpResource(id ? `entity:Document:record:${id}` : null, (signal) =>
+  const article = useReviewResource(id ? `entity:Document:record:${id}` : null, (signal) =>
     getEntity('Document', id, signal),
   );
 
@@ -112,6 +117,7 @@ export default function ArticleEditorPage() {
       id={id}
       record={article.data}
       reloading={article.loading}
+      readError={article.lastError || article.error}
       updatedAt={article.updatedAt}
       onReload={article.reload}
     />
@@ -122,12 +128,14 @@ function ArticleEditor({
   id,
   record,
   reloading,
+  readError,
   updatedAt,
   onReload,
 }: {
   readonly id: string;
   readonly record: ErpRecord | undefined;
   readonly reloading: boolean;
+  readonly readError: string | null | undefined;
   readonly updatedAt: number | null | undefined;
   readonly onReload: () => void;
 }) {
@@ -151,6 +159,9 @@ function ArticleEditor({
   const [draft, setDraft] = useState<Draft>(() => (record ? draftOf(record) : EMPTY_DRAFT));
   const [summary, setSummary] = useState('');
   const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const [restoring, setRestoring] = useState(false);
+  const [selection, setSelection] = useState<readonly [number, number] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [titleError, setTitleError] = useState<string | null>(null);
   // What the last save stored, until the re-read of the article replaces `record`.
@@ -159,10 +170,28 @@ function ArticleEditor({
     readonly record: ErpRecord;
   } | null>(null);
   const current = stored && stored.from === record ? stored.record : record;
-
-  const saved = useMemo(() => (current ? draftOf(current) : EMPTY_DRAFT), [current]);
+  const [base, setBase] = useState(current);
+  const saved = useMemo(() => (base ? draftOf(base) : EMPTY_DRAFT), [base]);
   const patch = draftChanges(draft, saved);
   const dirty = Object.keys(patch).length > 0;
+  const conflict = Boolean(
+    dirty &&
+    current &&
+    current !== base &&
+    Object.keys(draftChanges(draftOf(current), saved)).length,
+  );
+  const restore = () => {
+    setBase(current);
+    setDraft(current ? draftOf(current) : EMPTY_DRAFT);
+    setError(null);
+    setTitleError(null);
+    setSummary('');
+    setRestoring(false);
+  };
+  if (current !== base && !conflict && !saving) {
+    if (!dirty) restore();
+    else setBase(current);
+  }
   const shown = useDeferredValue(draft.content);
   const blocks = useMemo(() => articleBlocks(shown), [shown]);
   const words = useMemo(() => wordCount(shown), [shown]);
@@ -170,6 +199,7 @@ function ArticleEditor({
   const headings = useMemo(() => outline(draft.content), [draft.content]);
   const mayWrite = id ? can('documents:edit') : can('documents:create');
   const lock = useDocumentLock(id, mayWrite);
+  const editable = mayWrite && (id ? lock?.locked === true && !readError : !saving);
   const { guard, prompt } = useUnsavedChanges(dirty && mayWrite, {
     body: 'This article has changes that are not saved. Leaving now drops them.',
   });
@@ -215,12 +245,23 @@ function ArticleEditor({
     });
   };
 
-  const jumpTo = (at: number) => {
+  const jumpTo = (at: number, end = at) => {
+    if (mode === 'preview') {
+      setSelection([at, end]);
+      chooseMode('write');
+      return;
+    }
     const el = editorRef.current;
     if (!el) return;
     el.focus();
-    el.setSelectionRange(at, at);
+    el.setSelectionRange(at, end);
   };
+  useLayoutEffect(() => {
+    if (!selection || !editorRef.current) return;
+    editorRef.current.focus();
+    editorRef.current.setSelectionRange(...selection);
+    setSelection(null);
+  }, [mode, selection]);
 
   const { facts } = useTemplateFacts();
   const blanks = useMemo(() => countBlanks(shown), [shown]);
@@ -234,12 +275,13 @@ function ArticleEditor({
   };
 
   const save = async () => {
-    if (saving || !mayWrite) return;
+    if (saving || writing.current || !editable || conflict || (id && !dirty)) return;
     if (!draft.title.trim()) {
       flushSync(() => setTitleError('Give the article a title.'));
       focusFirstInvalid(formRef.current);
       return;
     }
+    writing.current = true;
     setSaving(true);
     setError(null);
     setTitleError(null);
@@ -278,10 +320,11 @@ function ArticleEditor({
       const next = { ...current, ...updated };
       armSaved(editorRef);
       setStored({ from: record, record: next });
+      setBase(next);
       setDraft((d) => (d === sent ? draftOf(next) : d));
       invalidateErpResources('entity:Document:');
       invalidateErpResources('entity:DocumentVersion:');
-      setSummary('');
+      setSummary((value) => (value === summary ? '' : value));
       const reviewedAgain =
         text(current, 'approval_status') === 'approved' &&
         text(next, 'approval_status') === 'pending_review';
@@ -292,8 +335,10 @@ function ArticleEditor({
           'Saved. The article stays published while its new text waits for a review.',
           'success',
         );
-      } else {
+      } else if (textChanged) {
         toast.push('Saved. The earlier text is in the version history.', 'success');
+      } else {
+        toast.push('Article settings saved.', 'success');
       }
     } catch (err) {
       setError(
@@ -304,6 +349,7 @@ function ArticleEditor({
             : 'Could not save the article.',
       );
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
@@ -315,14 +361,14 @@ function ArticleEditor({
     }
   };
 
-  const review = reviewState(text(record, 'approval_status'));
+  const review = reviewState(text(current, 'approval_status'));
 
   const workspace = (
     <ErpStack className="min-w-0">
       <ArticleFields
         fieldsRef={formRef}
         draft={draft}
-        readOnly={!mayWrite}
+        readOnly={!editable}
         titleError={titleError}
         onChange={(change) => {
           setDraft((d) => ({ ...d, ...change }));
@@ -330,7 +376,7 @@ function ArticleEditor({
         }}
       />
 
-      {mayWrite && (
+      {editable && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <TextTemplateBar
             surface="knowledge-article"
@@ -362,6 +408,7 @@ function ArticleEditor({
         </div>
       )}
 
+      <ArticleSearch content={draft.content} onSelect={jumpTo} />
       <ErpColumns
         from={showHistory && id ? 'xl' : 'lg'}
         template={mode === 'split' ? undefined : 'minmax(0, 1fr)'}
@@ -372,8 +419,10 @@ function ArticleEditor({
           <WritingPane
             editorRef={editorRef}
             content={draft.content}
-            readOnly={!mayWrite}
-            askSummary={!!id && mayWrite && dirty}
+            readOnly={!editable}
+            askSummary={
+              !!id && editable && (patch['title'] !== undefined || patch['content'] !== undefined)
+            }
             summary={summary}
             onInsert={insert}
             onContentChange={(content) => setDraft((d) => ({ ...d, content }))}
@@ -409,12 +458,17 @@ function ArticleEditor({
               History
             </Btn>
           )}
+          {mayWrite && dirty && (
+            <Btn variant="quiet" disabled={saving} onClick={() => setRestoring(true)}>
+              {id ? 'Restore saved article' : 'Clear draft'}
+            </Btn>
+          )}
           {mayWrite && (
             <Btn
               variant="primary"
               icon={<SaveIcon className="size-3.5" />}
               loading={saving}
-              disabled={!!id && !dirty}
+              disabled={!editable || conflict || (!!id && !dirty)}
               aria-keyshortcuts="Meta+S Control+S"
               onClick={() => void save()}
             >
@@ -447,6 +501,19 @@ function ArticleEditor({
           onModeChange={chooseMode}
         />
         {error && <ErpFormError>{error}</ErpFormError>}
+        {readError && (
+          <LoadFailed
+            title="Could not refresh the article"
+            error={readError}
+            onRetry={onReload}
+            quiet
+          />
+        )}
+        {conflict && (
+          <ErpFormError>
+            The saved article changed. Copy your edits before restoring the latest version.
+          </ErpFormError>
+        )}
 
         {id ? (
           <SplitView
@@ -459,6 +526,7 @@ function ArticleEditor({
                 documentId={id}
                 current={draft.content}
                 unsaved={dirty}
+                readOnly={!editable || conflict || saving}
                 onRestore={(title, content) => {
                   setDraft((d) => ({ ...d, title: title || d.title, content }));
                   setSummary('Put back an earlier version');
@@ -475,6 +543,14 @@ function ArticleEditor({
         {id && <AttachmentsPanel entity="Document" recordId={id} />}
       </ErpStack>
       {prompt}
+      <ConfirmDialog
+        open={restoring}
+        title={id ? 'Restore the saved article?' : 'Clear this draft?'}
+        body="Your unsaved text and article settings will be replaced."
+        confirmLabel={id ? 'Restore saved article' : 'Clear draft'}
+        onConfirm={restore}
+        onClose={() => setRestoring(false)}
+      />
     </ErpPage>
   );
 }

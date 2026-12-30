@@ -20,6 +20,7 @@ type StockValueRow struct {
 	UnitCost       float64 `json:"unit_cost"`
 	TotalValue     float64 `json:"total_value"`
 	NegativeStock  bool    `json:"negative_stock,omitempty"`
+	CostUnknown    bool    `json:"cost_unknown"`
 	ProductDeleted bool    `json:"product_deleted,omitempty"`
 }
 

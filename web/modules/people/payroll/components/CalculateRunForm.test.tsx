@@ -8,6 +8,7 @@ import { CalculateRunForm } from './CalculateRunForm';
 const state = vi.hoisted(() => ({
   leavers: [] as unknown[],
   due: 0,
+  stale: false,
   toast: vi.fn(),
 }));
 
@@ -20,6 +21,7 @@ vi.mock('@erp/components/useReviewResource', () => ({
         ? { items: [], total: state.due }
         : undefined,
     error: null,
+    lastError: key?.startsWith('entity:Employee') && state.stale ? 'Offline' : null,
     loading: false,
     reload: vi.fn(),
   }),
@@ -44,12 +46,14 @@ const setPeriod = () => {
 };
 
 beforeEach(() => {
+  vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0, hasMore: false });
   vi.mocked(callErpFunction).mockResolvedValue({ run_number: 'FP-2026-06', status: 'calculated' });
 });
 afterEach(() => {
   cleanup();
   state.leavers = [];
   state.due = 0;
+  state.stale = false;
   vi.mocked(callErpFunction).mockReset();
 });
 
@@ -119,5 +123,44 @@ describe('CalculateRunForm', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Final pay' }));
     setPeriod();
     expect(screen.getByText(/Nobody has a last day in this period/)).toBeTruthy();
+  });
+
+  it('limits off-cycle payroll to selected employees and never falls back to everyone on an empty selection', async () => {
+    state.leavers = [
+      { id: 'a', full_name: 'Mona Ali' },
+      { id: 'b', full_name: 'Omar Said' },
+    ];
+    form();
+    fireEvent.click(screen.getByRole('button', { name: 'Bonuses and corrections' }));
+    setPeriod();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Limit this run/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate run' }));
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Search employees'), { target: { value: 'Mona' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Select shown' }));
+    expect(screen.getByText('1 employee selected')).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calculate run' })));
+    expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).toMatchObject({
+      run_type: 'off_cycle',
+      employee_ids: ['a'],
+    });
+  });
+
+  it('clears a final-pay selection after changing the period and blocks stale reads', () => {
+    state.leavers = [{ id: 'a', full_name: 'Mona Ali', termination_date: '2026-06-10' }];
+    const view = form();
+    fireEvent.click(screen.getByRole('button', { name: 'Final pay' }));
+    setPeriod();
+    fireEvent.click(screen.getByRole('button', { name: 'Select shown' }));
+    fireEvent.change(screen.getByLabelText(/^Period end/), { target: { value: '2026-06-29' } });
+    expect(screen.getByRole('checkbox', { name: /Mona Ali/ })).toHaveProperty('checked', false);
+    state.stale = true;
+    view.rerender(
+      <MemoryRouter>
+        <CalculateRunForm companyId="co-1" runs={[]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/Could not load employees/)).toBeTruthy();
   });
 });

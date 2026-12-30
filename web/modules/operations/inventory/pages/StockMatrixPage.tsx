@@ -7,6 +7,7 @@ import {
   cn,
   EmptyStatePresentational,
   focusRing,
+  INPUT_CLS,
   Pager,
   Skeleton,
 } from '@linearbits/sdk/ui';
@@ -39,6 +40,7 @@ import {
   filterRows,
   markListed,
   markLow,
+  movementPath,
   type MatrixRow,
 } from '../lib/matrix';
 import { stockLevelsOf } from '../lib/stockReads';
@@ -72,6 +74,7 @@ export default function StockMatrixPage() {
   const navigate = useNavigate();
   const can = useErpCan();
   const canOpenProduct = can('product:view');
+  const canSeeMovements = can('stockmovement:view');
   const canCreateProduct = can('product:create');
   const narrow = useIsNarrowViewport();
   const [view, setView] = useQueryParam<Layout | ''>('view', '', { allowed: LAYOUTS });
@@ -79,6 +82,7 @@ export default function StockMatrixPage() {
   const [mode, setMode] = useQueryParam<Mode>('mode', 'all', { allowed: MODE_VALUES });
   const [text, setText, applied] = useQueryText('q', { resets: ['page'] });
   const [pageParam, setPage] = useQueryParam('page', '');
+  const [warehouse, setWarehouse] = useQueryParam('warehouse', '');
   const query = applied.trim();
   const search = text.trim();
   const requestedPage = Number(pageParam);
@@ -165,8 +169,8 @@ export default function StockMatrixPage() {
     );
     return mode === 'low'
       ? markLow(markListed(rows, products.data?.low))
-      : markListed(rows, listed.data);
-  }, [products.data, levels.data, listed.data, mode]);
+      : markListed(rows, listed.lastError || listed.error ? undefined : listed.data);
+  }, [products.data, levels.data, listed.data, listed.lastError, listed.error, mode]);
   const matched = useMemo(
     () => (mode === 'all' ? allRows : filterRows(allRows, search)),
     [allRows, mode, search],
@@ -184,6 +188,7 @@ export default function StockMatrixPage() {
   }, [products.data, products.loading, products.error, visible.length, page, pages, setPage]);
 
   const warehouseRows = useMemo(() => warehouses.data?.items ?? [], [warehouses.data]);
+  const selected = warehouseRows.find((w) => String(w.id) === warehouse);
   const totals = useMemo(
     () =>
       columnTotals(
@@ -195,18 +200,26 @@ export default function StockMatrixPage() {
   // A warehouse holding none of the rows shown can be folded away; it still counts above.
   // Nothing is folded before the stock levels load, when every cell still reads as empty.
   const levelsLoaded = Boolean(levels.data);
-  const partial = levels.data?.complete === false;
+  const partial = levels.data?.complete === false || visible.some((row) => !row.complete);
   const shownWarehouses = useMemo(
     () =>
-      hideEmpty && levelsLoaded && !partial && visible.length > 0
-        ? warehouseRows.filter((w) =>
-            visible.some((row) => (row.cells.get(String(w.id)) ?? 0) !== 0),
-          )
-        : warehouseRows,
-    [hideEmpty, levelsLoaded, partial, visible, warehouseRows],
+      selected
+        ? [selected]
+        : hideEmpty && levelsLoaded && !partial && visible.length > 0
+          ? warehouseRows.filter((w) =>
+              visible.some((row) => (row.cells.get(String(w.id)) ?? 0) !== 0),
+            )
+          : warehouseRows,
+    [selected, hideEmpty, levelsLoaded, partial, visible, warehouseRows],
   );
   const loading = products.loading || warehouses.loading || (allIds.length > 0 && levels.loading);
-  const error = products.error ?? warehouses.error ?? levels.error;
+  const error =
+    products.lastError ??
+    products.error ??
+    warehouses.lastError ??
+    warehouses.error ??
+    levels.lastError ??
+    levels.error;
   const productPath = (id: string) => erpModulePath('catalog', `products/${id}`);
   const openRow = canOpenProduct
     ? (row: MatrixRow) => void navigate(productPath(row.id))
@@ -216,6 +229,11 @@ export default function StockMatrixPage() {
     if (layout === 'review' && !activeKey && visible[0]) setActiveKey(visible[0].id);
   }, [layout, activeKey, visible, setActiveKey]);
   const filteredBy = mode === 'all' ? query : search;
+  const limitedList =
+    mode === 'all' &&
+    (listed.lastError ||
+      listed.error ||
+      (listed.data?.count ?? 0) > (listed.data?.items?.length ?? 0));
   const firstVisit = mode === 'all' && !filteredBy && products.data?.total === 0;
   const clearFilters = () => {
     setText('');
@@ -243,7 +261,11 @@ export default function StockMatrixPage() {
           ) : (
             <span className="truncate font-medium text-ink">{row.name}</span>
           )}
-          {row.sku && <span className={cn(chromeText.xs, 'font-mono text-ink3')}>{row.sku}</span>}
+          {(row.sku || row.unit) && (
+            <span className={cn(chromeText.xs, 'font-mono text-ink3')}>
+              {[row.sku, row.unit].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </span>
       ),
     },
@@ -254,16 +276,27 @@ export default function StockMatrixPage() {
       render: (row) => {
         if (!row.complete) return <span className="text-ink3">Unknown</span>;
         const quantity = row.cells.get(String(w.id));
-        return (
+        const amount = (
           <span className={cn('erp-num', cellClass(quantity))}>
             {quantity === undefined ? '—' : formatQuantity(quantity)}
           </span>
+        );
+        if (!canSeeMovements || quantity === undefined) return amount;
+        return (
+          <Link
+            to={movementPath(row.id, String(w.id))}
+            className={cn(focusRing, 'hover:underline')}
+            aria-label={`Stock movements for ${row.name} at ${str(w['name']) || str(w['code'])}: ${formatQuantity(quantity)}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            {amount}
+          </Link>
         );
       },
     })),
     {
       key: 'total',
-      header: 'Total',
+      header: selected ? 'All locations' : 'Total',
       align: 'right',
       render: (row) => (
         <span className="erp-num font-semibold text-ink">
@@ -293,8 +326,9 @@ export default function StockMatrixPage() {
     },
   ];
 
+  const mixedUnits = new Set(visible.map((row) => row.unit.trim().toLowerCase())).size > 1;
   const footer =
-    visible.length > 0 && !partial ? (
+    visible.length > 0 && !partial && !mixedUnits ? (
       <tr className="border-t border-edge bg-panel2">
         <th scope="row" className={cn(chromeText.xs, 'text-start font-medium text-ink3')}>
           {mode === 'all' ? `This page (${formatCount(visible.length)})` : 'Shown'}
@@ -317,7 +351,7 @@ export default function StockMatrixPage() {
       icon={Grid3x3Icon}
       eyebrow="Inventory"
       title="Stock by warehouse"
-      description="Every tracked item against every warehouse. Totals at or below the reorder level are flagged."
+      description="Compare on-hand stock by warehouse. Totals include all locations, even when you focus on one."
       actions={
         <RefreshButton
           loading={loading}
@@ -355,7 +389,7 @@ export default function StockMatrixPage() {
                 onChange={typeSearch}
                 label="Search items"
                 printLabel="Search"
-                placeholder="Name, SKU or barcode"
+                placeholder={mode === 'low' ? 'Name or SKU' : 'Name, SKU or barcode'}
                 className="flex-1 sm:max-w-72"
                 slashFocus
               />
@@ -372,7 +406,25 @@ export default function StockMatrixPage() {
                 ]}
                 onChange={(next) => setView(next, { push: true })}
               />
-              {!partial && (
+              {(warehouseRows.length > 1 || warehouse) && (
+                <select
+                  aria-label="Warehouse columns"
+                  className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                  value={warehouse}
+                  onChange={(event) => setWarehouse(event.target.value || null)}
+                >
+                  <option value="">All warehouses</option>
+                  {warehouseRows.map((w) => (
+                    <option key={String(w.id)} value={String(w.id)}>
+                      {str(w['name']) || str(w['code']) || 'Warehouse'}
+                    </option>
+                  ))}
+                  {warehouse && !selected && (
+                    <option value={warehouse}>Unavailable warehouse</option>
+                  )}
+                </select>
+              )}
+              {!partial && !selected && (
                 <ErpSwitch
                   label="Hide empty warehouses"
                   checked={hideEmpty}
@@ -396,6 +448,21 @@ export default function StockMatrixPage() {
             {`Showing the ${formatCount(products.data?.items.length ?? 0)} lowest of ${formatCount(products.data?.lowCount ?? 0)} low products. The low stock list has them all.`}
           </p>
         )}
+        {limitedList && (
+          <p className={cn(chromeText.xs, 'text-warn')}>
+            Low stock results are incomplete. Unlisted items use the product’s own reorder level.
+          </p>
+        )}
+        {warehouse && !selected && warehouses.data && (
+          <p className={cn(chromeText.xs, 'text-warn')}>
+            The selected warehouse is unavailable. Showing available warehouses.
+          </p>
+        )}
+        {mixedUnits && !partial && layout === 'table' && (
+          <p className={cn(chromeText.xs, 'text-ink3')}>
+            Page totals are hidden because items use different units.
+          </p>
+        )}
         {warehouses.data?.truncated && (
           <p className={cn(chromeText.xs, 'text-warn')}>
             {`Only the first ${formatCount(warehouseRows.length)} warehouses by name have columns.`}
@@ -410,7 +477,8 @@ export default function StockMatrixPage() {
             )}
           >
             Only part of the stock data loaded. Quantities for items with incomplete records are
-            unknown. All available locations are shown.
+            unknown.{' '}
+            {selected ? 'Totals include all locations.' : 'All available locations are shown.'}
           </p>
         )}
 
@@ -474,7 +542,7 @@ export default function StockMatrixPage() {
             activeId={activeKey}
             onSelect={setActiveKey}
             productPath={canOpenProduct ? productPath : undefined}
-            canSeeMovements={can('stockmovement:view')}
+            canSeeMovements={canSeeMovements}
             hiddenEmpty={!partial && hideEmpty && warehouseRows.length > 0}
           />
         ) : (

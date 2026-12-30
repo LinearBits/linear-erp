@@ -166,4 +166,68 @@ describe('Text messages', () => {
     expect(call).toHaveBeenCalledWith('removeCompanyText', {});
     expect(await screen.findByText(/No text messages are sent/)).toBeTruthy();
   });
+
+  it('refreshes daily usage without losing edits and blocks stale saves until reset', async () => {
+    state.texts = { account };
+    await show();
+    expect(screen.getByText(/197 remaining today/)).toBeTruthy();
+    type('Texts a day', '500');
+    state.texts = { account: { ...account, sent_today: 200 } };
+    await press('Refresh');
+    expect(screen.getByText(/Daily limit reached/)).toBeTruthy();
+    expect(screen.getByDisplayValue('500')).toBeTruthy();
+    state.texts = { account: { ...account, sender: 'NileCafe', takes_replies: false } };
+    await press('Refresh');
+    expect(screen.getByText(/The saved settings changed/)).toBeTruthy();
+    await press('Save');
+    expect(call).not.toHaveBeenCalledWith('saveCompanyText', expect.anything());
+    await press('Discard edits');
+    expect(screen.getByDisplayValue('NileCafe')).toBeTruthy();
+    expect(screen.getByDisplayValue('200')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy reply webhook' })).toBeNull();
+  });
+
+  it('copies the reply address and clears credentials when switching accounts', async () => {
+    state.texts = { account };
+    await show();
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      await press('Copy reply webhook');
+      expect(copy).toHaveBeenCalledWith(account.reply_url);
+    } finally {
+      copy.mockRestore();
+    }
+    type('Auth Token', '0123456789abcdef0123456789abcdef');
+    type('Account SID', 'AC' + 'c'.repeat(32));
+    expect((screen.getByLabelText('Auth Token') as HTMLInputElement).value).toBe('');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Auth Token'));
+  });
+
+  it('requires a test for sender name changes and validates the recipient and token', async () => {
+    state.texts = { account: { ...account, sender: 'Nile Cafe', takes_replies: false } };
+    await show();
+    type('Send from', 'NileCafe');
+    type('Your mobile number', 'invalid');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Your mobile number'));
+    type('Auth Token', 'too-short');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Auth Token'));
+    expect(call).not.toHaveBeenCalledWith('saveCompanyText', expect.anything());
+  });
+
+  it('sends one test on repeated submits and clears the recipient even when settings match', async () => {
+    state.texts = { account };
+    await show();
+    type('Your mobile number', '+15550103000');
+    const form = screen.getByLabelText('Your mobile number').closest('form')!;
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(call.mock.calls.filter(([name]) => name === 'saveCompanyText')).toHaveLength(1);
+    expect((screen.getByLabelText('Your mobile number') as HTMLInputElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+  });
 });

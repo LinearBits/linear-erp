@@ -305,6 +305,78 @@ describe('Roles', () => {
 });
 
 describe('Role assignments', () => {
+  it('filters by role, scope and real upcoming expiries in both views', () => {
+    const expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+    mocks.fixtures['access:assignments:all::1'] = {
+      rows: [
+        { ...assignment, expiresAt, warehouseIds: ['w1'] },
+        {
+          ...assignment,
+          key: 'a2',
+          userId: 'u2',
+          name: 'Mona',
+          companyId: 'c-2',
+          expiresAt,
+          status: 'pending',
+          effective: false,
+        },
+        {
+          ...assignment,
+          key: 'a3',
+          userId: 'u3',
+          name: 'Sam',
+          roleType: 'cashier',
+          companyId: '',
+          companyName: '',
+        },
+      ],
+      total: 3,
+      matched: 3,
+      active: 2,
+      pending: 1,
+    };
+    renderAt(<RoleAssignmentsPage />);
+    const list = within(screen.getByRole('table', { name: 'Role assignments' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role on this page' }), {
+      target: { value: 'type:manager' },
+    });
+    expect(list.queryByText('Sam')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Timing on this page' }), {
+      target: { value: 'soon' },
+    });
+    expect(list.queryByText('Mona')).toBeNull();
+    expect(list.getByText('Grace')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Access scope on this page' }), {
+      target: { value: 'workspace' },
+    });
+    expect(screen.getByText('No assignments match these filters on this page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'People × roles' }));
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }));
+    expect(screen.getByRole('table', { name: 'People down, roles across' }).textContent).toContain(
+      'Sam',
+    );
+  });
+
+  it('exposes every company assignment in a grid cell without linking to protected people pages', () => {
+    mocks.denied.add('users:view');
+    mocks.fixtures['access:assignments:all::1'] = {
+      rows: [
+        assignment,
+        { ...assignment, key: 'a2', ids: ['a2'], companyId: 'c-2', companyName: 'Bolt' },
+      ],
+      total: 2,
+      matched: 2,
+      active: 2,
+      pending: 0,
+    };
+    renderAt(<RoleAssignmentsPage />, '/?view=grid');
+    const grid = within(screen.getByRole('table', { name: 'People down, roles across' }));
+    expect(grid.queryByRole('link', { name: /Grace/ })).toBeNull();
+    expect(grid.getByRole('button', { name: /Manager: Active · Acme/ })).toBeTruthy();
+    fireEvent.click(grid.getByRole('button', { name: /Manager: Active · Bolt/ }));
+    expect(screen.getByRole('dialog', { name: 'Grace' }).textContent).toContain('Manager · Bolt');
+  });
+
   it('shows the assignments with their summary', () => {
     renderAt(<RoleAssignmentsPage />);
     expect(screen.getByLabelText('Assignments at a glance')).toBeTruthy();
@@ -482,6 +554,60 @@ describe('Company directory', () => {
 });
 
 describe('People', () => {
+  it('sorts this page by name and filters by account type and held role', () => {
+    mocks.fixtures['access:people::0'] = {
+      items: [
+        { id: 'u-1', email: 'frank@acme.io', full_name: 'Frank' },
+        { id: 'u-2', email: 'cashier@POS.LOCAL', full_name: 'Alice' },
+      ],
+      total: 2,
+    };
+    mocks.fixtures['access:people:roles:u-1,u-2'] = {
+      items: [
+        { user_id: 'u-1', roles: [{ type: 'manager' }] },
+        { user_id: 'u-2', roles: [{ type: 'cashier' }] },
+      ],
+    };
+    renderAt(<PeoplePage />);
+    const table = within(screen.getByRole('table', { name: 'People' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort people on this page' }), {
+      target: { value: 'name' },
+    });
+    expect(table.getAllByRole('row')[1]?.textContent).toContain('Alice');
+    expect(table.queryByText('cashier@POS.LOCAL')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role on this page' }), {
+      target: { value: 'Manager' },
+    });
+    expect(table.queryByText('Alice')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Account type on this page' }), {
+      target: { value: 'till' },
+    });
+    expect(screen.getByText('No people match these filters on this page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Clear filters/ }));
+    expect(table.getByText('Frank')).toBeTruthy();
+    expect(table.getByText('Alice')).toBeTruthy();
+  });
+
+  it('omits role data and shortcuts when the corresponding permissions are absent', () => {
+    mocks.denied = new Set([
+      'user_roles:view',
+      'roles:view',
+      'access_control:manage',
+      'user_sessions:view',
+      'apikey:view',
+      'settings:configure',
+      'pos:manage',
+    ]);
+    mocks.fixtures['access:people:roles:u-1,u-2'] = {
+      items: [{ user_id: 'u-1', roles: [{ type: 'manager' }] }],
+    };
+    renderAt(<PeoplePage />);
+    expect(screen.queryByRole('columnheader', { name: 'Roles' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Role on this page' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Sessions' })).toBeNull();
+    expect(screen.queryByText('Manager')).toBeNull();
+  });
+
   it('opens a person with j and Enter', () => {
     renderAt(<PeoplePage />);
     press('j');

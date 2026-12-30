@@ -5,6 +5,11 @@ import { num } from '@erp/kit/supplyStock';
 /** A purchase order line's figures as typed: a line ordered in packs counts and prices those. */
 export type LineDraft = Readonly<Record<'quantity' | 'price' | 'discount', string>>;
 
+export const validDraftQuantity = (quantity: string) => {
+  const value = Number(quantity);
+  return value >= 0.0001 && value < 1e10 && value === Number(value.toFixed(4));
+};
+
 export const draftOf = (line: ErpRecord): LineDraft => {
   const packs = packsOfLine(line);
   return {

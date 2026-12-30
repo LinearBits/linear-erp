@@ -56,6 +56,16 @@ describe('staff documents', () => {
     expect(readStaffDates(null)).toEqual([]);
   });
 
+  it('uses the company day to recover missing or inconsistent day counts', () => {
+    const row = { kind: 'document', employee_id: 'e', record_id: 'd', due_on: '2026-03-01' };
+    expect(
+      readStaffDates({ today: '2026-02-28', dates: [row, { ...row, days_left: 0 }] }).map(
+        (date) => date.daysLeft,
+      ),
+    ).toEqual([1, 1]);
+    expect(readStaffDates({ dates: [row, { ...row, days_left: 'bad' }] })).toEqual([]);
+  });
+
   it('counts the days and says how urgent they are', () => {
     expect(daysUntil('2027-03-01', '2027-02-27')).toBe(2);
     expect(daysUntil('2026-12-31', '2027-01-01')).toBe(-1);

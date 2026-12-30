@@ -9,8 +9,8 @@ const state = vi.hoisted(() => ({ failing: false }));
 const saved = vi.hoisted(() => ({ change: vi.fn() }));
 
 const sales = [
-  { id: 's1', payment_method: 'card', status: 'completed', total: 40 },
-  { id: 's2', payment_method: 'card', status: 'completed', total: 60 },
+  { id: 's1', payment_method: 'card', status: 'completed', total: 40, tax: 0 },
+  { id: 's2', payment_method: 'card', status: 'completed', total: 60, tax: 0 },
   { id: 's3', payment_method: 'cash', status: 'voided', total: 25 },
 ];
 
@@ -85,6 +85,21 @@ function renderAt(search: string) {
 const spoken = () => document.querySelector('[data-announcer="polite"]')?.textContent ?? '';
 
 describe('PivotPage', () => {
+  it('inspects a populated zero-value group using the requested measure', async () => {
+    renderAt('?entity=sales&rows=payment_method&cols=status&measure=sum:tax');
+    fireEvent.click(screen.getByRole('button', { name: /Inspect Card × Completed/ }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByRole('columnheader', { name: 'Tax' })).toBeTruthy();
+    expect(within(sheet).queryByText('Sale value')).toBeNull();
+    expect(within(sheet).getByText(/2 records shown/)).toBeTruthy();
+    expect(within(sheet).getAllByText('$0.00')).toHaveLength(2);
+    fireEvent.change(within(sheet).getByLabelText('Filter drill-down records'), {
+      target: { value: 's2' },
+    });
+    expect(within(sheet).getByText(/1 record shown/)).toBeTruthy();
+    expect(within(sheet).queryByText('s1')).toBeNull();
+  });
+
   it('groups the records and names the period the figures cover', () => {
     renderAt('?entity=sales&rows=payment_method&measure=sum:total');
     const grid = screen.getByRole('table', { name: /Total sale value by Payment method/ });

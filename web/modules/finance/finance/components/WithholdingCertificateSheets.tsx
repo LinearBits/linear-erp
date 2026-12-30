@@ -3,7 +3,8 @@ import { PrinterIcon } from 'lucide-react';
 import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpApiError } from '@erp-platform/api/http';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -28,7 +29,7 @@ export function PrintCertificateSheet({
   const currency = useErpCurrency();
   const company = useErpCompany();
   const paper = useRef<HTMLDivElement>(null);
-  const record = useErpResource(
+  const record = useReviewResource(
     company?.id ? `entity:Company:withholding-certificate:${company.id}` : null,
     async (signal) => {
       try {
@@ -99,6 +100,7 @@ export function RecordCertificateSheet({
   const toast = useToast();
   const [initial] = useState({ number: row.certificate_number, date: row.certificate_date });
   const [draft, setDraft] = useState(initial);
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
@@ -112,12 +114,13 @@ export function RecordCertificateSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || submitting.current) return;
     const number = draft.number.trim();
     if (!number && !initial.number) {
       setMissing(true);
       return;
     }
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -137,6 +140,7 @@ export function RecordCertificateSheet({
           : 'The certificate was not saved. Try again.',
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };

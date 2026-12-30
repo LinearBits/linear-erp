@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2Icon,
@@ -12,7 +12,8 @@ import {
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
+import { collectPages } from '@erp/kit/collectPages';
 import { plural } from '@/lib/utils/plural';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -23,7 +24,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -34,6 +36,8 @@ import { dayLabel, periodLabel } from '../lib/labels';
 import { PAYSLIPS_PATH, payslipPath, RUN_PAYROLL_PATH, runDetailPath } from '../lib/paths';
 import {
   PAYSLIP_LINE_FIELDS,
+  PAYSLIP_SECTION_TITLES,
+  payslipDifference,
   payslipRows,
   payslipStatusOption,
   payslipSummaryRows,
@@ -132,22 +136,31 @@ export default function PayslipPage() {
 }
 
 function Payslip({ id }: { readonly id: string }) {
+  const [summary, setSummary] = useState(false);
   const company = useErpCompany();
   const canOpenRun = useErpCan()('payroll_runs:view');
   const slip = useReviewResource(`entity:Payslip:payroll-record:${id}`, (signal) =>
     getEntity('Payslip', id, signal),
   );
-  const lines = useReviewResource(`entity:PayslipLine:payroll-lines:${id}`, async (signal) =>
-    (
-      await listEntities('PayslipLine', {
+  const lines = useReviewResource(`entity:PayslipLine:payroll-lines:${id}`, async (signal) => {
+    const result = await collectPages((page, size) =>
+      listEntities('PayslipLine', {
         filter: { payslip_id: id },
         sort: 'sort_order',
         fields: PAYSLIP_LINE_FIELDS,
-        size: 200,
+        page,
+        size,
         signal,
-      })
-    ).items.map(toPayslipLine),
-  );
+      }),
+    );
+    if (
+      result.truncated ||
+      new Set(result.items.map((item) => item.id)).size !== result.items.length
+    ) {
+      throw new Error('The payslip lines are incomplete. Refresh the statement.');
+    }
+    return result.items.map(toPayslipLine);
+  });
 
   const record = slip.data;
   const currency = text(record?.['currency']) || company?.currency;
@@ -178,6 +191,20 @@ function Payslip({ id }: { readonly id: string }) {
     num(record?.['employer_contributions']) + num(record?.['employer_benefit_contribution']);
   const notes = text(record?.['notes']);
   const leaveDays = num(record?.['unpaid_leave_days']);
+  const difference = record ? payslipDifference(record, currency) : null;
+  const ready = Boolean(
+    record &&
+    lines.data &&
+    !slip.loading &&
+    !lines.loading &&
+    !slip.error &&
+    !slip.lastError &&
+    !lines.error &&
+    !lines.lastError &&
+    (!runId || (runInfo && !run.loading && !run.error && !run.lastError)),
+  );
+  const canExport = ready && difference === 0;
+  const visibleRows = summary ? rows.filter((row) => row.total) : rows;
 
   const statementHtml = () =>
     buildPayslipHtml({
@@ -192,6 +219,7 @@ function Payslip({ id }: { readonly id: string }) {
       issued: `Printed ${dayMediumLabel(localIsoDay())}`,
     });
   const print = () => {
+    if (!canExport) return;
     const html = statementHtml();
     if (!printHtml(html)) {
       const slug = employee.replace(/[^\w-]+/g, '-');
@@ -211,7 +239,7 @@ function Payslip({ id }: { readonly id: string }) {
       p: { run: print, label: 'Print payslip' },
       r: { run: refresh, label: 'Refresh payslip' },
     },
-    Boolean(record && !(lines.loading && !lines.data)),
+    Boolean(record),
   );
 
   return (
@@ -226,12 +254,29 @@ function Payslip({ id }: { readonly id: string }) {
             variant="primary"
             size="sm"
             icon={<PrinterIcon className="size-3.5" />}
-            disabled={!record || (lines.loading && !lines.data)}
+            disabled={!canExport}
             onClick={print}
           >
             Print or save as PDF
           </Btn>
           {record && (
+            <ReportCsvButton
+              title={`Payslip ${employee} ${periodLabel(record)}`}
+              disabled={!canExport}
+              header={['Employee', 'Pay period', 'Currency', 'Section', 'Item', 'Amount']}
+              rows={() =>
+                rows.map((row) => [
+                  employee,
+                  periodLabel(record),
+                  currency,
+                  PAYSLIP_SECTION_TITLES[row.section],
+                  row.label,
+                  row.amount.toFixed(currencyMinorUnits(currency)),
+                ])
+              }
+            />
+          )}
+          {record && ready && difference === 0 && (
             <RunSteps
               record={record}
               actions={PAYSLIP_ACTIONS}
@@ -270,6 +315,20 @@ function Payslip({ id }: { readonly id: string }) {
             />
           )}
           <ArchivedRibbon record={record} />
+          {runId && (run.lastError || run.error) && (
+            <LoadFailed
+              what="the payroll run"
+              error={run.lastError ?? run.error}
+              onRetry={run.reload}
+            />
+          )}
+          {difference !== 0 && (
+            <p role="alert" className={cn(chromeText.sm, 'text-bad')}>
+              {difference === null
+                ? 'Pay totals are incomplete. Check the payroll run before issuing this payslip.'
+                : `Net pay differs from gross pay less deductions and tax by ${money(difference)}. Check the payroll run before issuing this payslip.`}
+            </p>
+          )}
           <RecordAutomationBar
             entity="Payslip"
             recordLabel={`${employee}, ${periodLabel(record)}`}
@@ -341,6 +400,16 @@ function Payslip({ id }: { readonly id: string }) {
               }
             >
               <ErpStack as="article" aria-label={`Payslip of ${employee}`}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {difference === 0 && (
+                    <p className={cn(chromeText.sm, 'text-ink2')}>
+                      {money(num(record['gross_pay']))} gross −{' '}
+                      {money(num(record['total_deductions']))} deductions −{' '}
+                      {money(num(record['tax_amount']))} tax = {money(num(record['net_pay']))} net
+                    </p>
+                  )}
+                  <ErpSwitch label="Gross and net only" checked={summary} onChange={setSummary} />
+                </div>
                 <header className="flex flex-wrap items-start justify-between gap-[var(--erp-section-gap,0.75rem)] [overflow-wrap:anywhere]">
                   <div className="min-w-0">
                     <p className={cn(chromeText.title, 'text-ink')}>{company?.name ?? 'Payslip'}</p>
@@ -366,7 +435,7 @@ function Payslip({ id }: { readonly id: string }) {
                     </dd>
                   </dl>
                 </header>
-                {lines.error && (
+                {(lines.lastError || lines.error) && (
                   <LoadFailed
                     quiet={lines.data !== undefined}
                     what={
@@ -374,14 +443,14 @@ function Payslip({ id }: { readonly id: string }) {
                         ? 'the latest lines; the last ones read are shown'
                         : 'the payslip’s lines; its totals are below'
                     }
-                    error={lines.error}
+                    error={lines.lastError ?? lines.error}
                     onRetry={lines.reload}
                   />
                 )}
                 {lines.loading && !lines.data ? (
                   <Skeleton ariaLabel="Loading the payslip lines" className="h-48 w-full" />
                 ) : (
-                  <StatementTable rows={rows} money={money} />
+                  <StatementTable rows={visibleRows} money={money} />
                 )}
                 {notes && (
                   <p className={cn(chromeText.xs, 'whitespace-pre-line text-ink3')}>{notes}</p>

@@ -18,6 +18,7 @@ interface SettlementRun {
   readonly id: string;
   readonly number: string;
   readonly payslipId: string;
+  readonly status: string;
 }
 
 export interface Settlement {
@@ -41,6 +42,7 @@ export interface Settlement {
   readonly preparedBy: string;
   readonly preparedAt: string;
   readonly approvedAt: string;
+  readonly cancelledAt: string;
   readonly cancelReason: string;
   readonly runs: readonly SettlementRun[];
   /** Lines no payroll run has taken yet. */
@@ -90,6 +92,7 @@ export function readSettlement(value: unknown): Settlement | null {
     preparedBy: text(s['prepared_by']),
     preparedAt: text(s['prepared_at']),
     approvedAt: text(s['approved_at']),
+    cancelledAt: text(s['cancelled_at']),
     cancelReason: text(s['cancel_reason']),
     runs: list(s['runs']).map((entry) => {
       const r = row(entry);
@@ -97,6 +100,7 @@ export function readSettlement(value: unknown): Settlement | null {
         id: text(r['id']),
         number: text(r['run_number']),
         payslipId: text(r['payslip_id']),
+        status: text(r['status']),
       };
     }),
     waiting: num(s['waiting']),
@@ -132,6 +136,7 @@ export function settlementProgress(settlement: Settlement): string {
 }
 
 export type TypedLineType = 'other_pay' | 'equipment' | 'other_deduction';
+export const MAX_TYPED_LINES = 50;
 
 export const TYPED_LINES: readonly {
   readonly value: TypedLineType;
@@ -174,11 +179,38 @@ export function typedLinesOf(settlement: Settlement | null): readonly TypedLine[
 export function typedLineProblem(line: TypedLine, currency: string | undefined): string {
   if (!line.name.trim()) return 'Say what it is.';
   const amount = Number(line.amount);
-  if (!line.amount.trim() || !(amount > 0)) return 'Enter an amount above zero.';
+  if (!Number.isFinite(amount) || !(amount > 0)) return 'Enter an amount above zero.';
+  if (amount > 1e9) return 'Use an amount of no more than 1,000,000,000.';
   const decimals = currencyDecimals(currency);
-  if (Math.abs(amount - Number(amount.toFixed(decimals))) > 1e-9)
+  if (amount !== Number(amount.toFixed(decimals)))
     return decimals === 0 ? 'Use whole amounts.' : `Use at most ${decimals} decimals.`;
   return '';
+}
+
+/** Only the lines entered here are known before the server recalculates leave and service. */
+export function adjustmentTotals(lines: readonly TypedLine[], currency: string | undefined) {
+  const scale = 10 ** currencyDecimals(currency);
+  let pay = 0;
+  let deductions = 0;
+  for (const line of lines) {
+    if (typedLineProblem(line, currency)) return null;
+    const amount = Math.round(Number(line.amount) * scale);
+    if (line.type === 'other_pay') pay += amount;
+    else deductions += amount;
+  }
+  return {
+    pay: pay / scale,
+    deductions: deductions / scale,
+    difference: (pay - deductions) / scale,
+  };
+}
+
+export function settlementNet(settlement: Settlement): number {
+  const scale = 10 ** currencyDecimals(settlement.currency);
+  return (
+    (Math.round(settlement.totalPay * scale) - Math.round(settlement.totalDeductions * scale)) /
+    scale
+  );
 }
 
 /** What `prepareFinalSettlement` takes. */
@@ -240,7 +272,7 @@ export function buildSettlementHtml(
     ],
     rowsHtml: `${section('Pay', pay, 1)}${section('Taken off', taken, -1)}${lineRow(
       'Settlement before tax and loans',
-      settlement.totalPay - settlement.totalDeductions,
+      settlementNet(settlement),
       true,
     )}`,
     afterHtml: `<p class="sub">The last salary, tax and what is left of any loan are on the final payslip.</p>${

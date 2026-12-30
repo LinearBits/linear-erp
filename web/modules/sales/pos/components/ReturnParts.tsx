@@ -306,6 +306,7 @@ export function ReturnLineList({
   units,
   money,
   onChange,
+  onSelectAll,
 }: {
   readonly lines: readonly SaleLine[];
   readonly picks: readonly ReturnPick[];
@@ -313,105 +314,125 @@ export function ReturnLineList({
   readonly units?: ReadonlyMap<string, MeasuredUnit> | undefined;
   readonly money: Money;
   readonly onChange: (index: number, patch: Partial<ReturnPick>) => void;
+  readonly onSelectAll?: (select: boolean) => void;
 }) {
   return (
-    <ul aria-label="Items on the sale" className="flex flex-col divide-y divide-edge">
-      {lines.map((line) => {
-        const pick = picks.find((p) => p.index === line.index);
-        const qty = pick?.quantity ?? 0;
-        const offShelf = pick ? STAYS_OFF_SHELF.includes(pick.condition) : false;
-        const unit = units?.get(line.productId);
-        const amount = (q: number) => (unit ? formatMeasure(q, unit) : formatQuantity(q));
-        return (
-          <li key={line.index} className="flex flex-col gap-1.5 py-2">
-            <div className="flex items-center gap-2">
-              <span className="min-w-0 flex-1">
-                <span className={cn(chromeText.sm, 'block truncate text-ink')}>{line.name}</span>
-                <span className={cn(chromeText.xs, 'block text-ink3 tabular-nums')}>
-                  {money(line.unitPrice)} {unit ? `per ${unit.id}` : 'each'} · sold{' '}
-                  {amount(line.sold)}
-                  {line.returned > 0 ? ` · ${amount(line.returned)} back already` : ''}
+    <>
+      {onSelectAll && (
+        <div className="flex flex-wrap gap-2">
+          <Btn size="sm" variant="quiet" type="button" onClick={() => onSelectAll(true)}>
+            Select all remaining
+          </Btn>
+          <Btn
+            size="sm"
+            variant="quiet"
+            type="button"
+            disabled={!picks.some((pick) => pick.quantity > 0)}
+            onClick={() => onSelectAll(false)}
+          >
+            Clear selection
+          </Btn>
+        </div>
+      )}
+      <ul aria-label="Items on the sale" className="flex flex-col divide-y divide-edge">
+        {lines.map((line) => {
+          const pick = picks.find((p) => p.index === line.index);
+          const qty = pick?.quantity ?? 0;
+          const offShelf = pick ? STAYS_OFF_SHELF.includes(pick.condition) : false;
+          const unit = units?.get(line.productId);
+          const amount = (q: number) => (unit ? formatMeasure(q, unit) : formatQuantity(q));
+          return (
+            <li key={line.index} className="flex flex-col gap-1.5 py-2">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  <span className={cn(chromeText.sm, 'block truncate text-ink')}>{line.name}</span>
+                  <span className={cn(chromeText.xs, 'block text-ink3 tabular-nums')}>
+                    {money(line.unitPrice)} {unit ? `per ${unit.id}` : 'each'} · sold{' '}
+                    {amount(line.sold)}
+                    {line.returned > 0 ? ` · ${amount(line.returned)} back already` : ''}
+                    {line.returnable > 0 ? ` · ${amount(line.returnable)} remaining` : ''}
+                  </span>
                 </span>
-              </span>
-              {line.returnable === 0 ? (
-                <span className={cn(chromeText.xs, 'text-ink3')}>All returned</span>
-              ) : (
-                <span className="flex items-center gap-1">
-                  <Btn
-                    variant="quiet"
-                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                    aria-label={`One less ${line.name}`}
-                    icon={<MinusIcon className="size-4" />}
-                    disabled={qty <= 0}
-                    onClick={() => onChange(line.index, { quantity: Math.max(0, qty - 1) })}
-                  />
-                  {!unit && Number.isInteger(line.returnable) ? (
-                    <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
-                      {formatQuantity(qty)}/{formatQuantity(line.returnable)}
-                    </span>
-                  ) : (
-                    <WeightBack
-                      key={unit?.id ?? ''}
-                      unit={unit}
-                      name={line.name}
-                      quantity={qty}
-                      most={line.returnable}
-                      onChange={(quantity) => onChange(line.index, { quantity })}
+                {line.returnable === 0 ? (
+                  <span className={cn(chromeText.xs, 'text-ink3')}>All returned</span>
+                ) : (
+                  <span className="flex items-center gap-1">
+                    <Btn
+                      variant="quiet"
+                      className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                      aria-label={`One less ${line.name}`}
+                      icon={<MinusIcon className="size-4" />}
+                      disabled={qty <= 0}
+                      onClick={() => onChange(line.index, { quantity: Math.max(0, qty - 1) })}
                     />
-                  )}
-                  <Btn
-                    variant="quiet"
-                    className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                    aria-label={`One more ${line.name}`}
-                    icon={<PlusIcon className="size-4" />}
-                    disabled={qty >= line.returnable}
-                    onClick={() =>
-                      onChange(line.index, { quantity: Math.min(line.returnable, qty + 1) })
-                    }
-                  />
-                </span>
-              )}
-            </div>
-            {qty > 0 && pick && line.units && (
-              <TrackingPicker
-                name={line.name}
-                options={line.units}
-                quantity={qty}
-                picks={pick.units ?? NO_PICKS}
-                chosen={returnedUnits(line.units, pick)}
-                error={returnedUnitsError(line, pick)}
-                onChange={(units) => onChange(line.index, { units })}
-              />
-            )}
-            {qty > 0 && pick && (
-              <div className="flex flex-wrap items-center gap-2 ps-1">
-                <select
-                  aria-label={`Condition of ${line.name}`}
-                  className={cn(INPUT_CLS, 'w-auto')}
-                  value={pick.condition}
-                  onChange={(e) =>
-                    onChange(line.index, { condition: e.target.value as ReturnCondition })
-                  }
-                >
-                  {RETURN_CONDITIONS.map((c) => (
-                    <option key={c.value} value={c.value}>
-                      {c.label}
-                    </option>
-                  ))}
-                </select>
-                <ErpSwitch
-                  className="gap-2"
-                  label="Back on the shelf"
-                  checked={pick.restock && !offShelf}
-                  disabled={offShelf}
-                  onChange={(next) => onChange(line.index, { restock: next })}
-                />
+                    {!unit && Number.isInteger(line.returnable) ? (
+                      <span className={cn(chromeText.sm, 'w-12 text-center tabular-nums text-ink')}>
+                        {formatQuantity(qty)}/{formatQuantity(line.returnable)}
+                      </span>
+                    ) : (
+                      <WeightBack
+                        key={unit?.id ?? ''}
+                        unit={unit}
+                        name={line.name}
+                        quantity={qty}
+                        most={line.returnable}
+                        onChange={(quantity) => onChange(line.index, { quantity })}
+                      />
+                    )}
+                    <Btn
+                      variant="quiet"
+                      className="min-h-10 min-w-10 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                      aria-label={`One more ${line.name}`}
+                      icon={<PlusIcon className="size-4" />}
+                      disabled={qty >= line.returnable}
+                      onClick={() =>
+                        onChange(line.index, { quantity: Math.min(line.returnable, qty + 1) })
+                      }
+                    />
+                  </span>
+                )}
               </div>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+              {qty > 0 && pick && line.units && (
+                <TrackingPicker
+                  name={line.name}
+                  options={line.units}
+                  quantity={qty}
+                  picks={pick.units ?? NO_PICKS}
+                  chosen={returnedUnits(line.units, pick)}
+                  error={returnedUnitsError(line, pick)}
+                  onChange={(units) => onChange(line.index, { units })}
+                />
+              )}
+              {qty > 0 && pick && (
+                <div className="flex flex-wrap items-center gap-2 ps-1">
+                  <select
+                    aria-label={`Condition of ${line.name}`}
+                    className={cn(INPUT_CLS, 'w-auto')}
+                    value={pick.condition}
+                    onChange={(e) =>
+                      onChange(line.index, { condition: e.target.value as ReturnCondition })
+                    }
+                  >
+                    {RETURN_CONDITIONS.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ErpSwitch
+                    className="gap-2"
+                    label="Back on the shelf"
+                    checked={pick.restock && !offShelf}
+                    disabled={offShelf}
+                    onChange={(next) => onChange(line.index, { restock: next })}
+                  />
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

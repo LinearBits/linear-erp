@@ -1,5 +1,6 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { keptTotal } from './salesLedger';
+import { currencyDecimals, roundMoney } from './checkout';
 
 /**
  * The admin display (linear-erp `AdminDisplay`): every register with its open
@@ -14,20 +15,24 @@ export interface TillCard {
   readonly location: string;
   /** Drawer cash as the register last recorded it. */
   readonly drawer: number | null;
-  readonly session: ErpRecord | null;
+  /** Undefined when the open-session read is incomplete, null when confirmed closed. */
+  readonly session: ErpRecord | null | undefined;
 }
 
 /** Each active register with its open session; sessions on registers not listed still show. */
 export function tillBoard(
   registers: readonly ErpRecord[],
   openSessions: readonly ErpRecord[],
+  sessionsComplete = true,
 ): readonly TillCard[] {
   const byRegister = new Map<string, ErpRecord>();
   for (const session of openSessions) {
     const registerId = text(session['register_id']);
     if (!registerId) continue;
     const current = byRegister.get(registerId);
-    if (!current || text(session['opened_at']) > text(current['opened_at'])) {
+    const opened = Date.parse(text(session['opened_at']));
+    const previous = Date.parse(text(current?.['opened_at']));
+    if (!current || opened > previous || (Number.isFinite(opened) && !Number.isFinite(previous))) {
       byRegister.set(registerId, session);
     }
   }
@@ -38,8 +43,13 @@ export function tillBoard(
       registerId: id,
       registerName: text(register['name']) || text(register['register_number']) || 'Register',
       location: text(register['location']),
-      drawer: register['current_balance'] === null || !Number.isFinite(drawer) ? null : drawer,
-      session: byRegister.get(id) ?? null,
+      drawer:
+        register['current_balance'] == null ||
+        register['current_balance'] === '' ||
+        !Number.isFinite(drawer)
+          ? null
+          : drawer,
+      session: byRegister.get(id) ?? (sessionsComplete ? null : undefined),
     };
   });
   const listed = new Set(cards.map((c) => c.registerId));
@@ -56,7 +66,7 @@ export function tillBoard(
   // Open tills first, then by name.
   return cards.sort(
     (a, b) =>
-      Number(b.session !== null) - Number(a.session !== null) ||
+      Number(Boolean(b.session)) - Number(Boolean(a.session)) ||
       a.registerName.localeCompare(b.registerName),
   );
 }
@@ -109,6 +119,7 @@ export function hourIn(instant: string, timeZone: string | undefined): number | 
 export function takingsByHour(
   sales: readonly ErpRecord[],
   timeZone: string | undefined,
+  currency?: string,
 ): readonly { readonly hour: number; readonly amount: number; readonly count: number }[] {
   const buckets = Array.from({ length: 24 }, (_, hour) => ({ hour, amount: 0, count: 0 }));
   for (const sale of sales) {
@@ -116,7 +127,7 @@ export function takingsByHour(
     const hour = hourIn(text(sale['sale_date']), timeZone);
     const bucket = hour === null ? undefined : buckets[hour];
     if (!bucket) continue;
-    bucket.amount += keptTotal(sale);
+    bucket.amount = roundMoney(bucket.amount + keptTotal(sale), currencyDecimals(currency));
     bucket.count += 1;
   }
   return buckets;
@@ -140,14 +151,17 @@ export interface CashierTakings {
   readonly count: number;
 }
 
-export function takingsByCashier(sales: readonly ErpRecord[]): readonly CashierTakings[] {
+export function takingsByCashier(
+  sales: readonly ErpRecord[],
+  currency?: string,
+): readonly CashierTakings[] {
   const rows = new Map<string, { name: string; amount: number; count: number }>();
   for (const sale of sales) {
     if (!STANDING.has(String(sale['status'] ?? '').toLowerCase())) continue;
     const name = text(sale['cashier_name']) || 'Unknown cashier';
     const key = text(sale['cashier_id']) || name;
     const row = rows.get(key) ?? { name, amount: 0, count: 0 };
-    row.amount += keptTotal(sale);
+    row.amount = roundMoney(row.amount + keptTotal(sale), currencyDecimals(currency));
     row.count += 1;
     rows.set(key, row);
   }

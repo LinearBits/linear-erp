@@ -270,6 +270,8 @@ describe('the manager screen', () => {
       binding: { action: 'apply_discount', resource_id: 'sess-1', amount: 12.5 },
       metadata: {
         cashier_name: 'Omar',
+        requested_by: 'cashier-1',
+        discount_pct: 12.5,
         register_name: 'Front till',
         reason: 'Loyal regular',
         rule: 'pos.overring.policy',
@@ -285,6 +287,8 @@ describe('the manager screen', () => {
       id: 'apr-1',
       title: 'A discount needs a manager',
       boundAmount: 12.5,
+      discountPct: 12.5,
+      requesterId: 'cashier-1',
       shownAmount: 12.5,
       cashier: 'Omar',
       register: 'Front till',

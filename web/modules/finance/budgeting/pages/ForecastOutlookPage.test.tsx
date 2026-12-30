@@ -72,14 +72,20 @@ const state = vi.hoisted(() => ({
   call: vi.fn(),
   invalidate: vi.fn(),
   toast: vi.fn(),
+  saveBlob: vi.fn<(blob: Blob, name: string) => void>(),
+  lastError: null as string | null,
+  lastErrorStatus: undefined as number | undefined,
 }));
 
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: state.saveBlob }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: state.invalidate,
   useErpResource: (key: string | null) => ({
     data: key ? state.outlook : null,
     loading: false,
     error: null,
+    lastError: state.lastError,
+    lastErrorStatus: state.lastErrorStatus,
     reload: vi.fn(),
   }),
 }));
@@ -132,6 +138,9 @@ beforeEach(() => {
   state.call.mockReset().mockResolvedValue({});
   state.invalidate.mockReset();
   state.toast.mockReset();
+  state.saveBlob.mockReset();
+  state.lastError = null;
+  state.lastErrorStatus = undefined;
 });
 
 afterEach(() => {
@@ -171,6 +180,8 @@ describe('ForecastOutlookPage', () => {
   it('retrains, refreshes every forecast read, and reports a refusal', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Retrain' }));
+    expect(state.call).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retrain model' }));
     await waitFor(() => expect(state.toast).toHaveBeenCalledWith('Model trained', 'success'));
     expect(state.call).toHaveBeenCalledWith('trainForecastModel', { id: 'm1' });
     expect(state.invalidate).toHaveBeenCalledWith('entity:ForecastModel');
@@ -180,6 +191,57 @@ describe('ForecastOutlookPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText('only trained forecast models can be published')).toBeTruthy();
     expect(state.call).toHaveBeenLastCalledWith('publishForecast', { id: 'm1' });
+  });
+
+  it('filters closed misses and exports only those periods with their signed errors', async () => {
+    state.outlook = {
+      ...trained,
+      periods: [{ ...trained.periods[0], closed: true, actual: 60 }, trained.periods[1]],
+    };
+    show();
+    const table = within(screen.getByRole('table', { name: 'Predicted periods' }));
+    expect(table.getByText('Under by 20')).toBeTruthy();
+    expect(table.getByText('Above the range')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Outside range' }));
+    expect(table.queryByText('2026-10')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Download visible forecast periods as CSV' }),
+    );
+    const csv = await state.saveBlob.mock.calls[0]![0].text();
+    expect(csv).toContain('2026-09-01,2026-09-30,40,30,50,60,-20,Above the range');
+    expect(csv).not.toContain('2026-10-01');
+  });
+
+  it('labels the expired horizon and warns before replacing published predictions', () => {
+    state.outlook = {
+      ...trained,
+      model: { ...trained.model, status: 'published' },
+      periods: [{ ...trained.periods[0], closed: true }],
+    };
+    show();
+    expect(screen.getByText('Forecast horizon ended')).toBeTruthy();
+    expect(screen.queryByText('Forecast for 2026-09')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retrain' }));
+    expect(screen.getByText(/removes this model from replenishment plans/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep forecast' }));
+    expect(state.call).not.toHaveBeenCalled();
+  });
+
+  it('disables stale writes and drops the forecast after access is denied', () => {
+    state.lastError = 'Offline';
+    const view = show();
+    expect(screen.getByRole('button', { name: 'Publish' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Retrain' })).toHaveProperty('disabled', true);
+    state.lastError = 'Access denied';
+    state.lastErrorStatus = 403;
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/budgeting/forecast?id=m1']}>
+        <ForecastOutlookPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Forecast for 2026-09')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(state.call).not.toHaveBeenCalled();
   });
 
   it('offers training for a draft and hides the write actions from a viewer', () => {

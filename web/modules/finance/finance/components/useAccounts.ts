@@ -1,6 +1,7 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 
 const PAGE_SIZE = 200;
 const MAX_PAGES = 5;
@@ -23,7 +24,7 @@ interface AccountList {
 
 /** The whole chart of accounts by code (up to 1,000 accounts), shared by the finance screens. */
 export function useAccounts(enabled = true): ErpResource<AccountList> {
-  return useErpResource<AccountList>(
+  return useReviewResource<AccountList>(
     enabled ? 'entity:Account:finance-all' : null,
     async (signal) => {
       const items: ErpRecord[] = [];
@@ -37,11 +38,11 @@ export function useAccounts(enabled = true): ErpResource<AccountList> {
           fields: FIELDS,
           signal,
         });
-        total = result.total;
+        total = Math.max(total, result.total);
         items.push(...result.items);
         more = result.items.length > 0 && (result.hasMore || items.length < result.total);
       }
-      return { items, truncated: items.length < total };
+      return { items, truncated: more || items.length < total };
     },
   );
 }

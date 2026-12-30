@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { BarChart3Icon } from 'lucide-react';
 import { chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
@@ -10,6 +10,7 @@ import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
@@ -40,9 +41,10 @@ export default function SalesReportPage() {
     DEFAULT_REPORT_GRANULARITY,
     { allowed: GRANULARITY_VALUES },
   );
-  const [warehouseId, setWarehouseId] = useQueryParam('location', '');
+  const [warehouseId] = useQueryParam('location', '');
   const [registerId, setRegisterId] = useQueryParam('register', '');
-  const [compare, setCompare] = useState(false);
+  const [compareParam, setCompare] = useQueryParam('compare', '');
+  const compare = compareParam === '1';
 
   const today = localIsoDay();
   const baseRangeState = useReportRange({ granularity: rawGranularity });
@@ -107,7 +109,7 @@ export default function SalesReportPage() {
     return warehouseId ? all.filter((r) => String(r['warehouse_id'] ?? '') === warehouseId) : all;
   }, [registers.data, warehouseId]);
 
-  const resource = useErpResource(
+  const resource = useReviewResource(
     reportWindow
       ? `reports:sales:${reportWindow.from}:${reportWindow.to}:${granularity}:${warehouseId}:${registerId}:${compare ? 'cmp' : 'plain'}`
       : null,
@@ -149,7 +151,25 @@ export default function SalesReportPage() {
       />
     );
   } else if (view) {
-    body = <SalesReportBody view={view} currency={currency} />;
+    body = (
+      <SalesReportBody
+        view={view}
+        currency={currency}
+        compare={compare}
+        onPrevious={() => {
+          if (!view.previous) return;
+          rangeState.update(
+            {
+              range: 'custom',
+              from: view.previous.from,
+              to: view.previous.to,
+              granularity,
+            },
+            { push: true },
+          );
+        }}
+      />
+    );
   } else if (resource.error) {
     body = (
       <LoadFailed
@@ -215,8 +235,7 @@ export default function SalesReportPage() {
                 aria-label="Filter by location"
                 value={warehouseId}
                 onChange={(e) => {
-                  setWarehouseId(e.target.value || null);
-                  setRegisterId(null);
+                  rangeState.update({ location: e.target.value || null, register: null });
                 }}
               >
                 <option value="">All locations</option>
@@ -245,7 +264,11 @@ export default function SalesReportPage() {
               </select>
             </Field>
           )}
-          <ErpSwitch checked={compare} onChange={setCompare} label="Compare previous period" />
+          <ErpSwitch
+            checked={compare}
+            onChange={(enabled) => setCompare(enabled ? '1' : null)}
+            label="Compare previous period"
+          />
         </ErpToolbar>
         {view && resource.lastError && (
           <RefreshFailed

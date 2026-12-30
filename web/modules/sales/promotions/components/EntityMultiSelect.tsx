@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { XIcon } from 'lucide-react';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { UNAVAILABLE_LABEL } from '@erp/hooks/useRefLabels';
 import { fetchEntitiesById } from '@erp-platform/api/client';
@@ -31,8 +31,13 @@ export function EntityMultiSelect({
   readonly error?: string | undefined;
 }) {
   const [picker, setPicker] = useState(0);
+  const [removed, setRemoved] = useState<readonly string[]>([]);
   const errorId = useId();
   const sorted = [...value].sort();
+  const remove = (ids: readonly string[]) => {
+    setRemoved(value);
+    onChange(ids);
+  };
   const names = useErpResource(
     sorted.length ? `refs:promotions-targets:${entity}:${sorted.join(',')}` : null,
     async (signal) => {
@@ -63,7 +68,7 @@ export function EntityMultiSelect({
                   type="button"
                   disabled={disabled}
                   aria-label={`Remove ${name}`}
-                  onClick={() => onChange(value.filter((v) => v !== id))}
+                  onClick={() => remove(value.filter((v) => v !== id))}
                   className={cn(
                     focusRing,
                     'grid size-4 place-items-center rounded-full hover:bg-panel',
@@ -81,7 +86,7 @@ export function EntityMultiSelect({
       {names.error && (
         <div className="flex flex-wrap items-center gap-2" role="status">
           <span className={cn(chromeText.xs, 'text-ink3')}>
-            {`Could not load ${label.toLowerCase()} names; showing IDs.`}
+            {`Could not load ${label.toLowerCase()} names.`}
           </span>
           <button
             tabIndex={0}
@@ -95,6 +100,7 @@ export function EntityMultiSelect({
       )}
       {!disabled && (
         <RefPicker
+          allowCreate={false}
           key={picker}
           entity={entity}
           name={`add-${entity}`}
@@ -103,11 +109,37 @@ export function EntityMultiSelect({
           placeholder={placeholder}
           {...(error ? { 'aria-describedby': errorId, 'aria-invalid': true } : {})}
           onChange={(id) => {
-            if (id && !value.includes(id)) onChange([...value, id]);
+            if (id && !value.includes(id)) {
+              setRemoved([]);
+              onChange([...value, id]);
+            }
             // A fresh picker after each pick, so the search box empties.
             setPicker((n) => n + 1);
           }}
         />
+      )}
+      {!disabled && (value.length > 1 || removed.length > 0) && (
+        <div className="flex flex-wrap gap-1">
+          {value.length > 1 && (
+            <Btn
+              size="xs"
+              variant="quiet"
+              onClick={() => remove([])}
+            >{`Clear ${label.toLowerCase()}`}</Btn>
+          )}
+          {removed.length > 0 && (
+            <Btn
+              size="xs"
+              variant="quiet"
+              onClick={() => {
+                onChange(removed);
+                setRemoved([]);
+              }}
+            >
+              Undo removal
+            </Btn>
+          )}
+        </div>
       )}
       {error && (
         <p id={errorId} role="alert" className={cn(chromeText.xs, 'font-medium text-bad')}>

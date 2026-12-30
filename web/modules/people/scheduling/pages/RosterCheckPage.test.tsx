@@ -91,7 +91,8 @@ const cover: ShiftCover = {
 const state = vi.hoisted(() => ({
   check: null as unknown,
   cover: null as unknown,
-  coverRead: {} as { loading?: boolean; error?: string },
+  coverRead: {} as { loading?: boolean; error?: string; lastError?: string },
+  checkRead: {} as { lastError?: string; lastErrorStatus?: number },
   keys: [] as (string | null)[],
   mayAssign: true,
   call: vi.fn(),
@@ -117,7 +118,11 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         : key.includes(':cover:')
           ? state.cover
           : state.check;
-    const read = key?.includes(':cover:') ? state.coverRead : {};
+    const read = key?.includes(':cover:')
+      ? state.coverRead
+      : key?.startsWith('entity:Shift:')
+        ? state.checkRead
+        : {};
     return { data, loading: false, error: null, reload: vi.fn(), ...read };
   },
 }));
@@ -156,12 +161,19 @@ beforeEach(() => {
   state.check = breached;
   state.cover = cover;
   state.coverRead = {};
+  state.checkRead = {};
   state.keys.length = 0;
   state.mayAssign = true;
-  state.call.mockReset();
-  state.get
-    .mockReset()
-    .mockResolvedValue({ id: 'early', employee_id: 'e1', updated_at: '2026-06-01T10:00:00Z' });
+  state.call.mockReset().mockResolvedValue(cover);
+  state.get.mockReset().mockResolvedValue({
+    id: 'early',
+    employee_id: 'e1',
+    schedule_id: 's1',
+    role: 'Cashier',
+    shift_start: cover.shift_start,
+    shift_end: cover.shift_end,
+    updated_at: '2026-06-01T10:00:00Z',
+  });
   state.update.mockReset().mockResolvedValue({ id: 'early' });
   state.invalidate.mockReset();
   state.toast.mockReset();
@@ -202,7 +214,9 @@ describe('RosterCheckPage', () => {
     fireEvent.click(screen.getByRole('button', { name: '40 h week' }));
     expect(state.keys).toContain('entity:Shift:roster-check:s2:8:40');
 
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: 's1' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Schedule' }), {
+      target: { value: 's1' },
+    });
     expect(state.keys).toContain('entity:Shift:roster-check:s1:8:40');
   });
 
@@ -230,6 +244,11 @@ describe('RosterCheckPage', () => {
       expect(state.toast).toHaveBeenCalledWith('Shift handed to Basil Nour', 'success'),
     );
     expect(state.get).toHaveBeenCalledWith('Shift', 'early');
+    expect(state.call).toHaveBeenCalledWith('findShiftCover', {
+      shift_id: 'early',
+      rules: {},
+      limit: 100,
+    });
     expect(state.update).toHaveBeenCalledWith(
       'Shift',
       'early',
@@ -238,6 +257,76 @@ describe('RosterCheckPage', () => {
     );
     expect(state.invalidate).toHaveBeenCalledWith('entity:Shift');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('filters both tables by employee and rule while keeping schedule totals', () => {
+    show();
+    fireEvent.change(screen.getByLabelText('Find employee'), { target: { value: 'Amira' } });
+    expect(screen.getByText('1 of 2 breaches · 1 of 3 employees')).toBeTruthy();
+    expect(screen.queryByText('Carim Adel')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Breach rule'), { target: { value: 'leave' } });
+    expect(screen.getByText('No matching breaches')).toBeTruthy();
+    expect(screen.getByText('No matching employees')).toBeTruthy();
+    expect(screen.getByText('33 h')).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Breaches' })).getByRole('button', {
+        name: 'Clear filters',
+      }),
+    );
+    expect(screen.getByText('2 of 2 breaches · 3 of 3 employees')).toBeTruthy();
+  });
+
+  it('shows the real rule limits and restores the schedule defaults', () => {
+    show();
+    expect(screen.getByText(/Rest at least 11 h.*Weekly limit 48 h/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '8 h rest' }));
+    fireEvent.click(screen.getByRole('button', { name: '40 h week' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore roster rules' }));
+    expect(state.keys).toContain('entity:Shift:roster-check:s1:rule:rule');
+    expect(screen.queryByText('Restore roster rules')).toBeNull();
+  });
+
+  it('filters to eligible people and rechecks the ranking before assigning', async () => {
+    state.call.mockResolvedValueOnce({ ...cover, candidates: [] });
+    show();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Find cover' })[0]!);
+    const sheet = within(screen.getByRole('dialog'));
+    fireEvent.click(sheet.getByRole('switch', { name: 'Eligible candidates only' }));
+    expect(sheet.queryByText('On leave')).toBeNull();
+    expect(sheet.getByText('1 shift in this role')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Assign' }));
+    expect(await sheet.findByText(/Cover has changed/)).toBeTruthy();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a changed shift time even when the holder has not changed', async () => {
+    state.get.mockResolvedValueOnce({
+      id: 'early',
+      employee_id: 'e1',
+      updated_at: 'new',
+      shift_start: '2026-06-03T08:00:00Z',
+    });
+    show();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Find cover' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }));
+    expect(await screen.findByText(/moved this shift/)).toBeTruthy();
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it('does not let a stale roster offer assignment or display denied data', () => {
+    state.checkRead = { lastError: 'Offline' };
+    const view = show();
+    expect(screen.getAllByRole('button', { name: 'Find cover' })[0]).toHaveProperty(
+      'disabled',
+      true,
+    );
+    state.checkRead = { lastError: 'Access denied', lastErrorStatus: 403 };
+    view.rerender(
+      <MemoryRouter>
+        <RosterCheckPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Amira Hassan')).toBeNull();
   });
 
   it('does not offer a cached ranking while it is re-read after a handover', () => {

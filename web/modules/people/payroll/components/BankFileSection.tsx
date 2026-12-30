@@ -18,6 +18,7 @@ import { BANK_FILE_HEADER, bankFileRows, type BankFile, type BankTransfer } from
  */
 export function BankFileSection({
   runName,
+  current = true,
   prepared,
   onPrepare,
   bank,
@@ -28,6 +29,7 @@ export function BankFileSection({
 }: {
   /** Names the CSV ("PR-0004"). */
   readonly runName: string;
+  readonly current?: boolean;
   readonly prepared: boolean;
   readonly onPrepare: () => void;
   readonly bank: ErpResource<BankFile>;
@@ -38,6 +40,7 @@ export function BankFileSection({
   readonly onChoose?: (value: string) => void;
 }) {
   const file = bank.data;
+  const error = bank.lastError ?? bank.error;
   const bodyRef = useRef<HTMLElement>(null);
   const landOnFile = useFocusRescue(bodyRef);
   const columns: DataTableColumn<BankTransfer>[] = [
@@ -52,7 +55,7 @@ export function BankFileSection({
       icon={LandmarkIcon}
       padded
       actions={
-        file ? (
+        file && prepared && current && !error && !bank.loading ? (
           <ReportCsvButton
             csvOnly
             title={`Bank file ${runName}`}
@@ -108,11 +111,11 @@ export function BankFileSection({
               </select>
             </Field>
           )}
-          {bank.error && !file ? (
+          {error ? (
             <LoadFailed
               bare
               title="Could not load the bank file."
-              error={bank.error}
+              error={error}
               onRetry={bank.reload}
             />
           ) : !file ? (

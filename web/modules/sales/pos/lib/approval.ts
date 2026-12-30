@@ -267,7 +267,7 @@ export function remoteOutcome(res: unknown): RemoteOutcome {
 }
 
 /** How long a remote request waits for an answer (the server's TTL). */
-const REMOTE_TTL_MS = 10 * 60_000;
+export const REMOTE_TTL_MS = 10 * 60_000;
 
 /** Quick at first (a manager standing nearby), then easing off to every 4 s. */
 export function pollDelayMs(attempt: number): number {
@@ -290,6 +290,8 @@ export interface TillRequest {
   readonly boundAmount: number | null;
   /** What is at stake for display: the bound amount, or the sale total for a void. */
   readonly shownAmount: number | null;
+  readonly discountPct: number | null;
+  readonly requesterId: string;
   readonly cashier: string;
   readonly register: string;
   readonly reason: string;
@@ -349,6 +351,8 @@ export function tillRequestFrom(row: ErpRecord, now: number): TillRequest | null
     resourceId,
     boundAmount,
     shownAmount: boundAmount ?? finite(meta['amount']),
+    discountPct: action === 'apply_discount' ? finite(meta['discount_pct']) : null,
+    requesterId: String(meta['requested_by'] ?? meta['cashier_id'] ?? '').trim(),
     cashier: String(meta['cashier_name'] ?? '').trim(),
     register: String(meta['register_name'] ?? '').trim(),
     reason: String(meta['reason'] ?? '').trim(),

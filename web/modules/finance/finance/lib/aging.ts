@@ -87,42 +87,28 @@ function realDay(value: string | undefined): string | null {
   return isIsoDay(day) && !day.startsWith('0001') ? day : null;
 }
 
-/** The day an item ages from: its due date, or its own date for credits and undated documents. */
-function agingDayOf(item: OpenItem): string | null {
-  if (item.amount < 0 || item.kind !== 'invoice') return realDay(item.date);
-  return realDay(item.due_date) ?? realDay(item.date);
+/** Only a positive invoice or bill with a real due date can be late. */
+export function openItemDueDay(item: OpenItem): string | null {
+  return item.kind === 'invoice' && item.amount > 0 ? realDay(item.due_date) : null;
 }
 
 const DAY_MS = 86_400_000;
 
 export function daysPastDue(item: OpenItem, asOf: string): number {
-  const day = agingDayOf(item);
+  const day = openItemDueDay(item) ?? realDay(item.date);
   if (!day || !isIsoDay(asOf)) return 0;
   return Math.round((Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / DAY_MS);
 }
 
 /** An open invoice or bill past its due date (never a credit). */
 export function isOverdue(item: OpenItem, asOf: string): boolean {
-  const dueDate = realDay(item.due_date);
-  return (
-    item.kind === 'invoice' &&
-    item.amount > 0 &&
-    dueDate !== null &&
-    isIsoDay(asOf) &&
-    dueDate < asOf
-  );
+  const dueDate = openItemDueDay(item);
+  return dueDate !== null && isIsoDay(asOf) && dueDate < asOf;
 }
 
 export function isDueWithin(item: OpenItem, asOf: string, days: number): boolean {
-  const dueDate = realDay(item.due_date);
-  return (
-    item.kind === 'invoice' &&
-    item.amount > 0 &&
-    dueDate !== null &&
-    isIsoDay(asOf) &&
-    dueDate >= asOf &&
-    dueDate < addDays(asOf, days)
-  );
+  const dueDate = openItemDueDay(item);
+  return dueDate !== null && isIsoDay(asOf) && dueDate >= asOf && dueDate < addDays(asOf, days);
 }
 
 /** What narrows a side's open items: one party, one aging column, a search on party or number. */
@@ -177,16 +163,19 @@ export interface PartyAging {
   readonly oldestDays: number;
 }
 
-/** Below half a cent a balance is settled. */
-const SETTLED = 0.005;
+export function halfMinorUnit(decimals: number): number {
+  return 0.5 * 10 ** -decimals;
+}
 
 /** Each party's open balance split into the aging columns, largest balance first. */
 export function partyAging(
   items: readonly OpenItem[],
   asOf: string,
   limits: readonly number[],
+  decimals = 2,
 ): PartyAging[] {
   const width = limits.length + 2;
+  const settled = halfMinorUnit(decimals);
   const byParty = new Map<
     string,
     { name: string; buckets: number[]; documents: number; oldestDays: number }
@@ -208,7 +197,7 @@ export function partyAging(
     row.buckets[index] = (row.buckets[index] ?? 0) + num(item.amount);
     if (item.kind === 'invoice' && item.amount > 0) {
       row.documents += 1;
-      if (days > row.oldestDays) row.oldestDays = days;
+      if (isOverdue(item, asOf) && days > row.oldestDays) row.oldestDays = days;
     }
   }
   return [...byParty.entries()]
@@ -225,7 +214,7 @@ export function partyAging(
         oldestDays: row.oldestDays,
       };
     })
-    .filter((row) => Math.abs(row.total) >= SETTLED)
+    .filter((row) => Math.abs(row.total) >= settled)
     .sort((a, b) => b.total - a.total || a.partyName.localeCompare(b.partyName));
 }
 
@@ -262,8 +251,13 @@ export interface OpenItemsSummary {
   readonly dueSoonAmount: number;
 }
 
-export function openItemsSummary(items: readonly OpenItem[], asOf: string): OpenItemsSummary {
+export function openItemsSummary(
+  items: readonly OpenItem[],
+  asOf: string,
+  decimals = 2,
+): OpenItemsSummary {
   const byParty = new Map<string, number>();
+  const settled = halfMinorUnit(decimals);
   let outstanding = 0;
   let documents = 0;
   let overdueCount = 0;
@@ -286,7 +280,7 @@ export function openItemsSummary(items: readonly OpenItem[], asOf: string): Open
   }
   return {
     outstanding,
-    parties: [...byParty.values()].filter((v) => v >= SETTLED).length,
+    parties: [...byParty.values()].filter((v) => v >= settled).length,
     documents,
     overdueCount,
     overdueAmount,

@@ -38,10 +38,17 @@ export function useDisplayPublisher(registerId: string | null, state: DisplayDra
 
   useEffect(() => {
     const stamped = state ? { ...state, at: Date.now() } : null;
+    if (!stamped && latest.current && registerId && latest.current.registerId === registerId) {
+      channel.current?.postMessage({
+        type: 'closed',
+        registerId,
+        at: Date.now(),
+      } satisfies DisplayMessage);
+    }
     latest.current = stamped;
     if (stamped)
       channel.current?.postMessage({ type: 'state', state: stamped } satisfies DisplayMessage);
-  }, [state]);
+  }, [state, registerId]);
 }
 
 /**
@@ -50,6 +57,7 @@ export function useDisplayPublisher(registerId: string | null, state: DisplayDra
  */
 export function useDisplaySubscriber(
   registerIds: readonly string[],
+  reconnect = 0,
 ): Readonly<Record<string, DisplayState>> {
   const [states, setStates] = useState<Readonly<Record<string, DisplayState>>>({});
   const key = [...registerIds].sort().join(',');
@@ -61,9 +69,14 @@ export function useDisplaySubscriber(
       channel.onmessage = (event: MessageEvent) => {
         const message = parseDisplayMessage(event.data);
         if (message?.type === 'state' && message.state.registerId === registerId) {
-          setStates((current) => ({ ...current, [registerId]: message.state }));
+          setStates((current) =>
+            (current[registerId]?.at ?? 0) > message.state.at
+              ? current
+              : { ...current, [registerId]: message.state },
+          );
         } else if (message?.type === 'closed' && message.registerId === registerId) {
           setStates((current) => {
+            if ((current[registerId]?.at ?? 0) > message.at) return current;
             const next = { ...current };
             delete next[registerId];
             return next;
@@ -76,7 +89,7 @@ export function useDisplaySubscriber(
     return () => {
       for (const channel of channels) channel.close();
     };
-  }, [key]);
+  }, [key, reconnect]);
 
   return states;
 }

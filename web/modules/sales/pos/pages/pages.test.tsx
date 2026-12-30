@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listEntities } from '@erp-platform/api/client';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
 import CustomerDisplayPage from './CustomerDisplayPage';
 import DevicesPage from './DevicesPage';
 import EndOfDayPage from './EndOfDayPage';
@@ -36,7 +36,13 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
-    if (key?.startsWith('entity:Sale:ledger')) state.loaders.set(key, load);
+    if (
+      key?.startsWith('entity:Sale:ledger') ||
+      key?.startsWith('entity:TipEntry:report:') ||
+      key === 'entity:CashierSession:live' ||
+      key === 'entity:ApprovalWorkflow:pos-till-approvals'
+    )
+      state.loaders.set(key, load);
     const hit =
       key === null
         ? undefined
@@ -111,7 +117,7 @@ vi.mock('@erp/components/RefPicker', () => ({
   ),
 }));
 vi.mock('@/platform/session/authContext', () => ({
-  useAuth: () => ({ profile: { display_name: 'Mona' } }),
+  useAuth: () => ({ userId: 'manager-1', profile: { display_name: 'Mona' } }),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -174,6 +180,73 @@ function show(page: ReactNode, url = '/') {
 const search = () => screen.getByTestId('where').textContent ?? '';
 
 describe('Open tills', () => {
+  it('searches by session, register and cashier, sorting and totaling the visible shifts', () => {
+    const after = {
+      ...SESSION,
+      id: 'sess-2',
+      session_number: 'S-002',
+      register_name: 'Back till',
+      cashier_name: 'Leila',
+      total_transactions: 9,
+      total_sales: 375,
+    };
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION, after], total: 2 },
+    });
+    show(<TillsPage />, '/?sort=-total_transactions');
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Leila');
+    const field = screen.getByRole('searchbox', { name: 'Search open tills' });
+    for (const value of ['s-002', 'BACK', 'leila']) {
+      fireEvent.change(field, { target: { value } });
+      expect(within(table).queryByText('Omar')).toBeNull();
+      expect(within(table).getByText('1 open till shown')).toBeTruthy();
+      expect(within(table).getAllByText('$375.00')).toHaveLength(2);
+    }
+    fireEvent.change(field, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(within(table).getByText('Omar')).toBeTruthy();
+    expect(search()).toContain('sort=-total_transactions');
+  });
+
+  it('limits the actionable view to tills the employee can run or close', () => {
+    state.denied.add('pos:manage');
+    state.denied.add('pos:approve');
+    state.reads.set('pos:users', { data: [{ id: 'emp-1', is_you: true }] });
+    const mine = { ...SESSION, cashier_id: 'emp-1' };
+    const other = { ...SESSION, cashier_id: 'emp-2', id: 'sess-2', cashier_name: 'Leila' };
+    state.reads.set('entity:CashierSession:pos-open', { data: { items: [mine, other], total: 2 } });
+    show(<TillsPage />);
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Can move cash or close' }));
+    expect(within(table).getByText('Omar')).toBeTruthy();
+    expect(within(table).queryByText('Leila')).toBeNull();
+    expect(within(table).getByRole('button', { name: 'Pay in' })).toBeTruthy();
+  });
+
+  it('keeps blind sales hidden in the table and totals, while retaining recorded zeroes', () => {
+    const blind = { ...SESSION, id: 'sess-2', total_sales: undefined, total_transactions: null };
+    const zero = { ...SESSION, total_sales: 0, total_transactions: 0 };
+    state.reads.set('entity:CashierSession:pos-open', { data: { items: [blind, zero], total: 2 } });
+    show(<TillsPage />, '/?sort=total_sales');
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]?.textContent).toContain('$0.00');
+    expect(rows[2]?.textContent).toContain('Hidden');
+    expect(rows[3]?.textContent).toContain('Hidden');
+    expect(screen.getByText('Transaction count hidden')).toBeTruthy();
+    expect(screen.getAllByText('$0.00')).toHaveLength(1);
+  });
+
+  it('identifies partial shift totals even if the server count is unavailable', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION], total: 1, capped: true },
+    });
+    show(<TillsPage />);
+    expect(screen.getByText(/Totals cover loaded tills only/)).toBeTruthy();
+    expect(screen.getByText('At least 1')).toBeTruthy();
+  });
+
   it('lists the open tills with their totals and when they were read', () => {
     state.reads.set('entity:CashierSession:pos-open', {
       data: {
@@ -213,6 +286,112 @@ describe('Open tills', () => {
 });
 
 describe('Live tills', () => {
+  it('reads open shifts beyond the first 100', async () => {
+    show(<LiveTillsPage />);
+    const first = Array.from({ length: 100 }, (_, i) => ({ id: String(i), register_id: `r-${i}` }));
+    vi.mocked(listEntities)
+      .mockResolvedValueOnce({ items: first, total: 101 })
+      .mockResolvedValueOnce({ items: [SESSION], total: 101 });
+    const load = state.loaders.get('entity:CashierSession:live');
+    expect(await load?.(new AbortController().signal)).toEqual({
+      items: [...first, SESSION],
+      total: 101,
+    });
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'CashierSession',
+      expect.objectContaining({
+        filter: { status: 'open' },
+        size: 100,
+        page: 2,
+      }),
+    );
+  });
+
+  it('keeps unmatched registers visible as unknown when the session list is incomplete', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [
+          { id: 'reg-1', name: 'Front till' },
+          { id: 'reg-2', name: 'Back till', current_balance: 5 },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('entity:CashierSession:live', { data: { items: [SESSION], total: 1001 } });
+    show(<LiveTillsPage />);
+    const board = screen.getByRole('list', { name: 'Registers' });
+    expect(within(board).getByText('Unknown')).toBeTruthy();
+    expect(within(board).queryByText('Closed')).toBeNull();
+    expect(within(board).queryByText(/Drawer left with/)).toBeNull();
+    expect(screen.getByText('At least 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Closed registers' }));
+    expect(within(board).getByText('Back till')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Closed registers' }));
+  });
+
+  it('finds quiet terminals and sorts open shifts by sales', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [
+          { id: 'reg-1', name: 'Front till' },
+          { id: 'reg-2', name: 'Back till' },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('entity:CashierSession:live', {
+      data: {
+        items: [
+          { ...SESSION, last_heartbeat: new Date(NOW - 10 * 60_000).toISOString() },
+          { ...SESSION, id: 'sess-2', register_id: 'reg-2', cashier_name: 'Mira', total_sales: 80 },
+        ],
+        total: 2,
+      },
+    });
+    show(<LiveTillsPage />);
+    const registers = screen.getByRole('list', { name: 'Registers' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Register order' }), {
+      target: { value: '-total' },
+    });
+    expect(registers.firstElementChild?.textContent).toContain('Front till');
+    fireEvent.click(screen.getByRole('switch', { name: /Quiet or silent terminals/ }));
+    expect(within(registers).queryByText('Mira')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search registers' }), {
+      target: { value: 'Mira' },
+    });
+    expect(screen.getByText('No matches for “Mira”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Mira')).toBeTruthy();
+  });
+
+  it('keeps takings in separate currencies and reveals all cashiers', () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({
+      status: 'completed',
+      total: 10,
+      currency: 'USD',
+      cashier_id: `emp-${i}`,
+      cashier_name: `Cashier ${i}`,
+    }));
+    state.reads.set('entity:Sale:live:', {
+      data: {
+        rows: [...rows, { status: 'completed', total: 75, currency: 'EGP', cashier_name: 'Ahmed' }],
+        total: 8,
+        capped: false,
+      },
+    });
+    show(<LiveTillsPage />);
+    expect(screen.getByText('$70.00')).toBeTruthy();
+    const cashiers = screen.getByRole('list', { name: 'Takings by cashier' });
+    expect(cashiers.children).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Show all cashiers' }));
+    expect(cashiers.children).toHaveLength(7);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Takings currency' }), {
+      target: { value: 'EGP' },
+    });
+    expect(cashiers.textContent).toContain('Ahmed');
+    expect(screen.queryByText('$70.00')).toBeNull();
+  });
+
   it('shows each register and when the board was read', () => {
     state.reads.set('entity:Register:live', {
       data: {
@@ -282,6 +461,108 @@ describe('Live tills', () => {
 });
 
 describe('Till approvals', () => {
+  it('shows the discount depth and prevents a manager deciding their own request', () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'approval-1',
+            created_at: new Date().toISOString(),
+            raw_payload: {
+              binding: { action: 'apply_discount', resource_id: 'till-1', amount: 20 },
+              metadata: { requested_by: 'manager-1', discount_pct: 25 },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    expect(screen.getByText(/Discount 25/)).toBeTruthy();
+    expect(screen.getByText(/Another manager must decide/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Approve|Turn down/ })).toBeNull();
+  });
+
+  it('requires a reason to turn down cash out even with Enter', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'approval-1',
+            created_at: new Date().toISOString(),
+            raw_payload: {
+              binding: { action: 'cash_out', resource_id: 'till-1', amount: 20 },
+              metadata: { requested_by: 'cashier-1' },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn down…' }));
+    const reason = screen.getByRole('textbox');
+    fireEvent.change(reason, { target: { value: '  ' } });
+    fireEvent.keyDown(reason, { key: 'Enter' });
+    expect(state.call).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Turn down' })).toHaveProperty('disabled', true);
+    fireEvent.change(reason, { target: { value: ' Missing receipt ' } });
+    await act(async () => fireEvent.keyDown(reason, { key: 'Enter' }));
+    expect(state.call).toHaveBeenCalledWith(
+      'decidePosRemoteApproval',
+      expect.objectContaining({
+        id: 'approval-1',
+        decision: 'reject',
+        reason: 'Missing receipt',
+        approval_amount: 20,
+      }),
+    );
+  });
+
+  it('finds expiring requests on later pages and clears the urgency filter', async () => {
+    const rows = [1, 9, 11].map((minutes) => ({
+      id: `apr-${minutes}`,
+      created_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+      raw_payload: {
+        binding: { action: 'cash_out', resource_id: `till-${minutes}`, amount: 5 },
+        metadata: { cashier_name: `Cashier ${minutes}` },
+      },
+    }));
+    const key = 'entity:ApprovalWorkflow:pos-till-approvals';
+    state.reads.set(key, { data: { items: rows, total: rows.length } });
+    show(<TillApprovalsPage />);
+    const list = screen.getByRole('list', { name: 'Till requests' });
+    fireEvent.click(screen.getByRole('switch', { name: /Expiring in 2 minutes/ }));
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+    expect(within(list).getByRole('button', { name: /Cashier 9/ })).toBeTruthy();
+    expect(search()).toContain('urgent=1');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search requests' }), {
+      target: { value: 'missing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).not.toContain('urgent=1');
+    expect(
+      within(screen.getByRole('list', { name: 'Till requests' })).getByRole('button', {
+        name: /Cashier 1\b/,
+      }),
+    ).toBeTruthy();
+    vi.mocked(listEntities)
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 100 }, (_, i) => ({ ...rows[0], id: `later-${i}` })),
+        total: 101,
+      })
+      .mockResolvedValueOnce({ items: [rows[1]!], total: 101 });
+    const data = await state.loaders.get(key)?.(new AbortController().signal);
+    expect(data).toMatchObject({ total: 101, capped: false });
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'ApprovalWorkflow',
+      expect.objectContaining({
+        page: 2,
+        filter: { entity_type: 'POSApproval', status: 'pending' },
+      }),
+    );
+  });
+
   it('keeps requests readable without offering a decision to a viewer', () => {
     state.denied.add('pos:approve');
     state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
@@ -513,7 +794,28 @@ describe('Customer display', () => {
     show(<CustomerDisplayPage />);
     pick();
     expect(screen.getByText('The browser blocked the new window')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open in this tab' }).getAttribute('href')).toBe(
+      '/erp/pos/customer-screen?register=reg-1',
+    );
     opened.mockRestore();
+  });
+
+  it('finds a register by its number before opening its display', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: {
+        items: [
+          { id: 'r1', name: 'Front till', register_number: 'A-1' },
+          { id: 'r2', name: 'Back till', register_number: 'B-2' },
+        ],
+        total: 2,
+      },
+    });
+    show(<CustomerDisplayPage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search registers' }), {
+      target: { value: 'b-2' },
+    });
+    expect(screen.queryByRole('button', { name: 'Front till' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back till' })).toBeTruthy();
   });
 });
 
@@ -898,6 +1200,74 @@ describe('Tips report', () => {
     voided: false,
   });
 
+  it.each([
+    ['amount', ['A', 'B', 'C', 'D']],
+    ['-amount', ['B', 'A', 'D', 'C']],
+  ])('groups mixed currencies and sorts amounts within each group for %s', (sort, expected) => {
+    const rows = [
+      { ...tip('t1', 10, 'paid'), currency: 'EGP', payment_method: 'A' },
+      { ...tip('t2', 100, 'paid'), currency: 'EGP', payment_method: 'B' },
+      { ...tip('t3', 5, 'paid'), currency: '', payment_method: 'C' },
+      { ...tip('t4', 30, 'paid'), payment_method: 'D' },
+    ];
+    state.reads.set('entity:TipEntry:report:', { data: { rows, capped: false, total: 4 } });
+    show(<TipsReportPage />, `/?sort=${sort}`);
+    const table = screen.getByRole('table', { name: 'Tip entries' });
+    expect(
+      [...table.querySelectorAll('tbody tr')].map((row) => row.children[2]?.textContent),
+    ).toEqual(expected);
+    expect(screen.getByText('Amounts sorted within each currency')).toBeTruthy();
+  });
+
+  it('uses a historical company window and drills into an employee without opening the tip', async () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: { rows: [tip('t1', 5, 'paid')], capped: false, total: 1 },
+    });
+    show(<TipsReportPage />, '/?span=7&through=2026-11-18');
+    fireEvent.click(screen.getByRole('button', { name: 'Show tips for Ana Ruiz' }));
+    expect(search()).toBe('?span=7&through=2026-11-18&employee=emp-1');
+    const load = state.loaders.get('entity:TipEntry:report:2026-11-12:2026-11-18:emp-1');
+    expect(load).toBeDefined();
+    await load?.(new AbortController().signal);
+    expect(listEntities).toHaveBeenCalledWith(
+      'TipEntry',
+      expect.objectContaining({
+        filter: {
+          employee_id: 'emp-1',
+          voided: false,
+          tip_date: { $gte: '2026-11-12', $lte: '2026-11-18' },
+        },
+      }),
+    );
+  });
+
+  it('filters payment method and currency before displaying totals', () => {
+    state.reads.set('entity:TipEntry:report:', {
+      data: {
+        rows: [
+          tip('t1', 5, 'paid'),
+          { ...tip('t2', 10, 'unpaid'), payment_method: 'cash' },
+          { ...tip('t3', 20, 'unpaid'), payment_method: 'cash', currency: 'EGP' },
+        ],
+        capped: false,
+        total: 3,
+      },
+    });
+    show(<TipsReportPage />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Payment method' }), {
+      target: { value: 'cash' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tip currency' }), {
+      target: { value: 'USD' },
+    });
+    const table = screen.getByRole('table', { name: 'Tip entries' });
+    expect(within(table).getByText('$10.00')).toBeTruthy();
+    expect(within(table).queryByText('$5.00')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('');
+    expect(within(table).getByText('3 tips')).toBeTruthy();
+  });
+
   it('lists the tips with their total', () => {
     state.reads.set('entity:TipEntry:report:', {
       data: {
@@ -934,6 +1304,50 @@ describe('Tips report', () => {
 });
 
 describe('Receipt preview', () => {
+  it('chooses the active template and compares both languages with print disabled until load', () => {
+    state.reads.set('entity:ReceiptTemplate:pos-preview', {
+      data: {
+        items: [
+          { id: 'off', name: 'Old template', is_default: true, is_active: false, paper_size: '80' },
+          { id: 'current', name: 'Counter', is_active: true, paper_size: 'A4' },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('pos:template-preview:current:en', { data: '<p>English</p>' });
+    state.reads.set('pos:template-preview:current:ar', { data: '<p>Arabic</p>' });
+    show(<ReceiptPreviewPage />);
+    expect(screen.getByRole('button', { name: /Counter/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const frame = screen.getByTitle('Receipt preview');
+    expect(frame.getAttribute('srcdoc')).toContain('English');
+    expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+    expect(screen.getByRole('button', { name: 'Test print' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare languages' }));
+    expect(screen.getByTitle('Receipt preview in Arabic').getAttribute('srcdoc')).toContain(
+      'Arabic',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paper size' }), {
+      target: { value: '80' },
+    });
+    expect(screen.queryByRole('button', { name: /Counter/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Old template/ })).toBeTruthy();
+  });
+
+  it('does not print a different template when a bookmarked template is missing', () => {
+    state.reads.set('entity:ReceiptTemplate:pos-preview', {
+      data: { items: [{ id: 'tpl-1', name: 'Counter' }], total: 1 },
+    });
+    show(<ReceiptPreviewPage />, '/?template=missing');
+    expect(screen.getByText('Template unavailable')).toBeTruthy();
+    expect(screen.queryByTitle('Receipt preview')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the default' }));
+    expect(screen.getByRole('button', { name: /Counter/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
   it('lists the templates and previews the default', () => {
     state.reads.set('entity:ReceiptTemplate:pos-preview', {
       data: {
@@ -959,6 +1373,28 @@ describe('Receipt preview', () => {
 });
 
 describe('Device pairing', () => {
+  it('removes the pairing QR and copy action when the server no longer knows the link', async () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: { items: [{ id: 'reg-1', name: 'Front till' }], total: 1 },
+    });
+    vi.mocked(erpRequest)
+      .mockResolvedValueOnce({
+        link_id: 'link-1',
+        pairing_token: 'a'.repeat(64),
+        expires_in_seconds: 120,
+      })
+      .mockResolvedValueOnce({ status: 'unknown' });
+    show(<DevicesPage />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pair a terminal' })[0]!);
+    fireEvent.click(screen.getByRole('radio', { name: 'QR code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate QR code' }));
+    expect(await screen.findByRole('img', { name: 'Terminal pairing QR code' })).toBeTruthy();
+    expect(await screen.findByText(/This credential is no longer available/)).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Terminal pairing QR code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy pairing link' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Generate new' })).toBeTruthy();
+  });
+
   it('shares the reusable terminal address without any current workspace or pairing parameters', async () => {
     const share = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { ...navigator, share });
@@ -978,6 +1414,7 @@ describe('Device pairing', () => {
   });
 
   it('lists the paired terminals and opens pairing with n', () => {
+    const now = Date.now();
     state.reads.set('pos:devices', {
       data: [
         {
@@ -985,11 +1422,11 @@ describe('Device pairing', () => {
           register_id: 'reg-1',
           label: 'Counter iPad',
           status: 'active',
-          bound_at: NOW - 86_400_000 * 30,
-          last_seen_at: NOW - 120_000,
+          bound_at: now - 86_400_000 * 30,
+          last_seen_at: now - 120_000,
         },
       ],
-      updatedAt: NOW,
+      updatedAt: now,
     });
     state.reads.set('pos:users', { data: [] });
     show(<DevicesPage />);

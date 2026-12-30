@@ -1,9 +1,18 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CoinsIcon, HandCoinsIcon, UsersIcon, WalletIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  Field,
+  INPUT_CLS,
+  Skeleton,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { addDays, dayMediumLabel, dayRangeLabel, isoDayOf } from '@erp/kit/days';
+import { addDays, dayMediumLabel, dayRangeLabel, isIsoDay, isoDayOf } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
@@ -32,7 +41,7 @@ import { loadPages, READ_PAGE, READ_PAGES } from '../lib/loadPages';
 import { DEFAULT_SPAN, SPAN_VALUES, SPANS, type Span } from '../lib/queryParams';
 import { paymentLabel } from '../lib/tender';
 import { sortValues } from '../lib/tableSort';
-import { isVoidedTip, summarizeTips, tipsByEmployee } from '../lib/tipsReport';
+import { isVoidedTip, summarizeTips, tipCurrency, tipsByEmployee } from '../lib/tipsReport';
 
 type Paid = 'all' | 'unpaid' | 'paid';
 const PAID: readonly Paid[] = ['all', 'unpaid', 'paid'];
@@ -47,6 +56,10 @@ const STATUS = {
 
 const statusOf = (entry: ErpRecord) =>
   String(entry['status'] ?? '').toLowerCase() === 'paid' ? STATUS.paid : STATUS.unpaid;
+const methodOf = (entry: ErpRecord) =>
+  String(entry['payment_method'] ?? '')
+    .trim()
+    .toLowerCase();
 
 const SORT_BY: Readonly<Record<string, (row: ErpRecord) => number | string | null>> = {
   tip_date: (r) => isoDayOf(r['tip_date']),
@@ -66,17 +79,21 @@ export default function TipsReportPage() {
   const [span, setSpan] = useQueryParam<Span>('span', DEFAULT_SPAN, { allowed: SPAN_VALUES });
   const [paid, setPaid] = useQueryParam<Paid>('paid', 'all', { allowed: PAID });
   const [employeeId, setEmployee] = useQueryParam('employee', '');
+  const [through, setThrough] = useQueryParam('through', '');
+  const [method, setMethod] = useQueryParam('method', '');
+  const [code, setCode] = useQueryParam('currency', '');
   const [sort, setSort] = useQueryParam('sort', '', { allowed: SORTS });
   const today = businessDay(new Date(), zone);
-  const from = addDays(today, -(Number(span) - 1));
+  const end = isIsoDay(through) && through <= today ? through : today;
+  const from = addDays(end, -(Number(span) - 1));
 
-  const tips = useErpResource(`entity:TipEntry:report:${from}:${today}:${employeeId}`, (signal) =>
+  const tips = useErpResource(`entity:TipEntry:report:${from}:${end}:${employeeId}`, (signal) =>
     loadPages(
       'TipEntry',
       {
         filter: {
           voided: false,
-          tip_date: { $gte: from, $lte: today },
+          tip_date: { $gte: from, $lte: end },
           ...(employeeId ? { employee_id: employeeId } : {}),
         },
         sort: '-created_at',
@@ -96,27 +113,41 @@ export default function TipsReportPage() {
       signal,
     ),
   );
-  const earned = useMemo(() => (tips.data?.rows ?? []).filter((t) => !isVoidedTip(t)), [tips.data]);
+  const entries = useMemo(
+    () => (tips.data?.rows ?? []).filter((t) => !isVoidedTip(t)),
+    [tips.data],
+  );
+  const methods = [...new Set(entries.map(methodOf).filter(Boolean))];
+  const currencies = [
+    ...new Set(entries.map((entry) => tipCurrency(entry, currency)).filter(Boolean)),
+  ];
+  const earned = useMemo(
+    () =>
+      entries.filter(
+        (entry) =>
+          (!method || methodOf(entry) === method) &&
+          (!code || tipCurrency(entry, currency) === code),
+      ),
+    [entries, method, currency, code],
+  );
   const summary = useMemo(() => summarizeTips(earned, currency), [earned, currency]);
   const lead = summary.currencies[0];
   const ranking = useMemo(
     () => (lead ? tipsByEmployee(earned, lead.currency, currency) : []),
     [earned, lead, currency],
   );
-  const shown = useMemo(
-    () =>
-      sortRowsBy(
-        paid === 'all' ? earned : earned.filter((t) => statusOf(t).value === paid),
-        sort,
-        SORT_BY,
-      ),
-    [earned, paid, sort],
-  );
-  const filtered = paid !== 'all' || employeeId !== '';
-  const shownTotal = useMemo(
-    () => shown.reduce((sum, r) => sum + (Number(r['amount']) || 0), 0),
-    [shown],
-  );
+  const shown = useMemo(() => {
+    const filtered = paid === 'all' ? earned : earned.filter((t) => statusOf(t).value === paid);
+    const ordered = sortRowsBy(filtered, sort, SORT_BY);
+    if (sort !== 'amount' && sort !== '-amount') return ordered;
+    // Stable sorting keeps the requested amount order within each currency.
+    return sortRowsBy(ordered, 'currency', (row) => tipCurrency(row, currency));
+  }, [earned, paid, sort, currency]);
+  const filtered = paid !== 'all' || Boolean(employeeId || method || code);
+  const clearFilters = () => {
+    setPaid(null, { resets: ['employee', 'method', 'currency'] });
+  };
+  const shownTotal = useMemo(() => summarizeTips(shown, currency).currencies, [shown, currency]);
   const openTip = (r: ErpRecord) => {
     void navigate(
       `${erpModulePath('tips', 'entries')}?record=${encodeURIComponent(String(r.id ?? ''))}`,
@@ -137,7 +168,25 @@ export default function TipsReportPage() {
     {
       key: 'employee',
       header: 'Employee',
-      render: (r) => <span className="text-ink">{nameOf(r['employee_id'])}</span>,
+      render: (r) => {
+        const id = String(r['employee_id'] ?? '');
+        return id && !employeeId ? (
+          <button
+            type="button"
+            tabIndex={0}
+            className="text-[var(--eh-ink)] hover:underline"
+            aria-label={`Show tips for ${nameOf(id)}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setEmployee(id, { push: true });
+            }}
+          >
+            {nameOf(id)}
+          </button>
+        ) : (
+          <span className="text-ink">{nameOf(id)}</span>
+        );
+      },
     },
     {
       key: 'tip_date',
@@ -155,7 +204,7 @@ export default function TipsReportPage() {
       header: 'Tip',
       align: 'right',
       sortable: true,
-      render: (r) => money(Number(r['amount']) || 0, String(r['currency'] ?? '')),
+      render: (r) => money(Number(r['amount']) || 0, tipCurrency(r, currency)),
     },
     { key: 'status', header: 'Status', render: (r) => <StatusChip option={statusOf(r)} /> },
   ];
@@ -177,7 +226,7 @@ export default function TipsReportPage() {
           <ReportCsvButton
             title="Tips report"
             label="Export"
-            disabled={shown.length === 0}
+            disabled={shown.length === 0 || tips.loading || Boolean(tips.lastError)}
             header={['Employee', 'Date', 'Taken in', 'Tip', 'Currency', 'Status']}
             rows={() =>
               shown.map((r) => [
@@ -185,7 +234,7 @@ export default function TipsReportPage() {
                 String(r['tip_date'] ?? '').slice(0, 10),
                 String(r['payment_method'] ?? ''),
                 Number(r['amount']) || 0,
-                String(r['currency'] ?? '') || currency,
+                tipCurrency(r, currency),
                 statusOf(r).label,
               ])
             }
@@ -201,6 +250,23 @@ export default function TipsReportPage() {
           start={
             <>
               <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
+              <Field label="Through" dense className="w-44">
+                <TextInput
+                  type="date"
+                  max={today}
+                  value={end}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    if (!next || next === today) setThrough(null);
+                    else if (isIsoDay(next) && next <= today) setThrough(next);
+                  }}
+                />
+              </Field>
+              {end !== today && (
+                <Btn size="xs" variant="quiet" onClick={() => setThrough(null)}>
+                  Today
+                </Btn>
+              )}
               <Field label="Employee" dense className="w-56">
                 <RefPicker
                   entity="Employee"
@@ -209,6 +275,7 @@ export default function TipsReportPage() {
                   value={employeeId}
                   onChange={(id) => setEmployee(id)}
                   placeholder="Everyone"
+                  allowCreate={false}
                 />
               </Field>
               {employeeId && (
@@ -220,7 +287,7 @@ export default function TipsReportPage() {
           }
           end={
             <span className={cn(chromeText.xs, 'pb-1.5 text-ink3')}>
-              {dayRangeLabel(from, today)}
+              {dayRangeLabel(from, end)}
             </span>
           }
         />
@@ -272,7 +339,7 @@ export default function TipsReportPage() {
             lead && summary.currencies.length > 1 ? `By employee · ${lead.currency}` : 'By employee'
           }
           prefKey="by-employee"
-          inspectorResetKeys={[span, employeeId]}
+          inspectorResetKeys={[span, end, employeeId, method, code]}
           inspector={
             <div className="p-[var(--erp-panel-pad,0.75rem)]">
               {tips.loading && !tips.data ? (
@@ -288,14 +355,18 @@ export default function TipsReportPage() {
                 <EmptyState
                   className="py-4"
                   icon={<UsersIcon />}
-                  title="No tips in this window"
-                  hint="Widen the window to see earlier tips."
+                  title={filtered ? 'No matching tips' : 'No tips in this window'}
+                  hint={
+                    filtered
+                      ? 'Change the filters to see more tips.'
+                      : 'Widen the window to see earlier tips.'
+                  }
                 />
               ) : (
                 <BreakdownList
                   label="Tips per employee"
                   tone="good"
-                  rows={ranking.slice(0, 10).map((row) => ({
+                  rows={ranking.map((row) => ({
                     key: row.employeeId || 'none',
                     name: nameOf(row.employeeId),
                     value: money(row.total, lead?.currency),
@@ -313,35 +384,77 @@ export default function TipsReportPage() {
               print="params"
               sticky
               start={
-                <Segments<Paid>
-                  label="Payout"
-                  value={paid}
-                  onChange={setPaid}
-                  options={[
-                    { value: 'all', label: 'All', count: tips.data ? paidCounts.all : undefined },
-                    {
-                      value: 'unpaid',
-                      label: 'Owed',
-                      tone: 'warn',
-                      count: tips.data ? paidCounts.unpaid : undefined,
-                    },
-                    {
-                      value: 'paid',
-                      label: 'Paid out',
-                      tone: 'good',
-                      count: tips.data ? paidCounts.paid : undefined,
-                    },
-                  ]}
-                />
+                <>
+                  <Segments<Paid>
+                    label="Payout"
+                    value={paid}
+                    onChange={setPaid}
+                    options={[
+                      { value: 'all', label: 'All', count: tips.data ? paidCounts.all : undefined },
+                      {
+                        value: 'unpaid',
+                        label: 'Owed',
+                        tone: 'warn',
+                        count: tips.data ? paidCounts.unpaid : undefined,
+                      },
+                      {
+                        value: 'paid',
+                        label: 'Paid out',
+                        tone: 'good',
+                        count: tips.data ? paidCounts.paid : undefined,
+                      },
+                    ]}
+                  />
+                  {(methods.length > 1 || method) && (
+                    <select
+                      aria-label="Payment method"
+                      value={method}
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      onChange={(event) => setMethod(event.target.value)}
+                    >
+                      <option value="">All payment methods</option>
+                      {methods.map((value) => (
+                        <option key={value} value={value}>
+                          {paymentLabel(value)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {(currencies.length > 1 || code) && (
+                    <select
+                      aria-label="Tip currency"
+                      value={code}
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      onChange={(event) => setCode(event.target.value)}
+                    >
+                      <option value="">All currencies</option>
+                      {currencies.map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {filtered && shown.length > 0 && (
+                    <Btn size="xs" variant="quiet" onClick={clearFilters}>
+                      Clear filters
+                    </Btn>
+                  )}
+                </>
               }
             />
             <ErpSection
               id="tip-entries"
               title="Tip entries"
+              description={
+                summary.currencies.length > 1 && (sort === 'amount' || sort === '-amount')
+                  ? 'Amounts sorted within each currency'
+                  : undefined
+              }
               icon={CoinsIcon}
               count={tips.data ? shown.length : undefined}
               landmark
-              resetKeys={[span, paid, employeeId, sort]}
+              resetKeys={[span, end, paid, employeeId, sort, method, code]}
             >
               <DataTable
                 label="Tip entries"
@@ -355,12 +468,14 @@ export default function TipsReportPage() {
                 activeKey={cursor.activeKey}
                 onRowActivate={openTip}
                 footer={
-                  shown.length > 1 && lead && summary.currencies.length === 1 ? (
+                  shown.length > 1 ? (
                     <tr>
                       <th scope="row" colSpan={3} className="text-start font-medium">
                         {countOf(shown.length, 'tip')}
                       </th>
-                      <td className="erp-num">{money(shownTotal, lead.currency)}</td>
+                      <td className="erp-num">
+                        {shownTotal.map((group) => money(group.total, group.currency)).join(' · ')}
+                      </td>
                       <td />
                     </tr>
                   ) : undefined
@@ -368,11 +483,8 @@ export default function TipsReportPage() {
                 empty={
                   filtered
                     ? noMatchesEmpty({
-                        hint: 'Try another payout status, employee, or window.',
-                        onClear: () => {
-                          setPaid(null);
-                          setEmployee(null);
-                        },
+                        hint: 'Try another employee, payment method, currency or payout status.',
+                        onClear: clearFilters,
                       })
                     : {
                         icon: <CoinsIcon />,

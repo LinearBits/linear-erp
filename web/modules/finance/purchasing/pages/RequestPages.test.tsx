@@ -4,7 +4,7 @@ import type { ComponentType, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
-import { addDays, localIsoDay } from '@erp/kit/days';
+import { addDays, localIsoDay, setCompanyTimeZone } from '@erp/kit/days';
 import NewRequestPage from './NewRequestPage';
 import RequestPage from './RequestPage';
 
@@ -85,6 +85,7 @@ afterEach(() => {
   cleanup();
   vi.resetAllMocks();
   resetErpResourcesForTests();
+  setCompanyTimeZone(undefined);
   session.can = () => true;
 });
 
@@ -97,6 +98,63 @@ function serve(request: Record<string, unknown> = REQUEST) {
 }
 
 describe('RequestPage', () => {
+  it('applies one vendor to selected waiting lines when the product lookup fails', async () => {
+    serve();
+    api.fetchEntitiesById.mockRejectedValue(new Error('Product lookup failed'));
+    api.callErpFunction.mockResolvedValue({
+      status: 'submitted',
+      orders: [{ id: 'o1', order_number: 'PO-1' }],
+    });
+    show(RequestPage, '/request?id=r1');
+    await screen.findByText(/Product lookup failed/);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.getByRole('button', { name: 'Draft purchase order' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Select all waiting' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Order Cola' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Supplier for selected lines' }), {
+      target: { value: 's2' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply to selected' }));
+    expect(screen.getByRole('textbox', { name: 'Supplier of Cola' })).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Draft purchase order' }));
+    await waitFor(() =>
+      expect(api.callErpFunction).toHaveBeenCalledWith('orderPurchaseRequest', {
+        purchase_request_id: 'r1',
+        lines: [{ line: 1, supplier_id: 's2', quantity: 5 }],
+      }),
+    );
+  });
+
+  it('keeps saved orders visible and cannot order stale lines after refresh fails', async () => {
+    const initial = { ...REQUEST, items: [REQUEST.items[0]] };
+    serve(initial);
+    api.callErpFunction.mockResolvedValue({
+      status: 'ordered',
+      orders: [{ id: 'o1', order_number: 'PO-1' }],
+    });
+    show(RequestPage, '/request?id=r1');
+    const draft = await screen.findByRole('button', { name: 'Draft purchase order' });
+    await waitFor(() => expect(draft).toHaveProperty('disabled', false));
+    api.getEntity.mockRejectedValue(new Error('Network unavailable'));
+    fireEvent.click(draft);
+    expect(await screen.findByRole('link', { name: 'PO-1' })).toBeTruthy();
+    expect(await screen.findByText(/Network unavailable/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Draft purchase order' })).toBeNull();
+    serve({
+      ...initial,
+      status: 'ordered',
+      updated_at: '2',
+      items: [{ ...REQUEST.items[0], purchase_order_id: 'o1', order_number: 'PO-1' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/Waiting for the updated request/)).toBeNull());
+    expect(screen.getByRole('link', { name: 'PO-1' })).toBeTruthy();
+    expect(api.callErpFunction).toHaveBeenCalledOnce();
+  });
+
   it('orders the ticked lines from the usual supplier or the one chosen', async () => {
     serve();
     api.callErpFunction.mockResolvedValue({
@@ -193,12 +251,33 @@ it('validates quantities and combines duplicate products before sending a reques
   const merge = await screen.findByRole('button', { name: 'Combine quantities' });
   fireEvent.click(merge);
   expect(screen.getByText('1 of 1 line ready')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo combine' }));
+  expect(
+    screen
+      .getAllByRole('spinbutton', { name: 'Quantity' })
+      .map((input) => (input as HTMLInputElement).value),
+  ).toEqual(['0.1', '0.2']);
+  fireEvent.click(screen.getByRole('button', { name: 'Combine quantities' }));
   fireEvent.submit(send.closest('form')!);
   await waitFor(() => expect(api.createEntity).toHaveBeenCalledOnce());
   expect(api.createEntity.mock.calls[0]).toMatchObject([
     'PurchaseRequest',
     { needed_by: addDays(today, 7), items: [{ product_id: 'p1', quantity: 0.3 }] },
   ]);
+});
+
+it('uses the company day for the deadline shortcut', () => {
+  setCompanyTimeZone('Asia/Tokyo');
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2027-01-02T20:00:00Z'));
+  try {
+    show(NewRequestPage);
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(screen.getByLabelText('Needed by')).toHaveProperty('value', '2027-01-03');
+    expect(screen.getByText('Needed today')).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('sends a new request with its lines, warehouse and day', async () => {

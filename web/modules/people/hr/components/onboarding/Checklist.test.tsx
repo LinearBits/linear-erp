@@ -28,8 +28,17 @@ vi.mock('@erp-platform/api/client', () => ({
     store.items = store.items.filter((item) => item.id !== id);
     return Promise.resolve({});
   },
-  updateEntity: async () => {
+  updateEntity: async (_entity: string, id: string, body: { title?: string; status?: string }) => {
     await store.hold;
+    store.items = store.items.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            title: body.title ?? item.title,
+            done: body.status ? body.status === 'completed' : item.done,
+          }
+        : item,
+    );
     return {};
   },
 }));
@@ -82,6 +91,29 @@ function holdSaves(): () => Promise<void> {
 }
 
 describe('Checklist', () => {
+  it('filters by words and open steps, then renames without allowing duplicate titles', async () => {
+    store.items = [
+      { id: 'k1', employeeId: 'e1', title: 'Set up work email', done: true },
+      { id: 'k2', employeeId: 'e1', title: 'Sign contract', done: false },
+    ];
+    render(<Host />);
+    const search = screen.getByRole('searchbox', { name: 'Find a checklist step' });
+    fireEvent.change(search, { target: { value: 'éMAIL work' } });
+    expect(screen.queryByRole('checkbox', { name: 'Sign contract' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide completed' }));
+    expect(screen.getByText('No matching steps')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename Sign contract' }));
+    const title = screen.getByRole('textbox', { name: 'Checklist step title' });
+    fireEvent.change(title, { target: { value: 'set up   work email' } });
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: ' Sign updated contract ' } });
+    await act(async () => fireEvent.click(save));
+    expect(screen.getByRole('checkbox', { name: 'Sign updated contract' })).toBeTruthy();
+    expect(screen.getByText('1 of 2 done')).toBeTruthy();
+  });
+
   it('keeps focus in the checklist when a removed step takes its button along', async () => {
     store.items = [
       { id: 'k1', employeeId: 'e1', title: 'Set up work email', done: true },

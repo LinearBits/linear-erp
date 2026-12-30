@@ -6,6 +6,7 @@ import { usePageShortcuts } from '@erp/components/pageKeys';
 import DocReaderPage from './DocReaderPage';
 import DocsHomePage from './DocsHomePage';
 import DocsSearchPage from './DocsSearchPage';
+import { readDocBookmarks, toggleDocBookmark } from '../lib/knowledgeBridge';
 
 vi.mock('../lib/highlight', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/highlight')>()),
@@ -48,6 +49,30 @@ function open(url: string) {
 }
 
 describe('docs pages render without a backend', () => {
+  it('finds saved pages by path, sorts them and restores a removed bookmark', () => {
+    const first = 'linear-erp/backend/architecture';
+    const second = 'linear-erp/backend/intro';
+    toggleDocBookmark(first);
+    toggleDocBookmark(second);
+    try {
+      open('/erp/docs');
+      const list = screen.getByRole('list', { name: 'Saved docs' });
+      expect(within(list).getAllByRole('link')[0]?.textContent).toBe('Backend Documentation');
+      fireEvent.change(screen.getByLabelText('Sort saved docs'), { target: { value: 'title' } });
+      expect(within(list).getAllByRole('link')[0]?.textContent).toBe('Backend Architecture');
+      fireEvent.change(screen.getByLabelText('Find saved docs'), { target: { value: '/intro' } });
+      expect(within(list).getAllByRole('link')).toHaveLength(1);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Backend Documentation from saved docs' }),
+      );
+      expect(readDocBookmarks().has(second)).toBe(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      expect(readDocBookmarks().has(second)).toBe(true);
+    } finally {
+      for (const id of [first, second]) if (readDocBookmarks().has(id)) toggleDocBookmark(id);
+    }
+  });
+
   it('home lists every section group without a blog', () => {
     open('/erp/docs');
     expect(screen.getByRole('heading', { name: 'Linear ERP Documentation' })).toBeTruthy();

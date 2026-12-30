@@ -89,7 +89,16 @@ const matching: BillMatching = {
   ],
 };
 
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
 const state = vi.hoisted(() => ({
+  canCreate: false,
+  lastError: null as string | null,
+  lastErrorStatus: undefined as number | undefined,
   data: null as unknown,
   error: null as string | null,
   keys: [] as string[],
@@ -99,14 +108,28 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string) => {
     state.keys.push(key);
-    return { data: state.data, loading: false, error: state.error, reload: vi.fn() };
+    return { ...state, loading: false, reload: vi.fn() };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCurrency: () => 'USD',
+  useErpCan: () => (permission: string) => permission === 'invoice:create' && state.canCreate,
+}));
 vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
   ),
   ErpPanel: ({ title, children }: { readonly title?: string; readonly children: ReactNode }) => (
     <section aria-label={title}>{children}</section>
@@ -123,6 +146,10 @@ const show = () =>
   );
 
 beforeEach(() => {
+  saveBlob.mockReset();
+  state.canCreate = false;
+  state.lastError = null;
+  state.lastErrorStatus = undefined;
   state.data = matching;
   state.error = null;
   state.keys = [];
@@ -131,6 +158,46 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('BillMatchingPage', () => {
+  it('filters by reference and verdict without changing summary counts and exports only visible bills', async () => {
+    show();
+    fireEvent.change(screen.getByLabelText('Search bills'), { target: { value: 'INV-2041' } });
+    fireEvent.change(screen.getByLabelText('Matching result'), { target: { value: 'no_receipt' } });
+    expect(screen.getByText('1 of 3 loaded')).toBeTruthy();
+    expect(screen.getByText('Of 9 open supplier bills')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible bills as CSV' }));
+    const csv = await saveBlob.mock.calls[0]![0].text();
+    expect(csv).toContain('BILL-0007');
+    expect(csv).not.toContain('GRN-0001');
+    expect(csv).toContain('USD,250.00,,,0,0');
+    fireEvent.change(screen.getByLabelText('Matching result'), { target: { value: 'exceptions' } });
+    expect(screen.getByText('Price and quantity differ')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search bills'), { target: { value: 'GRN-0002' } });
+    expect(screen.getByText('No matching bills')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('3 of 3 loaded')).toBeTruthy();
+  });
+
+  it('keeps small differences visible and hides creation and revoked data from viewers', () => {
+    const first = bill({});
+    state.data = {
+      ...matching,
+      bills: [bill({ lines: [{ ...first.lines[0]!, received: 10.0006, ordered_price: 100.004 }] })],
+    };
+    const { rerender } = show();
+    expect(screen.queryByText('Read a bill')).toBeNull();
+    fireEvent.click(screen.getByText('Price and quantity differ'));
+    expect(screen.getByText('10.0006')).toBeTruthy();
+    expect(screen.getByText('USD 100.0040')).toBeTruthy();
+    state.lastError = 'Access denied';
+    state.lastErrorStatus = 403;
+    rerender(
+      <MemoryRouter>
+        <BillMatchingPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('10.0006')).toBeNull();
+    expect(screen.getByText('Access denied')).toBeTruthy();
+  });
   it('counts the open bills by how they match', () => {
     show();
     const summary = within(screen.getByLabelText('Matching summary'));

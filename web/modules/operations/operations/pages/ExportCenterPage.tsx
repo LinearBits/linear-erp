@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { DownloadIcon, FileDownIcon, SlidersHorizontalIcon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  DownloadIcon,
+  FileDownIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -14,6 +20,8 @@ import {
 import { exportErpEntities } from '@erp-platform/api/platformApi';
 import { pluralNoun } from '@erp/kit/actionRules';
 import { entityNoun, humanize } from '@erp/kit/entity';
+import { matchTerms } from '@erp/kit/termSearch';
+import { SearchField } from '@erp/components/HubParts';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useCustomFields } from '@erp/hooks/useRoleView';
@@ -28,6 +36,7 @@ import { downloadText } from '../lib/download';
 import {
   EXPORT_LABELS,
   EXPORTABLE_ENTITIES,
+  compileExportFilterRules,
   exportRequest,
   isExportable,
   type ExportFilterRule,
@@ -46,17 +55,30 @@ const CUT_SHORT = /\n# EXPORT INCOMPLETE[^\n]*\n?$/;
  * opens the export ready to go.
  */
 export default function ExportCenterPage() {
-  const toast = useToast();
-  const can = useErpCan();
-  const formRef = useRef<HTMLElement>(null);
   const [entityName, setEntityName] = useQueryParam<ExportableEntity>('entity', 'Product', {
     allowed: EXPORTABLE_ENTITIES,
   });
+  return <ExportForm key={entityName} entityName={entityName} setEntityName={setEntityName} />;
+}
+
+function ExportForm({
+  entityName,
+  setEntityName,
+}: {
+  readonly entityName: ExportableEntity;
+  readonly setEntityName: (entity: ExportableEntity) => void;
+}) {
+  const toast = useToast();
+  const can = useErpCan();
+  const formRef = useRef<HTMLElement>(null);
+  const inFlight = useRef(false);
   const [customEntity, setCustomEntity] = useState('');
   const [format, setFormat] = useQueryParam<ExportFormat>('format', 'csv', { allowed: FORMATS });
   const [picked, setPicked] = useState<readonly string[]>([]);
+  const [columnQuery, setColumnQuery] = useState('');
   const [filterRules, setFilterRules] = useState<readonly ExportFilterRule[]>([]);
   const [filtersRaw, setFiltersRaw] = useState('');
+  const [initialJson, setInitialJson] = useState('');
   const [useRawFilters, setUseRawFilters] = useState(false);
   const [filterError, setFilterError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -72,16 +94,44 @@ export default function ExportCenterPage() {
       return true;
     });
   }, [listed, own]);
-  const columnChoices = allFields.map((field) => ({
-    value: field.key,
-    label: field.label,
-  }));
+  const matches = matchTerms(columnQuery);
+  const columnChoices = allFields
+    .filter((field) => matches(field.key, field.label))
+    .map((field) => ({
+      value: field.key,
+      label: field.label,
+    }));
 
   const mayExport = can('reports:view') || can('export:create') || can('settings:view');
 
+  const moveColumn = (index: number, step: number) => {
+    const next = [...picked];
+    const [column] = next.splice(index, 1);
+    if (!column) return;
+    next.splice(index + step, 0, column);
+    setPicked(next);
+  };
+
+  const toggleRaw = (raw: boolean) => {
+    if (raw) {
+      const result = compileExportFilterRules(filterRules, allFields);
+      if ('filterError' in result) {
+        setFilterError(result.filterError);
+        return;
+      }
+      const json = result.filters ? JSON.stringify(result.filters, null, 2) : '';
+      setFiltersRaw(json);
+      setInitialJson(json);
+    } else if (filtersRaw !== initialJson) {
+      setFilterRules([]);
+    }
+    setUseRawFilters(raw);
+    setFilterError(null);
+  };
+
   const handleExport = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return;
+    if (inFlight.current) return;
     const built = exportRequest({
       entity: entityName,
       customEntity,
@@ -98,6 +148,7 @@ export default function ExportCenterPage() {
       return;
     }
     const { request } = built;
+    inFlight.current = true;
     setBusy(true);
     try {
       const res = await exportErpEntities(request);
@@ -119,6 +170,7 @@ export default function ExportCenterPage() {
         'error',
       );
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   };
@@ -144,7 +196,7 @@ export default function ExportCenterPage() {
           id="configure-export"
           title="Choose what to download"
           icon={SlidersHorizontalIcon}
-          description="The file has every row your role can see."
+          description="Filters apply to rows your role can access."
           landmark
           padded
         >
@@ -162,12 +214,7 @@ export default function ExportCenterPage() {
                   className={cn(INPUT_CLS, 'erp-select')}
                   value={entityName}
                   onChange={(e) => {
-                    if (isExportable(e.target.value)) {
-                      setEntityName(e.target.value);
-                      setPicked([]);
-                      setFilterRules([]);
-                      setFilterError(null);
-                    }
+                    if (isExportable(e.target.value)) setEntityName(e.target.value);
                   }}
                 >
                   {EXPORTABLE_ENTITIES.map((ent) => (
@@ -188,14 +235,66 @@ export default function ExportCenterPage() {
                 </select>
               </Field>
             </div>
-            {format === 'csv' && columnChoices.length > 0 ? (
-              <ChoiceChecklist
-                legend="Columns"
-                hint="Tick the ones you want, in order. Leave them all clear for every column."
-                choices={columnChoices}
-                value={picked}
-                onChange={setPicked}
-              />
+            {format === 'csv' && allFields.length > 0 ? (
+              <>
+                <SearchField
+                  label="Find columns"
+                  placeholder="Column name or field key"
+                  value={columnQuery}
+                  onChange={setColumnQuery}
+                />
+                <ChoiceChecklist
+                  legend="Columns"
+                  hint={
+                    columnChoices.length
+                      ? 'Leave all columns clear to export every column.'
+                      : 'No matching columns.'
+                  }
+                  choices={columnChoices}
+                  value={picked}
+                  onChange={setPicked}
+                />
+                {picked.length > 0 && (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center justify-between">
+                      <span className={cn(chromeText.sm, 'font-medium')}>
+                        Export order ({picked.length})
+                      </span>
+                      <Btn variant="quiet" size="sm" onClick={() => setPicked([])}>
+                        Clear columns
+                      </Btn>
+                    </div>
+                    <ol className="m-0 list-decimal ps-5">
+                      {picked.map((key, index) => {
+                        const label = allFields.find((f) => f.key === key)?.label ?? key;
+                        return (
+                          <li key={key} className={chromeText.sm}>
+                            <div className="flex items-center gap-1">
+                              <span className="flex-1 truncate">{label}</span>
+                              <Btn
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Move ${label} up`}
+                                disabled={!index}
+                                icon={<ArrowUpIcon className="size-3.5" />}
+                                onClick={() => moveColumn(index, -1)}
+                              />
+                              <Btn
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Move ${label} down`}
+                                disabled={index === picked.length - 1}
+                                icon={<ArrowDownIcon className="size-3.5" />}
+                                onClick={() => moveColumn(index, 1)}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </div>
+                )}
+              </>
             ) : (
               <p className={cn(chromeText.xs, 'm-0 text-ink3')}>The file has every column.</p>
             )}
@@ -211,7 +310,10 @@ export default function ExportCenterPage() {
                     onChange={(e) => {
                       setCustomEntity(e.target.value);
                       setPicked([]);
+                      setColumnQuery('');
                       setFilterRules([]);
+                      setUseRawFilters(false);
+                      setFiltersRaw('');
                       setFilterError(null);
                     }}
                     placeholder="LoyaltyAccount"
@@ -224,6 +326,7 @@ export default function ExportCenterPage() {
                   rules={filterRules}
                   rawJson={filtersRaw}
                   useRawJson={useRawFilters}
+                  resetOnSwitch={useRawFilters && filtersRaw !== initialJson}
                   error={filterError}
                   onRulesChange={(next) => {
                     setFilterRules(next);
@@ -233,10 +336,7 @@ export default function ExportCenterPage() {
                     setFiltersRaw(next);
                     setFilterError(null);
                   }}
-                  onToggleRawJson={(raw) => {
-                    setUseRawFilters(raw);
-                    setFilterError(null);
-                  }}
+                  onToggleRawJson={toggleRaw}
                 />
               </ErpStack>
             </AdvancedOptions>

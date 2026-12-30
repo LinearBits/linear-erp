@@ -7,7 +7,7 @@ import {
   UserRoundXIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyStatePresentational, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
@@ -25,6 +25,7 @@ import {
   ViewToggle,
   type ViewToggleOption,
 } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -39,6 +40,7 @@ import {
   unplaced,
   type DepartmentCard,
 } from '../lib/departments';
+import { isCurrent } from '../lib/people';
 import { TeamCard } from '../components/teams/TeamCard';
 import { TeamTable } from '../components/teams/TeamTable';
 
@@ -65,10 +67,13 @@ export default function TeamsPage() {
   const [show, setShowParam] = useQueryParam<Show>('show', 'all', { allowed: SHOWS });
   const [query, setQuery] = useQueryText('q');
   const [sort, setSort] = useQueryParam('sort', '', { allowed: TEAM_SORTS });
+  const [staffing, setStaffing] = useQueryParam<string>('staffing', '', {
+    allowed: ['', 'new', 'away', 'probation', 'empty'],
+  });
   const staff = useStaff();
   const departments = useDepartments();
 
-  const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
+  const people = useMemo(() => staff.data?.rows.filter(isCurrent) ?? [], [staff.data]);
   const names = useMemo(() => new Map(people.map((p) => [p.id, p.name])), [people]);
   const deptNames = useMemo(
     () => new Map((departments.data ?? []).map((d) => [d.id, d.name])),
@@ -90,15 +95,20 @@ export default function TeamsPage() {
       cards.filter(
         (card) =>
           matchesDepartment(card, query, managerName(card)) &&
+          (!staffing ||
+            (staffing === 'new' && card.newHires > 0) ||
+            (staffing === 'away' && card.onLeave > 0) ||
+            (staffing === 'probation' && card.probation > 0) ||
+            (staffing === 'empty' && !card.total)) &&
           (show === 'all' ||
             (show === 'no-manager' && card.managerMissing && card.active) ||
             (show === 'inactive' && !card.active)),
       ),
-    [cards, query, managerName, show],
+    [cards, query, managerName, show, staffing],
   );
   const sorted = useMemo(
-    () => (view === 'table' ? sortDepartmentCards(shown, sort, managerName) : shown),
-    [view, shown, sort, managerName],
+    () => sortDepartmentCards(shown, sort, managerName),
+    [shown, sort, managerName],
   );
   const max = Math.max(0, ...cards.map((c) => c.total));
   const active = cards.filter((c) => c.active);
@@ -116,6 +126,7 @@ export default function TeamsPage() {
   const clearFilters = () => {
     setQuery('');
     setShowParam(null);
+    setStaffing(null);
   };
   const failed =
     departments.error && !departments.data
@@ -133,6 +144,41 @@ export default function TeamsPage() {
       description="Every department with its manager and headcount, its sub-teams, and who is new or away. Open one on the org chart."
       actions={
         <>
+          <ReportCsvButton
+            title={'Departments ' + today}
+            header={[
+              'Department',
+              'Parent',
+              'Status',
+              'Manager',
+              'Direct staff',
+              'Including sub-teams',
+              'New hires',
+              'On leave',
+              'Probation',
+            ]}
+            disabled={
+              !sorted.length ||
+              !ready ||
+              staff.data?.truncated ||
+              staff.loading ||
+              departments.loading ||
+              Boolean(staff.error || staff.lastError || departments.error || departments.lastError)
+            }
+            rows={() =>
+              sorted.map((card) => [
+                card.name,
+                parentName(card),
+                card.active ? 'Active' : 'Inactive',
+                managerName(card),
+                String(card.direct),
+                String(card.total),
+                String(card.newHires),
+                String(card.onLeave),
+                String(card.probation),
+              ])
+            }
+          />
           <ButtonLink
             to={erpModulePath('hr', 'org-chart') + '?view=departments'}
             icon={<NetworkIcon className="size-3.5" />}
@@ -153,6 +199,14 @@ export default function TeamsPage() {
       <ErpStack>
         {staff.data && staff.lastError && (
           <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
+        )}
+        {departments.data && departments.lastError && (
+          <RefreshFailed
+            quiet
+            what="departments"
+            error={departments.lastError}
+            onRetry={departments.reload}
+          />
         )}
         {failed ? (
           <LoadFailed title={failed.title} error={failed.read.error} onRetry={failed.read.reload} />
@@ -225,6 +279,42 @@ export default function TeamsPage() {
           }
           end={
             <>
+              <select
+                aria-label="Staffing"
+                className={cn(INPUT_CLS, 'w-auto')}
+                value={staffing}
+                onChange={(e) => setStaffing(e.target.value || null, { push: true })}
+              >
+                <option value="">All staffing</option>
+                <option value="new">New hires</option>
+                <option value="away">On leave</option>
+                <option value="probation">On probation</option>
+                <option value="empty">No staff</option>
+              </select>
+              {view === 'cards' && (
+                <select
+                  aria-label="Sort teams"
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value || null)}
+                >
+                  <option value="">Org chart order</option>
+                  <option value="name">Name A–Z</option>
+                  <option value="-name">Name Z–A</option>
+                  <option value="-direct">Largest teams</option>
+                  <option value="direct">Smallest teams</option>
+                  <option value="-new">Most new hires</option>
+                  <option value="-leave">Most on leave</option>
+                  <option value="-probation">Most on probation</option>
+                  <option value="-total">Most including sub-teams</option>
+                  <option value="total">Fewest including sub-teams</option>
+                  <option value="manager">Manager A–Z</option>
+                  <option value="-manager">Manager Z–A</option>
+                  <option value="new">Fewest new hires</option>
+                  <option value="leave">Fewest on leave</option>
+                  <option value="probation">Fewest on probation</option>
+                </select>
+              )}
               <ViewToggle label="Layout" options={VIEW_OPTIONS} value={view} onChange={setView} />
               {canCreate && <NewButton noun="department" to={NEW_DEPARTMENT} />}
             </>
@@ -238,7 +328,7 @@ export default function TeamsPage() {
             count={ready ? shown.length : undefined}
             padded={view === 'cards' || !ready || shown.length === 0}
             landmark
-            resetKeys={[view, show]}
+            resetKeys={[view, show, staffing]}
           >
             {!ready ? (
               <ErpGrid min="18rem" role="status" aria-label="Loading departments">
@@ -274,7 +364,7 @@ export default function TeamsPage() {
               />
             ) : (
               <ErpGrid as="ul" min="18rem" label="Departments">
-                {shown.map((card) => (
+                {sorted.map((card) => (
                   <TeamCard
                     key={card.id}
                     card={card}

@@ -3,6 +3,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { num } from '@erp/kit/salesAnalytics';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { measuredUnit } from './measured';
+import { currencyDecimals, toMinor } from './checkout';
 
 /**
  * Till sales over company calendar days (linear-erp `POSSales`). A window is
@@ -136,13 +137,15 @@ export interface SalesSummary {
 }
 
 /** Takings, count, average, and the split by payment method, over standing sales. */
-export function summarizeSales(rows: readonly ErpRecord[]): SalesSummary {
+export function summarizeSales(rows: readonly ErpRecord[], currency?: string): SalesSummary {
+  const decimals = currencyDecimals(currency);
+  const scale = 10 ** decimals;
   let takings = 0;
   let sales = 0;
   const tenders = new Map<string, { amount: number; count: number }>();
   for (const row of rows) {
     if (!STANDING.has(String(row['status'] ?? '').toLowerCase())) continue;
-    const kept = keptTotal(row);
+    const kept = toMinor(keptTotal(row), decimals);
     takings += kept;
     sales += 1;
     const method = String(row['payment_method'] ?? '').toLowerCase() || 'other';
@@ -152,11 +155,11 @@ export function summarizeSales(rows: readonly ErpRecord[]): SalesSummary {
     tenders.set(method, tender);
   }
   return {
-    takings,
+    takings: takings / scale,
     sales,
-    average: sales > 0 ? takings / sales : 0,
+    average: sales > 0 ? takings / scale / sales : 0,
     tenders: [...tenders.entries()]
-      .map(([method, t]) => ({ method, ...t }))
+      .map(([method, t]) => ({ method, count: t.count, amount: t.amount / scale }))
       .sort((a, b) => b.amount - a.amount),
   };
 }

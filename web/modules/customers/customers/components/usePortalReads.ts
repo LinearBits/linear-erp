@@ -27,7 +27,7 @@ export function usePortalReads(customerId: string) {
         filter: { customer_id: customerId },
         sort: '-sale_date',
         size: 50,
-        fields: ['id', 'invoice_number', 'sale_date', 'total', 'status'],
+        fields: ['id', 'invoice_number', 'sale_date', 'total', 'currency', 'status'],
         signal,
       }),
   );
@@ -39,7 +39,7 @@ export function usePortalReads(customerId: string) {
         filter: { customer_id: customerId },
         sort: '-order_date',
         size: 50,
-        fields: ['id', 'order_number', 'order_date', 'total', 'status'],
+        fields: ['id', 'order_number', 'order_date', 'total', 'currency', 'status'],
         signal,
       }),
   );

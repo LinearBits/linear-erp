@@ -3,14 +3,22 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import { addDays, localIsoDay } from '@erp/kit/days';
+import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import NewRfqPage from './NewRfqPage';
 
 const api = vi.hoisted(() => ({
   listEntities: vi.fn(),
   getEntity: vi.fn(),
   createEntity: vi.fn(),
+  fetchEntitiesById: vi.fn().mockResolvedValue([]),
+  toast: vi.fn(),
 }));
 vi.mock('@erp-platform/api/client', () => api);
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: api.toast }),
+}));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCompany: () => ({ id: 'co-1', name: 'Linear', currency: 'USD' }),
 }));
@@ -31,7 +39,101 @@ vi.mock('@erp/components/RefPicker', () => ({
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  resetErpResourcesForTests();
+  vi.resetAllMocks();
+  api.fetchEntitiesById.mockResolvedValue([]);
+});
+
+async function newRfq() {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  render(
+    <MemoryRouter>
+      <NewRfqPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), { target: { value: 'Paper' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'paper' },
+  });
+  await screen.findByText('1 of 1');
+}
+
+it('offers active product suppliers and keeps the suppliers already chosen', async () => {
+  api.fetchEntitiesById.mockImplementation(async (entity: string) =>
+    entity === 'Product'
+      ? [
+          { id: 'paper', supplier_id: 's1' },
+          { id: 'ink', supplier_id: 's2' },
+        ]
+      : [
+          { id: 's1', status: 'active' },
+          { id: 's2', status: 'suspended' },
+        ],
+  );
+  await newRfq();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'manual' },
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Add 1 product supplier' }));
+  expect(
+    screen
+      .getAllByRole<HTMLInputElement>('textbox', { name: 'Supplier' })
+      .map((input) => input.value),
+  ).toEqual(['manual', 's1']);
+  expect(screen.queryByRole('button', { name: /product supplier/ })).toBeNull();
+});
+
+it('shows a past deadline and applies company-day shortcuts to the saved RFQ', async () => {
+  api.createEntity.mockResolvedValue({ id: 'rfq-1', status: 'draft' });
+  await newRfq();
+  const due = screen.getByLabelText<HTMLInputElement>('Responses due');
+  fireEvent.change(due, { target: { value: addDays(localIsoDay(), -1) } });
+  expect(screen.getByText(/deadline has already passed/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'In 7 days' }));
+  expect(due.value).toBe(addDays(localIsoDay(), 7));
+  const save = screen.getByRole('button', { name: 'Save draft RFQ' });
+  expect(save).toHaveProperty('disabled', false);
+  fireEvent.submit(save.closest('form')!);
+  await waitFor(() =>
+    expect(api.createEntity).toHaveBeenCalledWith(
+      'RFQ',
+      expect.objectContaining({
+        due_date: due.value,
+        status: 'draft',
+      }),
+    ),
+  );
+});
+
+it('blocks duplicate product lines until combined and allows undo', async () => {
+  await newRfq();
+  fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Product' })[1]!, {
+    target: { value: 'paper' },
+  });
+  const submit = screen.getByRole('button', { name: 'Save draft RFQ' });
+  expect(submit).toHaveProperty('disabled', true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Combine quantities' }));
+  expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveProperty('value', '2');
+  expect(submit).toHaveProperty('disabled', false);
+  fireEvent.click(screen.getByRole('button', { name: 'Undo combine' }));
+  expect(submit).toHaveProperty('disabled', true);
+});
+
+it('reports the actual state of an RFQ recovered after a dropped response', async () => {
+  api.createEntity.mockRejectedValue(new TypeError('Network down'));
+  api.getEntity.mockImplementation(async (_entity: string, id: string) => ({
+    id,
+    status: 'draft',
+    rfq_number: 'RFQ-42',
+  }));
+  await newRfq();
+  fireEvent.click(screen.getByRole('button', { name: 'Save and mark sent' }));
+  await waitFor(() =>
+    expect(api.toast).toHaveBeenCalledWith(expect.stringContaining('status “draft”'), 'info'),
+  );
+  expect(api.createEntity).toHaveBeenCalledOnce();
+  expect(api.getEntity).toHaveBeenCalledWith('RFQ', api.createEntity.mock.calls[0]?.[1].id);
 });
 
 it('sends a new RFQ with its suppliers and lines, as sent when asked', async () => {
@@ -98,6 +200,8 @@ it('counts unique suppliers, reports incomplete lines and never shows a price on
     fireEvent.change(picker, { target: { value: 'same' } });
   }
   expect(screen.getByText('Suppliers').nextElementSibling?.textContent).toBe('1');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove duplicates' }));
+  expect(screen.getAllByRole('textbox', { name: 'Supplier' })).toHaveLength(1);
   expect(screen.queryByText('Items subtotal')).toBeNull();
   fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
     target: { value: 'paper' },

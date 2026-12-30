@@ -1,8 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { announce, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { unitsIn, useItemUnits } from '@erp/kit/itemUnits';
-import { lineUnits, newLine, type LineDraft } from '../lib/orderComposer';
+import { duplicateLine, lineUnits, newLine, type LineDraft } from '../lib/orderComposer';
 
 export type ComposerLinesModel = ReturnType<typeof useComposerLines>;
 
@@ -27,6 +27,7 @@ export function useComposerLines({
   const focusLine = useRef<string | null>(null);
   const productInputs = useRef(new Map<string, HTMLInputElement>());
   const quoteSeq = useRef(new Map<string, symbol>());
+  const [removed, setRemoved] = useState<{ line: LineDraft; index: number } | null>(null);
   const toast = useToast();
   const units = useItemUnits(lines.map((l) => ({ product: l.productId, variant: l.variantId })));
 
@@ -49,7 +50,9 @@ export function useComposerLines({
     }
     const seq = Symbol();
     quoteSeq.current.set(line.id, seq);
-    update(line.id, { pricing: prices && !line.manualPrice ? 'pending' : undefined });
+    update(line.id, {
+      pricing: !line.manualPrice ? (prices ? 'pending' : 'unavailable') : undefined,
+    });
     let failed = false;
     void Promise.all([
       prices
@@ -81,7 +84,10 @@ export function useComposerLines({
             ? l
             : {
                 ...l,
-                pricing: prices && (failed || !Number.isFinite(unit)) ? 'unavailable' : undefined,
+                pricing:
+                  !l.manualPrice && (!prices || failed || !Number.isFinite(unit))
+                    ? 'unavailable'
+                    : undefined,
                 ...(product ? { productName: String(product['name'] ?? '') } : {}),
                 ...(!l.manualPrice && Number.isFinite(unit)
                   ? { unitPrice: line.unit ? unitsIn(unit, line.unit.units) : unit }
@@ -96,7 +102,12 @@ export function useComposerLines({
     lines,
     /** What each product can be entered in. */
     units,
-    resetQuotes: () => quoteSeq.current.clear(),
+    listPrices,
+    removed,
+    resetQuotes: () => {
+      quoteSeq.current.clear();
+      setRemoved(null);
+    },
     update,
     change: (line: LineDraft, patch: Partial<LineDraft>) => {
       update(line.id, patch);
@@ -111,12 +122,33 @@ export function useComposerLines({
       focusLine.current = line.id;
       setLines((prev) => [...prev, line]);
     },
+    duplicate: (index: number) => {
+      const source = lines[index];
+      if (!source) return;
+      const line = duplicateLine(source);
+      focusLine.current = line.id;
+      setLines((prev) => [...prev.slice(0, index + 1), line, ...prev.slice(index + 1)]);
+      if (line.productId && !line.manualPrice) quote(line, customerId);
+      announce(`Line ${index + 1} duplicated`);
+    },
     remove: (index: number) => {
-      quoteSeq.current.delete(lines[index]!.id);
+      const line = lines[index];
+      if (!line || lines.length <= 1) return;
+      quoteSeq.current.delete(line.id);
+      setRemoved({ line, index });
       const next = lines[index + 1] ?? lines[index - 1];
       focusLine.current = next?.id ?? null;
       setLines((prev) => prev.filter((_, i) => i !== index));
       announce(`Line ${index + 1} removed`);
+    },
+    restore: () => {
+      if (!removed) return;
+      const { line, index } = removed;
+      focusLine.current = line.id;
+      setLines((prev) => [...prev.slice(0, index), line, ...prev.slice(index)]);
+      setRemoved(null);
+      if (line.productId && !line.manualPrice) quote(line, customerId);
+      announce(`Line ${index + 1} restored`);
     },
     productInput: (id: string) => (input: HTMLInputElement | null) => {
       if (input) productInputs.current.set(id, input);

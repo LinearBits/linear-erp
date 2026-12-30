@@ -1,4 +1,4 @@
-import type { MouseEvent, Ref } from 'react';
+import { useMemo, useState, type MouseEvent, type Ref } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeftIcon,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import {
   Chip,
+  Btn,
   chromeText,
   cn,
   Field,
@@ -26,6 +27,7 @@ import {
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { StatusChip } from '@erp/components/CommerceBlocks';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpPanel } from '@erp/components/ErpPage';
 import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
@@ -108,6 +110,69 @@ export function OutlineNav({
         </button>
       ))}
     </nav>
+  );
+}
+
+export function ArticleSearch({
+  content,
+  onSelect,
+}: {
+  readonly content: string;
+  readonly onSelect: (from: number, to: number) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [index, setIndex] = useState(-1);
+  const matches = useMemo(() => {
+    if (!query) return [];
+    const pattern = new RegExp(query.replace(/[.*+?^{}()|[\]\\]/g, '\\$&'), 'giu');
+    return Array.from(content.matchAll(pattern), (match) => match.index);
+  }, [content, query]);
+  const select = (step: number) => {
+    const next =
+      index < 0
+        ? step > 0
+          ? 0
+          : matches.length - 1
+        : (index + step + matches.length) % matches.length;
+    const start = matches[next];
+    if (start === undefined) return;
+    setIndex(next);
+    onSelect(start, start + query.length);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <SearchField
+        label="Find in article"
+        placeholder="Find in article"
+        className="w-52 max-w-full"
+        value={query}
+        onChange={(value) => {
+          setQuery(value);
+          setIndex(-1);
+        }}
+        onClear={() => {
+          setQuery('');
+          setIndex(-1);
+        }}
+      />
+      {query && (
+        <>
+          <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+            {matches.length === 0
+              ? 'No matches'
+              : index >= 0 && index < matches.length
+                ? `${index + 1} of ${matches.length}`
+                : countOf(matches.length, 'match', 'matches')}
+          </span>
+          <Btn size="xs" variant="quiet" disabled={!matches.length} onClick={() => select(-1)}>
+            Previous match
+          </Btn>
+          <Btn size="xs" variant="quiet" disabled={!matches.length} onClick={() => select(1)}>
+            Next match
+          </Btn>
+        </>
+      )}
+    </div>
   );
 }
 

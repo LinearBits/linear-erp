@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { PackageIcon } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformModule } from '@linearbits/sdk';
@@ -57,15 +57,26 @@ const catalog: PlatformModule = {
 
 function Where() {
   const { pathname, search } = useLocation();
-  return <output aria-label="address">{`${pathname}${search}`}</output>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="address">{`${pathname}${search}`}</output>
+      <button type="button" tabIndex={0} onClick={() => void navigate(-1)}>
+        Back
+      </button>
+    </>
+  );
 }
 
-function show(can: (permission?: string) => boolean = () => true, enabled = ['catalog']) {
+function show(
+  can: (permission?: string) => boolean = () => true,
+  enabled = ['catalog'],
+  search = '',
+  modules = [catalog],
+) {
   render(
-    <MemoryRouter initialEntries={['/erp/templates/start']}>
-      <ErpRegistryContext.Provider
-        value={{ modules: [catalog], enabledModules: new Set(enabled), can }}
-      >
+    <MemoryRouter initialEntries={[`/erp/templates/start${search}`]}>
+      <ErpRegistryContext.Provider value={{ modules, enabledModules: new Set(enabled), can }}>
         <StartFromTemplatePage />
         <Where />
       </ErpRegistryContext.Provider>
@@ -105,6 +116,12 @@ describe('StartFromTemplatePage', () => {
       target: { value: 'weekly' },
     });
     expect(screen.getByRole('link', { name: /Weekly box/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template source' }), {
+      target: { value: 'mine' },
+    });
+    expect(screen.getByRole('link', { name: /Weekly box/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Fresh food/ })).toBeNull();
   });
 
   it('shows another kind when it is chosen', async () => {
@@ -139,6 +156,10 @@ describe('StartFromTemplatePage', () => {
     expect(screen.getByRole('link', { name: /Box of 12/ }).getAttribute('href')).toBe(
       '/erp/catalog/units?new=1&template=box',
     );
+    fireEvent.click(screen.getByRole('link', { name: /Box of 12/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(address()).toBe('/erp/templates/start?q=box');
+    expect(screen.getByRole('link', { name: /Box of 12/ })).toBeTruthy();
   });
 
   it('offers only what the viewer may add, in apps that are on', () => {
@@ -148,5 +169,61 @@ describe('StartFromTemplatePage', () => {
     cleanup();
     show(() => true, ['sales']);
     expect(screen.getByText('Nothing to start from here')).toBeTruthy();
+  });
+
+  it('combines app and source filters and clears them together', async () => {
+    const sales = {
+      ...catalog,
+      id: 'sales',
+      title: 'Sales',
+      entities: [surface('orders', { presets: [{ id: 'new', label: 'New order', values: {} }] })],
+    };
+    show(() => true, ['catalog', 'sales'], '?app=sales&source=built-in', [catalog, sales]);
+    expect(await screen.findByRole('link', { name: /New order/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Fresh food/ })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template source' }), {
+      target: { value: 'mine' },
+    });
+    expect(screen.queryByRole('link', { name: /New order/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(address()).toBe('/erp/templates/start');
+    expect(await screen.findByRole('button', { name: 'Fresh food' })).toBeTruthy();
+  });
+
+  it('pages through all matches and restores the search after returning from a form', async () => {
+    const many = {
+      ...catalog,
+      entities: [
+        surface('products', {
+          presets: Array.from({ length: 61 }, (_, i) => ({
+            id: `item ${i + 1}`,
+            label: `Stock ${i + 1}`,
+            values: {},
+          })),
+        }),
+      ],
+    };
+    show(() => true, ['catalog'], '?q=stock&source=built-in', [many]);
+    expect(await screen.findByText('1–60 of 61 templates')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(address()).toBe('/erp/templates/start?q=stock&source=built-in&page=2');
+    expect(screen.getByText('61–61 of 61 templates')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /Stock 61/ }));
+    expect(address()).toBe('/erp/catalog/products?new=1&template=item+61');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('link', { name: /Stock 61/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'App' }), {
+      target: { value: 'catalog' },
+    });
+    expect(address()).not.toContain('page=');
+    expect(screen.getByText('1–60 of 61 templates')).toBeTruthy();
+  });
+
+  it('keeps an unavailable kind from opening a different creation form', () => {
+    show((permission) => permission !== 'products:create', ['catalog'], '?kind=catalog.products');
+    expect(screen.getByText('This record type is unavailable')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Empty unit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show available types' }));
+    expect(screen.getByRole('link', { name: 'Empty unit' })).toBeTruthy();
   });
 });

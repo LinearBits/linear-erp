@@ -1,10 +1,14 @@
 import { useState } from 'react';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
+import { formatMoney } from '@erp/kit/format';
+import { ErpFormError } from '@erp/components/ErpFormError';
 import { SaveSheet } from '@erp/components/SaveSheet';
 import { currencyDecimals } from '../lib/liabilities';
 import {
+  adjustmentTotals,
+  MAX_TYPED_LINES,
   settlementPayload,
   TYPED_LINES,
   typedLineProblem,
@@ -29,6 +33,7 @@ export function SettlementSheet({
   employeeId,
   settlement,
   currency,
+  current,
   onClose,
   onDone,
 }: {
@@ -36,23 +41,42 @@ export function SettlementSheet({
   /** The draft it replaces, if there is one. */
   readonly settlement: Settlement | null;
   readonly currency: string | undefined;
+  readonly current: boolean;
   readonly onClose: () => void;
   readonly onDone: () => void;
 }) {
   const [initial] = useState(() => typedLinesOf(settlement));
+  const version = JSON.stringify([
+    settlement?.id,
+    settlement?.preparedAt,
+    settlement?.preparedBy,
+    settlement?.status,
+    settlement?.notes,
+    settlement?.lines,
+  ]);
+  const [openedVersion] = useState(version);
+  const stale = !current || version !== openedVersion;
   const [lines, setLines] = useState(initial);
+  const [removed, setRemoved] = useState<{ line: TypedLine; index: number } | null>(null);
   const [notes, setNotes] = useState(settlement?.notes ?? '');
   const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
   const [saving, setSaving] = useState(false);
+  const totals = adjustmentTotals(lines, currency);
+  const maximum = lines.length >= MAX_TYPED_LINES;
+  const money = (amount: number) => formatMoney(amount, currency);
   const change = (key: string, patch: Partial<TypedLine>) => {
     setLines((prior) => prior.map((line) => (line.key === key ? { ...line, ...patch } : line)));
     setProblems((prior) => ({ ...prior, [key]: '' }));
   };
-  const add = () =>
-    setLines((prior) => [
-      ...prior,
-      { key: crypto.randomUUID(), type: 'other_pay', name: '', amount: '', taxable: true },
-    ]);
+  const add = (copy?: TypedLine) => {
+    if (maximum) return;
+    const next: TypedLine = copy
+      ? { ...copy, key: crypto.randomUUID() }
+      : { key: crypto.randomUUID(), type: 'other_pay', name: '', amount: '', taxable: true };
+    setLines((prior) =>
+      copy ? prior.toSpliced(prior.indexOf(copy) + 1, 0, next) : [...prior, next],
+    );
+  };
   return (
     <SaveSheet
       title={settlement ? 'Prepare again' : 'Prepare the settlement'}
@@ -63,6 +87,7 @@ export function SettlementSheet({
       saving={saving}
       setSaving={setSaving}
       check={() => {
+        if (stale || lines.length > MAX_TYPED_LINES) return false;
         const found = Object.fromEntries(
           lines.map((line) => [line.key, typedLineProblem(line, currency)]),
         );
@@ -75,6 +100,20 @@ export function SettlementSheet({
       onClose={onClose}
       onDone={onDone}
     >
+      {stale && (
+        <ErpFormError>
+          The settlement changed or could not refresh. Reopen it before saving.
+        </ErpFormError>
+      )}
+      {lines.length > 0 && totals && (
+        <div role="status" className={cn(chromeText.sm, 'flex flex-wrap gap-3 text-ink2')}>
+          <span>Other pay {money(totals.pay)}</span>
+          <span>Deductions {money(totals.deductions)}</span>
+          <span className="font-medium text-ink">
+            Manual adjustments {money(totals.difference)}
+          </span>
+        </div>
+      )}
       {lines.map((line, index) => {
         const kind = TYPED_LINES.find((t) => t.value === line.type);
         return (
@@ -103,7 +142,11 @@ export function SettlementSheet({
                   ))}
                 </select>
               </Field>
-              <Field label="Amount" required>
+              <Field
+                label="Amount"
+                required
+                error={line.name.trim() ? problems[line.key] || undefined : undefined}
+              >
                 <TextInput
                   type="number"
                   inputMode="decimal"
@@ -115,7 +158,11 @@ export function SettlementSheet({
                 />
               </Field>
             </div>
-            <Field label="What it is" required error={problems[line.key] || undefined}>
+            <Field
+              label="What it is"
+              required
+              error={!line.name.trim() ? problems[line.key] || undefined : undefined}
+            >
               <TextInput
                 value={line.name}
                 placeholder={kind?.placeholder}
@@ -137,9 +184,23 @@ export function SettlementSheet({
                 type="button"
                 size="sm"
                 variant="ghost"
+                disabled={maximum}
+                icon={<CopyIcon className="size-3.5" />}
+                aria-label={`Duplicate line ${index + 1}`}
+                onClick={() => add(line)}
+              >
+                Duplicate
+              </Btn>
+              <Btn
+                type="button"
+                size="sm"
+                variant="ghost"
                 icon={<Trash2Icon className="size-3.5" />}
                 aria-label={`Remove line ${index + 1}`}
-                onClick={() => setLines((prior) => prior.filter((l) => l.key !== line.key))}
+                onClick={() => {
+                  setRemoved({ line, index });
+                  setLines((prior) => prior.filter((l) => l.key !== line.key));
+                }}
               >
                 Remove
               </Btn>
@@ -152,11 +213,26 @@ export function SettlementSheet({
         size="sm"
         variant="quiet"
         icon={<PlusIcon className="size-3.5" />}
-        disabled={saving}
-        onClick={add}
+        disabled={saving || maximum}
+        onClick={() => add()}
       >
         Add other pay, equipment or a deduction
       </Btn>
+      {maximum && <p className={cn(chromeText.sm, 'text-ink2')}>The limit is 50 manual lines.</p>}
+      {removed && (
+        <Btn
+          type="button"
+          variant="quiet"
+          size="sm"
+          disabled={saving || maximum}
+          onClick={() => {
+            setLines((prior) => prior.toSpliced(removed.index, 0, removed.line));
+            setRemoved(null);
+          }}
+        >
+          Undo removal
+        </Btn>
+      )}
       <Field label="Notes" hint="Printed on the settlement.">
         <TextArea
           placeholder="The last week is paid with this settlement."

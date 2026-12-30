@@ -133,8 +133,19 @@ vi.mock('@linearbits/sdk/ui', async (original) => ({
   useToast: () => ({ push: state.toast }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPage: ({
+    title,
+    children,
+    actions,
+  }: {
+    readonly title: string;
+    readonly children: ReactNode;
+    readonly actions?: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
   ),
 }));
 
@@ -184,6 +195,32 @@ describe('ReplenishmentPlanPage', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Covered products' }));
     expect(within(table()).getByText('Olive oil')).toBeTruthy();
     expect(within(table()).getByText('Beyond the plan')).toBeTruthy();
+  });
+
+  it('drafts only visible selections and locks the plan until it refreshes', async () => {
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find products' }), {
+      target: { value: 'R-1' },
+    });
+    expect(within(table()).queryByText('Flour')).toBeNull();
+    const draft = screen.getByRole('button', { name: /Draft 1 order/ });
+    fireEvent.click(draft);
+    await waitFor(() => expect(state.create).toHaveBeenCalledTimes(1));
+    expect(state.create.mock.calls[0]?.[1]).toMatchObject({ supplier_id: 'v1' });
+    expect(screen.getByRole('button', { name: /Draft 1 order/ })).toHaveProperty('disabled', true);
+  });
+
+  it('refuses incomplete plans and skips held-back suggestions', () => {
+    state.plan = {
+      ...plan,
+      truncated: true,
+      items: [item({ held_back: true }), item({ model_id: 'other', product_id: 'other' })],
+    };
+    show();
+    expect(screen.getByRole('button', { name: /Draft 1 order/ })).toHaveProperty('disabled', true);
+    expect(
+      screen.getByRole('button', { name: /Download Replenishment plan .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
   });
 
   it('reads the plan again when its settings change', () => {

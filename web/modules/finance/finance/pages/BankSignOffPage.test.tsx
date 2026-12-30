@@ -133,6 +133,34 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Sign off a statement', () => {
+  it('filters outstanding lines independently from the statement totals', () => {
+    open();
+    type(/^Opening balance/, '560');
+    type(/^Closing balance/, '840');
+    fireEvent.click(screen.getByText('Check 14'));
+    fireEvent.change(screen.getByLabelText('Booking timing'), { target: { value: 'later' } });
+    const table = screen.getByRole('table', { name: 'Ledger lines not on the statement yet' });
+    expect(table.textContent).toContain('Receipt');
+    expect(table.textContent).not.toContain('Check 14');
+    expect(signOff().disabled).toBe(false);
+    type(/^Find outstanding lines/, 'none');
+    expect(screen.getByText('No matching ledger lines')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear line filters' }));
+    expect(table.textContent).toContain('Check 14');
+  });
+
+  it('clears balances on statement changes and refuses impossible date ranges', () => {
+    open();
+    type(/^Opening balance/, '560');
+    type(/^Closing balance/, '840');
+    type(/^Last day of the statement/, '2026-03-28');
+    expect(screen.getByLabelText(/^Closing balance/)).toHaveProperty('value', '');
+    type(/^First day/, '2026-03-30');
+    expect(screen.getByText(/Choose valid statement dates/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Sign off/ })).toBeNull();
+    expect(mocks.keys).not.toContain('fn:getBankSignOff:bank:2026-03-30:2026-03-28');
+  });
+
   it('walks a first statement to its sign-off', async () => {
     open();
     expect(mocks.keys).toContain('fn:getBankSignOff:bank:2026-03-01:2026-03-31');

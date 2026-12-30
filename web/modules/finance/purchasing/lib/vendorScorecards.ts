@@ -74,7 +74,7 @@ export function fetchVendorScorecards(
   days: number,
   signal?: AbortSignal,
 ): Promise<VendorScorecards> {
-  return callErpFunction<VendorScorecards>('getVendorScorecards', { days }, signal);
+  return callErpFunction<VendorScorecards>('getVendorScorecards', { days, limit: 200 }, signal);
 }
 
 type Tone = 'good' | 'accent' | 'warn' | 'bad' | 'muted';
@@ -91,9 +91,27 @@ export function gradeCopy(card: Pick<VendorScorecard, 'grade' | 'score'>): {
   return { label: `${card.grade} · ${Math.floor(card.score)}`, tone: GRADE_TONES[card.grade] };
 }
 
-/** "92%", or a dash when there was nothing to measure. */
+/** Keep the report's one decimal place, including rates just below 100%. */
 export function rateText(rate: number | null): string {
-  return rate === null ? '—' : `${Math.round(rate)}%`;
+  return rate === null ? '—' : `${Math.round(rate * 10) / 10}%`;
+}
+
+export function weightedMeasures(card: VendorScorecard, weights: ScoreWeights) {
+  const parts = [
+    { label: 'Units on time', rate: card.on_time_rate, weight: weights.on_time },
+    { label: 'Units received', rate: card.in_full_rate, weight: weights.in_full },
+    { label: 'Price within tolerance', rate: card.price_rate, weight: weights.price },
+    { label: 'Problem-free receipts', rate: card.quality_rate, weight: weights.quality },
+  ];
+  const total = parts.reduce(
+    (sum, part) => sum + (part.rate !== null && part.weight > 0 ? part.weight : 0),
+    0,
+  );
+  return parts.map((part) => ({
+    label: part.label,
+    rate: part.rate,
+    share: total > 0 && part.rate !== null && part.weight > 0 ? (100 * part.weight) / total : null,
+  }));
 }
 
 /** The tone of one rate: good from 95, a warning under 85, bad under 70. */
@@ -128,9 +146,8 @@ export function cardNotes(card: VendorScorecard): string[] {
   if (card.late_days !== null)
     out.push(`What came late came ${daysText(card.late_days)} late on average.`);
   if (card.price_rate !== null && card.price_rate < 100) {
-    const above = Math.max(1, Math.round((card.billed_lines * (100 - card.price_rate)) / 100));
     out.push(
-      `${above} of ${card.billed_lines} billed ${card.billed_lines === 1 ? 'line was' : 'lines were'} charged above the ordered price.`,
+      `${rateText(card.price_rate)} of ${card.billed_lines} compared ${card.billed_lines === 1 ? 'line was' : 'lines were'} within price tolerance.`,
     );
   }
   if (card.score === null)
@@ -150,7 +167,7 @@ export function cardNotes(card: VendorScorecard): string[] {
   if (card.quality_rate === null && card.receipts > 0)
     out.push('Receiving recorded no inspection result, so quality is not part of the score.');
   if (card.price_rate === null && card.receipts > 0)
-    out.push('No bill was raised against these receipts, so price is not part of the score.');
+    out.push('No billed lines could be compared, so price is not part of the score.');
   return out;
 }
 

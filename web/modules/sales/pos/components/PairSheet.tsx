@@ -42,26 +42,31 @@ const METHODS: readonly {
 
 function watchPairingLink(
   link: { readonly linkId: string; readonly expiresInSeconds: number },
-  onStatus: (status: 'pending' | 'claimed' | 'expired') => void,
+  onStatus: (status: 'claimed' | 'expired' | 'unknown') => void,
   onLeft: (left: number) => void,
   onPaired: () => void,
 ): () => void {
   const started = Date.now();
   const controller = new AbortController();
   let active = true;
+  let checking = false;
   const poll = window.setInterval(() => {
+    if (checking) return;
+    checking = true;
     import('../lib/posApi')
       .then(({ pairingStatus }) => pairingStatus(link.linkId, controller.signal))
       .then(
         (next) => {
           if (!active) return;
-          if (next === 'pending' || next === 'claimed' || next === 'expired') {
-            onStatus(next);
-          }
-          if (next !== 'pending') window.clearInterval(poll);
+          checking = false;
+          if (next === 'pending') return;
+          onStatus(next === 'claimed' || next === 'expired' ? next : 'unknown');
+          window.clearInterval(poll);
           if (next === 'claimed') onPaired();
         },
-        () => undefined,
+        () => {
+          checking = false;
+        },
       );
   }, POLL_MS);
   const tick = window.setInterval(() => {
@@ -117,9 +122,9 @@ export function PairSheet({
   }, [registerId, rows]);
 
   useEffect(() => {
-    if (!link) return undefined;
+    if (!link || status !== 'pending') return undefined;
     return watchPairingLink(link, setStatus, setLeft, onPaired);
-  }, [link, onPaired]);
+  }, [link, onPaired, status]);
 
   const live = link !== null && status === 'pending' && left > 0;
   const pct =
@@ -185,9 +190,14 @@ export function PairSheet({
       ? { tone: 'good' as const, text: 'Paired. The terminal is ready for cashier sign-in.' }
       : status === 'revoked'
         ? { tone: 'bad' as const, text: 'Revoked. The credential no longer works.' }
-        : link && left === 0
-          ? { tone: 'warn' as const, text: 'Expired. Generate a new one.' }
-          : null;
+        : status === 'unknown'
+          ? {
+              tone: 'warn' as const,
+              text: 'This credential is no longer available. Generate a new one.',
+            }
+          : status === 'expired' || (link && left === 0)
+            ? { tone: 'warn' as const, text: 'Expired. Generate a new one.' }
+            : null;
 
   const qrHref = link ? pairingAbsoluteUrl(link.qrUrl, link.pairingToken) : '';
 
@@ -295,7 +305,7 @@ export function PairSheet({
 
         {link && (
           <div className="flex flex-col items-center gap-2.5 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 p-4">
-            {link.method === 'numeric' && (
+            {live && link.method === 'numeric' && (
               <>
                 <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   One-time pairing code
@@ -330,7 +340,7 @@ export function PairSheet({
               </>
             )}
 
-            {link.method === 'nfc' && (
+            {live && link.method === 'nfc' && (
               <>
                 <p className="font-mono text-[12px] tracking-[0.08em] text-ink3 uppercase">
                   Text for the tap card

@@ -5,7 +5,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ShopperCart, ShopperWelcome } from '../components/ShopperScreen';
 import { KioskFrame } from '../components/WholeWindow';
-import type { DisplayOffer } from '../lib/customerDisplay';
+import { DISPLAY_STALE_MS, type DisplayOffer, type DisplayState } from '../lib/customerDisplay';
 import { displayChannelsSupported, useDisplaySubscriber } from '../lib/useDisplayChannel';
 import { useFullScreen } from '../lib/useFullScreen';
 
@@ -19,8 +19,20 @@ const NO_OFFERS: readonly DisplayOffer[] = [];
  */
 export default function CustomerScreenPage() {
   const [registerId] = useQueryParam('register', '');
-  const states = useDisplaySubscriber(registerId ? [registerId] : []);
-  const state = registerId ? states[registerId] : undefined;
+  return <RegisterDisplay key={registerId} registerId={registerId} />;
+}
+
+function RegisterDisplay({ registerId }: { readonly registerId: string }) {
+  const [reconnect, setReconnect] = useState(0);
+  const states = useDisplaySubscriber(registerId ? [registerId] : [], reconnect);
+  const latest = registerId ? states[registerId] : undefined;
+  const [stale, setStale] = useState<DisplayState | undefined>();
+  const state = stale === latest ? undefined : latest;
+  useEffect(() => {
+    if (!latest || latest.phase === 'idle') return;
+    const timer = window.setTimeout(() => setStale(latest), DISPLAY_STALE_MS);
+    return () => window.clearTimeout(timer);
+  }, [latest]);
   const full = useFullScreen();
   // The welcome keeps the shop's name between two shifts, when no till is open.
   const [shop, setShop] = useState<{
@@ -53,9 +65,14 @@ export default function CustomerScreenPage() {
             <span className={cn(chromeText.sm, 'text-ink3')}>Served by {state.cashierName}</span>
           )}
           {!state && !problem && (
-            <span role="status" className={cn(chromeText.sm, 'text-ink3')}>
-              Waiting for the till
-            </span>
+            <>
+              <span role="status" className={cn(chromeText.sm, 'text-ink3')}>
+                Waiting for the till
+              </span>
+              <Btn size="sm" variant="quiet" onClick={() => setReconnect((count) => count + 1)}>
+                Reconnect
+              </Btn>
+            </>
           )}
           {full.supported && (
             <Btn

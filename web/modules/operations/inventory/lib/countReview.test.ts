@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { toReviewLine, unitWords, varianceTotals, weightOf, type ReviewLine } from './countReview';
+import {
+  reviewRows,
+  toReviewLine,
+  unitWords,
+  varianceTotals,
+  weightOf,
+  type ReviewLine,
+} from './countReview';
 
 const line = (patch: Partial<ReviewLine>): ReviewLine => ({
   id: 'l1',
@@ -16,6 +23,46 @@ const line = (patch: Partial<ReviewLine>): ReviewLine => ({
 });
 
 describe('count review lines', () => {
+  it('isolates shortages, surpluses, uncounted items and serial changes even with zero net variance', () => {
+    const rows = [
+      line({ id: 's', variance: -1, sku: 'A-01' }),
+      line({ id: 'o', variance: 2 }),
+      line({ id: 'u', counted: null, variance: null }),
+      line({ id: 't', units: ['Missing: S-12', 'Found: S-14'] }),
+    ];
+    expect(reviewRows(rows, 'short', '', undefined, false).map((row) => row.id)).toEqual(['s']);
+    expect(reviewRows(rows, 'over', '', undefined, false).map((row) => row.id)).toEqual(['o']);
+    expect(reviewRows(rows, 'uncounted', '', undefined, false).map((row) => row.id)).toEqual(['u']);
+    expect(reviewRows(rows, 'differences', 's-14', undefined, false).map((row) => row.id)).toEqual([
+      't',
+    ]);
+    expect(reviewRows(rows, 'units', '', undefined, false).map((row) => row.id)).toEqual(['t']);
+  });
+
+  it('redacts book values, costs, added status and serial differences in blind views', () => {
+    const rows = [
+      line({ sku: 'A-01', cost: 99, added: true, variance: 2, units: ['Missing: S-12'] }),
+    ];
+    expect(reviewRows(rows, '', 'S-12', undefined, true)).toEqual([]);
+    expect(reviewRows(rows, '', 'A-01', undefined, true)[0]).toMatchObject({
+      expected: null,
+      variance: null,
+      counted: 10,
+      cost: 0,
+      added: false,
+      units: [],
+    });
+  });
+
+  it('preserves a variant cost of zero and does not infer a variance on an uncounted line', () => {
+    const r = toReviewLine(
+      { id: 'i1', expected_quantity: 5, counted_quantity: null, variance: 0 },
+      { id: 'p1', cost_price: 4 },
+      { id: 'v1', cost_price: 0 },
+    );
+    expect(r).toMatchObject({ cost: 0, variance: null, expected: 5, counted: null });
+  });
+
   it('names a line from its product and variant, preferring the variant SKU and cost', () => {
     const row = { id: 'i1', expected_quantity: 5, counted_quantity: 3, variance: -2 };
     const product = { id: 'p1', name: 'Widget', sku: 'W', cost_price: 4 };

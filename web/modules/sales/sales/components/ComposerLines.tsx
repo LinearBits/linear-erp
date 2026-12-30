@@ -1,4 +1,4 @@
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlusIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
 import { packLabel } from '@erp/kit/itemUnits';
@@ -29,9 +29,28 @@ export function ComposerLines({
       count={lines.length}
       actions={
         locked ? undefined : (
-          <Btn size="xs" variant="ghost" icon={<PlusIcon className="size-3" />} onClick={model.add}>
-            Add line
-          </Btn>
+          <>
+            {model.removed && (
+              <Btn
+                type="button"
+                size="xs"
+                variant="quiet"
+                icon={<Undo2Icon className="size-3" />}
+                onClick={model.restore}
+              >
+                Undo remove
+              </Btn>
+            )}
+            <Btn
+              type="button"
+              size="xs"
+              variant="ghost"
+              icon={<PlusIcon className="size-3" />}
+              onClick={model.add}
+            >
+              Add line
+            </Btn>
+          </>
         )
       }
       bodyClassName="divide-y divide-edge"
@@ -127,6 +146,7 @@ function EditableLine({
                 unit: null,
                 productName: '',
                 manualPrice: false,
+                variantPending: Boolean(productId),
                 ...(productId ? { description: '' } : {}),
               })
             }
@@ -134,11 +154,14 @@ function EditableLine({
         </Field>
         {line.productId && (
           <ComposerVariantSelect
+            key={line.productId}
             productId={line.productId}
             value={line.variantId}
+            onPending={(variantPending) => model.update(line.id, { variantPending })}
             onChange={(variantId) =>
               model.change(line, {
                 variantId,
+                variantPending: false,
                 ...(line.unit ? { unit: null, manualPrice: false } : {}),
               })
             }
@@ -176,14 +199,28 @@ function EditableLine({
         />
         <UnitsNote count={line.quantity} unit={line.unit} own={own} />
       </Field>
-      <Field label={line.unit ? `Price of one ${line.unit.name}` : 'Unit price'} dense>
-        <NumberBox
-          min="0"
-          className="text-end tabular-nums"
-          value={line.unitPrice}
-          onValue={(unitPrice) => model.update(line.id, { unitPrice, manualPrice: true })}
-        />
-      </Field>
+      <div className="min-w-0">
+        <Field label={line.unit ? `Price of one ${line.unit.name}` : 'Unit price'} dense>
+          <NumberBox
+            min="0"
+            className="text-end tabular-nums"
+            value={line.unitPrice}
+            onValue={(unitPrice) => model.update(line.id, { unitPrice, manualPrice: true })}
+          />
+        </Field>
+        {line.productId &&
+          model.listPrices &&
+          (line.manualPrice || line.pricing === 'unavailable') && (
+            <Btn
+              type="button"
+              size="xs"
+              variant="quiet"
+              onClick={() => model.change(line, { manualPrice: false })}
+            >
+              {line.manualPrice ? 'Use list price' : 'Retry price'}
+            </Btn>
+          )}
+      </div>
       <div className="grid grid-cols-[minmax(0,1fr)_3.75rem] items-end gap-1">
         <Field label="Discount" dense>
           <NumberBox
@@ -214,15 +251,27 @@ function EditableLine({
           {money(lineAmount(line))}
         </output>
       </div>
-      <Btn
-        size="xs"
-        variant="quiet"
-        disabled={model.lines.length <= 1}
-        icon={<Trash2Icon className="size-3.5" />}
-        onClick={() => model.remove(index)}
-        aria-label={`Remove line ${index + 1}`}
-        title="Remove line"
-      />
+      <div className="flex flex-wrap gap-1">
+        <Btn
+          type="button"
+          size="xs"
+          variant="quiet"
+          icon={<CopyIcon className="size-3.5" />}
+          onClick={() => model.duplicate(index)}
+          aria-label={`Duplicate line ${index + 1}`}
+          title="Duplicate line"
+        />
+        <Btn
+          type="button"
+          size="xs"
+          variant="quiet"
+          disabled={model.lines.length <= 1}
+          icon={<Trash2Icon className="size-3.5" />}
+          onClick={() => model.remove(index)}
+          aria-label={`Remove line ${index + 1}`}
+          title="Remove line"
+        />
+      </div>
     </div>
   );
 }

@@ -163,10 +163,17 @@ func ResolveUsersJSONPath(seedDataDir string, profile string) (string, error) {
 // AutoDetectSeedDataDir returns SEED_DATA_DIR if set and valid, else finds db/seed/data under cwd
 // that contains a resolvable users.json for the given profile.
 func AutoDetectSeedDataDir(profile string) (string, error) {
-	if d := os.Getenv("SEED_DATA_DIR"); d != "" {
-		if _, err := ResolveUsersJSONPath(d, profile); err == nil {
-			return d, nil
+	hasProfile := func(dir string) bool {
+		//nolint:gosec // G703: the operator selects the local seed root; this checks its directory metadata.
+		info, err := os.Stat(dir)
+		if err != nil || !info.IsDir() {
+			return false
 		}
+		_, err = ResolveUsersJSONPath(dir, profile)
+		return err == nil
+	}
+	if dir := os.Getenv("SEED_DATA_DIR"); dir != "" && hasProfile(dir) {
+		return dir, nil
 	}
 	cwd, _ := os.Getwd()
 	for dir := cwd; ; dir = filepath.Dir(dir) {
@@ -175,7 +182,7 @@ func AutoDetectSeedDataDir(profile string) (string, error) {
 			filepath.Join(dir, "backend", "db", "seed", "data"),
 		}
 		for _, candidate := range candidates {
-			if _, err := ResolveUsersJSONPath(candidate, profile); err == nil {
+			if hasProfile(candidate) {
 				return candidate, nil
 			}
 		}

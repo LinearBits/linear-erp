@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import {
   AlertTriangleIcon,
   ArrowLeftRightIcon,
@@ -13,7 +12,6 @@ import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui'
 import { formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
@@ -25,7 +23,7 @@ import { Segments } from '@erp/components/Segments';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { financeAdvisors } from '../lib/advisors';
 import { bucketLabels } from '../lib/aging';
-import { financePath, journalPath, recordPaymentPath } from '../lib/links';
+import { financePath, recordPaymentPath } from '../lib/links';
 import { TREND_SPANS, type TrendSpan } from '../lib/periods';
 import { AgingMiniBar } from '../components/AgingMiniBars';
 import {
@@ -33,7 +31,7 @@ import {
   BillsDueList,
   FinanceShortcuts,
   InvoiceLedgerSummary,
-  latestJournalColumns,
+  LatestPostings,
   TrendFigures,
 } from '../components/DashboardParts';
 import { HeadlineKpis, WorkingCapitalKpis } from '../components/DashboardKpis';
@@ -43,7 +41,6 @@ import { AGING_LIMITS, useFinanceOverview } from '../components/useFinanceOvervi
 import { useUrlParams } from '../components/useUrlParams';
 
 const AGING_LABELS = bucketLabels(AGING_LIMITS);
-const BILLS_DUE_SHOWN = 6;
 
 function isSpan(value: unknown): value is TrendSpan {
   return TREND_SPANS.some((s) => s.value === value);
@@ -55,7 +52,6 @@ function isSpan(value: unknown): value is TrendSpan {
  * attention, and the latest postings.
  */
 export default function FinanceDashboardPage() {
-  const navigate = useNavigate();
   const can = useErpCan();
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
@@ -85,8 +81,13 @@ export default function FinanceDashboardPage() {
   const headlineError = [metrics, sheet, o.kpiWindow, o.cashFlow].find(
     (read) => read.lastError || read.error,
   );
-  const checkingAlerts = alertReads.some((read) => read.loading && !read.data);
+  const checkingAlerts = alertReads.some((read) => read.loading);
   const incompleteAlerts = alertReads.some((read) => !read.data);
+  const invoiceError = [o.salesInvoiceMetrics, o.purchaseInvoiceMetrics].find(
+    (read) => read.lastError || read.error,
+  );
+  const journalError = journals.lastError || journals.error;
+  const trendError = trend.lastError || trend.error;
 
   const advisors = financeAdvisors({
     metrics: canPayments ? metrics.data : undefined,
@@ -162,7 +163,7 @@ export default function FinanceDashboardPage() {
                     },
                   ]
                 : []),
-              ...(canJournals
+              ...(canJournals && can('journalentry:create')
                 ? [
                     {
                       id: 'je',
@@ -172,7 +173,7 @@ export default function FinanceDashboardPage() {
                     },
                   ]
                 : []),
-              ...(canJournals
+              ...(can('invoice:create')
                 ? [
                     {
                       id: 'bill',
@@ -208,7 +209,7 @@ export default function FinanceDashboardPage() {
                     },
                   ]
                 : []),
-              ...(canJournals
+              ...(can('fiscalperiod:view')
                 ? [
                     {
                       id: 'close',
@@ -257,20 +258,26 @@ export default function FinanceDashboardPage() {
                 }
               >
                 <ErpStack tight>
-                  {trend.error && !trend.data ? (
+                  {trendError && (
                     <LoadFailed
                       bare
-                      title="Could not load the trend"
-                      error={trend.error}
+                      quiet={Boolean(trend.data)}
+                      title={
+                        trend.data ? 'Could not refresh the trend' : 'Could not load the trend'
+                      }
+                      error={trendError}
                       onRetry={trend.reload}
                     />
-                  ) : trend.loading && !trend.data ? (
+                  )}
+                  {trend.loading && !trend.data ? (
                     <div
                       className="h-52 animate-pulse rounded-[var(--radius)] bg-panel2 motion-reduce:animate-none"
                       aria-label="Loading the trend"
                       role="status"
                     />
-                  ) : o.revenue === 0 && o.costs === 0 ? (
+                  ) : !trend.data && trendError ? null : !o.points.some(
+                      (point) => point.revenue || point.expenses || point.net,
+                    ) ? (
                     <EmptyState
                       illustration="empty-table"
                       layout="inline"
@@ -311,28 +318,24 @@ export default function FinanceDashboardPage() {
                   </ButtonLink>
                 }
               >
-                {journals.error && !journals.data ? (
+                {journalError && (
                   <LoadFailed
                     bare
-                    title="Could not load the journals"
-                    error={journals.error}
+                    quiet={Boolean(journals.data)}
+                    title={
+                      journals.data
+                        ? 'Could not refresh the journals'
+                        : 'Could not load the journals'
+                    }
+                    error={journalError}
                     onRetry={journals.reload}
                   />
-                ) : (
-                  <DataTable
-                    label="Latest posted journals"
-                    columns={latestJournalColumns(money)}
-                    rows={journals.data?.items ?? []}
-                    rowKey={(r, i) => (typeof r.id === 'string' ? r.id : String(i))}
-                    loading={journals.loading}
-                    onRowActivate={(r) => {
-                      if (typeof r.id === 'string') void navigate(journalPath(r.id));
-                    }}
-                    empty={{
-                      icon: <BookOpenTextIcon />,
-                      title: 'No journals posted yet',
-                      hint: 'Sales, invoices, payments, and expenses post their journals here.',
-                    }}
+                )}
+                {(!journalError || journals.data) && (
+                  <LatestPostings
+                    journals={journals.data?.items ?? []}
+                    loading={journals.loading && !journals.data}
+                    money={money}
                   />
                 )}
               </ErpSection>
@@ -370,20 +373,33 @@ export default function FinanceDashboardPage() {
                 </ul>
               )}
             </ErpSection>
-            {canInvoices && (o.salesInvoiceMetrics.data || o.purchaseInvoiceMetrics.data) && (
-              <ErpSection title="Invoice ledger summary">
-                <InvoiceLedgerSummary
-                  sales={o.salesInvoiceMetrics.data}
-                  purchase={o.purchaseInvoiceMetrics.data}
-                  money={money}
-                />
-              </ErpSection>
-            )}
+            {canInvoices &&
+              (o.salesInvoiceMetrics.data || o.purchaseInvoiceMetrics.data || invoiceError) && (
+                <ErpSection title="Invoice ledger summary">
+                  {invoiceError && (
+                    <LoadFailed
+                      title="Could not refresh invoice totals"
+                      bare
+                      quiet
+                      error={invoiceError.lastError || invoiceError.error}
+                      onRetry={() => {
+                        o.salesInvoiceMetrics.reload();
+                        o.purchaseInvoiceMetrics.reload();
+                      }}
+                    />
+                  )}
+                  <InvoiceLedgerSummary
+                    sales={o.salesInvoiceMetrics.data}
+                    purchase={o.purchaseInvoiceMetrics.data}
+                    money={money}
+                  />
+                </ErpSection>
+              )}
             {canInvoices && (
               <ErpSection
                 title="Aging"
                 actions={
-                  receivables.data || payables.data ? (
+                  receivables.data && payables.data ? (
                     <SegmentedBarSvg
                       width={64}
                       height={5}
@@ -473,9 +489,14 @@ export default function FinanceDashboardPage() {
                   <AllClear>No bill falls due in the next 7 days.</AllClear>
                 ) : (
                   <BillsDueList
-                    bills={o.billsDue.slice(0, BILLS_DUE_SHOWN)}
+                    bills={o.billsDue}
                     money={money}
-                    canPay={can('payment:create')}
+                    canPay={
+                      can('payment:create') &&
+                      !payables.loading &&
+                      !payables.error &&
+                      !payables.lastError
+                    }
                   />
                 )}
               </ErpSection>

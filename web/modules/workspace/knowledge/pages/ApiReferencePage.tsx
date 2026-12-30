@@ -8,6 +8,7 @@ import { formatCount, showingOf } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
@@ -20,7 +21,13 @@ import {
   API_READ_ONLY_FUNCTIONS,
   API_ROUTES,
 } from '../lib/apiCatalog';
-import { apiAreas, entityEndpoints, functionEndpoint, type ApiRoute } from '../lib/apiDocs';
+import {
+  apiAreas,
+  entityEndpoints,
+  functionEndpoint,
+  listExample,
+  type ApiRoute,
+} from '../lib/apiDocs';
 
 type Tab = 'records' | 'functions' | 'all';
 
@@ -41,6 +48,7 @@ const METHOD_TONE: Readonly<Record<string, 'good' | 'accent' | 'warn' | 'bad' | 
 
 const READ_ONLY_ENTITIES = new Set(API_READ_ONLY_ENTITIES);
 const READ_ONLY_FUNCTIONS = new Set(API_READ_ONLY_FUNCTIONS);
+const METHODS = [...new Set(API_ROUTES.map(([method]) => method))].sort();
 const FUNCTION_LIMIT = 120;
 
 const REQUEST_HEADERS = [
@@ -69,7 +77,10 @@ function RouteList({
               {method}
             </Chip>
           </span>
-          <code className={cn(chromeText.xs, 'min-w-0 break-all font-mono text-ink')}>{path}</code>
+          <code className={cn(chromeText.xs, 'min-w-0 flex-1 break-all font-mono text-ink')}>
+            {path}
+          </code>
+          <CopyButton value={path} label={`Copy ${method} ${path}`} />
         </li>
       ))}
     </ul>
@@ -94,6 +105,8 @@ export default function ApiReferencePage() {
     allowed: API_ENTITIES,
   });
   const [typed, setFilter] = useQueryText('q');
+  const [method, setMethod] = useQueryParam('method', '', { allowed: METHODS });
+  const [access, setAccess] = useQueryParam('access', '', { allowed: ['read'] });
   const filter = useDeferredValue(typed);
   const [showAll, setShowAll] = useScreenPref<boolean>('allFunctions', false);
   const base = useMemo(() => {
@@ -103,25 +116,43 @@ export default function ApiReferencePage() {
       : url;
   }, []);
   const needle = filter.trim().toLowerCase();
-  const areas = useMemo(() => apiAreas(API_ROUTES, tab === 'all' ? filter : ''), [tab, filter]);
-  const records = useMemo(() => entityEndpoints(API_ROUTES, entity), [entity]);
+  const routes = useMemo(
+    () => (method ? API_ROUTES.filter(([verb]) => verb === method) : API_ROUTES),
+    [method],
+  );
+  const areas = useMemo(() => apiAreas(routes, filter), [routes, filter]);
+  const records = useMemo(
+    () => entityEndpoints(routes, entity, READ_ONLY_ENTITIES.has(entity)),
+    [routes, entity],
+  );
+  const example = listExample(base, entity);
+  const functionNeedle = needle.replace(/^(?:post\s+)?(?:\/api\/v1)?\/functions\//, '');
   const functions = useMemo(
-    () => API_FUNCTIONS.filter((fn) => !needle || fn.toLowerCase().includes(needle)),
-    [needle],
+    () =>
+      API_FUNCTIONS.filter(
+        (fn) =>
+          (access !== 'read' || READ_ONLY_FUNCTIONS.has(fn)) &&
+          (!functionNeedle || fn.toLowerCase().includes(functionNeedle)),
+      ),
+    [functionNeedle, access],
   );
   const limited = !showAll && functions.length > FUNCTION_LIMIT;
   const shownFunctions = limited ? functions.slice(0, FUNCTION_LIMIT) : functions;
   const noMatches = (what: 'function' | 'endpoint') => (
     <NoMatches
       icon={what === 'function' ? <FunctionSquareIcon /> : <RouteIcon />}
-      title={`No ${what} matches “${filter.trim()}”`}
+      title={needle ? `No ${what} matches “${filter.trim()}”` : `No ${what} matches these filters`}
       hint={
         what === 'function'
           ? 'Try part of the name, like invoice or stock.'
           : 'Try a path segment, like bulk or invoices.'
       }
-      onClear={() => setFilter('')}
-      clearLabel="Clear the search"
+      onClear={() => {
+        setFilter('');
+        setMethod(null);
+        setAccess(null);
+      }}
+      clearLabel={method || access ? 'Clear filters' : 'Clear the search'}
     />
   );
 
@@ -164,6 +195,7 @@ export default function ApiReferencePage() {
           <p>
             Base URL <code className="font-mono break-all text-ink">{base}</code>. Requests and
             answers are JSON.
+            <CopyButton value={base} label="Copy base URL" />
           </p>
           <pre
             role="region"
@@ -209,7 +241,10 @@ export default function ApiReferencePage() {
                 label="Reference"
                 options={TABS}
                 value={tab}
-                onChange={(next) => setTab(next, { push: true })}
+                onChange={(next) => {
+                  setFilter('');
+                  setTab(next, { push: true, resets: ['method', 'access'] });
+                }}
               />
               {tab === 'records' ? (
                 <label
@@ -238,6 +273,27 @@ export default function ApiReferencePage() {
                   slashFocus
                 />
               )}
+              {tab === 'functions' ? (
+                <ErpSwitch
+                  label="Read-only functions"
+                  checked={access === 'read'}
+                  onChange={(on) => setAccess(on ? 'read' : null)}
+                />
+              ) : (
+                <select
+                  className={cn(INPUT_CLS, 'erp-select w-auto max-w-full')}
+                  aria-label="HTTP method"
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  <option value="">All methods</option>
+                  {METHODS.map((verb) => (
+                    <option key={verb} value={verb}>
+                      {verb}
+                    </option>
+                  ))}
+                </select>
+              )}
             </>
           }
         />
@@ -248,14 +304,38 @@ export default function ApiReferencePage() {
             title={`Routes for ${entity}`}
             count={records.length}
             landmark
-            resetKeys={[entity]}
+            resetKeys={[entity, method]}
           >
             {READ_ONLY_ENTITIES.has(entity) && (
               <p className={cn(chromeText.xs, 'border-b border-edge px-3 py-2 text-warn')}>
                 This entity is read-only here: its writes go through business functions.
               </p>
             )}
-            <RouteList routes={records} label={`Routes for ${entity}`} />
+            {records.length ? (
+              <RouteList routes={records} label={`Routes for ${entity}`} />
+            ) : (
+              <NoMatches
+                title={`No ${method} routes for ${entity}`}
+                onClear={() => setMethod(null)}
+                clearLabel="Show all methods"
+              />
+            )}
+            <div className="border-t border-edge p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={cn(chromeText.sm, 'font-medium text-ink')}>List {entity} IDs</span>
+                <CopyButton label="Copy cURL example" text="Copy cURL example" value={example} />
+              </div>
+              <pre
+                className={cn(
+                  chromeText.xs,
+                  'mt-2 overflow-x-auto rounded-md bg-panel2 p-2 font-mono text-ink',
+                )}
+                aria-label="List request example"
+                tabIndex={0}
+              >
+                {example}
+              </pre>
+            </div>
           </ErpSection>
         )}
 
@@ -268,7 +348,7 @@ export default function ApiReferencePage() {
               title="POST /api/v1/functions/{fn}"
               count={functions.length}
               landmark
-              resetKeys={[needle, showAll]}
+              resetKeys={[needle, showAll, access]}
               actions={
                 functions.length > FUNCTION_LIMIT ? (
                   <ErpSwitch label="Show all" checked={showAll} onChange={setShowAll} />
@@ -279,7 +359,7 @@ export default function ApiReferencePage() {
                 {shownFunctions.map((fn) => (
                   <li key={fn} className="flex min-w-0 items-center gap-1.5 px-1 py-1">
                     <code
-                      className={cn(chromeText.xs, 'min-w-0 truncate font-mono text-ink')}
+                      className={cn(chromeText.xs, 'min-w-0 flex-1 break-all font-mono text-ink')}
                       title={functionEndpoint(fn)}
                     >
                       {fn}
@@ -289,6 +369,7 @@ export default function ApiReferencePage() {
                         Reads
                       </Chip>
                     )}
+                    <CopyButton label={`Copy endpoint for ${fn}`} value={functionEndpoint(fn)} />
                   </li>
                 ))}
               </ErpGrid>
@@ -313,7 +394,7 @@ export default function ApiReferencePage() {
                   description={area.description}
                   keepDescription
                   count={area.routes.length}
-                  collapsible={!needle}
+                  collapsible={!needle && !method}
                   defaultCollapsed={area.id !== 'entities'}
                 >
                   <RouteList routes={area.routes} label={area.title} />

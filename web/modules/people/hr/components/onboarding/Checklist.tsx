@@ -1,6 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckIcon, ClipboardCheckIcon, Loader2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  CheckIcon,
+  ClipboardCheckIcon,
+  Loader2Icon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import {
   announce,
   Btn,
@@ -19,7 +26,9 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Monogram } from '@erp/components/CommerceBlocks';
-import { ErpStack } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { errorText } from '../../lib/errors';
@@ -31,7 +40,7 @@ import {
   type ChecklistItem,
   type RosterEntry,
 } from '../../lib/people';
-import { missingPackItems, ROLE_ONBOARDING_PACKS } from './onboardingPacks';
+import { missingPackItems, normalizeTitle, ROLE_ONBOARDING_PACKS } from './onboardingPacks';
 
 /** One person's onboarding checklist: tick steps off, add or remove them, or take the standard ones. */
 export function Checklist({
@@ -50,6 +59,9 @@ export function Checklist({
   const canAdd = canManage && can('tasks:create') && Boolean(companyId);
   const canRemove = canManage && can('tasks:delete');
   const [title, setTitle] = useState('');
+  const [query, setQuery] = useState('');
+  const [openOnly, setOpenOnly] = useState(false);
+  const [editing, setEditing] = useState<ChecklistItem | null>(null);
   const [packId, setPackId] = useState('standard');
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,9 +75,17 @@ export function Checklist({
   useFocusRescue(listRef, { rows: 'li', fallback: headingRef });
   useFocusRescue(standardRef, { rows: 'li', fallback: headingRef });
   const armForm = useFocusRescue(formRef, { fallback: inputRef });
-  const duplicate = entry.items.some(
-    (item) => item.title.trim().toLowerCase() === title.trim().toLowerCase(),
-  );
+  const duplicateTitle = (text: string, except?: string) =>
+    entry.items.some(
+      (item) => item.id !== except && normalizeTitle(item.title) === normalizeTitle(text),
+    );
+  const duplicate = duplicateTitle(title);
+  const matches = matchTerms(query);
+  const visible = entry.items.filter((item) => (!openOnly || !item.done) && matches(item.title));
+  const clearFilters = () => {
+    setQuery('');
+    setOpenOnly(false);
+  };
 
   const createItem = (text: string) =>
     createEntity('Task', {
@@ -94,12 +114,35 @@ export function Checklist({
   };
 
   const toggle = (item: ChecklistItem) => {
-    if (busy !== null) return;
+    if (busy !== null || !canComplete) return;
     void run(
       item.id,
-      () => updateEntity('Task', item.id, { status: item.done ? TASK_OPEN : TASK_DONE }),
+      () =>
+        updateEntity('Task', item.id, {
+          status: item.done ? TASK_OPEN : TASK_DONE,
+          completed_date: item.done ? null : new Date().toISOString(),
+        }),
       'Could not update the item.',
     );
+  };
+
+  const rename = async (event: FormEvent) => {
+    event.preventDefault();
+    if (
+      !editing ||
+      !canManage ||
+      !canComplete ||
+      busy ||
+      !editing.title.trim() ||
+      duplicateTitle(editing.title, editing.id)
+    )
+      return;
+    const ok = await run(
+      `rename:${editing.id}`,
+      () => updateEntity('Task', editing.id, { title: editing.title.trim() }),
+      'Could not rename the step.',
+    );
+    if (ok) setEditing(null);
   };
 
   const remove = async (item: ChecklistItem) => {
@@ -115,10 +158,10 @@ export function Checklist({
   const add = async (event: FormEvent) => {
     event.preventDefault();
     const text = title.trim();
-    if (!text || duplicate || !companyId || busy) return;
+    if (!text || duplicate || !canAdd || busy) return;
     const ok = await run('add', () => createItem(text), 'Could not add the item.');
     if (ok) {
-      setTitle('');
+      setTitle((value) => (value.trim() === text ? '' : value));
       armForm(inputRef);
       toast.push(`Added to ${entry.person.name}'s checklist`, 'success');
     }
@@ -128,7 +171,7 @@ export function Checklist({
   const activePack =
     ROLE_ONBOARDING_PACKS.find((p) => p.id === packId) ?? ROLE_ONBOARDING_PACKS[0]!;
   const addStandard = async (titles: readonly string[], key = 'standard') => {
-    if (!companyId || busy || titles.length === 0) return;
+    if (!canAdd || busy || titles.length === 0) return;
     let added = 0;
     const ok = await run(
       key,
@@ -198,6 +241,23 @@ export function Checklist({
         </span>
       </div>
       {error && <ErpFormError>{error}</ErpFormError>}
+      {total > 0 && (
+        <fieldset className="flex flex-wrap items-center gap-2" disabled={editing !== null}>
+          <SearchField
+            label="Find a checklist step"
+            value={query}
+            onChange={setQuery}
+            onClear={() => setQuery('')}
+            className="min-w-40 flex-1"
+          />
+          <ErpSwitch
+            label="Hide completed"
+            checked={openOnly}
+            onChange={setOpenOnly}
+            disabled={editing !== null}
+          />
+        </fieldset>
+      )}
       {total === 0 ? (
         <EmptyState
           icon={<ClipboardCheckIcon />}
@@ -208,68 +268,118 @@ export function Checklist({
               : 'HR adds onboarding steps here.'
           }
         />
+      ) : visible.length === 0 ? (
+        <NoMatches query={query} onClear={clearFilters} title="No matching steps" bare />
       ) : (
         <ul
           ref={listRef}
           className="flex flex-col divide-y divide-edge rounded-[var(--radius)] border border-edge"
         >
-          {entry.items.map((item) => (
-            <li key={item.id} className="flex min-w-0 items-center gap-2 px-2.5 py-2">
-              <button
-                tabIndex={0}
-                type="button"
-                role="checkbox"
-                aria-checked={item.done}
-                aria-label={item.title}
-                aria-busy={busy === item.id || undefined}
-                aria-disabled={busy === item.id || undefined}
-                disabled={!canComplete || (busy !== null && busy !== item.id)}
-                onClick={() => toggle(item)}
-                className={cn(
-                  focusRing,
-                  RADIUS_CTRL,
-                  'relative grid size-5 shrink-0 place-items-center border transition-colors after:absolute after:-inset-1.5 motion-reduce:transition-none disabled:cursor-not-allowed',
-                  item.done
-                    ? 'border-transparent bg-[var(--eh)] text-[var(--eh-contrast)]'
-                    : 'border-edge2 bg-panel hover:border-[var(--eh)]',
-                )}
-              >
-                {busy === item.id ? (
-                  <Loader2Icon
-                    aria-hidden="true"
-                    className="size-3 animate-spin motion-reduce:animate-none"
+          {visible.map((item) =>
+            editing?.id === item.id && canManage && canComplete ? (
+              <li key={item.id} className="px-2.5 py-2">
+                <form onSubmit={(event) => void rename(event)} className="flex flex-wrap gap-2">
+                  <TextInput
+                    autoFocus
+                    aria-label="Checklist step title"
+                    className="min-w-0 flex-1"
+                    value={editing.title}
+                    maxLength={200}
+                    readOnly={busy !== null}
+                    onChange={(event) => setEditing({ ...editing, title: event.target.value })}
                   />
-                ) : (
-                  item.done && <CheckIcon aria-hidden="true" className="size-3.5" />
-                )}
-              </button>
-              <span
-                className={cn(
-                  chromeText.sm,
-                  'min-w-0 flex-1 break-words',
-                  item.done ? 'text-ink3 line-through' : 'text-ink',
-                )}
-              >
-                {item.title}
-              </span>
-              {canRemove && (
+                  <Btn
+                    type="submit"
+                    size="xs"
+                    disabled={!editing.title.trim() || duplicateTitle(editing.title, editing.id)}
+                    loading={busy === `rename:${item.id}`}
+                  >
+                    Save
+                  </Btn>
+                  <Btn
+                    type="button"
+                    size="xs"
+                    variant="quiet"
+                    disabled={busy !== null}
+                    onClick={() => setEditing(null)}
+                  >
+                    Cancel
+                  </Btn>
+                  {duplicateTitle(editing.title, editing.id) && (
+                    <p className={cn(chromeText.xs, 'w-full text-warn')}>
+                      That item is already on the list.
+                    </p>
+                  )}
+                </form>
+              </li>
+            ) : (
+              <li key={item.id} className="flex min-w-0 items-center gap-2 px-2.5 py-2">
                 <button
                   tabIndex={0}
                   type="button"
-                  aria-label={`Remove ${item.title}`}
-                  disabled={busy !== null}
-                  onClick={() => setRemoving(item)}
+                  role="checkbox"
+                  aria-checked={item.done}
+                  aria-label={item.title}
+                  aria-busy={busy === item.id || undefined}
+                  aria-disabled={busy === item.id || undefined}
+                  disabled={!canComplete || (busy !== null && busy !== item.id)}
+                  onClick={() => toggle(item)}
                   className={cn(
                     focusRing,
                     RADIUS_CTRL,
-                    'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
+                    'relative grid size-5 shrink-0 place-items-center border transition-colors after:absolute after:-inset-1.5 motion-reduce:transition-none disabled:cursor-not-allowed',
+                    item.done
+                      ? 'border-transparent bg-[var(--eh)] text-[var(--eh-contrast)]'
+                      : 'border-edge2 bg-panel hover:border-[var(--eh)]',
                   )}
                 >
-                  <Trash2Icon aria-hidden="true" className="size-3.5" />
+                  {busy === item.id ? (
+                    <Loader2Icon
+                      aria-hidden="true"
+                      className="size-3 animate-spin motion-reduce:animate-none"
+                    />
+                  ) : (
+                    item.done && <CheckIcon aria-hidden="true" className="size-3.5" />
+                  )}
                 </button>
-              )}
-            </li>
-          ))}
+                <span
+                  className={cn(
+                    chromeText.sm,
+                    'min-w-0 flex-1 break-words',
+                    item.done ? 'text-ink3 line-through' : 'text-ink',
+                  )}
+                >
+                  {item.title}
+                </span>
+                {canComplete && canManage && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    aria-label={`Rename ${item.title}`}
+                    icon={<PencilIcon className="size-3.5" />}
+                    disabled={busy !== null || editing !== null}
+                    onClick={() => setEditing(item)}
+                  />
+                )}
+                {canRemove && (
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    aria-label={`Remove ${item.title}`}
+                    disabled={busy !== null}
+                    onClick={() => setRemoving(item)}
+                    className={cn(
+                      focusRing,
+                      RADIUS_CTRL,
+                      'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
+                    )}
+                  >
+                    <Trash2Icon aria-hidden="true" className="size-3.5" />
+                  </button>
+                )}
+              </li>
+            ),
+          )}
         </ul>
       )}
       {canAdd && (

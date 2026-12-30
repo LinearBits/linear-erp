@@ -11,6 +11,11 @@ import {
 } from './editor';
 
 describe('article editor blocks', () => {
+  it('leaves the next line alone when a selection ends at its start', () => {
+    expect(applyBlock('one\ntwo', 0, 4, 'bullet').text).toBe('- one\ntwo');
+    expect(applyBlock('\nsecond', 0, 0, 'h2').text).toBe('## \nsecond');
+  });
+
   it('turns the selected lines into a list, replacing an earlier prefix', () => {
     const text = 'Intro\n## Open\nclose';
     const result = applyBlock(text, 6, text.length, 'bullet');

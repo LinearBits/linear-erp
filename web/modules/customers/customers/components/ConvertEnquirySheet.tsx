@@ -7,6 +7,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useEdited } from '@erp/hooks/useEdited';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
@@ -32,7 +33,8 @@ export function ConvertEnquirySheet({
   const can = useErpCan();
   const formId = useId();
   const known = text(record['customer_id']);
-  const mayAdd = can('customers:create');
+  const name = text(record['organisation']) || text(record['person_name']);
+  const mayAdd = can('customers:create') && Boolean(name);
   const mayQuote = can('quotations:create') && !text(record['quotation_id']);
   const likely = useErpResource(known ? null : `customers:enquiry-likely:${recordId}`, (signal) =>
     fetchLikelyCustomers(recordId, signal),
@@ -45,9 +47,13 @@ export function ConvertEnquirySheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const waiting = !known && likely.loading && !likely.data;
-  const choice = chosen ?? matches[0]?.id ?? (mayAdd ? ADD : PICK);
+  const choice = chosen ?? matches[0]?.id ?? (mayAdd && !likely.error ? ADD : PICK);
   const customerId = known || (choice === PICK ? picked : choice === ADD ? '' : choice);
-  const ready = !waiting && (known !== '' || choice === ADD || customerId !== '');
+  const ready =
+    !waiting &&
+    can('customerenquiry:edit') &&
+    record['status'] !== 'lost' &&
+    (known ? mayQuote && quotation : (choice === ADD && mayAdd) || customerId !== '');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,6 +98,14 @@ export function ConvertEnquirySheet({
     >
       <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
         {error && <ErpFormError>{error}</ErpFormError>}
+        {!known && likely.error && (
+          <LoadFailed
+            bare
+            title="Could not check for existing customers."
+            error={likely.error}
+            onRetry={likely.reload}
+          />
+        )}
         {waiting ? (
           <Skeleton className="h-24 w-full" />
         ) : (
@@ -108,8 +122,7 @@ export function ConvertEnquirySheet({
                 ))}
                 {mayAdd && (
                   <Choice value={ADD} chosen={choice} onChoose={setChosen}>
-                    Add {text(record['organisation']) || text(record['person_name']) || 'them'} as a
-                    new customer
+                    Add {name} as a new customer
                   </Choice>
                 )}
                 <Choice value={PICK} chosen={choice} onChoose={setChosen}>
@@ -130,12 +143,22 @@ export function ConvertEnquirySheet({
                 />
               </Field>
             )}
-            {mayQuote && (
+            {!known && can('customers:create') && !name && (
+              <p className={cn(chromeText.sm, 'text-ink3')}>
+                Add a name or business to the enquiry before creating a customer.
+              </p>
+            )}
+            {mayQuote && !known && (
               <ErpSwitch
                 label="Start a quotation for them"
                 checked={quotation}
                 onChange={setQuotation}
               />
+            )}
+            {known && mayQuote && (
+              <p className={cn(chromeText.sm, 'text-ink2')}>
+                Start a draft quotation for the linked customer. The enquiry title becomes its note.
+              </p>
             )}
           </>
         )}

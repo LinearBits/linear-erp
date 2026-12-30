@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BanknoteIcon,
   CheckCircle2Icon,
@@ -17,7 +17,8 @@ import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/ap
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useActionAvailable } from '@erp/hooks/useErpActionContext';
-import { usePendingApprovalRows } from '@erp/hooks/usePendingApprovals';
+import { loadPendingApprovals } from '@erp/hooks/usePendingApprovals';
+import { withPendingApproval } from '@erp/kit/pendingApprovals';
 import { actionWhenFields, pendingApprovalOf } from '@erp/kit/actionRules';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -52,6 +53,7 @@ import {
   type DirectExpenseMode,
 } from '../components/DirectExpenseSheet';
 import { ExpenseDetailSheet } from '../components/ExpenseDetailSheet';
+import { ExpenseBoardTools } from '../components/ExpenseBoardTools';
 import {
   EXPENSE_STAGES,
   ExpenseCard,
@@ -112,9 +114,15 @@ export default function ExpenseBoardPage() {
   const [params, setParam] = useUrlParams();
   const openId = params.get('expense') ?? '';
   const sort = params.get('sort') ?? undefined;
-  const [rejecting, setRejecting] = useState<ExpenseRow | null>(null);
+  const search = params.get('q') ?? '';
+  const stage = params.get('stage') ?? '';
+  const [rejecting, setRejecting] = useState<{
+    item: ExpenseRow;
+    approvalId?: string | undefined;
+  } | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const moving = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [directMode, setDirectMode] = useState<DirectExpenseMode | null>(null);
   const [view, setView] = useViewMode<ExpenseView>(VIEW_MODES, 'board');
@@ -139,25 +147,36 @@ export default function ExpenseBoardPage() {
   );
   const listed = useMemo(() => list.data?.items ?? [], [list.data]);
   const expenses = useMemo(() => readExpenses(listed), [listed]);
-  const { rows, reload: reloadApprovals } = usePendingApprovalRows(
-    expensesSurface,
-    listed,
-    [],
-    null,
+  const ids = useMemo(() => expenses.map((e) => e.id).sort(), [expenses]);
+  const approvals = useErpResource(
+    ids.length ? `entity:Expense:pending-approvals:expense:${ids.join(',')}` : null,
+    (signal) => loadPendingApprovals('expense', ids, signal),
   );
   const isAvailable = useActionAvailable();
   const recordsById = useMemo(
-    () => new Map(rows.map((record) => [String(record['id']), record])),
-    [rows],
+    () =>
+      new Map(
+        listed.map((record) => [String(record['id']), withPendingApproval(record, approvals.data)]),
+      ),
+    [listed, approvals.data],
   );
-  const decisionAllowed = (e: ExpenseRow, fn: string) => {
-    const action = expensesSurface.actions?.find((a) => a.id === DECISIONS[fn]);
-    const record = recordsById.get(e.id);
-    return !action || !record || isAvailable(action, record);
+  const stale =
+    list.loading ||
+    Boolean(list.error || list.lastError) ||
+    approvals.loading ||
+    Boolean(approvals.error || approvals.lastError) ||
+    !approvals.data;
+  const canMove = (item: ExpenseRow, to: string) => {
+    const move = expenseMove(item.status, to);
+    const record = recordsById.get(item.id);
+    if (!move || !record || !expenses.includes(item) || busy || stale || !can(move.permission))
+      return false;
+    const action = expensesSurface.actions?.find((a) => a.id === DECISIONS[move.fn]);
+    return !action || isAvailable(action, record);
   };
   const { from, to } = period.range;
   const inPeriod = (e: ExpenseRow) => e.date >= from && e.date <= to;
-  const boardItems = useMemo(
+  const scoped = useMemo(
     () =>
       expenses.filter(
         (e) =>
@@ -166,12 +185,24 @@ export default function ExpenseBoardPage() {
       ),
     [expenses, from, to],
   );
+  const boardItems = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return scoped.filter(
+      (e) =>
+        (!stage || e.status === stage) &&
+        (!term ||
+          [e.description, categoryLabel(e.category), e.rejectionReason].some((value) =>
+            value.toLowerCase().includes(term),
+          )),
+    );
+  }, [scoped, search, stage]);
   const listRows = useMemo(
     () => sortRowsBy(boardItems, sort, expenseSortValue),
     [boardItems, sort],
   );
   const readCount = list.data?.items.length ?? 0;
   const unread = Math.max(0, (list.data?.total ?? 0) - readCount);
+  const partial = unread > 0 || list.data?.hasMore === true;
   const totals = useMemo(() => categoryTotals(expenses, from, to), [expenses, from, to]);
   const booked = totals.reduce((sum, t) => sum + t.amount, 0);
   const matching = (status: string, onlyPeriod: boolean) =>
@@ -188,7 +219,9 @@ export default function ExpenseBoardPage() {
   /** Runs the move; false when it did not happen. */
   const runMove = async (item: ExpenseRow, to: string, why?: string): Promise<boolean> => {
     const move = expenseMove(item.status, to);
-    if (!move || !decisionAllowed(item, move.fn)) return false;
+    if (!move || moving.current || !canMove(item, to) || (move.needsReason && !why?.trim()))
+      return false;
+    moving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -208,6 +241,8 @@ export default function ExpenseBoardPage() {
         });
       }
       for (const prefix of EXPENSE_INVALIDATES) invalidateErpResources(prefix);
+      list.reload();
+      approvals.reload();
       toast.push(move.done, 'success');
       for (const warning of budgetWarnings(answer)) toast.push(warning, 'warn');
       return true;
@@ -215,17 +250,18 @@ export default function ExpenseBoardPage() {
       setError(err instanceof Error && err.message ? err.message : 'The expense did not move.');
       return false;
     } finally {
+      moving.current = false;
       setBusy(false);
     }
   };
 
   const onMove = (item: ExpenseRow, to: string) => {
     const move = expenseMove(item.status, to);
-    if (!move) return;
+    if (!move || moving.current || !canMove(item, to)) return;
     if (move.needsReason) {
       setReason('');
       setError(null);
-      setRejecting(item);
+      setRejecting({ item, approvalId: approvals.data?.get(item.id)?.approvalId });
       return;
     }
     return runMove(item, to).then(() => undefined);
@@ -233,6 +269,12 @@ export default function ExpenseBoardPage() {
 
   const opened = expenses.find((e) => e.id === openId);
   const setOpen = (id: string) => setParam({ expense: id });
+  const pending = listRows.filter((e) => e.status === 'pending');
+  const index = pending.findIndex((e) => e.id === openId);
+  const rejectionChanged =
+    rejecting &&
+    (!expenses.includes(rejecting.item) ||
+      rejecting.approvalId !== approvals.data?.get(rejecting.item.id)?.approvalId);
   const periodTitle = rangeTitle(from, to) || 'this period';
   const listColumns = expenseListColumns({ money, onOpen: setOpen });
   const cursor = useListCursor(listRows, (e) => e.id, {
@@ -266,10 +308,10 @@ export default function ExpenseBoardPage() {
           </ButtonLink>
           <RecordAutomationBar entity="Expense" />
           <RefreshButton
-            loading={list.loading}
+            loading={list.loading || approvals.loading}
             onClick={() => {
               list.reload();
-              reloadApprovals();
+              approvals.reload();
             }}
             updatedAt={list.updatedAt ?? null}
           />
@@ -322,15 +364,39 @@ export default function ExpenseBoardPage() {
           </KpiRow>
         )}
 
-        {list.data && list.lastError && (
-          <RefreshFailed quiet what="the expenses" error={list.lastError} onRetry={list.reload} />
+        {list.data && (list.error || list.lastError) && (
+          <RefreshFailed
+            quiet
+            what="the expenses"
+            error={list.error || list.lastError || ''}
+            onRetry={list.reload}
+          />
+        )}
+        {(approvals.error || approvals.lastError) && (
+          <RefreshFailed
+            what="pending expense approvals"
+            error={approvals.error || approvals.lastError || ''}
+            onRetry={approvals.reload}
+          />
         )}
         {error && !rejecting && <Notice>{error}</Notice>}
-        {unread > 0 && (
+        {partial && (
           <Notice tone="warn" size="xs">
-            {showingOf(readCount, readCount + unread, 'expense')}, the newest first. Older ones are
-            not on the board or in the totals; open All expenses to see them.
+            {unread > 0
+              ? `${showingOf(readCount, readCount + unread, 'expense')}, the newest first.`
+              : `Showing the newest ${countOf(readCount, 'expense')}.`}{' '}
+            Older ones are not on the board or in the totals; open All expenses to see them.
           </Notice>
+        )}
+        {list.data && (
+          <ExpenseBoardTools
+            search={search}
+            stage={stage}
+            count={boardItems.length}
+            total={scoped.length}
+            setParam={setParam}
+            firstPending={stale ? undefined : pending[0]?.id}
+          />
         )}
 
         {list.error && !list.data ? (
@@ -397,8 +463,11 @@ export default function ExpenseBoardPage() {
                   onRowActivate={(e) => setOpen(e.id)}
                   empty={{
                     icon: <ReceiptTextIcon />,
-                    title: 'No expenses in this period',
-                    hint: 'Open expenses and those paid or rejected in the period are listed here.',
+                    title: search || stage ? 'No matching expenses' : 'No expenses in this period',
+                    hint:
+                      search || stage
+                        ? 'Clear filters to see all loaded expenses.'
+                        : 'Open expenses and those paid or rejected in the period are listed here.',
                   }}
                 />
               </ErpSection>
@@ -413,12 +482,7 @@ export default function ExpenseBoardPage() {
                   columnOf={(e) => e.status}
                   loading={list.loading && !list.data}
                   emptyColumn="Nothing here"
-                  canMove={(e, to) => {
-                    const move = expenseMove(e.status, to);
-                    return (
-                      move !== null && can(move.permission) && decisionAllowed(e, move.fn) && !busy
-                    );
-                  }}
+                  canMove={canMove}
                   onMove={onMove}
                   renderCard={(e) => <ExpenseCard expense={e} money={money} onOpen={setOpen} />}
                 />
@@ -431,16 +495,24 @@ export default function ExpenseBoardPage() {
       <ExpenseDetailSheet
         expenseId={openId}
         row={opened}
+        review={index >= 0 && !stale ? { index, pending, onOpen: setOpen } : undefined}
         statusLabel={stageLabel}
         money={money}
         onClose={() => setOpen('')}
       />
 
       <RejectExpenseSheet
-        item={rejecting}
+        item={rejecting?.item ?? null}
+        blocked={Boolean(rejecting && (rejectionChanged || !canMove(rejecting.item, 'rejected')))}
         reason={reason}
         busy={busy}
-        error={rejecting ? error : null}
+        error={
+          rejectionChanged
+            ? 'This expense or its approval changed. Close this sheet and review it again.'
+            : rejecting
+              ? error
+              : null
+        }
         money={money}
         onReason={setReason}
         onReject={(item) =>

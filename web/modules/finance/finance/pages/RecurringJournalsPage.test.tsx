@@ -118,6 +118,34 @@ describe('RecurringJournalsPage', () => {
     ).toContain('id=accrual');
   });
 
+  it('finds schedules by issue and separates overdue copies from upcoming repeats', () => {
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find scheduled journals' }), {
+      target: { value: 'closed' },
+    });
+    expect(screen.getByText(/period is closed/)).toBeTruthy();
+    expect(screen.queryByText('Interest')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: 'due' } });
+    expect(screen.queryByText('Posted by themselves')).toBeNull();
+    expect(screen.getByText('Waiting for approval')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: 'week' } });
+    expect(screen.queryByText('Waiting for approval')).toBeNull();
+  });
+
+  it('blocks stale actions and exports when a refresh fails', () => {
+    mocks.resource = { data: SCHEDULES, error: 'Offline' };
+    show();
+    expect(screen.getByRole('button', { name: /^Post Rent/ })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Stop repeating Rent' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      screen.getByRole('button', { name: /Download Recurring journals .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+  });
+
   it('posts a waiting copy, and says why when it cannot', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: /^Post Rent/ }));

@@ -129,6 +129,26 @@ export interface RefundSummary {
   }[];
 }
 
+/** A return carries the sale currency in its own payload. */
+export function returnCurrency(row: ErpRecord): string {
+  const direct = text(row['currency']);
+  if (direct) return direct.toUpperCase();
+  let raw: unknown = row['raw_payload'];
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return '';
+    }
+  }
+  if (!raw || typeof raw !== 'object') return '';
+  return text((raw as Record<string, unknown>)['currency']).toUpperCase();
+}
+
+export function refundMethod(row: ErpRecord): string {
+  return text(row['payment_method_refunded']).toLowerCase() || 'other';
+}
+
 /** Standing refunds (voided ones left out, but counted) by payback method. */
 export function summarizeRefunds(rows: readonly ErpRecord[]): RefundSummary {
   let refunded = 0;
@@ -145,7 +165,7 @@ export function summarizeRefunds(rows: readonly ErpRecord[]): RefundSummary {
     const total = num(row['total']);
     refunded += total;
     restockingFees += num(row['restocking_fee']);
-    const method = text(row['payment_method_refunded']).toLowerCase() || 'other';
+    const method = refundMethod(row);
     const entry = methods.get(method) ?? { amount: 0, count: 0 };
     entry.amount += total;
     entry.count += 1;
@@ -168,6 +188,8 @@ export interface ReturnWindowTotals {
   readonly refunded?: number;
   readonly restocking_fees?: number;
   readonly by_method?: readonly { method?: string; amount?: number; count?: number }[];
+  readonly voided?: number;
+  readonly by_currency?: readonly (ReturnWindowTotals & { readonly currency: string })[];
 }
 
 /**
@@ -183,7 +205,7 @@ export function windowRefunds(
     count: num(totals.count),
     refunded: num(totals.refunded),
     restockingFees: num(totals.restocking_fees),
-    voided: sample.voided,
+    voided: totals.voided ?? sample.voided,
     byMethod: (totals.by_method ?? [])
       .map((row) => ({
         method: text(row.method).toLowerCase() || 'other',
@@ -192,6 +214,50 @@ export function windowRefunds(
       }))
       .sort((a, b) => b.amount - a.amount),
     sampled: false,
+  };
+}
+
+/** Older servers only give combined amounts. Use loaded rows when those amounts mix currencies. */
+export function refundGroups(
+  rows: readonly ErpRecord[],
+  totals: ReturnWindowTotals | undefined,
+  base: string | undefined,
+  allTime: Record<string, number> | undefined,
+) {
+  const known = new Set(Object.keys(allTime ?? {}));
+  for (const row of rows) {
+    const code = returnCurrency(row);
+    if (code && row['voided'] !== true) known.add(code);
+  }
+  const fallback = known.size === 1 ? ([...known][0] ?? '') : known.size > 1 ? '' : (base ?? '');
+  const sample = summarizeRefunds(rows);
+  const voided = totals?.voided ?? sample.voided;
+  if (totals?.by_currency?.length) {
+    return {
+      voided,
+      groups: totals.by_currency.map((group) => ({
+        currency: group.currency,
+        summary: windowRefunds(sample, group),
+      })),
+    };
+  }
+  if (known.size <= 1) {
+    return { voided, groups: [{ currency: fallback, summary: windowRefunds(sample, totals) }] };
+  }
+  const byCurrency = new Map<string, ErpRecord[]>();
+  for (const row of rows) {
+    if (row['voided'] === true) continue;
+    const code = returnCurrency(row);
+    const group = byCurrency.get(code) ?? [];
+    group.push(row);
+    byCurrency.set(code, group);
+  }
+  return {
+    voided,
+    groups: [...byCurrency].map(([currency, group]) => ({
+      currency,
+      summary: windowRefunds(summarizeRefunds(group), undefined),
+    })),
   };
 }
 

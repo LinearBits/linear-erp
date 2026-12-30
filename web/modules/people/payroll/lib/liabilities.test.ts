@@ -49,6 +49,7 @@ describe('run accruals', () => {
     );
     expect(accrualMonth({ pay_date: '2026-04-30' })).toBe('2026-04');
     expect(accrualMonth({})).toBeNull();
+    expect(accrualMonth({ approved_at: '2026-13-01', pay_date: '2026-12-01' })).toBe('2026-12');
   });
 
   it('sums by month', () => {
@@ -191,6 +192,11 @@ describe('liability months', () => {
       state: 'open',
     });
     expect(liabilityMonths(['2026-01'], new Map(), new Map(), undefined)[0]?.stillOwed).toBe(0);
+  });
+
+  it('does not mark accrued amounts settled before balances have been read', () => {
+    const rows = liabilityMonths(['2026-03'], new Map([['2026-03', 300]]), new Map(), undefined);
+    expect(rows[0]?.state).toBe('unknown');
   });
 });
 

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   currency: 'USD' as string | undefined,
   reload: vi.fn(),
   error: null as string | null,
+  loading: false,
+  lastError: null as string | null,
   withCovered: false,
   suggestions: null as readonly Suggestion[] | null,
   transfers: [] as readonly TransferGroup[],
@@ -66,7 +68,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       ]),
     },
     error: mocks.error,
-    loading: false,
+    loading: mocks.loading,
+    lastError: mocks.lastError,
     reload: mocks.reload,
     updatedAt: Date.now() - 60_000,
   }),
@@ -103,6 +106,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.error = null;
+  mocks.lastError = null;
+  mocks.loading = false;
   mocks.currency = 'USD';
   mocks.withCovered = false;
   mocks.suggestions = null;
@@ -116,6 +121,87 @@ const drafts = (...orders: readonly Record<string, unknown>[]) =>
 const sent = (call = 0) => mocks.callErpFunction.mock.calls[call]?.[1] as Record<string, unknown>;
 
 describe('ReorderPage', () => {
+  it('searches supplier groups and allows selecting their uncovered items together', () => {
+    mocks.suggestions = [
+      MUG,
+      CUP,
+      { ...MUG, key: '|p3|', productId: 'p3', name: 'Saucer', sku: 'PS-12' },
+      {
+        ...MUG,
+        key: 'north|p4|',
+        productId: 'p4',
+        name: 'Fork',
+        warehouseId: 'north',
+        sku: 'FK-1',
+      },
+    ];
+    renderPage();
+    const search = screen.getByRole('searchbox', { name: 'Find reorder groups' });
+    fireEvent.change(search, { target: { value: 'ps-12' } });
+    expect(screen.queryByRole('checkbox', { name: 'Order Fork' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(screen.getByRole('checkbox', { name: 'Order Mug' })).toHaveProperty('checked', false);
+    fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByRole('checkbox', { name: 'Order Saucer' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('checkbox', { name: 'Order Cup' })).toHaveProperty('checked', false);
+    fireEvent.change(search, { target: { value: 'north' } });
+    expect(screen.getByRole('checkbox', { name: 'Order Fork' })).toHaveProperty('checked', true);
+    expect(screen.queryByRole('checkbox', { name: 'Order Mug' })).toBeNull();
+  });
+
+  it('projects stock in units, including inbound stock and the selected packs', () => {
+    mocks.suggestions = [
+      { ...MUG, pack: { unit: 'Case', size: 12 }, onOrder: 3, quantity: 2, leadTimeDays: 4 },
+    ];
+    renderPage();
+    expect(screen.getByText('4 days lead time')).toBeTruthy();
+    expect(screen.getByText('29')).toBeTruthy();
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity of Mug' }), {
+      target: { value: '1' },
+    });
+    expect(screen.getByText('17')).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Order Mug' }));
+    expect(screen.getByText('Still low')).toBeTruthy();
+  });
+
+  it('does not say the cost is zero when the supplier price is unknown', () => {
+    mocks.suggestions = [{ ...MUG, unitCost: null }];
+    renderPage();
+    expect(screen.getByText('Some prices are unknown')).toBeTruthy();
+    expect(screen.getByText(/Cost incomplete/)).toBeTruthy();
+  });
+
+  it.each(['loading', 'lastError'] as const)(
+    'blocks drafting when the stock plan has %s',
+    (condition) => {
+      if (condition === 'loading') mocks.loading = true;
+      else mocks.lastError = 'Refresh failed';
+      renderPage();
+      const draft = screen.getByRole('button', { name: 'Draft purchase order' });
+      expect(draft).toHaveProperty('disabled', true);
+      fireEvent.click(draft);
+      expect(mocks.callErpFunction).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the original request on retry and lists every split order', async () => {
+    mocks.callErpFunction.mockRejectedValueOnce(new Error('Offline'));
+    renderPage();
+    const draft = screen.getByRole('button', { name: 'Draft purchase order' });
+    fireEvent.click(draft);
+    await screen.findByText('Offline');
+    expect(screen.getByRole('spinbutton', { name: 'Quantity of Mug' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty('disabled', true);
+    drafts({ id: 'po-1', order_number: 'PO-1' }, { id: 'po-2', order_number: 'PO-2' });
+    fireEvent.click(draft);
+    await screen.findByText('Draft PO-2 created.');
+    expect(sent(1)).toEqual(sent(0));
+    expect(screen.getAllByRole('link', { name: 'Review and submit' })).toHaveLength(2);
+  });
+
   it('lists what to order from each supplier and when it was worked out', () => {
     renderPage();
     expect(screen.getByRole('table', { name: 'Items to order from Acme Supplies' })).toBeTruthy();
@@ -223,14 +309,14 @@ describe('ReorderPage', () => {
     expect(mocks.callErpFunction).toHaveBeenCalledTimes(1);
     expect(mocks.callErpFunction.mock.calls[0]?.[0]).toBe('draftReorderOrders');
     expect(sent()).toMatchObject({ lines: [{ supplier_id: 's1', quantity: 24 }] });
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(screen.getByRole('button', { name: 'Draft purchase order' })).toBeTruthy();
     expect(screen.getByRole('spinbutton', { name: 'Quantity of Mug' })).toHaveProperty(
       'value',
       '18',
     );
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
   });
 
   it('keeps the suggestions under a quiet notice when a refresh fails', () => {

@@ -25,12 +25,15 @@ export function firstHours(hours: readonly OpeningHours[], day: number): Opening
 
 /** What is wrong with the hours, "" when nothing is. */
 export function hoursProblem(hours: readonly OpeningHours[]): string {
+  if (hours.length > 28) return 'Choose at most 28 opening times a week.';
+  if (hours.some((h) => !WEEK.some((d) => d.day === h.day))) return 'Choose a day of the week.';
   for (const { day, label } of WEEK) {
     const ranges = hours
       .filter((h) => h.day === day)
       .toSorted((a, b) => a.from.localeCompare(b.from));
     for (const [i, h] of ranges.entries()) {
-      if (!h.from || !h.to || h.to <= h.from)
+      const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+      if (!clock.test(h.from) || !(clock.test(h.to) || h.to === '24:00') || h.to <= h.from)
         return `${label}: the closing time must be after the opening time.`;
       const next = ranges[i + 1];
       if (next && next.from < h.to) return `${label}: two opening times overlap.`;

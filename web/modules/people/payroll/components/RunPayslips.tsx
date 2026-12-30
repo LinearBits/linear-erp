@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ReceiptTextIcon } from 'lucide-react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { CollectedPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
-import { formatCount, showingOf } from '@erp/kit/format';
+import { formatCount, formatMoney, showingOf } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
-import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpSection, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
@@ -18,11 +18,13 @@ import { loadFailureKind } from '../lib/failure';
 import { PAYSLIPS_PATH, payslipPath } from '../lib/paths';
 import {
   payslipStatusOption,
+  payslipDifference,
+  runDifferences,
   RUN_PAYSLIP_SORT,
   sumRunPayslips,
   visibleRunPayslips,
 } from '../lib/payslip';
-import { matchesQuery, text } from '../lib/values';
+import { matchesQuery, num, text } from '../lib/values';
 import { SectionLoadFailed } from './SectionLoadFailed';
 
 const slipKey = (r: ErpRecord, i: number) => String(r.id ?? i);
@@ -34,6 +36,9 @@ const slipKey = (r: ErpRecord, i: number) => String(r.id ?? i);
 export function RunPayslips({
   runName,
   runStatus,
+  run,
+  currency,
+  current,
   slips,
   live,
   money,
@@ -41,6 +46,9 @@ export function RunPayslips({
   /** "PR-0004": the run the "All payslips" link searches for. */
   readonly runName: string;
   readonly runStatus: string;
+  readonly run: ErpRecord;
+  readonly currency: string | undefined;
+  readonly current: boolean;
   readonly slips: ErpResource<CollectedPages<ErpRecord>>;
   /** The run's live payslips by name (`visibleRunPayslips`). */
   readonly live: readonly ErpRecord[];
@@ -48,10 +56,13 @@ export function RunPayslips({
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useQueryText('q');
+  const [status, setStatus] = useQueryParam('status', '');
+  const [onlyDifferences, setOnlyDifferences] = useQueryParam('differences', '');
   const [sort, setSort] = useScreenPref<string>('payslip-sort', 'employee');
   const [showCancelled, setShowCancelled] = useScreenPref<boolean>('cancelled-payslips', false);
 
-  const failure = loadFailureKind([slips]);
+  const slipError = slips.lastError ?? slips.error;
+  const failure = loadFailureKind([{ data: slips.data, error: slipError }]);
   const allSlips = useMemo(() => slips.data?.items ?? [], [slips.data]);
   const cancelledCount = allSlips.length - live.length;
   const listed = useMemo(
@@ -59,29 +70,63 @@ export function RunPayslips({
       showCancelled && cancelledCount > 0 ? visibleRunPayslips(allSlips, runStatus, true) : live,
     [showCancelled, cancelledCount, allSlips, runStatus, live],
   );
+  const statuses = [...new Set(listed.map((slip) => text(slip['status'])).filter(Boolean))];
+  const selectedStatus = statuses.includes(status) ? status : '';
+  const reviewable =
+    current &&
+    !slipError &&
+    !slips.loading &&
+    Boolean(slips.data) &&
+    ['calculated', 'approved', 'partially_paid', 'paid'].includes(runStatus);
+  const mixed = listed.some(
+    (slip) => text(slip['currency']) && text(slip['currency']) !== currency,
+  );
+  const differences = useMemo(() => {
+    const result = new Map<ErpRecord, number>();
+    if (!reviewable || mixed) return result;
+    for (const slip of live) {
+      const difference = payslipDifference(slip, currency);
+      if (difference) result.set(slip, difference);
+    }
+    return result;
+  }, [live, currency, reviewable, mixed]);
+  const checking = onlyDifferences === '1' && reviewable && !mixed;
+  const complete =
+    reviewable && !mixed && !slips.data?.truncated && slips.data?.total === allSlips.length;
+  const comparison = complete ? runDifferences(run, live, currency) : null;
   const rows = useMemo(
     () =>
       sortRowsBy(
-        listed.filter((slip) => matchesQuery(text(slip['employee_name']), query)),
+        listed.filter(
+          (slip) =>
+            matchesQuery(text(slip['employee_name']), query) &&
+            (!selectedStatus || slip['status'] === selectedStatus) &&
+            (!checking || differences.has(slip)),
+        ),
         sort,
         RUN_PAYSLIP_SORT,
       ),
-    [listed, query, sort],
+    [listed, query, sort, selectedStatus, checking, differences],
   );
   const counted = useMemo(
     () =>
       runStatus === 'cancelled' ? rows : rows.filter((slip) => slip['status'] !== 'cancelled'),
     [rows, runStatus],
   );
-  const totals = useMemo(() => sumRunPayslips(counted), [counted]);
-  const searching = query.trim() !== '';
-  const totalLabel = searching ? `Total of ${formatCount(counted.length)} shown` : 'Total';
+  const totals = useMemo(() => sumRunPayslips(counted, currency), [counted, currency]);
+  const searching = Boolean(query.trim() || selectedStatus || checking);
+  const totalLabel =
+    searching || slips.data?.truncated ? `Total of ${formatCount(counted.length)} shown` : 'Total';
   const noMatches = searching && listed.length > 0 && rows.length === 0;
   const open = (r: ErpRecord) => {
     if (typeof r.id === 'string') void navigate(payslipPath(r.id));
   };
   const { activeKey } = useListCursor(rows, slipKey, { onOpen: open });
 
+  const slipMoney = (slip: ErpRecord, key: string) => {
+    const code = text(slip['currency']);
+    return code && code !== currency ? formatMoney(num(slip[key]), code) : money(slip[key]);
+  };
   const columns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'employee',
@@ -96,28 +141,38 @@ export function RunPayslips({
       header: 'Gross',
       align: 'right',
       sortable: true,
-      render: (r) => money(r['gross_pay']),
+      render: (r) => slipMoney(r, 'gross_pay'),
     },
     {
       key: 'deductions',
       header: 'Deductions',
       align: 'right',
       sortable: true,
-      render: (r) => money(r['total_deductions']),
+      render: (r) => slipMoney(r, 'total_deductions'),
     },
     {
       key: 'tax',
       header: 'Tax',
       align: 'right',
       sortable: true,
-      render: (r) => money(r['tax_amount']),
+      render: (r) => slipMoney(r, 'tax_amount'),
     },
     {
       key: 'net',
       header: 'Net',
       align: 'right',
       sortable: true,
-      render: (r) => <span className="font-semibold text-ink">{money(r['net_pay'])}</span>,
+      render: (r) => (
+        <span className="font-semibold text-ink">
+          {slipMoney(r, 'net_pay')}
+          {differences.has(r) && (
+            <span className={cn(chromeText.xs, 'block text-bad')}>
+              {money(Math.abs(differences.get(r)!))} {differences.get(r)! > 0 ? 'above' : 'below'}{' '}
+              expected
+            </span>
+          )}
+        </span>
+      ),
     },
     {
       key: 'status',
@@ -142,28 +197,68 @@ export function RunPayslips({
       <SectionLoadFailed
         kind={failure}
         what="the payslips"
-        error={slips.error}
+        error={slipError}
         onRetry={slips.reload}
       />
+      {comparison && (
+        <p role="status" className={cn(chromeText.sm, 'm-0 text-ink2')}>
+          {Object.values(comparison).some((value) => value !== 0)
+            ? `Payslips differ from run totals · ${Object.entries(comparison)
+                .filter(([, value]) => value !== 0)
+                .map(([key, value]) => `${key} ${value > 0 ? '+' : ''}${money(value)}`)
+                .join(' · ')}`
+            : 'Live payslips match the run totals.'}
+        </p>
+      )}
+      {mixed && (
+        <p role="alert" className="text-warn">
+          Payslip currencies differ. Check the original payslips before comparing totals.
+        </p>
+      )}
       {allSlips.length > 0 && (
         <ErpToolbar
           label="Payslip filters"
           sticky
           start={
-            <SearchField
-              value={query}
-              onChange={setQuery}
-              label="Find an employee"
-              slashFocus
-              className="w-full max-w-xs"
-            />
+            <>
+              <SearchField
+                value={query}
+                onChange={setQuery}
+                label="Find an employee"
+                slashFocus
+                className="w-full max-w-xs"
+              />
+              <select
+                className={cn(INPUT_CLS, 'erp-select w-auto')}
+                aria-label="Payslip status"
+                value={selectedStatus}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option value="">All statuses</option>
+                {statuses.map((value) => (
+                  <option key={value} value={value}>
+                    {payslipStatusOption(value).label}
+                  </option>
+                ))}
+              </select>
+              {reviewable && !mixed && (
+                <ErpSwitch
+                  checked={checking}
+                  onChange={(value) => setOnlyDifferences(value ? '1' : null)}
+                  label={`Net differences (${formatCount(differences.size)})`}
+                />
+              )}
+            </>
           }
           end={
             cancelledCount > 0 ? (
               <ErpSwitch
                 label={`Cancelled payslips (${formatCount(cancelledCount)})`}
                 checked={showCancelled}
-                onChange={setShowCancelled}
+                onChange={(value) => {
+                  setShowCancelled(value);
+                  if (!value && selectedStatus === 'cancelled') setStatus(null);
+                }}
               />
             ) : undefined
           }
@@ -174,9 +269,17 @@ export function RunPayslips({
           bare
           query={query}
           title="No payslip matches"
-          hint={`Nobody in this run is named like “${query.trim()}”.`}
-          onClear={() => setQuery('')}
-          clearLabel="Clear the search"
+          hint={
+            selectedStatus || checking
+              ? 'Try another name or clear the status and net filters.'
+              : `Nobody in this run is named like “${query.trim()}”.`
+          }
+          onClear={() => {
+            setQuery('');
+            setStatus(null);
+            setOnlyDifferences(null);
+          }}
+          clearLabel={selectedStatus || checking ? 'Clear filters' : 'Clear the search'}
         />
       ) : (
         failure !== 'card' && (
@@ -186,7 +289,7 @@ export function RunPayslips({
             rows={rows}
             rowKey={slipKey}
             loading={slips.loading}
-            failed={slips.error !== null}
+            failed={slipError !== null}
             sort={sort}
             onSort={(next) => setSort(next ?? 'employee')}
             activeKey={activeKey}
@@ -200,16 +303,18 @@ export function RunPayslips({
                   : 'Payslips appear once the run is calculated.',
             }}
             footer={
-              <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                <th scope="row" className="text-start font-semibold">
-                  {counted.length < rows.length ? `${totalLabel}, without cancelled` : totalLabel}
-                </th>
-                <td className="erp-num">{money(totals.gross)}</td>
-                <td className="erp-num">{money(totals.deductions)}</td>
-                <td className="erp-num">{money(totals.tax)}</td>
-                <td className="erp-num">{money(totals.net)}</td>
-                <td />
-              </tr>
+              mixed ? undefined : (
+                <tr className={cn(chromeText.sm, 'font-semibold text-ink')}>
+                  <th scope="row" className="text-start font-semibold">
+                    {counted.length < rows.length ? `${totalLabel}, without cancelled` : totalLabel}
+                  </th>
+                  <td className="erp-num">{money(totals.gross)}</td>
+                  <td className="erp-num">{money(totals.deductions)}</td>
+                  <td className="erp-num">{money(totals.tax)}</td>
+                  <td className="erp-num">{money(totals.net)}</td>
+                  <td />
+                </tr>
+              )
             }
           />
         )

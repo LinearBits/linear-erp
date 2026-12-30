@@ -37,12 +37,14 @@ export function VersionsPanel({
   current,
   unsaved,
   onRestore,
+  readOnly = false,
 }: {
   readonly documentId: string;
   readonly current: string;
   /** The editor holds changes that putting a version back would replace. */
   readonly unsaved: boolean;
   readonly onRestore: (title: string, content: string) => void;
+  readonly readOnly?: boolean;
 }) {
   const versions = useErpResource(`entity:DocumentVersion:knowledge:${documentId}`, (signal) =>
     listEntities('DocumentVersion', {
@@ -64,8 +66,9 @@ export function VersionsPanel({
     () => (chosen ? lineDiff(chosenText, compared) : null),
     [chosen, chosenText, compared],
   );
+  const canRestore = !readOnly && !versions.loading && !versions.error && !versions.lastError;
   const restore = () => {
-    if (chosen) onRestore(text(chosen, 'title'), chosenText);
+    if (chosen && canRestore) onRestore(text(chosen, 'title'), chosenText);
     setConfirming(false);
   };
 
@@ -148,17 +151,19 @@ export function VersionsPanel({
             </p>
             <ArticleBody blocks={chosenBlocks} />
           </div>
-          <Btn
-            variant="ghost"
-            icon={<RotateCcwIcon className="size-3.5" />}
-            onClick={() => (unsaved ? setConfirming(true) : restore())}
-          >
-            Put this version in the editor
-          </Btn>
+          {canRestore && (
+            <Btn
+              variant="ghost"
+              icon={<RotateCcwIcon className="size-3.5" />}
+              onClick={() => (unsaved ? setConfirming(true) : restore())}
+            >
+              Put this version in the editor
+            </Btn>
+          )}
         </div>
       )}
       <ConfirmDialog
-        open={confirming}
+        open={confirming && canRestore && Boolean(chosen)}
         title="Replace your unsaved text?"
         body="The editor has changes that are not saved yet. Putting this version back replaces them."
         confirmLabel="Replace the text"

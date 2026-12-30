@@ -4,6 +4,7 @@ import {
   draftFromPromotion,
   newTier,
   nextTier,
+  previewDiscount,
   rulesPayload,
   sameRules,
   sectionOfField,
@@ -18,6 +19,7 @@ import {
   ruleSummary,
   scheduled,
   typeCounts,
+  usageStatus,
 } from './promotionsHub';
 
 const base: RulesDraft = {
@@ -36,6 +38,32 @@ const base: RulesDraft = {
 };
 
 describe('promotion rules', () => {
+  it('uses basket spend for the minimum and eligible spend for the discount', () => {
+    const draft = { ...base, minOrder: '100', maxDiscount: '5' };
+    expect(previewDiscount(draft, 99, 60, 0)).toMatchObject({ belowMinimum: true, amount: 0 });
+    expect(previewDiscount(draft, 100, 30, 0)).toMatchObject({ amount: 3, capped: false });
+    expect(previewDiscount(draft, 100, 60, 0)).toMatchObject({ amount: 5, capped: true });
+    expect(
+      previewDiscount({ ...base, type: 'fixed_amount', discountValue: '100' }, 120, 30, 0).amount,
+    ).toBe(30);
+  });
+
+  it('counts complete buy and free groups on one line and applies the cap', () => {
+    const draft = {
+      ...base,
+      type: 'buy_x_get_y' as const,
+      buyQuantity: '2',
+      getQuantity: '1',
+      maxDiscount: '15',
+    };
+    expect(previewDiscount(draft, 100, 70, 7)).toMatchObject({
+      freeUnits: 2,
+      amount: 15,
+      capped: true,
+    });
+    expect(previewDiscount(draft, 100, 20, 2)).toMatchObject({ freeUnits: 0, amount: 0 });
+  });
+
   it('reads a stored promotion, tiers and id lists included', () => {
     const draft = draftFromPromotion({
       promotion_type: 'tiered_discount',
@@ -190,6 +218,17 @@ describe('promotion rules', () => {
 });
 
 describe('promotions hub', () => {
+  it('distinguishes upcoming, exhausted and nearly exhausted active offers', () => {
+    const offers = [
+      { id: 'next', status: 'active', starts_at: '2026-12-01', ends_at: '2026-12-04' },
+      { id: 'full', status: 'active', current_uses: 10, max_uses: 10, ends_at: '2026-12-02' },
+      { id: 'low', status: 'active', current_uses: 8, max_uses: 10, ends_at: '2026-12-02' },
+    ];
+    expect(endingSoon(offers, '2026-11-28', '2026-12-05').map((row) => row.id)).toEqual(['low']);
+    expect(scheduled(offers, '2026-11-28').map((row) => row.id)).toEqual(['next']);
+    expect(offers.map(usageStatus)).toEqual(['uncapped', 'exhausted', 'low']);
+  });
+
   const rows = [
     {
       id: 'a',

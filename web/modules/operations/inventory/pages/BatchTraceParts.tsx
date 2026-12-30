@@ -5,7 +5,10 @@ import { erpModulePath } from '@erp/erpPaths';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatDateTime, formatQuantity } from '@erp/kit/format';
 import { movementType, str } from '@erp/kit/supplyStock';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { CopyButton } from '@erp/components/CopyButton';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -16,12 +19,12 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { TextLink } from '../components/links';
 import {
   batchTraceCsv,
+  batchProducts,
   loadBatchTrace,
   unitsPerPlace,
   type TracedMovement,
 } from '../lib/batchReads';
 import { daysUntil } from '../lib/stockInsights';
-import { recordsById } from '../lib/stockNames';
 import { useTraceMovementFilters } from './TraceMovementFilters';
 
 const STATUS: Record<string, { label: string; tone: 'good' | 'default' | 'bad' }> = {
@@ -32,6 +35,7 @@ const STATUS: Record<string, { label: string; tone: 'good' | 'default' | 'bad' }
 const SHOW = [
   { value: '', label: 'Everything' },
   { value: 'customers', label: 'Customers' },
+  { value: 'sent', label: 'Sent to customers' },
 ] as const;
 const linkCls = cn(focusRing, 'text-[var(--eh-ink,var(--accent))] hover:underline');
 
@@ -82,15 +86,26 @@ const columns: DataTableColumn<TracedMovement>[] = [
 
 /** One batch: what it is, where its units are, who sent it and who received it. */
 export function BatchTraceView({ batchId }: { readonly batchId: string }) {
-  const [show, setShow] = useQueryParam<string>('show', '', { allowed: ['', 'customers'] });
-  const read = useErpResource(`entity:StockMovement:batch-trace:${batchId}`, async (signal) => {
-    const loaded = await loadBatchTrace(batchId, signal);
-    const product = loaded.trace.batch.product_id;
-    const names = await recordsById('Product', [product], ['id', 'name'], signal);
-    return { ...loaded, product: str(names.get(product)?.['name']) || 'Product' };
-  });
+  const [show, setShow] = useQueryParam<string>('show', '', { allowed: ['', 'customers', 'sent'] });
+  const can = useErpCan();
+  const canSeeProducts = can('product:view');
+  const read = useReviewResource(
+    `entity:StockMovement:batch-trace:${batchId}:${canSeeProducts}`,
+    async (signal) => {
+      const loaded = await loadBatchTrace(batchId, signal);
+      const product = loaded.trace.batch.product_id;
+      const names = await batchProducts([product], signal, canSeeProducts);
+      return { ...loaded, product: str(names.get(product)?.['name']) || product || 'Product' };
+    },
+  );
   const { rows, controls, filtered, clear } = useTraceMovementFilters(
-    (read.data?.movements ?? []).filter((m) => show !== 'customers' || m.customer),
+    (read.data?.movements ?? []).filter(
+      (m) =>
+        !show ||
+        (m.customer &&
+          (show !== 'sent' ||
+            (m.quantity < 0 && ['sale', 'invoice', 'sales_delivery'].includes(m.reference_type)))),
+    ),
     (m) => ({
       kind: m.movement_type,
       warehouse: m.warehouse_name,
@@ -99,10 +114,9 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
     }),
     'Document or party',
   );
-  if (read.error && !read.data) {
-    return (
-      <LoadFailed title="Could not trace the batch" error={read.error} onRetry={read.reload} />
-    );
+  const error = read.lastError || read.error;
+  if (error) {
+    return <LoadFailed title="Could not trace the batch" error={error} onRetry={read.reload} />;
   }
   if (!read.data) return <Skeleton className="h-40" ariaLabel="Tracing the batch" />;
 
@@ -112,6 +126,9 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
   const days = daysUntil(batch.expiry_date, localIsoDay());
   const places = unitsPerPlace(trace.places);
   const csv = batchTraceCsv(rows, (type) => movementType(type).label);
+  const link = new URL(erpModulePath('inventory', 'batch-trace'), window.location.origin);
+  link.searchParams.set('id', batch.id);
+  const sent = rows.reduce((sum, row) => sum - row.quantity, 0);
 
   return (
     <ErpStack>
@@ -127,13 +144,22 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
             {batch.batch_number}
           </p>
           <p className={cn(chromeText.xs, 'text-ink3')}>
-            <Link to={erpModulePath('catalog', `products/${batch.product_id}`)} className={linkCls}>
-              {product}
-            </Link>
+            {canSeeProducts && batch.product_id ? (
+              <Link
+                to={erpModulePath('catalog', `products/${encodeURIComponent(batch.product_id)}`)}
+                className={linkCls}
+              >
+                {product}
+              </Link>
+            ) : (
+              product
+            )}
             {batch.status === 'on_hold' && batch.hold_reason && ` · Held: ${batch.hold_reason}`}
           </p>
         </div>
         <span className="flex flex-wrap gap-1.5">
+          <CopyButton label="Copy batch trace link" value={link.href} />
+          <RefreshButton loading={read.loading} onClick={read.reload} updatedAt={read.updatedAt} />
           <Chip tone={status.tone} icon={null}>
             {status.label}
           </Chip>
@@ -166,13 +192,15 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
                 </div>
               ))}
             </dl>
-            <p className="flex flex-wrap gap-3 border-t border-edge px-3 py-2">
-              <TextLink
-                to={`${erpModulePath('inventory', 'batches')}?record=${encodeURIComponent(batchId)}`}
-              >
-                Hold it or change its expiry date
-              </TextLink>
-            </p>
+            {can('batch:edit') && (
+              <p className="flex flex-wrap gap-3 border-t border-edge px-3 py-2">
+                <TextLink
+                  to={`${erpModulePath('inventory', 'batches')}?record=${encodeURIComponent(batchId)}`}
+                >
+                  Hold it or change its expiry date
+                </TextLink>
+              </p>
+            )}
           </>
         }
       >
@@ -180,7 +208,7 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
           title="History"
           landmark
           resetKeys={[batchId]}
-          description="Every stock movement that carried this batch, oldest first"
+          description="Stock movements visible to you, oldest first"
           count={rows.length || undefined}
           actions={
             <span className="flex flex-wrap items-center gap-2">
@@ -197,7 +225,7 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
                 title={`Batch ${batch.batch_number}`}
                 header={csv.header}
                 rows={() => csv.rows}
-                disabled={rows.length === 0}
+                disabled={rows.length === 0 || read.loading}
               />
             </span>
           }
@@ -219,6 +247,12 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
               )}
             </ul>
           )}
+          {show === 'sent' && rows.length > 0 && (
+            <p role="status" className={cn(chromeText.sm, 'm-0 px-3 py-2 text-ink2')}>
+              {formatQuantity(sent)} units sent in {countOf(rows.length, 'shown movement')}. Returns
+              and reversals are excluded.
+            </p>
+          )}
           {controls}
           <DataTable
             label="Movements of this batch"
@@ -229,9 +263,11 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
               icon: <HistoryIcon />,
               title: filtered
                 ? 'No matching movements'
-                : show === 'customers'
-                  ? 'No customer has received this batch'
-                  : 'No stock movement names this batch',
+                : show === 'sent'
+                  ? 'No customer dispatches in the available history'
+                  : show === 'customers'
+                    ? 'No customer movements in the available history'
+                    : 'No stock movement names this batch',
               hint: `Recorded ${formatDateTime(batch.created_at)}`,
             }}
           />

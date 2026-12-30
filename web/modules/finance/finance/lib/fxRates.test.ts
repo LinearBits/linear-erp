@@ -28,6 +28,20 @@ describe('exchange rates', () => {
     expect(RATES[0]?.from).toBe('USD');
   });
 
+  it('ignores invalid effective dates and resolves same-day rates consistently', () => {
+    const rates = readRates(
+      ['b', 'a', 'bad'].map((id, index) => ({
+        id,
+        from_currency: 'EUR',
+        to_currency: 'USD',
+        rate: 2 + index,
+        effective_date: id === 'bad' ? '2026-02-30' : '2026-02-01',
+      })),
+    );
+    expect(rates).toHaveLength(2);
+    expect(rateOn(rates, 'EUR', 'USD', '2026-02-02')?.rate).toBe(ratePairs(rates)[0]?.latest.rate);
+  });
+
   it('groups pairs with their history and latest move', () => {
     const pairs = ratePairs(RATES);
     expect(pairs.map((p) => p.key)).toEqual(['EUR-EGP', 'USD-EGP']);

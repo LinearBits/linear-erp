@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { draftProblem, type OnlineOrderPageSettings } from '../lib/onlineOrderPage';
@@ -23,6 +23,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     loading: false,
     error: null,
     reload: vi.fn(),
+    mutateOptimistic: async (next: Record<string, unknown>) => {
+      state.page = next;
+    },
   }),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'EGP' }));
@@ -74,6 +77,59 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('copies the day to closed days without changing existing hours', () => {
+  state.page = {
+    ...closed,
+    hours: [
+      { day: 1, from: '09:00', to: '14:00' },
+      { day: 1, from: '17:00', to: '24:00' },
+      { day: 2, from: '10:00', to: '19:00' },
+    ],
+  };
+  show();
+  press('Copy Monday to closed days');
+  expect(screen.getByLabelText('Wednesday opens (1)')).toHaveProperty('value', '09:00');
+  expect(screen.getByLabelText('Wednesday closes (2)')).toHaveProperty('value', '00:00');
+  expect(screen.getByLabelText('Tuesday opens')).toHaveProperty('value', '10:00');
+  expect(
+    screen.queryByRole('button', { name: 'Add another opening time on Wednesday' }),
+  ).toBeNull();
+});
+
+it('shows a guest QR only for a saved page that can take orders, and replaces it with the new link', async () => {
+  state.page = { ...closed, link: 'abcdefghijkl', open: true, payment: 'online' };
+  show();
+  expect(screen.queryByRole('button', { name: 'Show QR code' })).toBeNull();
+  cleanup();
+  state.page = { ...state.page, pay_online_ready: true };
+  show();
+  press('Show QR code');
+  expect(screen.getByRole('img', { name: 'Guest ordering QR code' })).toBeTruthy();
+  call.mockResolvedValueOnce({ ...state.page, link: 'new-link-123456' });
+  press('New link');
+  press('Make a new link');
+  await screen.findByText(/\/erp\/order\/new-link-123456$/);
+  expect(screen.queryByText(/\/erp\/order\/abcdefghijkl$/)).toBeNull();
+});
+
+it('preserves an edit made while the server saves the previous draft', async () => {
+  let finish: (settings: OnlineOrderPageSettings) => void = () => {};
+  call.mockReturnValueOnce(
+    new Promise<OnlineOrderPageSettings>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  show();
+  const message = screen.getByLabelText('A word to your guests');
+  fireEvent.change(message, { target: { value: 'First message' } });
+  press('Save');
+  fireEvent.change(message, { target: { value: 'New message' } });
+  await act(async () => finish({ ...closed, message: 'First message', link: 'abcdefghijkl' }));
+  expect(message).toHaveProperty('value', 'New message');
+  expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
+  expect(screen.getByText(/\/erp\/order\/abcdefghijkl$/)).toBeTruthy();
 });
 
 it('opens the page once it has a menu and opening hours', async () => {
@@ -184,6 +240,8 @@ describe('what stands in the way of saving', () => {
   it('checks the numbers and that something is offered', () => {
     expect(draftProblem(draft, true)).toBe('');
     expect(draftProblem({ ...draft, prep_minutes: 601 }, true)).toContain('0 to 600');
+    expect(draftProblem({ ...draft, prep_minutes: 12.5 }, true)).toContain('0 to 600');
+    expect(draftProblem({ ...draft, min_order: Infinity }, true)).toContain('smallest order');
     expect(draftProblem({ ...draft, prep_minutes: Number.NaN }, true)).toContain('0 to 600');
     expect(draftProblem({ ...draft, min_order: -1 }, true)).toContain('smallest order');
     expect(draftProblem({ ...draft, open: true, takeaway: false }, true)).toContain('Offer');

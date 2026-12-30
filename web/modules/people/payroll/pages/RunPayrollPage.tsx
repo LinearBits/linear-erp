@@ -64,7 +64,8 @@ export default function RunPayrollPage() {
       signal,
     }),
   );
-  const recentFailure = loadFailureKind([recent]);
+  const recentError = recent.lastError ?? recent.error;
+  const recentFailure = loadFailureKind([{ data: recent.data, error: recentError }]);
   const context = useMemo<FieldValueContext>(
     () => ({ refLabels: new Map(), fallbackCurrency: currency }),
     [currency],
@@ -137,13 +138,26 @@ export default function RunPayrollPage() {
                 icon: CalculatorIcon,
                 to: '/erp/payroll/year-summary',
               },
-              {
-                id: 'ts',
-                label: 'Timesheet approvals',
-                icon: ClipboardCheckIcon,
-                to: '/erp/timesheets/approvals',
-              },
-              { id: 'staff', label: 'Employees', icon: UsersIcon, to: '/erp/hr/employees' },
+              ...(can('timesheets:approve')
+                ? [
+                    {
+                      id: 'ts',
+                      label: 'Timesheet approvals',
+                      icon: ClipboardCheckIcon,
+                      to: '/erp/timesheets/approvals',
+                    },
+                  ]
+                : []),
+              ...(can('employees:view')
+                ? [
+                    {
+                      id: 'staff',
+                      label: 'Employees',
+                      icon: UsersIcon,
+                      to: '/erp/hr/employees',
+                    },
+                  ]
+                : []),
             ] satisfies StudioQuickAction[]
           }
         />
@@ -167,7 +181,9 @@ export default function RunPayrollPage() {
 
         {canCalculate && (
           <CalculateRunForm
+            key={companyId}
             companyId={companyId}
+            canPickEmployees={can('employees:view')}
             runs={recentFailure ? [] : (recent.data?.items ?? [])}
           />
         )}
@@ -189,7 +205,7 @@ export default function RunPayrollPage() {
           <SectionLoadFailed
             kind={recentFailure}
             what="the recent runs"
-            error={recent.error}
+            error={recentError}
             onRetry={recent.reload}
             lineClassName="m-[var(--erp-panel-pad,0.75rem)]"
           />
@@ -200,7 +216,7 @@ export default function RunPayrollPage() {
               rows={recent.data?.items ?? []}
               rowKey={(r, i) => String(r.id ?? i)}
               loading={recent.loading}
-              failed={recent.error !== null}
+              failed={recentError !== null}
               onRowActivate={(record) => void navigate(runPath(record))}
               empty={{
                 icon: <CalculatorIcon />,

@@ -2,12 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 're
 import { useNavigate } from 'react-router-dom';
 import { BookOpenTextIcon, FilePlus2Icon, NotebookPenIcon, SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { isIsoDay } from '@erp/kit/days';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { getEntity, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { AttachmentsPanel } from '@erp/components/AttachmentsPanel';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -23,6 +23,7 @@ import { JOURNAL_TYPES, journalsSurface } from '../surfaces/ledgerSurfaces';
 import { currencyDecimals } from '../lib/bankStatement';
 import {
   accountRefs,
+  balancingLine,
   emptyLine,
   groupAccountRefs,
   journalContent,
@@ -35,6 +36,7 @@ import {
   type JournalLineDraft,
 } from '../lib/journalDraft';
 import { spreadPlan } from '../lib/journalSchedule';
+import { companyDay } from '../lib/periods';
 import {
   MANUAL_JOURNAL_TYPES,
   redateJournal,
@@ -99,19 +101,22 @@ export default function JournalEntryPage() {
   const navigate = useNavigate();
   const editorRef = useRef<HTMLElement>(null);
   const [journalId, setJournalId] = useQueryParam('id', '');
-  const today = localIsoDay();
+  const today = companyDay(useErpCompany()?.timezone);
   const canWrite = can('journalentry:create');
+  const canEdit = can('journalentry:edit');
 
   const emptyProblems = useMemo<ReadonlyMap<string, string>>(() => new Map(), []);
   const accounts = useAccounts();
   const costCenters = useCostCenters();
-  const journal = useErpResource<ErpRecord>(
+  const journal = useReviewResource<ErpRecord>(
     journalId ? `entity:JournalEntry:record:${journalId}` : null,
     (signal) => getEntity('JournalEntry', journalId, signal),
   );
   const status = journalId ? text(journal.data, 'status') : 'draft';
-  const editable = canWrite && status === 'draft' && (!journalId || journal.data !== undefined);
-  const ledger = useErpResource<EntityPage>(
+  const editable =
+    status === 'draft' && (journalId ? canEdit && journal.data !== undefined : canWrite);
+  const stale = journal.lastError ?? journal.error;
+  const ledger = useReviewResource<EntityPage>(
     journalId && journal.data && status !== 'draft' && status !== 'cancelled'
       ? `entity:TransactionLedger:journal:${journalId}`
       : null,
@@ -127,6 +132,7 @@ export default function JournalEntryPage() {
 
   const [header, setHeader] = useState(() => headerOf(undefined, today));
   const [lines, setLines] = useState<JournalLineDraft[]>(() => [emptyLine(), emptyLine()]);
+  const [removed, setRemoved] = useState<{ line: JournalLineDraft; index: number } | null>(null);
   const [baseline, setBaseline] = useState(() => journalSignature(headerOf(undefined, today), []));
   const [loadedFor, setLoadedFor] = useState('');
   const [touched, setTouched] = useState(false);
@@ -176,6 +182,7 @@ export default function JournalEntryPage() {
       if (loadedFor) {
         setHeader(headerOf(undefined, today));
         setLines([emptyLine(), emptyLine()]);
+        setRemoved(null);
         setLaid(null);
         setSpreads(false);
         setBaseline(journalSignature(headerOf(undefined, today), []));
@@ -192,6 +199,7 @@ export default function JournalEntryPage() {
     const stored = linesFromEntries(record['entries']);
     const landed = journalContent(recordHeader, stored, decimals);
     setLoadedFor(stamp);
+    setRemoved(null);
     const typedSince = journalSignature(header, lines) !== baseline;
     if (typedSince && landed === savedContent.current) return;
     savedContent.current = landed;
@@ -207,8 +215,8 @@ export default function JournalEntryPage() {
 
   const totals = useMemo(() => journalTotals(lines, decimals), [lines, decimals]);
   const problemsByLine = useMemo(
-    () => new Map(lineProblems(lines, decimals).map((p) => [p.key, p.message])),
-    [lines, decimals],
+    () => new Map(lineProblems(lines, decimals, refs.inactive).map((p) => [p.key, p.message])),
+    [lines, decimals, refs.inactive],
   );
 
   const setLine = (key: string, patch: Partial<JournalLineDraft>) => {
@@ -222,10 +230,12 @@ export default function JournalEntryPage() {
     header,
     lines,
     accounts: accountById,
+    inactive: refs.inactive,
     decimals,
     schedule,
     onSaved: () => {
       setTouched(false);
+      setRemoved(null);
       setBaseline(journalSignature(header, lines));
       savedContent.current = journalContent(header, lines, decimals);
     },
@@ -370,9 +380,7 @@ export default function JournalEntryPage() {
                 <JournalHeaderFields
                   header={header}
                   dateError={
-                    touched && !/^\d{4}-\d{2}-\d{2}$/.test(header.journal_date)
-                      ? 'Pick the journal date.'
-                      : undefined
+                    touched && !isIsoDay(header.journal_date) ? 'Pick the journal date.' : undefined
                   }
                   types={MANUAL_JOURNAL_TYPES}
                   typeLabel={(type) => TYPE_LABELS.get(type) ?? type}
@@ -399,7 +407,27 @@ export default function JournalEntryPage() {
                 onChange={setLine}
                 onRemove={(key) => {
                   setTouched(true);
+                  const index = lines.findIndex((line) => line.key === key);
+                  const line = lines[index];
+                  if (line) setRemoved({ line, index });
                   setLines((current) => current.filter((l) => l.key !== key));
+                }}
+                onUndo={
+                  removed
+                    ? () => {
+                        setLines((current) => current.toSpliced(removed.index, 0, removed.line));
+                        setRemoved(null);
+                      }
+                    : undefined
+                }
+                onDuplicate={(line) => {
+                  const copy = { ...line, key: emptyLine().key };
+                  setLines((current) => current.toSpliced(current.indexOf(line) + 1, 0, copy));
+                }}
+                onBalance={() => {
+                  const line = emptyLine();
+                  const balance = balancingLine([...lines, line], line.key, decimals);
+                  if (balance) setLines((current) => [...current, balance]);
                 }}
                 onAdd={() => setLines((current) => [...current, emptyLine()])}
               />
@@ -423,6 +451,7 @@ export default function JournalEntryPage() {
                 )}
               </ErpSection>
 
+              {stale && <Notice>{stale}</Notice>}
               {error && <Notice id={errorId}>{error}</Notice>}
               <ErpToolbar
                 label="Journal actions"
@@ -433,7 +462,7 @@ export default function JournalEntryPage() {
                       <Btn
                         variant="danger"
                         onClick={() => setConfirmCancel(true)}
-                        disabled={busy !== null}
+                        disabled={busy !== null || Boolean(stale)}
                       >
                         Cancel draft
                       </Btn>
@@ -441,21 +470,27 @@ export default function JournalEntryPage() {
                     <Btn
                       variant="ghost"
                       onClick={() => runAction('save')}
-                      disabled={busy !== null && busy !== 'save'}
+                      disabled={Boolean(stale) || (busy !== null && busy !== 'save')}
                       loading={busy === 'save'}
                     >
                       {busy === 'save' ? 'Saving…' : 'Save draft'}
                     </Btn>
-                    <Btn
-                      variant="primary"
-                      icon={<SendIcon className="size-3.5" />}
-                      onClick={() => runAction('post')}
-                      disabled={(busy !== null && busy !== 'post') || postBlockers.length > 0}
-                      loading={busy === 'post'}
-                      title={postBlockers[0]}
-                    >
-                      {busy === 'post' ? 'Posting…' : 'Post journal'}
-                    </Btn>
+                    {canWrite && (
+                      <Btn
+                        variant="primary"
+                        icon={<SendIcon className="size-3.5" />}
+                        onClick={() => runAction('post')}
+                        disabled={
+                          Boolean(stale) ||
+                          (busy !== null && busy !== 'post') ||
+                          postBlockers.length > 0
+                        }
+                        loading={busy === 'post'}
+                        title={postBlockers[0]}
+                      >
+                        {busy === 'post' ? 'Posting…' : 'Post journal'}
+                      </Btn>
+                    )}
                   </>
                 }
               />

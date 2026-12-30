@@ -48,6 +48,7 @@ export interface CostCenterLine {
   readonly total: CostCenterFigures;
   /** The annual budgets of its departments, and of those under it. */
   readonly budget: number;
+  readonly ownBudget: number;
   readonly hasParts: boolean;
 }
 
@@ -70,8 +71,12 @@ const add = (a: CostCenterFigures, b: CostCenterFigures): CostCenterFigures => (
   profit: a.profit + b.profit,
 });
 
-const moves = (f: CostCenterFigures) =>
-  Math.abs(f.revenue) >= 0.005 || Math.abs(f.costOfSales) >= 0.005 || Math.abs(f.expenses) >= 0.005;
+const moves = (f: CostCenterFigures, decimals: number) => {
+  const halfUnit = 0.5 / 10 ** decimals;
+  return [f.revenue, f.costOfSales, f.expenses, f.profit].some(
+    (value) => Math.abs(value) >= halfUnit,
+  );
+};
 
 /** Annual department budgets by cost center: a department names its own by code or name. */
 function departmentBudgets(
@@ -131,6 +136,7 @@ export function costCenterTree(
       own,
       total,
       budget,
+      ownBudget: budget,
       hasParts: false,
     });
     for (const part of ordered(children.get(c.cost_center_id) ?? [])) {
@@ -158,15 +164,29 @@ export function costCenterTree(
  * tree order), so every kept line's parents are kept too, even where refunds
  * net a parent's figures to zero.
  */
-export function linesWithActivity(lines: readonly CostCenterLine[]): readonly CostCenterLine[] {
-  return lines.filter((line, i) => {
-    for (let j = i; j < lines.length; j += 1) {
-      const next = lines[j] as CostCenterLine;
-      if (j > i && next.depth <= line.depth) break;
-      if (moves(next.own) || next.budget !== 0) return true;
+export function linesWithActivity(
+  lines: readonly CostCenterLine[],
+  decimals = 2,
+): readonly CostCenterLine[] {
+  return filterCenterLines(lines, (line) => moves(line.own, decimals) || line.ownBudget !== 0);
+}
+
+/** Retain ancestors of matches without adding their values to the matching entries. */
+export function filterCenterLines(
+  lines: readonly CostCenterLine[],
+  matches: (line: CostCenterLine) => boolean,
+) {
+  const included = new Set<string>();
+  const parents: CostCenterLine[] = [];
+  for (const line of lines) {
+    parents.length = line.depth;
+    if (matches(line)) {
+      included.add(line.id);
+      for (const parent of parents) included.add(parent.id);
     }
-    return false;
-  });
+    parents.push(line);
+  }
+  return lines.filter((line) => included.has(line.id));
 }
 
 export interface SplitLine {
@@ -212,6 +232,9 @@ export function sideBySide(statements: readonly ProfitLoss[]): SplitLine[] {
 }
 
 /** The columns with income or costs in the period, by code. */
-export function busyColumns(report: ProfitLossByCostCenter): readonly CostCenterColumn[] {
-  return (report.columns ?? []).filter((c) => moves(figuresOf(c.statement)));
+export function busyColumns(
+  report: ProfitLossByCostCenter,
+  decimals = 2,
+): readonly CostCenterColumn[] {
+  return (report.columns ?? []).filter((c) => moves(figuresOf(c.statement), decimals));
 }

@@ -56,6 +56,8 @@ async function loadPromotions(signal: AbortSignal) {
         'promotion_type',
         'status',
         'discount_value',
+        'buy_quantity',
+        'get_quantity',
         'starts_at',
         'ends_at',
         'current_uses',
@@ -149,7 +151,7 @@ export default function PromotionsHubPage() {
             items={[
               {
                 id: 'active',
-                label: 'Live now',
+                label: 'Active',
                 value: formatCount(counts.active),
                 icon: SparklesIcon,
                 tone: counts.active > 0 ? 'good' : 'neutral',
@@ -167,7 +169,9 @@ export default function PromotionsHubPage() {
                 id: 'draft',
                 label: 'Drafts',
                 value: formatCount(counts.draft),
-                hint: upcoming.length ? `${formatCount(upcoming.length)} scheduled` : undefined,
+                hint: upcoming.some((row) => row['status'] === 'draft')
+                  ? `${formatCount(upcoming.filter((row) => row['status'] === 'draft').length)} scheduled`
+                  : undefined,
                 icon: CalendarClockIcon,
                 to: `${ALL}?status=draft`,
               },
@@ -182,7 +186,7 @@ export default function PromotionsHubPage() {
                 id: 'uses',
                 label: 'Times used',
                 value: formatCount(totalUses),
-                hint: sampled ? `Latest ${formatCount(SAMPLE)}` : 'All offers',
+                hint: sampled ? `Latest ${formatCount(rows.length)}` : 'All offers',
                 icon: TicketIcon,
               },
             ]}
@@ -315,7 +319,7 @@ export default function PromotionsHubPage() {
                     Starting soon
                   </h3>
                   <ul aria-label="Promotions starting soon" className="flex flex-col">
-                    {upcoming.slice(0, 4).map((row) => (
+                    {upcoming.map((row) => (
                       <PromoRow
                         key={String(row.id)}
                         row={row}

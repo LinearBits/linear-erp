@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  CopyIcon,
   EyeIcon,
   LayoutDashboardIcon,
   LayoutTemplateIcon,
@@ -13,14 +14,15 @@ import {
 import { Btn, Chip, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompanyId, useErpSession } from '@erp/hooks/useErpSession';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import {
   ErpGrid,
@@ -77,6 +79,9 @@ export default function DashboardDesignerPage() {
     allowed: SURFACE_KEYS,
   });
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [visibility, setVisibility] = useState('');
+  const [scope, setScope] = useState('');
   const [removing, setRemoving] = useState<WidgetInstanceRecord | null>(null);
   const focusPoolAfterRemove = useRef(false);
   const [templateDrafts, setTemplateDrafts] = useState(EMPTY_TEMPLATE_DRAFTS);
@@ -111,7 +116,21 @@ export default function DashboardDesignerPage() {
     [instances],
   );
 
-  const { activeKey } = useListCursor(instances, (row) => row.id, {
+  const typeTitle = (key: string) =>
+    typesList.find((option) => option.type === key)?.title ?? humanize(key);
+  const matches = matchTerms(search);
+  const visible = instances.filter(
+    (row) =>
+      (!scope || scope === (row.company_id ? 'company' : 'workspace')) &&
+      (!visibility || visibility === (row.is_visible_default ? 'shown' : 'catalog')) &&
+      matches(row.title, typeTitle(row.widget_type_key), widgetSizeLabel(row.default_size)),
+  );
+  const clearFilters = () => {
+    setSearch('');
+    setVisibility('');
+    setScope('');
+  };
+  const { activeKey } = useListCursor(visible, (row) => row.id, {
     onOpen: (row) => void preview.open(row),
   });
 
@@ -198,7 +217,7 @@ export default function DashboardDesignerPage() {
       await deleteRemoteWidgetInstance({ tenant_id: tenantId, ...company, id: inst.id });
       toast.push(`Removed "${inst.title}"`, 'success');
       focusPoolAfterRemove.current = true;
-      invalidateErpResources('dashboard:designer:pool:');
+      invalidateErpResources('dashboard:');
     } catch (err) {
       toast.push(
         err instanceof Error ? err.message : 'Could not remove the widget. Try again.',
@@ -209,9 +228,6 @@ export default function DashboardDesignerPage() {
       setRemoving(null);
     }
   };
-
-  const typeTitle = (key: string) =>
-    typesList.find((option) => option.type === key)?.title ?? humanize(key);
 
   const poolColumns: readonly DataTableColumn<WidgetInstanceRecord>[] = [
     {
@@ -250,7 +266,7 @@ export default function DashboardDesignerPage() {
       headerHidden: true,
       align: 'right',
       render: (inst) => (
-        <div className="flex justify-end gap-1.5">
+        <div className="flex flex-wrap justify-end gap-1.5">
           <Btn
             size="xs"
             variant="ghost"
@@ -267,6 +283,13 @@ export default function DashboardDesignerPage() {
                 icon={<PencilIcon aria-hidden="true" className="size-3" />}
               >
                 Edit
+              </ButtonLink>
+              <ButtonLink
+                size="xs"
+                to={widgetBuilderPath(dashboardKey, { copy: inst.id })}
+                icon={<CopyIcon aria-hidden="true" className="size-3" />}
+              >
+                Duplicate
               </ButtonLink>
               <Btn
                 size="xs"
@@ -318,7 +341,10 @@ export default function DashboardDesignerPage() {
                 label="Dashboard surface"
                 hideLabel
                 value={dashboardKey}
-                onChange={(key) => setDashboardKey(key, { push: true })}
+                onChange={(key) => {
+                  clearFilters();
+                  setDashboardKey(key, { push: true });
+                }}
                 options={DASHBOARD_SURFACE_CHOICES}
                 className="h-8 w-52"
               />
@@ -421,7 +447,60 @@ export default function DashboardDesignerPage() {
               domId={POOL_DOM_ID}
               resetKeys={[dashboardKey]}
             >
-              {pool.error ? (
+              {instances.length > 0 && (
+                <ErpToolbar
+                  label="Filter widget pool"
+                  start={
+                    <>
+                      <SearchField
+                        label="Search widgets"
+                        placeholder="Title, type or size"
+                        value={search}
+                        onChange={setSearch}
+                        onClear={() => setSearch('')}
+                        className="w-56 max-w-full"
+                        slashFocus
+                      />
+                      <SelectField
+                        label="Default visibility"
+                        hideLabel
+                        value={visibility}
+                        onChange={setVisibility}
+                        options={[
+                          { value: '', label: 'All visibility' },
+                          { value: 'shown', label: 'Shown by default' },
+                          { value: 'catalog', label: 'Catalog only' },
+                        ]}
+                      />
+                      <SelectField
+                        label="Widget scope"
+                        hideLabel
+                        value={scope}
+                        onChange={setScope}
+                        options={[
+                          { value: '', label: 'All scopes' },
+                          { value: 'company', label: 'Company' },
+                          { value: 'workspace', label: 'Workspace' },
+                        ]}
+                      />
+                    </>
+                  }
+                  end={
+                    <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+                      {formatCount(visible.length)} of {formatCount(instances.length)} widgets
+                    </span>
+                  }
+                />
+              )}
+              {pool.data && pool.lastError && (
+                <RefreshFailed
+                  quiet
+                  what="the latest widgets"
+                  error={pool.lastError}
+                  onRetry={pool.reload}
+                />
+              )}
+              {pool.error && !pool.data ? (
                 <LoadFailed
                   title="Could not load the widget pool"
                   error={pool.error}
@@ -432,26 +511,30 @@ export default function DashboardDesignerPage() {
                 <DataTable
                   label="Custom widget pool"
                   columns={poolColumns}
-                  rows={instances}
+                  rows={visible}
                   rowKey={(row) => row.id}
                   loading={pool.loading}
                   onRowActivate={(row) => void preview.open(row)}
                   activeKey={activeKey}
-                  empty={{
-                    icon: <LayersIcon />,
-                    title: 'No custom widgets on this surface',
-                    hint: 'Use Widget builder to compose KPI tiles, time-series charts, entity lists, or quick links.',
-                    ...(canConfigure && {
-                      action: (
-                        <ButtonLink
-                          to={widgetBuilderPath(dashboardKey)}
-                          icon={<Wand2Icon aria-hidden="true" className="size-3.5" />}
-                        >
-                          Open the widget builder
-                        </ButtonLink>
-                      ),
-                    }),
-                  }}
+                  empty={
+                    instances.length
+                      ? noMatchesEmpty({ query: search, onClear: clearFilters })
+                      : {
+                          icon: <LayersIcon />,
+                          title: 'No custom widgets on this surface',
+                          hint: 'Use Widget builder to compose KPI tiles, time-series charts, entity lists, or quick links.',
+                          ...(canConfigure && {
+                            action: (
+                              <ButtonLink
+                                to={widgetBuilderPath(dashboardKey)}
+                                icon={<Wand2Icon aria-hidden="true" className="size-3.5" />}
+                              >
+                                Open the widget builder
+                              </ButtonLink>
+                            ),
+                          }),
+                        }
+                  }
                 />
               )}
             </ErpSection>

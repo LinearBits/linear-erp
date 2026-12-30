@@ -1,5 +1,7 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
+import { matchTerms } from '@erp/kit/termSearch';
 import { num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
 import { recordsById } from './stockNames';
@@ -47,6 +49,58 @@ export function weightOf(line: ReviewLine): number {
   return Math.abs(line.variance ?? 0) * (line.cost || 1);
 }
 
+export function hasDifference(line: ReviewLine): boolean {
+  return line.counted !== null && ((line.variance ?? 0) !== 0 || line.units.length > 0);
+}
+
+export const VIEWS = [
+  { value: '', label: 'All lines' },
+  { value: 'differences', label: 'Differences' },
+  { value: 'short', label: 'Missing' },
+  { value: 'over', label: 'Surplus' },
+  { value: 'units', label: 'Serials or batches' },
+  { value: 'uncounted', label: 'Not counted' },
+] as const;
+export type View = (typeof VIEWS)[number]['value'];
+const SORT_KEYS = {
+  name: (r: ReviewLine) => `${r.name} ${r.variant}`,
+  expected: (r: ReviewLine) => r.expected,
+  counted: (r: ReviewLine) => r.counted,
+  variance: (r: ReviewLine) => r.variance,
+  value: (r: ReviewLine) => (r.variance === null ? null : r.variance * r.cost),
+};
+
+export function reviewRows(
+  rows: readonly ReviewLine[],
+  view: View,
+  query: string,
+  sort: string | undefined,
+  blind: boolean,
+) {
+  const matches = matchTerms(query);
+  const filtered = rows.filter((row) => {
+    if (view === 'uncounted' && row.counted !== null) return false;
+    if (!matches(row.name, row.variant, row.sku, ...(blind ? [] : row.units))) return false;
+    if (blind) return true;
+    if (view === 'differences') return hasDifference(row);
+    if (view === 'short') return row.variance !== null && row.variance < 0;
+    if (view === 'over') return row.variance !== null && row.variance > 0;
+    if (view === 'units') return row.units.length > 0;
+    return true;
+  });
+  const visible = blind
+    ? filtered.map((row) => ({
+        ...row,
+        expected: null,
+        variance: null,
+        units: [],
+        cost: 0,
+        added: false,
+      }))
+    : filtered.sort((a, b) => weightOf(b) - weightOf(a));
+  return sortRowsBy(visible, sort, SORT_KEYS);
+}
+
 /** Units found over and short of the books, and the net difference at cost. */
 export function varianceTotals(lines: readonly ReviewLine[]): {
   readonly over: number;
@@ -78,7 +132,8 @@ export function toReviewLine(
 ): ReviewLine {
   const name = str(product?.['name']) || 'Product unavailable';
   const variantName = str(variant?.['name']);
-  const hidden = row['expected_quantity'] == null && row['variance'] == null;
+  const counted = row['counted_quantity'] == null ? null : num(row['counted_quantity']);
+  const variantCost = variant?.['cost_price'];
   return {
     id: String(row.id),
     name,
@@ -86,12 +141,13 @@ export function toReviewLine(
       ? variantName.slice(name.length + 3)
       : variantName,
     sku: str(variant?.['sku']) || str(product?.['sku']),
-    expected: hidden ? null : num(row['expected_quantity']),
-    counted: row['counted_quantity'] == null ? null : num(row['counted_quantity']),
-    variance: hidden ? null : num(row['variance']),
-    cost: num(variant?.['cost_price']) || num(product?.['cost_price']),
+    expected: row['expected_quantity'] == null ? null : num(row['expected_quantity']),
+    counted,
+    variance: counted === null || row['variance'] == null ? null : num(row['variance']),
+    cost:
+      variantCost == null || variantCost === '' ? num(product?.['cost_price']) : num(variantCost),
     added: row['added'] === true,
-    units: unitWords(row['differences']),
+    units: counted === null ? [] : unitWords(row['differences']),
   };
 }
 
@@ -122,7 +178,9 @@ export async function loadReviewLines(countId: string, signal: AbortSignal): Pro
       signal,
     });
     rows.push(...res.items);
-    if (!res.hasMore || res.items.length === 0) break;
+    if (!res.hasMore && rows.length >= res.total) break;
+    if (res.items.length === 0 || page === MAX_PAGES)
+      throw new Error('The count is incomplete. Reload the lines before reviewing it.');
   }
   const [products, variants] = await Promise.all([
     recordsById(

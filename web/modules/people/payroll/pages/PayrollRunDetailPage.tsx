@@ -178,6 +178,8 @@ function RunDetail({ id }: { readonly id: string }) {
 
   const record = run.data;
   const status = text(record?.['status']);
+  const runError = run.lastError ?? run.error;
+  const current = !run.loading && !runError;
   // A run sent for approval is decided in the Approvals inbox: approving it here is refused.
   const chain = useReviewResource(
     status === 'calculated' ? `entity:ApprovalWorkflow:payroll-run:${id}` : null,
@@ -192,13 +194,16 @@ function RunDetail({ id }: { readonly id: string }) {
     },
   );
   const chained = chain.data === true;
+  const chainError = chain.lastError ?? chain.error;
   const steps = useMemo(
     () =>
       // Paying opens its own sheet here: who, how, and from which account.
       PAYROLL_RUN_ACTIONS.filter(
-        (a) => a.id !== 'pay' && !(chained && (a.id === 'submit' || a.id === 'approve')),
+        (a) =>
+          a.id !== 'pay' &&
+          !((chained || chainError || chain.loading) && (a.id === 'submit' || a.id === 'approve')),
       ),
-    [chained],
+    [chained, chainError, chain.loading],
   );
   const currency = text(record?.['currency']) || fallbackCurrency;
   const money = (value: unknown) => formatMoney(num(value), currency);
@@ -273,7 +278,9 @@ function RunDetail({ id }: { readonly id: string }) {
     chain.reload();
     slips.reload();
     bank.reload();
+    if (paying && (!showBank || bankFor)) unpaid.reload();
     payments.reload();
+    register.reload();
   };
   const bandRef = useRef<HTMLElement>(null);
   const landOnBand = useFocusRescue(bandRef);
@@ -297,12 +304,12 @@ function RunDetail({ id }: { readonly id: string }) {
       }
       actions={
         <>
-          {payable && (
+          {payable && current && (
             <Btn size="sm" variant="primary" onClick={() => setPaying(crypto.randomUUID())}>
               {status === 'approved' ? 'Pay employees' : 'Pay the rest'}
             </Btn>
           )}
-          {record && (
+          {record && current && (
             <RunSteps
               record={record}
               actions={steps}
@@ -312,7 +319,15 @@ function RunDetail({ id }: { readonly id: string }) {
             />
           )}
           <RefreshButton
-            loading={run.loading || slips.loading || bank.loading}
+            loading={
+              run.loading ||
+              slips.loading ||
+              bank.loading ||
+              unpaid.loading ||
+              register.loading ||
+              payments.loading ||
+              chain.loading
+            }
             onClick={refresh}
             updatedAt={canSlips ? [run.updatedAt, slips.updatedAt] : run.updatedAt}
           />
@@ -331,11 +346,19 @@ function RunDetail({ id }: { readonly id: string }) {
         <ErpStack>
           <ArchivedRibbon record={record} />
           <SectionLoadFailed
-            kind={loadFailureKind([run])}
+            kind={loadFailureKind([{ data: run.data, error: runError }])}
             what="the latest run; the last one read is shown"
-            error={run.error}
+            error={runError}
             onRetry={run.reload}
           />
+          {chainError && (
+            <SectionLoadFailed
+              kind="line"
+              what="the approval status"
+              error={chainError}
+              onRetry={chain.reload}
+            />
+          )}
           <RecordAutomationBar entity="PayrollRun" recordLabel={name} record={record} />
           <section
             ref={bandRef}
@@ -431,6 +454,9 @@ function RunDetail({ id }: { readonly id: string }) {
 
           {canSlips && (
             <RunPayslips
+              run={record}
+              currency={currency}
+              current={current}
               runName={name}
               runStatus={status}
               slips={slips}
@@ -443,6 +469,7 @@ function RunDetail({ id }: { readonly id: string }) {
 
           {bankable && (
             <BankFileSection
+              current={current}
               runName={name}
               prepared={showBank}
               onPrepare={() => setShowBank(true)}
@@ -465,6 +492,7 @@ function RunDetail({ id }: { readonly id: string }) {
       )}
       {paying && payable && (
         <PayRunSheet
+          current={current}
           key={paying}
           runId={id}
           runName={name}

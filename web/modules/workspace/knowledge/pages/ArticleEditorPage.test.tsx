@@ -11,6 +11,7 @@ const getEntity = vi.fn();
 const createEntity = vi.fn();
 const updateEntity = vi.fn();
 const push = vi.fn();
+const lock = vi.fn();
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -42,7 +43,7 @@ vi.mock('@erp-platform/api/client', () => ({
   createEntity: (...args: unknown[]) => createEntity(...args) as Promise<unknown>,
   updateEntity: (...args: unknown[]) => updateEntity(...args) as Promise<unknown>,
   listEntities: () => Promise.resolve({ items: [], total: 0 }),
-  callErpFunction: () => Promise.resolve({ locked: true }),
+  callErpFunction: (...args: unknown[]) => lock(...args) as Promise<unknown>,
 }));
 
 function Where() {
@@ -68,6 +69,7 @@ beforeEach(() => {
   createEntity.mockReset();
   updateEntity.mockReset();
   push.mockReset();
+  lock.mockReset().mockResolvedValue({ locked: true });
   getEntity.mockResolvedValue({
     id: 'a1',
     title: 'Closing the till',
@@ -80,6 +82,64 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('ArticleEditorPage', () => {
+  it('finds literal text, selects each match and wraps in both directions', () => {
+    renderAt();
+    const box = articleText();
+    fireEvent.change(box, { target: { value: 'Open [A], then [a].' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find in article' }), {
+      target: { value: '[a]' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
+    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe('[A]');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous match' }));
+    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe('[a]');
+    fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
+    expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe('[A]');
+  });
+
+  it('jumps to the right heading from preview mode', async () => {
+    const content = '# Open\nFirst step\n## Close\nFinal step';
+    getEntity.mockResolvedValue({ id: 'a1', title: 'Till', content });
+    renderAt('?id=a1&mode=preview');
+    fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(document.activeElement).toBe(articleText()));
+    expect(articleText().selectionStart).toBe(content.indexOf('## Close'));
+  });
+
+  it('keeps edits through a conflicting refresh until the user restores the saved version', async () => {
+    renderAt('?id=a1');
+    await screen.findByText('Edit lock active');
+    fireEvent.change(articleText(), { target: { value: 'My changes' } });
+    getEntity.mockResolvedValue({
+      id: 'a1',
+      title: 'Revised',
+      content: 'Someone else’s text',
+      updated_at: '2026-11-19T10:00:00Z',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText(/saved article changed/)).toBeTruthy();
+    expect(articleText().value).toBe('My changes');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+    fireEvent.keyDown(articleText(), { ctrlKey: true, key: 's' });
+    expect(updateEntity).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Restore saved article' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Restore the saved article?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Restore saved article' }));
+    expect(articleText().value).toBe('Someone else’s text');
+    expect(screen.getByDisplayValue('Revised')).toBeTruthy();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+  });
+
+  it('keeps the editor read-only when the lock belongs to another user', async () => {
+    lock.mockResolvedValue({ locked: false, error: 'document_already_locked' });
+    renderAt('?id=a1');
+    expect(await screen.findByText('Someone else is editing this article.')).toBeTruthy();
+    expect(articleText().readOnly).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+    fireEvent.keyDown(articleText(), { ctrlKey: true, key: 's' });
+    expect(updateEntity).not.toHaveBeenCalled();
+  });
+
   it('opens a saved article with its review state', async () => {
     renderAt('?id=a1');
     expect(await screen.findByDisplayValue('Closing the till')).toBeTruthy();

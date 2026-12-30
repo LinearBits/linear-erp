@@ -4,13 +4,17 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import { dayShortLabel } from '@erp/kit/days';
+import { addDays, dayShortLabel, localIsoDay } from '@erp/kit/days';
 import ProcurementHubPage from './ProcurementHubPage';
 
 const mocks = vi.hoisted(() => ({
   announce: vi.fn(),
   callErpFunction: vi.fn(),
   toast: vi.fn(),
+  saveBlob: vi.fn(),
+  outcomes: {} as Record<string, string>,
+  previewError: null as string | null,
+  partial: false,
   orders: [] as Record<string, unknown>[],
   metricsError: null as string | null,
   ordersError: null as string | null,
@@ -48,6 +52,7 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: vi.fn(),
   listEntities: vi.fn(),
 }));
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: mocks.saveBlob }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
@@ -66,7 +71,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key.startsWith('entity:PurchaseOrder:'))
       return {
         ...base,
-        data: { items: mocks.orders, total: mocks.orders.length },
+        data: { items: mocks.orders, total: mocks.orders.length + (mocks.partial ? 1 : 0) },
         error: key.endsWith(':board') ? mocks.ordersError : null,
       };
     if (key.startsWith('entity:Vendor:labels:'))
@@ -77,7 +82,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           ['s2', 'Zenith Parts'],
         ]),
       };
-    if (key.startsWith('purchasing:approve-outcomes:')) return { ...base, data: { outcomes: {} } };
+    if (key.startsWith('purchasing:approve-outcomes:'))
+      return { ...base, data: { outcomes: mocks.outcomes }, lastError: mocks.previewError };
     return { ...base, data: { items: [], total: 0 } };
   },
 }));
@@ -125,6 +131,9 @@ beforeEach(() => {
   mocks.denied.clear();
   mocks.keys = [];
   mocks.quotations = [];
+  mocks.outcomes = {};
+  mocks.previewError = null;
+  mocks.partial = false;
 });
 afterEach(() => {
   cleanup();
@@ -132,6 +141,67 @@ afterEach(() => {
 });
 
 describe('ProcurementHubPage', () => {
+  it('filters the board and list by stage and delivery and exports just the visible orders', async () => {
+    const today = localIsoDay();
+    mocks.orders = [
+      ORDERS[0]!,
+      { ...ORDERS[1], expected_at: today },
+      { ...ORDERS[1], id: 'po-3', order_number: 'PO-3', expected_at: addDays(today, 6) },
+      { ...ORDERS[1], id: 'po-4', order_number: 'PO-4', expected_at: addDays(today, 7) },
+      { ...ORDERS[1], id: 'po-5', order_number: 'PO-5', expected_at: '' },
+    ];
+    renderHub();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Order stage' }), {
+      target: { value: 'sent' },
+    });
+    const delivery = screen.getByRole('combobox', { name: 'Expected delivery' });
+    fireEvent.change(delivery, { target: { value: 'week' } });
+    expect(where()).toContain('stage=sent');
+    expect(where()).toContain('delivery=week');
+    expect(screen.queryByRole('link', { name: 'PO-1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'PO-2' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'PO-3' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'PO-4' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    fireEvent.change(delivery, { target: { value: 'undated' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible orders as CSV' }));
+    const csv = await (mocks.saveBlob.mock.calls[0]?.[0] as Blob).text();
+    expect(csv).toContain('PO-5');
+    expect(csv).toContain('Zenith Parts');
+    expect(csv).not.toContain('PO-2');
+    expect(csv).not.toContain('PO-3');
+  });
+
+  it('excludes supplier columns from a restricted export and labels sample totals', async () => {
+    mocks.denied.add('vendor:view');
+    mocks.partial = true;
+    renderHub();
+    expect(screen.getByText(/Visible total/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible orders as CSV' }));
+    const csv = await (mocks.saveBlob.mock.calls[0]?.[0] as Blob).text();
+    expect(csv).toContain('PO-1');
+    expect(csv).not.toContain('Supplier');
+    expect(csv).not.toContain('Acme Supplies');
+  });
+
+  it('offers approval only with a current outcome and blocks all moves on stale orders', () => {
+    mocks.outcomes = { 'po-1': 'approve' };
+    const rerender = renderHub();
+    const select = () => screen.getByLabelText('Move to another stage');
+    expect(within(select()).getByRole('option', { name: 'Approved' })).toBeTruthy();
+    mocks.previewError = 'Approval check failed';
+    rerender();
+    expect(within(select()).queryByRole('option', { name: 'Approved' })).toBeNull();
+    expect(screen.getByText(/Approval check failed/)).toBeTruthy();
+    mocks.ordersError = 'Old orders';
+    rerender();
+    expect(screen.queryByLabelText('Move to another stage')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download visible orders as CSV' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
   it('limits the flow, board and list to the records this buyer can open', () => {
     mocks.denied = new Set([
       'vendor:view',

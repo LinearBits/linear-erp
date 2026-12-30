@@ -1,3 +1,5 @@
+import { currencyMinorUnits } from '@erp/kit/format';
+
 /**
  * A supplier's credit against one bill (`previewSupplierCreditNote`,
  * `createSupplierCreditNote`): what is typed for each line, and the request.
@@ -53,11 +55,18 @@ export type CreditProblem = { readonly line: number | 'reason' | 'lines'; readon
 
 const typed = (value: string | undefined) => (value ?? '').trim();
 
-/** Every line at what is left of it. */
-export function creditAll(preview: SupplierCreditPreview, digits: number): Record<number, string> {
-  return Object.fromEntries(
-    preview.lines.filter((l) => l.left > 0).map((l) => [l.line, l.left.toFixed(digits)]),
-  );
+export function creditShare(
+  preview: SupplierCreditPreview,
+  percent: number,
+): Record<number, string> {
+  const digits = currencyMinorUnits(preview.currency);
+  const scale = 10 ** digits;
+  const amounts: Record<number, string> = {};
+  for (const line of preview.lines) {
+    const minor = Math.round((Math.round(line.left * scale) * percent) / 100);
+    if (minor > 0) amounts[line.line] = (minor / scale).toFixed(digits);
+  }
+  return amounts;
 }
 
 /** The first thing to fix before the credit is recorded, or null. */
@@ -67,13 +76,16 @@ export function creditProblem(
   money: (value: number) => string,
 ): CreditProblem | null {
   let any = false;
+  const digits = currencyMinorUnits(preview.currency);
   for (const line of preview.lines) {
     const raw = typed(form.amounts[line.line]);
     if (!raw) continue;
     any = true;
     const amount = Number(raw);
-    if (!Number.isFinite(amount) || amount <= 0)
+    if (!/^\d*(?:\.\d+)?$/.test(raw) || !Number.isFinite(amount) || amount <= 0)
       return { line: line.line, text: 'Enter an amount above zero, or leave it empty.' };
+    if (amount !== Number(amount.toFixed(digits)))
+      return { line: line.line, text: `Use ${money(1 / 10 ** digits)} increments.` };
     if (amount > line.left + 1e-9)
       return { line: line.line, text: `Only ${money(line.left)} is left to credit.` };
   }

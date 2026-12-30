@@ -107,7 +107,7 @@ interface CheckTotals {
   readonly byRule: readonly { readonly rule: RuleId; readonly count: number }[];
 }
 
-const RULE_ORDER: readonly RuleId[] = [
+export const RULE_ORDER: readonly RuleId[] = [
   'leave',
   'rest',
   'daily_hours',
@@ -167,7 +167,11 @@ export function candidateNote(candidate: CoverCandidate): string {
     candidate.rest_before_hours === null
       ? ''
       : ` · ${hoursText(candidate.rest_before_hours)} of rest before`;
-  return `${hoursText(candidate.week_hours_before)} this week, ${hoursText(candidate.week_hours_after)} with it${rest}`;
+  const after =
+    candidate.rest_after_hours === null
+      ? ''
+      : ` · ${hoursText(candidate.rest_after_hours)} of rest after`;
+  return `${hoursText(candidate.week_hours_before)} this week, ${hoursText(candidate.week_hours_after)} with it${rest}${after}`;
 }
 
 /** "8 h", "7.5 h". */
@@ -188,4 +192,22 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
 export function shiftStartLabel(iso: string): string {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : timeFormat.format(date);
+}
+
+export function matchesShift(
+  shift: Readonly<Record<string, unknown>>,
+  cover: ShiftCover,
+  scheduleId: string,
+  holder: string,
+): boolean {
+  if (shift['employee_id'] !== holder || shift['status'] === 'cancelled') return false;
+  if (shift['schedule_id'] && shift['schedule_id'] !== scheduleId) return false;
+  if (typeof shift['role'] === 'string' && shift['role'].trim() !== cover.role) return false;
+  return (['shift_start', 'shift_end'] as const).every((key) => {
+    const value = shift[key];
+    return (
+      value === undefined ||
+      (typeof value === 'string' && Date.parse(value) === Date.parse(cover[key]))
+    );
+  });
 }

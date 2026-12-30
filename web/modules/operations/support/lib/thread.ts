@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { matchTerms } from '@erp/kit/termSearch';
 import { textOf } from './records';
 
 /**
@@ -116,6 +117,23 @@ export interface ThreadStats {
   readonly replies: number;
   readonly notes: number;
   readonly people: number;
+}
+
+export function filterThread(
+  entries: readonly ThreadEntry[],
+  query: string,
+  filter: string,
+  authors: ReadonlyMap<string, string>,
+  customer: string,
+): ThreadEntry[] {
+  const matches = matchTerms(query);
+  return entries.filter((entry) => {
+    if (filter === 'undelivered') {
+      if (entry.delivery?.state !== 'failed' && entry.delivery?.state !== 'not_sent') return false;
+    } else if (filter && entry.kind !== filter) return false;
+    const name = entry.kind === 'request' ? customer : (authors.get(entry.authorId) ?? '');
+    return matches(entry.body, name, entry.delivery?.to ?? '', entry.delivery?.reason ?? '');
+  });
 }
 
 export function threadStats(entries: readonly ThreadEntry[]): ThreadStats {

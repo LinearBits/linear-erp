@@ -51,6 +51,77 @@ const press = (name: string) =>
   act(async () => fireEvent.click(screen.getByRole('button', { name })));
 
 describe('Company email', () => {
+  it('focuses the first malformed field and prevents invalid credentials or limits from being tested', async () => {
+    await show();
+    type('Mail server', 'https://smtp.example.com:587');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Mail server'));
+    type('Mail server', 'smtp.example.com');
+    type('Password', 'demo');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('User name'));
+    type('User name', 'orders');
+    type('Password', 'demo');
+    type('Send from', 'sales..team@example.com');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Send from'));
+    type('Send from', 'sales@example.com');
+    type('Campaign mails a day', '1e3');
+    await press('Test and save');
+    expect(document.activeElement).toBe(screen.getByLabelText('Campaign mails a day'));
+    expect(call.mock.calls.filter(([name]) => name === 'saveCompanyMail')).toHaveLength(0);
+  });
+
+  it('reveals only the typed password and clears it on a different server or user', async () => {
+    state.mail = { account, shared_mail: true };
+    await show();
+    type('Password', 'demo');
+    const password = screen.getByLabelText('Password');
+    await press('Show password');
+    expect(password).toHaveProperty('type', 'text');
+    await press('Hide password');
+    expect(password).toHaveProperty('type', 'password');
+    type('Mail server', 'smtp.other.example.com');
+    expect(password).toHaveProperty('value', '');
+    type('Password', 'demo');
+    type('User name', 'another');
+    expect(password).toHaveProperty('value', '');
+    await press('Discard changes');
+    expect(screen.getByLabelText('Mail server')).toHaveProperty('value', account.host);
+    expect(screen.getByLabelText('User name')).toHaveProperty('value', account.username);
+    expect(screen.getByRole('button', { name: 'Test again' })).toBeTruthy();
+  });
+
+  it('retains a draft when refreshed settings change and blocks testing until it is reset', async () => {
+    state.mail = { account, shared_mail: true };
+    await show();
+    type('Campaign mails a day', '500');
+    state.mail = { account: { ...account, campaign_per_day: 300 }, shared_mail: true };
+    await press('Refresh');
+    expect(screen.getByLabelText('Campaign mails a day')).toHaveProperty('value', '500');
+    expect(screen.getByRole('button', { name: 'Test and save' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/saved settings changed/)).toBeTruthy();
+    await press('Discard changes');
+    expect(screen.getByLabelText('Campaign mails a day')).toHaveProperty('value', '300');
+    expect(screen.getByRole('button', { name: 'Test again' })).toHaveProperty('disabled', false);
+  });
+
+  it('uses the returned saved account once even when the test timestamp is unchanged', async () => {
+    state.mail = { account, shared_mail: true };
+    await show();
+    type('Password', 'demo');
+    type('Campaign mails a day', '600');
+    const form = screen.getByLabelText('Password').closest('form')!;
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(call.mock.calls.filter(([name]) => name === 'saveCompanyMail')).toHaveLength(1);
+    expect(screen.getByLabelText('Password')).toHaveProperty('value', '');
+    expect(screen.getByLabelText('Campaign mails a day')).toHaveProperty('value', '400');
+    expect(screen.getByRole('button', { name: 'Test again' })).toBeTruthy();
+  });
+
   it('says where mail leaves from and takes a server after a test', async () => {
     await show();
     expect(screen.getByText(/shared address of this system/)).toBeTruthy();

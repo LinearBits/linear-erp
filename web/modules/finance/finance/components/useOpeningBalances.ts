@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { addDays, localIsoDay, monthStart } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   openingDraft,
   openingPayload,
@@ -40,7 +41,7 @@ export type OpeningBusy = 'save' | 'post' | 'discard' | 'reverse' | null;
  */
 export function useOpeningBalances() {
   const toast = useToast();
-  const resource = useErpResource<OpeningBalances>(RESOURCE, (signal) =>
+  const resource = useReviewResource<OpeningBalances>(RESOURCE, (signal) =>
     callErpFunction<OpeningBalances>('getOpeningBalances', {}, signal),
   );
   const [answer, setAnswer] = useState<OpeningBalances | null>(null);
@@ -50,6 +51,8 @@ export function useOpeningBalances() {
   const [general, setGeneral] = useState<readonly OpeningProblem[]>([]);
   const [busy, setBusy] = useState<OpeningBusy>(null);
   const [error, setError] = useState<string | null>(null);
+  const writing = useRef(false);
+  const [conflict, setConflict] = useState(false);
   const loaded = useRef<OpeningBalances | undefined>(undefined);
 
   const show = (set: OpeningBalances) => {
@@ -63,6 +66,7 @@ export function useOpeningBalances() {
       typed.lines.map((l) => l.key),
       typed.documents.map((d) => d.key),
     );
+    setConflict(false);
     setAnswer(set);
     setDraft(typed);
     setBaseline(openingSignature(typed));
@@ -74,10 +78,22 @@ export function useOpeningBalances() {
   const dirty = draft !== null && openingSignature(draft) !== baseline;
   // A reload shows what the server has, unless something is typed here.
   useEffect(() => {
-    if (!resource.data || loaded.current === resource.data) return;
+    if (!resource.data || loaded.current === resource.data || busy) return;
     loaded.current = resource.data;
     if (!dirty) show(resource.data);
-  }, [resource.data, dirty]);
+    else if (
+      answer &&
+      (answer.revision !== resource.data.revision ||
+        answer.id !== resource.data.id ||
+        answer.status !== resource.data.status)
+    ) {
+      setConflict(true);
+    }
+  }, [resource.data, dirty, answer, busy]);
+
+  const stale = Boolean(
+    resource.loading || resource.error || resource.lastError || conflict || !resource.data,
+  );
 
   const edit = (patch: Partial<OpeningDraft>, editedRow?: string) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -93,7 +109,8 @@ export function useOpeningBalances() {
     done: string,
     failed: string,
   ): Promise<OpeningBalances | null> => {
-    if (busy) return null;
+    if (busy || stale || writing.current) return null;
+    writing.current = true;
     setBusy(kind);
     setError(null);
     try {
@@ -107,6 +124,7 @@ export function useOpeningBalances() {
       setError(messageOf(err, failed));
       return null;
     } finally {
+      writing.current = false;
       setBusy(null);
     }
   };
@@ -131,8 +149,13 @@ export function useOpeningBalances() {
 
   return {
     resource,
-    set: answer,
-    draft,
+    set: resource.data ? answer : null,
+    draft: resource.data ? draft : null,
+    stale,
+    conflict,
+    loadLatest: () => {
+      if (resource.data && !busy) show(resource.data);
+    },
     dirty,
     busy,
     error,

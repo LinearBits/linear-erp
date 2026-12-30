@@ -1,8 +1,8 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardListIcon, ListIcon, SquareKanbanIcon } from 'lucide-react';
-import { announce, Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
-import { isoDayOf } from '@erp/kit/days';
+import { announce, Btn, Chip, chromeText, cn, EmptyState, INPUT_CLS } from '@linearbits/sdk/ui';
+import { addDays, isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, showingOf } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
@@ -14,12 +14,14 @@ import { LoadFailed, NoMatches, noMatchesEmpty, SearchField } from '@erp/compone
 import { ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Timestamp } from '@erp/components/Timestamp';
-import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { chipTone } from '../lib/options';
 import {
   formatTotals,
+  AWAITING_GOODS,
   isLate,
   OPEN_STAGES,
   orderMatches,
@@ -105,6 +107,8 @@ function orderColumns(context: OrderContext): DataTableColumn<ErpRecord>[] {
 export function OpenOrders({
   orders,
   total,
+  partial,
+  refreshing,
   loaded,
   error,
   onRetry,
@@ -116,6 +120,8 @@ export function OpenOrders({
   readonly orders: readonly ErpRecord[];
   /** Open orders on the server; more than `orders` when the board's sample is cut short. */
   readonly total: number;
+  readonly partial: boolean;
+  readonly refreshing: boolean;
   readonly loaded: boolean;
   readonly error: string | null;
   readonly onRetry: () => void;
@@ -129,14 +135,29 @@ export function OpenOrders({
   const [view, setView] = useViewMode<OrderView>(ORDER_VIEWS, 'board', 'orders-view');
   const [lateOnly, setLateOnly] = useScreenPref<boolean>('orders-late-only', false);
   const [query, setQuery] = useQueryText('q');
+  const [stage, setStage] = useQueryParam('stage', '', { allowed: OPEN_STAGES.map((s) => s.id) });
+  const [delivery, setDelivery] = useQueryParam<string>('delivery', '', {
+    allowed: ['today', 'week', 'undated'],
+  });
   const [sort, setSort] = useState<SortValue>(undefined);
   const search = useDeferredValue(query);
   const { today, currency, supplierName } = context;
 
   const lateCount = useMemo(() => orders.filter((o) => isLate(o, today)).length, [orders, today]);
   const matching = useMemo(
-    () => orders.filter((o) => orderMatches(o, search, supplierName(str(o['supplier_id'])))),
-    [orders, search, supplierName],
+    () =>
+      orders.filter((o) => {
+        const status = str(o['status']);
+        if (stage && status !== stage) return false;
+        if (!orderMatches(o, search, supplierName(str(o['supplier_id'])))) return false;
+        if (!delivery) return true;
+        if (!AWAITING_GOODS.has(status)) return false;
+        const day = isoDayOf(o['expected_at']);
+        if (delivery === 'undated') return !day;
+        if (delivery === 'today') return day === today;
+        return day !== null && day >= today && day < addDays(today, 7);
+      }),
+    [orders, search, supplierName, stage, delivery, today],
   );
   const shown = useMemo(
     () => (lateOnly ? matching.filter((o) => isLate(o, today)) : matching),
@@ -184,20 +205,36 @@ export function OpenOrders({
 
   const clearFilters = () => {
     setQuery('');
+    setStage(null);
+    setDelivery(null);
     setLateOnly(false);
   };
   const unmatched = lateOnly ? 'No late orders match' : 'No open orders match';
   const noMatches = {
     query: search,
     title: search.trim() ? `${unmatched} “${search.trim()}”` : unmatched,
-    hint: context.canSeeSuppliers
-      ? 'Search by order number or supplier name.'
-      : 'Search by order number.',
+    hint:
+      stage || delivery
+        ? 'Try another stage or delivery date.'
+        : context.canSeeSuppliers
+          ? 'Search by order number or supplier name.'
+          : 'Search by order number.',
     onClear: clearFilters,
   };
   const toggleLate = (on: boolean) => {
+    if (on) setDelivery(null);
     setLateOnly(on);
-    const count = on ? matching.filter((o) => isLate(o, today)).length : matching.length;
+    const count =
+      on && delivery
+        ? orders.filter(
+            (o) =>
+              (!stage || o['status'] === stage) &&
+              isLate(o, today) &&
+              orderMatches(o, search, supplierName(str(o['supplier_id']))),
+          ).length
+        : on
+          ? matching.filter((o) => isLate(o, today)).length
+          : matching.length;
     if (count > 0) announce(`${countOf(count, 'open order')} shown`);
     else if (on && !search.trim()) announce('No late orders');
   };
@@ -205,12 +242,12 @@ export function OpenOrders({
   const summary = loaded
     ? [
         shown.length < orders.length
-          ? orders.length < total
+          ? partial
             ? // A search or the late filter only looks through the sample.
               `${countOf(shown.length, 'order')} found in the latest ${formatCount(orders.length)} of ${formatCount(total)}`
             : showingOf(shown.length, orders.length, 'order')
           : showingOf(orders.length, total, 'order'),
-        totalsLine,
+        partial && totalsLine ? `Visible total ${totalsLine}` : totalsLine,
       ]
         .filter(Boolean)
         .join(' · ')
@@ -239,6 +276,33 @@ export function OpenOrders({
               placeholder={context.canSeeSuppliers ? 'Order or supplier' : 'Order number'}
               className="w-full sm:w-56"
             />
+            <select
+              aria-label="Order stage"
+              className={cn(INPUT_CLS, 'w-auto max-w-full')}
+              value={stage}
+              onChange={(event) => setStage(event.target.value)}
+            >
+              <option value="">All stages</option>
+              {OPEN_STAGES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Expected delivery"
+              className={cn(INPUT_CLS, 'w-auto max-w-full')}
+              value={delivery}
+              onChange={(event) => {
+                setDelivery(event.target.value);
+                if (event.target.value) setLateOnly(false);
+              }}
+            >
+              <option value="">All deliveries</option>
+              <option value="today">Due today</option>
+              <option value="week">Next 7 days</option>
+              <option value="undated">No expected date</option>
+            </select>
           </>
         }
         end={
@@ -253,6 +317,32 @@ export function OpenOrders({
               options={VIEW_OPTIONS}
               value={view}
               onChange={setView}
+            />
+            <ReportCsvButton
+              title="Open purchase orders"
+              accessibleLabel="Download visible orders as CSV"
+              disabled={!shown.length || refreshing || Boolean(error)}
+              csvOnly
+              header={[
+                'Order',
+                ...(context.canSeeSuppliers ? ['Supplier'] : []),
+                'Stage',
+                'Expected',
+                'Currency',
+                'Total',
+              ]}
+              rows={() =>
+                (view === 'list' ? rows : shown).map((order) => [
+                  str(order['order_number']),
+                  ...(context.canSeeSuppliers
+                    ? [supplierName(str(order['supplier_id'])) ?? '']
+                    : []),
+                  orderStatus(order['status']).label,
+                  isoDayOf(order['expected_at']) ?? '',
+                  str(order['currency']) || currency || '',
+                  num(order['total']),
+                ])
+              }
             />
           </>
         }
@@ -273,7 +363,7 @@ export function OpenOrders({
             />
           </div>
         ) : loaded && shown.length === 0 ? (
-          search.trim() ? (
+          search.trim() || stage || delivery || partial ? (
             <NoMatches {...noMatches} />
           ) : (
             <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">

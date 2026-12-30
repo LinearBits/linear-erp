@@ -144,13 +144,14 @@ function RulesScreen({ id }: { readonly id: string }) {
   }
 
   const set = (patch: Partial<RulesDraft>) => {
+    if (!mayEdit || busy) return;
     rules.edit({ ...current, ...patch });
     setError(null);
   };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (!mayEdit || !dirty || saving || busy) return;
     const result = rulesPayload(current);
     if (!result.ok) {
       setError({ field: result.field, message: result.error });
@@ -173,6 +174,7 @@ function RulesScreen({ id }: { readonly id: string }) {
   };
 
   const run = async (action: ErpEntityAction) => {
+    if (busy || saving || dirty || !actions.includes(action)) return;
     setRunning(action.id);
     try {
       await action.run(record, {});
@@ -222,7 +224,7 @@ function RulesScreen({ id }: { readonly id: string }) {
               <Btn
                 key={action.id}
                 variant={action.danger ? 'danger' : 'ghost'}
-                disabled={dirty || (busy && running !== action.id)}
+                disabled={dirty || saving || (busy && running !== action.id)}
                 loading={running === action.id}
                 onClick={() => (action.confirm ? setPending(action) : void run(action))}
               >
@@ -253,9 +255,14 @@ function RulesScreen({ id }: { readonly id: string }) {
           onSubmit={(event) => void save(event)}
         >
           <RecordAutomationBar entity="Promotion" recordLabel={name} record={record} />
-          <DiscountSection draft={current} mayEdit={mayEdit} set={set} errorOf={errorOf} />
+          <DiscountSection draft={current} mayEdit={mayEdit && !busy} set={set} errorOf={errorOf} />
 
-          <TargetingSections draft={current} mayEdit={mayEdit} set={set} errorOf={errorOf} />
+          <TargetingSections
+            draft={current}
+            mayEdit={mayEdit && !busy}
+            set={set}
+            errorOf={errorOf}
+          />
 
           <ErpToolbar
             label="Save rules"
@@ -303,7 +310,7 @@ function RulesScreen({ id }: { readonly id: string }) {
                       Discard
                     </Btn>
                   )}
-                  <Btn type="submit" variant="primary" disabled={!dirty} loading={saving}>
+                  <Btn type="submit" variant="primary" disabled={!dirty || busy} loading={saving}>
                     Save rules
                   </Btn>
                 </>

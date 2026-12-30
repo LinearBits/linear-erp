@@ -48,23 +48,37 @@ export function firstHours(hours: readonly OpeningHours[], day: number): Opening
 
 /** What stands in the way of saving, "" when nothing does. */
 export function draftProblem(draft: BookingPageDraft): string {
+  if (draft.hours.length > 28) return 'Choose at most 28 opening times a week.';
+  if (draft.hours.some((range) => !WEEK.some((day) => day.day === range.day)))
+    return 'Choose a day of the week.';
+  const clock = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
   for (const { day, label } of WEEK) {
     const ranges = draft.hours
       .filter((h) => h.day === day)
       .toSorted((a, b) => a.from.localeCompare(b.from));
     for (const [i, h] of ranges.entries()) {
-      if (!h.from || !h.to || h.to <= h.from)
+      if (!clock.test(h.from) || !(clock.test(h.to) || h.to === '24:00') || h.to <= h.from)
         return `${label}: the closing time must be after the opening time.`;
       const next = ranges[i + 1];
       if (next && next.from < h.to) return `${label}: two opening times overlap.`;
     }
   }
-  if (!(draft.slot_minutes >= 5 && draft.slot_minutes <= 240))
+  if (!(
+    Number.isInteger(draft.slot_minutes) &&
+    draft.slot_minutes >= 5 &&
+    draft.slot_minutes <= 240
+  ))
     return 'Offer a time every 5 to 240 minutes.';
-  if (!(draft.notice_hours >= 0 && draft.notice_hours <= 336))
+  if (!(
+    Number.isInteger(draft.notice_hours) &&
+    draft.notice_hours >= 0 &&
+    draft.notice_hours <= 336
+  ))
     return 'Ask for 0 to 336 hours of notice.';
-  if (!(draft.days_ahead >= 1 && draft.days_ahead <= 365))
+  if (!(Number.isInteger(draft.days_ahead) && draft.days_ahead >= 1 && draft.days_ahead <= 365))
     return 'Take bookings 1 to 365 days ahead.';
+  if (draft.staff_ids.length > 200 || draft.service_ids.length > 200)
+    return 'Choose at most 200 employees and 200 services.';
   if (!draft.open) return '';
   if (draft.service_ids.length === 0) return 'Choose at least one service to open the page.';
   if (draft.staff_ids.length === 0) return 'Choose who takes online bookings to open the page.';

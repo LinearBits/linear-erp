@@ -201,6 +201,69 @@ afterEach(() => {
 });
 
 describe('Financial statements', () => {
+  it('shows margin changes in percentage points and allows monetary comparisons in profit and loss', () => {
+    mocks.answers['fn:getProfitLoss:2026-10-01:2026-10-31'] = {
+      ...PROFIT_LOSS,
+      net_margin: 45,
+      gross_margin: 80,
+      total_revenue: 1000,
+    };
+    renderAt(<ProfitLossPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText(/\+5\.0 percentage points/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show amount changes' }));
+    const table = within(screen.getByRole('table', { name: 'Profit and loss' }));
+    expect(table.getByRole('columnheader', { name: 'Change amount' })).toBeTruthy();
+    expect(table.getByRole('row', { name: /^Total revenue/ }).textContent).toContain('$200.00');
+    fireEvent.click(screen.getByRole('button', { name: /Accounts behind the figures/ }));
+    expect(screen.getByRole('searchbox', { name: 'Find accounts' })).toBeTruthy();
+  });
+
+  it('does not claim a zero margin on a period with no revenue', () => {
+    mocks.answers['fn:getProfitLoss:2026-11-01:2026-11-30'] = {
+      ...PROFIT_LOSS,
+      total_revenue: 0,
+      gross_margin: 0,
+      net_margin: 0,
+    };
+    renderAt(<ProfitLossPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText('No revenue for a margin')).toBeTruthy();
+  });
+
+  it('shows previous activity totals and amount changes in cash flow', () => {
+    mocks.answers['fn:getCashFlow:2026-10-01:2026-10-31'] = {
+      ...CASH_FLOW,
+      operating: { ...CASH_FLOW.operating, total: 100 },
+    };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText('Previously $100.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show amount changes' }));
+    const table = within(screen.getByRole('table', { name: 'Cash flow' }));
+    expect(table.getByRole('row', { name: /^Cash from operations/ }).textContent).toContain(
+      '$400.00',
+    );
+    expect(screen.getByText('Cash movement reconciles')).toBeTruthy();
+  });
+
+  it('flags an inconsistent closing balance without replacing server figures', () => {
+    mocks.answers['fn:getCashFlow:2026-11-01:2026-11-30'] = { ...CASH_FLOW, closing_cash: 799 };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30&compare=off');
+    expect(screen.getByText(/Closing cash differs by \$1\.00/)).toBeTruthy();
+    expect(screen.getByRole('table').textContent).toContain('$799.00');
+  });
+
+  it('recognizes no cash movement without calling it an increase', () => {
+    mocks.answers['fn:getCashFlow:2026-11-01:2026-11-30'] = {
+      ...CASH_FLOW,
+      closing_cash: 0,
+      net_cash_change: 0,
+      operating: { ...CASH_FLOW.operating, total: 0 },
+      financing: { ...CASH_FLOW.financing, total: 0 },
+    };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30&compare=off');
+    expect(screen.getByText('No net change')).toBeTruthy();
+    expect(screen.queryByText('Up $0.00')).toBeNull();
+  });
+
   it('compares a chosen date and shows the money change from a zero base', () => {
     mocks.answers['fn:getBalanceSheet::2026-05-15'] = {
       ...BALANCE_SHEET,
@@ -288,6 +351,35 @@ describe('Financial statements', () => {
     expect(screen.getAllByText('Operations').length).toBeGreaterThan(0);
   });
 
+  it('filters statements by issues and keeps individual reports on the selected dates', () => {
+    renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
+    fireEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    expect(screen.getByText('Trial balance')).toBeTruthy();
+    expect(screen.queryByText('Profit and loss')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-29' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find finance reports' }), {
+      target: { value: 'assets' },
+    });
+    expect(screen.getByText('No matching reports')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find finance reports' }), {
+      target: { value: 'balance sheet' },
+    });
+    expect(screen.getByRole('link', { name: /Balance sheet/ }).getAttribute('href')).toContain(
+      'as_of=2026-11-29',
+    );
+  });
+
+  it('disables the snapshot export when a headline could not be loaded', () => {
+    mocks.failing.add('fn:getTrialBalance:');
+    renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(
+      screen.getByRole('button', { name: /Download Financial statements .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    const trial = screen.getByRole('link', { name: /Trial balance/ });
+    expect(within(trial).getByText('Figures unavailable')).toBeTruthy();
+  });
+
   it('the statements hub shows each report with its figure and the period for print', () => {
     renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
     const list = screen.getByRole('list', { name: 'Finance reports' });
@@ -300,6 +392,56 @@ describe('Financial statements', () => {
 });
 
 describe('Account ledger', () => {
+  const ledgerUrl = '/?account=a1&from=2026-11-01&to=2026-11-30';
+  const seedLedger = () => {
+    mocks.answers['entity:TransactionLedger:account:a1:'] = {
+      lines: [
+        {
+          id: 'a',
+          transaction_date: '2026-11-05',
+          reference_number: 'J-1',
+          debit: 30,
+          notes: 'Deposit',
+        },
+        {
+          id: 'b',
+          transaction_date: '2026-11-06',
+          reference_number: 'J-2',
+          credit: 10,
+          notes: 'Refund',
+        },
+      ],
+      total: 2,
+      truncated: false,
+    };
+  };
+
+  it('keeps the original running balance when filtering to one side and one journal', () => {
+    seedLedger();
+    renderAt(<AccountLedgerPage />, ledgerUrl);
+    const table = screen.getByRole('table', { name: /^Ledger of/ });
+    fireEvent.change(screen.getByLabelText('Posting side'), { target: { value: 'credit' } });
+    expect(within(table).queryByText('J-1')).toBeNull();
+    expect(within(table).getByText('J-2').closest('tr')?.textContent).toContain('$820.00');
+    expect(within(table).getByText('Total shown').closest('tr')?.textContent).toContain('$10.00');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search ledger lines' }), {
+      target: { value: 'deposit' },
+    });
+    expect(within(table).queryByText('J-2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear line filters' }));
+    expect(within(table).getByText('Opening balance')).toBeTruthy();
+    expect(within(table).getByText('J-1')).toBeTruthy();
+  });
+
+  it('does not display or export a zero opening balance when the trial balance fails', () => {
+    seedLedger();
+    mocks.failing.add('fn:getTrialBalance:');
+    renderAt(<AccountLedgerPage />, ledgerUrl);
+    expect(screen.getByText("Could not load this account's ledger")).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /^Ledger of/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /CSV/ })).toHaveProperty('disabled', true);
+  });
+
   it('lists every account’s movement, sortable, and opens one', () => {
     renderAt(<AccountLedgerPage />, '/?from=2026-11-01&to=2026-11-30');
     const table = screen.getByRole('table', { name: 'Movement per account' });
@@ -331,6 +473,30 @@ describe('Profit by cost center', () => {
     kind: 'branch',
     active: true,
     statement,
+  });
+
+  it('shows direct postings and filters losses while retaining the company total', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [
+        center('city', 'City', part(900, 300)),
+        { ...center('kiosk', 'Kiosk', part(0, 100)), parent_id: 'city' },
+        center('north', 'North', part(50, 0)),
+      ],
+      unassigned: part(0, 0),
+      total: part(950, 400),
+    };
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    const table = screen.getByRole('table', { name: 'Profit by cost center' });
+    expect(within(table).getByRole('row', { name: /City/ }).textContent).toContain('$500.00');
+    fireEvent.click(screen.getByRole('switch', { name: 'Direct postings only' }));
+    expect(within(table).getByRole('row', { name: /City/ }).textContent).toContain('$600.00');
+    fireEvent.change(screen.getByLabelText('Financial result'), { target: { value: 'loss' } });
+    expect(within(table).queryByText('North')).toBeNull();
+    expect(within(table).getByText('Kiosk')).toBeTruthy();
+    expect(within(table).getByRole('row', { name: /Company/ }).textContent).toContain('$550.00');
+    expect(
+      within(screen.getByRole('table', { name: 'Statement by cost center' })).queryByText('North'),
+    ).toBeNull();
   });
 
   it('splits the statement and adds up to the company', () => {
@@ -478,6 +644,59 @@ describe('ConsolidatedPage', () => {
     ).getByRole('row', { name: /Main Co/ });
     expect(mismatch.textContent).toBe(
       'Main CoUnpaid invoices€500.00Europe CoUnpaid bills€300.00€200.00',
+    );
+  });
+
+  it('selects companies by currency and restores all companies', () => {
+    show(report);
+    fireEvent.click(screen.getByRole('button', { name: 'Only USD companies' }));
+    expect(screen.getByRole('checkbox', { name: /Europe Co/ })).toHaveProperty('checked', false);
+    fireEvent.click(screen.getByRole('button', { name: 'All companies' }));
+    expect(screen.getByRole('checkbox', { name: /Europe Co/ })).toHaveProperty('checked', true);
+  });
+
+  it('filters eliminations and totals only the visible accounts', () => {
+    show({
+      ...report,
+      trial_balance: [
+        { ...report.trial_balance[0], elimination: -100, total: 700 },
+        report.trial_balance[1],
+      ],
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'Intercompany eliminations only' }));
+    const balance = screen.getByRole('table', { name: 'Trial balance of the companies' });
+    expect(within(balance).getByRole('row', { name: /^Filtered total/ }).textContent).toBe(
+      'Filtered total$700.00$0.00',
+    );
+    fireEvent.change(screen.getByLabelText('Find consolidated accounts'), {
+      target: { value: '4000' },
+    });
+    expect(screen.getByText('No matching accounts')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /trial balance .*CSV/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      within(screen.getByRole('table', { name: 'Trial balance of the companies' })).getByText(
+        'Sales',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('blocks both downloads for an unapplied rate and restores stored rates', () => {
+    show(report);
+    const field = screen.getByLabelText('1 EUR in USD');
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.blur(field);
+    for (const button of screen.getAllByRole('button', { name: /CSV/ })) {
+      expect(button).toHaveProperty('disabled', true);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Reset rates' }));
+    expect(field).toHaveProperty('value', '');
+    expect(screen.getByRole('button', { name: /trial balance .*CSV/ })).toHaveProperty(
+      'disabled',
+      false,
     );
   });
 

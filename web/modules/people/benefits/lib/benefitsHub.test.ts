@@ -40,6 +40,23 @@ function enrollment(id: string, extra: Partial<Enrollment> = {}): Enrollment {
 }
 
 describe('benefits hub', () => {
+  it('counts upcoming starts separately until their coverage date', () => {
+    const future = toEnrollment({
+      id: 'n1',
+      employee_id: 'e1',
+      benefit_plan_id: 'med',
+      status: 'active',
+      enrollment_date: '2027-01-01T00:00:00Z',
+    })!;
+    const now = summarizeBenefits([plan('med')], [future], '2026-12-31');
+    expect(now).toMatchObject({ activeEnrollments: 0, scheduled: 1, totalMonthly: 0 });
+    expect(summarizeBenefits([plan('med')], [future], '2027-01-01')).toMatchObject({
+      activeEnrollments: 1,
+      scheduled: 0,
+      totalMonthly: 200,
+    });
+  });
+
   it('reads plans and enrollments, keeping a blank enrollment cost blank', () => {
     expect(toPlan({ id: 'p', employee_cost: '12.5', pre_tax: true })).toMatchObject({
       employeeCost: 12.5,

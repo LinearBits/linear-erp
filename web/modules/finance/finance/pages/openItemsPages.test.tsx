@@ -50,6 +50,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
+  useErpCompany: () => ({ timezone: 'UTC' }),
   useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -73,6 +74,7 @@ import ApAgingPage from './ApAgingPage';
 import ArAgingPage from './ArAgingPage';
 import PayablesPage from './PayablesPage';
 import ReceivablesPage from './ReceivablesPage';
+import { openItemsCsv } from '../components/openItemsColumns';
 
 const ITEMS = [
   {
@@ -161,6 +163,70 @@ afterEach(() => {
 });
 
 describe('Accounts receivable and payable', () => {
+  it('filters credits and payments independently and shows the matching balance', () => {
+    const credit = { ...ITEMS[0], id: 'cn', type: 'credit_note', number: 'CN-1', amount: -20 };
+    const payment = {
+      ...credit,
+      id: 'p',
+      kind: 'payment',
+      type: 'receipt',
+      number: 'P-1',
+      amount: -15,
+    };
+    renderAt(<ReceivablesPage />, '/?view=items&party=c1&sort=due', [...ITEMS, credit, payment]);
+    fireEvent.click(screen.getByRole('button', { name: 'Credit notes' }));
+    expect(screen.getByText('Credit note CN-1')).toBeTruthy();
+    expect(screen.queryByText('Unapplied payment P-1')).toBeNull();
+    expect(screen.getByText(/Net balance -\$20\.00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Unapplied payments' }));
+    expect(screen.getByText('Unapplied payment P-1')).toBeTruthy();
+    expect(screen.queryByText('Credit note CN-1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Invoice INV-2')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
+      '?view=items&sort=due',
+    );
+  });
+
+  it('finds bills missing due dates and leaves their due date and lateness out of the export', () => {
+    const bill = {
+      ...ITEMS[0],
+      id: 'bill',
+      type: 'purchase',
+      number: 'B-1',
+      due_date: '0001-01-01',
+    };
+    const credit = {
+      ...bill,
+      id: 'credit',
+      type: 'purchase_credit_note',
+      number: 'CN-1',
+      amount: -5,
+    };
+    const items = [bill, credit, ...ITEMS];
+    renderAt(<PayablesPage />, '/?view=items&sort=due', items);
+    const table = screen.getByRole('table', { name: 'Accounts payable open items' });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Invoice INV-1');
+    fireEvent.click(screen.getByRole('button', { name: 'No due date' }));
+    expect(within(table).getByText('Bill B-1')).toBeTruthy();
+    expect(within(table).getByText('No due date')).toBeTruthy();
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    const csv = openItemsCsv({
+      view: 'items',
+      party: 'Supplier',
+      labels: [],
+      parties: [],
+      items,
+      asOf: '2026-11-30',
+    });
+    expect(csv.rows().map((row) => row.slice(4, 6))).toEqual([
+      ['', 0],
+      ['', 0],
+      ['2026-10-15', 46],
+      ['2099-12-20', 0],
+    ]);
+  });
+
   it('says what stays on account of a foreign payment in its own currency', async () => {
     const payment = {
       ...ITEMS[0],
@@ -246,6 +312,38 @@ describe('Accounts receivable and payable', () => {
 });
 
 describe('Aging reports', () => {
+  it('filters the party table by name and credit balance and keeps the report date on links', () => {
+    renderAt(<ArAgingPage />, '/?as_of=2026-11-30', [
+      ...ITEMS,
+      { ...ITEMS[1], id: 'c3', party_id: 'c3', party_name: 'Delta', amount: -50 },
+    ]);
+    fireEvent.change(screen.getByLabelText('Balance type'), { target: { value: 'credit' } });
+    const table = screen.getByRole('table', { name: 'Receivables aging by customer' });
+    expect(within(table).getByText('Delta')).toBeTruthy();
+    expect(within(table).queryByText('Acme')).toBeNull();
+    expect(within(table).getByRole('rowheader', { name: 'Filtered total' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find customers'), { target: { value: 'acme' } });
+    expect(screen.getByText('No matching balances')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(within(table).getByText('Acme')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Accounts receivable' }).getAttribute('href'),
+    ).toContain('as_of=2026-11-30');
+  });
+
+  it('keeps historical open items read-only and offers a return to current balances', () => {
+    renderAt(<ReceivablesPage />, '/?view=items&as_of=2026-11-30', [
+      { ...ITEMS[0], kind: 'payment', amount: -50 },
+    ]);
+    expect(screen.queryByRole('button', { name: 'Apply to open' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Record payment' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Aging report' }).getAttribute('href')).toContain(
+      'as_of=2026-11-30',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show current balances' }));
+    expect(screen.getByRole('button', { name: 'Apply to open' })).toBeTruthy();
+  });
+
   it('splits each customer by days past due with a total row', () => {
     renderAt(<ArAgingPage />);
     const table = screen.getByRole('table', { name: 'Receivables aging by customer' });

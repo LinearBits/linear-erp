@@ -1,16 +1,26 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CoinsIcon, PlusIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatChange } from '@erp/kit/format';
-import { listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { listEntities } from '@erp-platform/api/client';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -47,16 +57,19 @@ export default function CurrencyPage() {
   const today = localIsoDay();
   const [params, setParam] = useUrlParams();
 
-  const list = useErpResource<EntityPage>('entity:ExchangeRate:finance-fx', (signal) =>
-    listEntities('ExchangeRate', {
-      sort: '-effective_date',
-      size: 500,
-      fields: ['from_currency', 'to_currency', 'rate', 'effective_date', 'source'],
-      signal,
-    }),
+  const list = useReviewResource('entity:ExchangeRate:finance-fx', (signal) =>
+    collectPages((page, size) =>
+      listEntities('ExchangeRate', {
+        sort: '-effective_date',
+        page,
+        size,
+        fields: ['from_currency', 'to_currency', 'rate', 'effective_date', 'source'],
+        signal,
+      }),
+    ),
   );
   const canViewCurrencies = can('currency:view');
-  const currencyCatalog = useErpResource<EntityPage>(
+  const currencyCatalog = useReviewResource(
     canViewCurrencies ? 'entity:Currency:finance-catalog' : null,
     (signal) =>
       listEntities('Currency', {
@@ -67,7 +80,17 @@ export default function CurrencyPage() {
       }),
   );
   const rates = useMemo(() => readRates(list.data?.items), [list.data]);
-  const pairs = useMemo(() => ratePairs(rates), [rates]);
+  const [query, setQuery] = useState('');
+  const [ageFilter, setAgeFilter] = useState('');
+  const pairs = useMemo(() => ratePairs(rates.filter((r) => r.date <= today)), [rates, today]);
+  const term = query.trim().toUpperCase();
+  const visible = pairs.filter(
+    (p) =>
+      (!term || p.key.includes(term) || (p.from + ' ' + p.to).includes(term)) &&
+      (!ageFilter || (ageFilter === 'stale') === rateAgeDays(p.latest.date, today) > STALE_DAYS),
+  );
+  const incomplete = Boolean(list.data?.truncated || list.lastError || list.error || list.loading);
+  const scheduled = rates.filter((r) => r.date > today).length;
   const currencies = useMemo(() => {
     const merged = new Set(currenciesOf(rates, base));
     for (const row of currencyCatalog.data?.items ?? []) {
@@ -77,7 +100,7 @@ export default function CurrencyPage() {
     }
     return [...merged].sort((a, b) => a.localeCompare(b));
   }, [rates, base, currencyCatalog.data]);
-  const pair = pairs.find((p) => p.key === params.get('pair')) ?? pairs[0];
+  const pair = visible.find((p) => p.key === params.get('pair')) ?? visible[0];
   const [currencyForm, setCurrencyForm] = useState<{
     readonly initial: CurrencyDraft;
     readonly draft: CurrencyDraft;
@@ -143,7 +166,8 @@ export default function CurrencyPage() {
             <div>
               <ErpSection title="Convert" level={3} flush padded landmark>
                 <ConvertTool
-                  rates={rates}
+                  key={pair?.key}
+                  rates={incomplete ? [] : rates}
                   currencies={currencies}
                   base={base}
                   pair={pair}
@@ -192,12 +216,60 @@ export default function CurrencyPage() {
             )}
             <ErpSection
               title="Currency pairs"
-              count={list.data ? pairs.length : undefined}
+              count={list.data ? visible.length : undefined}
               description="Pick a pair to follow its rate over time."
               landmark
             >
+              {list.data?.truncated && (
+                <p className={cn(chromeText.sm, 'text-warn')}>
+                  Only part of the rate history loaded. Open all exchange rates for the full list.
+                </p>
+              )}
+              {scheduled > 0 && (
+                <p className={cn(chromeText.sm, 'text-ink3')}>
+                  {countOf(scheduled, 'future rate')} excluded until effective.
+                </p>
+              )}
+              {pairs.length > 0 && (
+                <ErpToolbar
+                  label="Currency pair filters"
+                  start={
+                    <>
+                      <SearchField
+                        label="Find currency pairs"
+                        value={query}
+                        onChange={setQuery}
+                        placeholder="Currency code or pair"
+                      />
+                      <select
+                        aria-label="Rate age"
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        value={ageFilter}
+                        onChange={(e) => setAgeFilter(e.target.value)}
+                      >
+                        <option value="">All ages</option>
+                        <option value="stale">Older than {STALE_DAYS} days</option>
+                        <option value="current">Up to {STALE_DAYS} days old</option>
+                      </select>
+                      {(term || ageFilter) && (
+                        <Btn
+                          variant="quiet"
+                          onClick={() => {
+                            setQuery('');
+                            setAgeFilter('');
+                          }}
+                        >
+                          Clear filters
+                        </Btn>
+                      )}
+                    </>
+                  }
+                />
+              )}
               {list.loading && !list.data ? (
                 <PanelSkeleton label="Loading the exchange rates" lines={4} />
+              ) : scheduled > 0 && !pairs.length ? (
+                <p className={cn(chromeText.sm, 'text-ink3')}>No rates are effective yet.</p>
               ) : pairs.length === 0 ? (
                 <div className="p-[var(--erp-panel-pad,0.75rem)]">
                   <EmptyStatePresentational
@@ -222,6 +294,8 @@ export default function CurrencyPage() {
                     )}
                   </EmptyStatePresentational>
                 </div>
+              ) : !visible.length ? (
+                <p className={cn(chromeText.sm, 'text-ink3')}>No matching currency pairs</p>
               ) : (
                 <div className="overflow-x-auto">
                   <table aria-label="Currency pairs" className="w-full min-w-[34rem]">
@@ -247,7 +321,7 @@ export default function CurrencyPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {pairs.map((p) => {
+                      {visible.map((p) => {
                         const age = rateAgeDays(p.latest.date, today);
                         const active = p.key === pair?.key;
                         return (
@@ -313,15 +387,25 @@ export default function CurrencyPage() {
                 padded
                 resetKeys={[pair.key]}
                 actions={
-                  <Link
-                    to={financePath('exchange-rates', {
-                      'f.from_currency': pair.from,
-                      'f.to_currency': pair.to,
-                    })}
-                    className={LINK}
-                  >
-                    {countOf(history.length, 'rate')}
-                  </Link>
+                  <>
+                    <ReportCsvButton
+                      title={pair.key + ' rate history'}
+                      header={['Date', 'From', 'To', 'Rate', 'Source']}
+                      rows={() =>
+                        history.map((r) => [r.date, r.from, r.to, String(r.rate), r.source])
+                      }
+                      disabled={incomplete}
+                    />
+                    <Link
+                      to={financePath('exchange-rates', {
+                        'f.from_currency': pair.from,
+                        'f.to_currency': pair.to,
+                      })}
+                      className={LINK}
+                    >
+                      {countOf(history.length, 'rate')}
+                    </Link>
+                  </>
                 }
               >
                 {trendPoints.length >= 2 ? (

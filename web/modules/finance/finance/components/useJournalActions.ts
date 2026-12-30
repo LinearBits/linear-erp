@@ -28,6 +28,7 @@ export function useJournalActions({
   header,
   lines,
   accounts,
+  inactive,
   decimals,
   schedule,
   onSaved,
@@ -40,6 +41,7 @@ export function useJournalActions({
   readonly header: JournalHeader;
   readonly lines: readonly JournalLineDraft[];
   readonly accounts: ReadonlyMap<string, AccountRef>;
+  readonly inactive: ReadonlySet<string>;
   readonly decimals: number;
   readonly schedule: JournalScheduleState;
   readonly onSaved: () => void;
@@ -56,12 +58,13 @@ export function useJournalActions({
     lastSaved.current = typeof saved === 'string' && saved ? { read: updatedAt, saved } : null;
   };
   const [busy, setBusy] = useState<JournalAction | null>(null);
+  const inFlight = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const postBlockers = postProblems(header, lines, decimals);
+  const postBlockers = postProblems(header, lines, decimals, inactive);
 
   const save = async (): Promise<string | null> => {
     const problems = [
-      ...draftProblems(header, lines, decimals),
+      ...draftProblems(header, lines, decimals, inactive),
       ...Object.values(schedule.problems),
     ];
     if (problems.length > 0) {
@@ -85,11 +88,13 @@ export function useJournalActions({
   };
 
   const run = async (kind: 'save' | 'post') => {
+    if (inFlight.current) return;
     setError(null);
     if (kind === 'post' && postBlockers.length > 0) {
       setError(postBlockers.join(' '));
       return;
     }
+    inFlight.current = true;
     setBusy(kind);
     try {
       const id = await save();
@@ -115,12 +120,14 @@ export function useJournalActions({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The journal was not saved.');
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };
 
   const cancelDraft = async () => {
-    if (!journalId) return;
+    if (!journalId || inFlight.current) return;
+    inFlight.current = true;
     setBusy('cancel');
     setError(null);
     try {
@@ -133,6 +140,7 @@ export function useJournalActions({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The draft was not cancelled.');
     } finally {
+      inFlight.current = false;
       setBusy(null);
     }
   };

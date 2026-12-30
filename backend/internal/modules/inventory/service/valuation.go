@@ -183,12 +183,18 @@ func storedAverageCost(raw any) (float64, bool, error) {
 
 // unitCost is the variant's cost, the product's when the variant has none.
 func (c averageCosts) unitCost(productID, variantID string) float64 {
+	cost, _ := c.unitCostWithPresence(productID, variantID)
+	return cost
+}
+
+func (c averageCosts) unitCostWithPresence(productID, variantID string) (float64, bool) {
 	if variantID != "" {
 		if cost, found := c.variant[variantID]; found {
-			return cost
+			return cost, true
 		}
 	}
-	return c.product[productID]
+	cost, found := c.product[productID]
+	return cost, found
 }
 
 // loadAverageCosts loads the cost_price of the products and their variants.

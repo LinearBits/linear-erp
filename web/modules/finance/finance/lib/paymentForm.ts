@@ -1,4 +1,7 @@
-import type { ErpEntityField } from '@erp/kit/entity';
+import { inputValueOf, type ErpEntityField } from '@erp/kit/entity';
+import { isIsoDay } from '@erp/kit/days';
+import { currencyMinorUnits } from '@erp/kit/format';
+import { amountMinor } from '@erp/kit/refundCredit';
 import { PAYMENT_METHODS } from './paymentOptions';
 
 export type Mode = 'record' | 'deposit' | 'allocate' | 'credit-note';
@@ -114,6 +117,48 @@ export function documentField(kind: Kind): ErpEntityField {
 }
 
 export type Draft = Readonly<Record<string, string>>;
+
+export function initialPaymentDrafts(params: URLSearchParams): {
+  readonly record: Draft;
+  readonly alloc: Draft;
+} {
+  const linkedKind = params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt';
+  const party = params.get('party') ?? '';
+  const amount = Number(params.get('amount'));
+  const day = params.get('date');
+  return {
+    record: {
+      paid_at: day
+        ? isIsoDay(day)
+          ? `${day}T12:00`
+          : ''
+        : inputValueOf(PAID_AT, new Date().toISOString()),
+      amount: Number.isFinite(amount) && amount > 0 ? String(amount) : '',
+      payment_method: params.get('method') || 'cash',
+      payment_account_id: params.get('account') ?? '',
+      reference_number: params.get('reference') ?? '',
+      status: 'completed',
+      customer_id: linkedKind === 'receipt' ? party : '',
+      supplier_id: linkedKind === 'disbursement' ? party : '',
+      reference_id: params.get('invoice') ?? '',
+    },
+    alloc: {
+      payment_id: params.get('payment') ?? '',
+      credit_note_id: params.get('creditNote') ?? '',
+      invoice_id: params.get('invoice') ?? '',
+      alloc_amount: '',
+    },
+  };
+}
+
+export function paymentAmount(text: string, currency: string | undefined): number | null {
+  const value = text.trim();
+  if (!/^\d+(?:\.\d+)?$/.test(value)) return null;
+  if (!currency) return Number.isFinite(Number(value)) && Number(value) > 0 ? Number(value) : null;
+  const digits = currencyMinorUnits(currency);
+  const minor = amountMinor(value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, ''), digits);
+  return minor ? minor / 10 ** digits : null;
+}
 
 export function sameDraft(a: Draft, b: Draft): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);

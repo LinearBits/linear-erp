@@ -248,14 +248,42 @@ export function buildQuickReceivePayload(
 ): { ok: true; payload: Record<string, unknown> } | ReceiveProblem {
   if (!input.supplierId) return { ok: false, error: 'Pick the supplier.', field: 'supplier' };
   const lines: Record<string, unknown>[] = [];
+  const seenSerials = new Map<string, number>();
   let index = 0;
   for (const line of input.lines) {
     index += 1;
-    if (!line.productId) continue;
+    if (!line.productId) {
+      if (
+        line.unitCost.trim() ||
+        line.entry.quantity.trim() ||
+        line.entry.serials.trim() ||
+        line.entry.batch.trim()
+      ) {
+        return {
+          ok: false,
+          field: 'item',
+          line: line.key,
+          error: `Line ${index}: choose an item or remove this line.`,
+        };
+      }
+      continue;
+    }
     const label = `Line ${index}`;
     const tracked = input.trackingOf(line);
     const read = readEntry(line.entry, tracked, label);
     if (!read.ok) return { ...read, line: line.key };
+    for (const serial of read.tracking.serial_numbers ?? []) {
+      const previous = seenSerials.get(serial);
+      if (previous !== undefined) {
+        return {
+          ok: false,
+          field: 'serials',
+          line: line.key,
+          error: `${label}: this serial number is already on line ${previous}.`,
+        };
+      }
+      seenSerials.set(serial, index);
+    }
     if (read.quantity === 0) {
       return {
         ok: false,

@@ -93,7 +93,7 @@ export function ShopperCart({ state }: { readonly state: DisplayState }) {
   const list = useRef<HTMLOListElement>(null);
   const count = itemCount(state.lines);
   useEffect(() => {
-    list.current?.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    list.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest' });
   }, [state.lines.length]);
 
   if (state.phase === 'paid') {

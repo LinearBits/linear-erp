@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   items: [] as Record<string, unknown>[],
   entries: [] as Record<string, unknown>[],
   failing: '',
+  truncated: false,
   denied: new Set<string>(),
 }));
 
@@ -22,9 +23,15 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       return { ...idle, data: undefined, error: 'The connection dropped' };
     if (key.startsWith('entity:EmployeeLoan:')) return { ...idle, data: state.loan };
     if (key.startsWith('entity:PayrollPayItem:'))
-      return { ...idle, data: { items: state.items, total: state.items.length } };
+      return {
+        ...idle,
+        data: { items: state.items, total: state.items.length, truncated: state.truncated },
+      };
     if (key.startsWith('entity:EmployeeLoanEntry:'))
-      return { ...idle, data: { items: state.entries, total: state.entries.length } };
+      return {
+        ...idle,
+        data: { items: state.entries, total: state.entries.length, truncated: state.truncated },
+      };
     if (key.startsWith('entity:Account:'))
       return {
         ...idle,
@@ -88,6 +95,7 @@ beforeEach(() => {
     { id: 'n1', entry_type: 'paid_out', entry_date: '2026-06-01', amount: 900, reference: 'TRF-1' },
   ];
   state.failing = '';
+  state.truncated = false;
   state.denied.clear();
   called.mockClear();
 });
@@ -97,12 +105,46 @@ describe('LoanPage', () => {
   it('shows what is owed, what comes next, and what happened', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Hana Ali' })).toBeTruthy();
-    expect(screen.getByText('$600.00')).toBeTruthy();
+    expect(within(screen.getByLabelText('What is owed')).getByText('$600.00')).toBeTruthy();
+    expect(screen.getByText('2 months left')).toBeTruthy();
     const plan = screen.getByRole('table', { name: 'Deductions still to come' });
-    expect(within(plan).getAllByRole('row')).toHaveLength(3);
+    expect(plan.querySelector('tfoot')?.textContent).toBe('Planned total$600.00');
     const history = screen.getByRole('table', { name: 'History of this loan' });
     expect(within(history).getByText('Paid out')).toBeTruthy();
     expect(within(history).getByText('TRF-1')).toBeTruthy();
+  });
+
+  it('filters by entry type and reference and changes history order without losing undo eligibility', () => {
+    show();
+    const history = within(screen.getByRole('table', { name: 'History of this loan' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'History order' }), {
+      target: { value: 'oldest' },
+    });
+    expect(history.getAllByRole('row')[1]?.textContent).toContain('TRF-1');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Entry type' }), {
+      target: { value: 'repayment' },
+    });
+    expect(history.queryByText('TRF-1')).toBeNull();
+    expect(history.getByRole('button', { name: /^Undo paid back/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search loan history' }), {
+      target: { value: 'trf-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(history.getByText('TRF-1')).toBeTruthy();
+  });
+
+  it('withholds repayment, rescheduling and undo when the records are incomplete', () => {
+    state.truncated = true;
+    show();
+    expect(screen.getByRole('button', { name: 'Record repayment' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByRole('button', { name: 'Change deductions' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.queryByRole('button', { name: /^Undo paid back/ })).toBeNull();
   });
 
   it('pays out an approved loan from the account chosen', async () => {

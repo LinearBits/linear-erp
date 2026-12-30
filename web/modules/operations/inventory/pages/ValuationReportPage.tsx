@@ -1,6 +1,6 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CalculatorIcon, PackageSearchIcon, XIcon } from 'lucide-react';
+import { CalculatorIcon, PackageSearchIcon, XIcon, ListFilterIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
@@ -9,16 +9,17 @@ import {
   EmptyState,
   Field,
   focusRing,
+  INPUT_CLS,
   Skeleton,
   TextInput,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
-import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { addDays, dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
+import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { plural } from '@/lib/utils/plural';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -34,6 +35,7 @@ import { Segments } from '@erp/components/Segments';
 import {
   countByStatus,
   filterValuation,
+  needsCost,
   normalizeClosingValuation,
   normalizeValuation,
   valuationMethodLabel,
@@ -53,6 +55,7 @@ const STATUS_CHIP: Record<
   negative: { label: 'Negative stock', tone: 'bad' },
 };
 const STATUSES: readonly ('' | ValuationRow['status'])[] = ['', 'valued', 'no_cost', 'negative'];
+const quantityFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
 const SORT_KEYS = {
   product: (r: ValuationRow) => r.productName,
   warehouse: (r: ValuationRow) => r.warehouseName,
@@ -76,22 +79,32 @@ export default function ValuationReportPage() {
   const [status, setStatus] = useQueryParam<'' | ValuationRow['status']>('status', '', {
     allowed: STATUSES,
   });
-  const [sort, setSort] = useState<string | undefined>(undefined);
-  const deferredQuery = useDeferredValue(query);
+  const [productId, setProduct] = useQueryParam('product', '');
+  const [issue, setIssue] = useQueryParam<string>('issue', '', {
+    allowed: ['', 'deleted', 'cost', 'review'],
+  });
+  const [sort, setSort] = useQueryParam('sort', '');
   const filter = useMemo(
-    () => ({ query: deferredQuery, warehouseId, status }),
-    [deferredQuery, warehouseId, status],
+    () => ({ query, warehouseId, status, productId, issue }),
+    [query, warehouseId, status, productId, issue],
   );
   const clearFilters = () => {
     setQuery('');
     setWarehouseId(null);
     setStatus(null);
+    setProduct(null);
+    setIssue(null);
   };
   const today = localIsoDay();
   const [rawDay, setDay] = useQueryParam('as_of', '');
   const day = isIsoDay(rawDay) && rawDay <= today ? rawDay : '';
-  const report = useErpResource<ValuationReport | ClosingValuation>(
-    day ? `entity:StockMovement:valuation:${day}` : 'entity:StockLevel:valuation',
+  const invalidDay = Boolean(rawDay && !day);
+  const report = useReviewResource<ValuationReport & Partial<ClosingValuation>>(
+    invalidDay
+      ? null
+      : day
+        ? `entity:StockMovement:valuation:${day}`
+        : 'entity:StockLevel:valuation',
     async (signal) =>
       day
         ? normalizeClosingValuation(
@@ -99,8 +112,8 @@ export default function ValuationReportPage() {
           )
         : normalizeValuation(await callErpFunction<unknown>('getInventoryValuation', {}, signal)),
   );
-  const data = report.data;
-  const closing = data && 'closing' in data ? data.closing : null;
+  const data = invalidDay ? undefined : report.data;
+  const closing = data?.closing;
   const filteredRows = useMemo(
     () => (data ? filterValuation(data.rows, filter) : []),
     [data, filter],
@@ -109,34 +122,64 @@ export default function ValuationReportPage() {
   const byWarehouse = useMemo(() => (data ? valueByWarehouse(data.rows) : []), [data]);
   const counts = useMemo(() => countByStatus(data?.rows ?? []), [data]);
   const money = (value: number) => formatMoney(value, currency);
+  const unitPrice = useMemo(
+    () =>
+      new Intl.NumberFormat(undefined, {
+        ...(/^[A-Z]{3}$/i.test(currency ?? '') ? { style: 'currency', currency } : {}),
+        maximumFractionDigits: 4,
+      }),
+    [currency],
+  );
   const peak = Math.max(1, ...byWarehouse.map((w) => w.value));
   const filteredValue = useMemo(() => rows.reduce((s, r) => s + r.value, 0), [rows]);
-  const filtered = Boolean(query || warehouseId || status);
+  const filtered = Boolean(query || warehouseId || status || productId || issue);
+  const missing = data?.rows.filter(needsCost).length ?? 0;
+  const deleted = data?.rows.filter((r) => r.deleted).length ?? 0;
+  const productName = productId && data?.rows.find((r) => r.productId === productId)?.productName;
   const warehouseName = warehouseId
     ? (byWarehouse.find((w) => w.id === warehouseId)?.name ?? '')
     : '';
   const searched = query.trim();
+  const focusProduct = (id: string) => {
+    setQuery('');
+    setWarehouseId(null);
+    setStatus(null);
+    setIssue(null);
+    setProduct(id);
+  };
 
   const columns: DataTableColumn<ValuationRow>[] = [
     {
       key: 'product',
       sortable: true,
       header: 'Product',
-      render: (r) =>
-        r.deleted ? (
-          <span className="font-medium text-ink">
-            {r.productName} <span className="font-normal text-ink3">(deleted)</span>
-          </span>
-        ) : canOpenProduct && r.productId ? (
-          <Link
-            to={erpModulePath('catalog', `products/${r.productId}`)}
-            className={cn(focusRing, 'font-medium text-ink hover:underline')}
-          >
-            {r.productName}
-          </Link>
-        ) : (
-          <span className="font-medium text-ink">{r.productName}</span>
-        ),
+      render: (r) => (
+        <div className="flex items-center gap-1">
+          {r.deleted ? (
+            <span className="font-medium text-ink">
+              {r.productName} <span className="font-normal text-ink3">(deleted)</span>
+            </span>
+          ) : canOpenProduct && r.productId ? (
+            <Link
+              to={erpModulePath('catalog', `products/${r.productId}`)}
+              className={cn(focusRing, 'font-medium text-ink hover:underline')}
+            >
+              {r.productName}
+            </Link>
+          ) : (
+            <span className="font-medium text-ink">{r.productName}</span>
+          )}
+          {!productId && r.productId && (
+            <Btn
+              variant="ghost"
+              size="xs"
+              aria-label={`Show ${r.productName} across warehouses`}
+              icon={<ListFilterIcon className="size-3.5" />}
+              onClick={() => focusProduct(r.productId)}
+            />
+          )}
+        </div>
+      ),
     },
     { key: 'warehouse', header: 'Warehouse', sortable: true, render: (r) => r.warehouseName },
     {
@@ -154,14 +197,16 @@ export default function ValuationReportPage() {
       sortable: true,
       header: 'On hand',
       align: 'right',
-      render: (r) => <span className="erp-num">{formatQuantity(r.quantity)}</span>,
+      render: (r) => <span className="erp-num">{quantityFormat.format(r.quantity)}</span>,
     },
     {
       key: 'unitCost',
       sortable: true,
       header: 'Unit cost',
       align: 'right',
-      render: (r) => <span className="erp-num">{money(r.unitCost)}</span>,
+      render: (r) => (
+        <span className="erp-num">{needsCost(r) ? 'Unknown' : unitPrice.format(r.unitCost)}</span>
+      ),
     },
     {
       key: 'value',
@@ -204,7 +249,12 @@ export default function ValuationReportPage() {
           print="params"
           start={
             <>
-              <Field label="At the end of" dense className="w-40">
+              <Field
+                label="At the end of"
+                dense
+                className="w-40"
+                error={invalidDay ? 'Choose a valid date through today.' : undefined}
+              >
                 <TextInput
                   type="date"
                   value={day}
@@ -212,7 +262,27 @@ export default function ValuationReportPage() {
                   onChange={(e) => setDay(e.target.value || null)}
                 />
               </Field>
-              {day ? (
+              {day && (
+                <>
+                  <Btn
+                    variant="quiet"
+                    size="sm"
+                    disabled={!isIsoDay(addDays(day, -1))}
+                    onClick={() => setDay(addDays(day, -1))}
+                  >
+                    Previous day
+                  </Btn>
+                  <Btn
+                    variant="quiet"
+                    size="sm"
+                    disabled={day >= today}
+                    onClick={() => setDay(addDays(day, 1))}
+                  >
+                    Next day
+                  </Btn>
+                </>
+              )}
+              {rawDay ? (
                 <Btn variant="quiet" size="sm" onClick={() => setDay(null)}>
                   Show stock now
                 </Btn>
@@ -238,7 +308,7 @@ export default function ValuationReportPage() {
             retryLabel="Retry"
           />
         )}
-        {report.error && !data ? (
+        {invalidDay ? null : report.error && !data ? (
           <LoadFailed
             title="Could not load the valuation"
             error={report.error}
@@ -264,9 +334,9 @@ export default function ValuationReportPage() {
             />
             <StatTile
               label="Without a cost"
-              value={formatCount(counts.no_cost)}
+              value={formatCount(missing)}
               hint="Counted at zero until costed"
-              tone={counts.no_cost > 0 ? 'warn' : 'neutral'}
+              tone={missing > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
               label="Negative stock"
@@ -281,186 +351,209 @@ export default function ValuationReportPage() {
           <ClosingStockValue closing={closing} inWarehouses={data.total} currency={currency} />
         )}
 
-        <SplitView
-          inspectorTitle="By warehouse"
-          width="20rem"
-          inspector={
-            <div className="p-[var(--erp-panel-pad,0.75rem)]">
-              {report.error && !data ? (
-                <LoadFailed
-                  title="Could not load the valuation"
-                  error={report.error}
-                  onRetry={report.reload}
-                  bare
-                  quiet
-                />
-              ) : !data ? (
-                <Skeleton className="h-32" />
-              ) : byWarehouse.length === 0 ? (
-                <EmptyState title={day ? 'No stock on this day' : 'No stock to value yet'} />
-              ) : (
-                <ul className="flex flex-col gap-1" aria-label="Stock value by warehouse">
-                  {byWarehouse.map((w) => {
-                    const active = warehouseId === w.id;
-                    return (
-                      <li key={w.id}>
-                        <button
-                          tabIndex={0}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => setWarehouseId(active ? '' : w.id)}
-                          className={cn(
-                            focusRing,
-                            'w-full rounded-[var(--radius)] px-2 py-1.5 text-start hover:bg-panel2',
-                            active && 'bg-[var(--eh-soft,var(--surface-2))]',
-                          )}
-                        >
-                          <span className="flex min-w-0 items-baseline gap-2">
-                            <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
-                              {w.name}
-                            </span>
-                            <span
-                              className={cn(chromeText.sm, 'erp-num shrink-0 font-medium text-ink')}
-                            >
-                              {money(w.value)}
-                            </span>
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="mt-1 block h-1 overflow-hidden rounded-full bg-panel2"
+        {!invalidDay && (
+          <SplitView
+            inspectorTitle="By warehouse"
+            width="20rem"
+            inspector={
+              <div className="p-[var(--erp-panel-pad,0.75rem)]">
+                {report.error && !data ? (
+                  <LoadFailed
+                    title="Could not load the valuation"
+                    error={report.error}
+                    onRetry={report.reload}
+                    bare
+                    quiet
+                  />
+                ) : !data ? (
+                  <Skeleton className="h-32" />
+                ) : byWarehouse.length === 0 ? (
+                  <EmptyState title={day ? 'No stock on this day' : 'No stock to value yet'} />
+                ) : (
+                  <ul className="flex flex-col gap-1" aria-label="Stock value by warehouse">
+                    {byWarehouse.map((w) => {
+                      const active = warehouseId === w.id;
+                      return (
+                        <li key={w.id}>
+                          <button
+                            tabIndex={0}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setWarehouseId(active ? '' : w.id)}
+                            className={cn(
+                              focusRing,
+                              'w-full rounded-[var(--radius)] px-2 py-1.5 text-start hover:bg-panel2',
+                              active && 'bg-[var(--eh-soft,var(--surface-2))]',
+                            )}
                           >
+                            <span className="flex min-w-0 items-baseline gap-2">
+                              <span
+                                className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}
+                              >
+                                {w.name}
+                              </span>
+                              <span
+                                className={cn(
+                                  chromeText.sm,
+                                  'erp-num shrink-0 font-medium text-ink',
+                                )}
+                              >
+                                {money(w.value)}
+                              </span>
+                            </span>
                             <span
-                              className="block h-full rounded-full bg-[linear-gradient(90deg,var(--eh,var(--accent)),var(--eh-2,var(--accent)))]"
-                              style={{ width: `${(Math.max(0, w.value) / peak) * 100}%` }}
-                            />
-                          </span>
-                          <span className={cn(chromeText.xs, 'mt-1 block text-ink3')}>
-                            {`${formatQuantity(w.quantity)} ${plural(w.quantity, 'unit')} · ${countOf(w.lines, 'line')}`}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          }
-        >
-          <ErpStack tight>
-            <ErpToolbar
-              label="Valuation filters"
-              sticky
-              print="params"
-              start={
-                <>
-                  <Segments
-                    label="Status"
-                    options={statusOptions}
-                    value={status}
-                    onChange={(next) => setStatus(next)}
-                  />
-                  <SearchField
-                    value={query}
-                    onChange={setQuery}
-                    label="Search products"
-                    printLabel="Search"
-                    placeholder="Product"
-                    className="flex-1 sm:max-w-64"
-                    slashFocus
-                  />
-                  {warehouseName && (
-                    <Btn
-                      variant="quiet"
-                      size="xs"
-                      aria-label={`Show every warehouse, not only ${warehouseName}`}
-                      icon={<XIcon className="size-3.5" />}
-                      onClick={() => setWarehouseId('')}
+                              aria-hidden="true"
+                              className="mt-1 block h-1 overflow-hidden rounded-full bg-panel2"
+                            >
+                              <span
+                                className="block h-full rounded-full bg-[linear-gradient(90deg,var(--eh,var(--accent)),var(--eh-2,var(--accent)))]"
+                                style={{ width: `${(Math.max(0, w.value) / peak) * 100}%` }}
+                              />
+                            </span>
+                            <span className={cn(chromeText.xs, 'mt-1 block text-ink3')}>
+                              {`${quantityFormat.format(w.quantity)} ${plural(w.quantity, 'unit')} · ${countOf(w.lines, 'line')}`}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            }
+          >
+            <ErpStack tight>
+              <ErpToolbar
+                label="Valuation filters"
+                sticky
+                print="params"
+                start={
+                  <>
+                    <Segments
+                      label="Status"
+                      options={statusOptions}
+                      value={status}
+                      onChange={(next) => setStatus(next)}
+                    />
+                    <SearchField
+                      value={query}
+                      onChange={setQuery}
+                      label="Search products"
+                      printLabel="Search"
+                      placeholder="Product or warehouse"
+                      className="flex-1 sm:max-w-64"
+                      slashFocus
+                    />
+                    <select
+                      aria-label="Review stock"
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      value={issue}
+                      onChange={(event) => setIssue(event.target.value)}
                     >
-                      {warehouseName}
-                    </Btn>
-                  )}
-                  {filtered && (
-                    <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
-                      {`${countOf(rows.length, 'line')} · ${money(filteredValue)}`}
-                    </span>
-                  )}
-                </>
-              }
-              end={
-                can('inventory_reports:export') ? (
-                  <ReportCsvButton
-                    title={day ? `Stock valuation ${day}` : 'Stock valuation'}
-                    label="Export CSV"
-                    accessibleLabel="Export CSV"
-                    fileName={day ? `stock-valuation-${day}.csv` : 'stock-valuation.csv'}
-                    header={['Product', 'Warehouse', 'Status', 'On hand', 'Unit cost', 'Value']}
-                    rows={() =>
-                      rows.map((r) => [
-                        r.productName,
-                        r.warehouseName,
-                        STATUS_CHIP[r.status].label,
-                        r.quantity,
-                        r.unitCost,
-                        r.value,
-                      ])
-                    }
-                    disabled={rows.length === 0}
-                  />
-                ) : undefined
-              }
-            />
-            <p className={cn(chromeText.xs, 'hidden text-ink2 print:block')}>
-              {[
-                day ? `At the end of ${dayMediumLabel(day)}` : '',
-                data ? valuationMethodLabel(data.method) : '',
-                warehouseName || 'Every warehouse',
-                filtered ? '' : countOf(rows.length, 'line'),
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            <DataTable
-              label="Stock valuation by product and warehouse"
-              columns={columns}
-              rows={rows}
-              sort={sort}
-              onSort={setSort}
-              rowKey={(r, i) => `${r.productId}:${r.warehouseId}:${i}`}
-              loading={report.loading && !data}
-              failed={report.error !== null && !data}
-              footer={
-                <tr>
-                  <th
-                    scope="row"
-                    colSpan={5}
-                    className={cn(chromeText.xs, 'text-start font-medium text-ink3')}
-                  >
-                    Total shown
-                  </th>
-                  <td className="erp-num font-semibold text-ink">{money(filteredValue)}</td>
-                </tr>
-              }
-              empty={
-                filtered && data?.rows.length
-                  ? noMatchesEmpty({
-                      query: searched,
-                      onClear: clearFilters,
-                      title: searched
-                        ? `No line matches “${searched}”`
-                        : 'No line matches these filters',
-                      hint: 'Clear a filter to see more.',
-                    })
-                  : {
-                      icon: <PackageSearchIcon />,
-                      title: day ? 'No stock on this day' : 'No stock to value yet',
-                      hint: day
-                        ? 'Nothing was in a warehouse when this day ended.'
-                        : 'Receive goods or post opening stock to value it here.',
-                    }
-              }
-            />
-          </ErpStack>
-        </SplitView>
+                      <option value="">All products</option>
+                      <option value="review">Needs review</option>
+                      <option value="cost">Missing costs ({missing})</option>
+                      <option value="deleted">Deleted products ({deleted})</option>
+                    </select>
+                    {productId && (
+                      <Btn variant="quiet" size="xs" onClick={() => setProduct(null)}>
+                        All products · {productName || productId}
+                      </Btn>
+                    )}
+                    {warehouseName && (
+                      <Btn
+                        variant="quiet"
+                        size="xs"
+                        aria-label={`Show every warehouse, not only ${warehouseName}`}
+                        icon={<XIcon className="size-3.5" />}
+                        onClick={() => setWarehouseId('')}
+                      >
+                        {warehouseName}
+                      </Btn>
+                    )}
+                    {filtered && (
+                      <span className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                        {`${countOf(rows.length, 'line')} · ${money(filteredValue)}`}
+                      </span>
+                    )}
+                  </>
+                }
+                end={
+                  can('inventory_reports:export') ? (
+                    <ReportCsvButton
+                      title={day ? `Stock valuation ${day}` : 'Stock valuation'}
+                      label="Export CSV"
+                      accessibleLabel="Export CSV"
+                      fileName={day ? `stock-valuation-${day}.csv` : 'stock-valuation.csv'}
+                      header={['Product', 'Warehouse', 'Status', 'On hand', 'Unit cost', 'Value']}
+                      rows={() =>
+                        rows.map((r) => [
+                          r.productName,
+                          r.warehouseName,
+                          STATUS_CHIP[r.status].label,
+                          r.quantity,
+                          needsCost(r) ? '' : r.unitCost,
+                          r.value,
+                        ])
+                      }
+                      disabled={rows.length === 0}
+                    />
+                  ) : undefined
+                }
+              />
+              <p className={cn(chromeText.xs, 'hidden text-ink2 print:block')}>
+                {[
+                  day ? `At the end of ${dayMediumLabel(day)}` : '',
+                  data ? valuationMethodLabel(data.method) : '',
+                  warehouseName || 'Every warehouse',
+                  filtered ? '' : countOf(rows.length, 'line'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              <DataTable
+                label="Stock valuation by product and warehouse"
+                columns={columns}
+                rows={rows}
+                sort={sort || undefined}
+                onSort={(next) => setSort(next || null)}
+                rowKey={(r, i) => `${r.productId}:${r.warehouseId}:${i}`}
+                loading={report.loading && !data}
+                failed={report.error !== null && !data}
+                footer={
+                  <tr>
+                    <th
+                      scope="row"
+                      colSpan={5}
+                      className={cn(chromeText.xs, 'text-start font-medium text-ink3')}
+                    >
+                      Total shown
+                    </th>
+                    <td className="erp-num font-semibold text-ink">{money(filteredValue)}</td>
+                  </tr>
+                }
+                empty={
+                  filtered && data?.rows.length
+                    ? noMatchesEmpty({
+                        query: searched,
+                        onClear: clearFilters,
+                        title: searched
+                          ? `No line matches “${searched}”`
+                          : 'No line matches these filters',
+                        hint: 'Clear a filter to see more.',
+                      })
+                    : {
+                        icon: <PackageSearchIcon />,
+                        title: day ? 'No stock on this day' : 'No stock to value yet',
+                        hint: day
+                          ? 'Nothing was in a warehouse when this day ended.'
+                          : 'Receive goods or post opening stock to value it here.',
+                      }
+                }
+              />
+            </ErpStack>
+          </SplitView>
+        )}
       </ErpStack>
     </ErpPage>
   );

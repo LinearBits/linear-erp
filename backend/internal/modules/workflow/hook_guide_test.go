@@ -1,10 +1,12 @@
 package workflow
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -178,8 +180,22 @@ func TestTryRuleReadsAsThePersonWhoTries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if raw, _ := json.Marshal(trial); strings.Contains(string(raw), "90") {
-		t.Fatalf("the trial tells a rep what they may not see: %s", raw)
+	raw, err := json.Marshal(trial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	for {
+		token, err := decoder.Token()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token == float64(90) || token == "90" {
+			t.Fatalf("the trial tells a rep what they may not see: %s", raw)
+		}
 	}
 	if _, err := try("p-1", "customer.tier"); !apperr.IsForbidden(err) || !strings.Contains(apperr.ClientMessage(err), "Ask somebody") {
 		t.Fatalf("err = %v, want a rule about the customer closed to a rep who may open none", err)

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { ChevronDownIcon, PinIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, PopupMenu, SearchField, Skeleton } from '@linearbits/sdk/ui';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
 import {
   formatFieldValue,
   titleFieldOf,
@@ -12,6 +13,7 @@ import { fieldLinkOf } from '@erp/kit/fieldLinks';
 import { CopyButton } from './CopyButton';
 import { DetailRow } from './DetailRow';
 import { FieldValue, type FieldValueContext } from './FieldValue';
+import { displayCells, displayRows } from './RowsTable';
 import './recordProperties.css';
 
 export function RecordProperties({
@@ -47,6 +49,16 @@ export function RecordProperties({
     typeof currency === 'string' && /^[A-Z]{3}$/.test(currency)
       ? { ...context, fallbackCurrency: currency }
       : context;
+  const tables = new Map(
+    fields
+      .filter((field) => needle && field.rows)
+      .map((field) => [field, displayRows(field, record[field.key])]),
+  );
+  const tableRefs = useRefLabels(
+    [...tables.values()].flatMap((table) => table.columns),
+    [...tables.values()].flatMap((table) => table.refs),
+  );
+  const labels = new Map([...fieldContext.refLabels, ...tableRefs]);
   if (!fields.length) return null;
   const visible = ordered.flatMap((field) => {
     if (!needle && mayCollapse && !showEmpty && field !== pin && empty(field.key)) return [];
@@ -55,10 +67,17 @@ export function RecordProperties({
     const text = scalar
       ? (fieldLinkOf(field, record)?.label ?? formatFieldValue(field, record, fieldContext))
       : '';
+    const table = tables.get(field);
     if (
       needle &&
       !field.label.toLocaleLowerCase().includes(needle) &&
-      !text.toLocaleLowerCase().includes(needle)
+      !text.toLocaleLowerCase().includes(needle) &&
+      !(
+        table &&
+        displayCells(table, labels, fieldContext.fallbackCurrency).some((row) =>
+          row.some((cell) => cell.toLocaleLowerCase().includes(needle)),
+        )
+      )
     )
       return [];
     return [{ field, pending, text }];

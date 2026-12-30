@@ -117,8 +117,36 @@ const listEntities = vi.fn(async (entity: string, options: { filter?: Entry }) =
       : entity === 'Warehouse'
         ? ids.map((id) => ({ id, name: 'Main store' }))
         : entity === 'StockCount' && options.filter?.['status'] === 'in_progress'
-          ? [{ id: 'c1', count_number: 'SC-7', warehouse_id: 'w1', count_type: 'full_count' }]
-          : [];
+          ? [
+              {
+                id: 'c1',
+                count_number: 'SC-7',
+                warehouse_id: 'w1',
+                count_type: 'full_count',
+                part: { bin_prefix: 'A-' },
+              },
+            ]
+          : entity === 'StockCount' && options.filter?.['id'] === 'review'
+            ? [{ id: 'review', status: server.status, count_number: 'SC-Review' }]
+            : entity === 'StockCountItem'
+              ? [
+                  {
+                    id: 'r1',
+                    product_id: 'p1',
+                    counted_quantity: 3,
+                    expected_quantity: 5,
+                    variance: -2,
+                  },
+                  {
+                    id: 'r2',
+                    product_id: 'p2',
+                    counted_quantity: 2,
+                    expected_quantity: 2,
+                    variance: 0,
+                    differences: { serials_found: ['S-1'] },
+                  },
+                ]
+              : [];
   return { items, total: items.length, page: 1, size: 100, hasMore: false };
 });
 
@@ -130,6 +158,10 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
     ids.map((id) => ({ id, name: 'Main store' })),
 }));
 vi.mock('@erp/hooks/useErpActionContext', () => ({ useErpViewer: () => ({ userId: 'u1' }) }));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => () => true,
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -170,6 +202,7 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 }));
 
 import CountSheetPage from './CountSheetPage';
+import CountReviewPage from './CountReviewPage';
 import CountStartPage from './CountStartPage';
 
 beforeEach(() => {
@@ -202,6 +235,7 @@ const show = (url: string) =>
       <Routes>
         <Route path="/erp/inventory/count" element={<CountStartPage />} />
         <Route path="/erp/inventory/count/:id" element={<CountSheetPage />} />
+        <Route path="/erp/inventory/counts/:id" element={<CountReviewPage />} />
         <Route path="*" element={<span />} />
       </Routes>
       <Where />
@@ -263,6 +297,40 @@ describe('CountStartPage', () => {
     const link = await screen.findByRole('link', { name: 'Continue counting SC-7' });
     expect(link.getAttribute('href')).toBe('/erp/inventory/count/c1');
     expect(screen.getByText('SC-7 · Main store')).toBeTruthy();
+  });
+
+  it('finds an existing count by bin and narrows it to the selected warehouse', async () => {
+    show('/erp/inventory/count?warehouse=w2');
+    const search = await screen.findByRole('searchbox', { name: 'Search open counts' });
+    fireEvent.change(search, { target: { value: 'bin A-' } });
+    expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Selected warehouse only' }));
+    expect(screen.getByText('No matching counts')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Warehouse'), { target: { value: 'w1' } });
+    expect(screen.getByText('A count is already underway in this warehouse.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
+  });
+
+  it('asks before leaving a typed count scope to resume an existing count', async () => {
+    show('/erp/inventory/count');
+    fireEvent.change(screen.getByRole('textbox', { name: /Only bins that start with/ }), {
+      target: { value: 'B-' },
+    });
+    fireEvent.click(await screen.findByRole('link', { name: 'Continue counting SC-7' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    expect(where()).toBe('/erp/inventory/count');
+  });
+});
+
+describe('CountReviewPage', () => {
+  it('filters review rows without changing the approval count', async () => {
+    server.status = 'completed';
+    show('/erp/inventory/counts/review');
+    fireEvent.click(await screen.findByRole('button', { name: 'Serials or batches' }));
+    expect(screen.getByText('Found: S-1')).toBeTruthy();
+    expect(screen.queryByText('Bolt')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
+    expect(screen.getByRole('alertdialog').textContent).toContain('2 lines change');
   });
 });
 

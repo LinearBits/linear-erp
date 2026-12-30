@@ -14,9 +14,11 @@ import {
 } from '@linearbits/sdk/ui';
 import { plural } from '@/lib/utils/plural';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatQuantity } from '@erp/kit/format';
+import { addDays, isIsoDay, localIsoDay } from '@erp/kit/days';
+import { countOf, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -52,14 +54,15 @@ export default function RequestLeavePage() {
   // The server lets only HR book somebody else's leave (`leaveSubject`).
   const can = useErpCan();
   const hr = can('employees:edit');
-  const ownLeave = useErpResource(hr ? null : 'hr:my-leave', loadMyLeave);
+  const ownLeave = useReviewResource(hr ? null : 'hr:my-leave', loadMyLeave);
   const [initial] = useState(() => ({
-    employeeId: params.get('employee') ?? '',
+    employeeId: hr ? (params.get('employee') ?? '') : '',
     leaveTypeId: params.get('type') ?? '',
     startDate: '',
     endDate: '',
   }));
-  const [employeeId, setEmployeeId] = useState(initial.employeeId);
+  const [pickedEmployee, setEmployeeId] = useState(initial.employeeId);
+  const employeeId = hr ? pickedEmployee : '';
   const [leaveTypeId, setLeaveTypeId] = useState(initial.leaveTypeId);
   const [autoLeaveTypeId, setAutoLeaveTypeId] = useState(initial.leaveTypeId);
   const leaveTypeInteracted = useRef(false);
@@ -69,10 +72,25 @@ export default function RequestLeavePage() {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
+  const submitting = useRef(false);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const previewable = Boolean(leaveTypeId && startDate && endDate && endDate >= startDate);
+  const validDates = isIsoDay(startDate) && isIsoDay(endDate) && endDate >= startDate;
+  const typeAvailable = Boolean(
+    leaveTypeId &&
+    (hr || (!ownLeave.error && ownLeave.data?.leaveTypes.some((type) => type.id === leaveTypeId))),
+  );
+  const previewable = validDates && typeAvailable;
+  const calendarDays = validDates
+    ? (Date.parse(endDate) - Date.parse(startDate)) / 86400000 + 1
+    : 0;
+  const pickDates = (start: string, end: string) => {
+    setDateError(null);
+    setError(null);
+    setStartDate(start);
+    setEndDate(end);
+  };
   useEffect(() => {
     if (hr || autoLeavePicked.current || leaveTypeId !== '') return;
     const types = ownLeave.data?.leaveTypes ?? [];
@@ -124,7 +142,7 @@ export default function RequestLeavePage() {
     ? JSON.stringify([employeeId, leaveTypeId, startDate, endDate])
     : '';
   const previewActive = Boolean(previewable && debouncedKey && debouncedKey === currentKey);
-  const previewQuery = useErpResource<LeavePreview>(
+  const previewQuery = useReviewResource<LeavePreview>(
     previewActive ? `hr:leave-preview:${debouncedKey}` : null,
     (signal) => {
       const [emp = '', typeId = '', start = '', end = ''] = JSON.parse(debouncedKey) as string[];
@@ -140,7 +158,10 @@ export default function RequestLeavePage() {
       );
     },
   );
-  const shownPreview = previewActive ? (previewQuery.data ?? null) : null;
+  const shownPreview =
+    previewActive && !previewQuery.error && !previewQuery.loading
+      ? (previewQuery.data ?? null)
+      : null;
   const shownRefusal =
     previewActive && previewQuery.error
       ? errorText(new Error(previewQuery.error), 'These dates could not be checked.')
@@ -148,12 +169,17 @@ export default function RequestLeavePage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sending) return;
+    if (sending || sent || submitting.current || !typeAvailable) return;
+    if (!isIsoDay(startDate) || !isIsoDay(endDate)) {
+      setDateError('Choose a valid first and last day.');
+      return;
+    }
     if (endDate < startDate) {
       setDateError('The leave cannot end before it starts.');
       requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
+    submitting.current = true;
     setSending(true);
     setError(null);
     setDateError(null);
@@ -181,6 +207,7 @@ export default function RequestLeavePage() {
     } catch (err) {
       setError(errorText(err, 'Could not send the request.'));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
@@ -202,7 +229,12 @@ export default function RequestLeavePage() {
                 entity="Employee"
                 name="employee_id"
                 value={employeeId}
-                onChange={setEmployeeId}
+                onChange={(value) => {
+                  if (!sending) {
+                    setEmployeeId(value);
+                    setError(null);
+                  }
+                }}
               />
             </Field>
           )}
@@ -227,6 +259,8 @@ export default function RequestLeavePage() {
                   autoSelect="sole"
                   value={leaveTypeId}
                   onChange={(id) => {
+                    if (sending) return;
+                    setError(null);
                     if (!leaveTypeInteracted.current && leaveTypeId === '' && id !== '') {
                       setAutoLeaveTypeId(id);
                     }
@@ -239,7 +273,11 @@ export default function RequestLeavePage() {
                   name="leave_type_id"
                   className={cn(INPUT_CLS, 'erp-select')}
                   value={leaveTypeId}
-                  onChange={(e) => setLeaveTypeId(e.target.value)}
+                  disabled={sending}
+                  onChange={(e) => {
+                    setLeaveTypeId(e.target.value);
+                    setError(null);
+                  }}
                   required
                 >
                   <option value="">Choose a leave type</option>
@@ -252,12 +290,55 @@ export default function RequestLeavePage() {
               )}
             </Field>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={sending}
+              onClick={() => {
+                const today = localIsoDay();
+                pickDates(today, today);
+              }}
+            >
+              Today
+            </Btn>
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={sending}
+              onClick={() => {
+                const tomorrow = addDays(localIsoDay(), 1);
+                pickDates(tomorrow, tomorrow);
+              }}
+            >
+              Tomorrow
+            </Btn>
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={sending || !isIsoDay(startDate)}
+              onClick={() => pickDates(startDate, addDays(startDate, 6))}
+            >
+              One week
+            </Btn>
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={sending || (!startDate && !endDate)}
+              onClick={() => pickDates('', '')}
+            >
+              Clear dates
+            </Btn>
+          </div>
           <ErpGrid min="11rem" fit>
             <Field label="First day" required>
               <TextInput
                 type="date"
                 value={startDate}
+                disabled={sending}
                 onChange={(e) => {
+                  setError(null);
+                  setDateError(null);
                   setStartDate(e.target.value);
                   // One day off is the common case, and a last day before the first is no leave.
                   if (!endDate || endDate < e.target.value) setEndDate(e.target.value);
@@ -269,8 +350,10 @@ export default function RequestLeavePage() {
               <TextInput
                 type="date"
                 value={endDate}
+                disabled={sending}
                 min={startDate || undefined}
                 onChange={(e) => {
+                  setError(null);
                   setEndDate(e.target.value);
                   setDateError(null);
                 }}
@@ -278,8 +361,18 @@ export default function RequestLeavePage() {
               />
             </Field>
           </ErpGrid>
+          {validDates && (
+            <p className={cn(chromeText.sm, 'text-ink2')}>
+              {countOf(calendarDays, 'calendar day')}
+            </p>
+          )}
           <Field label="Reason">
-            <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+            <TextArea
+              disabled={sending}
+              rows={3}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </Field>
           <div
             role="status"
@@ -293,6 +386,18 @@ export default function RequestLeavePage() {
                   <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
                     {`Working days: ${formatQuantity(shownPreview.working_days ?? shownPreview.days ?? 0)}`}
                   </span>
+                  {shownPreview.balance_before !== undefined && (
+                    <Chip
+                      tone="default"
+                      icon={null}
+                    >{`Balance before: ${formatQuantity(shownPreview.balance_before)} d`}</Chip>
+                  )}
+                  {shownPreview.paid_days !== undefined && (
+                    <Chip
+                      tone="default"
+                      icon={null}
+                    >{`Paid: ${formatQuantity(shownPreview.paid_days)} d`}</Chip>
+                  )}
                   {shownPreview.balance_after !== undefined && (
                     <Chip tone={shownPreview.balance_after < 0 ? 'warn' : 'good'} icon={null}>
                       {`Balance after: ${formatQuantity(shownPreview.balance_after)} d`}
@@ -324,7 +429,7 @@ export default function RequestLeavePage() {
               type="submit"
               variant="primary"
               icon={<SendIcon className="size-3.5" />}
-              disabled={!leaveTypeId}
+              disabled={!typeAvailable || sent}
               loading={sending}
             >
               Send request

@@ -12,6 +12,18 @@ import {
 const NOW = Date.parse('2026-11-28T12:00:00Z');
 
 describe('tillBoard', () => {
+  it('orders shifts by instant across offsets and leaves an unreported drawer unknown', () => {
+    const cards = tillBoard(
+      [{ id: 'r1', name: 'Front', current_balance: '' }],
+      [
+        { id: 's1', register_id: 'r1', opened_at: '2026-11-28T01:00:00+03:00' },
+        { id: 's2', register_id: 'r1', opened_at: '2026-11-27T23:30:00Z' },
+      ],
+    );
+    expect(cards[0]?.session?.id).toBe('s2');
+    expect(cards[0]?.drawer).toBeNull();
+  });
+
   it('puts each register beside its latest open session, open tills first', () => {
     const cards = tillBoard(
       [
@@ -49,6 +61,21 @@ describe('shift and heartbeat', () => {
 });
 
 describe('takings', () => {
+  it('keeps the company currency precision after refunds', () => {
+    const rows = [
+      { status: 'completed', total: 0.001, sale_date: '2026-11-28T07:15:00Z', cashier_id: 'c1' },
+      {
+        status: 'partially_refunded',
+        total: 0.003,
+        raw_payload: { refund_amount: 0.001 },
+        sale_date: '2026-11-28T07:45:00Z',
+        cashier_id: 'c1',
+      },
+    ];
+    expect(takingsByHour(rows, 'UTC', 'KWD')[7]?.amount).toBe(0.003);
+    expect(takingsByCashier(rows, 'KWD')[0]?.amount).toBe(0.003);
+  });
+
   const sales = [
     {
       status: 'completed',

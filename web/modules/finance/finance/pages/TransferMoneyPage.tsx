@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRightIcon } from 'lucide-react';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -18,19 +18,19 @@ export default function TransferMoneyPage() {
   const [params] = useSearchParams();
   const today = companyDay(useErpCompany()?.timezone);
   const currency = useErpCurrency() ?? '';
-  const [initial] = useState<TransferDraft>(() => {
-    const amount = Number(params.get('amount'));
+  const initial = useMemo<TransferDraft>(() => {
+    const amount = params.get('amount')?.trim() ?? '';
     return {
       from: params.get('from') ?? '',
       to: params.get('to') ?? '',
-      amount: Number.isFinite(amount) && amount > 0 ? String(amount) : '',
+      amount: /^\d+(?:\.\d+)?$/.test(amount) && Number(amount) > 0 ? amount : '',
       received: '',
       fee: '',
       date: params.get('date') || today,
       reference: params.get('reference') ?? '',
       notes: '',
     };
-  });
+  }, [params, today]);
   const back = reconciliationReturnPath(params) ?? financePath('transfers');
 
   return (
@@ -43,6 +43,7 @@ export default function TransferMoneyPage() {
     >
       <ErpPanel className="max-w-3xl">
         <TransferForm
+          key={params.toString()}
           initial={initial}
           currency={currency}
           today={today}

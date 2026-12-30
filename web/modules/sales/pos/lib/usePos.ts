@@ -1,19 +1,18 @@
 import { useRef, useState } from 'react';
-import type { ErpRecord } from '@erp/kit/entity';
 import type { EntityListParams } from '@erp-platform/api/client';
 import { keptRead } from '@erp-platform/api/terminalReads';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { newIdempotencyKey } from './checkout';
 import { loadPages } from './loadPages';
 
-/** Every row of a list, read a page at a time: a store past one page still sees them all. */
+/** Keep the page-limit flag with the cached list, including when the till is offline. */
 async function readAll(
   entity: string,
   params: Omit<EntityListParams, 'page' | 'size' | 'signal'>,
   signal: AbortSignal,
-): Promise<{ readonly items: readonly ErpRecord[]; readonly total: number }> {
-  const { rows, total } = await loadPages(entity, params, signal);
-  return { items: rows, total };
+) {
+  const { rows, total, capped } = await loadPages(entity, params, signal);
+  return { items: rows, total, capped };
 }
 
 const TILL_FIELDS = [

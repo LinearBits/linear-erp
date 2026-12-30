@@ -112,6 +112,50 @@ afterEach(() => {
 });
 
 describe('CustomerPortalPage', () => {
+  it('filters invoices by reference and status, recalculates totals and opens the balance', () => {
+    const original = answers['portal:invoices:'];
+    answers['portal:invoices:'] = {
+      items: [
+        { id: 'i1', invoice_number: 'INV-1', total: 100, balance_due: 20, status: 'sent' },
+        { id: 'i2', invoice_number: 'INV-2', total: 30, balance_due: 0, status: 'paid' },
+        { id: 'i3', invoice_number: 'INV-3', total: 40, balance_due: 10, status: 'sent' },
+      ],
+      total: 3,
+    };
+    try {
+      renderPortal('?id=c1&tab=invoices');
+      fireEvent.change(screen.getByRole('combobox', { name: 'Invoices status' }), {
+        target: { value: 'sent' },
+      });
+      const table = screen.getByRole('table', { name: 'Invoices' });
+      expect(
+        within(table).getByRole('rowheader', { name: 'Total of 2 invoices shown' }).closest('tr')
+          ?.textContent,
+      ).toContain('$140.00');
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search invoices' }), {
+        target: { value: 'inv-3' },
+      });
+      expect(invoiceNumbers()).toEqual(['INV-3']);
+      fireEvent.click(screen.getByRole('button', { name: 'View unpaid invoices' }));
+      expect(invoiceNumbers()).toEqual(['INV-1', 'INV-3']);
+    } finally {
+      answers['portal:invoices:'] = original;
+    }
+  });
+
+  it('distinguishes a partial read from a fully paid account', () => {
+    const original = answers['portal:invoices:'] as { items: unknown[]; total: number };
+    answers['portal:invoices:'] = { ...original, total: 60 };
+    try {
+      renderPortal('?id=c1&tab=invoices');
+      fireEvent.click(screen.getByRole('switch', { name: 'Unpaid only' }));
+      expect(screen.getByText('No unpaid invoices in this list')).toBeTruthy();
+      expect(screen.queryByText('Nothing left to pay')).toBeNull();
+    } finally {
+      answers['portal:invoices:'] = original;
+    }
+  });
+
   it('opens the tab the address names, with a totals row and when it was read', () => {
     renderPortal('?id=c1&tab=invoices');
     expect(screen.getByRole('region', { name: 'Customer page' })).toBeTruthy();

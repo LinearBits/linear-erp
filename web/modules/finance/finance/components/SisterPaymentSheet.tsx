@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
@@ -38,11 +39,13 @@ const EXPLAINS: Readonly<Record<SisterPaymentKind, string>> = {
  */
 export function SisterPaymentSheet({
   company,
+  companyReady,
   currency,
   today,
   onClose,
 }: {
   readonly company: SisterCompany;
+  readonly companyReady: boolean;
   /** The open company's currency. */
   readonly currency: string;
   readonly today: string;
@@ -69,7 +72,7 @@ export function SisterPaymentSheet({
   const [problem, setProblem] = useState<SisterPaymentProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const choices = useErpResource<SisterPaymentChoices>(
+  const choices = useReviewResource<SisterPaymentChoices>(
     `fn:getSisterPaymentChoices:${companyId}`,
     (signal) => callErpFunction('getSisterPaymentChoices', { company_id: companyId }, signal),
   );
@@ -87,15 +90,22 @@ export function SisterPaymentSheet({
 
   const set = (patch: Partial<SisterPaymentDraft>) => {
     setDraft((d) => ({ ...d, ...patch }));
-    setProblem((p) => (p && p.field in patch ? null : p));
+    setProblem((p) => (p && ('kind' in patch || p.field in patch) ? null : p));
   };
   const errorOf = (field: SisterPaymentField) =>
     problem?.field === field ? problem.error : undefined;
 
   const data = choices.data;
+  const ready = companyReady && !choices.loading && !choices.error && !choices.lastError;
   const bill = data?.bills.find((b) => b.id === draft.bill);
   const owed = data?.owed_by_us ?? [];
   const paysIn = draft.kind === 'bill' && bill ? bill.currency : draft.currency;
+  const balance =
+    draft.kind === 'bill'
+      ? bill?.balance
+      : draft.kind === 'repayment'
+        ? owed.find((b) => b.currency === paysIn)?.amount
+        : undefined;
   const currencies = [
     ...new Set(
       draft.kind === 'repayment'
@@ -115,7 +125,7 @@ export function SisterPaymentSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !data || !ready) return;
     const built = buildSisterPayment(draft, data, currency, today);
     setError(null);
     if ('field' in built) {
@@ -162,7 +172,13 @@ export function SisterPaymentSheet({
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={busy} disabled={!data}>
+          <Btn
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            loading={busy}
+            disabled={!data || !ready}
+          >
             {busy ? 'Recording…' : 'Record payment'}
           </Btn>
         </>
@@ -176,11 +192,14 @@ export function SisterPaymentSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        {choices.error && !data && (
+        {!companyReady && (
+          <ErpFormError>Refresh company details before recording the payment.</ErpFormError>
+        )}
+        {(choices.error || choices.lastError) && (
           <LoadFailed
             bare
             title={`Could not load what ${name} has open.`}
-            error={choices.error}
+            error={choices.error || choices.lastError}
             onRetry={choices.reload}
           />
         )}
@@ -210,7 +229,7 @@ export function SisterPaymentSheet({
               data && data.bills.length === 0
                 ? 'They have no open bill you may pay.'
                 : bill
-                  ? `${formatMoney(bill.balance, bill.currency)} open, due ${formatDate(bill.due_on)}`
+                  ? `${formatMoney(bill.balance, bill.currency)} open${bill.due_on ? `, due ${formatDate(bill.due_on)}` : ''}`
                   : undefined
             }
           >
@@ -265,7 +284,7 @@ export function SisterPaymentSheet({
                 const owes = owed.find((b) => b.currency === e.target.value);
                 set({
                   currency: e.target.value,
-                  ...(draft.kind === 'repayment' && owes ? { amount: String(owes.amount) } : {}),
+                  amount: draft.kind === 'repayment' && owes ? String(owes.amount) : '',
                 });
               }}
             >
@@ -285,6 +304,19 @@ export function SisterPaymentSheet({
             onChange={(e) => set({ amount: e.target.value })}
           />
         </Field>
+        {balance !== undefined && balance > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn
+              type="button"
+              size="xs"
+              variant="quiet"
+              disabled={busy || draft.amount === String(balance)}
+              onClick={() => set({ amount: String(balance) })}
+            >
+              Use full balance {formatMoney(balance, paysIn)}
+            </Btn>
+          </div>
+        )}
         <Field label="Date" required error={errorOf('date')}>
           <TextInput
             type="date"

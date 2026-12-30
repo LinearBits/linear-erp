@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   error: null as string | null,
   toast: vi.fn(),
   can: true,
+  denied: new Set<string>(),
+  saveBlob: vi.fn(),
 }));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -30,11 +32,12 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp-platform/api/attachments', () => ({
   ATTACHMENT_ACCEPT: '.pdf',
+  saveBlob: state.saveBlob,
   addAttachment: vi.fn(async () => ({ id: 'f-1' })),
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
-  useErpCan: () => () => state.can,
+  useErpCan: () => (permission: string) => state.can && !state.denied.has(permission),
 }));
 
 const created = vi.mocked(createEntity);
@@ -43,6 +46,7 @@ const scan = new File(['x'], 'permit.pdf', { type: 'application/pdf' });
 
 beforeEach(() => {
   Object.assign(state, { data: undefined, error: null, can: true });
+  state.denied.clear();
   vi.clearAllMocks();
 });
 afterEach(cleanup);
@@ -161,6 +165,68 @@ describe('StaffDatesPage', () => {
     due: '2027-01-20',
     daysLeft: 12,
     ...over,
+  });
+
+  it('combines search, type and urgency and exports only the matching date', async () => {
+    state.data = [
+      date({ recordId: 'd-2', employeeName: 'Bea Worker', daysLeft: 7 }),
+      date({ recordId: 'd-3', daysLeft: 7 }),
+      date({ recordId: 'd-4', daysLeft: 8 }),
+      date({ kind: 'contract', recordId: 'c-1', what: 'Fixed term contract', daysLeft: 1 }),
+    ];
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a staff date' }), {
+      target: { value: 'Sami permit' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Date type' }), {
+      target: { value: 'document' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'When due' }), {
+      target: { value: 'week' },
+    });
+    expect(screen.getByText('7 days left')).toBeTruthy();
+    expect(screen.queryByText('8 days left')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible staff dates as CSV' }));
+    const csv = await (state.saveBlob.mock.calls[0]?.[0] as Blob).text();
+    expect(csv).toContain('Sami Staff');
+    expect(csv).not.toContain('Bea Worker');
+    expect(csv).not.toContain('Fixed term contract');
+    fireEvent.change(screen.getByRole('combobox', { name: 'When due' }), {
+      target: { value: 'today' },
+    });
+    expect(screen.getByText('No matching staff dates')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Download visible staff dates as CSV' }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('8 days left')).toBeTruthy();
+  });
+
+  it('keeps the date visible without a record link when its destination is restricted', () => {
+    state.data = [date({}), date({ kind: 'training', what: 'First aid' })];
+    state.denied.add('employeedocument:view');
+    state.denied.add('training_enrollments:view');
+    show();
+    const next = within(screen.getByRole('region', { name: /Runs out next/ }));
+    expect(next.getByText(/^First aid/)).toBeTruthy();
+    expect(next.queryAllByRole('link')).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: 'Staff documents' })).toBeNull();
+  });
+
+  it('blocks export of stale or unauthorized data', () => {
+    state.data = [date({})];
+    state.error = 'Offline';
+    const { unmount } = show();
+    expect(
+      screen.getByRole('button', { name: 'Download visible staff dates as CSV' }),
+    ).toHaveProperty('disabled', true);
+    unmount();
+    state.denied.add('employeedocument:approve');
+    show();
+    expect(screen.queryByText('Sami Staff')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Download visible staff dates as CSV' }),
+    ).toHaveProperty('disabled', true);
   });
 
   it('puts what already ran out first, each linked to where it is dealt with', () => {

@@ -401,6 +401,41 @@ describe('LeaveCalendarPage', () => {
 });
 
 describe('LeaveApprovalsPage', () => {
+  it('filters by employee, leave type, decision rights and overdrawn balances', () => {
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        ['p1', { id: 'p1', decision: 'direct', years: [{ year: 2026, days: 3, available: 2 }] }],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    const search = screen.getByRole('searchbox', { name: 'Search leave requests' });
+    fireEvent.change(search, { target: { value: 'ada annual' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'My decisions only' }));
+    const attention = screen.getByRole('combobox', { name: 'Requests needing attention' });
+    fireEvent.change(attention, { target: { value: 'balance' } });
+    expect(screen.getByText('Family visit')).toBeTruthy();
+    fireEvent.change(attention, { target: { value: 'overlaps' } });
+    expect(screen.getByText('No waiting leave matches these filters')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all waiting' }));
+    expect(search).toHaveProperty('value', '');
+    expect(screen.getByText('Family visit')).toBeTruthy();
+  });
+
+  it('does not show duplicate decisions while refreshed waiting and recent lists overlap', () => {
+    reads.set('entity:LeaveRequest:hr-approvals-decided', {
+      rows: [leave('p1', 'approved', soon, soon)],
+      total: 1,
+      truncated: false,
+      reasons: new Map(),
+    });
+    show(<LeaveApprovalsPage />);
+    const queue = screen.getByRole('list', { name: 'Leave requests' });
+    expect(within(queue).getAllByRole('button', { name: /Ada Lovelace/ })).toHaveLength(1);
+    expect(within(queue).getByText('Approved')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Approve Ada Lovelace’s leave' })).toBeNull();
+  });
+
   it('withholds review actions without the leave approval permission', () => {
     state.denied.add('leave_requests:approve');
     show(<LeaveApprovalsPage />);
@@ -568,6 +603,45 @@ describe('LeaveApprovalsPage', () => {
 });
 
 describe('RequestLeavePage', () => {
+  it('ignores an employee link for self-service and only sends one request', async () => {
+    state.denied.add('employees:edit');
+    reads.set('hr:my-leave', {
+      year: 2026,
+      leaveTypes: [{ id: 't1', name: 'Annual leave', paid: true }],
+      balances: [],
+      requests: [],
+    });
+    show(<RequestLeavePage />, '/request?employee=e2&type=t1&from=me');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    const form = screen.getByLabelText(/First day/).closest('form')!;
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    const requests = call.mock.calls.filter((args) => args[0] === 'createLeaveRequest');
+    expect(requests).toHaveLength(1);
+    expect(requests[0]?.[1]).not.toHaveProperty('employee_id');
+  });
+
+  it('counts calendar days and shows the paid and unpaid preview separately', async () => {
+    call.mockImplementation(async (name) =>
+      name === 'previewLeaveRequest'
+        ? { working_days: 5, paid_days: 3, unpaid_days: 2, balance_before: 3, balance_after: 0 }
+        : {},
+    );
+    show(<RequestLeavePage />, '/request?type=t1');
+    fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
+    fireEvent.click(screen.getByRole('button', { name: 'One week' }));
+    expect(screen.getByLabelText(/Last day/)).toHaveProperty('value', addDays(soon, 6));
+    expect(screen.getByText('7 calendar days')).toBeTruthy();
+    expect(await screen.findByText('Paid: 3 d')).toBeTruthy();
+    expect(screen.getByText('Unpaid: 2 d')).toBeTruthy();
+    expect(screen.getByText('Balance before: 3 d')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear dates' }));
+    expect(screen.queryByText('Paid: 3 d')).toBeNull();
+    expect(screen.getByLabelText(/First day/)).toHaveProperty('value', '');
+  });
+
   it('returns a self-service employee to Me when opening Request leave directly', () => {
     state.denied.add('employees:view');
     state.denied.add('employees:edit');

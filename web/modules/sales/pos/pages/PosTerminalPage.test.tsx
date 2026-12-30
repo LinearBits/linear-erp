@@ -1,8 +1,17 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const verifyTerminal = vi.fn();
@@ -56,6 +65,21 @@ vi.mock('../components/GiftCardSale', () => ({
   useOnline: () => true,
 }));
 
+vi.mock('../components/QrCodeScannerSheet', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../components/QrCodeScannerSheet')>()),
+  isCameraScannerSupported: () => true,
+  QrCodeScannerSheet: ({ onDetected }: { onDetected: (raw: string) => void }) => (
+    <>
+      <button type="button" tabIndex={0} onClick={() => onDetected('1234567890123')}>
+        Scan product
+      </button>
+      <button type="button" tabIndex={0} onClick={() => onDetected('1234 5678')}>
+        Scan code
+      </button>
+    </>
+  ),
+}));
+
 vi.mock('../lib/posCatalogReads', () => ({
   CATALOG_REFRESH_MS: 1_800_000,
   downloadPosCatalog: vi.fn(async () => undefined),
@@ -85,6 +109,9 @@ vi.mock('@linearbits/sdk/ui', async () => {
 
 import { ErpApiError } from '@erp-platform/api/http';
 import { memoryIndexedDb } from '../lib/memoryIndexedDb.testkit';
+import { lastTill } from '../lib/keptTill';
+import { offlineCashiers } from '../lib/offlineUnlock';
+import { useTillReconnect } from '../lib/useTillReconnect';
 import PosTerminalPage from './PosTerminalPage';
 
 beforeEach(() => {
@@ -104,6 +131,57 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+describe('Till reconnect', () => {
+  it('retries once after the connection returns during an outstanding attempt', async () => {
+    const first = Promise.withResolvers<never>();
+    const onRefused = vi.fn();
+    cashierPinLogin
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValue(new ErpApiError('wrong pin', 401));
+    renderHook(() =>
+      useTillReconnect({
+        awaiting: true,
+        waitingLocked: false,
+        signIn: () => ({ pin: '4821', userId: 'dana' }),
+        onSignedIn: vi.fn(),
+        onRefused,
+        onServerBack: vi.fn(),
+      }),
+    );
+    for (let i = 0; i < 3; i++) window.dispatchEvent(new Event('online'));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(1);
+    await act(async () => first.reject(new ErpApiError('offline', 0)));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(2);
+    expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a refusal once the cashier has changed or the session has ended', async () => {
+    const onRefused = vi.fn();
+    const first = Promise.withResolvers<never>();
+    const second = Promise.withResolvers<never>();
+    cashierPinLogin.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    let userId = 'dana';
+    const { unmount } = renderHook(() =>
+      useTillReconnect({
+        awaiting: true,
+        waitingLocked: false,
+        signIn: () => ({ pin: '4821', userId }),
+        onSignedIn: vi.fn(),
+        onRefused,
+        onServerBack: vi.fn(),
+      }),
+    );
+    window.dispatchEvent(new Event('online'));
+    userId = 'alex';
+    await act(async () => first.reject(new ErpApiError('wrong pin', 401)));
+    window.dispatchEvent(new Event('online'));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(2);
+    unmount();
+    await act(async () => second.reject(new ErpApiError('wrong pin', 401)));
+    expect(onRefused).not.toHaveBeenCalled();
+  });
+});
+
 describe('PosTerminalPage', () => {
   it('prefills the pairing field from a scanned link and removes the credential from the address', async () => {
     verifyTerminal.mockResolvedValueOnce(null);
@@ -113,6 +191,30 @@ describe('PosTerminalPage', () => {
     expect(await screen.findByDisplayValue(token)).toBeTruthy();
     expect(window.location.search).toBe('?lang=en');
     expect(window.location.hash).toBe('');
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('clears a pairing link even when this device is already paired', async () => {
+    verifyTerminal.mockResolvedValueOnce({ registerId: 'reg-1', registerName: 'Front till' });
+    fetchTerminalCashiers.mockResolvedValueOnce([]);
+    window.history.replaceState(null, '', '/erp/pos/pair?lang=en&token=secret#pair=code');
+    render(<PosTerminalPage />);
+    expect(await screen.findByText('Nobody can sell here yet')).toBeTruthy();
+    expect(window.location.search).toBe('?lang=en');
+    expect(window.location.hash).toBe('');
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('validates camera scans before offering a confirmation', async () => {
+    verifyTerminal.mockResolvedValueOnce(null);
+    render(<PosTerminalPage />);
+    const scan = await screen.findByRole('button', { name: 'Scan QR code' });
+    fireEvent.click(scan);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan product' }));
+    expect(screen.getByText(/Use an 8-digit pairing code/)).toBeTruthy();
+    fireEvent.click(scan);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan code' }));
+    expect(screen.getByDisplayValue('12345678')).toBeTruthy();
     expect(claimPairingCode).not.toHaveBeenCalled();
   });
 
@@ -379,6 +481,9 @@ describe('PosTerminalPage', () => {
   });
 
   describe('started again with no connection', () => {
+    const restart = () => {
+      currentAppRuntime().queryClient.removeQueries({ queryKey: ['erp', 'pos', 'terminal-boot'] });
+    };
     const till = {
       deviceId: 'dev-1',
       registerId: 'reg-dt-1',
@@ -426,9 +531,12 @@ describe('PosTerminalPage', () => {
       const first = render(<PosTerminalPage />);
       await enterPin('4821');
       await screen.findByTestId('mock-sell-page');
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
+      await waitFor(async () => {
+        expect(await lastTill()).toMatchObject({ registerId: till.registerId });
+        expect(await offlineCashiers(till)).toMatchObject([{ userId: dana.userId }]);
+      });
       first.unmount();
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+      restart();
       vi.clearAllMocks();
       verifyTerminal.mockRejectedValue(down());
       fetchTerminalCashiers.mockRejectedValue(down());
@@ -470,9 +578,12 @@ describe('PosTerminalPage', () => {
       verifyTerminal.mockResolvedValue(null);
       const { unmount } = render(<PosTerminalPage />);
       expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 100)));
+      await waitFor(async () => {
+        expect(await lastTill()).toBeNull();
+        expect(await offlineCashiers(till)).toEqual([]);
+      });
       unmount();
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+      restart();
       verifyTerminal.mockRejectedValue(down());
       render(<PosTerminalPage />);
       expect(await screen.findByText('This till cannot reach the server')).toBeTruthy();

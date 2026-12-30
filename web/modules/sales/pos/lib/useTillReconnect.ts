@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { ErpApiError } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
 import { companyDetails } from './offlineReceipt';
@@ -8,21 +8,28 @@ import { cashierPinLogin, type CashierSignIn } from './terminalAuth';
 const RETRY_MS = 15_000;
 
 /** Runs `attempt` now and then, and whenever the network returns, one at a time. */
-function useRetries(on: boolean, attempt: () => Promise<void>): void {
+function useRetries(on: boolean, attempt: (isActive: () => boolean) => Promise<void>): void {
   const run = useEffectEvent(attempt);
-  useEffect(() => {
+  const inFlight = useRef<{ pending: boolean } | null>(null);
+  useLayoutEffect(() => {
     if (!on) return undefined;
-    let busy = false;
     const tick = () => {
-      if (busy) return;
-      busy = true;
-      void run().finally(() => {
-        busy = false;
+      if (inFlight.current) {
+        inFlight.current.pending = true;
+        return;
+      }
+      const request = { pending: false };
+      inFlight.current = request;
+      void run(() => inFlight.current === request).finally(() => {
+        if (inFlight.current !== request) return;
+        inFlight.current = null;
+        if (request.pending) tick();
       });
     };
     window.addEventListener('online', tick);
     const timer = window.setInterval(tick, RETRY_MS);
     return () => {
+      inFlight.current = null;
       window.removeEventListener('online', tick);
       window.clearInterval(timer);
     };
@@ -50,15 +57,22 @@ export function useTillReconnect({
   readonly onRefused: () => void;
   readonly onServerBack: () => void;
 }): void {
-  useRetries(awaiting, async () => {
+  useRetries(awaiting, async (isActive) => {
     const input = signIn();
+    if (!input.pin) return;
+    const stillCurrent = () => {
+      const current = signIn();
+      return isActive() && current.pin === input.pin && current.userId === input.userId;
+    };
     try {
       const next = await cashierPinLogin(input);
       // Locked, or somebody else's turn, while the server was answering.
-      if (signIn().pin === input.pin && signIn().userId === input.userId) onSignedIn(next);
+      if (stillCurrent()) onSignedIn(next);
     } catch (err) {
       const status = err instanceof ErpApiError ? err.status : 0;
-      if (status >= 400 && status < 500 && status !== 408 && status !== 429) onRefused();
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429 && stillCurrent()) {
+        onRefused();
+      }
     }
   });
   useRetries(waitingLocked, async () => onServerBack());

@@ -147,10 +147,16 @@ export function moduleCodeForSurface(dashboardKey: string): string | undefined {
 /** The widget builder for a surface: editing an instance, or starting from a type or a ready widget. */
 export function widgetBuilderPath(
   dashboardKey: string,
-  extra: { readonly instance?: string; readonly type?: string; readonly preset?: string } = {},
+  extra: {
+    readonly instance?: string;
+    readonly copy?: string;
+    readonly type?: string;
+    readonly preset?: string;
+  } = {},
 ): string {
   let path = `${erpModulePath('dashboard', 'widget-builder')}?dashboard=${encodeURIComponent(dashboardKey)}`;
   if (extra.instance) path += `&instance=${encodeURIComponent(extra.instance)}`;
+  else if (extra.copy) path += `&copy=${encodeURIComponent(extra.copy)}`;
   if (extra.type) path += `&type=${encodeURIComponent(extra.type)}`;
   if (extra.preset) path += `&preset=${encodeURIComponent(extra.preset)}`;
   return path;

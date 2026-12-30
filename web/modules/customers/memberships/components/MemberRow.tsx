@@ -21,7 +21,12 @@ export function MemberRow({
   readonly meta: ReactNode;
   /** What to do about the member from here. */
   readonly step?:
-    | { readonly label: string; readonly run: () => void; readonly busy?: boolean }
+    | {
+        readonly label: string;
+        readonly run: () => void;
+        readonly busy?: boolean;
+        readonly disabled?: boolean;
+      }
     | undefined;
 }) {
   return (
@@ -36,6 +41,7 @@ export function MemberRow({
         <Btn
           variant="ghost"
           loading={step.busy ?? false}
+          disabled={step.disabled && !step.busy}
           onClick={step.run}
           aria-label={`${step.label} ${name}`}
           data-print="hide"

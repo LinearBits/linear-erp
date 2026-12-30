@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   const answers: Record<string, unknown> = {};
   const failing = new Set<string>();
   const denied = new Set<string>();
+  const enabledModules = new Set<string>();
   const resource = (key: string | null) => {
     const name =
       key === null
@@ -38,7 +39,7 @@ const mocks = vi.hoisted(() => {
       hasMore: false,
     }),
   );
-  return { answers, failing, denied, resource, call, reads, list };
+  return { answers, failing, denied, resource, call, reads, list, enabledModules };
 });
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -64,7 +65,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => undefined,
-  useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
+  useErpBootstrap: () => ({ data: { enabledModules: mocks.enabledModules } }),
   useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
   useErpCompanyId: () => undefined,
 }));
@@ -87,6 +88,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 
 import BankReconciliationPage from './BankReconciliationPage';
 import BillingHistoryPage from './BillingHistoryPage';
+import CostCenterDefaultsPage from './CostCenterDefaultsPage';
 import ChartOfAccountsTreePage from './ChartOfAccountsTreePage';
 import CurrencyPage from './CurrencyPage';
 import ExpenseBoardPage from './ExpenseBoardPage';
@@ -224,6 +226,7 @@ afterEach(() => {
   for (const key of Object.keys(mocks.answers)) delete mocks.answers[key];
   mocks.failing.clear();
   mocks.denied.clear();
+  mocks.enabledModules.clear();
   mocks.reads.clear();
   mocks.list.mockReset();
   mocks.call.next = async () => ({});
@@ -238,6 +241,104 @@ describe('Finance overview', () => {
     'fn:getProfitLoss:': { total_revenue: 900, total_cogs: 0, total_expenses: 300 },
     'fn:getCashFlow:': { net_cash_change: -300 },
   };
+
+  it('retains offsetting trend periods and links each period to its profit and loss statement', () => {
+    seed();
+    mocks.answers['fn:getProfitLoss:trend:'] = [
+      {
+        key: 'a',
+        label: 'Oct',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        revenue: 100,
+        expenses: 10,
+        net: 90,
+      },
+      {
+        key: 'b',
+        label: 'Nov',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        revenue: -100,
+        expenses: -10,
+        net: -90,
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <FinanceDashboardPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Nothing posted in these months')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show period details' }));
+    const table = screen.getByRole('table', { name: /Revenue, costs, and net profit/ });
+    const link = within(table).getAllByRole('link')[0]!;
+    expect(link.getAttribute('href')).toBe(
+      '/erp/finance/profit-loss?from=2026-10-01&to=2026-10-31',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hide period details' }));
+    expect(within(table).queryByRole('link')).toBeNull();
+  });
+
+  it('sorts recent postings by amount and filters by journal or description', () => {
+    seed();
+    mocks.answers['entity:JournalEntry:finance-recent'] = page([
+      { id: 'j1', journal_number: 'JE-001', description: 'Rent', total_debit: 100 },
+      { id: 'j2', journal_number: 'JE-002', description: 'Shipping', total_debit: 20 },
+    ]);
+    render(
+      <MemoryRouter>
+        <FinanceDashboardPage />
+      </MemoryRouter>,
+    );
+    const table = screen.getByRole('table', { name: 'Latest posted journals' });
+    fireEvent.click(within(table).getByRole('button', { name: /Amount/ }));
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('JE-002');
+    const search = screen.getByRole('searchbox', { name: 'Search latest postings' });
+    fireEvent.change(search, { target: { value: 'rent' } });
+    expect(within(table).queryByText('JE-002')).toBeNull();
+    fireEvent.change(search, { target: { value: 'JE-002' } });
+    expect(within(table).getByText('Shipping')).toBeTruthy();
+  });
+
+  it('expands bills due in the next week and opens their records without payment access', () => {
+    mocks.denied.add('payment:create');
+    mocks.answers['fn:getOpenItems:payable'] = {
+      as_of: '2026-11-30',
+      items: Array.from({ length: 7 }, (_, i) => ({
+        id: `bill-${i}`,
+        number: `B-${i}`,
+        kind: 'invoice',
+        party_name: 'Paper Co',
+        amount: 10,
+        due_date: '2026-12-02',
+      })),
+    };
+    renderAt(<FinanceDashboardPage />);
+    expect(screen.queryByRole('link', { name: /^B-6/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7 bills' }));
+    expect(screen.getByRole('link', { name: /^B-6/ }).getAttribute('href')).toBe(
+      '/erp/finance/bills?record=bill-6',
+    );
+    expect(screen.queryByRole('link', { name: /^Pay B-/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show first 6 bills' }));
+    expect(screen.queryByRole('link', { name: /^B-6/ })).toBeNull();
+  });
+
+  it('does not report zero supplier bills when only the sales metrics loaded', () => {
+    mocks.answers['fn:getInvoiceMetrics:sales'] = {
+      total_amount: 900,
+      open_count: 1,
+      paid_count: 2,
+    };
+    mocks.answers['fn:getInvoiceMetrics:purchase'] = {};
+    mocks.failing.add('fn:getInvoiceMetrics:purchase');
+    renderAt(<FinanceDashboardPage />);
+    expect(screen.getByText('Could not refresh invoice totals')).toBeTruthy();
+    const bills = screen.getByRole('link', { name: /Supplier bills/i });
+    expect(bills.textContent).toContain('—');
+    expect(bills.textContent).not.toContain('0 paid');
+  });
 
   it('shows the figures, the latest postings, and when they were read', () => {
     renderAt(<FinanceDashboardPage />);
@@ -333,6 +434,19 @@ describe('Period close', () => {
     );
   });
 
+  it('filters the close checklist without claiming that missing matches are complete', () => {
+    renderAt(<PeriodClosePage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find checks' }), {
+      target: { value: 'trial balance' },
+    });
+    expect(screen.getByText('Trial balance')).toBeTruthy();
+    expect(screen.queryByText('Unposted journals')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Check status'), { target: { value: 'bad' } });
+    expect(screen.getByText('No matching checks')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear check filters' }));
+    expect(screen.getByText('Unposted journals')).toBeTruthy();
+  });
+
   it('never substitutes another period for an unavailable deep link', () => {
     renderAt(<PeriodClosePage />, '/?period=removed');
     expect(screen.getByText('The requested period is unavailable')).toBeTruthy();
@@ -382,6 +496,14 @@ describe('Period close', () => {
     fireEvent.change(screen.getByLabelText('Choose fiscal period'), { target: { value: 'p1' } });
     expect(location()).toContain('period=p1');
     expect(screen.getByRole('heading', { name: 'Month 2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    expect(location()).toContain('period=p0');
+    expect(screen.getByRole('button', { name: 'Previous period' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    expect(location()).toContain('period=p1');
     expect(screen.getByRole('button', { name: 'Lock period' })).toBeTruthy();
   });
 
@@ -693,6 +815,24 @@ describe('Tax compliance', () => {
     await expect(load?.(signal)).rejects.toThrow('Only part of the filing history loaded');
   });
 
+  it('extends the calendar and combines date search with the filing status', () => {
+    renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=to-generate');
+    const table = screen.getByRole('table', { name: 'Tax filing calendar' });
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(6);
+    fireEvent.change(screen.getByLabelText('Filing history range'), {
+      target: { value: 'two-years' },
+    });
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(24);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find filing periods' }), {
+      target: { value: 'missing' },
+    });
+    expect(screen.getByText('No matching filing periods')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all periods' }));
+    expect(location()).toContain('history=two-years');
+    expect(location()).not.toContain('q=');
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(24);
+  });
+
   it('filters the filing calendar through a shareable URL and keeps frequency when clearing it', () => {
     renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=draft');
     expect(screen.getByText('No periods match this status')).toBeTruthy();
@@ -749,13 +889,92 @@ describe('Currencies', () => {
     expect(screen.getByText('Discard changes?')).toBeTruthy();
   });
 
+  it('filters effective pairs without presenting future rates as current', () => {
+    seed();
+    mocks.answers['entity:ExchangeRate:finance-fx'] = page([
+      {
+        id: 'r1',
+        from_currency: 'EUR',
+        to_currency: 'USD',
+        rate: 1.1,
+        effective_date: '2020-01-01',
+      },
+      {
+        id: 'r2',
+        from_currency: 'EUR',
+        to_currency: 'USD',
+        rate: 2.1,
+        effective_date: '2099-01-01',
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <CurrencyPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('table', { name: 'Currency pairs' }).textContent).toContain('1.1');
+    fireEvent.change(screen.getByLabelText('Rate age'), { target: { value: 'current' } });
+    expect(screen.getByText('No matching currency pairs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find currency pairs' }), {
+      target: { value: 'gbp' },
+    });
+    expect(screen.getByText('No matching currency pairs')).toBeTruthy();
+  });
+
   it('says when the rates were read', () => {
     renderAt(<CurrencyPage />);
     expect(screen.getByText(/Updated/)).toBeTruthy();
   });
 });
 
+describe('Cost center defaults', () => {
+  it('finds assigned centers and filters unassigned tills without submitting a change', () => {
+    mocks.enabledModules.add('pos');
+    mocks.answers['entity:CostCenter:finance-picker'] = page([
+      { id: 'c1', name: 'North', status: 'active' },
+    ]);
+    mocks.answers['fn:getCostCenterDefaults:all'] = {
+      defaults: [{ source_type: 'register', source_id: 't1', cost_center_id: 'c1' }],
+    };
+    mocks.answers['entity:Register:cost-center-defaults'] = page([
+      { id: 't1', name: 'Desk' },
+      { id: 't2', name: 'Counter' },
+    ]);
+    renderAt(<CostCenterDefaultsPage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find assignments' }), {
+      target: { value: 'north' },
+    });
+    expect(screen.getByLabelText('Cost center of Desk')).toBeTruthy();
+    expect(screen.queryByLabelText('Cost center of Counter')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Assignment status'), {
+      target: { value: 'unassigned' },
+    });
+    expect(screen.queryByLabelText('Cost center of Desk')).toBeNull();
+    expect(screen.getByLabelText('Cost center of Counter')).toBeTruthy();
+  });
+});
+
 describe('Chart of accounts', () => {
+  it('filters account types and prevents a partial chart export', () => {
+    seed();
+    const key = 'entity:Account:finance-all';
+    mocks.answers[key] = { ...(mocks.answers[key] as object), truncated: true };
+    render(
+      <MemoryRouter>
+        <ChartOfAccountsTreePage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole('button', { name: /Download Chart of accounts .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('Account type'), { target: { value: 'asset' } });
+    expect(screen.getByRole('treegrid', { name: 'Chart of accounts' }).textContent).toContain(
+      'Cash',
+    );
+  });
+
   it('shows the tree, and no matches with a way back for a search', () => {
     renderAt(<ChartOfAccountsTreePage />);
     expect(screen.getByRole('treegrid', { name: 'Chart of accounts' }).textContent).toContain(
@@ -791,6 +1010,22 @@ describe('Chart of accounts', () => {
 });
 
 describe('Billing history', () => {
+  it('filters the current invoice page and handles invalid page links', () => {
+    renderAt(<BillingHistoryPage />, '/?page=2.5');
+    expect(mocks.reads.has('billing:invoices:1')).toBe(true);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find invoices on this page' }), {
+      target: { value: 'eur' },
+    });
+    expect(screen.getByText('No matching invoices on this page')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download Billing invoices page 1 as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      screen.getByRole('button', { name: /Download Billing invoices page 1 as CSV/ }),
+    ).toHaveProperty('disabled', false);
+  });
+
   it('lists the plan invoices and pages through them', () => {
     renderAt(<BillingHistoryPage />);
     const nav = screen.getByRole('navigation', { name: 'Invoice pages' });

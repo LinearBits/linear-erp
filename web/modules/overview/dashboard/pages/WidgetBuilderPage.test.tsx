@@ -13,7 +13,7 @@ import type { WidgetInstanceRecord } from '../lib/dashboardDesigner';
 const push = vi.hoisted(() => vi.fn<(message: string, tone?: string, action?: unknown) => void>());
 const save = vi.hoisted(() => vi.fn());
 const query = vi.hoisted(() => vi.fn(async () => ({})));
-const perms = vi.hoisted(() => ({ configure: true }));
+const perms = vi.hoisted(() => ({ configure: true, company: 'c-1' }));
 
 const SAVED: WidgetInstanceRecord = {
   id: 'w-1',
@@ -42,7 +42,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpSession: () => ({ status: 'ready', selection: { tenantId: 't-1', companyId: 'c-1' } }),
-  useErpCompanyId: () => 'c-1',
+  useErpCompanyId: () => perms.company,
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => () => perms.configure,
   useErpCurrency: () => 'USD',
@@ -74,10 +74,12 @@ import WidgetBuilderPage from './WidgetBuilderPage';
 afterEach(() => {
   cleanup();
   save.mockReset();
+  query.mockClear();
   push.mockReset();
   window.localStorage.clear();
   resetTemplateLibrariesForTests();
   perms.configure = true;
+  perms.company = 'c-1';
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -108,6 +110,70 @@ describe('WidgetBuilderPage', () => {
     expect(screen.getByLabelText<HTMLSelectElement>('Dashboard').value).toBe('sales');
     expect(titleField().getAttribute('aria-required')).toBe('true');
     expect(back().getAttribute('href')).toBe('/erp/dashboard/designer?dashboard=sales');
+  });
+
+  it('starts a catalog-only copy without saving over the original', async () => {
+    renderPage('?dashboard=sales&copy=w-1');
+    expect(titleField().value).toBe('Copy of Open invoices');
+    expect(
+      screen.getByRole('switch', { name: 'Show by default' }).getAttribute('aria-checked'),
+    ).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Save widget' }));
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    expect(save.mock.calls[0]?.[0]).not.toHaveProperty('id');
+    expect(save.mock.calls[0]?.[0]).toMatchObject({
+      dashboard_key: 'sales',
+      config: { entity: 'Invoice', agg: 'count', period: '7d' },
+      is_visible_default: false,
+    });
+  });
+
+  it('does not expose another company’s widget when the company changes', () => {
+    const page = renderPage('?dashboard=sales&copy=w-1');
+    expect(titleField().value).toBe('Copy of Open invoices');
+    perms.company = 'c-2';
+    page.rerender(
+      <MemoryRouter initialEntries={['/erp/dashboard/widget-builder?dashboard=sales&copy=w-1']}>
+        <ToastContext.Provider value={{ push }}>
+          <WidgetBuilderPage />
+        </ToastContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Widget not found')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save widget' })).toBeNull();
+  });
+
+  it('offers a generated title and restores the original draft only after confirmation', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Use suggested title' }));
+    expect(titleField().value).toContain('Single KPI metric');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset changes' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard changes' }));
+    expect(titleField().value).toBe('');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('ignores an old preview that arrives after the query changed', async () => {
+    let finish: (data: object) => void = () => undefined;
+    query.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.change(screen.getByLabelText('Period'), { target: { value: '7d' } });
+    await act(async () => finish({ prior: 'Older result' }));
+    expect(screen.queryByText(/Older result/)).toBeNull();
+    query.mockResolvedValueOnce({ newValue: 'Current result' });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(/Current result/)).toBeTruthy();
+    fireEvent.change(titleField(), { target: { value: 'Renamed' } });
+    expect(screen.getByText(/Current result/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Period'), { target: { value: '30d' } });
+    expect(screen.queryByText(/Current result/)).toBeNull();
   });
 
   it('leaves at once while nothing was typed', () => {

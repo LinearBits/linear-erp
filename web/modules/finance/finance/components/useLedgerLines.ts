@@ -1,11 +1,13 @@
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import type { LedgerLine } from '../lib/ledger';
 import type { DayRange } from '../lib/periods';
 
 const PAGE_SIZE = 200;
 const MAX_PAGES = 5;
 const LINE_FIELDS = [
+  'id',
   'transaction_date',
   'reference_number',
   'notes',
@@ -30,7 +32,7 @@ export function useLedgerLines(
   accountId: string,
   range: DayRange | null,
 ): ErpResource<LedgerLines> {
-  return useErpResource<LedgerLines>(
+  return useReviewResource<LedgerLines>(
     accountId && range
       ? `entity:TransactionLedger:account:${accountId}:${range.from}:${range.to}`
       : null,
@@ -45,18 +47,22 @@ export function useLedgerLines(
             status: 'posted',
             transaction_date: { $gte: range?.from, $lte: range?.to },
           },
-          sort: 'transaction_date,created_at,journal_id',
+          sort: 'transaction_date,created_at,journal_id,id',
           page,
           size: PAGE_SIZE,
           fields: LINE_FIELDS,
           signal,
         });
-        total = result.total;
+        total = Math.max(total, result.total);
         out.push(...(result.items as unknown as LedgerLine[]));
         more = result.hasMore || out.length < result.total;
-        if (result.items.length === 0) more = false;
+        if (result.items.length === 0) break;
       }
-      return { lines: out, total, truncated: out.length < total };
+      return {
+        lines: out,
+        total: Math.max(total, out.length),
+        truncated: more || out.length < total,
+      };
     },
   );
 }

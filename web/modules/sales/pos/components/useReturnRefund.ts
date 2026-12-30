@@ -65,11 +65,13 @@ export function useReturnRefund({
   saleId,
   picks,
   method,
+  reason,
   offline,
 }: {
   readonly saleId: string;
   readonly picks: readonly ReturnPick[];
   readonly method: RefundMethod;
+  readonly reason?: string;
   readonly offline?: OfflineReturnContext | null | undefined;
 }) {
   const toast = useToast();
@@ -91,7 +93,7 @@ export function useReturnRefund({
   useEffect(() => {
     setApprovals({});
     setApproval(null);
-  }, [saleId, method, picksSignature]);
+  }, [saleId, method, reason, picksSignature]);
 
   /** Whether a refund of this sale already waits in the queue; a queue that cannot be read holds none. */
   const refundWaiting = async (registerId: string) => {

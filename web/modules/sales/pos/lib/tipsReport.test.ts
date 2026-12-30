@@ -11,6 +11,19 @@ const entries = [
 ];
 
 describe('tips report', () => {
+  it('sums in minor units and normalizes fallback currencies', () => {
+    const rows = [
+      { employee_id: 'e1', amount: 0.1, currency: ' usd ', status: 'unpaid' },
+      { employee_id: 'e1', amount: 0.2, status: 'unpaid' },
+      { employee_id: 'e2', amount: 0.001, currency: 'KWD', status: 'paid' },
+    ];
+    expect(summarizeTips(rows, 'usd').currencies).toEqual([
+      { currency: 'USD', total: 0.3, unpaid: 0.3, paid: 0, perEmployee: 0.3 },
+      { currency: 'KWD', total: 0.001, unpaid: 0, paid: 0.001, perEmployee: 0.001 },
+    ]);
+    expect(tipsByEmployee(rows, 'USD', 'usd')[0]?.total).toBe(0.3);
+  });
+
   it('leaves voided tips out', () => {
     expect(isVoidedTip({ status: 'voided' })).toBe(true);
     expect(isVoidedTip({ voided: true })).toBe(true);

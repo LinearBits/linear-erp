@@ -145,6 +145,22 @@ export function landedInRange(period: OutlookPeriod): boolean | null {
   return period.actual >= period.lower && period.actual <= period.upper;
 }
 
+/** The server's tracking convention is forecast minus actual, positive for over-forecasting. */
+export function forecastError(period: OutlookPeriod): number | null {
+  if (!period.closed || period.actual === null) return null;
+  return Math.round((period.predicted - period.actual) * 10_000) / 10_000;
+}
+
+export function periodLabel(period: OutlookPeriod): string {
+  const state = periodState(period);
+  if (state === 'ahead') return 'Ahead';
+  if (state === 'open') return 'In progress';
+  const landed = landedInRange(period);
+  if (landed === null) return 'Closed';
+  if (landed) return 'Inside the range';
+  return period.actual! > period.upper! ? 'Above the range' : 'Below the range';
+}
+
 export type DriftTone = 'good' | 'warn' | 'bad';
 
 /** The tracking signal at which a forecast is taken to be drifting. */
@@ -168,18 +184,26 @@ export function trackingLabel(tracking: Tracking | null): string {
   return tracking.signal === null ? 'On target' : 'Tracking';
 }
 
-export function driftHint(tracking: Tracking | null): string {
+export function driftHint(tracking: Tracking | null, periods?: readonly OutlookPeriod[]): string {
   if (!tracking) return 'Compared once a predicted period has closed.';
   if (!tracking.drifting)
     return `${tracking.within_range} of ${tracking.periods} closed ${tracking.periods === 1 ? 'period' : 'periods'} inside the range`;
-  // Demand over its range twice says too low whatever the mean error is, and
-  // under it too high; otherwise the mean error (predicted less actual) says.
+  // The backend checks the two latest closed periods, not the lifetime miss counts.
+  const latest = periods?.filter((period) => period.closed && period.actual !== null).slice(-2);
+  const repeated =
+    latest?.length === 2 && latest.every((p) => periodLabel(p) === periodLabel(latest[0]!))
+      ? periodLabel(latest[0]!)
+      : null;
   const tooHigh =
-    tracking.below >= 2 && tracking.above === 0
+    repeated === 'Below the range'
       ? true
-      : tracking.above >= 2 && tracking.below === 0
+      : repeated === 'Above the range'
         ? false
-        : tracking.bias > 0;
+        : !periods && tracking.below >= 2 && tracking.above === 0
+          ? true
+          : !periods && tracking.above >= 2 && tracking.below === 0
+            ? false
+            : tracking.bias > 0;
   return tooHigh
     ? 'Forecasting too high period after period: retrain.'
     : 'Forecasting too low period after period: retrain.';
@@ -286,12 +310,23 @@ export function chartGeometry(points: readonly ChartPoint[]): ChartGeometry {
       ? path([at(lastPast, anchor.demand), ...forecast])
       : path(forecast);
 
-  const upper = series((p) => p.upper);
-  const lower = series((p) => p.lower);
-  const band =
-    upper.length > 0 && lower.length === upper.length
-      ? `${path([...upper, ...[...lower].reverse()])}Z`
-      : '';
+  const bands: string[] = [];
+  let upper: (readonly [number, number])[] = [];
+  let lower: (readonly [number, number])[] = [];
+  const closeBand = () => {
+    if (upper.length) bands.push(`${path([...upper, ...lower.reverse()])}Z`);
+    upper = [];
+    lower = [];
+  };
+  points.forEach((p, i) => {
+    if (p.upper === null || p.lower === null) {
+      closeBand();
+      return;
+    }
+    upper.push(at(i, p.upper));
+    lower.push(at(i, p.lower));
+  });
+  closeBand();
 
   return {
     xs,
@@ -300,7 +335,7 @@ export function chartGeometry(points: readonly ChartPoint[]): ChartGeometry {
     demandLine: path(series((p) => p.demand)),
     fittedLine: path(series((p) => p.fitted)),
     forecastLine,
-    band,
+    band: bands.join(''),
     divider:
       firstFuture > 0 ? round(((xs[firstFuture - 1] ?? 0) + (xs[firstFuture] ?? 0)) / 2) : null,
   };

@@ -11,6 +11,37 @@ import { PivotDrilldownSheet } from './PivotDrilldownSheet';
 afterEach(cleanup);
 
 describe('PivotDrilldownSheet & pivotCellRecords', () => {
+  it('averages the chosen measure separately for each currency', () => {
+    const entity = PIVOT_ENTITIES[0]!;
+    render(
+      <MemoryRouter>
+        <PivotDrilldownSheet
+          entity={entity}
+          currency={undefined}
+          measure={{ aggregate: 'avg', field: 'tax' }}
+          onClose={() => undefined}
+          selection={{
+            rowKey: 'card',
+            rowLabel: 'Card',
+            colKey: null,
+            colLabel: null,
+            valueText: '12',
+            records: [
+              { id: 'r1', tax: 1, currency: 'USD' },
+              { id: 'r2', tax: 3, currency: 'USD' },
+              { id: 'r3', tax: 32, currency: 'EUR' },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Average shown/).textContent).toContain('$2.00 · €32.00');
+    fireEvent.change(screen.getByLabelText('Filter drill-down records'), {
+      target: { value: 'r2' },
+    });
+    expect(screen.getByText(/Average shown/).textContent).toContain('$3.00');
+  });
+
   it('extracts exact cell records and filters them in the drilldown sheet', () => {
     const entity = PIVOT_ENTITIES[0]!;
     const rowDim = entity.dimensions[0]!;
@@ -57,6 +88,7 @@ describe('PivotDrilldownSheet & pivotCellRecords', () => {
       <MemoryRouter>
         <PivotDrilldownSheet
           entity={entity}
+          measure={{ aggregate: 'sum', field: 'total' }}
           currency="USD"
           onClose={() => undefined}
           selection={{

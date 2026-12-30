@@ -185,6 +185,31 @@ describe('emptyDraft', () => {
 });
 
 describe('draftProblems', () => {
+  it('rejects invalid calendar dates and discounts above the line amount', () => {
+    const original = draft();
+    const line = original.lines[0]!;
+    expect(
+      draftProblems(
+        draft({
+          billDate: '2026-02-29',
+          dueDate: '2026-13-01',
+          lines: [{ ...line, quantity: '2', unitPrice: '5', discount: '11' }],
+        }),
+      ),
+    ).toEqual([
+      'Give the bill date.',
+      'Give a valid due date.',
+      'Line 1 has a discount above its price or an invalid amount.',
+    ]);
+    expect(
+      draftProblems(
+        draft({
+          lines: [{ ...line, quantity: '3', unitPrice: '0.3', discount: '0.9' }],
+        }),
+      ),
+    ).toEqual([]);
+  });
+
   it('passes a complete draft', () => {
     expect(draftProblems(draft())).toEqual([]);
   });
@@ -341,6 +366,18 @@ describe('suppliers', () => {
 });
 
 describe('findDuplicate', () => {
+  it('checks past cancelled bills and refuses an incomplete lookup', async () => {
+    const cancelled = { items: [{ id: 'b-0', status: 'cancelled' }], total: 2, hasMore: true };
+    api.list.mockResolvedValueOnce(cancelled).mockResolvedValueOnce({
+      items: [{ id: 'b-1', status: 'draft' }],
+      total: 2,
+      hasMore: false,
+    });
+    await expect(findDuplicate('v-1', 'INV-1')).resolves.toMatchObject({ id: 'b-1' });
+    api.list.mockResolvedValueOnce(cancelled).mockResolvedValueOnce({ items: [], total: 2 });
+    await expect(findDuplicate('v-1', 'INV-1')).rejects.toThrow(/Could not check every bill/);
+  });
+
   it('finds a live bill of the supplier with the same reference', async () => {
     api.list.mockResolvedValue({
       items: [

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   methodLabel,
+  refundGroups,
   priorityOption,
   returnLinks,
   rmaEligibilitySummary,
@@ -94,6 +95,23 @@ describe('returns hub', () => {
 });
 
 describe('windowRefunds', () => {
+  it('keeps currencies separate even when an older server only returns combined totals', () => {
+    const groups = refundGroups(
+      [
+        { id: 'e', total: 5, raw_payload: '{"currency":"EUR"}' },
+        { id: 'u', total: 10, raw_payload: { currency: 'USD' } },
+      ],
+      { count: 400, refunded: 999, voided: 51 },
+      'USD',
+      { USD: 200, EUR: 100 },
+    );
+    expect(groups.voided).toBe(51);
+    expect(groups.groups.map((group) => [group.currency, group.summary.refunded])).toEqual([
+      ['EUR', 5],
+      ['USD', 10],
+    ]);
+    expect(groups.groups.every((group) => group.summary.sampled)).toBe(true);
+  });
   const sample = summarizeRefunds([
     { id: 'r1', total: 10, restocking_fee: 1, payment_method_refunded: 'cash' },
     { id: 'r2', total: 5, voided: true },

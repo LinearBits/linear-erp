@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   FileTextIcon,
   GlobeIcon,
@@ -8,7 +8,7 @@ import {
   UserRoundIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, Field, Skeleton } from '@linearbits/sdk/ui';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -149,6 +149,7 @@ export default function CustomerPortalPage() {
     rememberTab(next);
   };
   const [unpaidOnly, setUnpaidOnly] = useScreenPref<boolean>('invoices:unpaid-only', false);
+  const [invoiceView, setInvoiceView] = useState(0);
   const unpaidSwitch = useRef<HTMLButtonElement>(null);
 
   const summary = useMemo(
@@ -168,18 +169,26 @@ export default function CustomerPortalPage() {
     () => (unpaidOnly ? invoiceRows.filter((inv) => invoiceOwed(inv) > 0) : invoiceRows),
     [invoiceRows, unpaidOnly],
   );
-  const invoiceTotals = useMemo(
-    () => ({
-      due: sumMoney(shownInvoices, invoiceOwed, currency),
-      total: sumMoney(
-        shownInvoices,
-        (inv) => (invoiceBilled(inv) ? num(inv['total']) : 0),
-        currency,
-      ),
-    }),
-    [shownInvoices, currency],
-  );
   const invoicesCapped = invoices.data !== undefined && invoices.data.total > invoiceRows.length;
+  const invoiceFooter = (shown: readonly ErpRecord[], filtered: boolean) =>
+    shown.length > 1 ? (
+      <tr>
+        <th scope="row" colSpan={3} className={TOTAL_LABEL}>
+          {invoicesCapped || filtered || unpaidOnly
+            ? `Total of ${countOf(shown.length, 'invoice')} shown`
+            : 'Total'}
+        </th>
+        <td className="erp-num text-end">
+          {formatMoneyMix(sumMoney(shown, invoiceOwed, currency), currency)}
+        </td>
+        <td className="erp-num text-end">
+          {formatMoneyMix(
+            sumMoney(shown, (inv) => (invoiceBilled(inv) ? num(inv['total']) : 0), currency),
+            currency,
+          )}
+        </td>
+      </tr>
+    ) : undefined;
   const customerReads = customerId
     ? (
         [
@@ -250,6 +259,7 @@ export default function CustomerPortalPage() {
                   name="portal_customer"
                   label="Customer"
                   value={customerId}
+                  allowCreate={false}
                   onChange={(nextId) => setIdParam(nextId || null, { push: true })}
                   placeholder="Choose a customer…"
                   slashFocus
@@ -312,6 +322,15 @@ export default function CustomerPortalPage() {
               loyaltyOn={loyaltyOn}
               loyalty={loyalty}
               currency={currency}
+              onShowUnpaid={
+                invoicesOn
+                  ? () => {
+                      setUnpaidOnly(true);
+                      setInvoiceView((view) => view + 1);
+                      setTab('invoices');
+                    }
+                  : undefined
+              }
             />
 
             <ErpToolbar
@@ -329,6 +348,9 @@ export default function CustomerPortalPage() {
 
             {activeTab === 'purchases' && (
               <PortalTable
+                key={`purchases:${customerId}`}
+                searchFields={['invoice_number']}
+                currency={currency}
                 title="Recent purchases"
                 label="Recent purchases"
                 resource={sales}
@@ -341,6 +363,9 @@ export default function CustomerPortalPage() {
 
             {activeTab === 'orders' && (
               <PortalTable
+                key={`orders:${customerId}`}
+                searchFields={['order_number']}
+                currency={currency}
                 title="Sales orders"
                 label="Sales orders"
                 resource={orders}
@@ -353,6 +378,9 @@ export default function CustomerPortalPage() {
 
             {activeTab === 'invoices' && (
               <PortalTable
+                key={`invoices:${customerId}:${invoiceView}`}
+                searchFields={['invoice_number']}
+                currency={currency}
                 title="Invoices & balance due"
                 label="Invoices"
                 resource={invoices}
@@ -371,31 +399,19 @@ export default function CustomerPortalPage() {
                   unpaidOnly && invoiceRows.length > 0
                     ? noMatchesEmpty({
                         icon: <FileTextIcon />,
-                        title: 'Nothing left to pay',
-                        hint: 'Every invoice here is paid.',
+                        title: invoicesCapped
+                          ? 'No unpaid invoices in this list'
+                          : 'Nothing left to pay',
+                        hint: invoicesCapped
+                          ? 'Check Customer 360 for earlier invoices.'
+                          : 'No balance is due on the invoices here.',
                         clearLabel: 'Show all invoices',
                         onClear: () => setUnpaidOnly(false),
                         focusAfterClear: unpaidSwitch,
                       })
                     : { icon: <FileTextIcon />, title: 'No invoices issued yet' }
                 }
-                footer={
-                  shownInvoices.length > 1 ? (
-                    <tr>
-                      <th scope="row" colSpan={3} className={TOTAL_LABEL}>
-                        {invoicesCapped
-                          ? `Total of ${countOf(shownInvoices.length, 'invoice')} shown`
-                          : 'Total'}
-                      </th>
-                      <td className="erp-num text-end">
-                        {formatMoneyMix(invoiceTotals.due, currency)}
-                      </td>
-                      <td className="erp-num text-end">
-                        {formatMoneyMix(invoiceTotals.total, currency)}
-                      </td>
-                    </tr>
-                  ) : undefined
-                }
+                footer={invoiceFooter}
                 moreTo={profileTab('invoices')}
                 resetKeys={[customerId, unpaidOnly]}
               />
@@ -403,7 +419,9 @@ export default function CustomerPortalPage() {
 
             {activeTab === 'subscriptions' && (
               <PortalTable
-                title="Active subscriptions"
+                key={`subscriptions:${customerId}`}
+                searchFields={['plan_name', 'subscription_number']}
+                title="Subscriptions"
                 label="Subscriptions"
                 resource={subscriptions}
                 columns={subscriptionColumns}
@@ -414,6 +432,8 @@ export default function CustomerPortalPage() {
 
             {activeTab === 'tickets' && (
               <PortalTable
+                key={`tickets:${customerId}`}
+                searchFields={['ticket_number', 'subject']}
                 title="Support tickets"
                 label="Tickets"
                 resource={tickets}

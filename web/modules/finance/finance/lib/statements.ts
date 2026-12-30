@@ -107,6 +107,19 @@ export interface CashFlow {
   readonly date_to: string;
 }
 
+/** Check the displayed amounts in minor units, keeping the reported cash figures intact. */
+export function cashMovementDifferences(flow: CashFlow, decimals: number) {
+  const scale = 10 ** decimals;
+  const minor = (value: number | undefined) => Math.round(num(value) * scale);
+  const net = minor(flow.net_cash_change);
+  const activities =
+    minor(flow.operating?.total) + minor(flow.investing?.total) + minor(flow.financing?.total);
+  return {
+    activities: Math.abs(activities - net) / scale,
+    closing: Math.abs(minor(flow.opening_cash) + net - minor(flow.closing_cash)) / scale,
+  };
+}
+
 /** One account's balance on its debit or credit side (`getTrialBalance`). */
 export interface TrialBalanceRow extends StatementAccount {
   readonly debit_balance: number;

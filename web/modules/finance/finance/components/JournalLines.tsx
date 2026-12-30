@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2Icon, EqualIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CheckCircle2Icon, CopyIcon, EqualIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatDate } from '@erp/kit/format';
 import { ErpSection } from '@erp/components/PageKit';
@@ -47,6 +47,9 @@ export function JournalLinesEditor({
   describedBy,
   onChange,
   onRemove,
+  onDuplicate,
+  onUndo,
+  onBalance,
   onAdd,
 }: {
   readonly lines: readonly JournalLineDraft[];
@@ -64,6 +67,9 @@ export function JournalLinesEditor({
   readonly describedBy?: string | undefined;
   readonly onChange: (key: string, patch: Partial<JournalLineDraft>) => void;
   readonly onRemove: (key: string) => void;
+  readonly onDuplicate: (line: JournalLineDraft) => void;
+  readonly onUndo: (() => void) | undefined;
+  readonly onBalance: () => void;
   readonly onAdd: () => void;
 }) {
   const problemId = useId();
@@ -80,7 +86,9 @@ export function JournalLinesEditor({
             ? 'Balanced'
             : totals.lines === 0
               ? 'No lines yet'
-              : `Out by ${money(Math.abs(totals.difference))}`}
+              : totals.difference === 0
+                ? 'Check amounts'
+                : `Out by ${money(Math.abs(totals.difference))}`}
         </Chip>
       }
     >
@@ -231,6 +239,16 @@ export function JournalLinesEditor({
                       <button
                         tabIndex={0}
                         type="button"
+                        title="Duplicate line"
+                        aria-label={`Duplicate ${label.toLowerCase()}`}
+                        onClick={() => onDuplicate(line)}
+                        className={cn(LINE_BUTTON, 'hover:bg-panel2 hover:text-ink')}
+                      >
+                        <CopyIcon aria-hidden="true" className="size-3.5" />
+                      </button>
+                      <button
+                        tabIndex={0}
+                        type="button"
                         title="Remove line"
                         aria-label={`Remove ${label.toLowerCase()}`}
                         disabled={lines.length <= 2}
@@ -256,6 +274,16 @@ export function JournalLinesEditor({
                 >
                   Add line
                 </Btn>
+                {totals.difference !== 0 && (
+                  <Btn size="xs" variant="quiet" onClick={onBalance}>
+                    Add balancing line
+                  </Btn>
+                )}
+                {onUndo && (
+                  <Btn size="xs" variant="quiet" onClick={onUndo}>
+                    Undo removal
+                  </Btn>
+                )}
               </td>
               <th
                 scope="row"
@@ -278,7 +306,7 @@ export function JournalLinesEditor({
         {countOf(totals.lines, 'line')}
         {totals.balanced
           ? '. Debits equal credits.'
-          : totals.lines > 0
+          : totals.lines > 0 && totals.difference !== 0
             ? `. Debits are ${totals.difference > 0 ? 'more' : 'less'} than credits by ${money(Math.abs(totals.difference))}.`
             : '.'}
       </p>

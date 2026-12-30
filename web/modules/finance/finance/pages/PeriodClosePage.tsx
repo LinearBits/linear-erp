@@ -13,6 +13,7 @@ import {
   EmptyState,
   EmptyStatePresentational,
   Field,
+  INPUT_CLS,
   TextConfirmDialog,
   TextInput,
   useToast,
@@ -30,7 +31,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { rescueFocus } from '@erp/components/focusRescue';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import {
   ErpColumns,
   ErpEmpty,
@@ -40,6 +41,7 @@ import {
   ErpToolbar,
 } from '@erp/components/PageKit';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { fiscalPeriodsSurface } from '../surfaces/setupSurfaces';
@@ -47,7 +49,7 @@ import { financePath } from '../lib/links';
 import { closeSummary, defaultClosePeriod, periodActions, readPeriods } from '../lib/periodClose';
 import { rangeTitle } from '../lib/periods';
 import { num } from '../lib/statements';
-import { CloseChecklist } from '../components/CloseChecklist';
+import { CHECK_STATES, CloseChecklist } from '../components/CloseChecklist';
 import { Notice } from '../components/Notice';
 import { CloseProgress, PeriodList, UnpostedJournals } from '../components/PeriodCloseParts';
 import { PanelSkeleton } from '../components/ReportParts';
@@ -81,6 +83,8 @@ export default function PeriodClosePage() {
   const [error, setError] = useState<string | null>(null);
   const [hideDone, setHideDone] = useScreenPref<boolean>('hideDoneChecks', false);
 
+  const [query, setQuery] = useState('');
+  const [state, setState] = useState('');
   const periodsRes = useReviewResource('entity:FiscalPeriod:finance-close', (signal) =>
     collectPages((page, size) =>
       listEntities('FiscalPeriod', {
@@ -92,15 +96,20 @@ export default function PeriodClosePage() {
       }),
     ),
   );
+  const periodError = periodsRes.error || periodsRes.lastError;
   const periods = useMemo(() => readPeriods(periodsRes.data?.items), [periodsRes.data]);
   const picked = params.get('period') ?? '';
   const period = picked
     ? (periods.find((p) => p.id === picked) ?? null)
     : defaultClosePeriod(periods, today);
+  const index = periods.findIndex((p) => p.id === period?.id);
+  const pickPeriod = (id?: string) => {
+    if (!busy && id) setParam({ period: id }, { push: true });
+  };
   const actions = period ? periodActions(period.status) : [];
   const activeConfirm =
     canAdmin &&
-    !periodsRes.error &&
+    !periodError &&
     confirm &&
     period?.id === confirm.periodId &&
     actions.includes(confirm.step)
@@ -110,6 +119,8 @@ export default function PeriodClosePage() {
     setConfirm(null);
     setReason('');
     setError(null);
+    setQuery('');
+    setState('');
   }, [period?.id]);
   useEffect(() => {
     if (confirm && !activeConfirm) setConfirm(null);
@@ -117,7 +128,13 @@ export default function PeriodClosePage() {
   const close = useCloseChecks(period, today);
   const { checks, journals } = close;
   const summary = closeSummary(checks);
-  const shownChecks = hideDone ? checks.filter((c) => c.state !== 'ok') : checks;
+  const term = query.trim().toLowerCase();
+  const shownChecks = checks.filter(
+    (check) =>
+      (!hideDone || check.state !== 'ok') &&
+      (!state || check.state === state) &&
+      (!term || (check.title + ' ' + check.detail).toLowerCase().includes(term)),
+  );
 
   useEffect(() => {
     if (!focusAfterMove.current) return;
@@ -134,7 +151,7 @@ export default function PeriodClosePage() {
     fn: 'closeFiscalPeriod' | 'reopenFiscalPeriod' | 'lockFiscalPeriod',
     done: string,
   ) => {
-    if (!period || !canAdmin || busy || periodsRes.error) return;
+    if (!period || !canAdmin || busy || periodError) return;
     if (
       fn === 'reopenFiscalPeriod'
         ? !actions.includes('reopen') || !reason.trim()
@@ -216,10 +233,10 @@ export default function PeriodClosePage() {
         </>
       }
     >
-      {periodsRes.error && !periodsRes.data ? (
+      {periodError && !periodsRes.data ? (
         <LoadFailed
           title="Could not load the fiscal periods"
-          error={periodsRes.error}
+          error={periodError}
           onRetry={periodsRes.reload}
         />
       ) : periodsRes.data && periods.length === 0 ? (
@@ -250,10 +267,33 @@ export default function PeriodClosePage() {
                 records.
               </Notice>
             )}
-            {periodsRes.error && (
+            {periodError && (
               <Notice tone="warn" size="xs">
                 Period statuses could not be refreshed. Refresh before changing a period.
               </Notice>
+            )}
+            {period && (
+              <ErpToolbar
+                label="Adjacent periods"
+                start={
+                  <>
+                    <Btn
+                      size="sm"
+                      disabled={busy || !periods[index + 1]}
+                      onClick={() => pickPeriod(periods[index + 1]?.id)}
+                    >
+                      Previous period
+                    </Btn>
+                    <Btn
+                      size="sm"
+                      disabled={busy || !periods[index - 1]}
+                      onClick={() => pickPeriod(periods[index - 1]?.id)}
+                    >
+                      Next period
+                    </Btn>
+                  </>
+                }
+              />
             )}
             {periodsRes.data ? (
               <PeriodList
@@ -261,10 +301,7 @@ export default function PeriodClosePage() {
                 activeId={period?.id}
                 statusOptions={STATUS_OPTIONS}
                 disabled={busy}
-                onPick={(id) => {
-                  if (busy) return;
-                  setParam({ period: id }, { push: true });
-                }}
+                onPick={pickPeriod}
               />
             ) : (
               <PanelSkeleton label="Loading the fiscal periods" lines={6} />
@@ -308,7 +345,7 @@ export default function PeriodClosePage() {
                   </p>
                   <CloseProgress summary={summary} />
                   {error && <Notice>{error}</Notice>}
-                  {canAdmin && !periodsRes.error && actions.length > 0 && (
+                  {canAdmin && !periodError && actions.length > 0 && (
                     <ErpToolbar
                       label="Period actions"
                       align="end"
@@ -384,10 +421,87 @@ export default function PeriodClosePage() {
                 landmark
                 resetKeys={[period.id]}
                 actions={
-                  <ErpSwitch checked={hideDone} onChange={setHideDone} label="Hide done checks" />
+                  <ReportCsvButton
+                    title={period.name + ' close checklist'}
+                    header={['Period', 'From', 'To', 'Check', 'Status', 'Details']}
+                    rows={() =>
+                      shownChecks.map((check) => [
+                        period.name,
+                        period.start,
+                        period.end,
+                        check.title,
+                        CHECK_STATES[check.state].label,
+                        check.detail,
+                      ])
+                    }
+                    disabled={
+                      !shownChecks.length || close.loading || close.failed || Boolean(periodError)
+                    }
+                  />
                 }
               >
-                {shownChecks.length === 0 ? (
+                <ErpToolbar
+                  label="Checklist filters"
+                  start={
+                    <>
+                      <SearchField
+                        label="Find checks"
+                        placeholder="Check or details"
+                        value={query}
+                        onChange={setQuery}
+                      />
+                      <select
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        aria-label="Check status"
+                        value={state}
+                        onChange={(e) => {
+                          setState(e.target.value);
+                          if (e.target.value === 'ok') setHideDone(false);
+                        }}
+                      >
+                        <option value="">All checks</option>
+                        {Object.entries(CHECK_STATES).map(([key, value]) => (
+                          <option key={key} value={key}>
+                            {value.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ErpSwitch
+                        checked={hideDone}
+                        onChange={(hide) => {
+                          setHideDone(hide);
+                          if (hide && state === 'ok') setState('');
+                        }}
+                        label="Hide done checks"
+                      />
+                    </>
+                  }
+                />
+                {close.failed && (
+                  <Notice tone="warn">
+                    Some checks could not be refreshed. Refresh before relying on these results.
+                  </Notice>
+                )}
+                {close.loading ? (
+                  <PanelSkeleton label="Checking the period" lines={4} />
+                ) : (term || state) && !shownChecks.length ? (
+                  <EmptyState
+                    title="No matching checks"
+                    action={
+                      <Btn
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => {
+                          setQuery('');
+                          setState('');
+                          setHideDone(false);
+                        }}
+                      >
+                        Clear check filters
+                      </Btn>
+                    }
+                  />
+                ) : shownChecks.length === 0 && !close.failed ? (
                   <EmptyState
                     className="py-6"
                     icon={<CheckCircle2Icon />}

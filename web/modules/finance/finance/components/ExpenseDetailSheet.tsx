@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { FileTextIcon } from 'lucide-react';
-import { Chip, chromeText, cn, focusRing, SkeletonText } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing, SkeletonText } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
@@ -33,12 +33,20 @@ const STATUS_TONES: Readonly<Record<string, StatusTone>> = {
 export function ExpenseDetailSheet({
   expenseId,
   row,
+  review,
   statusLabel,
   money,
   onClose,
 }: {
   /** The open expense; empty when the sheet is closed. */
   readonly expenseId: string;
+  readonly review?:
+    | {
+        readonly index: number;
+        readonly pending: readonly ExpenseRow[];
+        readonly onOpen: (id: string) => void;
+      }
+    | undefined;
   /** The board's copy of it, for the title while the record loads. */
   readonly row: ExpenseRow | undefined;
   readonly statusLabel: (status: string) => string;
@@ -49,7 +57,9 @@ export function ExpenseDetailSheet({
     expenseId ? `entity:Expense:record:${expenseId}` : null,
     (signal) => getEntity('Expense', expenseId, signal),
   );
-  const record = detail.data;
+  const record = detail.data?.id === expenseId ? detail.data : undefined;
+  const previous = review?.pending[review.index - 1];
+  const next = review?.pending[review.index + 1];
   const receipts = receiptUrls(record);
   const status = String(record?.['status'] ?? '');
   const rejection = record?.['rejection_reason'];
@@ -69,6 +79,23 @@ export function ExpenseDetailSheet({
         </ButtonLink>
       }
     >
+      {review && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn
+            variant="quiet"
+            disabled={!previous}
+            onClick={() => previous && review.onOpen(previous.id)}
+          >
+            Previous expense
+          </Btn>
+          <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+            {review.index + 1} of {review.pending.length} pending
+          </span>
+          <Btn variant="quiet" disabled={!next} onClick={() => next && review.onOpen(next.id)}>
+            Next expense
+          </Btn>
+        </div>
+      )}
       {detail.error && !record ? (
         <LoadFailed what="the expense" error={detail.error} onRetry={detail.reload} />
       ) : !record ? (
@@ -77,6 +104,9 @@ export function ExpenseDetailSheet({
         </div>
       ) : (
         <ErpStack tight>
+          {detail.lastError && (
+            <LoadFailed what="the expense" error={detail.lastError} onRetry={detail.reload} />
+          )}
           <RecordAutomationBar
             entity="Expense"
             recordId={expenseId}

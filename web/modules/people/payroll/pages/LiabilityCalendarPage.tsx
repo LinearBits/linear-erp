@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClockIcon, CalendarDaysIcon, LandmarkIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatMoney, monthLabel } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -66,11 +75,14 @@ const REMIT_FIELDS = ['id', 'reference', 'liability', 'amount', 'payment_date'];
 export default function LiabilityCalendarPage() {
   const can = useErpCan();
   const currency = useErpCurrency();
-  const thisYear = new Date().getFullYear();
+  const thisYear = Number(localIsoDay().slice(0, 4));
   const [yearParam, setYearParam] = useQueryParam('year', '');
   const [monthParam, setMonth] = useQueryParam('month', '');
-  const year = calendarYear(yearParam, thisYear);
-  const selected = calendarMonth(monthParam);
+  const month = calendarMonth(monthParam);
+  const monthYear = month.slice(0, 4);
+  const selected = calendarYear(monthYear, thisYear) === Number(monthYear) ? month : '';
+  const year = calendarYear(selected ? monthYear : yearParam, thisYear);
+  const [monthFilter, setMonthFilter] = useState('');
   const [remitting, setRemitting] = useState<Remitting | null>(null);
   const [busy, setBusy] = useState(false);
   const [monthsView, setMonthsView] = useViewMode(MONTHS_VIEWS, 'cards', 'months-view');
@@ -132,14 +144,24 @@ export default function LiabilityCalendarPage() {
     [remitRows],
   );
   const open = useMemo(
-    () => (liabilities.data ? openByMonth(accrued, totalOwed, decimals) : null),
-    [accrued, totalOwed, decimals, liabilities.data],
+    () => (liabilities.data && runs.data ? openByMonth(accrued, totalOwed, decimals) : null),
+    [accrued, totalOwed, decimals, liabilities.data, runs.data],
   );
   const monthRows = useMemo(
     () => liabilityMonths(yearMonths(year), accrued, remitted, open?.open),
     [year, accrued, remitted, open],
   );
   const yearTotals = useMemo(() => sumMonths(monthRows), [monthRows]);
+  const shownMonths = monthRows.filter((row) => {
+    if (monthFilter === 'open' && open) return row.state === 'open';
+    if (monthFilter === 'activity') return row.added !== 0 || row.remitted !== 0;
+    return true;
+  });
+  const pickMonth = (value: string | null) => {
+    if (value && !shownMonths.some((row) => row.month === value)) setMonthFilter('');
+    setYearParam(year === thisYear ? null : String(year));
+    setMonth(value);
+  };
   const scopedRuns = useMemo(
     () => runRows.filter((r) => inMonthScope(accrualMonth(r), year, selected)),
     [runRows, year, selected],
@@ -246,6 +268,32 @@ export default function LiabilityCalendarPage() {
                 value={monthsView}
                 onChange={setMonthsView}
               />
+              <select
+                aria-label="Jump to month"
+                className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                value={selected}
+                onChange={(event) => pickMonth(event.target.value || null)}
+              >
+                <option value="">Whole year</option>
+                {monthRows.map((row) => (
+                  <option key={row.month} value={row.month}>
+                    {monthLabel(row.month, 'long')}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Show months"
+                className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                value={monthFilter === 'open' && !open ? '' : monthFilter}
+                onChange={(event) => {
+                  setMonthFilter(event.target.value);
+                  if (selected) pickMonth(null);
+                }}
+              >
+                <option value="">All months</option>
+                <option value="activity">With activity</option>
+                {open && <option value="open">Still owed</option>}
+              </select>
             </>
           }
         >
@@ -257,13 +305,23 @@ export default function LiabilityCalendarPage() {
           />
           {yearFailure === 'card' ? null : loadingCalendar ? (
             <Skeleton ariaLabel="Loading the months" className="h-40 w-full" />
+          ) : shownMonths.length === 0 ? (
+            <EmptyState
+              icon={<CalendarDaysIcon />}
+              title="No months match this filter"
+              action={
+                <Btn variant="quiet" onClick={() => setMonthFilter('')}>
+                  Show all months
+                </Btn>
+              }
+            />
           ) : (
             <LiabilityMonths
               view={monthsView}
               year={year}
-              rows={monthRows}
+              rows={shownMonths}
               selected={selected}
-              onSelect={setMonth}
+              onSelect={pickMonth}
               money={money}
             />
           )}
@@ -283,7 +341,7 @@ export default function LiabilityCalendarPage() {
         <LiabilityActivity
           scopeLabel={scopeLabel}
           monthPicked={selected !== ''}
-          onWholeYear={() => setMonth(null)}
+          onWholeYear={() => pickMonth(null)}
           runs={runs}
           scopedRuns={scopedRuns}
           remittances={remittances}

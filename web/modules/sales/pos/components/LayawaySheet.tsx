@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { depositAmount } from '@erp/kit/deposits';
-import { localIsoDay } from '@erp/kit/days';
+import { isIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
 import type { CartLine } from '../lib/cart';
-import { currencyDecimals } from '../lib/checkout';
+import { currencyDecimals, roundMoney } from '../lib/checkout';
+import { businessDay } from '../lib/endOfDay';
 import { errorText } from '../lib/errors';
 import { openDrawerForCash } from '../lib/orderSlip';
 import { isReferenced } from '../lib/tender';
@@ -19,6 +21,7 @@ import {
   depositMethods,
   invalidateTillOrders,
   layawayLines,
+  layawaySplit,
   referenceProblem,
   type LayawayQuote,
   type TillOrder,
@@ -98,14 +101,15 @@ export function LayawaySheet({
     );
   return (
     <LayawayForm
-      // A new total is a new promise to the customer: the form starts over with it.
-      key={quote.data.total}
+      key={JSON.stringify([asked, quote.data.currency, quote.data.total])}
       asked={asked}
       quote={quote.data}
       customerName={customerName}
       accepted={accepted}
       promotions={promotions}
       onRequote={quote.reload}
+      refreshing={quote.loading}
+      refreshError={quote.lastError ?? null}
       onClose={onClose}
       onDone={onDone}
     />
@@ -119,6 +123,8 @@ function LayawayForm({
   accepted,
   promotions,
   onRequote,
+  refreshing,
+  refreshError,
   onClose,
   onDone,
 }: {
@@ -128,16 +134,19 @@ function LayawayForm({
   readonly accepted: TillTenders | null | undefined;
   readonly promotions: boolean;
   readonly onRequote: () => void;
+  readonly refreshing: boolean;
+  readonly refreshError: string | null;
   readonly onClose: () => void;
   readonly onDone: (made: SetAside) => void;
 }) {
   const decimals = currencyDecimals(quote.currency);
   const methods = depositMethods(accepted);
   const attempt = useAttemptKey('layaway');
-  const today = localIsoDay();
+  const zone = useErpCompany()?.timezone;
+  const today = businessDay(new Date(), zone);
   const start = quote.first_payment > 0 ? quote.first_payment.toFixed(decimals) : '';
   const [amount, setAmount] = useState(start);
-  const [method, setMethod] = useState(methods[0]?.value ?? 'cash');
+  const [method, setMethod] = useState(methods[0]?.value ?? '');
   const [reference, setReference] = useState('');
   const [day, setDay] = useState(quote.collect_by);
   const [notes, setNotes] = useState('');
@@ -145,15 +154,29 @@ function LayawayForm({
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'amount' | 'reference' | 'day'>();
   const money = (n: number) => formatMoney(n, quote.currency || undefined);
+  const typed = depositAmount(amount, quote.total, quote.currency, decimals);
+  const validPayment =
+    'amount' in typed && typed.amount >= quote.first_payment ? typed.amount : null;
+  const split =
+    validPayment === null ? null : layawaySplit(validPayment, quote.keep_percent, decimals);
+  const methodAvailable = methods.some((option) => option.value === method);
+  const changeAmount = (next: string) => {
+    fields.clear();
+    setAmount(next);
+  };
+  const changeDay = (next: string) => {
+    fields.clear();
+    setDay(next);
+  };
 
   const submit = async () => {
-    const typed = depositAmount(amount, quote.total, quote.currency, decimals);
+    if (busy || refreshing || refreshError || !methodAvailable) return;
     if ('error' in typed) return fields.fail('amount', typed.error);
     if (typed.amount < quote.first_payment)
       return fields.fail('amount', `The first payment is at least ${money(quote.first_payment)}.`);
     const missing = referenceProblem({ method, reference });
     if (missing) return fields.fail('reference', missing);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || day < today || day > quote.collect_by)
+    if (!isIsoDay(day) || day < businessDay(new Date(), zone) || day > quote.collect_by)
       return fields.fail('day', 'Choose a day from today to the last day the shop gives.');
     fields.clear();
     setBusy(true);
@@ -190,8 +213,14 @@ function LayawayForm({
       title="Set goods aside"
       subtitle={customerName || undefined}
       submitLabel="Set aside and take payment"
-      busy={busy}
-      dirty={amount !== start || day !== quote.collect_by || notes.trim() !== ''}
+      busy={busy || refreshing}
+      dirty={
+        amount !== start ||
+        day !== quote.collect_by ||
+        notes.trim() !== '' ||
+        method !== (methods[0]?.value ?? '') ||
+        reference.trim() !== ''
+      }
       formRef={fields.formRef}
       onSubmit={() => void submit()}
     >
@@ -229,6 +258,13 @@ function LayawayForm({
             : 'If the customer cancels, everything paid goes back.'
         }`}
       </p>
+      {refreshError && (
+        <LoadFailed
+          title="Could not refresh the layaway price."
+          error={refreshError}
+          onRetry={onRequote}
+        />
+      )}
       {error && <ErpFormError>{error}</ErpFormError>}
       <Field
         label="First payment"
@@ -243,9 +279,50 @@ function LayawayForm({
           required
           autoFocus
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => changeAmount(e.target.value)}
         />
       </Field>
+      <div className="flex flex-wrap gap-2">
+        {start && (
+          <Btn
+            size="sm"
+            variant="quiet"
+            type="button"
+            disabled={busy}
+            onClick={() => changeAmount(start)}
+          >
+            Minimum {money(quote.first_payment)}
+          </Btn>
+        )}
+        <Btn
+          size="sm"
+          variant="quiet"
+          type="button"
+          disabled={busy}
+          onClick={() => changeAmount(quote.total.toFixed(decimals))}
+        >
+          Pay in full
+        </Btn>
+      </div>
+      {validPayment !== null && split && (
+        <div aria-live="polite" className={cn(chromeText.sm, 'text-ink2')}>
+          <p className="m-0">
+            Remaining balance {money(roundMoney(quote.total - validPayment, decimals))}
+          </p>
+          {quote.keep_percent > 0 && (
+            <p className="m-0">
+              If cancelled now, the shop keeps {money(split.kept)} and returns {money(split.back)}.
+            </p>
+          )}
+        </div>
+      )}
+      {!methodAvailable && (
+        <ErpFormError>
+          {methods.length
+            ? 'Choose an available payment method.'
+            : 'No payment method is available at this till.'}
+        </ErpFormError>
+      )}
       <MethodFields
         label="How it is paid"
         methods={methods}
@@ -263,9 +340,29 @@ function LayawayForm({
           min={today}
           max={quote.collect_by}
           value={day}
-          onChange={(e) => setDay(e.target.value)}
+          onChange={(e) => changeDay(e.target.value)}
         />
       </Field>
+      <div className="flex flex-wrap gap-2">
+        <Btn
+          size="sm"
+          variant="quiet"
+          type="button"
+          disabled={busy || today > quote.collect_by}
+          onClick={() => changeDay(today)}
+        >
+          Today
+        </Btn>
+        <Btn
+          size="sm"
+          variant="quiet"
+          type="button"
+          disabled={busy}
+          onClick={() => changeDay(quote.collect_by)}
+        >
+          Latest allowed date
+        </Btn>
+      </div>
       <Field label="Notes">
         <TextArea
           placeholder="Picks it up before the holidays."

@@ -31,6 +31,12 @@ describe('online booking settings', () => {
       draftProblem({ ...draft, hours: [...draft.hours, { day: 1, from: '11:00', to: '15:00' }] }),
     ).toMatch('Monday: two opening times overlap');
     expect(draftProblem({ ...draft, days_ahead: Number.NaN })).toMatch('days ahead');
+    expect(draftProblem({ ...draft, notice_hours: 1.5 })).toMatch('notice');
+    expect(draftProblem({ ...draft, slot_minutes: 5.5 })).toMatch('minutes');
+    expect(draftProblem({ ...draft, hours: [{ day: 1, from: '09:00', to: '24:00' }] })).toBe('');
+    expect(draftProblem({ ...draft, hours: [{ day: 1, from: '09:00', to: '24:30' }] })).toContain(
+      'Monday',
+    );
   });
 
   it('starts a day from the hours of another one', () => {

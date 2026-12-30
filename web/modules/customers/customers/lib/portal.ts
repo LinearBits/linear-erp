@@ -62,8 +62,9 @@ export function portalSummary(
     (row) => invoiceBilled(row) && !text(row['sale_id']),
   );
   const spent = addMoney(sumMoney(standing, total, currency), sumMoney(billed, total, currency));
-  const converted =
-    standing.length + billed.filter((row) => companyRate(row, currency) !== null).length;
+  const converted = [...standing, ...billed].filter(
+    (row) => companyRate(row, currency) !== null,
+  ).length;
   return {
     spent,
     spentSales: standing.length,
@@ -127,6 +128,7 @@ export function portalSortValue(
   field: string,
 ): string | number | undefined {
   const value = row[field];
+  if (field === 'balance_due') return invoiceOwed(row);
   if (value === null || value === undefined || value === '') return undefined;
   return numeric(value) ?? String(value);
 }

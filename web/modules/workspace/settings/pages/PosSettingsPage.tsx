@@ -15,7 +15,8 @@ import { Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -117,7 +118,7 @@ export default function PosSettingsPage() {
     () => (rules.data ? currentRuleValues(TILL, rules.data.rows ?? []) : null),
     [rules.data],
   );
-  const registers = useErpResource(posOn ? 'settings:registers' : null, async (signal) => {
+  const registers = useReviewResource(posOn ? 'settings:registers' : null, async (signal) => {
     const page = await listEntities('Register', {
       size: REGISTER_LIMIT,
       sort: 'name',
@@ -126,7 +127,8 @@ export default function PosSettingsPage() {
     });
     return { total: page.total, items: readRegisters(page.items) };
   });
-  const tendersOn = values ? TENDERS.filter((t) => values[t.rule] !== false).length : 0;
+  const tendersOn = values ? TENDERS.filter((t) => (values[t.rule] ?? t.on) === true).length : 0;
+  const registerError = registers.lastError ?? registers.error;
   const { formKey, refresh } = useSettingsRefresh(() => {
     rules.reload();
     registers.reload();
@@ -156,11 +158,14 @@ export default function PosSettingsPage() {
           <SettingsGroup id="till-rules" title="Till rules">
             <RulesForm key={formKey} group={TILL} level={3} />
           </SettingsGroup>
-          <div id={registers.data ? undefined : 'register-settings'} className="scroll-mt-6">
-            {registers.error && !registers.data ? (
+          <div
+            id={registers.data && !registerError ? undefined : 'register-settings'}
+            className="scroll-mt-6"
+          >
+            {registerError ? (
               <LoadFailed
                 title="Could not list the registers"
-                error={registers.error}
+                error={registerError}
                 onRetry={registers.reload}
               />
             ) : registers.data ? (
@@ -199,11 +204,15 @@ export default function PosSettingsPage() {
                 <StatTileSkeleton />
               </>
             )}
-            {registers.data || registers.error ? (
+            {registers.data || registerError ? (
               <StatTile
                 label="Registers"
-                value={registers.data ? formatCount(registers.data.total) : '—'}
-                hint={registers.data ? 'Tills on file' : unreadableHint(registers.errorStatus)}
+                value={registers.data && !registerError ? formatCount(registers.data.total) : '—'}
+                hint={
+                  registers.data && !registerError
+                    ? 'Tills on file'
+                    : unreadableHint(registers.errorStatus)
+                }
                 to={erpModulePath('pos', 'registers')}
               />
             ) : (

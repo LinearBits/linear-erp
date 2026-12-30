@@ -1,3 +1,4 @@
+import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import {
   callErpFunction,
@@ -43,15 +44,15 @@ async function listAll(
   params: Omit<EntityListParams, 'page' | 'size'>,
   cap: number,
 ): Promise<Capped<ErpRecord>> {
-  const rows: ErpRecord[] = [];
-  let total = 0;
-  for (let page = 1; rows.length < cap; page += 1) {
-    const result = await listEntities(entity, { ...params, page, size: PAGE });
-    rows.push(...result.items);
-    total = Math.max(total, result.total);
-    if (result.items.length < PAGE || rows.length >= result.total) break;
-  }
-  return { rows: rows.slice(0, cap), total: Math.max(total, rows.length), truncated: total > cap };
+  const result = await collectPages(
+    (page, size) => listEntities(entity, { ...params, page, size }),
+    { size: PAGE, maxPages: Math.ceil(cap / PAGE) },
+  );
+  return {
+    rows: result.items.slice(0, cap),
+    total: result.total,
+    truncated: result.truncated || result.items.length > cap,
+  };
 }
 
 function mapRows<T>(rows: readonly ErpRecord[], read: (r: ErpRecord) => T | null): T[] {
@@ -77,8 +78,10 @@ export async function loadDepartments(signal: AbortSignal): Promise<DepartmentRo
   const page = await listAll(
     'Department',
     { sort: 'name', fields: DEPARTMENT_FIELDS, signal },
-    PAGE,
+    STAFF_CAP,
   );
+  if (page.truncated)
+    throw new Error('Only part of the department list loaded. Refresh to try again.');
   return mapRows(page.rows, toDepartment);
 }
 

@@ -7,7 +7,7 @@ import {
   API_READ_ONLY_FUNCTIONS,
   API_ROUTES,
 } from './apiCatalog';
-import { apiAreas, entityEndpoints, functionEndpoint } from './apiDocs';
+import { apiAreas, entityEndpoints, functionEndpoint, listExample } from './apiDocs';
 
 const docs = new URL('../../../../../backend/docs/', import.meta.url);
 const routes = JSON.parse(readFileSync(new URL('routes.json', docs), 'utf8')) as {
@@ -61,8 +61,33 @@ describe('API docs', () => {
 
   it('fills an entity into the generic routes', () => {
     const endpoints = entityEndpoints(API_ROUTES, 'appointment');
+    expect(endpoints).toContainEqual(['GET', '/api/v1/entities/appointment/']);
     expect(endpoints).toContainEqual(['POST', '/api/v1/entities/appointment/filter']);
     expect(endpoints.every(([, p]) => !p.includes('{entityName}'))).toBe(true);
     expect(functionEndpoint('confirmBooking')).toBe('/api/v1/functions/confirmBooking');
+  });
+
+  it('limits read-only records to the actual read paths', () => {
+    const endpoints = entityEndpoints(API_ROUTES, 'auditlog', true);
+    expect(endpoints).toContainEqual(['POST', '/api/v1/entities/auditlog/filter']);
+    expect(endpoints).toContainEqual(['GET', '/api/v1/entities/auditlog/{id}']);
+    expect(endpoints.filter(([method]) => method !== 'GET')).toEqual([
+      ['POST', '/api/v1/entities/auditlog/filter'],
+      ['POST', '/api/v1/entities/auditlog/list'],
+      ['POST', '/api/v1/entities/auditlog/search'],
+    ]);
+  });
+
+  it('matches the HTTP method and a non-adjacent endpoint segment together', () => {
+    const routes = apiAreas(API_ROUTES, 'get entities schema').flatMap((area) => area.routes);
+    expect(routes).toEqual([['GET', '/api/v1/entities/{entityName}/schema']]);
+  });
+
+  it('builds a paginated filter example without a credential or a write retry key', () => {
+    const example = listExample('https://example.test/api/v1', 'customer');
+    expect(example).toContain('https://example.test/api/v1/entities/customer/filter');
+    expect(example).toContain('LINEARBITS_API_KEY');
+    expect(example).not.toContain('Idempotency-Key');
+    expect(example).toContain('"response_mode":"paginated"');
   });
 });

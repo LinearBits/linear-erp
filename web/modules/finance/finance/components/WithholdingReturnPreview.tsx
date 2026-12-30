@@ -3,7 +3,7 @@ import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { isIsoDay } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
 import { rangeTitle } from '../lib/periods';
@@ -21,7 +21,7 @@ export function WithholdingReturnPreview({
 }) {
   const valid = isIsoDay(from) && isIsoDay(to) && from <= to;
   const currency = useErpCurrency();
-  const report = useErpResource<WithholdingReport>(
+  const report = useReviewResource<WithholdingReport>(
     valid ? `fn:getWithholdingReport:supplier:${from}:${to}` : null,
     (signal) =>
       callErpFunction<WithholdingReport>(
@@ -40,7 +40,7 @@ export function WithholdingReturnPreview({
       />
     );
   }
-  if (report.error && !report.data) {
+  if (report.error) {
     return (
       <LoadFailed
         bare

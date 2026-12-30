@@ -1,5 +1,12 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { ExternalLinkIcon, GlobeIcon, Link2Icon, RefreshCcwIcon, SaveIcon } from 'lucide-react';
+import {
+  ExternalLinkIcon,
+  GlobeIcon,
+  Link2Icon,
+  QrCodeIcon,
+  RefreshCcwIcon,
+  SaveIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -13,12 +20,14 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { CopyButton } from '@erp/components/CopyButton';
+import { QrSvg } from '@erp/components/QrSvg';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -64,27 +73,38 @@ export default function OnlineBookingPage() {
     callErpFunction<BookingPageSettings>('getBookingPage', {}, signal),
   );
   const services = useErpResource('entity:BookingService:online-booking', (signal) =>
-    listEntities('BookingService', {
-      filter: { status: 'active' },
-      sort: 'name',
-      size: 200,
-      fields: ['id', 'name', 'duration_minutes', 'price'],
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('BookingService', {
+          filter: { status: 'active' },
+          sort: 'name',
+          page,
+          size,
+          fields: ['id', 'name', 'duration_minutes', 'price'],
+          signal,
+        }),
+      { size: 100, maxPages: 10 },
+    ),
   );
   const seesStaff = can('employees:view');
   const staff = useErpResource(seesStaff ? 'entity:Employee:online-booking' : null, (signal) =>
-    listEntities('Employee', {
-      sort: 'full_name',
-      size: 200,
-      fields: ['id', 'full_name', 'first_name', 'last_name', 'employment_status'],
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('Employee', {
+          sort: 'full_name',
+          page,
+          size,
+          fields: ['id', 'full_name', 'first_name', 'last_name', 'employment_status'],
+          signal,
+        }),
+      { size: 100, maxPages: 10 },
+    ),
   );
   const [changes, setChanges] = useState<Partial<BookingPageDraft>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [replacing, setReplacing] = useState(false);
+  const [showQr, setShowQr] = useState(false);
   const dirty = Object.keys(changes).length > 0;
   const { prompt } = useUnsavedChanges(dirty);
 
@@ -119,7 +139,7 @@ export default function OnlineBookingPage() {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draft || !canEdit || saving) return;
+    if (!draft || !canEdit || saving || !dirty) return;
     if (problem) {
       setError(problem);
       return;
@@ -127,9 +147,17 @@ export default function OnlineBookingPage() {
     setSaving(true);
     setError(null);
     try {
-      await callErpFunction('saveBookingPage', draft);
-      setChanges({});
-      page.reload();
+      const latest = await callErpFunction<BookingPageSettings>('saveBookingPage', draft);
+      if (latest?.link)
+        await page.mutateOptimistic(latest, async () => undefined, { revalidate: false });
+      else page.reload();
+      setChanges((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([key, value]) => value !== changes[key as keyof BookingPageDraft],
+          ),
+        ),
+      );
       toast.push(draft.open ? 'Your booking page is open.' : 'Booking page saved.', 'success');
     } catch (err) {
       setError(errorText(err, 'Could not save the booking page.'));
@@ -139,10 +167,13 @@ export default function OnlineBookingPage() {
   };
 
   const replaceLink = async () => {
+    if (!saved || !canEdit || saving) return;
     setSaving(true);
     try {
-      await callErpFunction('replaceBookingPageLink', {});
-      page.reload();
+      const latest = await callErpFunction<BookingPageSettings>('replaceBookingPageLink', {});
+      if (latest?.link)
+        await page.mutateOptimistic(latest, async () => undefined, { revalidate: false });
+      else page.reload();
       toast.push('The page has a new link. The old one no longer works.', 'success');
     } catch (err) {
       toast.push(errorText(err, 'Could not make a new link.'), 'error');
@@ -213,15 +244,34 @@ export default function OnlineBookingPage() {
                     Open it
                   </a>
                 )}
+                {saved.open && (
+                  <Btn
+                    variant="quiet"
+                    size="xs"
+                    aria-expanded={showQr}
+                    icon={<QrCodeIcon className="size-3.5" />}
+                    onClick={() => setShowQr(!showQr)}
+                  >
+                    {showQr ? 'Hide QR code' : 'Show QR code'}
+                  </Btn>
+                )}
                 {canEdit && (
                   <Btn
                     size="xs"
                     variant="quiet"
                     icon={<RefreshCcwIcon aria-hidden="true" className="size-3" />}
+                    disabled={saving}
                     onClick={() => setReplacing(true)}
                   >
                     New link
                   </Btn>
+                )}
+                {saved.open && showQr && (
+                  <div className="basis-full">
+                    <div className="inline-block rounded bg-white p-5">
+                      <QrSvg value={url} size={192} label="Public booking QR code" />
+                    </div>
+                  </div>
                 )}
               </div>
             ) : (
@@ -250,6 +300,11 @@ export default function OnlineBookingPage() {
             description="What customers can book, with its length and price."
             padded
           >
+            {services.data?.truncated && (
+              <p className={cn(chromeText.xs, 'text-warn')}>
+                Only the first 1,000 services are listed.
+              </p>
+            )}
             {services.error && !services.data ? (
               <LoadFailed
                 title="Could not load the services."
@@ -285,6 +340,11 @@ export default function OnlineBookingPage() {
             description="A booking goes to the first of them who is free, in the order you tick them. Customers do not see their names."
             padded
           >
+            {staff.data?.truncated && (
+              <p className={cn(chromeText.xs, 'text-warn')}>
+                Only the first 1,000 employees are listed.
+              </p>
+            )}
             {!seesStaff ? (
               <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
                 {`${draft.staff_ids.length} chosen. Somebody who may see employees can change this.`}
@@ -304,6 +364,7 @@ export default function OnlineBookingPage() {
             ) : (
               <ChoiceList
                 legend="Staff who take online bookings"
+                ordered
                 options={staffChoices}
                 value={draft.staff_ids}
                 disabled={!canEdit}
@@ -332,7 +393,7 @@ export default function OnlineBookingPage() {
                   type="number"
                   min="5"
                   max="240"
-                  step="5"
+                  step="1"
                   disabled={!canEdit}
                   value={String(draft.slot_minutes)}
                   onChange={(e) => set('slot_minutes', Number(e.target.value))}

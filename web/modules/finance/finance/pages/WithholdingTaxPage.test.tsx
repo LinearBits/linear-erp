@@ -81,6 +81,37 @@ afterEach(() => {
 });
 
 describe('WithholdingTaxPage', () => {
+  it('searches certificates and filters reversals without changing the period totals', () => {
+    renderSide(
+      'customer',
+      [
+        row,
+        { ...row, payment_id: 'p2', payment_number: 'PAY-8', withheld: 5, certificate_number: '' },
+        {
+          ...row,
+          payment_id: 'p3',
+          payment_number: 'PAY-9',
+          withheld: -5,
+          voided: true,
+          reversal: true,
+        },
+      ],
+      1,
+    );
+    fireEvent.change(screen.getByLabelText('Certificate status'), { target: { value: 'missing' } });
+    expect(screen.getByText('PAY-8')).toBeTruthy();
+    expect(screen.queryByText('PAY-9')).toBeNull();
+    expect(screen.getByText(/1 payment · .*5.00 deducted/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Certificate status'), { target: { value: 'voided' } });
+    expect(screen.getByText('Taken back')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find payments' }), {
+      target: { value: 'wht-000004' },
+    });
+    expect(screen.getByText('PAY-7')).toBeTruthy();
+    expect(screen.queryByText('PAY-8')).toBeNull();
+  });
+
   it('prints a supplier’s certificate, and none for a voided payment', () => {
     mocks.answers['entity:Company:withholding-certificate'] = {
       name: 'Corner Shop',

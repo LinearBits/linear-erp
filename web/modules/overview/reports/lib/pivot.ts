@@ -286,6 +286,7 @@ export interface PivotTable {
   readonly cols: readonly PivotHeader[];
   /** `cells[r][c]`: the measure for row r and column c (0 when empty). */
   readonly cells: readonly (readonly number[])[];
+  readonly cellCounts: readonly (readonly number[])[];
   readonly rowTotals: readonly number[];
   readonly colTotals: readonly number[];
   readonly total: number;
@@ -367,8 +368,11 @@ export function buildPivot(
   }
 
   let maxCell = 0;
+  const cellCounts: number[][] = [];
   const cells = rowKeys.map((rk) => {
     const rowCells = cellAcc.get(rk);
+    const counts: number[] = [];
+    cellCounts.push(counts);
     return colKeys.map((ck) => {
       let acc: Acc | undefined;
       if (ck === OTHER_KEY) {
@@ -383,6 +387,7 @@ export function buildPivot(
       } else {
         acc = rowCells?.get(ck);
       }
+      counts.push(acc?.count ?? 0);
       const value = valueOf(acc, measure);
       if (Math.abs(value) > maxCell) maxCell = Math.abs(value);
       return value;
@@ -399,6 +404,7 @@ export function buildPivot(
     rows: rowKeys.map((k) => header(k, rowLabels)),
     cols: colKeys.map((k) => header(k, colLabels)),
     cells,
+    cellCounts,
     rowTotals: rowKeys.map((k) => valueOf(rowAcc.get(k), measure)),
     colTotals: colKeys.map((k) => valueOf(colAcc.get(k), measure)),
     total: valueOf(totalAcc, measure),

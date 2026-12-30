@@ -242,6 +242,7 @@ describe('Record payment', () => {
   it.each(['receivable', 'payable'] as const)(
     'pays the document amount in KWD from the %s worklist',
     async (side) => {
+      mocks.answers['entity:Invoice:payment:kwd-doc'] = { currency: 'KWD', balance_due: 10.125 };
       const path = recordPaymentPath(side, {
         id: 'kwd-doc',
         party_id: 'party',
@@ -374,6 +375,7 @@ describe('Record payment', () => {
   });
 
   it('sends a payment retried after a failure under the same key, and refuses nothing paid', async () => {
+    mocks.answers['entity:Invoice:payment:inv'] = { currency: 'USD', balance_due: 25 };
     renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c');
     const amount = screen.getByLabelText(/^Amount/) as HTMLInputElement;
     const form = amount.form as HTMLFormElement;
@@ -394,6 +396,7 @@ describe('Record payment', () => {
   });
 
   it('sends the same payment again after a reload that lost the answer', async () => {
+    mocks.answers['entity:Invoice:payment:inv'] = { currency: 'USD', balance_due: 25 };
     const pay = async (error?: Error) => {
       renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c&amount=25');
       const before = mocks.create.mock.calls.length;
@@ -414,6 +417,7 @@ describe('Record payment', () => {
   });
 
   it('retries an allocation under the same key', async () => {
+    mocks.answers['entity:Invoice:payment:i'] = { currency: 'USD', balance_due: 40 };
     renderAt(
       <RecordPaymentPage />,
       '/erp/finance/record-payment?mode=allocate&invoice=i&payment=p',
@@ -444,6 +448,7 @@ describe('Record payment', () => {
   it.each(['allocate', 'credit-note'])(
     'refuses a nonpositive %s allocation without applying the entire balance',
     async (mode) => {
+      mocks.answers['entity:Invoice:payment:i'] = { currency: 'USD', balance_due: 40 };
       renderAt(
         <RecordPaymentPage />,
         `/erp/finance/record-payment?mode=${mode}&invoice=i&payment=p&creditNote=cn`,
@@ -500,6 +505,31 @@ describe('Record payment', () => {
 });
 
 describe('Generate tax return', () => {
+  it('previews the inclusive period and clears an optional deadline', () => {
+    renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2024-02-01&end=2024-02-29');
+    expect(screen.getByText('29 days')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Pay by/), { target: { value: '2024-03-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear due date' }));
+    expect(screen.getByLabelText(/^Pay by/)).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Last quarter' }));
+    expect(screen.getByLabelText(/^From/)).toHaveProperty(
+      'value',
+      expect.stringMatching(/^\d{4}-(01|04|07|10)-01$/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
+    expect(screen.getByText(/^(28|29|30|31) days$/)).toBeTruthy();
+  });
+
+  it('submits a draft only once while the first request is pending', async () => {
+    mocks.call.mockClear();
+    renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2026-10-01&end=2026-10-31');
+    const form = screen.getByLabelText(/^From/).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(location()).toContain('tax-returns'));
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+  });
+
   it('puts a backwards period on the end date', () => {
     renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2026-10-01&end=2026-10-31');
     fireEvent.change(screen.getByLabelText(/^To/), { target: { value: '2026-09-01' } });

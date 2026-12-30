@@ -35,7 +35,7 @@ export interface EditResult {
 }
 
 function lineStart(text: string, at: number): number {
-  return text.lastIndexOf('\n', Math.max(0, at - 1)) + 1;
+  return at === 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1;
 }
 
 function lineEnd(text: string, at: number): number {
@@ -50,7 +50,7 @@ function lineEnd(text: string, at: number): number {
  */
 export function applyBlock(text: string, from: number, to: number, kind: BlockKind): EditResult {
   const start = lineStart(text, from);
-  const end = lineEnd(text, Math.max(from, to));
+  const end = lineEnd(text, to > from && text[to - 1] === '\n' ? to - 1 : Math.max(from, to));
   const selected = text.slice(start, end);
   const before = text.slice(0, start);
   const after = text.slice(end);

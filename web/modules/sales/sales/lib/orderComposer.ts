@@ -49,6 +49,7 @@ export interface LineDraft {
   /** The price was typed: a new quote (customer, quantity, variant) no longer replaces it. */
   readonly manualPrice: boolean;
   readonly pricing?: 'pending' | 'unavailable' | undefined;
+  readonly variantPending?: boolean;
   /** The line as it was saved, for what the form does not show (its warehouse, booking, units). */
   readonly stored?: Readonly<Record<string, unknown>>;
 }
@@ -88,6 +89,12 @@ export const emptyDraft = (currency: string): DocumentDraft => ({
   lines: [newLine()],
 });
 
+/** A new line never inherits a saved line's warehouse, serial numbers or batches. */
+export function duplicateLine(line: LineDraft): LineDraft {
+  const { stored: _stored, ...copy } = line;
+  return { ...copy, id: nextKey('line') };
+}
+
 export function lineDiscount(line: LineDraft): number {
   const gross = (Number(line.quantity) || 0) * (Number(line.unitPrice) || 0);
   const off = Math.max(0, Number(line.discount) || 0);
@@ -118,6 +125,24 @@ export function missingFrom(kind: DocKind, draft: DocumentDraft): string | null 
       ? 'Pick a product on every line'
       : 'Give every line a product or a description';
   if (lines.some((l) => !(l.quantity > 0))) return 'Give every line a quantity above zero';
+  if (lines.some((line) => line.productId && line.variantPending))
+    return 'Choose a variant on every product that needs one';
+  if (lines.some((line) => !Number.isFinite(line.unitPrice) || line.unitPrice < 0))
+    return 'Enter a non-negative unit price on every line';
+  if (
+    lines.some(
+      (line) =>
+        !Number.isFinite(line.quantity) || line.quantity !== Number(line.quantity.toFixed(4)),
+    )
+  )
+    return 'Use at most four decimal places for quantities';
+  if (lines.some((line) => !Number.isFinite(line.discount) || line.discount < 0))
+    return 'Enter a non-negative discount on every line';
+  const discount = Number(draft.discount);
+  const subtotal = lines.reduce((sum, line) => sum + lineAmount(line), 0);
+  if (!Number.isFinite(discount) || discount < 0) return 'Enter a non-negative document discount';
+  if (discount > subtotal + 0.00005)
+    return 'Keep the document discount at or below the line subtotal';
   return null;
 }
 
@@ -236,7 +261,12 @@ function itemPayload(kind: DocKind, line: LineDraft): Record<string, unknown> {
   if (size > 0) delete kept['unit_of_measure'];
   for (const key of RECOMPUTED_LINE_KEYS) delete kept[key];
   // Units were chosen for the quantity the line had.
-  if (same && num(line.stored?.['quantity']) !== lineUnits(line)) {
+  const priorVariant =
+    text(line.stored?.['product_variant_id']) || text(line.stored?.['variant_id']);
+  if (
+    same &&
+    (num(line.stored?.['quantity']) !== lineUnits(line) || priorVariant !== line.variantId)
+  ) {
     delete kept['serial_numbers'];
     delete kept['batches'];
   }

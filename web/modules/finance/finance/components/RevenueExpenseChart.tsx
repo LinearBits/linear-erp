@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { Link } from 'react-router-dom';
+import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { niceTicks } from '@erp/kit/trendChart';
 import { rangeTitle } from '../lib/periods';
+import { financePath } from '../lib/links';
 import type { RevenueExpensePoint } from '../lib/statements';
 
 /**
@@ -20,6 +22,7 @@ export function RevenueExpenseChart({
 }) {
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
+  const [showPeriods, setShowPeriods] = useState(false);
   const max = Math.max(0, ...points.flatMap((p) => [p.revenue, p.expenses]));
   const ticks = niceTicks(0, max, 3);
   const top = ticks[ticks.length - 1] || 1;
@@ -105,27 +108,52 @@ export function RevenueExpenseChart({
           </span>
         ))}
       </div>
-      <table className="sr-only">
-        <caption>Revenue, costs, and net profit per period</caption>
-        <thead>
-          <tr>
-            <th scope="col">Period</th>
-            <th scope="col">Revenue</th>
-            <th scope="col">Costs</th>
-            <th scope="col">Net profit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {points.map((point) => (
-            <tr key={point.key}>
-              <th scope="row">{rangeTitle(point.from, point.to)}</th>
-              <td>{formatValue(point.revenue)}</td>
-              <td>{formatValue(point.expenses)}</td>
-              <td>{formatValue(point.net)}</td>
+      <div>
+        <Btn
+          size="sm"
+          variant="quiet"
+          aria-expanded={showPeriods}
+          onClick={() => setShowPeriods(!showPeriods)}
+        >
+          {showPeriods ? 'Hide period details' : 'Show period details'}
+        </Btn>
+      </div>
+      <div className={showPeriods ? 'overflow-x-auto' : 'sr-only'}>
+        <table className={cn(chromeText.sm, 'w-full text-end tabular-nums')}>
+          <caption className="sr-only">Revenue, costs, and net profit per period</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="text-start">
+                Period
+              </th>
+              <th scope="col">Revenue</th>
+              <th scope="col">Costs</th>
+              <th scope="col">Net profit</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.key} className="border-t border-edge">
+                <th scope="row" className="py-2 text-start font-normal">
+                  {showPeriods ? (
+                    <Link
+                      className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}
+                      to={financePath('profit-loss', { from: point.from, to: point.to })}
+                    >
+                      {rangeTitle(point.from, point.to)}
+                    </Link>
+                  ) : (
+                    rangeTitle(point.from, point.to)
+                  )}
+                </th>
+                <td>{formatValue(point.revenue)}</td>
+                <td>{formatValue(point.expenses)}</td>
+                <td>{formatValue(point.net)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

@@ -97,23 +97,64 @@ function PreviewInspector({
 
 export default function WidgetBuilderPage() {
   const [instanceParam] = useQueryParam('instance', '');
+  const [copyParam] = useQueryParam('copy', '');
   const [surfaceParam] = useQueryParam('dashboard', '');
   const [typeParam] = useQueryParam('type', '');
   const [presetParam] = useQueryParam('preset', '');
-  const navigate = useNavigate();
-  const modules = useRegisteredModules();
   const session = useErpSession();
-  const can = useErpCan();
-  const toast = useToast();
-  const canConfigure = can('settings:configure');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
   const companyId = useErpCompanyId();
 
   const instanceId = instanceParam.trim() || undefined;
+  const sourceId = instanceId || copyParam.trim() || undefined;
   const fromSurface = surfaceParam.trim() || 'main';
+  return (
+    <WidgetForm
+      key={JSON.stringify([
+        tenantId,
+        companyId,
+        fromSurface,
+        instanceId,
+        sourceId,
+        typeParam,
+        presetParam,
+      ])}
+      instanceId={instanceId}
+      sourceId={sourceId}
+      fromSurface={fromSurface}
+      typeParam={typeParam}
+      presetParam={presetParam}
+      tenantId={tenantId}
+      companyId={companyId}
+    />
+  );
+}
+
+function WidgetForm({
+  instanceId,
+  sourceId,
+  fromSurface,
+  typeParam,
+  presetParam,
+  tenantId,
+  companyId,
+}: {
+  readonly instanceId: string | undefined;
+  readonly sourceId: string | undefined;
+  readonly fromSurface: string;
+  readonly typeParam: string;
+  readonly presetParam: string;
+  readonly tenantId: string;
+  readonly companyId: string | undefined;
+}) {
+  const navigate = useNavigate();
+  const modules = useRegisteredModules();
+  const can = useErpCan();
+  const toast = useToast();
+  const canConfigure = can('settings:configure');
   const [draft, setDraft] = useState<WidgetDraft>(() => {
     const blank = newWidgetDraft(fromSurface, typeParam.trim() || 'kpi-metric');
-    const ready = instanceId ? undefined : widgetPreset(presetParam.trim());
+    const ready = sourceId ? undefined : widgetPreset(presetParam.trim());
     return ready ? draftFromPreset(ready.payload, blank) : blank;
   });
   const [baseline, setBaseline] = useState(draft);
@@ -126,6 +167,7 @@ export default function WidgetBuilderPage() {
   const [previewResult, setPreviewResult] = useState<unknown>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewing, setPreviewing] = useState(false);
+  const previewRequest = useRef(0);
   const [previewOpen, setPreviewOpen] = useScreenPref<boolean>(PREVIEW_PREF, true);
   const source = useRef<HTMLDivElement>(null);
   /** How often an unfinished limit was held back; each time the form points at it again. */
@@ -140,19 +182,24 @@ export default function WidgetBuilderPage() {
     (signal) => listRemoteWidgetTypes(tenantId, moduleCode, signal),
   );
   const poolRes = useErpResource(
-    tenantId && instanceId
-      ? `dashboard:builder:pool:${tenantId}:${companyId ?? ''}:${dashboardKey}`
+    tenantId && sourceId
+      ? `dashboard:builder:pool:${tenantId}:${companyId ?? ''}:${fromSurface}`
       : null,
-    (signal) => listRemoteWidgetInstances(tenantId, companyId, dashboardKey, signal),
+    (signal) => listRemoteWidgetInstances(tenantId, companyId, fromSurface, signal),
   );
 
   const saved =
-    instanceId && hydratedId !== instanceId
-      ? poolRes.data?.find((item) => item.id === instanceId)
+    sourceId && hydratedId !== sourceId
+      ? poolRes.data?.find(
+          (item) => item.id === sourceId && (item.company_id ?? '') === (companyId ?? ''),
+        )
       : undefined;
-  if (instanceId && saved) {
-    const loaded = draftFromInstance(saved, draft);
-    setHydratedId(instanceId);
+  if (sourceId && saved) {
+    const original = draftFromInstance(saved, newWidgetDraft(fromSurface, saved.widget_type_key));
+    const loaded = instanceId
+      ? original
+      : { ...original, title: `Copy of ${original.title}`, visibleDefault: false };
+    setHydratedId(sourceId);
     setDraft(loaded);
     setBaseline(loaded);
   }
@@ -189,6 +236,13 @@ export default function WidgetBuilderPage() {
     startCase(entityNoun(spec.entity));
   const isNav = isNavigationWidgetType(widgetType);
   const config = useMemo(() => buildWidgetConfig(widgetType, spec), [widgetType, spec]);
+  const previewKey = JSON.stringify([tenantId, companyId, widgetType, config, spec.period]);
+  useEffect(() => {
+    previewRequest.current++;
+    setPreviewResult(null);
+    setPreviewError(null);
+    setPreviewing(false);
+  }, [previewKey]);
   const limitUnset = !isNav && isLimitUnset(spec);
   const setSpecField = <K extends keyof WidgetSpec>(key: K, value: WidgetSpec[K]) =>
     setDraft((current) => ({
@@ -198,19 +252,16 @@ export default function WidgetBuilderPage() {
           ? withEntity(current.spec, String(value), entityFieldsIn(modules, String(value)))
           : { ...current.spec, [key]: value },
     }));
-  const hydrating = Boolean(tenantId) && instanceId !== undefined && hydratedId !== instanceId;
-  const editMissing =
-    hydrating &&
-    !poolRes.loading &&
-    poolRes.data !== undefined &&
-    !poolRes.data.some((w) => w.id === instanceId);
+  const hydrating = Boolean(tenantId) && sourceId !== undefined && hydratedId !== sourceId;
+  const editMissing = hydrating && !poolRes.loading && poolRes.data !== undefined && !saved;
 
   const handlePreview = async () => {
-    if (!tenantId) return;
+    if (!tenantId || previewing) return;
     if (limitUnset) return setLimitAsked((times) => times + 1);
     // The answer only shows in the preview, so bring it back if it was hidden.
     setPreviewOpen(true);
     setPreviewing(true);
+    const request = ++previewRequest.current;
     setPreviewError(null);
     try {
       const data = await queryRemoteWidgetData({
@@ -220,12 +271,14 @@ export default function WidgetBuilderPage() {
         config,
         period: spec.period,
       });
+      if (request !== previewRequest.current) return;
       setPreviewResult(data);
       announce('The preview is ready.');
     } catch (err) {
-      setPreviewError(err instanceof Error ? err.message : 'The server did not answer.');
+      if (request === previewRequest.current)
+        setPreviewError(err instanceof Error ? err.message : 'The server did not answer.');
     } finally {
-      setPreviewing(false);
+      if (request === previewRequest.current) setPreviewing(false);
     }
   };
 
@@ -233,7 +286,7 @@ export default function WidgetBuilderPage() {
     e.preventDefault();
     if (!canConfigure || !tenantId || busy) return;
     if (limitUnset) return setLimitAsked((times) => times + 1);
-    const cleanTitle = title.trim() || `${records}: ${typeTitle}`;
+    const cleanTitle = title.trim() || suggestedTitle;
     setBusy(true);
     setSaveError(null);
     try {
@@ -260,6 +313,7 @@ export default function WidgetBuilderPage() {
     }
   };
 
+  const suggestedTitle = `${records}: ${typeTitle}`;
   const backPath = designerPath(fromSurface);
   let editState: ReactNode = null;
   if (hydrating && poolRes.error) {
@@ -297,7 +351,7 @@ export default function WidgetBuilderPage() {
       size="default"
       icon={Wand2Icon}
       eyebrow="Dashboard"
-      title={instanceId ? 'Edit widget' : 'Widget builder'}
+      title={instanceId ? 'Edit widget' : sourceId ? 'Duplicate widget' : 'Widget builder'}
       description="Build a figure, chart, list or set of links for a dashboard from your own records."
       actions={
         <ButtonLink
@@ -339,7 +393,7 @@ export default function WidgetBuilderPage() {
           collapsible={false}
           padded
           landmark
-          resetKeys={[instanceId]}
+          resetKeys={[sourceId]}
         >
           {editState ?? (
             <ErpStack as="form" onSubmit={(e) => void handleSave(e)}>
@@ -386,10 +440,21 @@ export default function WidgetBuilderPage() {
                 <TextInput
                   value={title}
                   onChange={(e) => setField('title')(e.target.value)}
-                  placeholder={`${records} summary`}
+                  placeholder={suggestedTitle}
                   autoComplete="off"
                 />
               </Field>
+              {!title.trim() && (
+                <Btn
+                  type="button"
+                  size="xs"
+                  variant="quiet"
+                  className="self-start"
+                  onClick={() => setField('title')(suggestedTitle)}
+                >
+                  Use suggested title
+                </Btn>
+              )}
 
               {isNav ? (
                 <SelectField
@@ -445,6 +510,22 @@ export default function WidgetBuilderPage() {
                 >
                   Save as template
                 </Btn>
+                {dirty && (
+                  <Btn
+                    type="button"
+                    variant="quiet"
+                    disabled={busy}
+                    onClick={() =>
+                      guard(() => {
+                        setDraft(baseline);
+                        setSaveError(null);
+                        setLimitAsked(0);
+                      })
+                    }
+                  >
+                    Reset changes
+                  </Btn>
+                )}
                 <Btn
                   type="button"
                   variant="ghost"

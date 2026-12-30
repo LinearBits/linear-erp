@@ -1,19 +1,30 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { NetworkIcon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { chromeText, cn, EmptyStatePresentational, focusRing, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import {
   costSourceRows,
   type CostCenterDefaults,
@@ -23,6 +34,7 @@ import {
 import { financePath } from '../lib/links';
 import { CostCenterSelect } from '../components/CostCenterSelect';
 import { CELL, HEAD_CELL, PanelSkeleton } from '../components/ReportParts';
+import { Notice } from '../components/Notice';
 import { useCostCenters } from '../components/useCostCenters';
 
 const DEFAULTS_KEY = 'fn:getCostCenterDefaults:all';
@@ -36,18 +48,27 @@ export default function CostCenterDefaultsPage() {
   const can = useErpCan();
   const toast = useToast();
   const enabled = useErpBootstrap().data?.enabledModules;
-  const { centers, known: centersKnown } = useCostCenters();
+  const directory = useCostCenters();
+  const { centers, known: centersKnown, labelOf } = directory;
   const canEdit = can('costcenter:edit');
   const mayCreate = can('costcenter:create');
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const [undo, setUndo] = useState<{
+    type: CostSourceType;
+    row: CostSourceRow;
+    chosen: string;
+  } | null>(null);
+  const writing = useRef(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const defaults = useErpResource<CostCenterDefaults>(DEFAULTS_KEY, (signal) =>
+  const defaults = useReviewResource<CostCenterDefaults>(DEFAULTS_KEY, (signal) =>
     callErpFunction('getCostCenterDefaults', {}, signal),
   );
   const readsWarehouses = areBackendCodesEnabled(['inventory'], enabled) && can('warehouse:view');
   const readsTills = areBackendCodesEnabled(['pos'], enabled) && can('register:view');
-  const warehouses = useErpResource<EntityPage>(
+  const warehouses = useReviewResource<EntityPage>(
     readsWarehouses ? 'entity:Warehouse:cost-center-defaults' : null,
     (signal) =>
       listEntities('Warehouse', {
@@ -57,7 +78,7 @@ export default function CostCenterDefaultsPage() {
         signal,
       }),
   );
-  const tills = useErpResource<EntityPage>(
+  const tills = useReviewResource<EntityPage>(
     readsTills ? 'entity:Register:cost-center-defaults' : null,
     (signal) =>
       listEntities('Register', {
@@ -68,8 +89,54 @@ export default function CostCenterDefaultsPage() {
       }),
   );
 
-  const book = async (type: CostSourceType, row: CostSourceRow, costCenterId: string) => {
-    if (busy) return;
+  const sources = (type: CostSourceType, read: typeof warehouses) => {
+    const term = query.trim().toLowerCase();
+    return costSourceRows(read.data?.items ?? [], defaults.data?.defaults, type).filter((row) => {
+      const assigned = Boolean(row.costCenterId);
+      return (
+        (!filter || (filter === 'assigned') === assigned) &&
+        (!term ||
+          [row.name, row.note, labelOf(row.costCenterId)].some((value) =>
+            value.toLowerCase().includes(term),
+          ))
+      );
+    });
+  };
+  const sourceReady = (read: typeof warehouses) =>
+    Boolean(read.data && !read.loading && !read.error && !read.lastError);
+  const ready = Boolean(
+    defaults.data &&
+    !defaults.loading &&
+    !defaults.error &&
+    !defaults.lastError &&
+    directory.ready &&
+    !busy,
+  );
+  const registerRows = readsTills ? sources('register', tills) : [];
+  const warehouseRows = readsWarehouses ? sources('warehouse', warehouses) : [];
+  const partial = [tills, warehouses].some(
+    (read) => read.data && (read.data.hasMore || read.data.items.length < read.data.total),
+  );
+  const canExport =
+    ready &&
+    !partial &&
+    (!readsTills || sourceReady(tills)) &&
+    (!readsWarehouses || sourceReady(warehouses));
+  const filtered = Boolean(query.trim() || filter);
+  const book = async (
+    type: CostSourceType,
+    row: CostSourceRow,
+    costCenterId: string,
+    restoring = false,
+  ) => {
+    if (
+      !canEdit ||
+      !ready ||
+      writing.current ||
+      !sourceReady(type === 'register' ? tills : warehouses)
+    )
+      return;
+    writing.current = true;
     setBusy(row.id);
     setError(null);
     try {
@@ -78,6 +145,7 @@ export default function CostCenterDefaultsPage() {
         source_id: row.id,
         cost_center_id: costCenterId,
       });
+      setUndo(restoring ? null : { type, row, chosen: costCenterId });
       invalidateErpResources('fn:getCostCenterDefaults:');
       toast.push(`${row.name} saved`, 'success');
     } catch (err) {
@@ -85,6 +153,7 @@ export default function CostCenterDefaultsPage() {
         err instanceof Error && err.message ? err.message : `${row.name} was not saved. Try again.`,
       );
     } finally {
+      writing.current = false;
       setBusy('');
     }
   };
@@ -96,7 +165,7 @@ export default function CostCenterDefaultsPage() {
     empty: string,
     hint: string,
   ) => {
-    const rows = costSourceRows(read.data?.items ?? [], defaults.data?.defaults, type);
+    const rows = type === 'register' ? registerRows : warehouseRows;
     return (
       <ErpSection title={title} description={hint} count={read.data ? rows.length : undefined}>
         {read.error && !read.data ? (
@@ -108,7 +177,9 @@ export default function CostCenterDefaultsPage() {
         ) : !read.data || !defaults.data ? (
           <PanelSkeleton label={`Loading the ${title.toLowerCase()}`} lines={3} />
         ) : rows.length === 0 ? (
-          <p className={cn(chromeText.sm, 'm-0 px-3 py-4 text-ink3')}>{empty}</p>
+          <p className={cn(chromeText.sm, 'm-0 px-3 py-4 text-ink3')}>
+            {filtered ? 'No matching sources.' : empty}
+          </p>
         ) : (
           <table aria-label={title} className="w-full">
             <thead>
@@ -141,7 +212,7 @@ export default function CostCenterDefaultsPage() {
                       centers={centers}
                       value={row.costCenterId}
                       emptyLabel="Unassigned"
-                      disabled={!canEdit || busy !== ''}
+                      disabled={!canEdit || !ready || !sourceReady(read)}
                       onChange={(id) => void book(type, row, id)}
                     />
                   </td>
@@ -161,13 +232,76 @@ export default function CostCenterDefaultsPage() {
       title="Where sales and stock are booked"
       description="Choose the branch, department or project each warehouse and till belongs to. It applies to what is posted from now on."
       actions={
-        <ButtonLink size="sm" variant="quiet" to={financePath('cost-centers')}>
-          Cost centers
-        </ButtonLink>
+        <>
+          <ReportCsvButton
+            title="Cost center defaults"
+            header={['Source', 'Name', 'Location or code', 'Cost center']}
+            disabled={!canExport || (!registerRows.length && !warehouseRows.length)}
+            rows={() => [
+              ...registerRows.map((row) => ['Till', row.name, row.note, labelOf(row.costCenterId)]),
+              ...warehouseRows.map((row) => [
+                'Warehouse',
+                row.name,
+                row.note,
+                labelOf(row.costCenterId),
+              ]),
+            ]}
+          />
+          <RefreshButton
+            updatedAt={[
+              defaults.updatedAt,
+              ...(readsTills ? [tills.updatedAt] : []),
+              ...(readsWarehouses ? [warehouses.updatedAt] : []),
+            ]}
+            loading={defaults.loading || tills.loading || warehouses.loading}
+            onClick={() => {
+              defaults.reload();
+              directory.reload();
+              if (readsTills) tills.reload();
+              if (readsWarehouses) warehouses.reload();
+            }}
+          />
+          <ButtonLink size="sm" variant="quiet" to={financePath('cost-centers')}>
+            Cost centers
+          </ButtonLink>
+        </>
       }
     >
       <ErpStack>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {(directory.error ||
+          defaults.lastError ||
+          (defaults.data && defaults.error) ||
+          tills.lastError ||
+          warehouses.lastError) && (
+          <Notice tone="warn">
+            Some assignments could not be refreshed. Retry before editing the affected sources.
+          </Notice>
+        )}
+        {partial && (
+          <Notice tone="warn">
+            Only part of the source list is available. Refresh or open the full register or
+            warehouse list.
+          </Notice>
+        )}
+        {undo &&
+          ready &&
+          canEdit &&
+          (defaults.data?.defaults?.find(
+            (d) => d.source_id === undo.row.id && d.source_type === undo.type,
+          )?.cost_center_id ?? '') === undo.chosen && (
+            <Notice>
+              {undo.row.name} saved.
+              <Btn
+                size="sm"
+                variant="quiet"
+                disabled={!sourceReady(undo.type === 'register' ? tills : warehouses)}
+                onClick={() => void book(undo.type, undo.row, undo.row.costCenterId, true)}
+              >
+                Undo assignment
+              </Btn>
+            </Notice>
+          )}
         {defaults.error && !defaults.data ? (
           <LoadFailed
             title="Could not load where sales and stock are booked"
@@ -211,6 +345,42 @@ export default function CostCenterDefaultsPage() {
           </FirstVisitOrArchived>
         ) : (
           <>
+            {(readsTills || readsWarehouses) && (
+              <ErpToolbar
+                label="Assignment filters"
+                start={
+                  <>
+                    <SearchField
+                      label="Find assignments"
+                      placeholder="Till, warehouse or cost center"
+                      value={query}
+                      onChange={setQuery}
+                    />
+                    <select
+                      aria-label="Assignment status"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="">All sources</option>
+                      <option value="assigned">Assigned</option>
+                      <option value="unassigned">Unassigned</option>
+                    </select>
+                    {filtered && (
+                      <Btn
+                        variant="quiet"
+                        onClick={() => {
+                          setQuery('');
+                          setFilter('');
+                        }}
+                      >
+                        Clear filters
+                      </Btn>
+                    )}
+                  </>
+                }
+              />
+            )}
             {readsTills &&
               table(
                 'register',

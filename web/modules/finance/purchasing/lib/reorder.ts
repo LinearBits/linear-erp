@@ -40,6 +40,7 @@ export interface PlannedPurchase {
   readonly unit_cost: number;
   readonly listed: boolean;
   readonly cost_hidden?: boolean;
+  readonly lead_time_days?: number;
   readonly unit_of_measure?: string;
   readonly units_per_pack?: number;
   readonly pack_quantity?: number;
@@ -72,6 +73,7 @@ export interface Suggestion {
   readonly unitCost: number | null;
   /** The supplier's own price, not the product's cost. */
   readonly listed: boolean;
+  readonly leadTimeDays?: number | undefined;
   readonly pack: { readonly unit: string; readonly size: number } | null;
 }
 
@@ -99,6 +101,7 @@ export function toSuggestion(p: PlannedPurchase): Suggestion {
     priority: str(p.priority),
     unitCost: p.cost_hidden ? null : packed ? (p.pack_price ?? 0) : p.unit_cost,
     listed: p.listed,
+    leadTimeDays: p.lead_time_days,
     pack: packed ? { unit: str(p.unit_of_measure), size: p.units_per_pack ?? 1 } : null,
   };
 }
@@ -196,6 +199,15 @@ export interface ReorderEdits {
 export const isPicked = (s: Suggestion, edits: ReorderEdits) =>
   s.quantity > 0 && !edits.unpicked.has(s.key);
 
+/** Incoming quantities are in stock units, while the order may be in packs. */
+export function projectedStock(s: Suggestion, edits: ReorderEdits): number | null {
+  const incoming = s.onHand + s.onOrder;
+  if (!isPicked(s, edits)) return incoming;
+  const quantity = edits.quantities[s.key] ?? String(s.quantity);
+  const units = Number(quantity) * (s.pack?.size ?? 1);
+  return quantity.trim() && Number.isFinite(units) && units >= 0 ? incoming + units : null;
+}
+
 /** The order lines of the ticked suggestions with a quantity above zero. */
 export function draftLines(
   suggestions: readonly Suggestion[],
@@ -210,6 +222,8 @@ export function draftLines(
     if (typed?.trim() === '' || !Number.isFinite(quantity) || quantity < 0)
       return { lines: [], error: `Enter a quantity of zero or more for ${suggestionLabel(s)}.` };
     if (quantity === 0) continue;
+    if (!Number.isFinite(quantity * (s.pack?.size ?? 1)))
+      return { lines: [], error: `Enter a smaller quantity for ${suggestionLabel(s)}.` };
     const typedCost = edits.costs[s.key]?.trim();
     // A cost the viewer does not see is left to the server unless they name one.
     const cost = typedCost === undefined ? s.unitCost : typedCost ? Number(typedCost) : null;

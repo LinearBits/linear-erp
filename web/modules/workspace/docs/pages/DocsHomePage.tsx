@@ -22,6 +22,7 @@ import { countOf } from '@erp/kit/format';
 import { DOC_CATALOG } from '../content/catalog';
 import { ROW_FOCUS, ROW_LIST, ROW_PAD } from '../components/rows';
 import { SearchField } from '../components/SearchField';
+import { SavedDocs } from '../components/SavedDocs';
 import { docEntry, sectionDocs } from '../lib/catalogIndex';
 import { docsPaths } from '../lib/paths';
 import {
@@ -211,6 +212,7 @@ export default function DocsHomePage() {
           </p>
         </section>
 
+        <SavedDocs />
         <ErpToolbar
           sticky
           label="Library layout"

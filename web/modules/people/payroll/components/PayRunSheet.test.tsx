@@ -132,6 +132,16 @@ describe('PayRunSheet', () => {
     sheet({ error: 'Offline' });
     expect(screen.getByText('Could not load who is still to be paid.')).toBeTruthy();
   });
+
+  it('does not submit everyone after the unpaid list becomes empty or stale', () => {
+    sheet({ data: { ...FILE, transfers: [], withoutAccount: [], total: 0 } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pay $0' }));
+    expect(callErpFunction).not.toHaveBeenCalled();
+    cleanup();
+    sheet({ data: FILE, lastError: 'Offline' });
+    expect(screen.getByRole('button', { name: 'Pay $2200' })).toHaveProperty('disabled', true);
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
 });
 
 describe('Payment failed', () => {

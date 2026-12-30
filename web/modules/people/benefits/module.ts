@@ -202,6 +202,7 @@ export default defineModule({
           label: 'Plan',
           type: 'ref',
           refEntity: 'BenefitPlan',
+          refFilter: { status: 'active' },
           autoSelect: 'sole',
           required: true,
           column: true,

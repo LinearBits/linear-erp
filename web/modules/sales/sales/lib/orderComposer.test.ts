@@ -5,6 +5,7 @@ import {
   discountError,
   draftFromRecord,
   draftSignature,
+  duplicateLine,
   emptyDraft,
   isCopyable,
   isEditable,
@@ -243,6 +244,17 @@ describe('order composer drafts', () => {
       const draft = draftFromRecord('SalesOrder', cases, false, 'EGP');
       const cheaper = { ...draft, lines: [{ ...draft.lines[0]!, unitPrice: 20 }] };
       expect(items(updatePayload('SalesOrder', draft, cheaper))['batches']).toHaveLength(1);
+    });
+
+    it('does not copy stock allocations or retain them after changing the variant', () => {
+      const draft = draftFromRecord('SalesOrder', cases, false, 'EGP');
+      const line = draft.lines[0]!;
+      const copy = duplicateLine(line);
+      expect(copy.id).not.toBe(line.id);
+      expect(copy.stored).toBeUndefined();
+      expect(copy.unit).toEqual(line.unit);
+      const changed = { ...draft, lines: [{ ...line, variantId: 'new-variant' }] };
+      expect(items(updatePayload('SalesOrder', draft, changed))).not.toHaveProperty('batches');
     });
 
     it('leaves nothing of the pack when it goes back to single units', () => {

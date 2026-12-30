@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   answer: undefined as unknown,
   leavers: [] as Record<string, unknown>[],
   error: null as string | null,
+  lastError: null as string | null,
   denied: new Set<string>(),
   viewer: { employeeIds: [] as string[], userId: 'u9', roles: [] as string[] },
   printed: [] as string[],
@@ -23,6 +24,7 @@ vi.mock('@erp/components/useReviewResource', () => ({
         ? { items: state.leavers, total: state.leavers.length }
         : state.answer,
     error: state.error,
+    lastError: state.lastError,
     loading: false,
     reload: vi.fn(),
   }),
@@ -97,6 +99,7 @@ function show(answer: Record<string, unknown> | null, blocked = '', at = '?emplo
 
 beforeEach(() => {
   state.error = null;
+  state.lastError = null;
   state.leavers = [];
   state.denied = new Set();
   state.viewer = { employeeIds: [], userId: 'u9', roles: [] };
@@ -164,6 +167,8 @@ describe('FinalSettlementPage', () => {
     expect(within(lines).getByText('8 days at 100.00')).toBeTruthy();
     expect(within(lines).getByText('Taken off after tax')).toBeTruthy();
     expect(screen.getByText('The final pay takes it off too')).toBeTruthy();
+    expect(screen.getByText('Before tax and loans')).toBeTruthy();
+    expect(screen.getByText('$850.00')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve' }));
     await waitFor(() =>
@@ -181,6 +186,79 @@ describe('FinalSettlementPage', () => {
     show(settlement());
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Prepare again' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+  });
+
+  it('previews manual adjustments, duplicates a line independently and restores its removal', () => {
+    show(settlement());
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare again' }));
+    expect(screen.getByText('Manual adjustments $50.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
+    expect(screen.getByText('Manual adjustments $250.00')).toBeTruthy();
+    const amounts = screen.getAllByLabelText(/^Amount/);
+    fireEvent.change(amounts[1]!, { target: { value: '1.25' } });
+    expect(amounts[0]).toHaveProperty('value', '200');
+    expect(screen.getByText('Manual adjustments $51.25')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove line 2' }));
+    expect(screen.getByText('Manual adjustments $50.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }));
+    expect(screen.getByText('Manual adjustments $51.25')).toBeTruthy();
+  });
+
+  it('blocks stale saves and actions when a draft changes while open', () => {
+    const view = show(settlement());
+    fireEvent.click(screen.getByRole('button', { name: 'Prepare again' }));
+    state.answer = {
+      settlement: readSettlement(settlement({ prepared_by: 'u3', notes: 'Edited elsewhere' })),
+      blocked: '',
+    };
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/payroll/final-settlement?employee=e1']}>
+        <FinalSettlementPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Reopen it before saving/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save for approval' }));
+    expect(called).not.toHaveBeenCalled();
+  });
+
+  it('hides approval on empty or obsolete drafts and on failed refreshes', () => {
+    show(settlement({ lines: [] }));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    cleanup();
+    show(settlement({ changed: true }));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    cleanup();
+    state.lastError = 'Offline';
+    show(settlement());
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Prepare again' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Print or save as PDF' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('requires compensation access and respects payslip access when opening a linked run', () => {
+    state.denied.add('employeecompensation:view');
+    show(settlement());
+    expect(screen.queryByText('Mona Ali')).toBeNull();
+    expect(screen.getByText('Settlement access required')).toBeTruthy();
+    cleanup();
+    state.denied.clear();
+    const approved = settlement({
+      status: 'approved',
+      runs: [{ id: 'r1', run_number: 'FP-2026-06', status: 'paid', payslip_id: 'slip&1' }],
+    });
+    show(approved);
+    expect(screen.getByRole('link', { name: 'Open payslip' }).getAttribute('href')).toBe(
+      '/erp/payroll/payslip?id=slip%261',
+    );
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
+    cleanup();
+    state.denied.add('payslips:view');
+    show(approved);
+    expect(screen.queryByRole('link', { name: 'Open payslip' })).toBeNull();
   });
 
   it('leads an approved one to the final pay, then to its run', () => {

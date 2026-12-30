@@ -8,6 +8,37 @@ import (
 	"testing"
 )
 
+func TestAutoDetectSeedDataDirKeepsPublicRootWithPrivateUsers(t *testing.T) {
+	repo := t.TempDir()
+	root := filepath.Join(repo, "backend", "db", "seed", "data")
+	nested := filepath.Join(repo, "backend", "internal", "package")
+	overlay := t.TempDir()
+	auth := filepath.Join(overlay, "development", "tenants", "example", "auth")
+	for _, dir := range []string{root, nested, auth} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(auth, "users.json"), []byte("[]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SEED_DATA_DIR", filepath.Join(repo, "absent"))
+	t.Setenv("SEED_PRIVATE_DATA_DIR", overlay)
+	t.Chdir(nested)
+	got, err := AutoDetectSeedDataDir("development")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err = filepath.EvalSymlinks(got)
+	if err != nil || got != want {
+		t.Fatalf("seed root %q, want %q (error %v)", got, want, err)
+	}
+}
+
 func TestResolveUsersJSONPath_PrefersProfileFile(t *testing.T) {
 	td := isolatedSeedDir(t)
 	profDir := filepath.Join(td, "development")

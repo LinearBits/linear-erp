@@ -70,15 +70,25 @@ export interface FoundOrders {
 export const ORDERS_OFFLINE =
   'Deposits and goods set aside need a connection, because the server keeps the money of each order apart. Wait for the connection.';
 
-export function findTillOrders(registerId: string, query: string, signal?: AbortSignal) {
+export function findTillOrders(
+  registerId: string,
+  query: string,
+  signal?: AbortSignal,
+  layaways = false,
+) {
   return callErpFunction<FoundOrders>(
     'findTillOrders',
-    { register_id: registerId, ...(query ? { query } : {}) },
+    {
+      register_id: registerId,
+      ...(query ? { query } : {}),
+      ...(layaways ? { layaways: true } : {}),
+    },
     signal,
   );
 }
 
-export const tillOrderKey = ({ document, id }: TillOrderRef) => `pos:till-orders:${document}:${id}`;
+export const tillOrderKey = (registerId: string, { document, id }: TillOrderRef) =>
+  `pos:till-orders:${registerId}:${document}:${id}`;
 
 const named = ({ document, id }: TillOrderRef) =>
   document === 'order' ? { sales_order_id: id } : { quotation_id: id };

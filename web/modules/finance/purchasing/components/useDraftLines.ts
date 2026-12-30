@@ -4,8 +4,11 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { packValues, useItemUnits } from '@erp/kit/itemUnits';
 import type { PurchaseTemplateLine } from '../lib/purchaseTemplates';
+import { validDraftQuantity } from '../lib/lineDraft';
 import { listedPriceOf } from '../lib/supplierPrices';
 import { useSupplierPrices } from './useSupplierPrices';
+
+export { validDraftQuantity } from '../lib/lineDraft';
 
 const newLine = () => ({
   key: crypto.randomUUID(),
@@ -18,11 +21,6 @@ const newLine = () => ({
   typed: null as string | null,
 });
 type DraftLine = ReturnType<typeof newLine>;
-
-export const validDraftQuantity = (quantity: string) => {
-  const value = Number(quantity);
-  return value >= 0.0001 && value < 1e10 && value === Number(value.toFixed(4));
-};
 
 const itemKey = (line: DraftLine) => JSON.stringify([line.product, line.variant]);
 
@@ -47,6 +45,7 @@ export function useDraftLines(
   },
 ) {
   const [rows, setLines] = useState(() => [newLine()]);
+  const [merge, setMerge] = useState<{ before: DraftLine[]; after: DraftLine[] } | null>(null);
   const units = useItemUnits(kind === 'purchase' ? rows : []);
   const packed = rows.map((row) => ({
     ...row,
@@ -150,19 +149,24 @@ export function useDraftLines(
   const mergeRepeatedItems = () => {
     if (!repeated) return;
     setRemoved(null);
-    setLines((current) => {
-      const merged = new Map<string, DraftLine>();
-      for (const line of current) {
-        const key = itemKey(line);
-        const existing = merged.get(key);
-        if (!existing) merged.set(key, line);
-        else {
-          const total = Number(existing.quantity) + Number(line.quantity);
-          merged.set(key, { ...existing, quantity: String(Number(total.toFixed(4))) });
-        }
+    const merged = new Map<string, DraftLine>();
+    for (const line of rows) {
+      const key = itemKey(line);
+      const existing = merged.get(key);
+      if (!existing) merged.set(key, line);
+      else {
+        const total = Number(existing.quantity) + Number(line.quantity);
+        merged.set(key, { ...existing, quantity: String(Number(total.toFixed(4))) });
       }
-      return [...merged.values()];
-    });
+    }
+    const after = [...merged.values()];
+    setMerge({ before: rows, after });
+    setLines(after);
+  };
+  const undoMerge = () => {
+    if (merge?.after !== rows) return;
+    setLines(merge.before);
+    setMerge(null);
   };
   const remove = (index: number) => {
     const line = rows[index];
@@ -209,6 +213,8 @@ export function useDraftLines(
     add,
     repeated,
     mergeRepeatedItems,
+    canUndoMerge: merge?.after === rows,
+    undoMerge,
     remove,
     removed,
     restore,

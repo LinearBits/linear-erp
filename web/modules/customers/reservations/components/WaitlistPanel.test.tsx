@@ -58,6 +58,50 @@ function panel(occupancy: readonly LayoutOccupancy[], parties: readonly WaitingP
 }
 
 describe('WaitlistPanel', () => {
+  it('finds guests by name or formatted phone number and shows only parties that fit', () => {
+    const parties = [
+      { ...waiting[0]!, record: { ...waiting[0]!.record, contact_phone: '+1 (555) 010-1212' } },
+      { record: { id: 'w2', name: 'Bo', contact_phone: 'invalid' }, party: 5, waitedMinutes: 4 },
+    ];
+    render(panel([{ ...layout('a', 'Bar', 2), seatsPerTable: 4 }], parties));
+    expect(screen.getByRole('link', { name: 'Call Ada' }).getAttribute('href')).toBe(
+      'tel:+15550101212',
+    );
+    expect(screen.queryByRole('link', { name: 'Call Bo' })).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search waitlist' });
+    fireEvent.change(search, { target: { value: '0101212' } });
+    expect(screen.queryByRole('button', { name: 'Bo' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'bO' } });
+    expect(screen.queryByRole('button', { name: 'Ada' })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Fits now' }));
+    expect(screen.getByText('No matching parties.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('button', { name: 'Bo' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Fits now' }));
+    expect(screen.getByRole('button', { name: 'Ada' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Bo' })).toBeNull();
+  });
+
+  it('rejects fractional sizes and accepts only one submission while adding a party', async () => {
+    render(panel([layout('a', 'Bar', 3)]));
+    const size = screen.getByRole('textbox', { name: 'Party size' });
+    const form = size.closest('form')!;
+    fireEvent.change(size, { target: { value: '2.5' } });
+    fireEvent.submit(form);
+    expect(screen.getByText(/Use a whole number/)).toBeTruthy();
+    expect(createEntity).not.toHaveBeenCalled();
+    fireEvent.change(size, { target: { value: '3' } });
+    await act(async () => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(createEntity).toHaveBeenCalledTimes(1);
+    expect(createEntity).toHaveBeenCalledWith(
+      'Reservation',
+      expect.objectContaining({ party_size: 3 }),
+    );
+  });
+
   it('seats at the layout shown when the one picked earlier fills up', async () => {
     const { rerender } = render(panel([layout('a', 'Bar', 3), layout('b', 'Patio', 1)]));
     const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Table for Ada' });

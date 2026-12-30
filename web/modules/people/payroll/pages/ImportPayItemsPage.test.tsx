@@ -9,6 +9,7 @@ import ImportPayItemsPage from './ImportPayItemsPage';
 vi.mock('@erp-platform/api/useErpResource', () => ({ invalidateErpResources: vi.fn() }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
   useErpCurrency: () => 'EGP',
   useErpCompanyId: () => 'co-1',
 }));
@@ -75,5 +76,54 @@ describe('ImportPayItemsPage', () => {
     expect(table.textContent).toContain('3');
     expect(table.textContent).toContain('no employee has the number');
     expect(screen.queryByRole('table', { name: 'Pay items in the file' })).toBeNull();
+  });
+
+  it('sends explicit tax flags and all rows regardless of the preview filters', async () => {
+    vi.mocked(callErpFunction).mockResolvedValue({ created: 2 });
+    await choose(
+      'Employee,What for,Amount,Due from,Taxed,Effect on pay,Goes to\nE-1,Refund,100,2026-06-01,no,add,\nE-2,Fee,50,2026-06-01,yes,deduct,withheld',
+    );
+    expect(screen.getByText('Not taxed')).toBeTruthy();
+    expect(screen.getByText('Before tax')).toBeTruthy();
+    expect(screen.getByText('Paid over')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search pay items'), { target: { value: 'E-1' } });
+    expect(screen.getByText('1 of 2 shown · Import includes every row')).toBeTruthy();
+    expect(screen.queryByText('E-2')).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add 2 pay items' })));
+    expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).toMatchObject({
+      rows: [{ is_taxable: false }, { is_taxable: true, books_to: 'withheld' }],
+    });
+  });
+
+  it('requires duplicate review and retries a lost response with the same import id', async () => {
+    vi.mocked(callErpFunction)
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ already_imported: true });
+    await choose(
+      'Employee,What for,Amount,Due from\nE-1,Bonus,10,2026-06-01\ne-1,Bonus,10,2026-06-01',
+    );
+    const submit = screen.getByRole('button', { name: 'Add 2 pay items' });
+    expect(submit).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('checkbox', { name: /duplicate rows/ }));
+    await act(async () => fireEvent.click(submit));
+    expect(screen.getByText('Offline')).toBeTruthy();
+    await act(async () => fireEvent.click(submit));
+    expect(vi.mocked(callErpFunction).mock.calls[0]).toEqual(
+      vi.mocked(callErpFunction).mock.calls[1],
+    );
+    expect(screen.getByText('2 pay items added as drafts')).toBeTruthy();
+  });
+
+  it('maps server refusals to physical lines after skipped rows and offers a report', async () => {
+    vi.mocked(callErpFunction).mockResolvedValue({
+      created: 0,
+      errors: [{ row: 2, message: 'Unknown employee' }],
+    });
+    await choose(FILE.replace('E-9', '\n\nE-9'));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Add 2 pay items' })));
+    expect(screen.getByRole('table', { name: 'Rows to fix' }).textContent).toContain(
+      '5Unknown employee',
+    );
+    expect(screen.getByRole('button', { name: /Download errors/ })).toBeTruthy();
   });
 });

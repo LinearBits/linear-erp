@@ -169,6 +169,77 @@ function openSettle(label = 'RET-7') {
 }
 
 describe('ReturnsHubPage', () => {
+  it('switches currencies and narrows the latest returns to a selected payback method', () => {
+    metricsWindow.current = {
+      count: 302,
+      refunded: 500,
+      voided: 203,
+      by_currency: [
+        {
+          currency: 'USD',
+          count: 301,
+          refunded: 470,
+          restocking_fees: 1,
+          by_method: [{ method: 'card', amount: 470, count: 301 }],
+        },
+        {
+          currency: 'EUR',
+          count: 1,
+          refunded: 30,
+          restocking_fees: 2,
+          by_method: [{ method: 'cash', amount: 30, count: 1 }],
+        },
+      ],
+    };
+    refunds.data = {
+      items: [
+        {
+          id: 'r1',
+          return_number: 'RET-1',
+          total: 25,
+          raw_payload: { currency: 'USD' },
+          payment_method_refunded: 'card',
+        },
+        {
+          id: 'r2',
+          return_number: 'RET-2',
+          total: 30,
+          raw_payload: { currency: 'EUR' },
+          payment_method_refunded: 'cash',
+        },
+        {
+          id: 'r3',
+          return_number: 'RET-3',
+          total: 10,
+          raw_payload: { currency: 'EUR' },
+          payment_method_refunded: 'cash',
+          voided: true,
+        },
+      ],
+      total: 505,
+    };
+    render(page());
+    const figures = screen.getByLabelText('Returns figures');
+    expect(within(figures).getByText('203')).toBeTruthy();
+    expect(within(figures).getByText('$470.00')).toBeTruthy();
+    expect(within(figures).queryByText('$500.00')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Refund currency' }), {
+      target: { value: 'EUR' },
+    });
+    expect(within(figures).getByText('€30.00')).toBeTruthy();
+    const recent = screen.getByRole('list', { name: 'Latest returns' });
+    expect(within(recent).queryByText('RET-1')).toBeNull();
+    expect(within(recent).getByText('RET-3')).toBeTruthy();
+    fireEvent.change(
+      screen.getByRole('combobox', { name: 'Filter latest returns by payback method' }),
+      { target: { value: 'cash' } },
+    );
+    expect(within(recent).queryByText('RET-3')).toBeNull();
+    expect(within(recent).getByText('RET-2')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Cash filter' }));
+    expect(within(recent).getByText('RET-3')).toBeTruthy();
+  });
+
   it("reads returns from the viewer's midnight on the window's first day", async () => {
     vi.mocked(listEntities).mockResolvedValue({
       items: [],

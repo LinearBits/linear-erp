@@ -23,6 +23,38 @@ const surface: ErpEntitySurface = {
 };
 
 describe('EntityForm', () => {
+  it('shows locked references as disabled values and keeps only editable changes', () => {
+    const request: ErpEntitySurface = {
+      ...surface,
+      fields: [
+        {
+          key: 'warehouse_id',
+          label: 'For warehouse',
+          type: 'ref',
+          refEntity: 'Warehouse',
+          editableIn: ['submitted'],
+        },
+        { key: 'notes', label: 'Notes', type: 'text' },
+      ],
+    };
+    const save = vi.fn();
+    const { container } = render(
+      <EntityForm
+        formId="request"
+        surface={request}
+        record={{ status: 'ordered', warehouse_id: 'w1' }}
+        onSubmit={save}
+      />,
+    );
+    expect(screen.getByRole('textbox', { name: 'For warehouse' })).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('combobox', { name: 'For warehouse' })).toBeNull();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), {
+      target: { value: 'Check' },
+    });
+    fireEvent.submit(container.querySelector('form')!);
+    expect(save).toHaveBeenCalledWith({ notes: 'Check' });
+  });
+
   it('jumps to the next empty field and restores a reset draft until another edit', () => {
     render(<EntityForm formId="contact" surface={surface} record={null} onSubmit={vi.fn()} />);
     const name = screen.getByRole<HTMLInputElement>('textbox', { name: 'Name' });

@@ -30,6 +30,7 @@ import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 interface QuickResult {
   readonly receipt_id?: string;
   readonly receipt_number?: string;
+  readonly bill_id?: string;
   readonly total?: number;
   readonly already_received?: boolean;
 }
@@ -63,6 +64,7 @@ export default function QuickReceivePage() {
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<readonly QuickLine[]>(() => [newLine()]);
+  const [removed, setRemoved] = useState<{ line: QuickLine; index: number } | null>(null);
   const [defaults, setDefaults] = useState<ReadonlyMap<string, number | null>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [problem, setProblem] = useState<ReceiveProblem | null>(null);
@@ -70,6 +72,7 @@ export default function QuickReceivePage() {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<QuickResult | null>(null);
   const attempt = useRef(crypto.randomUUID());
+  const submitting = useRef(false);
   const formRef = useRef<HTMLElement>(null);
   const addLineRef = useRef<HTMLButtonElement>(null);
   const focusKey = useRef<string | null>(null);
@@ -136,6 +139,7 @@ export default function QuickReceivePage() {
   };
 
   const reset = () => {
+    setRemoved(null);
     setStart({ supplierId, warehouseId, date });
     setLines([newLine()]);
     setDefaults(new Map());
@@ -151,14 +155,41 @@ export default function QuickReceivePage() {
     setLines((prev) => [...prev, line]);
   };
   const removeLine = (key: string) => {
+    const index = lines.findIndex((line) => line.key === key);
+    const line = lines[index];
+    if (!line || submitting.current) return;
+    setRemoved({ line, index });
+    setDefaults((prev) => {
+      const next = new Map(prev);
+      next.delete(key);
+      return next;
+    });
     focusKey.current = 'add';
     setLines((prev) => prev.filter((l) => l.key !== key));
     clearProblem(null, key);
   };
 
+  const duplicateLine = (source: QuickLine) => {
+    const copy = {
+      ...source,
+      key: newLine().key,
+      entry: { ...EMPTY_ENTRY, pack: source.entry.pack },
+    };
+    focusKey.current = copy.key;
+    setLines((prev) => [...prev, copy]);
+  };
+
+  const undoRemoval = () => {
+    if (!removed) return;
+    const { line, index } = removed;
+    setLines((prev) => [...prev.slice(0, index), line, ...prev.slice(index)]);
+    setRemoved(null);
+    focusKey.current = line.key;
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submitting.current || result) return;
     if (!tracking) {
       setError(
         trackingFailed
@@ -183,6 +214,7 @@ export default function QuickReceivePage() {
       if (built.field) setFailedTries((n) => n + 1);
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setProblem(null);
@@ -191,6 +223,7 @@ export default function QuickReceivePage() {
       attempt.current = crypto.randomUUID();
       refreshStock();
       invalidateErpResources('entity:GoodsReceipt:');
+      if (response?.bill_id) invalidateErpResources('entity:Invoice:');
       toast.push(
         response?.already_received ? 'This delivery was already received' : 'Goods received',
         response?.already_received ? 'info' : 'success',
@@ -199,6 +232,7 @@ export default function QuickReceivePage() {
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The goods were not received.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -209,113 +243,124 @@ export default function QuickReceivePage() {
       icon={PackagePlusIcon}
       eyebrow="Inventory"
       title="Receive without an order"
-      description="Goods a supplier delivered with no purchase order: the stock goes in at the costs you enter and a draft bill is raised for accounts payable."
+      description="Receive stock at the costs you enter. Your purchasing settings determine whether a draft bill is created."
     >
       <ErpStack className="max-w-4xl">
         {result ? (
           <ReceivedPanel
             message={`${result.receipt_number || 'Goods receipt'} posted for ${formatMoney(num(result.total), currency)}.`}
             receiptId={result.receipt_id}
+            billId={result.bill_id}
             againLabel="Receive another delivery"
             onAgain={reset}
           />
         ) : (
           <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
             {error && <ErpFormError>{error}</ErpFormError>}
-            {trackingFailed}
+            {trackingFailed && <ErpFormError>{TRACKING_UNKNOWN}</ErpFormError>}
             {!tracking && !trackingFailed && (
               <p role="status">Checking serial and batch requirements…</p>
             )}
-            <ErpSection title="From and into" padded collapsible={false}>
-              <ErpGrid min="20rem">
-                <Field label="Supplier" required error={problemAt('supplier')}>
-                  <RefPicker
-                    entity="Vendor"
-                    name="supplier_id"
-                    label="Supplier"
-                    required
-                    value={supplierId}
-                    onChange={(id) => {
-                      setSupplierId(id);
-                      clearProblem('supplier');
-                    }}
-                  />
-                </Field>
-                <Field
-                  label="Warehouse"
-                  hint="Leave blank to use the company’s receiving warehouse."
-                >
-                  <RefPicker
-                    entity="Warehouse"
-                    name="warehouse_id"
-                    value={warehouseId}
-                    onChange={setWarehouseId}
-                  />
-                </Field>
-                <Field label="Received on">
-                  <TextInput
-                    type="date"
-                    value={date}
-                    max={today}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </Field>
-                <Field label="Supplier reference" hint="Their delivery note or invoice number.">
-                  <TextInput
-                    placeholder="Delivery note 4471"
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                  />
-                </Field>
-                <Field label="Note" className="col-span-full">
-                  <TextInput
-                    placeholder="One carton was wet."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </Field>
-              </ErpGrid>
-            </ErpSection>
+            <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
+              <ErpStack>
+                <ErpSection title="From and into" padded collapsible={false}>
+                  <ErpGrid min="20rem">
+                    <Field label="Supplier" required error={problemAt('supplier')}>
+                      <RefPicker
+                        entity="Vendor"
+                        name="supplier_id"
+                        label="Supplier"
+                        required
+                        value={supplierId}
+                        onChange={(id) => {
+                          setSupplierId(id);
+                          clearProblem('supplier');
+                        }}
+                      />
+                    </Field>
+                    <Field
+                      label="Warehouse"
+                      hint="Leave blank to use the company’s receiving warehouse."
+                    >
+                      <RefPicker
+                        entity="Warehouse"
+                        name="warehouse_id"
+                        value={warehouseId}
+                        onChange={setWarehouseId}
+                      />
+                    </Field>
+                    <Field label="Received on">
+                      <TextInput
+                        type="date"
+                        value={date}
+                        max={today}
+                        onChange={(e) => setDate(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Supplier reference" hint="Their delivery note or invoice number.">
+                      <TextInput
+                        placeholder="Delivery note 4471"
+                        value={reference}
+                        onChange={(e) => setReference(e.target.value)}
+                      />
+                    </Field>
+                    <Field label="Note" className="col-span-full">
+                      <TextInput
+                        placeholder="One carton was wet."
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                      />
+                    </Field>
+                  </ErpGrid>
+                </ErpSection>
 
-            <ErpSection title="Items" count={lines.length} collapsible={false}>
-              <ul className="divide-y divide-edge" aria-label="Items received">
-                {lines.map((line, index) => (
-                  <QuickLineRow
-                    key={line.key}
-                    line={line}
-                    index={index}
-                    tracked={trackingOf(line)}
-                    units={units.unitsOf(line.productId, line.variantId)}
-                    own={units.ownUnitOf(line.productId, line.variantId)}
-                    currency={currency}
-                    canRemove={lines.length > 1}
-                    onChange={(patch) => update(line.key, patch)}
-                    onRemove={() => removeLine(line.key)}
-                    problemAt={(field) => problemAt(field, line.key)}
-                    itemRef={(el) => {
-                      if (el) itemInputs.current.set(line.key, el);
-                      else itemInputs.current.delete(line.key);
-                    }}
-                    onDefaultCost={(cost) =>
-                      setDefaults((prev) =>
-                        prev.get(line.key) === cost ? prev : new Map(prev).set(line.key, cost),
-                      )
-                    }
-                  />
-                ))}
-              </ul>
-              <div className="border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
-                <Btn
-                  ref={addLineRef}
-                  variant="ghost"
-                  size="xs"
-                  icon={<PlusIcon className="size-3.5" />}
-                  onClick={addLine}
-                >
-                  Add an item
-                </Btn>
-              </div>
-            </ErpSection>
+                <ErpSection title="Items" count={lines.length} collapsible={false}>
+                  <ul className="divide-y divide-edge" aria-label="Items received">
+                    {lines.map((line, index) => (
+                      <QuickLineRow
+                        key={line.key}
+                        line={line}
+                        index={index}
+                        tracked={trackingOf(line)}
+                        units={units.unitsOf(line.productId, line.variantId)}
+                        own={units.ownUnitOf(line.productId, line.variantId)}
+                        currency={currency}
+                        canRemove={lines.length > 1}
+                        onDuplicate={() => duplicateLine(line)}
+                        onChange={(patch) => update(line.key, patch)}
+                        onRemove={() => removeLine(line.key)}
+                        problemAt={(field) => problemAt(field, line.key)}
+                        itemRef={(el) => {
+                          if (el) itemInputs.current.set(line.key, el);
+                          else itemInputs.current.delete(line.key);
+                        }}
+                        onDefaultCost={(cost) =>
+                          setDefaults((prev) =>
+                            prev.get(line.key) === cost ? prev : new Map(prev).set(line.key, cost),
+                          )
+                        }
+                      />
+                    ))}
+                  </ul>
+                  <div className="flex flex-wrap gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
+                    <Btn
+                      ref={addLineRef}
+                      variant="ghost"
+                      size="xs"
+                      icon={<PlusIcon className="size-3.5" />}
+                      onClick={addLine}
+                    >
+                      Add an item
+                    </Btn>
+                    {removed && (
+                      <Btn type="button" variant="quiet" size="xs" onClick={undoRemoval}>
+                        Undo removal
+                      </Btn>
+                    )}
+                  </div>
+                </ErpSection>
+              </ErpStack>
+            </fieldset>
 
             <ErpToolbar
               label="Receipt total"

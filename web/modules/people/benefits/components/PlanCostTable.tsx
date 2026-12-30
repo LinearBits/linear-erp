@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheckIcon } from 'lucide-react';
-import { announce, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { announce, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
-import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { matchTerms } from '@erp/kit/termSearch';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -56,26 +56,32 @@ export function PlanCostTable({
   const navigate = useNavigate();
   const switchRef = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
+  const [tax, setTax] = useState('');
+  const [quarterly, setQuarterly] = useState(false);
   const [annual, setAnnual] = useScreenPref<boolean>('annual-projection', false);
   const [showUnenrolled, setShowUnenrolled] = useScreenPref<boolean>('unenrolled-plans', true);
   const [sort, setSort] = useScreenPref<string>('plan-cost-sort', DEFAULT_PLAN_COST_SORT, {
     allowed: PLAN_COST_SORTS,
   });
-  const factor = annual ? 12 : 1;
-  const period = annual ? 'year' : 'month';
+  const factor = annual ? 12 : quarterly ? 3 : 1;
+  const period = annual ? 'year' : quarterly ? 'quarter' : 'month';
+  const decimals = currencyMinorUnits(currency);
   const money = (value: number) => formatMoney(value * factor, currency);
 
-  const rows = useMemo(() => {
+  const matchingPlans = useMemo(() => {
     if (!canEnrollments) return [];
     const matches = matchTerms(query);
-    const shown = summary.plans.filter(
-      ({ plan, enrolled }) =>
-        (showUnenrolled || enrolled > 0) &&
+    return summary.plans.filter(
+      ({ plan }) =>
+        (!tax || plan.preTax === (tax === 'pre-tax')) &&
         matches(plan.name, plan.code, plan.provider, humanize(plan.type)),
     );
+  }, [canEnrollments, summary.plans, query, tax]);
+  const rows = useMemo(() => {
+    const shown = showUnenrolled ? matchingPlans : matchingPlans.filter((row) => row.enrolled > 0);
     return sortRowsBy(shown, sort, PLAN_COST_READERS);
-  }, [canEnrollments, showUnenrolled, summary.plans, sort, query]);
-  const searching = query.trim().length > 0;
+  }, [showUnenrolled, matchingPlans, sort]);
+  const searching = query.trim().length > 0 || Boolean(tax);
   const hiddenAll = !showUnenrolled && rows.length === 0 && summary.plans.length > 0;
   const canHide = !showUnenrolled || summary.plans.some((row) => row.enrolled === 0);
   const openPlan = (row: PlanCost) => void navigate(planLink(row.plan.id));
@@ -88,8 +94,8 @@ export function PlanCostTable({
     setShowUnenrolled(show);
     if (!ready) return;
     const listed = show
-      ? summary.plans.length
-      : summary.plans.filter((row) => row.enrolled > 0).length;
+      ? matchingPlans.length
+      : matchingPlans.filter((row) => row.enrolled > 0).length;
     announce(`${countOf(listed, 'plan')} listed`);
   };
 
@@ -164,8 +170,14 @@ export function PlanCostTable({
     money(total),
     enrolled > 0 ? money(total / enrolled) : '—',
   ];
-  const incomplete = !searching && summary.activeEnrollments !== enrolled;
-  const label = annual ? 'Annual projection by plan' : 'Monthly cost by plan';
+  const missing =
+    summary.activeEnrollments - summary.plans.reduce((sum, row) => sum + row.enrolled, 0);
+  const incomplete = missing > 0;
+  const label = annual
+    ? 'Annual projection by plan'
+    : quarterly
+      ? 'Quarterly projection by plan'
+      : 'Monthly cost by plan';
 
   return (
     <ErpSection
@@ -175,8 +187,8 @@ export function PlanCostTable({
       count={ready && canEnrollments ? rows.length : undefined}
       resetKeys={[rows]}
       description={
-        annual
-          ? 'Annual projection uses current monthly costs × 12, assuming coverage stays the same.'
+        factor > 1
+          ? `Projection uses monthly costs × ${factor}, assuming coverage stays the same.`
           : 'Amounts are monthly. Payroll charges each enrollment’s own costs, prorated to the days of a pay period it covers.'
       }
       actions={
@@ -190,7 +202,32 @@ export function PlanCostTable({
               onClear={() => setQuery('')}
               className="max-w-56"
             />
-            <ErpSwitch label="Annual projection" checked={annual} onChange={setAnnual} />
+            <select
+              className={cn(INPUT_CLS, 'erp-select w-auto')}
+              aria-label="Tax treatment"
+              value={tax}
+              onChange={(event) => setTax(event.target.value)}
+            >
+              <option value="">All tax treatments</option>
+              <option value="pre-tax">Pre-tax</option>
+              <option value="post-tax">After tax</option>
+            </select>
+            <ErpSwitch
+              label="Quarterly projection"
+              checked={quarterly && !annual}
+              onChange={(value) => {
+                setAnnual(false);
+                setQuarterly(value);
+              }}
+            />
+            <ErpSwitch
+              label="Annual projection"
+              checked={annual}
+              onChange={(value) => {
+                setQuarterly(false);
+                setAnnual(value);
+              }}
+            />
             {canHide && (
               <ErpSwitch
                 ref={switchRef}
@@ -219,9 +256,9 @@ export function PlanCostTable({
                   plan.provider,
                   enrolled,
                   currency,
-                  employeeMonthly * factor,
-                  employerMonthly * factor,
-                  totalMonthly * factor,
+                  (employeeMonthly * factor).toFixed(decimals),
+                  (employerMonthly * factor).toFixed(decimals),
+                  (totalMonthly * factor).toFixed(decimals),
                 ])
               }
             />
@@ -231,8 +268,7 @@ export function PlanCostTable({
     >
       {canEnrollments && ready && incomplete && (
         <p role="status" className={cn(chromeText.sm, 'px-3 py-2 text-warn')}>
-          {countOf(summary.activeEnrollments - enrolled, 'enrollment')} could not be matched to a
-          loaded plan.
+          {countOf(missing, 'enrollment')} could not be matched to a loaded plan.
         </p>
       )}
       <DataTable
@@ -256,8 +292,11 @@ export function PlanCostTable({
             : searching
               ? noMatchesEmpty({
                   title: 'No matching plans',
-                  hint: 'Try another plan, code or provider.',
-                  onClear: () => setQuery(''),
+                  hint: 'Try another plan, code, provider or tax treatment.',
+                  onClear: () => {
+                    setQuery('');
+                    setTax('');
+                  },
                 })
               : hiddenAll
                 ? noMatchesEmpty({

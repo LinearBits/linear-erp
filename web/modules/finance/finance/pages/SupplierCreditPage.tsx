@@ -1,10 +1,18 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from 'react';
 import { ReceiptTextIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, SkeletonText, TextArea, TextInput } from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
-import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
+import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -12,11 +20,12 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import { financePath, recordPath } from '../lib/links';
 import {
-  creditAll,
+  creditShare,
   creditEstimate,
   creditOutcomeText,
   creditProblem,
@@ -45,7 +54,21 @@ const emptyForm = (): CreditForm => ({
  */
 export default function SupplierCreditPage() {
   const [billId, setBillId] = useQueryParam('bill', '');
-  const preview = useErpResource<SupplierCreditPreview>(
+  return <SupplierCreditForm key={billId} billId={billId} setBillId={setBillId} />;
+}
+
+function SupplierCreditForm({
+  billId,
+  setBillId,
+}: {
+  readonly billId: string;
+  readonly setBillId: (id: string) => void;
+}) {
+  const can = useErpCan();
+  const [initial] = useState<CreditForm>(emptyForm);
+  const [form, setForm] = useState(initial);
+  const [saving, setSaving] = useState<'issue' | 'draft' | null>(null);
+  const preview = useReviewResource<SupplierCreditPreview>(
     billId ? `entity:Invoice:supplier-credit:${billId}` : null,
     (signal) =>
       callErpFunction<SupplierCreditPreview>(
@@ -55,10 +78,20 @@ export default function SupplierCreditPage() {
       ),
   );
   const [result, setResult] = useState<SupplierCreditResult | null>(null);
+  const dirty =
+    !result &&
+    (form.reason.trim() !== '' ||
+      form.reference.trim() !== '' ||
+      form.date !== initial.date ||
+      Object.values(form.amounts).some((amount) => amount.trim() !== ''));
+  const { guard, prompt } = useUnsavedChanges(dirty && saving === null, {
+    body: 'The credit note has not been saved.',
+  });
   const choose = (id: string) => {
-    setResult(null);
-    setBillId(id);
+    if (id !== billId && !saving) guard(() => setBillId(id));
   };
+  const refreshError = preview.lastError ?? preview.error;
+  const canCreate = can('invoice:create');
 
   return (
     <ErpPage
@@ -75,28 +108,49 @@ export default function SupplierCreditPage() {
       <ErpStack>
         <ErpPanel padded title="The bill" collapsible={false}>
           <Field label="Supplier bill" required>
-            <RefPicker
-              name="bill_id"
-              label="Supplier bill"
-              entity="Invoice"
-              filter={{ invoice_type: 'purchase' }}
-              value={billId}
-              allowCreate={false}
-              onChange={choose}
-            />
+            <fieldset disabled={saving !== null} className="m-0 min-w-0 border-0 p-0">
+              <RefPicker
+                name="bill_id"
+                label="Supplier bill"
+                entity="Invoice"
+                filter={{ invoice_type: 'purchase' }}
+                value={billId}
+                allowCreate={false}
+                onChange={choose}
+              />
+            </fieldset>
           </Field>
         </ErpPanel>
         {result ? (
           <CreditRecorded result={result} onAnother={() => choose('')} />
-        ) : preview.error && !preview.data ? (
-          <LoadFailed what="the bill" error={preview.error} onRetry={preview.reload} />
+        ) : refreshError && !preview.data ? (
+          <LoadFailed what="the bill" error={refreshError} onRetry={preview.reload} />
         ) : billId && !preview.data ? (
           <div role="status" aria-label="Loading the bill">
             <SkeletonText lines={5} />
           </div>
         ) : preview.data ? (
-          <CreditEntry key={billId} preview={preview.data} onRecorded={setResult} />
+          <>
+            {refreshError && (
+              <LoadFailed
+                what="the latest bill balance"
+                error={refreshError}
+                onRetry={preview.reload}
+              />
+            )}
+            {!canCreate && <Notice>You need permission to create supplier credit notes.</Notice>}
+            <CreditEntry
+              preview={preview.data}
+              form={form}
+              setForm={setForm}
+              saving={saving}
+              setSaving={setSaving}
+              canSave={canCreate && !refreshError && !preview.loading}
+              onRecorded={setResult}
+            />
+          </>
         ) : null}
+        {prompt}
       </ErpStack>
     </ErpPage>
   );
@@ -121,7 +175,7 @@ function CreditRecorded({
         <p role="status" className="m-0 text-ink">
           {draft
             ? `${money(result.total)} with tax. Nothing changes until you issue it.`
-            : `${result.credit_note_number ?? 'The credit note'} is for ${money(result.total)} with tax. ${creditOutcomeText(result, money)}`}
+            : `${result.credit_note_number ?? 'The credit note'} is for ${money(result.total)} with tax. ${creditOutcomeText(result, money)} Remaining balance on ${result.bill_number} is ${money(result.bill_balance)}.`}
         </p>
         <div className="flex flex-wrap gap-2">
           <ButtonLink
@@ -139,23 +193,27 @@ function CreditRecorded({
 
 function CreditEntry({
   preview,
+  form,
+  setForm,
+  saving,
+  setSaving,
+  canSave,
   onRecorded,
 }: {
   readonly preview: SupplierCreditPreview;
+  readonly form: CreditForm;
+  readonly setForm: Dispatch<SetStateAction<CreditForm>>;
+  readonly saving: 'issue' | 'draft' | null;
+  readonly setSaving: (value: 'issue' | 'draft' | null) => void;
+  readonly canSave: boolean;
   readonly onRecorded: (result: SupplierCreditResult) => void;
 }) {
-  const [form, setForm] = useState<CreditForm>(emptyForm);
   const [problem, setProblem] = useState<CreditProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<'issue' | 'draft' | null>(null);
+  const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const retry = useRetryKey();
   const money = (value: number) => formatMoney(value, preview.currency);
-  const dirty =
-    form.reason.trim() !== '' || Object.values(form.amounts).some((amount) => amount.trim() !== '');
-  const { prompt } = useUnsavedChanges(dirty && saving === null, {
-    body: 'The credit note has not been saved.',
-  });
   useEffect(() => {
     if (problem) focusFirstInvalid(formRef.current);
   }, [problem]);
@@ -166,12 +224,14 @@ function CreditEntry({
     setError(null);
   };
   const nothingLeft = preview.lines.every((line) => line.left <= 0);
+  const validation = creditProblem(preview, form, money);
+  const estimate = !validation || validation.line === 'reason' ? creditEstimate(preview, form) : 0;
 
   const save = async (draft: boolean) => {
-    if (saving) return;
-    const found = creditProblem(preview, form, money);
-    setProblem(found);
-    if (found) return;
+    if (!canSave || saving || submitting.current) return;
+    setProblem(validation);
+    if (validation) return;
+    submitting.current = true;
     setSaving(draft ? 'draft' : 'issue');
     setError(null);
     try {
@@ -197,6 +257,8 @@ function CreditEntry({
           ? failure.message
           : 'The credit note was not saved. Try again.',
       );
+    } finally {
+      submitting.current = false;
       setSaving(null);
     }
   };
@@ -279,17 +341,29 @@ function CreditEntry({
             </ul>
             {problem?.line === 'lines' && <Notice>{problem.text}</Notice>}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Btn
-                variant="quiet"
-                onClick={() =>
-                  set({ amounts: creditAll(preview, currencyMinorUnits(preview.currency)) })
-                }
-              >
-                Credit all of it
-              </Btn>
-              <p className={cn(chromeText.sm, 'erp-num m-0 text-ink')}>
-                With tax, about {money(creditEstimate(preview, form))}
-              </p>
+              <div className="flex flex-wrap gap-2">
+                {[25, 50, 100].map((percent) => (
+                  <Btn
+                    key={percent}
+                    variant="quiet"
+                    type="button"
+                    onClick={() => set({ amounts: creditShare(preview, percent) })}
+                  >
+                    {percent === 100 ? 'Credit all of it' : `Credit ${percent}% of remaining`}
+                  </Btn>
+                ))}
+                <Btn type="button" variant="quiet" onClick={() => set({ amounts: {} })}>
+                  Clear amounts
+                </Btn>
+              </div>
+              {estimate > 0 && (
+                <p className={cn(chromeText.sm, 'erp-num m-0 text-ink')}>
+                  With tax, about {money(estimate)} · Estimated bill balance{' '}
+                  {money(Math.max(0, preview.balance_due - estimate))}
+                  {estimate > preview.balance_due &&
+                    ` · Excess credit ${money(estimate - preview.balance_due)}`}
+                </p>
+              )}
             </div>
             <Field
               label="Reason"
@@ -326,7 +400,7 @@ function CreditEntry({
             <div className="flex flex-wrap justify-end gap-2">
               <Btn
                 loading={saving === 'draft'}
-                disabled={saving === 'issue'}
+                disabled={!canSave || saving === 'issue'}
                 onClick={() => void save(true)}
               >
                 Save as draft
@@ -335,7 +409,7 @@ function CreditEntry({
                 type="submit"
                 variant="primary"
                 loading={saving === 'issue'}
-                disabled={saving === 'draft'}
+                disabled={!canSave || saving === 'draft'}
               >
                 Record credit note
               </Btn>
@@ -343,7 +417,6 @@ function CreditEntry({
           </>
         )}
       </form>
-      {prompt}
     </ErpPanel>
   );
 }

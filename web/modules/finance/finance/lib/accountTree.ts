@@ -155,9 +155,9 @@ export interface TreeView {
   readonly hideInactive?: boolean | undefined;
   /** Hide accounts whose rolled-up balance is zero. */
   readonly hideZero?: boolean | undefined;
+  readonly decimals?: number | undefined;
+  readonly side?: string | undefined;
 }
-
-const ZERO = 0.005;
 
 function matches(node: AccountNode, query: string): boolean {
   return `${node.code} ${node.name}`.toLowerCase().includes(query);
@@ -167,28 +167,39 @@ function matches(node: AccountNode, query: string): boolean {
 export function visibleRows(groups: readonly AccountTypeGroup[], view: TreeView): TreeRow[] {
   const query = (view.query ?? '').trim().toLowerCase();
   const out: TreeRow[] = [];
-  const keep = (node: AccountNode): boolean => {
-    if (view.hideInactive && !node.active) return node.children.some(keep);
-    if (view.hideZero && Math.abs(node.total) < ZERO) return false;
-    if (!query) return true;
-    return matches(node, query) || node.children.some(keep);
+  const halfUnit = 0.5 / 10 ** (view.decimals ?? 2);
+  const match = (node: AccountNode) =>
+    (!view.hideInactive || node.active) &&
+    (!view.hideZero || Math.abs(node.total) >= halfUnit) &&
+    (!view.side ||
+      (view.side === 'negative' ? node.balance <= -halfUnit : node.balance >= halfUnit)) &&
+    matches(node, query);
+  const kept = new Set<string>();
+  const visit = (node: AccountNode): boolean => {
+    const hasMatch = node.children.map(visit).some(Boolean);
+    if (!hasMatch && !match(node)) return false;
+    kept.add(node.id);
+    return true;
   };
+  for (const group of groups) group.roots.forEach(visit);
+  const keep = (node: AccountNode) => kept.has(node.id);
+  const autoExpand = query !== '' || Boolean(view.side);
   const walk = (node: AccountNode, depth: number) => {
     if (!keep(node)) return;
-    const expanded = query !== '' || !view.collapsed.has(node.id);
+    const expanded = autoExpand || !view.collapsed.has(node.id);
     out.push({
       kind: 'account',
       node,
       depth,
       expanded,
-      context: query !== '' && !matches(node, query),
+      context: !match(node),
     });
     if (expanded) for (const child of node.children) walk(child, depth + 1);
   };
   for (const group of groups) {
     const roots = group.roots.filter(keep);
-    if (roots.length === 0 && (query || view.hideZero || view.hideInactive)) continue;
-    const expanded = query !== '' || !view.collapsed.has(`type:${group.type}`);
+    if (roots.length === 0 && (autoExpand || view.hideZero || view.hideInactive)) continue;
+    const expanded = autoExpand || !view.collapsed.has(`type:${group.type}`);
     out.push({ kind: 'group', group, expanded });
     if (expanded) for (const root of roots) walk(root, 0);
   }

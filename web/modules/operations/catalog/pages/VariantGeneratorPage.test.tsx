@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   createEntity: vi.fn(),
   updateEntity: vi.fn(),
+  listEntities: vi.fn(),
+  truncated: false,
   attributes: null as Record<string, unknown>[] | null,
 }));
 
@@ -30,7 +32,11 @@ const answers: Record<string, () => unknown> = {
     product_type: 'variant',
   }),
   'entity:Product:catalog-generate:gone': () => null,
-  'entity:ProductVariant:catalog-generate:p1': () => ({ items: [], total: 0 }),
+  'entity:ProductVariant:catalog-generate:p1': () => ({
+    items: [],
+    total: 0,
+    truncated: mocks.truncated,
+  }),
   'entity:ProductAttribute:catalog-generate': () => ({
     items: mocks.attributes ?? [
       { id: 'a1', attribute_name: 'Size', use_in_variants: true, values: ['S', 'M', 'L'] },
@@ -55,7 +61,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp-platform/api/client', () => ({
   createEntity: mocks.createEntity,
-  listEntities: vi.fn(),
+  listEntities: mocks.listEntities,
   updateEntity: mocks.updateEntity,
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -95,6 +101,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 }));
 
 import VariantGeneratorPage from './VariantGeneratorPage';
+import { readExistingVariants } from './useVariantGeneratorData';
 
 function Where() {
   const location = useLocation();
@@ -117,11 +124,81 @@ afterEach(() => {
   mocks.push.mockReset();
   mocks.createEntity.mockReset();
   mocks.updateEntity.mockReset();
+  mocks.listEntities.mockReset();
+  mocks.truncated = false;
   mocks.attributes = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('VariantGeneratorPage', () => {
+  it('checks variants beyond the first page and rejects repeated pages', async () => {
+    const first = { page: 1, total: 2, items: [{ id: 'v1' }], hasMore: true };
+    const second = {
+      page: 2,
+      total: 2,
+      items: [{ id: 'v2', attributes: { Size: 'M' } }],
+      hasMore: false,
+    };
+    const signal = new AbortController().signal;
+    mocks.listEntities.mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const variants = await readExistingVariants('p1', signal);
+    expect(variants).toEqual({
+      items: [...first.items, ...second.items],
+      total: 2,
+      truncated: false,
+    });
+    expect(mocks.listEntities).toHaveBeenLastCalledWith(
+      'ProductVariant',
+      expect.objectContaining({
+        page: 2,
+        sort: 'id',
+        filter: { product_id: 'p1' },
+        signal,
+      }),
+    );
+    mocks.listEntities.mockResolvedValueOnce(first).mockResolvedValueOnce(first);
+    expect((await readExistingVariants('p1', signal)).truncated).toBe(true);
+  });
+
+  it('blocks creation when the list of existing variants is incomplete', () => {
+    mocks.truncated = true;
+    renderGenerator();
+    fireEvent.click(screen.getByRole('button', { name: 'S' }));
+    expect(screen.getByRole('button', { name: 'Create 1 variant' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(screen.getByText(/variant list was incomplete/)).toBeTruthy();
+  });
+
+  it('selects only visible combinations and retries failed items without restoring exclusions', async () => {
+    mocks.createEntity
+      .mockResolvedValueOnce({ id: 'v1' })
+      .mockRejectedValueOnce(new Error('Failed'))
+      .mockResolvedValue({ id: 'v2' });
+    renderGenerator();
+    for (const name of ['S', 'M', 'L']) fireEvent.click(screen.getByRole('button', { name }));
+    const search = screen.getByRole('searchbox', { name: 'Search combinations' });
+    fireEvent.change(search, { target: { value: 'LS-L' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect visible' }));
+    expect(screen.getByRole('button', { name: 'Create 2 variants' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Select visible' }));
+    expect(screen.getByRole('button', { name: 'Create 3 variants' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Deselect visible' }));
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create 2 variants' }));
+    const retry = await screen.findByRole('button', { name: 'Retry 1 failed variant' });
+    expect(screen.getByRole('checkbox', { name: /shirt - L/ })).toHaveProperty('checked', false);
+    expect(screen.getByRole('checkbox', { name: /shirt - S/ })).toHaveProperty('disabled', true);
+    fireEvent.click(retry);
+    await waitFor(() => expect(location()).toBe('/erp/catalog/products/p1?tab=variants'));
+    expect(mocks.createEntity.mock.calls.map(([, payload]) => payload.attributes.Size)).toEqual([
+      'S',
+      'M',
+      'M',
+    ]);
+  });
+
   it('combines the picked values into the variants to create', () => {
     renderGenerator();
     const size = screen.getByRole('group', { name: 'Size' });

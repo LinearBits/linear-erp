@@ -8,10 +8,12 @@ export function ComposerVariantSelect({
   productId,
   value,
   onChange,
+  onPending,
 }: {
   readonly productId: string;
   readonly value: string;
   readonly onChange: (id: string) => void;
+  readonly onPending?: (pending: boolean) => void;
 }) {
   const autoPickedFor = useRef('');
   const variants = useErpResource(`entity:ProductVariant:composer:${productId}`, (signal) =>
@@ -29,6 +31,11 @@ export function ComposerVariantSelect({
     ),
   );
   const rows = variants.data?.items ?? [];
+  const pending = !value && (!variants.data || rows.length > 0);
+  const reportPending = useEffectEvent(() => onPending?.(pending));
+  useEffect(() => {
+    reportPending();
+  }, [productId, pending]);
   const applyAuto = useEffectEvent((id: string) => {
     autoPickedFor.current = productId;
     onChange(id);

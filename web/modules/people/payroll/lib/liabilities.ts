@@ -63,7 +63,7 @@ export function runAccrual(run: ErpRecord): number {
   );
 }
 
-const MONTH = /^(\d{4}-\d{2})/;
+const MONTH = /^(\d{4}-(?:0[1-9]|1[0-2]))(?:$|-)/;
 
 function monthOf(value: unknown): string | null {
   return typeof value === 'string' ? (MONTH.exec(value)?.[1] ?? null) : null;
@@ -104,7 +104,7 @@ export function inMonthScope(month: string | null, year: number, selected: strin
 }
 
 /** open: part of it is still owed · settled: accrued and paid over · quiet: nothing accrued. */
-export type MonthState = 'open' | 'settled' | 'quiet';
+export type MonthState = 'open' | 'settled' | 'quiet' | 'unknown';
 
 export interface LiabilityMonth {
   readonly month: string;
@@ -129,7 +129,7 @@ export function liabilityMonths(
       added,
       remitted: remitted.get(month) ?? 0,
       stillOwed,
-      state: stillOwed > 0 ? 'open' : added > 0 ? 'settled' : 'quiet',
+      state: stillOwed > 0 ? 'open' : added === 0 ? 'quiet' : open ? 'settled' : 'unknown',
     };
   });
 }

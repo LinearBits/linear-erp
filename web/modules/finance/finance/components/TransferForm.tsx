@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'rea
 import { ArrowRightIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -9,9 +10,11 @@ import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
-import { accountCurrency, accountLabel } from '../lib/moneyAccounts';
+import { accountCurrency, accountLabel, moneyAccounts } from '../lib/moneyAccounts';
 import {
   buildTransfer,
+  calculateArrival,
+  changeDebitConvention,
   transferTotals,
   type TransferDraft,
   type TransferField,
@@ -50,23 +53,33 @@ export function TransferForm({
   readonly onSaved: () => void;
 }) {
   const toast = useToast();
+  const canTransfer = useErpCan()('journalentry:create');
   const retry = useRetryKey();
   const errorId = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const accounts = useAccounts();
   const [draft, setDraft] = useState(initial);
+  const [includesFee, setIncludesFee] = useState(false);
+  const [rate, setRate] = useState('');
   const [problem, setProblem] = useState<TransferProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const dirty =
-    !saved && (Object.keys(draft) as TransferField[]).some((key) => draft[key] !== initial[key]);
+    !saved &&
+    (includesFee ||
+      rate !== '' ||
+      (Object.keys(draft) as TransferField[]).some((key) => draft[key] !== initial[key]));
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'The transfer you entered has not been recorded.',
   });
 
   const byId = useMemo(
-    () => new Map((accounts.data?.items ?? []).map((a) => [String(a.id), a] as const)),
+    () =>
+      new Map(
+        moneyAccounts(accounts.data?.items, 'transfer').map((a) => [String(a.id), a] as const),
+      ),
     [accounts.data],
   );
   const from = byId.get(draft.from);
@@ -76,26 +89,78 @@ export function TransferForm({
     to: accountCurrency(to, currency),
   };
   const converts = Boolean(from && to) && currencies.from !== currencies.to;
-  const totals = from && to ? transferTotals(draft, currencies) : null;
+  const totals = from && to && from !== to ? transferTotals(draft, currencies, includesFee) : null;
+  const accountError = accounts.lastError ?? accounts.error;
+  const blocked = !canTransfer || !accounts.data || accounts.loading || Boolean(accountError);
 
   useEffect(() => {
     if (problem) focusFirstInvalid(formRef.current);
   }, [problem]);
 
   const set = (field: TransferField) => (value: string) => {
-    setDraft((d) => ({ ...d, [field]: value }));
-    setProblem((p) => (p?.field === field ? null : p));
+    if (saving || draft[field] === value) return;
+    const accountChanged = field === 'from' || field === 'to';
+    if (accountChanged || field === 'received') setRate('');
+    const newCurrency = accountCurrency(byId.get(value), currency);
+    const sourceChanged = field === 'from' && Boolean(from) && newCurrency !== currencies.from;
+    setDraft((d) => ({
+      ...d,
+      [field]: value,
+      ...(accountChanged ? { received: '' } : {}),
+      ...(sourceChanged ? { amount: '', fee: '' } : {}),
+    }));
+    setError(null);
+    setProblem(null);
+  };
+  const swap = () => {
+    if (!from || !to || saving) return;
+    setRate('');
+    setDraft((d) => ({
+      ...d,
+      from: d.to,
+      to: d.from,
+      ...(converts ? { amount: '', fee: '', received: '' } : {}),
+    }));
+    setProblem(null);
+    setError(null);
   };
   const errorOf = (field: TransferField) => (problem?.field === field ? problem.error : undefined);
 
+  const applyRate = () => {
+    const result = calculateArrival(draft, currencies, includesFee, rate);
+    if ('error' in result) {
+      setProblem(result);
+      return;
+    }
+    set('received')(result.received);
+    setRate('');
+    setProblem(null);
+  };
+
+  const reset = () => {
+    setDraft(initial);
+    setIncludesFee(false);
+    setRate('');
+    setError(null);
+    setProblem(null);
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
-    const built = buildTransfer(draft, currencies, today);
+    if (saving || submitting.current || blocked || saved || rate.trim()) return;
+    if ((draft.from && !from) || (draft.to && !to)) {
+      setProblem({
+        field: draft.from && !from ? 'from' : 'to',
+        error: 'Choose an available account.',
+      });
+      return;
+    }
+    const built = buildTransfer(draft, currencies, today, includesFee);
     if ('error' in built) {
       setProblem(built);
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setProblem(null);
@@ -114,6 +179,7 @@ export function TransferForm({
         err instanceof Error && err.message ? err.message : 'Could not record the transfer.',
       );
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -130,9 +196,24 @@ export function TransferForm({
         aria-describedby={error ? errorId : undefined}
       >
         {error && <Notice id={errorId}>{error}</Notice>}
-        {accounts.error && !accounts.data && (
-          <LoadFailed what="your accounts" error={accounts.error} onRetry={accounts.reload} />
+        {!canTransfer && <Notice>You need permission to create journal entries.</Notice>}
+        {accountError && (
+          <LoadFailed what="your accounts" error={accountError} onRetry={accounts.reload} />
         )}
+        <div className="flex flex-wrap gap-2">
+          <Btn
+            type="button"
+            variant="quiet"
+            className="self-start"
+            disabled={!from || !to || saving}
+            onClick={swap}
+          >
+            Swap accounts
+          </Btn>
+          <Btn type="button" variant="quiet" disabled={!dirty || saving} onClick={reset}>
+            Reset transfer
+          </Btn>
+        </div>
         <ErpGrid min="13rem" fit>
           <Field label="Money leaves" required error={errorOf('from')}>
             <MoneyAccountSelect
@@ -156,10 +237,16 @@ export function TransferForm({
             />
           </Field>
           <Field
-            label={`Amount moved (${currencies.from})`}
+            label={`${includesFee ? 'Total debit' : 'Amount moved'} (${currencies.from})`}
             required
             error={errorOf('amount')}
-            hint={converts ? undefined : 'What arrives in the other account.'}
+            hint={
+              includesFee
+                ? 'The fee is deducted from this total.'
+                : converts
+                  ? undefined
+                  : 'What arrives in the other account.'
+            }
           >
             <TextInput
               inputMode="decimal"
@@ -168,6 +255,40 @@ export function TransferForm({
               onChange={(e) => set('amount')(e.target.value)}
             />
           </Field>
+          {converts && (
+            <div className="flex min-w-0 items-start gap-2">
+              <Field
+                label={`Exchange rate (1 ${currencies.from} in ${currencies.to})`}
+                hint="Apply the rate to the amount before fees."
+                className="min-w-0 flex-1"
+              >
+                <TextInput
+                  inputMode="decimal"
+                  value={rate}
+                  disabled={saving}
+                  onChange={(e) => {
+                    setRate(e.target.value);
+                    setProblem(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (rate.trim()) applyRate();
+                    }
+                  }}
+                />
+              </Field>
+              <Btn
+                type="button"
+                variant="quiet"
+                className="mt-6 shrink-0"
+                disabled={saving || !rate.trim()}
+                onClick={applyRate}
+              >
+                Apply rate
+              </Btn>
+            </div>
+          )}
           {converts && (
             <Field
               label={`Amount that arrived (${currencies.to})`}
@@ -186,7 +307,11 @@ export function TransferForm({
           <Field
             label={`Fee (${currencies.from})`}
             error={errorOf('fee')}
-            hint="Optional. Taken on top of the amount and posted as a bank charge."
+            hint={
+              includesFee
+                ? 'Included in the debit and posted as a bank charge.'
+                : 'Optional. Taken on top of the amount and posted as a bank charge.'
+            }
           >
             <TextInput
               inputMode="decimal"
@@ -220,6 +345,24 @@ export function TransferForm({
             />
           </Field>
         </ErpGrid>
+        <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}>
+          <input
+            type="checkbox"
+            className="erp-check accent-[var(--eh)]"
+            disabled={saving}
+            checked={includesFee}
+            onChange={(event) => {
+              setDraft((d) => ({
+                ...d,
+                amount: changeDebitConvention(d, currencies.from, includesFee),
+              }));
+              setIncludesFee(event.target.checked);
+              setProblem(null);
+              setError(null);
+            }}
+          />
+          Amount includes the fee
+        </label>
         {totals && (
           <p
             className={cn(
@@ -241,13 +384,24 @@ export function TransferForm({
                 {formatMoney(totals.arrives, currencies.to)}
               </strong>
             </span>
+            {totals.rate && (
+              <span className="basis-full">
+                Implied rate before fees · 1 {currencies.from} ={' '}
+                {Number(totals.rate.toPrecision(6))} {currencies.to}
+              </span>
+            )}
           </p>
         )}
         <div className="flex justify-end gap-2 pt-1">
           <Btn variant="ghost" onClick={() => guard(onCancel)} disabled={saving}>
             Cancel
           </Btn>
-          <Btn variant="primary" type="submit" loading={saving}>
+          <Btn
+            variant="primary"
+            type="submit"
+            loading={saving}
+            disabled={blocked || saved || Boolean(rate.trim())}
+          >
             {saving ? 'Recording…' : 'Record transfer'}
           </Btn>
         </div>

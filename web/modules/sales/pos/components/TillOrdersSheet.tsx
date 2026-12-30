@@ -14,6 +14,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
+import { ErpSwitch } from '@erp/components/PageKit';
+import { Segments } from '@erp/components/Segments';
 import { Sheet } from '@erp/components/Sheet';
 import {
   findTillOrders,
@@ -24,6 +26,22 @@ import {
 } from '../lib/tillOrders';
 import type { TillTenders } from '../lib/posApi';
 import { TillOrderSheet } from './TillOrderSheet';
+
+const FILTERS = [
+  { value: 'all', label: 'All', matches: () => true },
+  { value: 'due', label: 'Balance due', matches: (row: TillOrderRow) => row.left_to_pay > 0 },
+  {
+    value: 'ready',
+    label: 'Paid layaways',
+    matches: (row: TillOrderRow) => Boolean(row.collect_by) && row.left_to_pay <= 0,
+  },
+  {
+    value: 'late',
+    label: 'Past collection date',
+    matches: (row: TillOrderRow) => row.late === true,
+  },
+] as const;
+type Filter = (typeof FILTERS)[number]['value'];
 
 function OrderRow({ row, onPick }: { readonly row: TillOrderRow; readonly onPick: () => void }) {
   return (
@@ -80,25 +98,42 @@ export function TillOrdersSheet({
   const registerId = String(session['register_id'] ?? '');
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
+  const [layaways, setLayaways] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<TillOrderRef | null>(start ?? null);
   const found = useErpResource(
-    online && !open ? `pos:till-orders:find:${registerId}:${query}` : null,
-    (signal) => findTillOrders(registerId, query, signal),
+    online && !open ? `pos:till-orders:find:${registerId}:${layaways}:${query}` : null,
+    (signal) => findTillOrders(registerId, query, signal, layaways),
   );
   if (open && online)
     return (
       <TillOrderSheet
-        key={open.id}
+        key={`${registerId}:${open.document}:${open.id}`}
         session={session}
         accepted={accepted}
         target={open}
-        startPaid={open.id === start?.id ? startPaid : undefined}
+        startPaid={
+          open.id === start?.id && open.document === start.document ? startPaid : undefined
+        }
         onBack={() => setOpen(null)}
         onClose={onClose}
       />
     );
-  const rows = found.data?.items ?? [];
-  const heading = query ? `Orders matching “${query}”` : 'Waiting for money or to be collected';
+  const items = found.data?.items ?? [];
+  const rows = items.filter(
+    FILTERS.find((option) => option.value === filter)?.matches ?? FILTERS[0].matches,
+  );
+  const heading = query
+    ? `Orders matching “${query}”`
+    : layaways
+      ? 'Goods set aside'
+      : 'Waiting for money or to be collected';
+  const reset = () => {
+    setText('');
+    setQuery('');
+    setFilter('all');
+    setLayaways(false);
+  };
   return (
     <Sheet
       open
@@ -113,10 +148,15 @@ export function TillOrdersSheet({
       ) : (
         <div className="flex flex-col gap-3">
           <form
-            className="flex items-end gap-2"
+            className="flex flex-wrap items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              setQuery(text.trim());
+              const next = text.trim();
+              if (query === next) found.reload();
+              else {
+                setQuery(next);
+                setFilter('all');
+              }
             }}
           >
             <Field label="Customer name, phone or order number" className="flex-1">
@@ -128,14 +168,49 @@ export function TillOrdersSheet({
                 data-pos-scan=""
                 onChange={(e) => {
                   setText(e.target.value);
-                  if (e.target.value.trim() === '') setQuery('');
+                  if (e.target.value.trim() === '') {
+                    setQuery('');
+                    setFilter('all');
+                  }
                 }}
               />
             </Field>
-            <Btn variant="primary" type="submit" icon={<SearchIcon className="size-3.5" />}>
+            <Btn
+              variant="primary"
+              type="submit"
+              loading={found.loading}
+              icon={<SearchIcon className="size-3.5" />}
+            >
               Find
             </Btn>
+            {(text || query || filter !== 'all' || layaways) && (
+              <Btn variant="quiet" type="button" onClick={reset}>
+                Clear filters
+              </Btn>
+            )}
           </form>
+          {(found.data?.layaway_on || layaways) && (
+            <ErpSwitch
+              label="Layaways only"
+              checked={layaways}
+              onChange={(on) => {
+                setLayaways(on);
+                setFilter('all');
+              }}
+            />
+          )}
+          {items.length > 0 && (
+            <Segments<Filter>
+              label="Loaded orders"
+              options={FILTERS.map(({ value, label, matches }) => ({
+                value,
+                label,
+                count: items.filter(matches).length,
+              }))}
+              value={filter}
+              onChange={setFilter}
+            />
+          )}
           <h3 className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
             {heading}
           </h3>
@@ -161,32 +236,39 @@ export function TillOrdersSheet({
             <EmptyState
               className="py-6"
               icon={<PackageCheckIcon />}
-              title={query ? 'No open order matches' : 'Nothing is waiting'}
+              title={
+                filter !== 'all'
+                  ? 'No loaded orders match this filter'
+                  : query
+                    ? 'No open order matches'
+                    : 'Nothing is waiting'
+              }
               hint={
-                query
-                  ? 'Only open sales orders and accepted quotations are listed. Check the name or the number.'
-                  : found.data.layaway_on
-                    ? 'Goods set aside and orders that ask for a deposit are listed here. To set goods aside, add them to an order, choose the customer and press Set aside.'
-                    : 'Orders that ask for a deposit are listed here. Search for any other order by its customer or number.'
+                filter !== 'all'
+                  ? 'Show all loaded orders or narrow the search by customer or order number.'
+                  : query
+                    ? 'Only open sales orders and accepted quotations are listed. Check the name or the number.'
+                    : found.data.layaway_on
+                      ? 'Goods set aside and orders that ask for a deposit are listed here. To set goods aside, add them to an order, choose the customer and press Set aside.'
+                      : 'Orders that ask for a deposit are listed here. Search for any other order by its customer or number.'
               }
             />
           ) : (
-            <>
-              <ul aria-label={heading} className="m-0 flex list-none flex-col p-0">
-                {rows.map((row) => (
-                  <OrderRow
-                    key={row.id}
-                    row={row}
-                    onPick={() => setOpen({ document: row.document, id: row.id })}
-                  />
-                ))}
-              </ul>
-              {found.data.has_more && (
-                <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-                  More orders match. Search for the customer or the number to narrow it down.
-                </p>
-              )}
-            </>
+            <ul aria-label={heading} className="m-0 flex list-none flex-col p-0">
+              {rows.map((row) => (
+                <OrderRow
+                  key={`${row.document}:${row.id}`}
+                  row={row}
+                  onPick={() => setOpen({ document: row.document, id: row.id })}
+                />
+              ))}
+            </ul>
+          )}
+          {found.data?.has_more && (
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              More orders match. Filters count only the orders loaded here. Search by customer or
+              order number to narrow the list.
+            </p>
           )}
         </div>
       )}

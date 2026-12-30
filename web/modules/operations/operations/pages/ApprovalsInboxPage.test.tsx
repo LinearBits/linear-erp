@@ -134,6 +134,7 @@ function PageKeys() {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   failing.clear();
   lastErrors.clear();
   refused.clear();
@@ -355,6 +356,48 @@ describe('ApprovalsInboxPage', () => {
     expect(screen.getByText(/^Updated/).textContent).toMatch(/2 min/);
   });
 
+  it('combines text and stage filters while retaining the inbox totals', () => {
+    waitingItems = [
+      {
+        ...request('a', 'expense'),
+        raw_payload: { reference: 'PO-42', message: 'Annual renewal' },
+      },
+      { ...request('b', 'expense'), decides_for: 'omar', raw_payload: { reference: 'PO-13' } },
+    ];
+    renderInbox('/erp/operations/inbox');
+    fireEvent.change(screen.getByLabelText('Search requests'), { target: { value: 'renewal 42' } });
+    expect(screen.getByText('1 of 2 listed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Request stage'), { target: { value: 'stand-in' } });
+    expect(screen.getByText('No matching requests')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('2 of 2 listed')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Request stage'), { target: { value: 'stand-in' } });
+    expect(screen.getByText('1 of 2 listed')).toBeTruthy();
+    expect(screen.getByText('You decide this for Omar.')).toBeTruthy();
+  });
+
+  it('orders dated stages ahead of undated requests and updates overdue status without a reload', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T09:00:00Z') });
+    waitingItems = [
+      request('a', 'expense'),
+      {
+        ...request('b', 'leave_request'),
+        chain: {
+          id: 'c1',
+          stage_due_at: '2026-12-01T09:00:30Z',
+          stages: [{ name: 'Manager' }],
+        },
+      },
+    ];
+    renderInbox('/erp/operations/inbox');
+    fireEvent.change(screen.getByLabelText('Order requests'), { target: { value: 'deadline' } });
+    const queue = screen.getByRole('list', { name: 'Approval requests' });
+    expect(queue.firstElementChild?.textContent).toContain('Leave request');
+    expect(within(queue).queryByText('Overdue')).toBeNull();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(within(queue).getByText('Overdue')).toBeTruthy();
+  });
+
   it('offers to clear a kind filter that hides every request', () => {
     waitingItems = [request('a', 'expense'), request('b', 'leave_request')];
     renderInbox('/erp/operations/inbox?type=budget');
@@ -564,6 +607,9 @@ describe('ApprovalsInboxPage', () => {
       .closest<HTMLElement>('[role="status"]');
     expect(line?.getAttribute('aria-live')).toBe('off');
     expect(screen.getByRole('list', { name: 'Approval requests' }).children).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(decideCall).not.toHaveBeenCalled();
     if (!line) throw new Error('no quiet failure line');
     fireEvent.click(within(line).getByRole('button', { name: 'Try again' }));
     expect(reloads.get(WAITING)).toHaveBeenCalledTimes(1);

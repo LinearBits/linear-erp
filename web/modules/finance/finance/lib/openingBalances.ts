@@ -177,6 +177,46 @@ export function openingSignature(draft: OpeningDraft): string {
   ]);
 }
 
+export function openingDraftRows(
+  draft: OpeningDraft,
+  accounts: readonly AccountRef[],
+  base: string,
+): string[][] {
+  const names = new Map(accounts.map((a) => [a.id, a.name]));
+  return [
+    ...draft.lines
+      .filter((line) => !isBlankLine(line))
+      .map((line) => [
+        draft.cutoverDate,
+        'Trial balance',
+        names.get(line.account_id) ?? line.label,
+        '',
+        '',
+        '',
+        base,
+        '',
+        line.debit,
+        line.credit,
+        '',
+      ]),
+    ...draft.documents
+      .filter((doc) => !isBlankDocument(doc))
+      .map((doc) => [
+        draft.cutoverDate,
+        doc.side + ' ' + doc.kind,
+        doc.party_name || doc.label,
+        doc.number,
+        doc.date,
+        doc.due_date,
+        doc.currency || base,
+        doc.rate,
+        '',
+        '',
+        doc.amount,
+      ]),
+  ];
+}
+
 export interface OpeningPayload {
   readonly cutover_date: string;
   readonly lines: readonly OpeningLine[];

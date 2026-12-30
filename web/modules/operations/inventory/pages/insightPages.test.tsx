@@ -395,6 +395,7 @@ const fixtures = (): Record<string, Read> => ({
     },
     error: null,
   },
+  'entity:ApprovalWorkflow:stock-count:': { data: false, error: null },
   'entity:StockCount:review-lines:': {
     data: [
       {
@@ -516,7 +517,7 @@ import MovementFlowPage from './MovementFlowPage';
 import BatchExpiryPage from './BatchExpiryPage';
 import LowStockPage from './LowStockPage';
 import ValuationReportPage from './ValuationReportPage';
-import { normalizeClosingValuation } from '../lib/valuation';
+import { normalizeClosingValuation, normalizeValuation } from '../lib/valuation';
 import CogsReportPage from './CogsReportPage';
 import LandedCostPage from './LandedCostPage';
 import SerialTracePage from './SerialTracePage';
@@ -682,6 +683,77 @@ describe('InventoryDashboardPage', () => {
 });
 
 describe('StockMatrixPage', () => {
+  it('focuses a warehouse without changing totals and opens the matching movements', () => {
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Warehouse columns' }), {
+      target: { value: 'w1' },
+    });
+    expect(where()).toContain('warehouse=w1');
+    expect(screen.queryByRole('columnheader', { name: 'ANX' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'All locations' })).toBeTruthy();
+    const row = screen.getByText('Nut').closest('tr')!;
+    expect(within(row).getByText('7')).toBeTruthy();
+    fireEvent.click(screen.getByRole('link', { name: /Stock movements for Bolt at Main/ }));
+    expect(where()).toBe('/erp/inventory/movements?f.product_id=p1&f.warehouse_id=w1');
+  });
+
+  it('hides mixed-unit totals and movement links when restricted', () => {
+    denied.add('stockmovement:view');
+    reads['entity:Product:matrix:'] = {
+      data: {
+        items: [
+          { id: 'p1', name: 'Bolt', unit_of_measure: 'pc' },
+          { id: 'p2', name: 'Nut', unit_of_measure: 'kg' },
+        ],
+        total: 2,
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table');
+    expect(screen.getByText(/items use different units/)).toBeTruthy();
+    expect(screen.getByText('kg')).toBeTruthy();
+    expect(screen.getByText('pc')).toBeTruthy();
+    expect(screen.queryByText('This page (2)')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Stock movements for/ })).toBeNull();
+  });
+
+  it('explains a variant shortage without treating its threshold as a product threshold', () => {
+    reads['entity:StockLevel:low-stock:products'] = {
+      data: {
+        count: 1,
+        items: [
+          {
+            product_id: 'p1',
+            variant_id: 'v1',
+            variant_name: 'Small',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            on_hand: 1,
+            threshold: 9,
+            suggested_quantity: 12,
+          },
+        ],
+      },
+      error: null,
+    };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=review&warehouse=w2');
+    const panel = within(screen.getByRole('region', { name: 'Bolt' }));
+    expect(panel.getByText('Small · Annex')).toBeTruthy();
+    expect(panel.getByText(/Short by 8/)).toBeTruthy();
+    expect(panel.getByText('Suggested order 12')).toBeTruthy();
+    expect(panel.getByText('5')).toBeTruthy();
+    expect(panel.queryByRole('link', { name: /^Main/ })).toBeNull();
+  });
+
+  it('flags incomplete low-stock results and ignores unavailable warehouse selections', () => {
+    reads['entity:StockLevel:low-stock:products'] = { data: undefined, error: 'Failed' };
+    show(StockMatrixPage, '/erp/inventory/matrix?view=table&warehouse=missing');
+    expect(screen.getByText(/Low stock results are incomplete/)).toBeTruthy();
+    expect(screen.getByText(/selected warehouse is unavailable/)).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'MAIN' })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: 'ANX' })).toBeTruthy();
+  });
+
   it('defaults to a product review on a phone and permits an explicit matrix view', () => {
     const native = window.matchMedia.bind(window);
     const media = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
@@ -1128,6 +1200,96 @@ describe('LowStockPage', () => {
 });
 
 describe('ValuationReportPage', () => {
+  it('distinguishes recorded free stock from unknown cost and displays four-decimal rates', () => {
+    reads['entity:StockLevel:valuation'] = {
+      data: normalizeValuation({
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Free',
+            quantity: 2,
+            unit_cost: 0,
+            cost_unknown: false,
+          },
+          {
+            product_id: 'p2',
+            product_name: 'Bulk',
+            quantity: 1000.0123,
+            unit_cost: 0.004,
+            total_value: 4,
+            cost_unknown: false,
+          },
+          { product_id: 'p3', product_name: 'Legacy', quantity: 1, unit_cost: 0 },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation');
+    const table = screen.getByRole('table', { name: /Stock valuation/ });
+    expect(within(table).getByText('Unknown')).toBeTruthy();
+    expect(within(table).getByText('$0.004')).toBeTruthy();
+    expect(within(table).getByText('1,000.0123')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Review stock'), { target: { value: 'cost' } });
+    expect(within(table).getByText('Legacy')).toBeTruthy();
+    expect(within(table).queryByText('Free')).toBeNull();
+  });
+
+  it('finds missing costs even on negative lines and focuses the same product across warehouses', () => {
+    reads['entity:StockLevel:valuation'] = {
+      data: normalizeValuation({
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            quantity: -2,
+            cost_unknown: true,
+          },
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            quantity: 5,
+            unit_cost: 2,
+            total_value: 10,
+          },
+          {
+            product_id: 'p2',
+            product_name: 'Nut',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            quantity: 4,
+            unit_cost: 1,
+            product_deleted: true,
+          },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation?issue=cost&warehouse=w1');
+    const table = screen.getByRole('table', { name: /Stock valuation/ });
+    expect(within(table).getByText('Unknown')).toBeTruthy();
+    expect(within(table).getByText('Negative stock')).toBeTruthy();
+    fireEvent.click(within(table).getByRole('button', { name: 'Show Bolt across warehouses' }));
+    expect(where()).toBe('/erp/inventory/valuation?product=p1');
+    expect(within(table).getByText('Annex')).toBeTruthy();
+    expect(within(table).getByText('$10.00', { selector: 'tfoot td' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /All products · Bolt/ }));
+    fireEvent.change(screen.getByLabelText('Review stock'), { target: { value: 'deleted' } });
+    expect(within(table).getByText('Nut', { exact: false })).toBeTruthy();
+    expect(within(table).queryByText('Bolt')).toBeNull();
+  });
+
+  it('does not silently substitute current stock for an invalid closing date', () => {
+    show(ValuationReportPage, '/erp/inventory/valuation?as_of=9999-12-31');
+    expect(screen.getByText('Choose a valid date through today.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /Stock valuation/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show stock now' }));
+    expect(screen.getByRole('table', { name: /Stock valuation/ })).toBeTruthy();
+  });
+
   it('values the stock and keeps a search in the address until it is cleared', async () => {
     show(ValuationReportPage, '/erp/inventory/valuation');
     expect(screen.getByLabelText('Valuation')).toBeTruthy();

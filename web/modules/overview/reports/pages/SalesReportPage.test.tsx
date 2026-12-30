@@ -44,7 +44,23 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     if (key?.startsWith('reports:sales:')) state.lastKey = key;
     return {
-      data: !state.failing && key?.startsWith('reports:sales:') ? report : undefined,
+      data:
+        !state.failing && key?.startsWith('reports:sales:')
+          ? key.endsWith(':cmp')
+            ? {
+                ...report,
+                previous_period: {
+                  date_from: '2026-10-29',
+                  date_to: '2026-10-31',
+                  net: 100,
+                  sales: 100,
+                  returns: 0,
+                  transactions: 4,
+                  average_sale: 25,
+                },
+              }
+            : report
+          : undefined,
       loading: state.loading,
       error: state.failing ? 'The server is unavailable' : null,
       errorStatus: state.failing ? 503 : null,
@@ -99,6 +115,35 @@ const firstCells = (table: HTMLElement) =>
   [...table.querySelectorAll('tbody tr')].map((row) => row.querySelector('td')?.textContent);
 
 describe('SalesReportPage', () => {
+  it('opens a comparison from a link and steps back with the same register and location', () => {
+    renderAt(`${custom}&location=w1&register=r1&compare=1`);
+    const comparison = screen.getByRole('table', { name: 'Sales period comparison' });
+    expect(within(comparison).getByText(formatMoney(170, 'USD'))).toBeTruthy();
+    expect(within(comparison).getByText('+170%')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Export sales comparison' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open previous period' }));
+    expect(state.lastKey).toBe('reports:sales:2026-10-29:2026-10-31:daily:w1:r1:cmp');
+    fireEvent.click(screen.getByRole('switch', { name: 'Compare previous period' }));
+    expect(state.lastKey).toContain(':plain');
+    expect(screen.queryByRole('table', { name: 'Sales period comparison' })).toBeNull();
+  });
+
+  it('filters products and cashiers independently and totals only visible cashiers', () => {
+    renderAt(custom);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a best seller' }), {
+      target: { value: 'pen' },
+    });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a cashier' }), {
+      target: { value: 'ana' },
+    });
+    expect(firstCells(screen.getByRole('table', { name: /Top 20 products/ }))).toEqual(['Pen']);
+    const cashiers = screen.getByRole('table', { name: 'Sales and returns by cashier' });
+    expect(firstCells(cashiers)).toEqual(['Ana']);
+    expect(within(cashiers).getByText('Total shown').closest('tr')?.textContent).toContain(
+      formatMoney(70, 'USD'),
+    );
+  });
+
   it('shows the totals, the breakdowns and a cashier total row', () => {
     renderAt(custom);
     expect(screen.getByLabelText('Sales totals')).toBeTruthy();

@@ -391,6 +391,69 @@ describe('AdjustStockPage', () => {
 });
 
 describe('NewTransferPage', () => {
+  it('filters item options without losing a selection and clears quantity when replacing it', () => {
+    reads['refs:'] = {
+      data: new Map([
+        ['p1', 'Bolt'],
+        ['p2', 'Washer'],
+      ]),
+      error: null,
+    };
+    reads['entity:StockLevel:transfer:'] = {
+      data: {
+        items: [
+          { id: 'sl1', product_id: 'p1', quantity_available: 2 },
+          { id: 'sl2', product_id: 'p2', quantity_available: 5 },
+        ],
+        total: 2,
+      },
+      error: null,
+    };
+    show(NewTransferPage, '/erp/inventory/new-transfer');
+    type('From warehouse', 'w1');
+    type('Item 1', 'sl1', 'combobox');
+    type('Quantity', '2', 'spinbutton');
+    fireEvent.change(screen.getByLabelText('Search transfer items'), { target: { value: 'wash' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    const next = screen.getByRole('combobox', { name: 'Item 2' });
+    expect(within(next).queryByRole('option', { name: /Bolt/ })).toBeNull();
+    expect(within(next).getByRole('option', { name: /Washer/ })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'sl1');
+    type('Item 1', 'sl2', 'combobox');
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[0]).toHaveProperty('value', '');
+  });
+
+  it('fills only the quantity left after other lines, including fractional amounts', () => {
+    show(NewTransferPage, '/erp/inventory/new-transfer');
+    type('From warehouse', 'w1');
+    type('Item 1', 'sl1', 'combobox');
+    type('Quantity', '0.75', 'spinbutton');
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    type('Item 2', 'sl1', 'combobox');
+    fireEvent.click(screen.getByRole('button', { name: 'Use available quantity for item 2' }));
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1]).toHaveProperty(
+      'value',
+      '1.25',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Use available quantity for item 1' }),
+    ).toHaveProperty('disabled', true);
+  });
+
+  it.each(['track_serial_numbers', 'track_batches'])(
+    'keeps quantity shortcuts off for %s',
+    (flag) => {
+      reads['entity:Product:tracking:'] = {
+        data: new Map([['p1', { id: 'p1', [flag]: true }]]),
+        error: null,
+      };
+      show(NewTransferPage, '/erp/inventory/new-transfer');
+      type('From warehouse', 'w1');
+      type('Item 1', 'sl1', 'combobox');
+      expect(screen.queryByRole('button', { name: /Use available quantity/ })).toBeNull();
+    },
+  );
+
   it('marks the destination when it is the source', async () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
@@ -458,6 +521,12 @@ describe('NewTransferPage', () => {
     expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveProperty('value', '2');
     expect(screen.queryByRole('combobox', { name: 'Item 2' })).toBeNull();
     expect(screen.getByText(/1 suggested item no longer available here/)).toBeTruthy();
+    expect(screen.getByText(/Reduced 1 suggested quantity to the available stock/)).toBeTruthy();
+    type('From warehouse', 'w3');
+    fireEvent.click(screen.getByRole('button', { name: 'Change and clear items' }));
+    expect(screen.queryByText(/suggested quantity/)).toBeNull();
+    expect(screen.queryByText(/suggested item no longer available/)).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', '');
   });
 
   it('asks before Cancel drops the transfer', () => {
@@ -583,8 +652,25 @@ describe('QuickReceivePage', () => {
     );
   });
 
+  it('duplicates an item without its quantity and restores a removed line', () => {
+    show(QuickReceivePage, url);
+    type('Line 1 item', 'p1');
+    type('Quantity', '2', 'spinbutton');
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
+    expect(screen.getByRole('textbox', { name: 'Line 2 item' })).toHaveProperty('value', 'p1');
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1]).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove line 1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }));
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[0]).toHaveProperty('value', '2');
+  });
+
   it('receives at the default cost and hands focus to the receipt', async () => {
-    callErpFunction.mockResolvedValue({ receipt_number: 'GR-5', receipt_id: 'r5', total: 6 });
+    callErpFunction.mockResolvedValue({
+      receipt_number: 'GR-5',
+      receipt_id: 'r5',
+      bill_id: 'b5',
+      total: 6,
+    });
     show(QuickReceivePage, url);
     type('Supplier', 'v1');
     type('Warehouse', 'w1');
@@ -592,6 +678,12 @@ describe('QuickReceivePage', () => {
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
     await waitFor(() => expect(document.activeElement?.textContent).toContain('GR-5 posted'));
+    expect(screen.getByRole('link', { name: 'Open receipt' }).getAttribute('href')).toBe(
+      '/erp/inventory/receipts?record=r5',
+    );
+    expect(screen.getByRole('link', { name: 'Open supplier bill' }).getAttribute('href')).toBe(
+      '/erp/finance/bills?record=b5',
+    );
     expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
     expect(callErpFunction).toHaveBeenCalledWith(
       'quickReceive',

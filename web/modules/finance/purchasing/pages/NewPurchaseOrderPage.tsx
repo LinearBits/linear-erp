@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ClipboardListIcon } from 'lucide-react';
 import {
@@ -50,6 +50,8 @@ export default function NewPurchaseOrderPage() {
   const [notes, setNotes] = useState('');
   const custom = useCustomFieldDraft('PurchaseOrder');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const [error, setError] = useState('');
   const vendor = useErpResource(supplier ? `entity:Vendor:purchase:${supplier}` : null, (signal) =>
     getEntity('Vendor', supplier, signal),
@@ -60,7 +62,26 @@ export default function NewPurchaseOrderPage() {
   const supplierTerms = String(vendor.data?.['payment_terms'] ?? '');
   const termsValue =
     terms ?? (PAYMENT_TERMS.some((t) => t.value === supplierTerms) ? supplierTerms : '');
-  const ready = Boolean(vendor.data && !vendor.error && currency && draft.ready === lines.length);
+  const vendorError = vendor.error ?? vendor.lastError;
+  const customProblems = custom.problems();
+  const ready = Boolean(
+    vendor.data &&
+    !vendor.loading &&
+    !vendorError &&
+    currency &&
+    draft.ready === lines.length &&
+    !draft.variants.loading &&
+    !draft.variants.lastError &&
+    !draft.variants.data?.truncated &&
+    !customProblems.length,
+  );
+  const reviewLine = () => {
+    const target = form.current?.querySelector<HTMLElement>(
+      '.erp-draft-missing :is(input:not([type="hidden"]),button[aria-haspopup]), [data-incomplete]',
+    );
+    target?.scrollIntoView?.({ block: 'center' });
+    target?.focus({ preventScroll: true });
+  };
   useUnsavedChanges(
     Boolean(
       supplier ||
@@ -75,7 +96,8 @@ export default function NewPurchaseOrderPage() {
   );
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !ready) return;
+    if (busy || submitting.current || !ready) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
@@ -101,6 +123,7 @@ export default function NewPurchaseOrderPage() {
     } catch (cause) {
       setError(errorText(cause, 'The purchase order could not be saved.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
@@ -111,7 +134,7 @@ export default function NewPurchaseOrderPage() {
       eyebrow="Purchasing"
       title="New purchase order"
     >
-      <form onSubmit={(event) => void submit(event)}>
+      <form ref={form} onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">
           <div className="erp-draft-frame">
             <ErpStack>
@@ -160,9 +183,9 @@ export default function NewPurchaseOrderPage() {
                     }}
                   />
                 </Field>
-                {vendor.error && (
+                {vendorError && (
                   <div role="alert">
-                    {vendor.error}{' '}
+                    {vendorError}{' '}
                     <Btn type="button" size="xs" onClick={vendor.reload}>
                       Retry supplier
                     </Btn>
@@ -251,6 +274,14 @@ export default function NewPurchaseOrderPage() {
               terms={PAYMENT_TERMS.find((term) => term.value === termsValue)?.label}
               ready={ready}
             >
+              {customProblems.length > 0 && (
+                <p className="text-sm text-ink2">{customProblems.join(' ')}</p>
+              )}
+              {draft.ready < lines.length && !draft.variants.loading && (
+                <Btn type="button" variant="quiet" onClick={reviewLine}>
+                  Review first unfinished line
+                </Btn>
+              )}
               {error && (
                 <p role="alert" className="text-sm text-bad">
                   {error}

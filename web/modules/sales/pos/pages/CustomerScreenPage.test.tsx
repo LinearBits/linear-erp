@@ -1,10 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { displayChannelName, type DisplayState } from '../lib/customerDisplay';
+import { DISPLAY_STALE_MS, displayChannelName, type DisplayState } from '../lib/customerDisplay';
+import { useDisplayPublisher, type DisplayDraft } from '../lib/useDisplayChannel';
 import CustomerScreenPage from './CustomerScreenPage';
 
 /** One browser's channels: a message reaches every other channel of the name. */
@@ -64,6 +65,46 @@ afterEach(() => {
 });
 
 describe('CustomerScreenPage', () => {
+  it('drops an interrupted cart and reconnects without fetching customer data', () => {
+    vi.useFakeTimers();
+    try {
+      show('/erp/pos/customer-screen?register=reg-1');
+      post({ type: 'state', state: cart });
+      expect(screen.getByText('Bread loaf')).toBeTruthy();
+      act(() => vi.advanceTimersByTime(DISPLAY_STALE_MS));
+      expect(screen.queryByText('Bread loaf')).toBeNull();
+      expect(screen.getByText('Waiting for the till')).toBeTruthy();
+      const hello = vi.fn();
+      till.onmessage = hello;
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+      expect(hello).toHaveBeenCalledWith({ data: { type: 'hello' } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps a newer cart when a previous till closes late', () => {
+    show('/erp/pos/customer-screen?register=reg-1');
+    post({ type: 'state', state: { ...cart, at: 10 } });
+    post({ type: 'closed', registerId: 'reg-1', at: 9 });
+    expect(screen.getByText('Bread loaf')).toBeTruthy();
+    post({ type: 'closed', registerId: 'reg-1', at: 11 });
+    expect(screen.queryByText('Bread loaf')).toBeNull();
+  });
+
+  it('closes the display when the till detaches its cart without unmounting', () => {
+    function Publisher({ draft }: { readonly draft: DisplayDraft | null }) {
+      useDisplayPublisher('reg-1', draft);
+      return null;
+    }
+    show('/erp/pos/customer-screen?register=reg-1');
+    const publisher = render(<Publisher draft={cart} />);
+    expect(screen.getByText('Bread loaf')).toBeTruthy();
+    publisher.rerender(<Publisher draft={null} />);
+    expect(screen.queryByText('Bread loaf')).toBeNull();
+    expect(screen.getByText('Waiting for the till')).toBeTruthy();
+  });
+
   it('follows the till from an empty cart to the change, with no app around it', () => {
     show('/erp/pos/customer-screen?register=reg-1');
     expect(document.documentElement.dataset['posRegister']).toBe('shopper');

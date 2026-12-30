@@ -5,13 +5,14 @@ import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpApiError } from '@erp-platform/api/http';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as LoadNotice } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -26,7 +27,9 @@ import {
   hasEdits,
   isCovered,
   linesTotal,
+  suggestionLabel,
   visibleGroups,
+  type DraftLine,
   type SupplierGroup,
 } from '../lib/reorder';
 import { refreshPurchasing } from '../lib/refresh';
@@ -58,9 +61,17 @@ export default function ReorderPage() {
   const edits = useMemo(() => ({ unpicked, quantities, costs }), [unpicked, quantities, costs]);
   /** The supplier picked for each group without a usual one. */
   const [chosen, setChosen] = useState<Record<string, string>>({});
-  const [drafted, setDrafted] = useState<Record<string, Drafted>>({});
-  const requestIds = useRef(new Map<string, string>());
+  const [drafted, setDrafted] = useState<Record<string, readonly Drafted[]>>({});
+  const drafting = useRef(false);
+  const [retry, setRetry] = useState<{
+    readonly key: string;
+    readonly requestId: string;
+    readonly lines: readonly DraftLine[];
+    readonly groups: readonly SupplierGroup[];
+  } | null>(null);
+  const retryKey = retry?.key ?? null;
   const [busy, setBusy] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const [error, setError] = useState<{ readonly group: string; readonly message: string } | null>(
     null,
   );
@@ -69,8 +80,24 @@ export default function ReorderPage() {
   const supplierOf = (group: SupplierGroup) => group.supplierId || chosen[group.key] || '';
   const linesOf = (group: SupplierGroup) =>
     draftLines(group.suggestions, edits, supplierOf(group)).lines;
-  const waiting = groups.filter((group) => !drafted[group.key]);
+  const term = query.trim().toLowerCase();
+  const matching = groups.filter(
+    (group) =>
+      !term ||
+      [
+        str(data.data?.vendors.get(group.supplierId)?.['name']),
+        data.data?.warehouses.get(group.warehouseId) ?? '',
+        ...group.suggestions.flatMap((s) => [suggestionLabel(s), s.sku]),
+      ].some((value) => value.toLowerCase().includes(term)),
+  );
+  const waiting = matching.filter((group) => !drafted[group.key]);
   const toOrder = waiting.flatMap(linesOf);
+  const partialCost = toOrder.some(
+    (line) => line.unit_price === undefined && line.pack_price === undefined,
+  );
+  const readError = data.error ?? data.lastError ?? null;
+  const stale = data.loading || !data.data || Boolean(readError);
+  const frozen = stale || busy !== null || retryKey !== null;
   const orderable = waiting.filter(
     (group) =>
       supplierOf(group) &&
@@ -80,19 +107,24 @@ export default function ReorderPage() {
   const covered = useMemo(() => suggestions.filter(isCovered).length, [suggestions]);
   const supplierCount = new Set(suggestions.map((s) => s.supplierId).filter(Boolean)).size;
   // Items open orders already cover need nothing ordered: hiding them leaves the draft unchanged.
-  const shownGroups = useMemo(() => visibleGroups(groups, showCovered), [groups, showCovered]);
-  useUnsavedChanges(hasEdits(suggestions, edits, new Set(Object.keys(drafted))));
+  const shownGroups = visibleGroups(matching, showCovered);
+  useUnsavedChanges(
+    retryKey !== null || hasEdits(suggestions, edits, new Set(Object.keys(drafted))),
+  );
 
-  const pick = (key: string, on: boolean) =>
+  const pick = (keys: readonly string[], on: boolean) =>
     setUnpicked((current) => {
       const next = new Set(current);
-      if (on) next.delete(key);
-      else next.add(key);
+      for (const key of keys) {
+        if (on) next.delete(key);
+        else next.add(key);
+      }
       return next;
     });
 
   // A refresh re-reads the plan: edits already drafted into an order are dropped.
   const refresh = () => {
+    if (drafting.current || retryKey || data.loading) return;
     const done = new Set(
       groups.filter((g) => drafted[g.key]).flatMap((g) => g.suggestions.map((s) => s.key)),
     );
@@ -109,24 +141,34 @@ export default function ReorderPage() {
   };
 
   const draft = async (key: string, chosenGroups: readonly SupplierGroup[]) => {
-    const lines = chosenGroups.flatMap(linesOf);
-    if (lines.length === 0 || busy !== null || !currency) return;
+    const lines = retry?.lines ?? chosenGroups.flatMap(linesOf);
+    if (
+      lines.length === 0 ||
+      drafting.current ||
+      busy !== null ||
+      !currency ||
+      stale ||
+      (retryKey && retryKey !== key)
+    )
+      return;
+    drafting.current = true;
     // Kept after a failure: trying again returns the orders a lost reply already drafted.
-    const requestId = requestIds.current.get(key) ?? crypto.randomUUID();
-    requestIds.current.set(key, requestId);
+    const requestId = retry?.requestId ?? crypto.randomUUID();
+    const submitted = retry?.groups ?? chosenGroups;
     setBusy(key);
     setError(null);
     try {
       const result = await draftReorder(requestId, lines);
-      requestIds.current.delete(key);
-      const done: Record<string, Drafted> = {};
-      for (const group of chosenGroups) {
-        const order = result.orders.find(
+      setRetry(null);
+      const done: Record<string, readonly Drafted[]> = {};
+      for (const group of submitted) {
+        const orders = result.orders.filter(
           (o) =>
             groupKey(o.supplier_id, o.warehouse_id ?? '') ===
             groupKey(supplierOf(group), group.warehouseId),
         );
-        if (order) done[group.key] = { id: order.id, number: order.order_number };
+        if (orders.length)
+          done[group.key] = orders.map((order) => ({ id: order.id, number: order.order_number }));
       }
       setDrafted((current) => ({ ...current, ...done }));
       refreshPurchasing();
@@ -135,6 +177,12 @@ export default function ReorderPage() {
         return key === ALL && supplier ? `${supplier} (${s.reason})` : s.reason;
       });
       if (left.length > 0) setError({ group: key, message: `Not drafted: ${left.join('; ')}.` });
+      else if (result.orders.reduce((count, order) => count + order.lines, 0) < lines.length)
+        setError({
+          group: key,
+          message:
+            'Some lines were not drafted. Review the orders and refresh the stock plan before trying again.',
+        });
       const [first] = result.orders;
       if (first)
         toast.push(
@@ -144,8 +192,14 @@ export default function ReorderPage() {
           'success',
         );
     } catch (err) {
+      if (err instanceof ErpApiError && err.status >= 400 && err.status < 500) {
+        setRetry(null);
+      } else {
+        setRetry({ key, requestId, lines, groups: submitted });
+      }
       setError({ group: key, message: errorText(err, 'The purchase order was not drafted.') });
     } finally {
+      drafting.current = false;
       setBusy(null);
     }
   };
@@ -163,19 +217,34 @@ export default function ReorderPage() {
               variant="primary"
               size="sm"
               loading={busy === ALL}
-              disabled={(busy !== null && busy !== ALL) || !currency}
+              disabled={
+                stale ||
+                (busy !== null && busy !== ALL) ||
+                !currency ||
+                Boolean(retryKey && retryKey !== ALL)
+              }
               icon={<ClipboardPlusIcon className="size-3.5" />}
               onClick={() => void draft(ALL, orderable)}
             >
               {`Draft all ${formatCount(orderable.length)} orders`}
             </Btn>
           )}
-          <RefreshButton loading={data.loading} updatedAt={data.updatedAt} onClick={refresh} />
+          <RefreshButton
+            loading={data.loading || busy !== null}
+            disabled={data.loading || busy !== null || Boolean(retryKey)}
+            updatedAt={data.updatedAt}
+            onClick={refresh}
+          />
         </>
       }
     >
       <ErpStack>
         {error?.group === ALL && <ErpFormError>{error.message}</ErpFormError>}
+        {retryKey && (
+          <p role="status" className={cn(chromeText.sm, 'text-ink2')}>
+            Retry the same draft to confirm whether it was saved before changing your selection.
+          </p>
+        )}
         {!data.data && !data.error ? (
           <KpiStripSkeleton count={4} />
         ) : (
@@ -198,8 +267,8 @@ export default function ReorderPage() {
             />
             <StatTile
               label="Estimated cost"
-              value={formatMoney(linesTotal(toOrder), currency)}
-              hint="At the supplier’s price, else cost"
+              value={partialCost ? '—' : formatMoney(linesTotal(toOrder), currency)}
+              hint={partialCost ? 'Some prices are unknown' : 'At the supplier’s price, else cost'}
             />
             <StatTile
               label="Already on order"
@@ -209,11 +278,11 @@ export default function ReorderPage() {
             />
           </KpiRow>
         )}
-        {data.error && data.data && (
+        {readError && data.data && (
           <LoadNotice
             quiet
             what="the latest stock levels"
-            error={data.error}
+            error={readError}
             onRetry={data.reload}
           />
         )}
@@ -245,7 +314,7 @@ export default function ReorderPage() {
               <TransferSuggestions
                 groups={transfers}
                 warehouses={data.data.warehouses}
-                canTransfer={can('stocktransfer:create')}
+                canTransfer={!frozen && can('stocktransfer:create')}
                 canOpenProduct={canOpenProduct}
               />
             )}
@@ -254,9 +323,23 @@ export default function ReorderPage() {
                 sticky
                 label="Reorder view"
                 start={
-                  <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                    {`${countOf(suggestions.length, 'item')} to buy · ${countOf(supplierCount, 'supplier')} · ${countOf(toOrder.length, 'line')} to order`}
-                  </span>
+                  <>
+                    <SearchField
+                      label="Find reorder groups"
+                      placeholder="Item, SKU, supplier or warehouse"
+                      value={query}
+                      onChange={(value) => {
+                        if (!frozen) setQuery(value);
+                      }}
+                      onClear={() => {
+                        if (!frozen) setQuery('');
+                      }}
+                      className="w-64 max-w-full"
+                    />
+                    <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                      {`${countOf(shownGroups.length, 'group')} · ${countOf(toOrder.length, 'line')} to order`}
+                    </span>
+                  </>
                 }
                 end={
                   <ErpSwitch
@@ -270,16 +353,27 @@ export default function ReorderPage() {
             )}
             {suggestions.length > 0 && shownGroups.length === 0 ? (
               <div className="rounded-[var(--radius)] border border-dashed border-edge2 bg-panel">
-                <EmptyState
-                  icon={<PackageCheckIcon />}
-                  title="Everything low is already on order"
-                  hint="Show the items already on order to review them."
-                  action={
-                    <Btn size="xs" onClick={() => setShowCovered(true)}>
-                      Show items on order
-                    </Btn>
-                  }
-                />
+                {term ? (
+                  <EmptyState
+                    title="No matching groups"
+                    action={
+                      <Btn size="xs" onClick={() => setQuery('')}>
+                        Clear search
+                      </Btn>
+                    }
+                  />
+                ) : (
+                  <EmptyState
+                    icon={<PackageCheckIcon />}
+                    title="Everything low is already on order"
+                    hint="Show the items already on order to review them."
+                    action={
+                      <Btn size="xs" onClick={() => setShowCovered(true)}>
+                        Show items on order
+                      </Btn>
+                    }
+                  />
+                )}
               </div>
             ) : (
               shownGroups.map(({ group, rows }) => (
@@ -295,9 +389,15 @@ export default function ReorderPage() {
                   drafted={drafted[group.key]}
                   error={error?.group === group.key ? error.message : null}
                   busy={busy === group.key}
-                  blocked={busy !== null && busy !== group.key}
+                  blocked={
+                    stale ||
+                    (busy !== null && busy !== group.key) ||
+                    Boolean(retryKey && retryKey !== group.key)
+                  }
+                  frozen={frozen}
                   onChoose={(id) => setChosen((current) => ({ ...current, [group.key]: id }))}
-                  onPick={pick}
+                  onPick={(key, on) => pick([key], on)}
+                  onSelect={pick}
                   onQuantity={(k, value) =>
                     setQuantities((current) => ({ ...current, [k]: value }))
                   }

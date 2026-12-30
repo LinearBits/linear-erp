@@ -53,7 +53,7 @@ export const ROLE_ONBOARDING_PACKS: readonly OnboardingPack[] = [
   },
 ];
 
-function normalizeTitle(text: string): string {
+export function normalizeTitle(text: string): string {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 

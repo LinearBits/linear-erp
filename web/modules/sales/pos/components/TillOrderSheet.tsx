@@ -67,7 +67,7 @@ export function TillOrderSheet({
   const [step, setStep] = useState<Step>(null);
   const [result, setResult] = useState<TillOrderResult | null>(null);
   const [printing, setPrinting] = useState(false);
-  const read = useErpResource(tillOrderKey(target), (signal) =>
+  const read = useErpResource(tillOrderKey(registerId, target), (signal) =>
     getTillOrder(registerId, target, signal),
   );
   const data = read.data;

@@ -68,9 +68,16 @@ export function orderingLink(link: string, origin: string): string {
 export function draftProblem(draft: OnlineOrderPageDraft, tableService: boolean): string {
   const hours = hoursProblem(draft.hours);
   if (hours) return hours;
-  if (!(draft.prep_minutes >= 0 && draft.prep_minutes <= 600))
+  if (!(
+    Number.isInteger(draft.prep_minutes) &&
+    draft.prep_minutes >= 0 &&
+    draft.prep_minutes <= 600
+  ))
     return 'An order takes 0 to 600 minutes to prepare.';
-  if (!(draft.min_order >= 0)) return 'The smallest order must be zero or more.';
+  if (!(draft.min_order >= 0 && draft.min_order <= 1e9))
+    return 'The smallest order must be zero or more and at most one billion.';
+  if ([draft.category_ids, draft.product_ids, draft.sold_out_ids].some((ids) => ids.length > 500))
+    return 'Choose at most 500 categories, products or sold-out items per list.';
   if (!draft.open) return '';
   if (!tableService)
     return 'Turn on “Hospitality & KDS mode” in the point of sale settings before you open the page.';

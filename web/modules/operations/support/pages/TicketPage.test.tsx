@@ -10,6 +10,7 @@ const TICKET = 'entity:Ticket:support-thread:t1';
 const COMMENTS = 'entity:TicketComment:support-thread:t1';
 const TARGET = 'fn:getTicketReplyTarget:t1';
 const failing = new Set<string>();
+const stale = new Set<string>();
 const reloads = new Map<string, ReturnType<typeof vi.fn>>();
 const reloadOf = (key: string) => {
   const existing = reloads.get(key);
@@ -53,6 +54,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: key && !failed ? answers[key] : undefined,
       error: failed ? 'Offline' : null,
+      lastError: key && stale.has(key) ? 'Offline' : null,
       errorStatus: null,
       loading: false,
       updatedAt: key && !failed ? Date.now() - 60_000 : null,
@@ -94,6 +96,7 @@ import TicketPage from './TicketPage';
 afterEach(() => {
   cleanup();
   failing.clear();
+  stale.clear();
   reloads.clear();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -153,6 +156,29 @@ describe('TicketPage', () => {
     fireEvent.keyDown(document.body, { key: 'r' });
     expect(document.activeElement).toBe(box);
     expect(screen.getByTestId('shortcuts').textContent).toContain('r: Write a reply');
+    expect(reloads.get(TICKET)).not.toHaveBeenCalled();
+    box.blur();
+    fireEvent.keyDown(document.body, { key: 'u' });
+    expect(reloads.get(TICKET)).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps public and internal drafts separate while changing the audience', () => {
+    renderTicket();
+    const toggle = screen.getByRole('switch', { name: 'Internal note' });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Reply' }), {
+      target: { value: 'Hello' },
+    });
+    fireEvent.click(toggle);
+    const note = screen.getByRole('textbox', { name: /Internal note/ });
+    expect(note).toHaveProperty('value', '');
+    fireEvent.change(note, { target: { value: 'Check the warranty internally' } });
+    fireEvent.click(toggle);
+    expect(screen.getByRole('textbox', { name: 'Reply' })).toHaveProperty('value', 'Hello');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('textbox', { name: /Internal note/ })).toHaveProperty(
+      'value',
+      'Check the warranty internally',
+    );
   });
 
   it('names the send shortcut on the reply box, where it works', () => {
@@ -276,6 +302,49 @@ describe('TicketPage', () => {
       answers[COMMENTS] = { items: [{ ...page.items[0], ...fields }], total: 1 };
     };
 
+    it('filters messages by text and delivery and focuses the latest visible message', () => {
+      const page = originals[COMMENTS] as { items: Record<string, unknown>[] };
+      answers[COMMENTS] = {
+        items: [
+          { ...page.items[0], email_status: 'failed', email_to: 'old@example.com' },
+          { ...page.items[0], id: 'c2', internal: true, body: 'Private handover' },
+        ],
+        total: 2,
+      };
+      renderTicket();
+      fireEvent.change(screen.getByLabelText('Search conversation'), {
+        target: { value: 'restart old' },
+      });
+      expect(screen.getByText('1 of 3 shown')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Latest shown' }));
+      expect(document.activeElement?.textContent).toContain('Restart it twice.');
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      fireEvent.change(screen.getByLabelText('Message type'), { target: { value: 'undelivered' } });
+      expect(screen.queryByText('Private handover')).toBeNull();
+      expect(screen.getByText('1 of 3 shown')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText('Message type'), { target: { value: 'note' } });
+      fireEvent.click(screen.getByRole('switch', { name: 'Show internal notes' }));
+      expect(screen.queryByText('Private handover')).toBeNull();
+      expect(screen.getByText('2 of 2 shown')).toBeTruthy();
+    });
+
+    it('blocks public sends and retries when the recipient could not refresh but still allows notes', () => {
+      withDelivery({ email_status: 'failed', email_to: 'old@example.com' });
+      stale.add(TARGET);
+      renderTicket();
+      const box = screen.getByRole('textbox', { name: 'Reply' });
+      fireEvent.change(box, { target: { value: 'Hello' } });
+      fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+      expect(screen.getByRole('button', { name: 'Send reply' })).toHaveProperty('disabled', true);
+      expect(screen.queryByRole('button', { name: /Send again/ })).toBeNull();
+      expect(createEntity).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('switch', { name: 'Internal note' }));
+      fireEvent.change(screen.getByRole('textbox', { name: /Internal note/ }), {
+        target: { value: 'Check destination' },
+      });
+      expect(screen.getByRole('button', { name: 'Add note' })).toHaveProperty('disabled', false);
+    });
+
     it('names who gets the reply before it is sent, and that a note stays inside', () => {
       renderTicket();
       expect(screen.getByText('Emailed to mona@example.com')).toBeTruthy();
@@ -317,7 +386,7 @@ describe('TicketPage', () => {
       expect(messages.textContent).toContain('Not delivered to typo@example.com');
       expect(messages.textContent).toContain('The mail server refused this address.');
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Send again to mona@example.com' }));
       });
       expect(callErpFunction).toHaveBeenCalledWith('resendTicketReply', { id: 'c1' });
       expect(reloads.get(COMMENTS)).toHaveBeenCalledTimes(1);

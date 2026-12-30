@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -7,6 +7,7 @@ import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
 import { formatMoney } from '@erp/kit/format';
 import { packLabel, priceIn, type ItemUnit } from '@erp/kit/itemUnits';
 import { ListPriceNote } from './ListPriceNote';
+import { validDraftQuantity } from '../lib/lineDraft';
 import type { DraftLinesState } from './useDraftLines';
 import './purchaseDraft.css';
 
@@ -20,6 +21,12 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
   const { kind, lines, variants: lookup, byProduct, removed } = draft;
   const root = useRef<HTMLDivElement>(null);
   const [focusKey, setFocusKey] = useState('');
+  const overrides =
+    kind === 'purchase' ? lines.filter((line) => line.typed !== null && line.listed) : [];
+  const lookupError =
+    lookup.error ??
+    lookup.lastError ??
+    (lookup.data?.truncated ? 'The variant list is incomplete. Check it again.' : null);
   useLayoutEffect(() => {
     if (!focusKey) return;
     root.current
@@ -34,14 +41,26 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
       title={kind === 'purchase' ? 'Order lines' : 'Lines'}
       count={lines.length}
       actions={
-        <Btn
-          type="button"
-          size="sm"
-          icon={<PlusIcon className="size-4" />}
-          onClick={() => setFocusKey(draft.add())}
-        >
-          Add line
-        </Btn>
+        <div className="flex flex-wrap items-center gap-1">
+          {overrides.length > 0 && (
+            <Btn
+              type="button"
+              size="sm"
+              variant="quiet"
+              onClick={() => overrides.forEach((line) => draft.update(line.key, { typed: null }))}
+            >
+              Use all supplier prices
+            </Btn>
+          )}
+          <Btn
+            type="button"
+            size="sm"
+            icon={<PlusIcon className="size-4" />}
+            onClick={() => setFocusKey(draft.add())}
+          >
+            Add line
+          </Btn>
+        </div>
       }
     >
       <div ref={root} className="erp-draft-lines">
@@ -50,6 +69,8 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
           const activeVariants = variants.filter((v) => v['is_active'] !== false && !v['archived']);
           const update = (patch: Partial<typeof line>) => draft.update(line.key, patch);
           const amount = Number(line.price) * Number(line.quantity);
+          const missingVariant =
+            variants.length > 0 && !activeVariants.some((v) => v.id === line.variant);
           return (
             <div
               data-line={line.key}
@@ -70,6 +91,22 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                       {formatMoney(amount, currency)}
                     </span>
                   )}
+                {kind === 'purchase' && (
+                  <Btn
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    aria-label={`Duplicate line ${index + 1}`}
+                    disabled={!line.product}
+                    onClick={() => {
+                      const key = draft.add();
+                      const { product, variant, quantity, unit, typed } = line;
+                      draft.update(key, { product, variant, quantity, unit, typed });
+                      setFocusKey(key);
+                    }}
+                    icon={<CopyIcon className="size-3.5" />}
+                  />
+                )}
                 <Btn
                   type="button"
                   size="xs"
@@ -86,7 +123,17 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
               </div>
               <div className="erp-draft-row-fields" data-kind={kind}>
                 <div className="grid gap-2">
-                  <Field label="Product" required>
+                  <Field
+                    label="Product"
+                    required
+                    className={
+                      !line.product ||
+                      (line.variant && !variants.length) ||
+                      (line.unit && !line.pack)
+                        ? 'erp-draft-missing'
+                        : undefined
+                    }
+                  >
                     <RefPicker
                       name="product"
                       label="Product"
@@ -104,7 +151,14 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                         className={cn(INPUT_CLS, 'erp-select')}
                         required
                         value={line.variant}
-                        onChange={(e) => update({ variant: e.target.value, unit: '' })}
+                        onChange={(e) =>
+                          update({
+                            variant: e.target.value,
+                            unit: '',
+                            ...(kind === 'purchase' && line.variant ? { typed: null } : {}),
+                          })
+                        }
+                        data-incomplete={kind === 'purchase' && missingVariant ? true : undefined}
                       >
                         <option value="" disabled>
                           {activeVariants.length ? 'Choose a variant' : 'No active variants'}
@@ -127,6 +181,9 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                       min="0.0001"
                       step="0.0001"
                       value={line.quantity}
+                      data-incomplete={
+                        kind === 'purchase' && !validDraftQuantity(line.quantity) ? true : undefined
+                      }
                       onChange={(e) => update({ quantity: e.target.value })}
                     />
                   </Field>
@@ -156,6 +213,12 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
                         min="0"
                         step="0.0001"
                         value={line.price}
+                        data-incomplete={
+                          !line.price.trim() ||
+                          !Number.isFinite(Number(line.price)) ||
+                          Number(line.price) < 0 ||
+                          undefined
+                        }
                         onChange={(e) => update({ typed: e.target.value })}
                       />
                     </Field>
@@ -202,12 +265,12 @@ export function DraftLines({ draft, currency }: { draft: DraftLinesState; curren
         </p>
       )}
       {draft.productIds.length > 0 &&
-        (lookup.error ? (
+        (lookupError ? (
           <div
             role="alert"
             className="flex flex-wrap items-center justify-between gap-2 border-t border-edge p-3 text-sm text-bad"
           >
-            {lookup.error}
+            {lookupError}
             <Btn type="button" size="sm" onClick={lookup.reload}>
               Retry variants
             </Btn>

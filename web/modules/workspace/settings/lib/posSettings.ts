@@ -126,6 +126,30 @@ export interface RegisterOption {
   readonly code: string;
 }
 
+export function compareTerminalSettings(current: TerminalConfigView, other: TerminalConfigView) {
+  const entries = new Map(
+    [...current.entries, ...other.entries].map((entry) => [entry.key, entry.label]),
+  );
+  const values = (config: TerminalConfigView) =>
+    new Map(config.entries.map((entry) => [entry.key, entry.value]));
+  const left = values(current);
+  const right = values(other);
+  return [
+    {
+      key: 'config',
+      label: 'Configuration',
+      current: current.configName ?? 'Defaults',
+      other: other.configName ?? 'Defaults',
+    },
+    ...Array.from(entries, ([key, label]) => ({
+      key,
+      label,
+      current: left.get(key) ?? 'Default',
+      other: right.get(key) ?? 'Default',
+    })),
+  ].filter((entry) => entry.current !== entry.other);
+}
+
 /** The registers a till's settings can be looked up for, from a `Register` list page. */
 export function readRegisters(
   items: readonly Readonly<Record<string, unknown>>[],

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/productfields"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -219,19 +220,19 @@ func (s *DefaultReportService) GetInventoryValuation(
 	return resp, nil
 }
 
-// valuationUnitCost is a stock row's unit cost: a variant's own moving
-// average cost (variants of one product cost differently), else the product's
-// cost under the inventory engine, else the product's cost_price. known is
-// false when none of them applies.
+// A recorded zero is a free item. Only an absent variant cost inherits the
+// product cost, as in the inventory engine's averageCosts.unitCost.
 func valuationUnitCost(engineCost float64, product map[string]any, productFound bool, variant map[string]any) (cost float64, known bool) {
-	if c := productfields.UnitCost(variant); c > 0 {
+	if c, present := conv.AsFloat64(variant["cost_price"]); present && c >= 0 {
 		return c, true
 	}
 	if engineCost != 0 {
 		return engineCost, true
 	}
 	if productFound {
-		return productfields.UnitCost(product), true
+		if c, present := conv.AsFloat64(product["cost_price"]); present && c >= 0 {
+			return c, true
+		}
 	}
 	return 0, false
 }
@@ -281,9 +282,8 @@ func valuationProductName(product map[string]any) string {
 	return crud.Stringify(product["full_name"])
 }
 
-// inventoryEngineUnitCosts is the per-product unit cost from the inventory
-// valuation engine and the method it used, or nil and "product_cost" when the
-// engine is unavailable or could not replay the full movement history.
+// inventoryEngineUnitCosts supplies an engine override only for methods whose
+// costs differ from the recorded moving average on each product and variant.
 func (s *DefaultReportService) inventoryEngineUnitCosts(
 	ctx context.Context,
 	tenantID, companyID string,
@@ -304,6 +304,12 @@ func (s *DefaultReportService) inventoryEngineUnitCosts(
 			slog.String("company_id", companyID),
 		)
 		return nil, fallbackMethod, nil
+	}
+	// The weighted-average aggregate includes goods in transit at their dispatch
+	// costs and may mix variants. Its rounded total divided by total quantity
+	// is not a warehouse row's stored unit cost.
+	if valuation.Method == "weighted_average" {
+		return nil, valuation.Method, nil
 	}
 	costs := make(map[string]float64, len(valuation.Items))
 	for _, item := range valuation.Items {

@@ -2,6 +2,21 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
+import { recordsById } from './stockNames';
+
+export async function batchProducts(
+  ids: readonly string[],
+  signal: AbortSignal,
+  canSeeProducts: boolean,
+) {
+  if (!canSeeProducts) return new Map<string, ErpRecord>();
+  try {
+    return await recordsById('Product', ids, ['id', 'name', 'sku'], signal);
+  } catch (err) {
+    if (signal.aborted) throw err;
+    return new Map<string, ErpRecord>();
+  }
+}
 
 export interface BatchPlace {
   readonly batch_id: string;
@@ -146,6 +161,7 @@ export async function loadBatchTrace(
   readonly partiesMissing: boolean;
 }> {
   const trace = await callErpFunction<BatchTrace>('getBatchTrace', { batch_id: batchId }, signal);
+  if (trace.batch.id !== batchId) throw new Error('The returned batch does not match this trace.');
   const wanted = new Map<string, Set<string>>();
   for (const m of trace.movements) {
     const doc = DOCUMENTS[m.reference_type];
@@ -167,7 +183,12 @@ export async function loadBatchTrace(
   );
   return {
     trace,
-    partiesMissing,
+    partiesMissing:
+      partiesMissing ||
+      trace.movements.some((m) => {
+        const doc = DOCUMENTS[m.reference_type];
+        return doc && !records.has(`${doc.entity}:${m.reference_id}`);
+      }),
     movements: trace.movements.map((m) => {
       const doc = DOCUMENTS[m.reference_type];
       const record = doc ? records.get(`${doc.entity}:${m.reference_id}`) : undefined;

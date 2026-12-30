@@ -110,6 +110,88 @@ const tierNames = () =>
     .map((link) => link.textContent?.match(/^(Gold|Silver|Platinum|No tier)/)?.[1]);
 
 describe('MembershipsHubPage', () => {
+  it('loads tiers across pages and counts their members with a grouped read', async () => {
+    listEntities.mockImplementation(
+      (entity: string, query: { page?: number; groupBy?: string }) => {
+        if (entity === 'MembershipTier') {
+          return Promise.resolve({
+            items: [{ id: query.page === 1 ? 'gold' : 'silver' }],
+            total: 2,
+            hasMore: query.page === 1,
+          });
+        }
+        if (query.groupBy === 'membership_tier_id')
+          return Promise.resolve({ groupCounts: { gold: 5, silver: 3 }, total: 8, items: [] });
+        return Promise.resolve({ total: 0, items: [] });
+      },
+    );
+    renderHub();
+    const loaded = await loader.run?.(new AbortController().signal);
+    expect(loaded).toMatchObject({ tiers: [{ id: 'gold' }, { id: 'silver' }], tierCounts: [5, 3] });
+    expect(listEntities.mock.calls.filter(([entity]) => entity === 'MembershipTier')).toHaveLength(
+      2,
+    );
+  });
+
+  it('finds queued members by number and filters renewal dates independently', () => {
+    read.data = {
+      ...hub,
+      active: [
+        { id: 'm2', name: 'Bo', status: 'active', expires_at: addDays(localIsoDay(), 3) },
+        { id: 'm3', name: 'Cy', status: 'active', expires_at: addDays(localIsoDay(), -2) },
+      ],
+      lateTotal: 1,
+      endingTotal: 1,
+    };
+    renderHub();
+    const window = screen.getByRole('combobox', { name: 'Renewal window' });
+    fireEvent.change(window, { target: { value: 'expired' } });
+    expect(screen.getByRole('button', { name: 'Renew Cy' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Renew Bo' })).toBeNull();
+    fireEvent.change(window, { target: { value: 'ending' } });
+    expect(screen.getByRole('button', { name: 'Renew Bo' })).toBeTruthy();
+    const search = screen.getByRole('searchbox', { name: 'Find a member in the queues' });
+    fireEvent.change(search, { target: { value: 'm-1' } });
+    expect(screen.getByRole('button', { name: 'Activate Ada' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Renew Bo' })).toBeNull();
+    fireEvent.change(search, { target: { value: 'bo' } });
+    expect(screen.getByRole('button', { name: 'Renew Bo' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Activate Ada' })).toBeNull();
+  });
+
+  it('expands the pending queue without implying that all server rows are loaded', () => {
+    read.data = {
+      ...hub,
+      pending: Array.from({ length: 9 }, (_, index) => ({
+        id: String(index),
+        name: `Member ${index}`,
+      })),
+      counts: { ...hub.counts, pending: 15 },
+    };
+    renderHub();
+    expect(screen.queryByRole('button', { name: 'Activate Member 8' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 9 loaded pending members' }));
+    expect(screen.getByRole('button', { name: 'Activate Member 8' })).toBeTruthy();
+    expect(screen.getByText('Showing 9 of 15 members.')).toBeTruthy();
+  });
+
+  it('blocks stale membership actions and repeated activation of an already saved row', async () => {
+    read.lastError = 'Offline';
+    const { rerender } = renderHub();
+    const activate = screen.getByRole('button', { name: 'Activate Ada' });
+    expect(activate).toHaveProperty('disabled', true);
+    read.lastError = null;
+    read.loading = true;
+    rerender(hubTree());
+    expect(activate).toHaveProperty('disabled', true);
+    read.loading = false;
+    rerender(hubTree());
+    fireEvent.click(activate);
+    await waitFor(() => expect(activate).toHaveProperty('disabled', true));
+    fireEvent.click(activate);
+    expect(activateRun).toHaveBeenCalledTimes(1);
+  });
+
   it('counts who joined this month from the start of the viewer’s own month', async () => {
     listEntities.mockResolvedValue({ items: [], total: 0 });
     renderHub();

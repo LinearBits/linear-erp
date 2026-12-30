@@ -28,9 +28,58 @@ function renderAt(search = '') {
 
 const where = () => screen.getByRole('status', { name: 'Location' }).textContent;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('ApiReferencePage', () => {
+  it('copies a documented endpoint and a list example for the selected entity', async () => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    renderAt('?entity=invoice');
+    fireEvent.click(screen.getByRole('button', { name: 'Copy GET /api/v1/entities/invoice/' }));
+    await waitFor(() => expect(copy).toHaveBeenCalledWith('/api/v1/entities/invoice/'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy cURL example' }));
+    expect(copy).toHaveBeenLastCalledWith(
+      expect.stringContaining('/api/v1/entities/invoice/filter'),
+    );
+    expect(screen.queryByRole('link', { name: 'Manage API keys' })).toBeNull();
+  });
+
+  it('hides writes for read-only entities and recovers from an incompatible HTTP verb', () => {
+    renderAt('?entity=auditlog&method=DELETE');
+    expect(screen.getByText('No DELETE routes for auditlog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all methods' }));
+    expect(screen.getByText('/api/v1/entities/auditlog/filter')).toBeTruthy();
+    expect(screen.queryByText('/api/v1/entities/auditlog/bulk-create')).toBeNull();
+    expect(where()).toBe('?entity=auditlog');
+  });
+
+  it('supports pasted function paths and read-only filtering', () => {
+    renderAt('?tab=functions&q=POST%20%2Fapi%2Fv1%2Ffunctions%2FgetReturnMetrics');
+    expect(screen.getByText('getReturnMetrics')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /Read-only functions/ }));
+    expect(where()).toContain('access=read');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a function' }), {
+      target: { value: 'confirmBooking' },
+    });
+    expect(screen.getByText('No function matches “confirmBooking”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('?tab=functions');
+  });
+
+  it('combines endpoint search with the HTTP method and clears stale filters when switching tabs', () => {
+    renderAt('?tab=all&q=entities%20schema&method=GET');
+    expect(screen.getByText('/api/v1/entities/{entityName}/schema')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'HTTP method' }), {
+      target: { value: 'POST' },
+    });
+    expect(screen.getByText('No endpoint matches “entities schema”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Functions' }));
+    expect(screen.getByRole('list', { name: 'Business functions' })).toBeTruthy();
+    expect(where()).toBe('?tab=functions');
+  });
+
   it('shows the record routes for the entity in the URL', () => {
     renderAt();
     expect(screen.getByRole('list', { name: 'Routes for customer' })).toBeTruthy();
