@@ -50,8 +50,7 @@ export default function BetweenCompaniesPage() {
   const payingCompany =
     paying?.company_id && seesCompanies && can('journalentry:create')
       ? list?.find(
-          (company) =>
-            company.known && company.can_pay && company.company_id === paying.company_id,
+          (company) => company.known && company.can_pay && company.company_id === paying.company_id,
         )
       : undefined;
   const marked = !list || list.some((c) => c.customer_id || c.supplier_id);
