@@ -14,7 +14,8 @@ import {
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpStack } from '@erp/components/PageKit';
 import { rateOn, type RateRow } from '../lib/fxRates';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
@@ -90,7 +91,7 @@ export function ConvertTool({
   const fromCode = from || pair?.from || currencies[0] || '';
   const toCode = to || base || pair?.to || '';
   const [query, setQuery] = useState<{ amount: number; from: string; to: string } | null>(null);
-  const conversion = useErpResource<Conversion>(
+  const conversion = useReviewResource<Conversion>(
     query ? `fn:convertCurrency:${query.amount}:${query.from}:${query.to}` : null,
     (signal) =>
       callErpFunction<Conversion>(
@@ -99,12 +100,13 @@ export function ConvertTool({
         signal,
       ),
   );
-  const local = query ? rateOn(rates, query.from, query.to, today) : null;
+  const failed = conversion.error || conversion.lastError;
+  const local = query && failed ? rateOn(rates, query.from, query.to, today) : null;
 
   const convert = (event: FormEvent) => {
     event.preventDefault();
     const n = Number(amount.replace(/[\s,]/g, ''));
-    if (!Number.isFinite(n) || n < 0 || !fromCode || !toCode) return;
+    if (!amount.trim() || !Number.isFinite(n) || n < 0 || !fromCode || !toCode) return;
     setQuery({ amount: n, from: fromCode, to: toCode });
   };
 
@@ -115,22 +117,42 @@ export function ConvertTool({
           inputMode="decimal"
           autoComplete="off"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => {
+            setAmount(e.target.value);
+            setQuery(null);
+          }}
         />
       </Field>
       <div className="flex items-end gap-1.5">
-        <CurrencySelect label="From" value={fromCode} currencies={currencies} onChange={setFrom} />
+        <CurrencySelect
+          label="From"
+          value={fromCode}
+          currencies={currencies}
+          onChange={(value) => {
+            setFrom(value);
+            setQuery(null);
+          }}
+        />
         <Btn
           size="sm"
           variant="quiet"
           aria-label="Swap the currencies"
           icon={<ArrowLeftRightIcon className="size-3.5" />}
           onClick={() => {
+            setQuery(null);
             setFrom(toCode);
             setTo(fromCode);
           }}
         />
-        <CurrencySelect label="To" value={toCode} currencies={currencies} onChange={setTo} />
+        <CurrencySelect
+          label="To"
+          value={toCode}
+          currencies={currencies}
+          onChange={(value) => {
+            setTo(value);
+            setQuery(null);
+          }}
+        />
       </div>
       <Btn
         type="submit"
@@ -149,9 +171,9 @@ export function ConvertTool({
             'rounded-[var(--radius)] bg-[var(--eh-soft,var(--panel2))] px-2.5 py-2',
           )}
         >
-          {conversion.loading && !conversion.data ? (
+          {conversion.loading ? (
             <span className="text-ink3">Converting…</span>
-          ) : conversion.data && typeof conversion.data.converted === 'number' ? (
+          ) : !failed && conversion.data && typeof conversion.data.converted === 'number' ? (
             <>
               <p className="text-[length:var(--fs-xl)] font-semibold tabular-nums text-ink">
                 {formatMoney(conversion.data.converted, query.to)}
@@ -169,12 +191,12 @@ export function ConvertTool({
               <p className={cn(chromeText.xs, 'text-ink3')}>
                 From the {local.inverse ? 'inverse of the ' : ''}rate dated{' '}
                 {dayMediumLabel(local.date)}
-                {conversion.error ? ' (the server could not convert it)' : ''}.
+                {failed ? ' (the server could not convert it)' : ''}.
               </p>
             </>
           ) : (
             <span className="text-bad">
-              {conversion.error ?? `No rate converts ${query.from} into ${query.to}.`}
+              {failed ?? `No rate converts ${query.from} into ${query.to}.`}
             </span>
           )}
         </div>

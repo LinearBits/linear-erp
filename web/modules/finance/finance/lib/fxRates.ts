@@ -4,6 +4,8 @@
  * it, as documents convert).
  */
 
+import { isIsoDay } from '@erp/kit/days';
+
 export interface RateRow {
   readonly id: string;
   readonly from: string;
@@ -32,7 +34,7 @@ export function readRates(
         source: text(r['source']),
       };
     })
-    .filter((r) => r.from && r.to && r.rate > 0);
+    .filter((r) => r.from && r.to && r.rate > 0 && isIsoDay(r.date));
 }
 
 const pairKey = (from: string, to: string) => `${from}-${to}`;
@@ -89,7 +91,7 @@ export function rateOn(
   const pick = (a: string, b: string) =>
     rates
       .filter((r) => r.from === a && r.to === b && r.date <= day)
-      .sort((x, y) => y.date.localeCompare(x.date))[0];
+      .sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id))[0];
   const direct = pick(from, to);
   if (direct) return { rate: direct.rate, date: direct.date, inverse: false };
   const reverse = pick(to, from);

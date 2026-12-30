@@ -770,6 +770,39 @@ describe('Currencies', () => {
     expect(screen.getByText('Discard changes?')).toBeTruthy();
   });
 
+  it('filters effective pairs without presenting future rates as current', () => {
+    seed();
+    mocks.answers['entity:ExchangeRate:finance-fx'] = page([
+      {
+        id: 'r1',
+        from_currency: 'EUR',
+        to_currency: 'USD',
+        rate: 1.1,
+        effective_date: '2020-01-01',
+      },
+      {
+        id: 'r2',
+        from_currency: 'EUR',
+        to_currency: 'USD',
+        rate: 2.1,
+        effective_date: '2099-01-01',
+      },
+    ]);
+    render(
+      <MemoryRouter>
+        <CurrencyPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('table', { name: 'Currency pairs' }).textContent).toContain('1.1');
+    fireEvent.change(screen.getByLabelText('Rate age'), { target: { value: 'current' } });
+    expect(screen.getByText('No matching currency pairs')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find currency pairs' }), {
+      target: { value: 'gbp' },
+    });
+    expect(screen.getByText('No matching currency pairs')).toBeTruthy();
+  });
+
   it('says when the rates were read', () => {
     renderAt(<CurrencyPage />);
     expect(screen.getByText(/Updated/)).toBeTruthy();
