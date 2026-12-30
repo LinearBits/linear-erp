@@ -2,11 +2,15 @@ import type { ReactNode } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { mailBlocks, type MailSpan } from '../lib/mailMarks';
 
-const EXAMPLE_NAME = 'Mona';
-
-function Words({ spans }: { readonly spans: readonly MailSpan[] }): ReactNode {
+function Words({
+  spans,
+  name,
+}: {
+  readonly spans: readonly MailSpan[];
+  readonly name: string;
+}): ReactNode {
   return spans.map((span, index) => {
-    const words = span.text.replaceAll('{name}', EXAMPLE_NAME);
+    const words = span.text.replaceAll('{name}', () => name);
     if (span.bold) return <strong key={index}>{words}</strong>;
     if (span.italic) return <em key={index}>{words}</em>;
     // Not a link here: a click must not leave a draft that is not saved.
@@ -27,11 +31,13 @@ export function CampaignDraftPreview({
   subject,
   message,
   buttonLabel,
+  sampleName,
 }: {
   readonly company: string;
   readonly subject: string;
   readonly message: string;
   readonly buttonLabel: string;
+  readonly sampleName: string;
 }) {
   const blocks = mailBlocks(message);
   return (
@@ -43,7 +49,11 @@ export function CampaignDraftPreview({
     >
       {company && <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{company}</p>}
       <p className={cn(chromeText.title, 'm-0')}>
-        {subject ? <Words spans={[{ text: subject }]} /> : 'Your subject shows here'}
+        {subject ? (
+          <Words name={sampleName} spans={[{ text: subject }]} />
+        ) : (
+          'Your subject shows here'
+        )}
       </p>
       {blocks.length === 0 && (
         <p className="m-0 text-ink3">Your message shows here as you write it.</p>
@@ -61,7 +71,7 @@ export function CampaignDraftPreview({
             >
               {block.items.map((spans, at) => (
                 <li key={at}>
-                  <Words spans={spans} />
+                  <Words name={sampleName} spans={spans} />
                 </li>
               ))}
             </List>
@@ -79,7 +89,7 @@ export function CampaignDraftPreview({
             {block.lines.map((spans, at) => (
               <span key={at}>
                 {at > 0 && '\n'}
-                <Words spans={spans} />
+                <Words name={sampleName} spans={spans} />
               </span>
             ))}
           </p>

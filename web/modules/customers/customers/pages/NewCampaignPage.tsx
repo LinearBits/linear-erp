@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MegaphoneIcon, PenLineIcon, SaveIcon } from 'lucide-react';
 import { TemplateGallery } from '@linearbits/shared/templates/ui';
@@ -6,6 +6,8 @@ import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@line
 import { erpModulePath } from '@erp/erpPaths';
 import { createEntity } from '@erp-platform/api/client';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -16,6 +18,7 @@ import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
 import { useTextTemplates, type TextTemplate } from '@erp/components/templates/useTextTemplates';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { CampaignDraftPreview } from '../components/CampaignDraftPreview';
+import { CampaignReach } from '../components/CampaignReach';
 import {
   CAMPAIGN_CATEGORIES,
   CAMPAIGN_PARTS,
@@ -24,10 +27,29 @@ import {
   campaignMessage,
   campaignName,
 } from '../lib/campaignTemplates';
-import { refreshCampaigns } from '../lib/campaigns';
+import { fetchPreview, previewKey, refreshCampaigns } from '../lib/campaigns';
 
 const EMPTY = { subject: '', message: '', button_label: '', button_url: '' };
 type Words = typeof EMPTY;
+
+function buttonProblem({ button_label, button_url }: Words): string | null {
+  const address = button_url.trim();
+  if (Boolean(button_label.trim()) !== Boolean(address))
+    return 'A button needs both its text and its web address.';
+  if (!address) return null;
+  const parsed = URL.canParse(address) ? new URL(address) : null;
+  if (
+    !parsed ||
+    parsed.protocol !== 'https:' ||
+    parsed.username ||
+    parsed.password ||
+    new TextEncoder().encode(address).length > 2000 ||
+    !/^https:\/\//i.test(address) ||
+    /[\s<>"\\`]/.test(address)
+  )
+    return 'Enter an HTTPS web address without credentials.';
+  return null;
+}
 
 /**
  * `/erp/customers/campaign-new`: pick a message, fill in its blanks, choose who
@@ -36,6 +58,9 @@ type Words = typeof EMPTY;
  */
 export default function NewCampaignPage() {
   const navigate = useNavigate();
+  const can = useErpCan();
+  const canCreate = can('customercampaign:create');
+  const saving = useRef(false);
   const toast = useToast();
   const { facts, currency } = useTemplateFacts();
   const [segmentParam] = useQueryParam('segment', '');
@@ -45,8 +70,13 @@ export default function NewCampaignPage() {
   const [segment, setSegment] = useState(segmentParam);
   const [words, setWords] = useState<Words>(EMPTY);
   const [counts, setCounts] = useState(true);
+  const [sampleName, setSampleName] = useState('Mona');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const audience = useReviewResource(
+    writing && segment && canCreate && can('customercampaign:view') ? previewKey(segment) : null,
+    (signal) => fetchPreview(segment, signal),
+  );
   const templates = useTextTemplates({
     surface: 'customer-campaign',
     builtIn: CAMPAIGN_TEMPLATES,
@@ -56,12 +86,12 @@ export default function NewCampaignPage() {
     known: facts,
   });
   const written = Object.values(words).some((text) => text.trim() !== '');
-  useUnsavedChanges(written || name.trim() !== '');
+  useUnsavedChanges(written || name.trim() !== '' || segment !== segmentParam || !counts);
   const change = (patch: Partial<Words>) => {
     setWords((now) => ({ ...now, ...patch }));
     setError(null);
   };
-  const halfButton = Boolean(words.button_label.trim()) !== Boolean(words.button_url.trim());
+  const buttonError = buttonProblem(words);
   const problem = useMemo(
     () => blankProblem(words.subject, words.message, words.button_label, words.button_url),
     [words],
@@ -69,11 +99,12 @@ export default function NewCampaignPage() {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    if (problem || halfButton) {
-      setError(problem ?? 'A button needs both its text and its web address.');
+    if (!canCreate || busy || saving.current) return;
+    if (problem || buttonError) {
+      setError(problem ?? buttonError);
       return;
     }
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -92,10 +123,18 @@ export default function NewCampaignPage() {
         `${erpModulePath('customers', 'campaign')}?id=${encodeURIComponent(String(made.id))}`,
       );
     } catch (err) {
+      saving.current = false;
       setError(err instanceof Error && err.message ? err.message : 'Could not save the draft.');
       setBusy(false);
     }
   };
+
+  if (!canCreate)
+    return (
+      <ErpPage title="New campaign" icon={MegaphoneIcon}>
+        <ErpFormError>Campaign creation access is required.</ErpFormError>
+      </ErpPage>
+    );
 
   const sheet = (
     <TextTemplateSheet
@@ -131,7 +170,7 @@ export default function NewCampaignPage() {
       }
     >
       {writing ? (
-        <form onSubmit={(event) => void save(event)}>
+        <form noValidate inert={busy} onSubmit={(event) => void save(event)}>
           <ErpStack>
             {error && <ErpFormError>{error}</ErpFormError>}
             <ErpColumns from="lg" align="start">
@@ -159,6 +198,9 @@ export default function NewCampaignPage() {
                     />
                   </Field>
                 </ErpSection>
+                {segment && can('customercampaign:view') && (
+                  <CampaignReach segmentId={segment} missing="" preview={audience} />
+                )}
                 <ErpSection
                   title="The message"
                   padded
@@ -213,7 +255,10 @@ export default function NewCampaignPage() {
                         onChange={(event) => change({ button_label: event.target.value })}
                       />
                     </Field>
-                    <Field label="Where the button goes">
+                    <Field
+                      label="Where the button goes"
+                      error={buttonError && !error ? buttonError : undefined}
+                    >
                       <TextInput
                         type="url"
                         inputMode="url"
@@ -234,10 +279,18 @@ export default function NewCampaignPage() {
               </ErpStack>
               <ErpSection
                 title="Preview"
-                description="With “Mona” as an example name. The draft’s page shows the exact email."
+                description="The saved draft shows the exact email."
                 padded
               >
+                <Field label="Example customer name" hint="For this preview only.">
+                  <TextInput
+                    value={sampleName}
+                    maxLength={120}
+                    onChange={(event) => setSampleName(event.target.value)}
+                  />
+                </Field>
                 <CampaignDraftPreview
+                  sampleName={sampleName.trim() || 'Mona'}
                   company={facts['company'] ?? ''}
                   subject={words.subject}
                   message={words.message}
