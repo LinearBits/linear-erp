@@ -29,6 +29,25 @@ function useSetupCount(
   );
 }
 
+export async function hasPostedOpeningStock(signal: AbortSignal): Promise<number> {
+  let read = 0;
+  for (let page = 1; ; page++) {
+    const result = await listEntities('StockAdjustment', {
+      page,
+      size: 100,
+      fields: ['id', 'adjustment_type'],
+      sort: 'id',
+      filter: { status: 'posted' },
+      signal,
+    });
+    if (result.items.some((row) => row['adjustment_type'] === 'opening')) return 1;
+    read += result.items.length;
+    if (read >= result.total) return 0;
+    if (!result.hasMore || !result.items.length)
+      throw new Error('Opening stock could not be checked completely.');
+  }
+}
+
 async function pendingInvites(companyId: string, signal: AbortSignal): Promise<number> {
   const data = unwrapData<unknown>(
     await erpRequest(`/api/v1/companies/${encodeURIComponent(companyId)}/invitations`, { signal }),
@@ -71,10 +90,10 @@ export function useSetupChecklist() {
   const apps = useAppCatalogue(canApps);
   const posting = usePostingAccounts(canAccounts);
   const products = useSetupCount('Product', canProducts, { is_active: true });
-  const stock = useSetupCount('StockAdjustment', canStock, {
-    adjustment_type: 'opening',
-    status: 'posted',
-  });
+  const stock = useReviewResource(
+    canStock ? 'entity:StockAdjustment:setup:posted-opening' : null,
+    hasPostedOpeningStock,
+  );
   // A draft is not in the books yet.
   const opening = useSetupCount('OpeningBalance', canOpening, { status: 'posted' });
   const customers = useSetupCount('Customer', canCustomers && canInvoice);
