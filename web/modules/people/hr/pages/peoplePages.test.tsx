@@ -220,6 +220,28 @@ describe('TeamsPage', () => {
     ).toBeTruthy();
   });
 
+  it('filters staffing and preserves the order between cards and table', () => {
+    show(<TeamsPage />);
+    const list = screen.getByRole('list', { name: 'Departments' });
+    fireEvent.change(screen.getByLabelText('Staffing'), { target: { value: 'new' } });
+    expect(within(list).queryByText('Sales')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Staffing'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Sort teams'), { target: { value: 'direct' } });
+    expect(within(list).getAllByRole('listitem')[0]?.textContent).toContain('Sales');
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    const table = screen.getByRole('table', { name: 'Departments' });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Sales');
+  });
+
+  it('disables headcount exports when the employee list is incomplete', () => {
+    reads.set('entity:Employee:hr-staff', { rows: people, total: 4, truncated: true });
+    show(<TeamsPage />);
+    expect(screen.getByRole('button', { name: /Download Departments .* as CSV/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
   it('sorts the table by headcount and keeps the order in the address', () => {
     show(<TeamsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Table' }));
