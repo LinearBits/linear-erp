@@ -71,7 +71,7 @@ func (f proofFlow) since(customer any, months int, fields map[string]any) any {
 	maps.Copy(row, fields)
 	id := f.must("a subscription", f.create(f.first, "CustomerSubscription", row), http.StatusCreated).data["id"]
 	f.must("start it", f.do(f.first, "activateSubscription", map[string]any{"id": id}), http.StatusOK)
-	f.exec(`UPDATE customer_subscriptions SET next_billing_date = (next_billing_date - make_interval(months => $2))::date WHERE id = $1`, id, months)
+	f.exec(`UPDATE customer_subscriptions SET billing_anchor = COALESCE(billing_anchor, next_billing_date), next_billing_date = (next_billing_date - make_interval(months => $2))::date WHERE id = $1`, id, months)
 	return id
 }
 
