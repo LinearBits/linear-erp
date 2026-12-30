@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   InboxIcon,
@@ -22,7 +22,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as StripLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
@@ -33,6 +33,7 @@ import { usePageKeys } from '@erp/components/pageKeys';
 import { mayDecideApproval } from '../lib/approvals';
 import { recordPath, requestLabel } from '../lib/approvalChain';
 import {
+  filterRequests,
   inboxEmptyReason,
   inboxSummary,
   isOverdue,
@@ -41,7 +42,9 @@ import {
   toRequests,
   type InboxBox,
   type InboxRequest,
+  type RequestOrder,
 } from '../lib/approvalInbox';
+import { InboxFilters } from '../components/InboxFilters';
 import { InboxEmpty } from '../components/InboxEmpty';
 import { InboxKpis } from '../components/InboxKpis';
 import { InboxOverview } from '../components/InboxOverview';
@@ -121,28 +124,41 @@ export default function ApprovalsInboxPage() {
     allowed: BOX_PARAMS,
   });
   const box: InboxBox = canView ? boxParam || 'waiting' : 'mine';
-  const canDecide = canApprove && box !== 'mine';
+  const canDecide = canApprove && box === 'waiting';
   const [type, setType] = useQueryParam('type', '');
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState('');
+  const [order, setOrder] = useState<RequestOrder>('');
   const [rejection, setRejection] = useState<{ id: string; reason: string } | null>(null);
   const startReject = (id: string) =>
     setRejection((previous) => (previous?.id === id ? previous : { id, reason: '' }));
   const [deciding, setDeciding] = useState<string | null>(null);
+  const submitting = useRef(false);
   const busy = deciding !== null;
   const [cardView, setCardView] = useViewMode(CARD_VIEWS, 'review', 'cards');
   const [overdueOnly, setOverdueOnly] = useScreenPref<boolean>('overdueOnly', false);
   const overdueFilter = overdueOnly && box === 'waiting';
-  const now = useMemo(() => new Date(), []);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const showBox = (next: InboxBox) => {
-    setBoxParam(next === 'waiting' ? null : next, { push: true });
-    setType(null);
+    setBoxParam(next === 'waiting' ? null : next, { push: true, resets: ['type'] });
+    setQuery('');
+    setScope('');
+    setOrder('');
   };
   const clearFilters = () => {
     setType(null);
+    setQuery('');
+    setScope('');
     if (overdueFilter) setOverdueOnly(false);
   };
 
   const { waiting, decided, mine } = useInboxReads(canView, box);
+  const availableToDecide = canDecide && !waiting.loading && !waiting.lastError && !waiting.error;
   const stands = useStandIns(canApprove);
   const [standInParam, setStandInParam] = useQueryParam('stand-in', '');
 
@@ -164,7 +180,27 @@ export default function ApprovalsInboxPage() {
     if (box === 'decided') return toRequests(decided.data?.items, now, true);
     return toRequests(mine.data, now, false);
   }, [box, overdueFilter, waitingAll, decided.data, mine.data, now]);
-  const shown = useMemo(() => (type ? list.filter((r) => r.type === type) : list), [list, type]);
+  const activeScope =
+    box === 'waiting'
+      ? scope === 'escalated' || (scope === 'stand-in' && canDecide)
+        ? scope
+        : ''
+      : ['approved', 'rejected', 'cancelled', ...(box === 'mine' ? ['pending'] : [])].includes(
+            scope,
+          )
+        ? scope
+        : '';
+  const activeOrder = box === 'waiting' || order === 'oldest' ? order : '';
+  const shown = useMemo(
+    () =>
+      filterRequests(
+        type ? list.filter((r) => r.type === type) : list,
+        query,
+        activeScope,
+        activeOrder,
+      ),
+    [list, type, query, activeScope, activeOrder],
+  );
   const resultsRef = useRef<HTMLDivElement>(null);
   const kpisRef = useRef<HTMLDListElement>(null);
   const rescueAfterDecision = useFocusRescue(resultsRef, {
@@ -174,7 +210,7 @@ export default function ApprovalsInboxPage() {
   const summary = useMemo(() => inboxSummary(waitingAll), [waitingAll]);
   const mix = useMemo(() => kindMix(kindCounts(waitingAll)), [waitingAll]);
 
-  const view = `${box}|${type}|${overdueFilter}`;
+  const view = JSON.stringify([box, type, overdueFilter, query, activeScope, activeOrder]);
   const [cursorAt, setCursorAt] = useState({ view, index: 0 });
   const cursor = cursorAt.view === view ? cursorAt.index : 0;
   const activeIndex = Math.min(cursor, Math.max(0, shown.length - 1));
@@ -185,6 +221,14 @@ export default function ApprovalsInboxPage() {
     decision: 'approved' | 'rejected',
     reason?: string,
   ) => {
+    if (
+      submitting.current ||
+      !availableToDecide ||
+      request.status !== 'pending' ||
+      notTheirs.has(request.id)
+    )
+      return;
+    submitting.current = true;
     setDeciding(request.id);
     try {
       await callErpFunction('decideApprovalRequest', {
@@ -207,6 +251,7 @@ export default function ApprovalsInboxPage() {
       const message = err instanceof Error && err.message ? err.message : 'Could not decide.';
       toast.push(message.charAt(0).toUpperCase() + message.slice(1), 'error');
     } finally {
+      submitting.current = false;
       setDeciding(null);
     }
   };
@@ -217,7 +262,7 @@ export default function ApprovalsInboxPage() {
   const decidable =
     active &&
     !busy &&
-    canDecide &&
+    availableToDecide &&
     active.status === 'pending' &&
     !notTheirs.has(active.id) &&
     rejection?.id !== active.id;
@@ -252,7 +297,7 @@ export default function ApprovalsInboxPage() {
       active={i === activeIndex}
       compact={compact}
       review={review}
-      canDecide={canDecide && !notTheirs.has(request.id)}
+      canDecide={availableToDecide && !notTheirs.has(request.id)}
       forSomebodyElse={canDecide && notTheirs.has(request.id)}
       decidesFor={stands.data?.people.find((p) => p.id === request.decidesFor)?.name}
       rejecting={rejection?.id === request.id}
@@ -269,6 +314,7 @@ export default function ApprovalsInboxPage() {
   );
   const reads = canView && box !== 'waiting' ? [source, waiting] : [source];
   const reloadAll = () => {
+    setNow(new Date());
     for (const read of reads) read.reload();
   };
 
@@ -296,13 +342,15 @@ export default function ApprovalsInboxPage() {
               Stand-ins
             </Btn>
           )}
-          <ButtonLink
-            to={`${APPROVALS_LIST}?view=table${type ? `&f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
-            variant="quiet"
-            icon={<ListFilterIcon className="size-3.5" />}
-          >
-            As a list
-          </ButtonLink>
+          {canView && (
+            <ButtonLink
+              to={`${APPROVALS_LIST}?view=table${type ? `&f.entity_type=${encodeURIComponent(type)}&status=all` : ''}`}
+              variant="quiet"
+              icon={<ListFilterIcon className="size-3.5" />}
+            >
+              As a list
+            </ButtonLink>
+          )}
         </>
       }
     >
@@ -337,7 +385,9 @@ export default function ApprovalsInboxPage() {
         <InboxLayout
           review={review}
           box={box}
-          inspector={<InboxOverview mix={box === 'waiting' ? mix : null} canDecide={canDecide} />}
+          inspector={
+            <InboxOverview mix={box === 'waiting' ? mix : null} canDecide={availableToDecide} />
+          }
         >
           <ErpStack tight>
             <ErpToolbar
@@ -392,6 +442,20 @@ export default function ApprovalsInboxPage() {
               }
             />
 
+            {source.data && list.length > 0 && (
+              <InboxFilters
+                box={box}
+                canDecide={canDecide}
+                scope={activeScope}
+                setScope={setScope}
+                order={activeOrder}
+                setOrder={setOrder}
+                query={query}
+                setQuery={setQuery}
+                shown={shown.length}
+                listed={list.length}
+              />
+            )}
             <div ref={resultsRef} tabIndex={-1} className="rounded-[var(--radius)]">
               {source.lastError && source.data ? (
                 <StripLoadFailed
@@ -402,7 +466,7 @@ export default function ApprovalsInboxPage() {
                   className="mb-[var(--erp-gap,0.5rem)]"
                 />
               ) : null}
-              <PanelBoundary what="the requests" resetKeys={[box, type, overdueFilter]}>
+              <PanelBoundary what="the requests" resetKeys={[view]}>
                 {source.error && !source.data ? (
                   <LoadFailed
                     title="The requests could not load"
@@ -415,6 +479,12 @@ export default function ApprovalsInboxPage() {
                       <Skeleton key={i} className={cn('w-full', compact ? 'h-16' : 'h-24')} />
                     ))}
                   </ErpStack>
+                ) : shown.length === 0 && list.length > 0 && (query.trim() || activeScope) ? (
+                  <NoMatches
+                    title="No matching requests"
+                    hint="Try a different search or filter."
+                    onClear={clearFilters}
+                  />
                 ) : shown.length === 0 ? (
                   <InboxEmpty
                     reason={inboxEmptyReason({

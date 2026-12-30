@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { matchTerms } from '@erp/kit/termSearch';
 import { readChainProgress, requestLabel, type ChainProgress } from './approvalChain';
 import { requestSource, type RequestSource } from './requestSource';
 
@@ -24,6 +25,43 @@ export interface InboxRequest {
 }
 
 export type InboxBox = 'waiting' | 'decided' | 'mine';
+
+export type RequestOrder = '' | 'oldest' | 'deadline';
+
+function deadline(request: InboxRequest): number {
+  const progress = request.progress;
+  const time = Date.parse(progress?.stages[progress.current]?.dueAt ?? '');
+  return Number.isFinite(time) ? time : Infinity;
+}
+
+export function filterRequests(
+  requests: readonly InboxRequest[],
+  query: string,
+  scope: string,
+  order: RequestOrder,
+): InboxRequest[] {
+  const matches = matchTerms(query);
+  const visible = requests.filter((request) => {
+    if (scope === 'escalated') {
+      if (!request.progress?.stages.some((stage) => stage.escalated)) return false;
+    } else if (scope === 'stand-in') {
+      if (!request.decidesFor) return false;
+    } else if (scope && scope !== request.status) return false;
+    return matches(
+      request.reference,
+      request.message,
+      request.recordId,
+      requestLabel(request.type),
+      request.source?.name ?? '',
+      request.progress?.decisions.at(-1)?.reason ?? '',
+    );
+  });
+  if (!order) return visible;
+  return visible.sort((a, b) => {
+    const byDeadline = order === 'deadline' ? deadline(a) - deadline(b) : 0;
+    return byDeadline || a.createdAt.localeCompare(b.createdAt);
+  });
+}
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
