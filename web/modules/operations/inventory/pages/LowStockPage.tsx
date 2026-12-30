@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangleIcon, ClipboardPlusIcon, PackageCheckIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
 import { formatCount, formatQuantity } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -14,7 +15,8 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -132,7 +134,7 @@ const RULE_COLUMN: DataTableColumn<LowStockItem> = {
         </Chip>
       )}
       <span className="erp-num">
-        {item.suggested_quantity ? formatQuantity(item.suggested_quantity) : '—'}
+        {item.suggested_quantity == null ? '—' : formatQuantity(item.suggested_quantity)}
       </span>
     </span>
   ),
@@ -170,6 +172,10 @@ export default function LowStockPage() {
   const [outOnly, setOutOnly] = useScreenPref<boolean>('outOnly', false);
   const [view, setView] = useScreenPref<View>('view', 'products', { allowed: VIEW_VALUES });
   const byProduct = view === 'products';
+  const [query, setQuery] = useQueryText('q');
+  const [warehouse, setWarehouse] = useQueryParam('warehouse', '');
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || warehouse);
   const [sort, setSort] = useState<string | undefined>(undefined);
   const resource = useErpResource(`entity:StockLevel:low-stock:${view}`, (signal) =>
     callErpFunction<LowStockResponse>(
@@ -180,17 +186,32 @@ export default function LowStockPage() {
   );
   const items = useMemo(() => resource.data?.items ?? [], [resource.data]);
   const out = useMemo(() => items.filter(isOutOfStock), [items]);
-  const rows = useMemo(
-    () => sortRowsBy(outOnly ? out : items, sort, SORT_KEYS),
-    [outOnly, out, items, sort],
-  );
+  const warehouses = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const item of items) {
+      if (item.warehouse_id) names.set(item.warehouse_id, item.warehouse_name || item.warehouse_id);
+    }
+    return [...names].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [items]);
+  const rows = useMemo(() => {
+    const matches = (outOnly ? out : items).filter((item) => {
+      if (warehouse && item.warehouse_id !== warehouse) return false;
+      return (
+        !term ||
+        [item.name, item.sku, item.variant_name].some((value) =>
+          value?.toLowerCase().includes(term),
+        )
+      );
+    });
+    return sortRowsBy(matches, sort, SORT_KEYS);
+  }, [outOnly, out, items, sort, term, warehouse]);
   const openItem = can('product:view')
     ? (item: LowStockItem) => void navigate(erpModulePath('catalog', `products/${item.product_id}`))
     : undefined;
   const { activeKey } = useListCursor(rows, lowStockKey, { onOpen: openItem });
   const columns = useMemo(() => {
     const own = byProduct ? PRODUCT_COLUMNS : ITEM_COLUMNS;
-    return items.some((item) => item.suggested_quantity || item.priority)
+    return items.some((item) => item.suggested_quantity != null || item.priority)
       ? [...own, RULE_COLUMN]
       : own;
   }, [byProduct, items]);
@@ -243,7 +264,15 @@ export default function LowStockPage() {
           print="params"
           start={
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <Segments label="Show" options={viewOptions} value={view} onChange={setView} />
+              <Segments
+                label="Show"
+                options={viewOptions}
+                value={view}
+                onChange={(next) => {
+                  setView(next);
+                  setWarehouse('');
+                }}
+              />
               {resource.data && count > 0 && (
                 <p className={cn(chromeText.sm, 'text-ink2')} aria-live="polite">
                   {countLine(view, resource.data, items.length)}
@@ -266,6 +295,79 @@ export default function LowStockPage() {
             />
           }
         />
+        {resource.data && items.length > 0 && (
+          <ErpToolbar
+            label="Find low stock"
+            start={
+              <>
+                <SearchField
+                  label="Search low stock"
+                  placeholder="Name, variant or SKU"
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  className="w-56 max-w-full"
+                  slashFocus
+                />
+                {(warehouses.length > 0 || warehouse) && (
+                  <select
+                    aria-label="Low stock warehouse"
+                    value={warehouse}
+                    onChange={(event) => setWarehouse(event.target.value)}
+                    className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                  >
+                    <option value="">All locations</option>
+                    {warehouses.map(([id, name]) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                    {warehouse && !warehouses.some(([id]) => id === warehouse) && (
+                      <option value={warehouse}>Selected warehouse</option>
+                    )}
+                  </select>
+                )}
+                {(filtered || outOnly) && (
+                  <span role="status" className={cn(chromeText.sm, 'text-ink3')}>
+                    {formatCount(rows.length)} of {formatCount(items.length)} shown
+                  </span>
+                )}
+              </>
+            }
+            end={
+              <ReportCsvButton
+                title="Low stock"
+                label="Download low stock"
+                csvOnly
+                disabled={!rows.length || resource.loading || Boolean(resource.error)}
+                header={[
+                  'Product',
+                  'Variant',
+                  'SKU',
+                  'Where',
+                  'On hand',
+                  'Reorder at',
+                  'Short by',
+                  'To order',
+                  'Priority',
+                ]}
+                rows={() =>
+                  rows.map((item) => [
+                    item.name,
+                    item.variant_name,
+                    item.sku,
+                    item.warehouse_name || 'All warehouses together',
+                    item.on_hand,
+                    item.threshold,
+                    shortBy(item),
+                    item.suggested_quantity,
+                    item.priority,
+                  ])
+                }
+              />
+            }
+          />
+        )}
         {resource.error && resource.data && (
           <InlineLoadFailed
             quiet
@@ -293,22 +395,40 @@ export default function LowStockPage() {
             onRowActivate={openItem}
             activeKey={activeKey}
             empty={
-              outOnly && items.length > 0
+              filtered && items.length > 0
                 ? {
-                    icon: <PackageCheckIcon />,
-                    title: 'Nothing is out of stock',
-                    hint: `Every low ${noun} still has some on hand.`,
+                    icon: <AlertTriangleIcon />,
+                    title: 'No matching low stock',
+                    hint: 'Try another name, SKU or location.',
                     action: (
-                      <Btn variant="quiet" onClick={() => setOutOnly(false)}>
-                        {`Show every low ${noun}`}
+                      <Btn
+                        variant="quiet"
+                        onClick={() => {
+                          setQuery('');
+                          setWarehouse('');
+                          setOutOnly(false);
+                        }}
+                      >
+                        Clear filters
                       </Btn>
                     ),
                   }
-                : {
-                    icon: <PackageCheckIcon />,
-                    title: 'Nothing is running low',
-                    hint: 'Every tracked item is above its reorder level.',
-                  }
+                : outOnly && items.length > 0
+                  ? {
+                      icon: <PackageCheckIcon />,
+                      title: 'Nothing is out of stock',
+                      hint: `Every low ${noun} still has some on hand.`,
+                      action: (
+                        <Btn variant="quiet" onClick={() => setOutOnly(false)}>
+                          {`Show every low ${noun}`}
+                        </Btn>
+                      ),
+                    }
+                  : {
+                      icon: <PackageCheckIcon />,
+                      title: 'Nothing is running low',
+                      hint: 'Every tracked item is above its reorder level.',
+                    }
             }
           />
         )}

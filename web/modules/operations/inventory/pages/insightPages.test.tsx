@@ -988,6 +988,27 @@ describe('BatchExpiryPage', () => {
 });
 
 describe('LowStockPage', () => {
+  it('combines a SKU search with a warehouse and clears unmatched filters', () => {
+    show(LowStockPage, '/erp/inventory/low-stock?q=N-8');
+    fireEvent.click(screen.getByRole('button', { name: /By item/ }));
+    fireEvent.change(screen.getByLabelText('Low stock warehouse'), { target: { value: 'w2' } });
+    const table = screen.getByRole('table', { name: 'Low stock items' });
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(table.textContent).toContain('Nut · M8');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search low stock' }), {
+      target: { value: 'N-6' },
+    });
+    expect(screen.getByText('No matching low stock')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download low stock/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      within(screen.getByRole('table', { name: 'Low stock items' })).getAllByRole('row'),
+    ).toHaveLength(4);
+  });
+
   it('lists the products the low-stock figure counts, and each low item on request', () => {
     show(LowStockPage, '/erp/inventory/low-stock');
     expect(readKeys).toContain('entity:StockLevel:low-stock:products');
