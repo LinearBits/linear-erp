@@ -1,4 +1,5 @@
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
+import { isoDayOf } from '@erp/kit/days';
 import { formatPercent } from '@erp/kit/format';
 import { PROMOTION_STATUSES } from './statuses';
 
@@ -9,8 +10,19 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const day = (value: unknown): string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '';
+const day = (value: unknown): string => isoDayOf(value) ?? '';
+
+export function usesRemaining(row: ErpRecord): number | null {
+  const cap = num(row['max_uses']);
+  return cap > 0 ? Math.max(0, cap - num(row['current_uses'])) : null;
+}
+
+export function usageStatus(row: ErpRecord): 'uncapped' | 'available' | 'low' | 'exhausted' {
+  const remaining = usesRemaining(row);
+  if (remaining === null) return 'uncapped';
+  if (remaining === 0) return 'exhausted';
+  return remaining <= num(row['max_uses']) * 0.2 ? 'low' : 'available';
+}
 
 /** Active promotions whose window closes between `today` and `horizon`, soonest first. */
 export function endingSoon(
@@ -22,18 +34,24 @@ export function endingSoon(
     .filter((row) => {
       const ends = day(row['ends_at']);
       return (
-        String(row['status'] ?? '').toLowerCase() === 'active' && ends >= today && ends <= horizon
+        String(row['status'] ?? '').toLowerCase() === 'active' &&
+        day(row['starts_at']) <= today &&
+        usesRemaining(row) !== 0 &&
+        ends >= today &&
+        ends <= horizon
       );
     })
     .sort((a, b) => day(a['ends_at']).localeCompare(day(b['ends_at'])));
 }
 
-/** Drafts with a start date still ahead. */
+/** Offers with a start date still ahead, including those launched in advance. */
 export function scheduled(rows: readonly ErpRecord[], today: string): readonly ErpRecord[] {
   return rows
     .filter(
       (row) =>
-        String(row['status'] ?? '').toLowerCase() === 'draft' && day(row['starts_at']) > today,
+        ['draft', 'active'].includes(String(row['status'] ?? '').toLowerCase()) &&
+        usesRemaining(row) !== 0 &&
+        day(row['starts_at']) > today,
     )
     .sort((a, b) => day(a['starts_at']).localeCompare(day(b['starts_at'])));
 }
@@ -85,7 +103,9 @@ export function ruleSummary(row: ErpRecord, money: (value: number) => string): s
     case 'fixed_amount':
       return `${money(value)} off`;
     case 'buy_x_get_y':
-      return 'Buy X, get Y';
+      return num(row['buy_quantity']) > 0 && num(row['get_quantity']) > 0
+        ? `Buy ${num(row['buy_quantity'])}, get ${num(row['get_quantity'])} free`
+        : 'Buy X, get Y';
     case 'tiered_discount':
       return 'Spend tiers';
     default:

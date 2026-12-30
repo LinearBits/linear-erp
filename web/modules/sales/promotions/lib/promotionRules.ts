@@ -44,7 +44,8 @@ const TYPES: readonly PromotionType[] = [
 const SCOPES: readonly AppliesTo[] = ['all', 'products', 'categories'];
 
 function n(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
+  if (value === null || value === undefined || (typeof value === 'string' && !value.trim()))
+    return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -283,4 +284,33 @@ export function tierDiscount(
   const cap = n(draft.maxDiscount) ?? 0;
   const capped = cap > 0 && full > cap;
   return { pct, amount: capped ? cap : full, capped, belowMinimum: false };
+}
+
+/** A single eligible line for buy X get Y, or the sum of eligible lines for other rules. */
+export function previewDiscount(
+  draft: RulesDraft,
+  basket: number,
+  eligible: number,
+  units: number,
+) {
+  const belowMinimum = basket < (n(draft.minOrder) ?? 0);
+  const freeUnits =
+    draft.type === 'buy_x_get_y' && !belowMinimum
+      ? Math.floor(units / (Number(draft.buyQuantity) + Number(draft.getQuantity))) *
+        Number(draft.getQuantity)
+      : 0;
+  const pct =
+    draft.type === 'tiered_discount' ? tierFor(draft, eligible) : Number(draft.discountValue);
+  const discount = belowMinimum
+    ? 0
+    : draft.type === 'buy_x_get_y'
+      ? units > 0
+        ? (eligible * freeUnits) / units
+        : 0
+      : draft.type === 'fixed_amount'
+        ? Number(draft.discountValue)
+        : (eligible * pct) / 100;
+  const cap = n(draft.maxDiscount) ?? 0;
+  const amount = Math.min(discount, eligible, cap > 0 ? cap : Infinity);
+  return { amount, belowMinimum, freeUnits, capped: amount < discount };
 }

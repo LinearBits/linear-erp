@@ -121,6 +121,65 @@ function renderHub() {
 }
 
 describe('PromotionsHubPage', () => {
+  it('combines coupon search, status, type and remaining uses on the latest offers', () => {
+    read.data = {
+      ...hub,
+      rows: [
+        { ...hub.rows[0], coupon_code: 'SNOW', requires_coupon_code: true, current_uses: 9 },
+        hub.rows[1],
+      ],
+    };
+    renderHub();
+    const latest = within(screen.getByRole('region', { name: /^Latest promotions/ }));
+    fireEvent.change(latest.getByRole('searchbox', { name: 'Search promotions' }), {
+      target: { value: 'snow' },
+    });
+    fireEvent.change(latest.getByRole('combobox', { name: 'Promotion status' }), {
+      target: { value: 'active' },
+    });
+    fireEvent.change(latest.getByRole('combobox', { name: 'Rule type' }), {
+      target: { value: 'percentage' },
+    });
+    fireEvent.change(latest.getByRole('combobox', { name: 'Usage limit' }), {
+      target: { value: 'low' },
+    });
+    expect(latest.getByText('1 left')).toBeTruthy();
+    expect(latest.queryByText('Spring launch')).toBeNull();
+    fireEvent.change(latest.getByRole('combobox', { name: 'Usage limit' }), {
+      target: { value: 'exhausted' },
+    });
+    expect(latest.getByRole('button', { name: /Download promotions/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(latest.getByRole('button', { name: 'Clear filters' }));
+    expect(latest.getByText('Spring launch')).toBeTruthy();
+  });
+
+  it('shows more rows of the sample without dropping the filter', () => {
+    read.data = {
+      ...hub,
+      rows: Array.from({ length: 12 }, (_, i) => ({
+        ...hub.rows[0],
+        id: String(i),
+        name: `Deal ${i}`,
+      })),
+    };
+    renderHub();
+    const latest = within(screen.getByRole('region', { name: /^Latest promotions/ }));
+    fireEvent.change(latest.getByRole('combobox', { name: 'Promotion status' }), {
+      target: { value: 'active' },
+    });
+    const list = latest.getByRole('list', { name: 'Latest promotions' });
+    expect(list.children).toHaveLength(10);
+    fireEvent.click(latest.getByRole('button', { name: 'Show more promotions' }));
+    expect(list.children).toHaveLength(12);
+    expect(latest.getByRole('combobox', { name: 'Promotion status' })).toHaveProperty(
+      'value',
+      'active',
+    );
+  });
+
   it('shows what ends this week with its day, and when the figures were read', () => {
     renderHub();
     expect(screen.getByLabelText('Promotion figures')).toBeTruthy();

@@ -20,6 +20,7 @@ const reload = vi.fn();
 const read: { data: unknown; error: string | null } = { data: promotion, error: null };
 const updateEntity = vi.fn();
 const runStep = vi.fn();
+const denied = new Set<string>();
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -38,7 +39,7 @@ vi.mock('@erp/components/entityActions', () => ({
   callForRecord: (fn: string) => (record: unknown) => runStep(fn, record),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
 }));
 vi.mock('../components/RulePreview', async (importOriginal) => {
@@ -75,6 +76,7 @@ afterEach(() => {
   reload.mockClear();
   updateEntity.mockReset();
   runStep.mockReset();
+  denied.clear();
   read.data = promotion;
   read.error = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
@@ -99,6 +101,47 @@ function renderRules() {
 const percentOff = () => screen.getByRole('textbox', { name: 'Percent off' }) as HTMLInputElement;
 
 describe('PromotionRulesPage', () => {
+  it('previews a capped free-unit rule and exposes its cap for editing', () => {
+    read.data = {
+      ...promotion,
+      promotion_type: 'buy_x_get_y',
+      buy_quantity: 2,
+      get_quantity: 1,
+      max_discount_amount: 15,
+    };
+    renderRules();
+    expect(screen.getByRole('textbox', { name: 'Most off one order' })).toHaveProperty(
+      'value',
+      '15',
+    );
+    fireEvent.change(screen.getByLabelText('Try a basket total'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('Eligible line total'), { target: { value: '70' } });
+    fireEvent.change(screen.getByLabelText('Units on that line'), { target: { value: '7' } });
+    expect(screen.getByText(/2 free.*15.00 off.*85.00 after discount/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Eligible line total'), { target: { value: '101' } });
+    expect(screen.queryByText(/after discount/)).toBeNull();
+  });
+
+  it('restores cleared targeting without changing the saved offer', () => {
+    read.data = { ...promotion, applies_to: 'products', product_ids: ['p1', 'p2'] };
+    renderRules();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear products' }));
+    expect(screen.queryByRole('list', { name: 'Chosen products' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo removal' }));
+    expect(screen.getByRole('list', { name: 'Chosen products' }).children).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Save rules' })).toHaveProperty('disabled', true);
+  });
+
+  it('blocks a form submit and lifecycle changes in read-only mode', () => {
+    denied.add('promotions:update');
+    denied.add('promotions:edit');
+    renderRules();
+    fireEvent.submit(screen.getByRole('form', { name: 'Promotion rules' }));
+    expect(updateEntity).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Launch' })).toBeNull();
+    expect(percentOff()).toHaveProperty('disabled', true);
+  });
+
   it('shows the stored rule in its fields and in words', () => {
     renderRules();
     expect(screen.getByRole('region', { name: 'Winter sale' })).toBeTruthy();

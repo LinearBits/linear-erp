@@ -205,7 +205,7 @@ export function DiscountSection({
               onChange={(getQuantity) => set({ getQuantity })}
             />
           </ErpGrid>
-          {capError && <ErpFormError>{capError}</ErpFormError>}
+          {capField}
         </>
       )}
       {draft.type === 'tiered_discount' && (
