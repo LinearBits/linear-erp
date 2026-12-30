@@ -8,21 +8,30 @@ import { cashierPinLogin, type CashierSignIn } from './terminalAuth';
 const RETRY_MS = 15_000;
 
 /** Runs `attempt` now and then, and whenever the network returns, one at a time. */
-function useRetries(on: boolean, attempt: () => Promise<void>): void {
+function useRetries(on: boolean, attempt: (signal: AbortSignal) => Promise<void>): void {
   const run = useEffectEvent(attempt);
   useEffect(() => {
     if (!on) return undefined;
+    const lifetime = new AbortController();
     let busy = false;
+    let pending = false;
     const tick = () => {
-      if (busy) return;
+      if (lifetime.signal.aborted) return;
+      if (busy) {
+        pending = true;
+        return;
+      }
       busy = true;
-      void run().finally(() => {
+      pending = false;
+      void run(lifetime.signal).finally(() => {
         busy = false;
+        if (pending) tick();
       });
     };
     window.addEventListener('online', tick);
     const timer = window.setInterval(tick, RETRY_MS);
     return () => {
+      lifetime.abort();
       window.removeEventListener('online', tick);
       window.clearInterval(timer);
     };
@@ -50,15 +59,22 @@ export function useTillReconnect({
   readonly onRefused: () => void;
   readonly onServerBack: () => void;
 }): void {
-  useRetries(awaiting, async () => {
+  useRetries(awaiting, async (signal) => {
     const input = signIn();
+    if (!input.pin) return;
+    const stillCurrent = () => {
+      const current = signIn();
+      return !signal.aborted && current.pin === input.pin && current.userId === input.userId;
+    };
     try {
       const next = await cashierPinLogin(input);
       // Locked, or somebody else's turn, while the server was answering.
-      if (signIn().pin === input.pin && signIn().userId === input.userId) onSignedIn(next);
+      if (stillCurrent()) onSignedIn(next);
     } catch (err) {
       const status = err instanceof ErpApiError ? err.status : 0;
-      if (status >= 400 && status < 500 && status !== 408 && status !== 429) onRefused();
+      if (status >= 400 && status < 500 && status !== 408 && status !== 429 && stillCurrent()) {
+        onRefused();
+      }
     }
   });
   useRetries(waitingLocked, async () => onServerBack());

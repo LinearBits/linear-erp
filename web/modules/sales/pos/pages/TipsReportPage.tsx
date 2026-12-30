@@ -175,6 +175,7 @@ export default function TipsReportPage() {
         return id && !employeeId ? (
           <button
             type="button"
+            tabIndex={0}
             className="text-[var(--eh-ink)] hover:underline"
             aria-label={`Show tips for ${nameOf(id)}`}
             onClick={(event) => {

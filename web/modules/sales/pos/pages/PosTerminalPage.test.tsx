@@ -1,7 +1,15 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { publishSessionUnauthorized } from '@linearbits/shared/api/sessionSignal';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,6 +93,7 @@ vi.mock('@linearbits/sdk/ui', async () => {
 
 import { ErpApiError } from '@erp-platform/api/http';
 import { memoryIndexedDb } from '../lib/memoryIndexedDb.testkit';
+import { useTillReconnect } from '../lib/useTillReconnect';
 import PosTerminalPage from './PosTerminalPage';
 
 beforeEach(() => {
@@ -102,6 +111,57 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
+});
+
+describe('Till reconnect', () => {
+  it('retries once after the connection returns during an outstanding attempt', async () => {
+    const first = Promise.withResolvers<never>();
+    const onRefused = vi.fn();
+    cashierPinLogin
+      .mockReturnValueOnce(first.promise)
+      .mockRejectedValue(new ErpApiError('wrong pin', 401));
+    renderHook(() =>
+      useTillReconnect({
+        awaiting: true,
+        waitingLocked: false,
+        signIn: () => ({ pin: '4821', userId: 'dana' }),
+        onSignedIn: vi.fn(),
+        onRefused,
+        onServerBack: vi.fn(),
+      }),
+    );
+    for (let i = 0; i < 3; i++) window.dispatchEvent(new Event('online'));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(1);
+    await act(async () => first.reject(new ErpApiError('offline', 0)));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(2);
+    expect(onRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a refusal once the cashier has changed or the session has ended', async () => {
+    const onRefused = vi.fn();
+    const first = Promise.withResolvers<never>();
+    const second = Promise.withResolvers<never>();
+    cashierPinLogin.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    let userId = 'dana';
+    const { unmount } = renderHook(() =>
+      useTillReconnect({
+        awaiting: true,
+        waitingLocked: false,
+        signIn: () => ({ pin: '4821', userId }),
+        onSignedIn: vi.fn(),
+        onRefused,
+        onServerBack: vi.fn(),
+      }),
+    );
+    window.dispatchEvent(new Event('online'));
+    userId = 'alex';
+    await act(async () => first.reject(new ErpApiError('wrong pin', 401)));
+    window.dispatchEvent(new Event('online'));
+    expect(cashierPinLogin).toHaveBeenCalledTimes(2);
+    unmount();
+    await act(async () => second.reject(new ErpApiError('wrong pin', 401)));
+    expect(onRefused).not.toHaveBeenCalled();
+  });
 });
 
 describe('PosTerminalPage', () => {
