@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CreditCardIcon, ExternalLinkIcon, ReceiptIcon, SparklesIcon } from 'lucide-react';
 import {
@@ -7,6 +7,7 @@ import {
   cn,
   EmptyState,
   focusRing,
+  INPUT_CLS,
   RADIUS_SHELL,
   Skeleton,
   useToast,
@@ -14,15 +15,16 @@ import {
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { isWorkspaceOwner } from '../lib/workspaceAdmin';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton, type TileTone } from '@erp/components/charts/StatParts';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import {
   getBillingCustomer,
   getSubscription,
@@ -40,8 +42,6 @@ import {
 } from '../lib/workspaceAdmin';
 import { errorText, formatDay as day } from '../lib/format';
 import { BillingContactDetails, INVOICE_COLUMNS, PlanCards } from './BillingSections';
-
-const INVOICES_SHOWN = 20;
 
 const TILE_TONE: Record<BillingTone, TileTone> = {
   good: 'good',
@@ -63,14 +63,16 @@ export default function BillingPage() {
   // The subscription pays for every company: only the workspace owner opens the portal.
   const canManage = can('billing:update') && isWorkspaceOwner(role);
   const [opening, setOpening] = useState(false);
+  const openingPortal = useRef(false);
+  const [query, setQuery] = useState('');
+  const [invoiceStatus, setInvoiceStatus] = useState('');
+  const [dueFirst, setDueFirst] = useState(false);
 
-  const subscription = useErpResource('access:billing:subscription', getSubscription);
-  const customer = useErpResource('access:billing:customer', getBillingCustomer);
-  const methods = useErpResource('access:billing:methods', listPaymentMethods);
-  const invoices = useErpResource('access:billing:invoices', (signal) =>
-    listInvoices(INVOICES_SHOWN, signal),
-  );
-  const plans = useErpResource('access:billing:plans', listPlans);
+  const subscription = useReviewResource('access:billing:subscription', getSubscription);
+  const customer = useReviewResource('access:billing:customer', getBillingCustomer);
+  const methods = useReviewResource('access:billing:methods', listPaymentMethods);
+  const invoices = useReviewResource('access:billing:invoices', listInvoices);
+  const plans = useReviewResource('access:billing:plans', listPlans);
 
   const sub = subscription.data ?? null;
   const subFailed = Boolean(subscription.error) && subscription.data === undefined;
@@ -82,11 +84,26 @@ export default function BillingPage() {
   const card = methods.data?.find((m) => m.isDefault) ?? methods.data?.[0];
   const renewIn = daysUntil(sub?.currentPeriodEnd);
   const trialIn = daysUntil(sub?.trialEnd);
-  const openInvoices = useMemo(
-    () => (invoices.data ?? []).filter((i) => i.status === 'open'),
-    [invoices.data],
+  const all = invoices.data?.items ?? [];
+  const openInvoices = all.filter((i) => i.status === 'open');
+  const invoiceError = invoices.lastError ?? invoices.error;
+  const incomplete =
+    invoices.data?.truncated || openInvoices.some((i) => !i.currency || i.amountRemaining === null);
+  const owed = new Map<string, number>();
+  for (const invoice of openInvoices) {
+    if (invoice.amountRemaining)
+      owed.set(invoice.currency, (owed.get(invoice.currency) ?? 0) + invoice.amountRemaining);
+  }
+  const balance = [...owed].map(([code, amount]) => formatCents(amount, code)).join(' · ');
+  const matches = matchTerms(query);
+  const displayed = all.filter(
+    (i) =>
+      (!invoiceStatus || i.status === invoiceStatus) &&
+      matches(i.id, i.currency, i.dueDate, i.paidAt, i.periodStart, i.periodEnd),
   );
-  const owed = openInvoices.reduce((sum, i) => sum + Math.max(0, i.amountDue - i.amountPaid), 0);
+  if (dueFirst) displayed.sort((a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999'));
+  const portalReady =
+    canManage && customer.data && !customer.loading && !customer.error && !customer.lastError;
 
   const reload = () => {
     subscription.reload();
@@ -97,10 +114,13 @@ export default function BillingPage() {
   };
 
   const openPortal = async () => {
+    if (!portalReady || openingPortal.current) return;
+    openingPortal.current = true;
     setOpening(true);
     try {
       window.location.assign(await openBillingPortal(window.location.href));
     } catch (err) {
+      openingPortal.current = false;
       toast.push(errorText(err, 'The billing portal is not available right now.'), 'error');
       setOpening(false);
     }
@@ -119,7 +139,13 @@ export default function BillingPage() {
       actions={
         <>
           <RefreshButton
-            loading={subscription.loading || invoices.loading}
+            loading={
+              subscription.loading ||
+              invoices.loading ||
+              customer.loading ||
+              methods.loading ||
+              plans.loading
+            }
             onClick={reload}
             updatedAt={[
               subscription.updatedAt,
@@ -129,7 +155,7 @@ export default function BillingPage() {
               plans.updatedAt,
             ]}
           />
-          {canManage && customer.data && (
+          {portalReady && (
             <Btn
               variant="primary"
               icon={<ExternalLinkIcon className="size-3.5" />}
@@ -166,7 +192,7 @@ export default function BillingPage() {
                   )}
                 >
                   {status.tone === 'bad'
-                    ? `The last payment did not go through${owed > 0 ? `: ${formatCents(owed, openInvoices[0]?.currency)} is due` : ''}. Update the card in the billing portal to keep the workspace running.`
+                    ? `The last payment did not go through${balance && !invoiceError && !incomplete ? `: ${balance} is due` : ''}. Update the card in the billing portal to keep the workspace running.`
                     : renewal.ended
                       ? `The subscription ended on ${day(endedOn)} and will not renew.`
                       : ending
@@ -227,12 +253,18 @@ export default function BillingPage() {
               ) : (
                 <StatTileSkeleton />
               )}
-              {invoices.data ? (
+              {invoices.data || invoiceError ? (
                 <StatTile
                   label="Outstanding"
-                  value={owed > 0 ? formatCents(owed, openInvoices[0]?.currency) : 'Nothing'}
-                  hint={`${formatCount(openInvoices.length)} open ${plural(openInvoices.length, 'invoice')}`}
-                  tone={owed > 0 ? 'warn' : 'good'}
+                  value={invoiceError || incomplete ? '—' : balance || 'Nothing'}
+                  hint={
+                    invoiceError
+                      ? 'Could not load'
+                      : incomplete
+                        ? 'Incomplete invoice data'
+                        : `${formatCount(openInvoices.length)} open ${plural(openInvoices.length, 'invoice')}`
+                  }
+                  tone={invoiceError || incomplete ? 'neutral' : balance ? 'warn' : 'good'}
                 />
               ) : (
                 <StatTileSkeleton />
@@ -242,28 +274,84 @@ export default function BillingPage() {
             <ErpSection
               title="Invoices"
               icon={ReceiptIcon}
-              count={invoices.data?.length}
-              description={`Up to the latest ${INVOICES_SHOWN}.`}
+              count={invoices.data ? displayed.length : undefined}
+              description={
+                invoices.data?.truncated
+                  ? `Showing ${formatCount(all.length)} of ${formatCount(invoices.data.total)} invoices. Refresh before using balances.`
+                  : undefined
+              }
               landmark
             >
-              {invoices.error && !invoices.data ? (
+              {invoiceError && (
                 <LoadFailed
                   bare
                   title="Invoices could not load"
-                  error={invoices.error}
+                  error={invoiceError}
                   onRetry={invoices.reload}
                 />
-              ) : (
+              )}
+              {all.length > 0 && (
+                <ErpToolbar
+                  label="Invoice filters"
+                  start={
+                    <>
+                      <SearchField
+                        label="Find invoices"
+                        placeholder="Invoice, currency or date"
+                        value={query}
+                        onChange={setQuery}
+                      />
+                      <select
+                        aria-label="Invoice status"
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        value={invoiceStatus}
+                        onChange={(event) => setInvoiceStatus(event.target.value)}
+                      >
+                        <option value="">All statuses</option>
+                        {[...new Set(all.map((i) => i.status).filter(Boolean))].map((status) => (
+                          <option key={status} value={status}>
+                            {status}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Invoice order"
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        value={dueFirst ? 'due' : ''}
+                        onChange={(event) => setDueFirst(event.target.value === 'due')}
+                      >
+                        <option value="">Newest first</option>
+                        <option value="due">Due date first</option>
+                      </select>
+                      {(query || invoiceStatus || dueFirst) && (
+                        <Btn
+                          variant="quiet"
+                          onClick={() => {
+                            setQuery('');
+                            setInvoiceStatus('');
+                            setDueFirst(false);
+                          }}
+                        >
+                          Reset invoices
+                        </Btn>
+                      )}
+                    </>
+                  }
+                />
+              )}
+              {(!invoiceError || invoices.data) && (
                 <DataTable
                   label="Invoices"
                   columns={INVOICE_COLUMNS}
-                  rows={invoices.data ?? []}
+                  rows={displayed}
                   rowKey={(inv, i) => inv.id || String(i)}
                   loading={invoices.loading && !invoices.data}
                   empty={{
                     icon: <ReceiptIcon />,
-                    title: 'No invoices yet',
-                    hint: 'Invoices appear here after the first billing period.',
+                    title: all.length ? 'No matching invoices' : 'No invoices yet',
+                    hint: all.length
+                      ? 'Try another status or search.'
+                      : 'Invoices appear here after the first billing period.',
                   }}
                 />
               )}

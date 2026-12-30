@@ -213,22 +213,25 @@ beforeEach(() => {
       delinquent: false,
     },
     'access:billing:methods': [],
-    'access:billing:invoices': [
-      {
-        id: 'in-1',
-        status: 'paid',
-        currency: 'eur',
-        total: 1200,
-        amountDue: 1200,
-        amountPaid: 1200,
-        periodStart: '2026-10-01',
-        periodEnd: '2026-10-31',
-        dueDate: '',
-        paidAt: '2026-11-01T10:00:00Z',
-        hostedUrl: 'https://billing.test/in-1',
-        pdfUrl: '',
-      },
-    ],
+    'access:billing:invoices': {
+      total: 1,
+      truncated: false,
+      items: [
+        {
+          id: 'in-1',
+          status: 'paid',
+          currency: 'eur',
+          total: 1200,
+          amountRemaining: 0,
+          periodStart: '2026-10-01',
+          periodEnd: '2026-10-31',
+          dueDate: '',
+          paidAt: '2026-11-01T10:00:00Z',
+          hostedUrl: 'https://billing.test/in-1',
+          pdfUrl: '',
+        },
+      ],
+    },
     'access:billing:plans': [
       {
         code: 'pro',
@@ -552,6 +555,55 @@ describe('Integrations', () => {
 });
 
 describe('Billing', () => {
+  it('shows outstanding balances per currency and filters and orders the invoice list', () => {
+    const items = [
+      {
+        id: 'sales-1',
+        status: 'open',
+        currency: 'EUR',
+        amountRemaining: 2500,
+        dueDate: '2026-12-02',
+      },
+      {
+        id: 'sales-2',
+        status: 'open',
+        currency: 'USD',
+        amountRemaining: 900,
+        dueDate: '2026-11-01',
+      },
+      { id: 'sales-3', status: 'paid', currency: 'EUR', amountRemaining: 0, dueDate: '' },
+    ];
+    mocks.fixtures['access:billing:invoices'] = { items, total: 3, truncated: false };
+    renderAt(<BillingPage />);
+    const summary = screen.getByLabelText('Billing at a glance');
+    expect(summary.textContent).toContain('25.00');
+    expect(summary.textContent).toContain('9.00');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Invoice order' }), {
+      target: { value: 'due' },
+    });
+    const table = within(screen.getByRole('table', { name: 'Invoices' }));
+    expect(table.getAllByRole('row')[1]?.textContent).toContain('9.00');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Invoice status' }), {
+      target: { value: 'open' },
+    });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find invoices' }), {
+      target: { value: 'sales-1' },
+    });
+    expect(table.getAllByRole('row')).toHaveLength(2);
+    expect(table.getByText(/25.00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset invoices' }));
+    expect(table.getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('does not present a partial invoice balance as the total owed', () => {
+    mocks.fixtures['access:billing:invoices'] = { items: [], total: 600, truncated: true };
+    renderAt(<BillingPage />);
+    expect(screen.getByLabelText('Billing at a glance').textContent).toContain(
+      'Incomplete invoice data',
+    );
+    expect(screen.getByText(/Showing 0 of 600 invoices/)).toBeTruthy();
+  });
+
   it('shows the plan, the invoices with their paid day, and keeps document links off paper', () => {
     renderAt(<BillingPage />);
     expect(screen.getByLabelText('Billing at a glance').textContent).toContain('Pro');
