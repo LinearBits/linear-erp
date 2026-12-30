@@ -545,9 +545,8 @@ export default function CountSheetPage() {
             const tracked = await addItem(productId, variantId);
             const key = lineKey(productId, variantId);
             setAdding(false);
-            show(key);
+            show(key, !tracked);
             if (tracked) setNaming(key);
-            else window.requestAnimationFrame(() => focusLine(key));
           }}
         />
       )}

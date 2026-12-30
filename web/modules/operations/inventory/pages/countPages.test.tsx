@@ -396,6 +396,19 @@ describe('CountSheetPage', () => {
     expect(server.lines.get('p1')?.counted_quantity).toBe(3);
   });
 
+  it('focuses the quantity when an item is added manually', async () => {
+    await openSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a found item' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Add a found item' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: 'Item' }), { target: { value: 'p9' } });
+    const add = dialog.getByRole('button', { name: 'Add to the sheet' });
+    await waitFor(() => expect(add).toHaveProperty('disabled', false));
+    fireEvent.click(add);
+    const quantity = await screen.findByRole('textbox', { name: 'Counted Washer' });
+    await waitFor(() => expect(document.activeElement).toBe(quantity));
+    expect(sent('saveStockCountLines')).toHaveLength(0);
+  });
+
   it('puts a scanned item the books do not expect on the sheet', async () => {
     await openSheet();
     scan('999');
