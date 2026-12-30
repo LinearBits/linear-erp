@@ -5,7 +5,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn() }));
+const mocks = vi.hoisted(() => ({ call: vi.fn(), toast: vi.fn(), save: vi.fn(), canOpen: true }));
+
+vi.mock('@erp-platform/api/attachments', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/attachments')>()),
+  saveBlob: mocks.save,
+}));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => () => mocks.canOpen,
+}));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -41,6 +50,8 @@ const person = {
 let review: Record<string, unknown>;
 
 beforeEach(() => {
+  mocks.canOpen = true;
+  mocks.save.mockReset();
   review = { people: [person], fingerprint: 'fp-1', at: '', signed: [], can_sign_off: true };
   mocks.toast.mockReset();
   mocks.call.mockReset().mockImplementation(async (name: string) => {
@@ -70,6 +81,31 @@ const press = async (name: string | RegExp) => {
 };
 
 describe('the access review', () => {
+  it('exports only filtered people in the selected order and keeps the complete sign-off', async () => {
+    const blocked = { ...person, user_id: 'u-2', name: 'Alex', roles: [], can_sign_in: false };
+    const second = { ...blocked, user_id: 'u-3', name: 'Zara' };
+    review = { ...review, people: [person, blocked, second] };
+    await open('/?show=blocked&sort=-person');
+    expect(await screen.findByText('Zara')).toBeTruthy();
+    expect(screen.queryByText('Mona Said')).toBeNull();
+    await press(/Download filtered access review as CSV/i);
+    const csv = await (mocks.save.mock.calls[0]?.[0] as Blob).text();
+    expect(csv).toMatch(/Zara[\s\S]*Alex/);
+    expect(csv).not.toContain('Mona Said');
+    await press('Sign off');
+    expect(within(screen.getByRole('dialog')).getByText(/3 people can do two things/)).toBeTruthy();
+  });
+
+  it('shows roles ending soon without linking to restricted person records', async () => {
+    mocks.canOpen = false;
+    const roles = [{ ...person.roles[0], ends_at: new Date(Date.now() + 86400000).toISOString() }];
+    review = { ...review, people: [{ ...person, roles }] };
+    await open('/?show=expiring');
+    expect(await screen.findByText('Mona Said')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Mona Said' })).toBeNull();
+    expect(screen.getByText('Ends soon')).toBeTruthy();
+  });
+
   it('names who holds two things kept apart, and signs off the list on screen', async () => {
     await open();
     expect(await screen.findByText('Create payments and create suppliers')).toBeTruthy();

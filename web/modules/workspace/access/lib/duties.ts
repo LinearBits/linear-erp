@@ -1,4 +1,5 @@
 import { callErpFunction } from '@erp-platform/api/client';
+import { sortRowsBy } from '@erp/kit/sort';
 import { roleLabel } from './roles';
 import { formatDay } from './format';
 import { actionLabel, resourceLabel } from './permissionAreas';
@@ -111,7 +112,15 @@ export function isQuiet(person: PersonAccess, now: Date = new Date()): boolean {
   return now.getTime() - new Date(person.last_sign_in).getTime() > QUIET_DAYS * DAY_MS;
 }
 
-export const REVIEW_FILTERS = ['all', 'pairs', 'admins', 'quiet'] as const;
+export const EXPIRING_DAYS = 30;
+
+export function endsSoon(role: HeldRole, now: Date): boolean {
+  if (!role.ends_at) return false;
+  const remaining = Date.parse(role.ends_at) - now.getTime();
+  return remaining >= 0 && remaining <= EXPIRING_DAYS * DAY_MS;
+}
+
+export const REVIEW_FILTERS = ['all', 'pairs', 'admins', 'quiet', 'blocked', 'expiring'] as const;
 export type ReviewFilter = (typeof REVIEW_FILTERS)[number];
 
 export function filterPeople(
@@ -125,11 +134,35 @@ export function filterPeople(
     if (filter === 'pairs' && p.pairs.length === 0) return false;
     if (filter === 'admins' && !p.administrator) return false;
     if (filter === 'quiet' && !isQuiet(p, now)) return false;
+    if (filter === 'blocked' && p.can_sign_in) return false;
+    if (filter === 'expiring' && !p.roles.some((role) => endsSoon(role, now))) return false;
     if (!q) return true;
-    return [p.name, p.email, ...p.roles.map(heldRoleName), ...p.roles.flatMap((r) => r.branches)]
+    return [p.name, p.email, ...p.roles.flatMap((r) => [heldRoleName(r), heldRoleReach(r)])]
       .join(' ')
       .toLowerCase()
       .includes(q);
+  });
+}
+
+export const REVIEW_SORTS = [
+  'person',
+  '-person',
+  'roles',
+  '-roles',
+  'last',
+  '-last',
+  'pairs',
+  '-pairs',
+] as const;
+export type ReviewSort = (typeof REVIEW_SORTS)[number];
+
+export function sortPeople(people: readonly PersonAccess[], sort: ReviewSort | '') {
+  return sortRowsBy(people, sort || undefined, {
+    person: personName,
+    roles: (person) => person.roles.length,
+    last: (person) =>
+      person.can_sign_in && person.last_sign_in ? Date.parse(person.last_sign_in) : null,
+    pairs: (person) => person.pairs.length,
   });
 }
 
@@ -144,18 +177,19 @@ export const REVIEW_CSV_HEADER = [
   'Holds together',
 ];
 
-/** One line per role, so a person with two roles is easy to sort and filter. */
+/** One line per role, retaining accounts without any assigned roles. */
 export function reviewCsvRows(people: readonly PersonAccess[]): string[][] {
-  return people.flatMap((p) =>
-    p.roles.map((role) => [
+  return people.flatMap((p) => {
+    const roles = p.roles.length > 0 ? p.roles : [null];
+    return roles.map((role) => [
       personName(p),
       p.email ?? '',
       p.can_sign_in ? 'Yes' : 'No',
       p.last_sign_in ? formatDay(p.last_sign_in) : 'Never',
-      heldRoleName(role),
-      heldRoleReach(role),
-      role.ends_at ? formatDay(role.ends_at) : '',
+      role ? heldRoleName(role) : '',
+      role ? heldRoleReach(role) : '',
+      role?.ends_at ? formatDay(role.ends_at) : '',
       p.administrator ? 'Everything (administrator)' : p.pairs.map(pairLabel).join('; '),
-    ]),
-  );
+    ]);
+  });
 }
