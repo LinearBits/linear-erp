@@ -10,12 +10,12 @@ import {
   focusRing,
   INPUT_CLS,
 } from '@linearbits/sdk/ui';
-import { dayMediumLabel } from '@erp/kit/days';
+import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatChange } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -25,7 +25,6 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { currenciesOf, rateAgeDays, ratePairs, readRates } from '../lib/fxRates';
-import { companyDay } from '../lib/periods';
 import { financePath } from '../lib/links';
 import {
   CurrencyCatalogList,
@@ -55,7 +54,7 @@ const LINK = cn(
 export default function CurrencyPage() {
   const can = useErpCan();
   const base = useErpCurrency();
-  const today = companyDay(useErpCompany()?.timezone);
+  const today = localIsoDay();
   const [params, setParam] = useUrlParams();
 
   const list = useReviewResource('entity:ExchangeRate:finance-fx', (signal) =>

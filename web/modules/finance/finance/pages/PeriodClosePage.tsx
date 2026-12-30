@@ -18,6 +18,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -25,7 +26,7 @@ import { plural } from '@/lib/utils/plural';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { rescueFocus } from '@erp/components/focusRescue';
@@ -46,7 +47,7 @@ import { ConfirmDialog } from '@erp/components/Sheet';
 import { fiscalPeriodsSurface } from '../surfaces/setupSurfaces';
 import { financePath } from '../lib/links';
 import { closeSummary, defaultClosePeriod, periodActions, readPeriods } from '../lib/periodClose';
-import { companyDay, rangeTitle } from '../lib/periods';
+import { rangeTitle } from '../lib/periods';
 import { num } from '../lib/statements';
 import { CHECK_STATES, CloseChecklist } from '../components/CloseChecklist';
 import { Notice } from '../components/Notice';
@@ -69,7 +70,7 @@ type Step = 'close' | 'lock';
 export default function PeriodClosePage() {
   const toast = useToast();
   const can = useErpCan();
-  const today = companyDay(useErpCompany()?.timezone);
+  const today = localIsoDay();
   const [params, setParam] = useUrlParams();
   const canAdmin = can('fiscalperiod:admin');
   const [confirm, setConfirm] = useState<{ step: Step; periodId: string } | null>(null);

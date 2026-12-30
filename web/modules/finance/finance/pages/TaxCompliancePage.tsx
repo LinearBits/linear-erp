@@ -10,12 +10,13 @@ import {
   SigmaIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
@@ -28,7 +29,6 @@ import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { financePath } from '../lib/links';
-import { companyDay } from '../lib/periods';
 import { num } from '../lib/statements';
 import {
   FILING_FREQUENCIES,
@@ -86,7 +86,7 @@ export default function TaxCompliancePage() {
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const [params, set] = useUrlParams();
-  const today = companyDay(useErpCompany()?.timezone);
+  const today = localIsoDay();
   const type = taxReturnType(params.get('type'));
   const withholding = type === 'withholding';
   const saving = useRef(false);
