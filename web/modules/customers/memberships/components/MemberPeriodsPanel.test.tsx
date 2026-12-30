@@ -7,6 +7,7 @@ const read = vi.hoisted(() => ({
   data: undefined as unknown,
   error: null as string | null,
   reload: vi.fn(),
+  invoiceAccess: true,
 }));
 
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -14,7 +15,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: () => ({ ...read, lastError: null, loading: false }),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => read.invoiceAccess }));
 
 import { MemberPeriodsPanel } from './MemberPeriodsPanel';
 
@@ -22,6 +23,7 @@ afterEach(() => {
   cleanup();
   read.data = undefined;
   read.error = null;
+  read.invoiceAccess = true;
 });
 
 const show = () =>
@@ -46,6 +48,53 @@ const period = {
 };
 
 describe('MemberPeriodsPanel', () => {
+  it('separates started prices by currency and filters out reversed and pending periods', () => {
+    read.data = {
+      periods: [
+        { ...period, starts_on: '2000-01-01', ends_on: '2000-12-31' },
+        {
+          ...period,
+          period_id: 'p2',
+          currency: 'EUR',
+          price: 75,
+          tier_name: 'Silver',
+          starts_on: '2099-01-01',
+          ends_on: '2099-12-31',
+        },
+        { ...period, period_id: 'p3', started: false },
+        { ...period, period_id: 'p4', reversed: true },
+      ],
+    };
+    show();
+    expect(screen.getByText(/Started periods before tax: \$120\.00 · €75\.00/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Period status' }), {
+      target: { value: 'Upcoming' },
+    });
+    expect(screen.getByText(/Silver/)).toBeTruthy();
+    expect(screen.queryByText(/Gold/)).toBeNull();
+    expect(screen.getByRole('button', { name: /Download periods/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a paid period' }), {
+      target: { value: 'Gold' },
+    });
+    expect(screen.getByText('No matching periods.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+  });
+
+  it('keeps private invoice numbers out of search for someone without invoice access', () => {
+    read.invoiceAccess = false;
+    read.data = { periods: [period] };
+    show();
+    expect(screen.queryByRole('link', { name: 'Invoice INV-9' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a paid period' }), {
+      target: { value: 'INV-9' },
+    });
+    expect(screen.getByText('No matching periods.')).toBeTruthy();
+  });
+
   it('lists each paid period with its invoice, and says what became of it', () => {
     read.data = {
       periods: [

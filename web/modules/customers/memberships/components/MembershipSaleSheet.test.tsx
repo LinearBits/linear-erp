@@ -7,17 +7,20 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
   reload: vi.fn(),
   quote: undefined as unknown,
+  quoteError: null as string | null,
+  mayRenew: true,
   keys: [] as (string | null)[],
 }));
 
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
+vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => mocks.mayRenew }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: mocks.invalidate,
   useErpResource: (key: string | null) => {
     mocks.keys.push(key);
     return {
-      data: key ? mocks.quote : undefined,
-      error: null,
+      data: key?.startsWith('memberships:quote:') ? mocks.quote : undefined,
+      error: key?.startsWith('memberships:quote:') ? mocks.quoteError : null,
       lastError: null,
       loading: false,
       reload: mocks.reload,
@@ -63,6 +66,8 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.quote = undefined;
+  mocks.quoteError = null;
+  mocks.mayRenew = true;
   mocks.keys = [];
 });
 
@@ -71,6 +76,27 @@ const type = (label: string, value: string) =>
 const send = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 
 describe('MembershipSaleSheet', () => {
+  it('blocks a stale quote after a failed refresh, including form submission by keyboard', () => {
+    mocks.quote = offer;
+    mocks.quoteError = 'The quote changed.';
+    render(<MembershipSaleSheet memberId="m1" onClose={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Renew and invoice' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.submit(screen.getByLabelText('Tier').closest('form')!);
+    expect(mocks.call).not.toHaveBeenCalled();
+    expect(screen.getByText(/Could not load the price. The quote changed./)).toBeTruthy();
+  });
+
+  it('does not offer renewal when a new sale finds an existing member but editing is unavailable', () => {
+    mocks.mayRenew = false;
+    mocks.quote = { allowed: false, member_id: 'm7', reason: 'Already a member' };
+    render(<MembershipSaleSheet customerId="c1" onClose={vi.fn()} />);
+    type('Tier', 't1');
+    expect(screen.queryByRole('button', { name: 'Renew it' })).toBeNull();
+  });
+
   it('asks for the customer and the tier before anything is sent', () => {
     render(<MembershipSaleSheet onClose={vi.fn()} />);
     send(/^Sell and invoice/);
@@ -132,6 +158,7 @@ describe('MembershipSaleSheet', () => {
     ).toBe(true);
     send(/^Renew it/);
     expect(screen.getByRole('heading', { name: 'Renew membership' })).toBeTruthy();
-    expect(mocks.keys.at(-1)).toBe('memberships:quote:m7:c1:');
+    expect(mocks.keys).toContain('memberships:quote:m7:c1:');
+    expect(mocks.keys).toContain('memberships:periods:m7');
   });
 });
