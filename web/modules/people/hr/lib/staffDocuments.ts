@@ -1,6 +1,6 @@
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { dayMediumLabel, isoDayOf } from '@erp/kit/days';
-import { list, num, obj, text } from './raw';
+import { list, obj, text } from './raw';
 
 /** Employees' papers, their contracts, and the dates that come up. */
 
@@ -127,10 +127,19 @@ function whatRunsOut(kind: string, what: string): string {
 }
 
 export function readStaffDates(raw: unknown): StaffDate[] {
-  return list(obj(raw)?.['dates']).flatMap((row) => {
+  const response = obj(raw);
+  const today = isoDayOf(response?.['today']);
+  return list(response?.['dates']).flatMap((row) => {
     const due = isoDayOf(row['due_on']);
     const kind = text(row['kind']);
     if (!due || !['document', 'contract', 'probation', 'training'].includes(kind)) return [];
+    const rawDays = row['days_left'];
+    const daysLeft = today
+      ? daysUntil(due, today)
+      : typeof rawDays === 'number' || text(rawDays)
+        ? Number(rawDays)
+        : NaN;
+    if (!Number.isSafeInteger(daysLeft)) return [];
     return [
       {
         kind: kind as StaffDateKind,
@@ -139,7 +148,7 @@ export function readStaffDates(raw: unknown): StaffDate[] {
         employeeName: text(row['employee_name']) || 'Employee',
         what: whatRunsOut(kind, text(row['what'])),
         due,
-        daysLeft: num(row['days_left']),
+        daysLeft,
       },
     ];
   });

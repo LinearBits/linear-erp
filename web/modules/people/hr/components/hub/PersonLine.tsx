@@ -20,33 +20,36 @@ export function PersonLine({
   detail,
   aside,
 }: {
-  readonly to: string;
+  readonly to?: string | undefined;
   readonly name: string;
   readonly detail: string;
   readonly aside?: ReactNode;
 }) {
+  const layout = '-mx-1.5 flex min-w-0 items-center gap-2.5 px-1.5 py-1.5';
+  const content = (
+    <>
+      <span
+        aria-hidden="true"
+        className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--eh-soft)] text-[length:var(--fs-xs)] font-semibold text-[var(--eh-ink)]"
+      >
+        {name.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>{name}</span>
+        <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{detail}</span>
+      </span>
+      {aside}
+    </>
+  );
   return (
     <li>
-      <Link
-        to={to}
-        className={cn(
-          focusRing,
-          RADIUS_CTRL,
-          '-mx-1.5 flex min-w-0 items-center gap-2.5 px-1.5 py-1.5 hover:bg-panel2',
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--eh-soft)] text-[length:var(--fs-xs)] font-semibold text-[var(--eh-ink)]"
-        >
-          {name.slice(0, 1).toUpperCase()}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>{name}</span>
-          <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{detail}</span>
-        </span>
-        {aside}
-      </Link>
+      {to ? (
+        <Link to={to} className={cn(focusRing, RADIUS_CTRL, layout, 'hover:bg-panel2')}>
+          {content}
+        </Link>
+      ) : (
+        <div className={layout}>{content}</div>
+      )}
     </li>
   );
 }

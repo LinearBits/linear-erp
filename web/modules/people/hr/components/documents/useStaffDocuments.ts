@@ -1,5 +1,6 @@
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   CONTRACT_FIELDS,
   DOCUMENT_FIELDS,
@@ -46,7 +47,7 @@ export function useStaffContracts(employeeId: string | null) {
 
 /** What runs out within `days`, and what already did (`enabled` false skips the read). */
 export function useStaffDates(days: number, enabled: boolean) {
-  return useErpResource(enabled ? `hr:staff-dates:${days}` : null, async (signal) =>
+  return useReviewResource(enabled ? `hr:staff-dates:${days}` : null, async (signal) =>
     readStaffDates(
       await callErpFunction<unknown>('getStaffDatesComingUp', { within_days: days }, signal),
     ),
