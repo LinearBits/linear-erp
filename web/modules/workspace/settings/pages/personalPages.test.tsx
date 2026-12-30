@@ -8,6 +8,7 @@ import { formatDate, formatDateTime } from '@erp/kit/format';
 import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import {
   fetchTenantBillingOverview,
+  fetchTenantIpAllowlist,
   openBillingPortal,
   startBillingCheckout,
   updateTenantIpAllowlist,
@@ -98,7 +99,11 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 }));
 vi.mock('@erp-platform/api/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/platformApi')>()),
-  fetchTenantIpAllowlist: vi.fn(),
+  fetchTenantIpAllowlist: vi.fn(async () => ({
+    allowed_cidrs: ['10.0.0.0/8'],
+    enforce_on_web: true,
+    enforce_on_api: false,
+  })),
   fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [] })),
   updateTenantIpAllowlist: vi.fn(async () => ({})),
   openBillingPortal: vi.fn(),
@@ -410,6 +415,96 @@ describe('MyProfilePage', () => {
 });
 
 describe('SecurityBillingPage', () => {
+  it('validates address ranges, normalizes individual hosts and removes repeated ranges', async () => {
+    renderPage(<SecurityBillingPage />);
+    const cidrs = screen.getByLabelText('Allowed CIDRs (one per line)');
+    fireEvent.change(cidrs, { target: { value: '10.0.0.1/33' } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save allowlist' }).disabled).toBe(
+      true,
+    );
+    fireEvent.change(cidrs, { target: { value: '192.0.2.3, 192.0.2.3/32\n2001:db8::1' } });
+    expect(screen.getByText(/1 duplicate ignored/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' })));
+    expect(updateTenantIpAllowlist).toHaveBeenCalledWith('t1', {
+      allowed_cidrs: ['192.0.2.3/32', '2001:db8::1/128'],
+      enforce_on_web: true,
+      enforce_on_api: false,
+    });
+  });
+
+  it('preserves edits and blocks a stale write when the latest rules changed', async () => {
+    vi.mocked(fetchTenantIpAllowlist).mockResolvedValueOnce({
+      allowed_cidrs: ['192.0.2.9/32'],
+      enforce_on_web: true,
+      enforce_on_api: false,
+    });
+    renderPage(<SecurityBillingPage />);
+    const cidrs = screen.getByLabelText('Allowed CIDRs (one per line)');
+    fireEvent.change(cidrs, { target: { value: '10.0.0.0/8\n192.0.2.1/32' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' })));
+    expect(updateTenantIpAllowlist).not.toHaveBeenCalled();
+    expect(cidrs).toHaveProperty('value', '10.0.0.0/8\n192.0.2.1/32');
+    expect(screen.getByText(/The allowlist changed/)).toBeTruthy();
+  });
+
+  it('closes an old billing tab and ignores the response on a workspace switch', async () => {
+    let resolvePortal: (result: { url: string }) => void = () => {};
+    vi.mocked(openBillingPortal).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePortal = resolve;
+        }),
+    );
+    const replace = vi.fn();
+    const close = vi.fn();
+    const opened = vi
+      .spyOn(window, 'open')
+      .mockReturnValue({ location: { replace }, close } as unknown as Window);
+    const page = () => (
+      <MemoryRouter>
+        <SecurityBillingPage />
+      </MemoryRouter>
+    );
+    try {
+      const { rerender } = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
+      SESSION.selection.tenantId = 't2';
+      rerender(page());
+      await act(async () => resolvePortal({ url: 'https://billing.example/portal' }));
+      expect(replace).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      SESSION.selection.tenantId = 't1';
+      opened.mockRestore();
+    }
+  });
+
+  it('shows yearly savings, included modules and prevents a second checkout for the active plan', () => {
+    const saved = ANSWERS['settings:billing'];
+    ANSWERS['settings:billing'] = {
+      subscription: { plan_code: 'team', status: 'active' },
+      plans: [
+        {
+          code: 'team',
+          name: 'Team',
+          price_monthly_cents: 2900,
+          price_yearly_cents: 29000,
+          included_modules: ['sales', 'inventory'],
+        },
+      ],
+    };
+    try {
+      renderPage(<SecurityBillingPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Yearly' }));
+      expect(screen.getByText(/Save \$58.00 per year/)).toBeTruthy();
+      expect(screen.getByText('2 included modules')).toBeTruthy();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Select Team' }).disabled).toBe(
+        true,
+      );
+    } finally {
+      ANSWERS['settings:billing'] = saved;
+    }
+  });
   it('loads the allowlist into the form and lists the plans', () => {
     renderPage(<SecurityBillingPage />);
     expect(screen.getByLabelText('Allowed CIDRs (one per line)')).toHaveProperty(
