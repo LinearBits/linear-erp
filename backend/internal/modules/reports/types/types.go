@@ -189,10 +189,10 @@ type InventoryValuationRow struct {
 	Quantity      float64 `json:"quantity"`
 	UnitCost      float64 `json:"unit_cost"`
 	TotalValue    float64 `json:"total_value"`
-	// NegativeStock rows have on-hand below zero and are valued at zero.
+	// NegativeStock rows have on-hand below zero and carry a negative value.
 	NegativeStock bool `json:"negative_stock,omitempty"`
-	// CostUnknown rows have no cost on the stock level or the product.
-	CostUnknown bool `json:"cost_unknown,omitempty"`
+	// A known zero cost is distinct from an absent cost.
+	CostUnknown bool `json:"cost_unknown"`
 	// ProductDeleted rows are stock still held by a deleted product.
 	ProductDeleted bool `json:"product_deleted,omitempty"`
 }

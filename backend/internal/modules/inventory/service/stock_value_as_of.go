@@ -159,8 +159,10 @@ func (s *DefaultService) GetStockValueAsOf(ctx context.Context, req types.GetSto
 		if position.quantity == 0 {
 			continue
 		}
+		costKnown := position.costed
 		if !position.costed {
-			position.unitCost, position.account = facts.unitCost(place.productID, place.variantID), facts.account(place.productID)
+			position.unitCost, costKnown = facts.unitCostWithPresence(place.productID, place.variantID)
+			position.account = facts.account(place.productID)
 		}
 		value := money.Round(position.quantity*position.unitCost, decimals)
 		out.TotalValue += value
@@ -169,7 +171,7 @@ func (s *DefaultService) GetStockValueAsOf(ctx context.Context, req types.GetSto
 			ProductID: place.productID, VariantID: place.variantID, ProductName: facts.name(place.productID, place.variantID),
 			WarehouseID: place.warehouseID, WarehouseName: warehouses[place.warehouseID],
 			Quantity: position.quantity, UnitCost: roundScale4(position.unitCost), TotalValue: value,
-			NegativeStock: position.quantity < 0, ProductDeleted: facts.deleted[place.productID],
+			NegativeStock: position.quantity < 0, CostUnknown: !costKnown, ProductDeleted: facts.deleted[place.productID],
 		})
 	}
 	slices.SortFunc(out.Rows, func(a, b types.StockValueRow) int {
