@@ -246,7 +246,7 @@ export async function fetchActivity(
       }
     }),
   );
-  return { events: mergeActivity(results), failed };
+  return { events: mergeActivity(results, sources.length * ACTIVITY_SIZE), failed };
 }
 
 const LTV_SAMPLE = 200;

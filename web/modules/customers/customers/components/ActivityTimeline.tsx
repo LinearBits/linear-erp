@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AwardIcon,
@@ -13,7 +13,7 @@ import {
   StoreIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import { formatCount, formatList, formatMoney, monthLabel } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -23,7 +23,8 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ErpSection, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { StatusChip } from '@erp/components/CommerceBlocks';
-import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { activitySources, fetchActivity } from '../lib/customerApi';
 import { formatDate } from '../lib/format';
@@ -45,6 +46,7 @@ const FILTER_LABELS: readonly { readonly value: ActivityFilter; readonly label: 
   { value: 'loyalty', label: 'Points' },
 ];
 const FILTER_VALUES = FILTER_LABELS.map((option) => option.value);
+const PAGE_SIZE = 60;
 const EMPTY_HINT =
   'Quotes, orders, invoices, payments, tickets, and points for this customer appear here as they happen.';
 
@@ -145,6 +147,8 @@ export function ActivityTimeline({
     allowed: FILTER_VALUES,
   });
   const filter: ActivityFilter = limit ? 'all' : shownKind;
+  const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [byMonth, setByMonth] = useScreenPref<boolean>('activity:by-month', false);
   const sources = useMemo(() => activitySources(customerId, can, on), [customerId, can, on]);
   const signature = sources.map((s) => s.kind).join(',');
@@ -153,9 +157,15 @@ export function ActivityTimeline({
   );
   const events = useMemo(() => activity.data?.events ?? [], [activity.data]);
   const counts = useMemo(() => activityFilterCounts(events), [events]);
+  const matching = useMemo(() => {
+    const matches = matchTerms(query);
+    return filterActivity(events, filter).filter((event) =>
+      matches(event.title, event.detail, event.status?.label ?? '', event.at),
+    );
+  }, [events, filter, query]);
   const shown = useMemo(
-    () => filterActivity(events, filter).slice(0, limit ?? 60),
-    [events, filter, limit],
+    () => matching.slice(0, limit ?? visibleCount),
+    [matching, limit, visibleCount],
   );
   const months = useMemo(
     () => (byMonth && !limit ? groupActivityByMonth(shown) : null),
@@ -196,15 +206,28 @@ export function ActivityTimeline({
           print="params"
           className="mb-1.5"
           start={
-            <Segments<ActivityFilter>
-              label="Show"
-              value={filter}
-              onChange={setFilter}
-              options={FILTER_LABELS.map((option) => ({
-                ...option,
-                count: activity.data ? counts[option.value] : undefined,
-              }))}
-            />
+            <>
+              <SearchField
+                label="Search activity"
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+              />
+              <Segments<ActivityFilter>
+                label="Show"
+                value={filter}
+                onChange={(value) => {
+                  setFilter(value);
+                  setVisibleCount(PAGE_SIZE);
+                }}
+                options={FILTER_LABELS.map((option) => ({
+                  ...option,
+                  count: activity.data ? counts[option.value] : undefined,
+                }))}
+              />
+            </>
           }
           end={<ErpSwitch label="Group by month" checked={byMonth} onChange={setByMonth} />}
         />
@@ -218,12 +241,15 @@ export function ActivityTimeline({
         />
       ) : activity.loading && !activity.data ? (
         <RowsSkeleton count={4} className="p-1.5" label="Loading the activity" />
-      ) : shown.length === 0 && filter !== 'all' ? (
+      ) : shown.length === 0 && (filter !== 'all' || query.trim()) ? (
         <NoMatches
           bare
-          title="Nothing of this kind"
+          title={query.trim() ? 'No matching activity' : 'Nothing of this kind'}
           hint={EMPTY_HINT}
-          onClear={() => setFilter('all')}
+          onClear={() => {
+            setQuery('');
+            setFilter('all');
+          }}
           clearLabel="Show all activity"
         />
       ) : shown.length === 0 ? (
@@ -250,6 +276,11 @@ export function ActivityTimeline({
         <ol aria-label="Customer activity" className="flex flex-col">
           {shown.map(row)}
         </ol>
+      )}
+      {!limit && matching.length > shown.length && (
+        <Btn variant="quiet" onClick={() => setVisibleCount((value) => value + PAGE_SIZE)}>
+          Show more activity
+        </Btn>
       )}
       {failed.length > 0 && (
         <p className={cn(chromeText.xs, 'px-1.5 pt-1 text-ink3')}>

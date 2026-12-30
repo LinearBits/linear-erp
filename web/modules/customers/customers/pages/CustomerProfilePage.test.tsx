@@ -49,10 +49,23 @@ const answers: Record<string, unknown> = {
     total: 1,
   },
 };
+const originalActivity = answers['customers:activity:'];
+const asked = new Set<string>();
+let returnsOn = false;
+let recordFailed = false;
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
+    if (key) asked.add(key);
+    if (recordFailed && key?.startsWith('entity:Customer:record:'))
+      return {
+        data: undefined,
+        error: 'Offline',
+        errorStatus: 503,
+        loading: false,
+        reload: vi.fn(),
+      };
     const name = Object.keys(answers).find((prefix) => key?.startsWith(prefix));
     return {
       data: name ? answers[name] : undefined,
@@ -86,7 +99,18 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map() }));
-vi.mock('@erp/components/ErpRegistry', () => ({ useBackendModuleOn: () => () => false }));
+vi.mock('@erp/components/ErpRegistry', () => ({
+  useBackendModuleOn: () => (module: string) => module === 'returns' && returnsOn,
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    label,
+    onChange,
+  }: {
+    readonly label: string;
+    readonly onChange: (value: string) => void;
+  }) => <input aria-label={label} onChange={(event) => onChange(event.target.value)} />,
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -149,10 +173,72 @@ const segment = (name: string) => screen.getByRole('button', { name: new RegExp(
 
 afterEach(() => {
   cleanup();
+  asked.clear();
+  returnsOn = false;
+  recordFailed = false;
+  answers['customers:activity:'] = originalActivity;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('CustomerProfilePage', () => {
+  it('keeps the tab when switching customers and drops the previous activity filter', () => {
+    renderProfile('?id=c1&tab=activity&show=service');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Switch customer' }), {
+      target: { value: 'c2' },
+    });
+    expect(where()).toBe('/erp/customers/profile?id=c2&tab=activity');
+    expect(asked.has('entity:Customer:record:c2')).toBe(true);
+  });
+
+  it('protects an unsaved interaction when switching customers', () => {
+    renderProfile('?id=c1&tab=interactions');
+    startLogging();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Subject' }), {
+      target: { value: 'Renewal call' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Switch customer' }), {
+      target: { value: 'c2' },
+    });
+    expect(screen.getByText('Discard this interaction?')).toBeTruthy();
+    expect(where()).toContain('id=c1');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+    expect(where()).toContain('id=c2&tab=interactions');
+  });
+
+  it('searches all loaded activity and shows additional rows on request', () => {
+    const event = (originalActivity as { events: Record<string, unknown>[] }).events[0];
+    answers['customers:activity:'] = {
+      events: Array.from({ length: 61 }, (_, index) => ({
+        ...event,
+        key: `order:${index}`,
+        title: `Order SO-${index}`,
+      })),
+      failed: [],
+    };
+    renderProfile('?id=c1&tab=activity');
+    expect(screen.queryByText('Order SO-60')).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search activity' });
+    fireEvent.change(search, { target: { value: 'SO-60 confirmed' } });
+    expect(screen.getByText('Order SO-60')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Show more activity' }));
+    expect(screen.getByText('Order SO-60')).toBeTruthy();
+    expect(screen.queryByText('Show more activity')).toBeNull();
+  });
+
+  it('hides edit and balance actions for a failed profile read', () => {
+    recordFailed = true;
+    renderProfile('?id=c1');
+    expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Their page' })).toBeNull();
+  });
+
+  it('keys lifetime value by returns access', () => {
+    returnsOn = true;
+    renderProfile('?id=c1');
+    expect(asked.has('customers:lifetime:c1:ir:USD')).toBe(true);
+  });
+
   it('asks for a customer when the address names none', () => {
     renderProfile('');
     expect(screen.getByRole('region', { name: 'Customer profile' })).toBeTruthy();
