@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   ArrowLeftIcon,
   CircleStopIcon,
@@ -80,9 +81,15 @@ function Fact({ label, children }: { readonly label: string; readonly children: 
 export default function RunDetailPage() {
   const { runId = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const previous = location.state?.runSearch;
+  const fromHistory = typeof previous === 'string' && (previous === '' || previous.startsWith('?'));
+  const listPath = fromHistory ? runsPath() + previous : runsPath();
   const toast = useToast();
   const can = useErpCan();
-  const resource = useErpResource(runId ? runKey(runId) : null, (signal) => getRun(runId, signal));
+  const resource = useReviewResource(runId ? runKey(runId) : null, (signal) =>
+    getRun(runId, signal),
+  );
   const workflows = useErpResource(WORKFLOWS_KEY, listWorkflows);
   const catalog = useAutomationCatalog();
   const [now, setNow] = useState(() => Date.now());
@@ -112,6 +119,7 @@ export default function RunDetailPage() {
   const mayRun = can('workflows:manage');
 
   const retry = async (target: WorkflowRun, from: 'start' | 'failed') => {
+    if (busy) return;
     setBusy(from === 'failed' ? 'retry-failed' : 'retry');
     try {
       const next = await retryRun(target.id, from);
@@ -120,7 +128,7 @@ export default function RunDetailPage() {
         from === 'failed' ? 'Retry started from the failed step.' : 'Retry started.',
         'success',
       );
-      void navigate(workflowRunPath(next.id));
+      void navigate(workflowRunPath(next.id), { state: { runSearch: previous } });
     } catch (err) {
       toast.push(errorMessage(err, 'Could not retry this run.'), 'error');
     } finally {
@@ -148,11 +156,11 @@ export default function RunDetailPage() {
 
   const back = (
     <ButtonLink
-      to={runsPath()}
+      to={listPath}
       variant="quiet"
       icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
     >
-      All runs
+      {fromHistory ? 'Back to runs' : 'All runs'}
     </ButtonLink>
   );
 
@@ -172,7 +180,7 @@ export default function RunDetailPage() {
               noun="run"
               title="This run could not be opened"
               record={resource}
-              back={{ to: runsPath(), label: 'All runs' }}
+              back={{ to: listPath, label: fromHistory ? 'Back to runs' : 'All runs' }}
             />
           </div>
         ) : (
@@ -205,7 +213,7 @@ export default function RunDetailPage() {
   const started = formatDateTime(run.startedAt || run.createdAt);
   const retryable = mayRun && canRetryRun(run.status);
   // The server keeps no event to start from again half way.
-  const retryFromFailed = retryable && failed && run.mode !== 'event';
+  const retryFromFailed = retryable && failed && Boolean(failedStep) && run.mode !== 'event';
 
   return (
     <ErpPage

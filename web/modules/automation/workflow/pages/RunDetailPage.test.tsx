@@ -157,12 +157,12 @@ const MODULES = [
   },
 ] as unknown as readonly PlatformModule[];
 
-function renderPage(search = '') {
+function renderPage(search = '', state?: { readonly runSearch: string }) {
   const page = () => (
     <ErpRegistryContext.Provider
       value={{ modules: MODULES, enabledModules: undefined, can: () => true }}
     >
-      <MemoryRouter initialEntries={[`/erp/workflow/executions/r1${search}`]}>
+      <MemoryRouter initialEntries={[{ pathname: '/erp/workflow/executions/r1', search, state }]}>
         <Routes>
           <Route path="/erp/workflow/executions/:runId" element={<RunDetailPage />} />
         </Routes>
@@ -377,6 +377,21 @@ describe('RunDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Retry from failed step' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(screen.getByText('When an invoice is paid')).toBeTruthy();
+  });
+
+  it('offers only a full retry when the run failed before reaching a step', () => {
+    mocks.run = { ...RUN, steps: [] };
+    renderPage();
+    expect(screen.queryByRole('button', { name: 'Retry from failed step' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  it('returns to the filtered list of runs', () => {
+    mocks.run = RUN;
+    renderPage('', { runSearch: '?status=error&page=2' });
+    expect(screen.getByRole('link', { name: 'Back to runs' }).getAttribute('href')).toBe(
+      '/erp/workflow/executions?status=error&page=2',
+    );
   });
 
   it('says what a step waits for and where it is decided', () => {

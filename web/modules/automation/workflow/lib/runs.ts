@@ -313,6 +313,31 @@ export function runCountLabel(total: number): string {
   return total >= RUN_COUNT_CAP ? `${formatCount(RUN_COUNT_CAP)}+ runs` : countOf(total, 'run');
 }
 
+/** A missing page after a capped or uncounted result only proves the previous page existed. */
+export function pageBeforeEmpty(result: RunPage): number {
+  if (result.total < 0 || result.total >= RUN_COUNT_CAP) return Math.max(1, result.page - 1);
+  return Math.max(1, Math.ceil(result.total / result.size));
+}
+
+export function modeLabel(mode: string): string {
+  switch (mode) {
+    case 'event':
+      return 'ERP event';
+    case 'manual':
+      return 'By hand';
+    case 'retry':
+      return 'Retry';
+    case 'test':
+      return 'Test';
+    case 'schedule':
+      return 'Schedule';
+    case 'webhook':
+      return 'Webhook';
+    default:
+      return humanize(mode);
+  }
+}
+
 // ── API ─────────────────────────────────────────────────────────────────────
 
 export const RUNS_KEY = 'workflow:runs:';
