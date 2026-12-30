@@ -102,6 +102,30 @@ describe('mappers', () => {
 describe('shapeDashboard', () => {
   const today = '2026-11-28';
 
+  it('does not combine incompatible windows or mark a KPI-only value as net revenue', () => {
+    const window = { from: '2026-11-22', to: today, timezone: 'UTC' };
+    const earlier = { ...window, from: '2026-11-21' };
+    const view = shapeDashboard(
+      {
+        data: { window: earlier, top_products: [{ name: 'Old total', revenue: 1 }] },
+        sales: { window, series_available: false, total_sales: 90 },
+        kpi: { window: earlier, average_order: 12, orders_count: 3 },
+      },
+      '7d',
+      today,
+    );
+    expect(view).toMatchObject({
+      inconsistentWindows: true,
+      salesStatsVisible: false,
+      salesBreakdownVisible: false,
+      topProducts: [],
+    });
+    expect(
+      shapeDashboard({ data: null, sales: null, kpi: { revenue: 50 } }, '7d', today)
+        .netRevenueAvailable,
+    ).toBe(false);
+  });
+
   it('combines the three function answers', () => {
     const view = shapeDashboard(
       {

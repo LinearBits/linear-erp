@@ -165,12 +165,12 @@ export default function DashboardPage() {
     control: 'button[data-control="hide"]',
     fallback: customiseRef,
   });
+  const today = localIsoDay();
   const resource = useErpResource(
-    permissionsReady ? `dashboard:home:${period}:${canSales ? 1 : 0}` : null,
+    permissionsReady ? `dashboard:home:${period}:${canSales ? 1 : 0}:${today}` : null,
     (signal) => loadDashboard(period, signal, { includeSales: canSales }),
   );
   const advisors = useAdvisors(shown.includes('attention'));
-  const today = localIsoDay();
   const view = useMemo(
     () => (resource.data ? shapeDashboard(resource.data, period, today) : null),
     [resource.data, period, today],
@@ -179,7 +179,7 @@ export default function DashboardPage() {
   const changes = display.comparisons && shown.includes('kpis');
   const compareResource = useErpResource(
     changes && sales && !sales.window && COVER_PERIOD[period]
-      ? `dashboard:compare:${period}`
+      ? `dashboard:compare:${period}:${today}`
       : null,
     (signal) => loadCompareSales(period, signal),
   );
@@ -187,10 +187,10 @@ export default function DashboardPage() {
     const rows = compareResource.data?.daily_sales;
     return sales?.window
       ? serverComparison(sales)
-      : rows
+      : rows && !compareResource.lastError && !compareResource.data?.comparison_failed
         ? comparePeriods(rows, dashboardPeriod(period).days, today)
         : null;
-  }, [compareResource.data, sales, period, today]);
+  }, [compareResource.data, compareResource.lastError, sales, period, today]);
   const setArranging = (next: boolean) => setArrangeFlag(next ? '1' : null, { push: true });
   const setPeriod = (next: DashboardPeriod) => setPeriodParam(next, { push: true });
 
@@ -328,7 +328,11 @@ export default function DashboardPage() {
             label={live ? 'Live (30s)' : 'Live'}
           />
           <RefreshButton
-            loading={resource.loading}
+            loading={
+              resource.loading ||
+              compareResource.loading ||
+              (shown.includes('attention') && advisors.loading)
+            }
             onClick={refresh}
             updatedAt={resource.updatedAt}
           />
@@ -425,11 +429,17 @@ export default function DashboardPage() {
             </div>
           }
         />
-        {ctx && (resource.lastError || resource.data?.partial) && (
+        {ctx && (resource.lastError || resource.data?.partial || view?.inconsistentWindows) && (
           <LoadFailed
             quiet
             what={resource.lastError ? 'the latest dashboard figures' : 'some dashboard figures'}
-            error={resource.lastError ? 'Showing the last loaded figures.' : undefined}
+            error={
+              resource.lastError
+                ? 'Showing the last loaded figures.'
+                : view?.inconsistentWindows
+                  ? 'Some reads use a different company period. Refresh to align them.'
+                  : undefined
+            }
             onRetry={resource.reload}
           />
         )}

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PackageSearchIcon, ReceiptTextIcon, WalletIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
@@ -5,6 +6,7 @@ import { hueForName } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
 import { ErpStack } from '@erp/components/PageKit';
+import { Segments } from '@erp/components/Segments';
 import { Timestamp } from '@erp/components/Timestamp';
 import { BreakdownList } from '@erp/components/charts/StatParts';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
@@ -31,27 +33,46 @@ export function BestSellersWidget({ ctx, span }: SalesWidgetProps) {
   const can = useErpCan();
   const on = useModuleOn();
   const catalog = on(['catalog']) && can('product:view');
-  const values = view.topProducts.map((p) => p.revenue);
+  const [rank, setRank] = useState<'revenue' | 'quantity'>('revenue');
+  const products =
+    rank === 'quantity'
+      ? [...view.topProducts].sort((a, b) => b.quantity - a.quantity)
+      : view.topProducts;
+  const values = products.map((p) => p[rank]);
   return (
     <WidgetFrame
       icon={WIDGET_ICONS['best-sellers']}
       title="Best sellers"
       span={span}
-      meta="By net revenue"
+      meta={rank === 'quantity' ? 'Units among top earners' : 'By net revenue'}
       more={catalog ? { label: 'Products', to: erpModulePath('catalog', 'products') } : undefined}
     >
-      {view.topProducts.length > 0 ? (
-        <RankedLinkList
-          label="Best-selling products"
-          rows={view.topProducts.map((p, i) => ({
-            key: p.id || `${p.name}-${i}`,
-            name: p.name,
-            detail: `${formatQuantity(p.quantity)} sold${p.sku ? ` · ${p.sku}` : ''}`,
-            value: formatMoney(p.revenue, currency),
-            share: shareOfMax(p.revenue, values),
-            to: catalog && p.id ? recordLink('catalog', 'products', p.id) : undefined,
-          }))}
-        />
+      {products.length > 0 ? (
+        <ErpStack tight>
+          {products.length > 1 && (
+            <Segments<'revenue' | 'quantity'>
+              label="Rank best sellers"
+              value={rank}
+              onChange={setRank}
+              options={[
+                { value: 'revenue', label: 'Revenue' },
+                { value: 'quantity', label: 'Units sold' },
+              ]}
+            />
+          )}
+          <RankedLinkList
+            label="Best-selling products"
+            rows={products.map((p, i) => ({
+              key: p.id || `${p.name}-${i}`,
+              name: p.name,
+              detail: `${rank === 'quantity' ? formatMoney(p.revenue, currency) : `${formatQuantity(p.quantity)} sold`}${p.sku ? ` · ${p.sku}` : ''}`,
+              value:
+                rank === 'quantity' ? formatQuantity(p.quantity) : formatMoney(p.revenue, currency),
+              share: shareOfMax(p[rank], values),
+              to: catalog && p.id ? recordLink('catalog', 'products', p.id) : undefined,
+            }))}
+          />
+        </ErpStack>
       ) : (
         <EmptyState
           icon={<PackageSearchIcon />}
@@ -190,6 +211,10 @@ function RecentSaleRow({
 
 export function LatestSalesWidget({ ctx, span }: SalesWidgetProps) {
   const { view, currency, posSalesLink } = ctx;
+  const [status, setStatus] = useState('');
+  const statuses = [...new Set(view.recentSales.map((sale) => sale.status).filter(Boolean))];
+  const selected = statuses.includes(status) ? status : '';
+  const visible = view.recentSales.filter((sale) => !selected || sale.status === selected);
   return (
     <WidgetFrame
       icon={WIDGET_ICONS['latest-sales']}
@@ -204,13 +229,26 @@ export function LatestSalesWidget({ ctx, span }: SalesWidgetProps) {
           hint="The latest sales you can view appear here."
         />
       ) : (
-        <ul className="flex flex-col gap-0.5">
-          {view.recentSales.map((sale) => (
-            <li key={sale.id || sale.number}>
-              <RecentSaleRow sale={sale} currency={currency} linked={Boolean(posSalesLink)} />
-            </li>
-          ))}
-        </ul>
+        <ErpStack tight>
+          {statuses.length > 1 && (
+            <Segments<string>
+              label="Latest sale status"
+              value={selected}
+              onChange={setStatus}
+              options={[
+                { value: '', label: 'All' },
+                ...statuses.map((value) => ({ value, label: humanize(value) })),
+              ]}
+            />
+          )}
+          <ul className="flex flex-col gap-0.5">
+            {visible.map((sale) => (
+              <li key={sale.id || sale.number}>
+                <RecentSaleRow sale={sale} currency={currency} linked={Boolean(posSalesLink)} />
+              </li>
+            ))}
+          </ul>
+        </ErpStack>
       )}
     </WidgetFrame>
   );

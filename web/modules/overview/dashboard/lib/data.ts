@@ -43,8 +43,13 @@ export async function loadDashboard(
   const hard = failures.filter(
     (err) => !(err instanceof ErpApiError && OPTIONAL_STATUS.has(err.status)),
   );
-  if (failures.length === results.length && hard.length > 0) throw hard[0];
   const [data, sales, kpi] = results;
+  if (
+    hard.length &&
+    data.status === 'rejected' &&
+    (!includeSales || (sales.status === 'rejected' && kpi.status === 'rejected'))
+  )
+    throw hard[0];
   return {
     data: data.status === 'fulfilled' ? (data.value ?? {}) : null,
     sales: includeSales && sales.status === 'fulfilled' ? (sales.value ?? {}) : null,
