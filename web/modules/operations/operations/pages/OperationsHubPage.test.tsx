@@ -8,6 +8,8 @@ const PENDING = 'operations:hub:pending';
 const IMPORTS = 'operations:hub:imports';
 const reloads = new Map<string, ReturnType<typeof vi.fn>>();
 const failing = new Set<string>();
+const denied = new Set<string>();
+const refused = new Set<string>();
 const lastErrors = new Map<string, string>();
 const DATA: Record<string, { items: Record<string, unknown>[]; total: number }> = {
   [PENDING]: {
@@ -57,7 +59,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: key && !failed ? DATA[key] : undefined,
       error: failed ? 'Offline' : null,
-      errorStatus: null,
+      errorStatus: key && refused.has(key) ? 403 : null,
       loading: false,
       updatedAt: key && !failed ? Date.now() - 60_000 : null,
       lastError: key ? (lastErrors.get(key) ?? (failed ? 'Offline' : null)) : null,
@@ -66,7 +68,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
   useErpCompanyId: () => undefined,
@@ -94,6 +96,8 @@ afterEach(() => {
   cleanup();
   reloads.clear();
   failing.clear();
+  denied.clear();
+  refused.clear();
   lastErrors.clear();
 });
 
@@ -108,6 +112,59 @@ function renderHub() {
 }
 
 describe('OperationsHubPage', () => {
+  it('gates all shortcuts and read panels for denied tools', () => {
+    denied.add('approvalworkflow:view');
+    denied.add('importhistory:view');
+    denied.add('reports:view');
+    renderHub();
+    expect(
+      screen.queryByRole('link', {
+        name: /Approvals inbox|Export data|Import wizard|Import a file/,
+      }),
+    ).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Newest requests' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Imported files' })).toBeNull();
+    expect(reloads.has(PENDING)).toBe(false);
+    expect(reloads.has(IMPORTS)).toBe(false);
+  });
+
+  it('links to the details of each import and approval and filters recent exceptions', () => {
+    const recent = DATA[IMPORTS]!;
+    DATA[IMPORTS] = {
+      ...recent,
+      items: [
+        ...recent.items,
+        { id: 'imp-3', file_name: 'staff.csv', status: 'partial', failed_records: 2 },
+      ],
+    };
+    try {
+      renderHub();
+      const requests = within(screen.getByRole('list', { name: 'Newest requests' }));
+      expect(requests.getByRole('link').getAttribute('href')).toBe(
+        '/erp/operations/approvals?record=apr-1',
+      );
+      fireEvent.change(screen.getByRole('combobox', { name: 'Latest import status' }), {
+        target: { value: 'issues' },
+      });
+      const imports = within(screen.getByRole('list', { name: 'Imported files' }));
+      expect(imports.queryByText('customers.csv')).toBeNull();
+      expect(imports.getByText(/2 rows left out/)).toBeTruthy();
+      expect(imports.getByRole('link').getAttribute('href')).toBe(
+        '/erp/operations/import-monitor?import=imp-3',
+      );
+    } finally {
+      DATA[IMPORTS] = recent;
+    }
+  });
+
+  it('hides previously loaded imports when the read is refused', () => {
+    refused.add(IMPORTS);
+    lastErrors.set(IMPORTS, 'Forbidden');
+    renderHub();
+    expect(screen.queryByText('customers.csv')).toBeNull();
+    expect(screen.getByText('The imports could not load')).toBeTruthy();
+  });
+
   it('shows what waits, the latest imports with when they ran, and when it was read', () => {
     renderHub();
     expect(screen.getByRole('region', { name: /Waiting for a decision/ })).toBeTruthy();
@@ -126,7 +183,7 @@ describe('OperationsHubPage', () => {
     renderHub();
     const imports = screen.getByRole('list', { name: 'Imported files' });
     const line = (file: string) =>
-      within(imports).getByText(file).closest('li')?.querySelector('span span:last-child');
+      within(imports).getByText(file).closest('a')?.querySelector('span:last-child');
     expect(line('customers.csv')?.textContent).toMatch(/^Customers · 12 rows in · \S/);
     expect(line('suppliers.csv')?.textContent).toBe('Suppliers · 3 rows in');
   });
