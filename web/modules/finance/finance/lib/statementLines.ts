@@ -158,8 +158,9 @@ export const PROFIT_LOSS_ORDER: readonly string[] = PROFIT_LOSS.map((line) => li
 export function profitLossLines(
   current: ProfitLoss,
   previous?: ProfitLoss | null,
+  decimals = 2,
 ): StatementLine[] {
-  return buildLines(PROFIT_LOSS, current, previous);
+  return buildLines(PROFIT_LOSS, current, previous, decimals);
 }
 
 const BALANCE_SHEET: readonly LineSpec<BalanceSheet>[] = [
@@ -368,8 +369,12 @@ const CASH_FLOW: readonly LineSpec<CashFlow>[] = [
   { key: 'closing', label: 'Cash at the end', kind: 'total', get: (s) => s.closing_cash },
 ];
 
-export function cashFlowLines(current: CashFlow, previous?: CashFlow | null): StatementLine[] {
-  return buildLines(CASH_FLOW, current, previous);
+export function cashFlowLines(
+  current: CashFlow,
+  previous?: CashFlow | null,
+  decimals = 2,
+): StatementLine[] {
+  return buildLines(CASH_FLOW, current, previous, decimals);
 }
 
 /** Subtract the same minor units that the statement displays. */

@@ -63,6 +63,18 @@ describe('statements', () => {
     ).toBe(5);
   });
 
+  it('shows sub-cent revenue and the change at three-decimal precision', () => {
+    const current = profitLoss({ revenue: { sales: 1, service_income: 0.002, other_income: 0 } });
+    const previous = profitLoss({ revenue: { sales: 1, service_income: 0.001, other_income: 0 } });
+    expect(
+      profitLossLines(current, previous, 3).find((line) => line.key === 'service'),
+    ).toMatchObject({
+      current: 0.002,
+      previous: 0.001,
+      change: 100,
+    });
+  });
+
   it('exports the monetary change even when a percentage is undefined', () => {
     const lines = profitLossLines(profitLoss(), profitLoss({ total_revenue: 0 }));
     const csv = statementCsv(lines, { current: 'Nov', previous: 'Oct', showAmountChange: true });

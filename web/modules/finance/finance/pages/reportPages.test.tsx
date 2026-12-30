@@ -201,6 +201,69 @@ afterEach(() => {
 });
 
 describe('Financial statements', () => {
+  it('shows margin changes in percentage points and allows monetary comparisons in profit and loss', () => {
+    mocks.answers['fn:getProfitLoss:2026-10-01:2026-10-31'] = {
+      ...PROFIT_LOSS,
+      net_margin: 45,
+      gross_margin: 80,
+      total_revenue: 1000,
+    };
+    renderAt(<ProfitLossPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText(/\+5\.0 percentage points/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show amount changes' }));
+    const table = within(screen.getByRole('table', { name: 'Profit and loss' }));
+    expect(table.getByRole('columnheader', { name: 'Change amount' })).toBeTruthy();
+    expect(table.getByRole('row', { name: /^Total revenue/ }).textContent).toContain('$200.00');
+    fireEvent.click(screen.getByRole('button', { name: /Accounts behind the figures/ }));
+    expect(screen.getByRole('searchbox', { name: 'Find accounts' })).toBeTruthy();
+  });
+
+  it('does not claim a zero margin on a period with no revenue', () => {
+    mocks.answers['fn:getProfitLoss:2026-11-01:2026-11-30'] = {
+      ...PROFIT_LOSS,
+      total_revenue: 0,
+      gross_margin: 0,
+      net_margin: 0,
+    };
+    renderAt(<ProfitLossPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText('No revenue for a margin')).toBeTruthy();
+  });
+
+  it('shows previous activity totals and amount changes in cash flow', () => {
+    mocks.answers['fn:getCashFlow:2026-10-01:2026-10-31'] = {
+      ...CASH_FLOW,
+      operating: { ...CASH_FLOW.operating, total: 100 },
+    };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(screen.getByText('Previously $100.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Show amount changes' }));
+    const table = within(screen.getByRole('table', { name: 'Cash flow' }));
+    expect(table.getByRole('row', { name: /^Cash from operations/ }).textContent).toContain(
+      '$400.00',
+    );
+    expect(screen.getByText('Cash movement reconciles')).toBeTruthy();
+  });
+
+  it('flags an inconsistent closing balance without replacing server figures', () => {
+    mocks.answers['fn:getCashFlow:2026-11-01:2026-11-30'] = { ...CASH_FLOW, closing_cash: 799 };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30&compare=off');
+    expect(screen.getByText(/Closing cash differs by \$1\.00/)).toBeTruthy();
+    expect(screen.getByRole('table').textContent).toContain('$799.00');
+  });
+
+  it('recognizes no cash movement without calling it an increase', () => {
+    mocks.answers['fn:getCashFlow:2026-11-01:2026-11-30'] = {
+      ...CASH_FLOW,
+      closing_cash: 0,
+      net_cash_change: 0,
+      operating: { ...CASH_FLOW.operating, total: 0 },
+      financing: { ...CASH_FLOW.financing, total: 0 },
+    };
+    renderAt(<CashFlowPage />, '/?from=2026-11-01&to=2026-11-30&compare=off');
+    expect(screen.getByText('No net change')).toBeTruthy();
+    expect(screen.queryByText('Up $0.00')).toBeNull();
+  });
+
   it('compares a chosen date and shows the money change from a zero base', () => {
     mocks.answers['fn:getBalanceSheet::2026-05-15'] = {
       ...BALANCE_SHEET,

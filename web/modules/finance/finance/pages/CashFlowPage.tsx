@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowLeftRightIcon,
   Building2Icon,
@@ -6,17 +6,18 @@ import {
   LandmarkIcon,
   WavesIcon,
 } from 'lucide-react';
-import { formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { rangeTitle } from '../lib/periods';
 import { cashFlowLines } from '../lib/statementLines';
-import { num, percentChange, type CashFlow } from '../lib/statements';
+import { cashMovementDifferences, num, percentChange, type CashFlow } from '../lib/statements';
+import { Notice } from '../components/Notice';
 import { PeriodControls } from '../components/PeriodControls';
 import { StatementActions } from '../components/ReportParts';
 import { StatementTable } from '../components/StatementTable';
@@ -30,30 +31,56 @@ import { useStatement } from '../components/useStatement';
  */
 export default function CashFlowPage() {
   const currency = useErpCurrency();
+  const decimals = currencyMinorUnits(currency);
+  const [showAmountChange, setShowAmountChange] = useState(false);
   const money = (value: number) => formatMoney(value, currency);
   const period = usePeriodRange('this-month');
   const current = useStatement<CashFlow>('getCashFlow', period.problem ? null : period.range);
   const previous = useStatement<CashFlow>('getCashFlow', period.previous);
   const flow = current.data;
   const before = period.previous ? previous.data : undefined;
-  const lines = useMemo(() => (flow ? cashFlowLines(flow, before ?? null) : []), [flow, before]);
+  const lines = useMemo(
+    () => (flow ? cashFlowLines(flow, before ?? null, decimals) : []),
+    [flow, before, decimals],
+  );
   const currentHeader = rangeTitle(period.range.from, period.range.to) || 'This period';
   const previousHeader = period.previous
     ? rangeTitle(period.previous.from, period.previous.to)
     : undefined;
   const changeNote = period.compare === 'year' ? 'vs last year' : 'vs previous';
   const change = (pick: (s: CashFlow) => number) =>
-    flow && before ? percentChange(pick(flow), pick(before)) : null;
+    flow && before ? percentChange(pick(flow), pick(before), decimals) : null;
+  const currentError = current.lastError ?? current.error;
+  const previousError = previous.lastError ?? previous.error;
+  const differences = flow ? cashMovementDifferences(flow, decimals) : null;
 
   const activities = flow
     ? [
-        { key: 'operating', name: 'Operations', value: num(flow.operating?.total) },
-        { key: 'investing', name: 'Investing', value: num(flow.investing?.total) },
-        { key: 'financing', name: 'Financing', value: num(flow.financing?.total) },
+        {
+          key: 'operating',
+          name: 'Operations',
+          value: num(flow.operating?.total),
+          previous: num(before?.operating?.total),
+        },
+        {
+          key: 'investing',
+          name: 'Investing',
+          value: num(flow.investing?.total),
+          previous: num(before?.investing?.total),
+        },
+        {
+          key: 'financing',
+          name: 'Financing',
+          value: num(flow.financing?.total),
+          previous: num(before?.financing?.total),
+        },
       ]
     : [];
   const magnitudes = activities.map((a) => Math.abs(a.value));
-  const showActivities = magnitudes.some((m) => m > 0.005);
+  const threshold = 0.5 / 10 ** decimals;
+  const showActivities = activities.some(
+    (a) => Math.abs(a.value) >= threshold || Math.abs(a.previous) >= threshold,
+  );
   const table = (
     <StatementTable
       label="Cash flow"
@@ -61,6 +88,7 @@ export default function CashFlowPage() {
       currency={currency}
       currentHeader={currentHeader}
       previousHeader={before ? previousHeader : undefined}
+      showAmountChange={showAmountChange}
       loading={current.loading}
       failed={current.error !== null}
     />
@@ -79,7 +107,8 @@ export default function CashFlowPage() {
           title={`Cash flow ${period.range.from} ${period.range.to}`}
           lines={lines}
           currentHeader={currentHeader}
-          previousHeader={previousHeader}
+          previousHeader={before ? previousHeader : undefined}
+          showAmountChange={showAmountChange}
           loading={current.loading || previous.loading}
           updatedAt={[current.updatedAt, ...(period.previous ? [previous.updatedAt] : [])]}
           onReload={() => {
@@ -90,7 +119,18 @@ export default function CashFlowPage() {
       }
     >
       <ErpStack>
-        <PeriodControls period={period} />
+        <PeriodControls
+          period={period}
+          end={
+            before && (
+              <ErpSwitch
+                label="Show amount changes"
+                checked={showAmountChange}
+                onChange={setShowAmountChange}
+              />
+            )
+          }
+        />
 
         {!flow ? (
           current.error || period.problem ? null : (
@@ -125,7 +165,11 @@ export default function CashFlowPage() {
               icon={WavesIcon}
               label="Cash at the end"
               value={money(num(flow.closing_cash))}
-              hint={`${num(flow.net_cash_change) >= 0 ? 'Up' : 'Down'} ${money(Math.abs(num(flow.net_cash_change)))}`}
+              hint={
+                Math.abs(num(flow.net_cash_change)) < threshold
+                  ? 'No net change'
+                  : `${num(flow.net_cash_change) > 0 ? 'Up' : 'Down'} ${money(Math.abs(num(flow.net_cash_change)))}`
+              }
               tone={num(flow.net_cash_change) < 0 ? 'warn' : 'neutral'}
             />
           </KpiRow>
@@ -139,12 +183,27 @@ export default function CashFlowPage() {
           />
         ) : (
           <>
-            {previous.error && period.previous && (
+            {flow && currentError && (
+              <LoadFailed
+                title="The cash flow could not refresh"
+                error={currentError}
+                onRetry={current.reload}
+              />
+            )}
+            {previousError && period.previous && (
               <LoadFailed
                 title="The comparison did not load"
-                error={previous.error}
+                error={previousError}
                 onRetry={previous.reload}
               />
+            )}
+            {differences && (differences.closing > 0 || differences.activities > 0) && (
+              <Notice>
+                {differences.closing > 0 &&
+                  `Closing cash differs by ${money(differences.closing)} from opening cash plus net change. `}
+                {differences.activities > 0 &&
+                  `Activity totals differ from net change by ${money(differences.activities)}.`}
+              </Notice>
             )}
             {flow && showActivities ? (
               <SplitView
@@ -159,10 +218,19 @@ export default function CashFlowPage() {
                         key: a.key,
                         name: a.name,
                         value: money(a.value),
-                        detail: a.value >= 0 ? 'Cash in' : 'Cash out',
+                        detail: before
+                          ? `Previously ${money(a.previous)}`
+                          : a.value === 0
+                            ? 'No movement'
+                            : a.value > 0
+                              ? 'Cash in'
+                              : 'Cash out',
                         share: shareOfMax(Math.abs(a.value), magnitudes),
                       }))}
                     />
+                    {differences && !differences.closing && !differences.activities && (
+                      <p className="mt-3 text-sm text-ink3">Cash movement reconciles</p>
+                    )}
                   </div>
                 }
               >
