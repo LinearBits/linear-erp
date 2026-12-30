@@ -484,8 +484,13 @@ export default function BankReconciliationPage() {
                   empty={
                     filtered && summary.statementLines > 0
                       ? noMatchesEmpty({
-                          title: 'No matching statement lines',
-                          hint: 'Try another search or show all lines in this period.',
+                          title:
+                            search.trim() || (filter !== 'matched' && filter !== 'unmatched')
+                              ? 'No matching statement lines'
+                              : `No ${filter} statement lines`,
+                          hint: search.trim()
+                            ? 'Try another search or show all lines in this period.'
+                            : 'Choose another filter or show all lines in this period.',
                           onClear: () => {
                             setSearch('');
                             setParam({ lines: '' });
