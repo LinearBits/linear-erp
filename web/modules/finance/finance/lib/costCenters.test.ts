@@ -82,6 +82,12 @@ describe('cost center tree', () => {
     expect(unmappedDepartments).toEqual(['Legal']);
   });
 
+  it('keeps activity in currencies with three minor digits', () => {
+    const columns = [column('tiny', 'Tiny', statement(0.001, 0, 0))];
+    expect(linesWithActivity(costCenterTree(columns, []).lines, 3)).toHaveLength(1);
+    expect(busyColumns({ ...REPORT, columns }, 3)).toHaveLength(1);
+  });
+
   it('drops idle cost centers but keeps the parents of busy ones', () => {
     expect(linesWithActivity(lines).map((l) => l.id)).toEqual(['city', 'kiosk']);
   });

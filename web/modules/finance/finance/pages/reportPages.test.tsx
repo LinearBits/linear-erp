@@ -475,6 +475,30 @@ describe('Profit by cost center', () => {
     statement,
   });
 
+  it('shows direct postings and filters losses while retaining the company total', () => {
+    mocks.answers['fn:getProfitLossByCostCenter:'] = {
+      columns: [
+        center('city', 'City', part(900, 300)),
+        { ...center('kiosk', 'Kiosk', part(0, 100)), parent_id: 'city' },
+        center('north', 'North', part(50, 0)),
+      ],
+      unassigned: part(0, 0),
+      total: part(950, 400),
+    };
+    renderAt(<CostCenterProfitPage />, '/?from=2026-01-01&to=2026-11-30');
+    const table = screen.getByRole('table', { name: 'Profit by cost center' });
+    expect(within(table).getByRole('row', { name: /City/ }).textContent).toContain('$500.00');
+    fireEvent.click(screen.getByRole('switch', { name: 'Direct postings only' }));
+    expect(within(table).getByRole('row', { name: /City/ }).textContent).toContain('$600.00');
+    fireEvent.change(screen.getByLabelText('Financial result'), { target: { value: 'loss' } });
+    expect(within(table).queryByText('North')).toBeNull();
+    expect(within(table).getByText('Kiosk')).toBeTruthy();
+    expect(within(table).getByRole('row', { name: /Company/ }).textContent).toContain('$550.00');
+    expect(
+      within(screen.getByRole('table', { name: 'Statement by cost center' })).queryByText('North'),
+    ).toBeNull();
+  });
+
   it('splits the statement and adds up to the company', () => {
     mocks.answers['fn:getProfitLossByCostCenter:'] = {
       columns: [center('city', 'City', part(900, 300)), center('idle', 'Idle', part(0, 0))],

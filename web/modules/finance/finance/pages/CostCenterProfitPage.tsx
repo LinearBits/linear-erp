@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   HelpCircleIcon,
@@ -9,19 +9,26 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { chromeText, cn, EmptyStatePresentational, focusRing } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { currencyMinorUnits, formatList, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -30,6 +37,7 @@ import {
   busyColumns,
   costCenterTree,
   figuresOf,
+  filterCenterLines,
   linesWithActivity,
   splitStatement,
   type ProfitLossByCostCenter,
@@ -58,12 +66,15 @@ export default function CostCenterProfitPage() {
   const { from, to } = period.range;
   const [activeOnly, setActiveOnly] = useScreenPref<boolean>('activeOnly', false);
 
-  const report = useErpResource<ProfitLossByCostCenter>(
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const [directOnly, setDirectOnly] = useState(false);
+  const report = useReviewResource<ProfitLossByCostCenter>(
     period.problem ? null : `fn:getProfitLossByCostCenter:${from}:${to}`,
     (signal) => callErpFunction('getProfitLossByCostCenter', statementPayload(from, to), signal),
   );
   const hrOn = areBackendCodesEnabled(['hr'], useErpBootstrap().data?.enabledModules);
-  const departments = useErpResource<EntityPage>(
+  const departments = useReviewResource<EntityPage>(
     hrOn && can('department:view') ? 'entity:Department:finance-cost-centers' : null,
     (signal) =>
       listEntities('Department', {
@@ -75,12 +86,38 @@ export default function CostCenterProfitPage() {
   );
 
   const data = report.data;
+  const stale = report.lastError || report.error;
+  const departmentIssue = departments.lastError || departments.error;
+  const departmentReady =
+    !departmentIssue &&
+    !departments.loading &&
+    !departments.data?.hasMore &&
+    !(departments.data && departments.data.items.length < departments.data.total);
   const tree = useMemo(
-    () => costCenterTree(data?.columns ?? [], departments.data?.items ?? NONE),
-    [data, departments.data],
+    () =>
+      costCenterTree(
+        data?.columns ?? [],
+        departmentReady ? (departments.data?.items ?? NONE) : NONE,
+      ),
+    [data, departments.data, departmentReady],
   );
-  const lines = activeOnly ? linesWithActivity(tree.lines) : tree.lines;
-  const columns = useMemo(() => (data ? busyColumns(data) : []), [data]);
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || status);
+  const active = activeOnly ? linesWithActivity(tree.lines, decimals) : tree.lines;
+  const lines = filterCenterLines(active, (line) => {
+    const figures = directOnly ? line.own : line.total;
+    const budget = directOnly ? line.ownBudget : line.budget;
+    return (
+      (!term ||
+        [line.code, line.name, line.kind].some((value) => value.toLowerCase().includes(term))) &&
+      (!status ||
+        (status === 'loss' ? figures.profit < 0 : budget > 0 && figures.expenses > budget))
+    );
+  });
+  const visible = new Set(lines.map((line) => line.id));
+  const columns = data
+    ? busyColumns(data, decimals).filter((c) => visible.has(c.cost_center_id))
+    : [];
   const statement = useMemo(() => (data ? splitStatement(data, columns) : []), [data, columns]);
   const loading = report.loading && !data;
   const total = data ? figuresOf(data.total) : null;
@@ -115,7 +152,7 @@ export default function CostCenterProfitPage() {
                 ...line.amounts.map((a) => (a === null ? '' : a.toFixed(decimals))),
               ])
             }
-            disabled={statement.length === 0}
+            disabled={statement.length === 0 || Boolean(stale) || report.loading || !columns.length}
           />
           {can('costcenter:view') && (
             <ButtonLink
@@ -142,13 +179,18 @@ export default function CostCenterProfitPage() {
       <ErpStack>
         <PeriodControls period={period} withCompare={false} />
 
-        {report.data && report.lastError && (
+        {report.data && stale && (
           <RefreshFailed
             quiet
             what="the profit by cost center"
-            error={report.lastError}
+            error={stale}
             onRetry={report.reload}
           />
+        )}
+        {!departmentReady && !departments.loading && (
+          <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+            Department budgets are unavailable. Refresh before comparing spending to budgets.
+          </p>
         )}
         {loading ? (
           <KpiStripSkeleton count={3} />
@@ -198,14 +240,69 @@ export default function CostCenterProfitPage() {
                 />
               }
             >
+              {tree.lines.length > 0 && (
+                <ErpToolbar
+                  label="Cost center filters"
+                  start={
+                    <>
+                      <SearchField
+                        label="Find cost centers"
+                        placeholder="Code, name or kind"
+                        value={query}
+                        onChange={setQuery}
+                      />
+                      <select
+                        aria-label="Financial result"
+                        value={status}
+                        className={cn(INPUT_CLS, 'w-auto')}
+                        onChange={(e) => setStatus(e.target.value)}
+                      >
+                        <option value="">All results</option>
+                        <option value="loss">Loss making</option>
+                        <option value="budget" disabled={!departmentReady}>
+                          Over budget
+                        </option>
+                      </select>
+                      <ErpSwitch
+                        label="Direct postings only"
+                        checked={directOnly}
+                        onChange={setDirectOnly}
+                      />
+                      {filtered && (
+                        <Btn
+                          variant="quiet"
+                          onClick={() => {
+                            setQuery('');
+                            setStatus('');
+                          }}
+                        >
+                          Clear filters
+                        </Btn>
+                      )}
+                    </>
+                  }
+                />
+              )}
               {loading ? (
                 <PanelSkeleton label="Loading the cost centers" lines={5} />
               ) : lines.length === 0 && tree.lines.length > 0 ? (
                 <NoMatches
                   bare
-                  title="No cost center has postings or a budget"
-                  hint="Turn off “Only with postings or a budget” to see every cost center."
-                  onClear={() => setActiveOnly(false)}
+                  title={
+                    filtered
+                      ? 'No matching cost centers'
+                      : 'No cost center has postings or a budget'
+                  }
+                  hint={
+                    filtered
+                      ? 'Clear the search and filters to see every cost center.'
+                      : 'Turn off “Only with postings or a budget” to see every cost center.'
+                  }
+                  onClear={() => {
+                    setQuery('');
+                    setStatus('');
+                    setActiveOnly(false);
+                  }}
                   clearLabel="Show every cost center"
                 />
               ) : lines.length === 0 ? (
@@ -233,6 +330,7 @@ export default function CostCenterProfitPage() {
                 unassigned && (
                   <CostCenterTable
                     lines={lines}
+                    directOnly={directOnly}
                     unassigned={unassigned}
                     total={total}
                     money={money}
@@ -241,8 +339,11 @@ export default function CostCenterProfitPage() {
               )}
               {data && tree.lines.length > 0 && (
                 <p className={cn(chromeText.xs, 'm-0 border-t border-edge px-3 py-1.5 text-ink3')}>
-                  A cost center’s figures include the ones under it. What was posted before a cost
-                  center was chosen stays unassigned; a journal entry can move it.
+                  {directOnly
+                    ? 'Only postings directly to each cost center are shown.'
+                    : 'A cost center’s figures include the ones under it.'}{' '}
+                  What was posted before a cost center was chosen stays unassigned; a journal entry
+                  can move it.
                   {tree.unmappedDepartments.length > 0 && (
                     <>
                       {' '}
@@ -261,7 +362,11 @@ export default function CostCenterProfitPage() {
             {data && columns.length > 0 && (
               <StatementColumns
                 label="Statement by cost center"
-                description="Every column adds up to the company’s profit and loss."
+                description={
+                  filtered
+                    ? 'The company column includes all cost centers, including those outside the filter.'
+                    : 'The cost centers and unassigned postings add up to the company’s profit and loss.'
+                }
                 headers={headers}
                 lines={statement}
                 money={money}

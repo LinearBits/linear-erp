@@ -36,11 +36,13 @@ function Figures({
 export function CostCenterTable({
   lines,
   unassigned,
+  directOnly,
   total,
   money,
 }: {
   readonly lines: readonly CostCenterLine[];
   readonly unassigned: CostCenterFigures;
+  readonly directOnly: boolean;
   readonly total: CostCenterFigures;
   readonly money: (value: number) => string;
 }) {
@@ -74,7 +76,9 @@ export function CostCenterTable({
         </thead>
         <tbody>
           {lines.map((line) => {
-            const used = line.budget > 0 ? line.total.expenses / line.budget : null;
+            const figures = directOnly ? line.own : line.total;
+            const budget = directOnly ? line.ownBudget : line.budget;
+            const used = budget > 0 ? figures.expenses / budget : null;
             return (
               <tr
                 key={line.id}
@@ -97,13 +101,13 @@ export function CostCenterTable({
                   <Chip tone="muted" className="ms-1.5">
                     {line.active ? (KIND_LABELS[line.kind] ?? line.kind) : 'Inactive'}
                   </Chip>
-                  {line.hasParts && line.own.profit !== line.total.profit && (
+                  {!directOnly && line.hasParts && line.own.profit !== line.total.profit && (
                     <span className={cn(chromeText.tight, 'block text-ink3')}>
                       {money(line.own.profit)} profit of its own
                     </span>
                   )}
                 </th>
-                <Figures figures={line.total} money={money} />
+                <Figures figures={figures} money={money} />
                 {budgeted && (
                   <td className={CELL}>
                     {used === null ? (
@@ -115,7 +119,7 @@ export function CostCenterTable({
                           max={1}
                           tone={used > 1 ? 'bad' : used > 0.9 ? 'warn' : 'accent'}
                           height={5}
-                          label={`${line.name}: ${formatPercent(used * 100, 0)} of ${money(line.budget)}`}
+                          label={`${line.name}: ${formatPercent(used * 100, 0)} of ${money(budget)}`}
                         />
                         <span
                           className={cn(
@@ -124,7 +128,7 @@ export function CostCenterTable({
                             used > 1 ? 'text-bad' : 'text-ink3',
                           )}
                         >
-                          {formatPercent(used * 100, 0)} of {money(line.budget)}
+                          {formatPercent(used * 100, 0)} of {money(budget)}
                         </span>
                       </span>
                     )}
