@@ -3,7 +3,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { fetchEntitiesById, getEntity } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { letterhead, readerFacts, READERS, type LetterReader } from '../lib/letterFacts';
 
 const nameOf = async (
@@ -24,11 +24,11 @@ export function useLetterFacts(reader: LetterReader, id: string) {
   const company = useErpCompany();
   const canSeePay = useErpCan()('employeecompensation:view');
   const entity = READERS.find((item) => item.value === reader)?.entity ?? '';
-  const details = useErpResource(
+  const details = useReviewResource(
     company?.id ? `entity:Company:letterhead:${company.id}` : null,
     (signal) => getEntity('Company', company?.id ?? '', signal),
   );
-  const person = useErpResource(
+  const person = useReviewResource(
     entity && id ? `entity:${entity}:letter:${id}` : null,
     async (signal) => {
       const record = await getEntity(entity, id, signal);
@@ -58,7 +58,7 @@ export function useLetterFacts(reader: LetterReader, id: string) {
     /** The fields the chosen record answers. */
     known: Object.keys(own).filter((key) => own[key]),
     loading: Boolean(entity && id) && person.loading,
-    error: entity && id ? person.error : null,
+    error: entity && id ? (person.lastError ?? person.error) : null,
     canSeePay,
   };
 }
