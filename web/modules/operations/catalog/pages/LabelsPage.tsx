@@ -60,13 +60,14 @@ export default function LabelsPage() {
   const perSheet = labelsPerSheet(preset);
   const showPrice = price !== '0';
   const showSku = sku !== '0';
-  const skip = Math.max(0, Math.min(perSheet - 1, Number(skipText) || 0));
+  const skip = Math.max(0, Math.min(perSheet - 1, Math.floor(Number(skipText) || 0)));
   const options = useMemo<FaceOptions>(
     () => ({ showPrice, showSku, currency }),
     [showPrice, showSku, currency],
   );
 
   const [items, setItems] = useState<readonly LabelItem[]>([]);
+  const [removed, setRemoved] = useState<{ item: LabelItem; index: number } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -89,15 +90,19 @@ export default function LabelsPage() {
     setItems((current) => mergeLabelItems(current, preload.data ?? []));
   }, [preload.data, preKey]);
 
-  const add = async (product: ErpRecord) => {
+  const add = async (products: readonly ErpRecord[]) => {
     if (adding !== null) return;
-    const id = String(product.id);
-    setAdding(id);
+    const ids = products.map((product) => String(product.id));
+    setAdding(ids.length === 1 ? ids[0]! : 'all');
     setError(null);
     try {
-      const rows = await loadLabelItems([id], []);
+      const rows = await loadLabelItems(ids, []);
+      if (!rows.length) {
+        setError('No labels could be loaded for those products.');
+        return;
+      }
       setItems((current) => mergeLabelItems(current, rows));
-      if (rows.length > 1) toast.push(`Added ${countOf(rows.length, 'variant')}`, 'success');
+      if (rows.length > 1) toast.push(`Added ${countOf(rows.length, 'label')}`, 'success');
       else if (rows[0]) announce(`Added ${rows[0].name} to the sheet.`);
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The product was not added.');
@@ -109,18 +114,39 @@ export default function LabelsPage() {
   const setCopies = (key: string, copies: number) =>
     setItems((current) => current.map((it) => (it.key === key ? { ...it, copies } : it)));
   const remove = (item: LabelItem) => {
+    setRemoved({ item, index: items.indexOf(item) });
     setItems((current) => current.filter((it) => it.key !== item.key));
     announce(`Removed ${item.variantName ? `${item.name}, ${item.variantName}` : item.name}.`);
+  };
+  const undoRemove = () => {
+    if (!removed) return;
+    setItems((current) => {
+      if (current.some((it) => it.key === removed.item.key))
+        return mergeLabelItems(current, [removed.item]);
+      const restored = [...current];
+      restored.splice(removed.index, 0, removed.item);
+      return restored;
+    });
+    setRemoved(null);
+  };
+  const sortLabels = () => {
+    setItems((current) =>
+      [...current].sort(
+        (a, b) => a.name.localeCompare(b.name) || a.variantName.localeCompare(b.variantName),
+      ),
+    );
+    setSheetPick({ preset: preset.id, index: 0 });
   };
 
   const sheets = useMemo(() => layoutSheets(items, preset, skip), [items, preset, skip]);
   const total = labelCount(items);
-  const noCode = items.filter((it) => !labelCode(it)).length;
+  const noCode = labelCount(items.filter((it) => !labelCode(it)));
   const sheetIndex =
     sheetPick.preset === preset.id ? Math.min(sheetPick.index, Math.max(0, sheets.length - 1)) : 0;
   const cells =
     sheets[sheetIndex] ?? Array.from({ length: perSheet }, (): LabelItem | null => null);
-  usePageKeys({ p: { run: () => window.print(), label: 'Print labels' } }, total > 0);
+  const canPrint = total > 0 && !adding && !preload.loading && !preload.error;
+  usePageKeys({ p: { run: () => window.print(), label: 'Print labels' } }, canPrint);
 
   return (
     <ErpPage
@@ -132,8 +158,8 @@ export default function LabelsPage() {
         <Btn
           variant="primary"
           size="sm"
-          disabled={total === 0}
-          aria-keyshortcuts={total > 0 ? 'p' : undefined}
+          disabled={!canPrint}
+          aria-keyshortcuts={canPrint ? 'p' : undefined}
           icon={<PrinterIcon className="size-3.5" />}
           onClick={() => window.print()}
         >
@@ -159,18 +185,35 @@ export default function LabelsPage() {
         inspector={<PreviewPane cells={cells} preset={preset} options={options} noCode={noCode} />}
       >
         <ErpStack>
-          <AddProductsSection adding={adding} onAdd={(product) => void add(product)} />
+          <AddProductsSection adding={adding} onAdd={(products) => void add(products)} />
 
           <ErpSection
             title="On the sheet"
             count={total > 0 ? total : undefined}
             landmark
             actions={
-              items.length > 0 ? (
-                <Btn variant="quiet" size="xs" onClick={() => setConfirmClear(true)}>
-                  Clear
-                </Btn>
-              ) : undefined
+              <div className="flex flex-wrap gap-1">
+                {removed && (
+                  <Btn variant="quiet" size="xs" onClick={undoRemove}>
+                    Undo removal
+                  </Btn>
+                )}
+                {items.length > 1 && (
+                  <Btn variant="quiet" size="xs" onClick={sortLabels}>
+                    Sort by name
+                  </Btn>
+                )}
+                {items.length > 0 && (
+                  <Btn
+                    variant="quiet"
+                    size="xs"
+                    disabled={Boolean(adding || preload.loading)}
+                    onClick={() => setConfirmClear(true)}
+                  >
+                    Clear
+                  </Btn>
+                )}
+              </div>
             }
           >
             {error && (
@@ -258,17 +301,19 @@ export default function LabelsPage() {
       <ConfirmDialog
         open={confirmClear}
         title="Clear every label?"
-        body={`The ${countOf(items.length, 'label')} on the sheet and their copies are removed. Products can be added again.`}
+        body={`The ${countOf(total, 'label')} on the sheet will be removed. Products can be added again.`}
         confirmLabel="Clear labels"
         restoreFocusTo={listRef}
         onConfirm={() => {
           setItems([]);
+          setRemoved(null);
           setConfirmClear(false);
           announce('Every label was removed from the sheet.');
         }}
         onClose={() => setConfirmClear(false)}
       />
-      {typeof document !== 'undefined' &&
+      {canPrint &&
+        typeof document !== 'undefined' &&
         createPortal(
           <div className="erp-label-print" aria-hidden="true">
             <PanelBoundary what="the label sheets" bare quiet resetKeys={[sheets]}>
