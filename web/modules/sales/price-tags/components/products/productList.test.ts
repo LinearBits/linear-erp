@@ -54,6 +54,13 @@ const zaatar: Product = {
 };
 
 describe('productMatches', () => {
+  it('combines fields, matches an exact SKU and finds incomplete labels', () => {
+    expect(productMatches(rice, 'nile basmati')).toBe(true);
+    expect(productMatches(rice, 'sku:rc-5 pantry')).toBe(true);
+    expect(productMatches(rice, 'sku:rc')).toBe(false);
+    expect(productMatches(apple, 'juice missing:barcode missing:translation')).toBe(true);
+    expect(productMatches(rice, 'missing:sku')).toBe(false);
+  });
   it('searches name, Arabic name, sku, barcode, category and brand', () => {
     expect(productMatches(rice, 'basmati')).toBe(true);
     expect(productMatches(rice, 'بسمتي')).toBe(true);

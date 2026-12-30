@@ -135,7 +135,14 @@ export function filterProjects(
   if (tokens.length === 0) return [...summaries];
   return summaries.filter((summary) => {
     const name = normalizeSearchText(summary.name);
-    return tokens.every((token) => name.includes(token));
+    return tokens.every((token) => {
+      if (token === 'has:products') return summary.productCount > 0;
+      if (token === 'has:labels') return summary.labelCount > 0;
+      if (token === 'is:empty') return summary.labelCount === 0 && summary.productCount === 0;
+      if (token.startsWith('id:') && token.length > 3)
+        return normalizeSearchText(summary.id) === token.slice(3);
+      return name.includes(token);
+    });
   });
 }
 
