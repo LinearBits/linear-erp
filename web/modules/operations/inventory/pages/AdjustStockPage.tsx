@@ -4,7 +4,10 @@ import { SlidersHorizontalIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { formatCount } from '@erp/kit/format';
+import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { num, str } from '@erp/kit/supplyStock';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -18,6 +21,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { useDefaultCost } from '../lib/useDefaultCost';
 import { useVariantsOf } from '../lib/useVariantsOf';
 import { ADJUSTMENT_TYPES, refreshStock } from '../lib/fields';
+import { stockLevelsOf } from '../lib/stockReads';
 import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
 
 function newId(): string {
@@ -36,17 +40,25 @@ interface Problem {
  * Above the user's limit the server keeps it pending in Approvals.
  */
 export default function AdjustStockPage() {
+  const [params] = useSearchParams();
+  return <AdjustmentForm key={params.toString()} params={params} />;
+}
+
+function AdjustmentForm({ params }: { readonly params: URLSearchParams }) {
   const toast = useToast();
   const navigate = useNavigate();
-  const [productId, setProductId] = useState('');
-  const [variantId, setVariantId] = useState('');
-  const [warehouseId, setWarehouseId] = useState('');
-  const [initialWarehouseId, setInitialWarehouseId] = useState('');
+  const can = useErpCan();
+  const currency = useErpCurrency();
+  const initialProduct = params.get('product') ?? '';
+  const initialVariant = params.get('variant') ?? '';
+  const [productId, setProductId] = useState(initialProduct);
+  const [variantId, setVariantId] = useState(initialVariant);
+  const [warehouseId, setWarehouseId] = useState(params.get('warehouse') ?? '');
+  const [initialWarehouseId, setInitialWarehouseId] = useState(warehouseId);
   const warehouseInteracted = useRef(false);
   const autoVariantFor = useRef('');
-  const [params] = useSearchParams();
   const initialType =
-    params.get('type') === 'opening' ? 'opening' : (ADJUSTMENT_TYPES[0]?.value ?? 'add');
+    ADJUSTMENT_TYPES.find((entry) => entry.value === params.get('type'))?.value ?? 'add';
   const [type, setType] = useState(initialType);
   const [unitCost, setUnitCost] = useState('');
   const opening = type === 'opening';
@@ -62,10 +74,12 @@ export default function AdjustStockPage() {
   const [invalid, setInvalid] = useState<Problem | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const attempt = useRef(newId());
   const formRef = useRef<HTMLElement>(null);
   const dirty = Boolean(
-    productId ||
+    productId !== initialProduct ||
+    variantId !== initialVariant ||
     warehouseId !== initialWarehouseId ||
     type !== initialType ||
     unitCost.trim() ||
@@ -83,20 +97,46 @@ export default function AdjustStockPage() {
   }, [failedTries]);
 
   const variants = useVariantsOf(productId);
-  const variantRows = variants.data?.items ?? [];
+  const variantRows =
+    variants.data?.items.filter((row) => row['is_active'] !== false && !row['archived']) ?? [];
+  const variantsError = variants.lastError ?? variants.error;
+  const variantReady = Boolean(
+    variants.data && !variants.loading && !variantsError && !variants.data.truncated,
+  );
   useEffect(() => {
     if (!productId || variantId || autoVariantFor.current === productId) return;
-    const active = variantRows.filter((r) => r['is_active'] !== false && !r['archived']);
-    if (active.length === 1 && typeof active[0]?.id === 'string') {
+    if (variantReady && variantRows.length === 1 && typeof variantRows[0]?.id === 'string') {
       autoVariantFor.current = productId;
-      setVariantId(active[0].id);
+      setVariantId(variantRows[0].id);
     }
-  }, [productId, variantId, variantRows]);
+  }, [productId, variantId, variantRows, variantReady]);
   const { of: tracking, failed: trackingFailed } = useTracking([productId], [variantId]);
   const tracked = productId && tracking ? tracking(productId, variantId) : null;
   const direction = ADJUSTMENT_TYPES.find((t) => t.value === type);
   const incoming = direction?.incoming ?? true;
   const serials = tracked?.serial ? (incoming ? parseSerials(serialsIn) : serialsOut) : [];
+  const qty = tracked?.serial ? serials.length : Number(quantity);
+  const stock = useReviewResource(
+    productId && warehouseId && can('stocklevel:view')
+      ? `entity:StockLevel:adjustment:${productId}`
+      : null,
+    (signal) => stockLevelsOf([productId], signal),
+  );
+  const stockError = stock.lastError ?? stock.error;
+  const available =
+    stock.data?.covered.has(productId) &&
+    !stock.loading &&
+    !stockError &&
+    variantReady &&
+    (!variantRows.length || variantId)
+      ? stock.data.items
+          .filter(
+            (row) =>
+              str(row['warehouse_id']) === warehouseId &&
+              str(row['product_variant_id']) === variantId,
+          )
+          .reduce((sum, row) => sum + num(row['quantity_on_hand']), 0)
+      : null;
 
   const resetTracking = () => {
     setSerialsOut([]);
@@ -111,13 +151,17 @@ export default function AdjustStockPage() {
   const validate = (): Problem | null => {
     if (!productId || !warehouseId || !direction)
       return { message: 'Pick the product, the warehouse, and the reason.' };
-    if (!variants.data)
+    if (!variantReady)
       return {
-        message: variants.error
-          ? 'The variants did not load, so the stock could land on the wrong one. Load them again first.'
-          : 'Still loading the variants of this product.',
+        message:
+          variantsError || variants.data?.truncated
+            ? 'The variants did not load, so the stock could land on the wrong one. Load them again first.'
+            : 'Still loading the variants of this product.',
       };
-    if (variantRows.length && !variantId)
+    if (
+      (variantRows.length && !variantId) ||
+      (variantId && !variantRows.some((row) => row.id === variantId))
+    )
       return { message: 'Choose the product variant.', field: 'variant' };
     if (!tracking)
       return {
@@ -125,12 +169,16 @@ export default function AdjustStockPage() {
           ? TRACKING_UNKNOWN
           : 'Still checking whether this product tracks serial numbers or batches.',
       };
-    const qty = tracked?.serial ? serials.length : Number(quantity);
     if (!Number.isFinite(qty) || qty <= 0) {
       return tracked?.serial
         ? { message: 'Name the serial number of each unit.', field: 'serials' }
         : { message: 'Enter a quantity above zero.', field: 'quantity' };
     }
+    if (qty >= 1e10 || Number(qty.toFixed(4)) !== qty)
+      return {
+        message: 'Enter a quantity with up to four decimal places within the stock ledger range.',
+        field: 'quantity',
+      };
     if (
       opening &&
       (openingCost === null ||
@@ -152,7 +200,7 @@ export default function AdjustStockPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submitting.current || !can('stocklevel:edit')) return;
     const problem = validate();
     if (problem || !direction) {
       // Ticked serials leaving stock have no single field to carry the message.
@@ -162,6 +210,7 @@ export default function AdjustStockPage() {
       if (onField) setFailedTries((n) => n + 1);
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setInvalid(null);
@@ -175,7 +224,7 @@ export default function AdjustStockPage() {
         ...(variantId ? { variant_id: variantId } : {}),
         warehouse_id: warehouseId,
         adjustment_type: direction.value,
-        quantity: tracked?.serial ? serials.length : Number(quantity),
+        quantity: qty,
         ...(opening ? { unit_cost: openingCost } : {}),
         reason: note.trim() ? `${direction.label} – ${note.trim()}` : direction.label,
         ...(tracked?.serial ? { serial_numbers: serials } : {}),
@@ -204,6 +253,7 @@ export default function AdjustStockPage() {
         err instanceof Error && err.message ? err.message : 'The adjustment was not posted.',
       );
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -217,7 +267,13 @@ export default function AdjustStockPage() {
       description="Add stock or write it off by hand. Physical recounts go through stock counts instead."
       actions={<RecordAutomationBar entity="StockAdjustment" />}
     >
-      <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)} className="max-w-3xl">
+      <ErpStack
+        as="form"
+        ref={formRef}
+        noValidate
+        onSubmit={(e) => void submit(e)}
+        className="max-w-3xl"
+      >
         {error && <ErpFormError>{error}</ErpFormError>}
         <ErpSection title="What and where" padded collapsible={false}>
           <ErpGrid min="18rem">
@@ -230,6 +286,8 @@ export default function AdjustStockPage() {
                 value={productId}
                 onChange={(id) => {
                   setProductId(id);
+                  autoVariantFor.current = '';
+                  setQuantity('');
                   setUnitCost('');
                   setVariantId('');
                   resetTracking();
@@ -244,6 +302,7 @@ export default function AdjustStockPage() {
                 disabled={variantRows.length === 0}
                 onChange={(e) => {
                   setVariantId(e.target.value);
+                  setQuantity('');
                   setUnitCost('');
                   resetTracking();
                 }}
@@ -288,6 +347,8 @@ export default function AdjustStockPage() {
                     }
                     setWarehouseId(id);
                     setSerialsOut([]);
+                    setBatch('');
+                    setExpiry('');
                   }}
                 />
               </Field>
@@ -321,11 +382,11 @@ export default function AdjustStockPage() {
               </select>
             </Field>
           </ErpGrid>
-          {variants.error && !variants.data && (
+          {variantsError && (
             <LoadFailed
               className="mt-3"
               what="the variants"
-              error={variants.error}
+              error={variantsError}
               onRetry={variants.reload}
             />
           )}
@@ -339,6 +400,17 @@ export default function AdjustStockPage() {
         >
           <ErpStack tight>
             {trackingFailed}
+            {stockError && (
+              <LoadFailed what="the current stock" error={stockError} onRetry={stock.reload} />
+            )}
+            {available !== null && (
+              <p className={cn(chromeText.sm, 'text-ink2')} role="status">
+                On hand {formatQuantity(available)}
+                {direction && Number.isFinite(qty) && qty > 0 && (
+                  <> · After posting {formatQuantity(available + (incoming ? qty : -qty))}</>
+                )}
+              </p>
+            )}
             {tracked?.serial && incoming && (
               <SerialEntry
                 value={serialsIn}
@@ -374,7 +446,7 @@ export default function AdjustStockPage() {
                 <TextInput
                   type="number"
                   min={0}
-                  step="any"
+                  step="0.0001"
                   inputMode="decimal"
                   required
                   className="max-w-40"
@@ -439,6 +511,16 @@ export default function AdjustStockPage() {
                 />
               </Field>
             )}
+            {opening &&
+              openingCost !== null &&
+              Number.isFinite(openingCost) &&
+              openingCost >= 0 &&
+              Number.isFinite(qty) &&
+              qty > 0 && (
+                <p className={cn(chromeText.sm, 'text-ink2')}>
+                  Opening value {formatMoney(qty * openingCost, currency)}
+                </p>
+              )}
             <Field label="Note">
               <TextInput
                 value={note}
@@ -462,7 +544,12 @@ export default function AdjustStockPage() {
               >
                 Cancel
               </Btn>
-              <Btn variant="primary" type="submit" loading={saving}>
+              <Btn
+                variant="primary"
+                type="submit"
+                loading={saving}
+                disabled={saving || !can('stocklevel:edit')}
+              >
                 {saving ? 'Posting…' : 'Post adjustment'}
               </Btn>
             </>

@@ -213,6 +213,39 @@ describe('AdjustStockPage', () => {
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 
+  it('opens a scoped stock adjustment and previews the on-hand balance and opening value', () => {
+    reads['entity:StockLevel:adjustment:'] = {
+      data: {
+        items: [{ product_id: 'p1', warehouse_id: 'w1', quantity_on_hand: 8 }],
+        covered: new Set(['p1']),
+      },
+      error: null,
+    };
+    show(AdjustStockPage, '/erp/inventory/adjust?product=p1&warehouse=w1&type=opening');
+    expect(screen.getByRole('textbox', { name: 'Product' })).toHaveProperty('value', 'p1');
+    expect(screen.getByRole('textbox', { name: 'Warehouse' })).toHaveProperty('value', 'w1');
+    type('Quantity', '2', 'spinbutton');
+    expect(screen.getByText('On hand 8 · After posting 10')).toBeTruthy();
+    expect(screen.getByText('Opening value $6.00')).toBeTruthy();
+    type('Reason', 'damaged', 'combobox');
+    expect(screen.getByText('On hand 8 · After posting 6')).toBeTruthy();
+  });
+
+  it('blocks ledger precision overflow and a variant that belongs to another product', () => {
+    show(AdjustStockPage, '/erp/inventory/adjust?product=p1&warehouse=w1&variant=foreign');
+    type('Quantity', '1', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    expect(screen.getByText('Choose the product variant.')).toBeTruthy();
+    type('Product', 'p2');
+    type('Product', 'p1');
+    type('Quantity', '1.00001', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    expect(
+      screen.getByText(/up to four decimal places within the stock ledger range/),
+    ).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('posts the adjustment and goes to the adjustments', async () => {
     callErpFunction.mockResolvedValue({ status: 'posted' });
     show(AdjustStockPage, '/erp/inventory/adjust');
