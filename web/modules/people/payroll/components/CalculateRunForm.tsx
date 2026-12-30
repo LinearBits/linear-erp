@@ -16,11 +16,13 @@ import {
   dayMediumLabel,
   dayRangeLabel,
   isoDayOf,
+  isIsoDay,
   localIsoDay,
   monthEnd,
   monthStart,
 } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -30,6 +32,8 @@ import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { PAY_ITEMS_PATH, runDetailPath, TAX_BRACKETS_PATH } from '../lib/paths';
+
+import { RunEmployeeSelection } from './RunEmployeeSelection';
 
 const DATE_FIELD = 'w-full sm:w-40';
 
@@ -55,35 +59,40 @@ function thisMonth(): { readonly start: string; readonly end: string } {
   return { start: monthStart(today), end: monthEnd(today) };
 }
 
-/** The runs already made for exactly this period and type, that still count. */
+/** Regular pay periods cannot overlap another live regular run. */
 function sameRun(
   runs: readonly ErpRecord[],
   start: string,
   end: string,
   type: RunType,
 ): ErpRecord | undefined {
-  return runs.find(
-    (record) =>
-      record.id &&
-      String(record['period_start'] ?? '').slice(0, 10) === start &&
-      String(record['period_end'] ?? '').slice(0, 10) === end &&
-      String(record['run_type'] ?? 'regular') === type &&
-      !['cancelled', 'canceled', 'reversed'].includes(String(record['status'] ?? '').toLowerCase()),
-  );
+  return runs.find((record) => {
+    if (!record.id || String(record['run_type'] ?? 'regular') !== type) return false;
+    if (
+      ['cancelled', 'canceled', 'reversed', 'error'].includes(
+        String(record['status'] ?? '').toLowerCase(),
+      )
+    )
+      return false;
+    const from = isoDayOf(record['period_start']);
+    const to = isoDayOf(record['period_end']);
+    if (!from || !to) return false;
+    return type === 'regular' ? from <= end && to >= start : from === start && to === end;
+  });
 }
 
-/** The Calculate card of Run payroll: a period, what kind of run it is, and who it pays. */
+/** Which period to calculate, what kind of run it is, and who it pays. */
 export function CalculateRunForm({
   companyId,
   runs,
+  canPickEmployees = true,
 }: {
   readonly companyId: string | undefined;
-  /** The latest runs, to point at one already made for the period. */
   readonly runs: readonly ErpRecord[];
+  readonly canPickEmployees?: boolean;
 }) {
   const toast = useToast();
   const month = useMemo(thisMonth, []);
-  // A final settlement links here with who left and their last day.
   const [linkedLeaver] = useQueryParam('final', '');
   const [linkedDay] = useQueryParam('day', '');
   const leaver = isoDayOf(linkedDay) ? linkedLeaver.trim() : '';
@@ -92,6 +101,9 @@ export function CalculateRunForm({
   const [periodEnd, setPeriodEnd] = useState(leaver ? monthEnd(linkedDay) : month.end);
   const [payDate, setPayDate] = useState(leaver ? localIsoDay() : '');
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set(leaver ? [leaver] : []));
+  const [limited, setLimited] = useState(false);
+  const [submitted, setSubmitted] = useState<ErpRecord | null>(null);
+  const inFlight = useRef(false);
   const [calculating, setCalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rangeError, setRangeError] = useState<string | null>(null);
@@ -102,20 +114,26 @@ export function CalculateRunForm({
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
 
-  const validRange = Boolean(periodStart && periodEnd && periodEnd >= periodStart);
-  const leavers = useReviewResource(
-    runType === 'final' && validRange ? `entity:Employee:left:${periodStart}:${periodEnd}` : null,
+  const validRange = isIsoDay(periodStart) && isIsoDay(periodEnd) && periodEnd >= periodStart;
+  const final = runType === 'final';
+  const picking = final || (runType === 'off_cycle' && limited);
+  const employees = useReviewResource(
+    picking && canPickEmployees && validRange
+      ? `entity:Employee:payroll:${runType}:${periodStart}:${periodEnd}`
+      : null,
     (signal) =>
-      listEntities('Employee', {
-        filter: {
-          termination_date: { $gte: periodStart, $lte: periodEnd },
-          include_archived: true,
-        },
-        sort: 'termination_date',
-        size: 200,
-        fields: ['id', 'full_name', 'termination_date'],
-        signal,
-      }),
+      collectPages((page, size) =>
+        listEntities('Employee', {
+          page,
+          size,
+          filter: final
+            ? { termination_date: { $gte: periodStart, $lte: periodEnd }, include_archived: true }
+            : {},
+          sort: final ? 'termination_date' : 'full_name',
+          fields: ['id', 'full_name', 'termination_date'],
+          signal,
+        }),
+      ),
   );
   const items = useReviewResource(
     runType === 'off_cycle' && validRange ? `entity:PayrollPayItem:due:${periodEnd}` : null,
@@ -135,8 +153,15 @@ export function CalculateRunForm({
       signal,
     }),
   );
-  const people = leavers.data?.items ?? [];
-  const chosen = people.map((p) => String(p.id ?? '')).filter((id) => left.has(id));
+  const employeeError = employees.lastError ?? employees.error;
+  const people = (employees.data?.items ?? []).filter((p) => typeof p.id === 'string' && p.id);
+  const chosen = people.map((p) => String(p.id)).filter((id) => left.has(id));
+  const staleSelection =
+    picking &&
+    (chosen.length !== left.size ||
+      !canPickEmployees ||
+      Boolean(employeeError) ||
+      employees.loading);
 
   const previous = addDays(month.start, -1);
   const next = addDays(month.end, 1);
@@ -145,30 +170,55 @@ export function CalculateRunForm({
     { name: 'This month', ...month },
     { name: 'Next month', start: next, end: monthEnd(next) },
   ];
-  const matchingRun = validRange ? sameRun(runs, periodStart, periodEnd, runType) : undefined;
+  const knownRuns =
+    submitted && !runs.some((run) => run.id === submitted.id) ? [submitted, ...runs] : runs;
+  const matchingRun = validRange ? sameRun(knownRuns, periodStart, periodEnd, runType) : undefined;
+  const overlap = runType === 'regular' && matchingRun;
   const settle = () => {
     setRangeError(null);
     setError(null);
   };
 
+  const changePeriod = (start: string, end: string) => {
+    if (periodStart !== start || periodEnd !== end) setLeft(new Set());
+    setPeriodStart(start);
+    setPeriodEnd(end);
+    settle();
+  };
+
   const calculate = async (event: FormEvent) => {
     event.preventDefault();
-    if (!companyId || calculating) return;
+    if (!companyId || calculating || inFlight.current || overlap) return;
     if (!validRange) {
       setError(null);
       setRangeError('The period cannot end before it starts.');
       setFailedTries((n) => n + 1);
       return;
     }
-    if (runType === 'final' && chosen.length === 0) {
-      setError('Choose who left and is paid now.');
+    if ((payDate && !isIsoDay(payDate)) || (!payDate && runType !== 'regular')) {
+      setError('Choose a valid pay date.');
       return;
     }
+    if (staleSelection) {
+      setError('Review the employee selection before calculating.');
+      return;
+    }
+    if (picking && chosen.length === 0) {
+      setError(
+        final
+          ? 'Choose who left and is paid now.'
+          : 'Choose employees or turn off the selection limit.',
+      );
+      return;
+    }
+    inFlight.current = true;
     setCalculating(true);
+    setSubmitted(null);
     settle();
     try {
       const result = await callErpFunction<{
         readonly run_number?: string;
+        readonly payroll_run_id?: string;
         readonly status?: string;
       } | null>('processPayroll', {
         company_id: companyId,
@@ -176,18 +226,28 @@ export function CalculateRunForm({
         period_end: periodEnd,
         ...(payDate ? { pay_date: payDate } : {}),
         ...(runType === 'regular' ? {} : { run_type: runType }),
-        ...(runType === 'final' ? { employee_ids: chosen } : {}),
+        ...(picking ? { employee_ids: chosen } : {}),
       });
       invalidateErpResources('entity:PayrollRun:');
       invalidateErpResources('entity:Payslip:');
       invalidateErpResources('entity:PayrollPayItem:');
       const name = result?.run_number ?? 'The run';
+      if (result?.payroll_run_id)
+        setSubmitted({
+          id: result.payroll_run_id,
+          run_number: name,
+          status: result.status,
+          period_start: periodStart,
+          period_end: periodEnd,
+          run_type: runType,
+        });
       if (result?.status === 'error')
         toast.push(`${name} failed. Its notes on Payroll runs say why.`, 'error');
       else toast.push(`${name} is calculated. Request its approval on Payroll runs.`, 'success');
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'Could not calculate the run.');
     } finally {
+      inFlight.current = false;
       setCalculating(false);
     }
   };
@@ -222,11 +282,15 @@ export function CalculateRunForm({
         {error && <ErpFormError>{error}</ErpFormError>}
         <Segments
           label="What this run pays"
-          options={RUN_TYPES}
+          options={
+            canPickEmployees ? RUN_TYPES : RUN_TYPES.filter((item) => item.value !== 'final')
+          }
           value={runType}
           disabled={calculating}
           onChange={(type) => {
             setRunType(type);
+            setLeft(new Set());
+            setLimited(false);
             setPayDate(type === 'regular' ? '' : localIsoDay());
             settle();
           }}
@@ -248,10 +312,8 @@ export function CalculateRunForm({
                 title={dayRangeLabel(start, end)}
                 disabled={calculating}
                 onClick={() => {
-                  setPeriodStart(start);
-                  setPeriodEnd(end);
+                  changePeriod(start, end);
                   if (runType === 'regular') setPayDate('');
-                  settle();
                 }}
               >
                 {name}
@@ -270,8 +332,7 @@ export function CalculateRunForm({
                   value={periodStart}
                   disabled={calculating}
                   onChange={(e) => {
-                    setPeriodStart(e.target.value);
-                    setRangeError(null);
+                    changePeriod(e.target.value, periodEnd);
                   }}
                   required
                 />
@@ -282,8 +343,7 @@ export function CalculateRunForm({
                   value={periodEnd}
                   disabled={calculating}
                   onChange={(e) => {
-                    setPeriodEnd(e.target.value);
-                    setRangeError(null);
+                    changePeriod(periodStart, e.target.value);
                   }}
                   required
                 />
@@ -309,50 +369,85 @@ export function CalculateRunForm({
               type="submit"
               variant="primary"
               icon={<CalculatorIcon className="size-3.5" />}
-              disabled={!companyId}
+              disabled={!companyId || Boolean(overlap) || staleSelection}
               loading={calculating}
             >
               {calculating ? 'Calculating…' : 'Calculate run'}
             </Btn>
           }
         />
-        {runType === 'final' && (
-          <fieldset className="flex flex-col gap-1 border-0 p-0" disabled={calculating}>
-            <legend className={cn(chromeText.xs, 'pb-1 font-medium text-ink2')}>
-              Who is paid now
-            </legend>
-            {people.map((person) => {
-              const id = String(person.id ?? '');
-              return (
-                <label key={id} className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}>
-                  <input
-                    type="checkbox"
-                    checked={left.has(id)}
-                    onChange={() =>
-                      setLeft((prior) => {
-                        const nextLeft = new Set(prior);
-                        if (!nextLeft.delete(id)) nextLeft.add(id);
-                        return nextLeft;
-                      })
-                    }
-                  />
-                  <span>{String(person['full_name'] ?? 'Employee')}</span>
-                  <span className={cn(chromeText.xs, 'text-ink3')}>
-                    Last day {dayMediumLabel(String(person['termination_date'] ?? '').slice(0, 10))}
-                  </span>
-                </label>
-              );
-            })}
-            {people.length === 0 && (
-              <p className={cn(chromeText.sm, 'text-ink3')} role="status">
-                {leavers.error
-                  ? 'Could not load who left. Change the period to try again.'
-                  : leavers.loading
-                    ? 'Loading who left…'
-                    : 'Nobody has a last day in this period. Set it on the employee first.'}
+        {runType === 'off_cycle' && canPickEmployees && (
+          <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}>
+            <input
+              type="checkbox"
+              checked={limited}
+              disabled={calculating}
+              onChange={(event) => {
+                setLimited(event.target.checked);
+                setLeft(new Set());
+                settle();
+              }}
+            />
+            Limit this run to selected employees
+          </label>
+        )}
+        {picking && !canPickEmployees && (
+          <ErpFormError>Viewing employees is required for this run.</ErpFormError>
+        )}
+        {picking && validRange && canPickEmployees && (
+          <>
+            {employeeError && (
+              <ErpFormError>
+                Could not load employees. {employeeError}
+                <Btn type="button" size="sm" variant="quiet" onClick={employees.reload}>
+                  Retry
+                </Btn>
+              </ErpFormError>
+            )}
+            {employees.data?.truncated && (
+              <p className={cn(chromeText.sm, 'text-warn')}>
+                Only {countOf(people.length, 'employee')} loaded. Check the selection before
+                calculating.
               </p>
             )}
-          </fieldset>
+            {people.length > 0 ? (
+              <RunEmployeeSelection
+                key={`${runType}:${periodStart}:${periodEnd}`}
+                people={people}
+                selected={left}
+                final={final}
+                disabled={calculating || Boolean(employeeError)}
+                onSelect={(next) => {
+                  setLeft(next);
+                  settle();
+                }}
+              />
+            ) : (
+              !employeeError && (
+                <p className={cn(chromeText.sm, 'text-ink3')} role="status">
+                  {employees.loading
+                    ? 'Loading employees…'
+                    : final
+                      ? 'Nobody has a last day in this period. Set it on the employee first.'
+                      : 'No employees are available.'}
+                </p>
+              )
+            )}
+          </>
+        )}
+        {submitted && (
+          <Link
+            className={cn(focusRing, 'font-medium text-accent hover:underline')}
+            to={runDetailPath(String(submitted.id))}
+          >
+            {submitted['status'] === 'error' ? 'Review failed run' : 'Review calculated run'}{' '}
+            {String(submitted['run_number'])}
+          </Link>
+        )}
+        {overlap && (
+          <p className={cn(chromeText.sm, 'text-warn')}>
+            A regular run already covers some or all of this period. Choose different dates.
+          </p>
         )}
         <div
           role="status"
@@ -373,7 +468,7 @@ export function CalculateRunForm({
                 : 'No approved pay items are due. Add one'}
             </Link>
           )}
-          {matchingRun && (
+          {matchingRun && matchingRun.id !== submitted?.id && (
             <Link
               className={cn(focusRing, 'font-medium text-accent hover:underline')}
               to={runDetailPath(String(matchingRun.id))}

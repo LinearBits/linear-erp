@@ -216,6 +216,40 @@ describe('RunPayrollPage', () => {
     expect(vi.mocked(callErpFunction).mock.calls[0]?.[1]).not.toHaveProperty('pay_date');
   });
 
+  it('opens the calculated run directly and prevents a second regular payroll for overlapping days', async () => {
+    state.recent = { data: { items: [], total: 0 }, error: null, loading: false };
+    vi.mocked(callErpFunction).mockResolvedValue({
+      payroll_run_id: 'r&1',
+      run_number: 'PR-0003',
+      status: 'calculated',
+    });
+    render(page());
+    fireEvent.change(screen.getByLabelText(/^Period start/), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText(/^Period end/), { target: { value: '2026-12-31' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Calculate run' })));
+    expect(
+      screen.getByRole('link', { name: 'Review calculated run PR-0003' }).getAttribute('href'),
+    ).toBe('/erp/payroll/run-detail?id=r%261');
+    fireEvent.change(screen.getByLabelText(/^Period end/), { target: { value: '2027-01-05' } });
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', true);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores failed regular runs but blocks a live run that shares one day', () => {
+    state.recent = {
+      data: { items: [RUNS[0], { ...RUNS[1], status: 'error' }], total: 2 },
+      error: null,
+      loading: false,
+    };
+    render(page());
+    fireEvent.change(screen.getByLabelText(/^Period start/), { target: { value: '2026-10-01' } });
+    fireEvent.change(screen.getByLabelText(/^Period end/), { target: { value: '2026-10-31' } });
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', false);
+    fireEvent.change(screen.getByLabelText(/^Period end/), { target: { value: '2026-11-01' } });
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('link', { name: 'Review existing run for this period' })).toBeTruthy();
+  });
+
   it('says before a run that income tax bands are missing, and leads to them', () => {
     state.bands = { data: { items: [], total: 0 }, error: null, loading: false };
     render(page());
