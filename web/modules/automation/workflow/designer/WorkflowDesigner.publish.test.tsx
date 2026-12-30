@@ -770,6 +770,47 @@ describe('a version somebody else decides about', () => {
 });
 
 describe('going back to an earlier version', () => {
+  it('finds earlier versions, compares with the published version and keeps approval separate', async () => {
+    on('GET /workflows/w1/revisions', () => ({
+      revisions: [
+        ...REVISIONS,
+        {
+          id: 'r-2',
+          revisionNumber: 2,
+          status: 'superseded',
+          changeSummary: 'Original message',
+          submittedByName: 'Ada',
+          content: contentOf('Welcome'),
+        },
+      ],
+    }));
+    await open(PENDING, '?versions=1');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search versions' }), {
+      target: { value: 'Ada original' },
+    });
+    expect(screen.queryByText('Version 3')).toBeNull();
+    expect(screen.getByText('Version 2')).toBeTruthy();
+    expect(screen.getByText('Version 4 waits for approval')).toBeTruthy();
+    await press('Compare version 2');
+    const preview = screen.getByRole('region', { name: 'Version 2 compared with version 3' });
+    expect(preview.textContent).toContain('Welcome');
+    expect(preview.textContent).toContain('Thank you');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Version status' }), {
+      target: { value: 'published' },
+    });
+    expect(screen.getByText('No matching versions')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Version 2 compared with version 3' })).toBeNull();
+    await press('Clear filters');
+    expect(screen.getByText('Version 3')).toBeTruthy();
+    expect(callsOf('POST /workflows/w1/revisions/r-2/restore-draft')).toHaveLength(0);
+  });
+
+  it('does not offer to restore a version without a usable revision ID', async () => {
+    on('GET /workflows/w1/revisions', () => ({ revisions: [{ ...REVISIONS[1], id: '' }] }));
+    await open({}, '?versions=1');
+    expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+  });
+
   const restore = async () => {
     await open(PENDING, '?versions=1');
     await press('Restore');
@@ -803,6 +844,34 @@ describe('going back to an earlier version', () => {
 });
 
 describe('trying a workflow', () => {
+  it('can locate a waiting step and refresh a stale test run without starting another', async () => {
+    on('POST /workflows/w1/execute/dev', () => ({ id: 'run-1', status: 'submitted' }));
+    on('GET /executions/run-1', () => ({
+      id: 'run-1',
+      status: 'waiting',
+      nodeExecutions: [{ nodeId: 'tell', status: 'waiting' }],
+    }));
+    await open(graphOf({ event: 'manual' }));
+    await press('Test run');
+    const panel = screen.getByRole('region', { name: 'Test run' });
+    expect(within(panel).getByRole('button', { name: 'Copy test run ID' })).toBeTruthy();
+    await press('Show waiting step', panel);
+    expect(screen.getByRole('complementary', { name: 'Step settings' })).toBeTruthy();
+    on('GET /executions/run-1', () => {
+      throw new ErpApiError('Offline', 503);
+    });
+    await press('Refresh test run', panel);
+    expect(within(panel).getByRole('alert').textContent).toContain('Offline');
+    expect(within(panel).getByText('Waiting')).toBeTruthy();
+    on('GET /executions/run-1', () => {
+      throw new ErpApiError('Forbidden', 403);
+    });
+    await press('Refresh test run', panel);
+    expect(within(panel).queryByText('Waiting')).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Copy test run ID' })).toBeNull();
+    expect(callsOf('POST /workflows/w1/execute/dev')).toHaveLength(1);
+  });
+
   it('asks for a record and starts as if the event had happened to it', async () => {
     on('record SalesOrder so-1', () => ({ id: 'so-1', status: 'draft', total: '12.50' }));
     on('POST /workflows/w1/execute/dev', () => ({ id: 'run-1', status: 'running' }));

@@ -121,6 +121,7 @@ import { usePageShortcuts } from '@erp/components/pageKeys';
 import { ErpApiError } from '@erp-platform/api/http';
 import { canvasGraphToBackend, createWorkflowNode } from '../lib/graph';
 import { WorkflowDesigner } from './WorkflowDesigner';
+import { useTestRun } from './useTestRun';
 
 const DOC: WorkflowDocument = {
   id: 'w1',
@@ -162,6 +163,17 @@ afterEach(() => {
 });
 
 describe('WorkflowDesigner', () => {
+  it('starts a test only once when two events arrive before the save resolves', async () => {
+    const { result } = renderHook(() => useTestRun('w1'));
+    const prepare = vi.fn(async () => true);
+    mocks.startTestRun.mockResolvedValue({ id: 'run-1' });
+    await act(async () => {
+      await Promise.all([result.current.start(prepare), result.current.start(prepare)]);
+    });
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(mocks.startTestRun).toHaveBeenCalledOnce();
+  });
+
   it('adds a step from the palette, announces it, and saves with the version it opened', async () => {
     renderDesigner();
     const save = screen.getByRole('button', { name: 'Save draft' });
