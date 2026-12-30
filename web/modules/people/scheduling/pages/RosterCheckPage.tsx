@@ -5,55 +5,42 @@ import {
   ClockIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
-  UserRoundSearchIcon,
   UsersIcon,
 } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  chromeText,
-  cn,
-  EmptyStatePresentational,
-  INPUT_CLS,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayRangeLabel, dayMediumLabel } from '@erp/kit/days';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { callErpFunction, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { RosterCoverSheet } from '../components/RosterCoverSheet';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import {
-  CANDIDATE_STATE,
-  candidateNote,
-  candidateState,
   checkTotals,
   hoursText,
   REST_CHOICES,
   ruleLabel,
+  RULE_ORDER,
   rulesPayload,
-  shiftStartLabel,
   shiftToCover,
   WEEK_CHOICES,
-  type CoverCandidate,
   type EmployeeLoad,
   type RestChoice,
   type RosterCheck,
-  type ShiftCover,
   type Violation,
   type WeekChoice,
 } from '../lib/roster';
-import { newSchedulePath } from '../lib/paths';
+import { newSchedulePath, shiftLink } from '../lib/paths';
 
 const CHECK_KEY = 'entity:Shift:roster-check';
 const dash = <span className="text-ink3">—</span>;
@@ -61,7 +48,6 @@ const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const violationKey = (v: Violation, index: number) =>
   `${v.employee_id}:${v.rule}:${v.day}:${index}`;
 const loadKey = (e: EmployeeLoad) => e.employee_id;
-const candidateKey = (c: CoverCandidate) => c.employee_id;
 
 const LOAD_COLUMNS: readonly DataTableColumn<EmployeeLoad>[] = [
   {
@@ -104,17 +90,16 @@ const LOAD_COLUMNS: readonly DataTableColumn<EmployeeLoad>[] = [
  */
 export default function RosterCheckPage() {
   const can = useErpCan();
-  const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [rest, setRest] = useScreenPref<RestChoice>('restHours', 'rule', { allowed: REST_CHOICES });
   const [week, setWeek] = useScreenPref<WeekChoice>('weekHours', 'rule', { allowed: WEEK_CHOICES });
   const [coverFor, setCoverFor] = useState<string | null>(null);
   // Who held the shift when the check ran: the ranking weighs moving it off them.
   const [coverHolder, setCoverHolder] = useState('');
-  const [assigning, setAssigning] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [rule, setRule] = useState('');
 
-  const schedules = useErpResource('entity:Schedule:roster-check-list', async (signal) => {
+  const schedules = useReviewResource('entity:Schedule:roster-check-list', async (signal) => {
     const page = await listEntities('Schedule', {
       sort: '-start_date',
       size: 50,
@@ -123,57 +108,47 @@ export default function RosterCheckPage() {
     });
     return page.items.filter((s) => str(s.status) !== 'cancelled');
   });
-  const scheduleId = params.get('schedule') ?? str(schedules.data?.[0]?.id);
+  const scheduleId = params.get('schedule')?.trim() || str(schedules.data?.[0]?.id);
   const rules = useMemo(() => rulesPayload(rest, week), [rest, week]);
 
-  const check = useErpResource(
+  const check = useReviewResource(
     scheduleId ? `${CHECK_KEY}:${scheduleId}:${rest}:${week}` : null,
     (signal) => callErpFunction<RosterCheck>('checkSchedule', { id: scheduleId, rules }, signal),
   );
-  const cover = useErpResource(
-    coverFor ? `${CHECK_KEY}:cover:${coverFor}:${rest}:${week}` : null,
-    (signal) =>
-      callErpFunction<ShiftCover>('findShiftCover', { shift_id: coverFor, rules }, signal),
-  );
-  // A handover makes every cached ranking out of date: while one is re-read (or the re-read
-  // failed) it is not offered, so nobody is assigned on loads that have since changed.
-  const ranking = cover.loading || cover.error !== null ? undefined : cover.data;
-
   const totals = useMemo(() => checkTotals(check.data), [check.data]);
   const names = useMemo(
     () => new Map((check.data?.employees ?? []).map((e) => [e.employee_id, e.name])),
     [check.data],
   );
   const mayAssign = can('shifts:update');
+  const canSeeShifts = can('shifts:view');
   const canCreate = can('schedules:create');
-
-  const assign = async (candidate: CoverCandidate) => {
-    if (!coverFor) return;
-    setAssigning(candidate.employee_id);
-    setError(null);
-    try {
-      // Hand over the shift as it stands now, not as it was when the check ran.
-      const shift = await getEntity('Shift', coverFor);
-      if (str(shift.employee_id) !== coverHolder) {
-        invalidateErpResources('entity:Shift');
-        throw new Error(
-          'Someone else has moved this shift since the check. Check the roster again.',
-        );
-      }
-      await updateEntity(
-        'Shift',
-        coverFor,
-        { employee_id: candidate.employee_id },
-        str(shift.updated_at) || undefined,
-      );
-      invalidateErpResources('entity:Shift');
-      toast.push(`Shift handed to ${candidate.name || 'the employee'}`, 'success');
-      setCoverFor(null);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The shift was not reassigned.');
-    } finally {
-      setAssigning(null);
-    }
+  const checkError = check.lastError ?? check.error;
+  const scheduleError = schedules.lastError ?? schedules.error;
+  const ready = Boolean(check.data && !check.loading && !checkError && !scheduleError);
+  const canOpenCover =
+    canSeeShifts &&
+    ready &&
+    check.data?.violations.some(
+      (v) => v.employee_id === coverHolder && shiftToCover(v) === coverFor,
+    );
+  const matches = matchTerms(query);
+  const violations = (check.data?.violations ?? []).filter(
+    (v) => (!rule || rule === v.rule) && matches(names.get(v.employee_id) || v.employee_id),
+  );
+  const affected = new Set(violations.map((v) => v.employee_id));
+  const people = (check.data?.employees ?? []).filter(
+    (e) => (!rule || affected.has(e.employee_id)) && matches(e.name || e.employee_id),
+  );
+  const clearFilters = () => {
+    setQuery('');
+    setRule('');
+  };
+  const limits = check.data?.rules;
+  const refresh = () => {
+    setCoverFor(null);
+    schedules.reload();
+    check.reload();
   };
 
   const violationColumns: readonly DataTableColumn<Violation>[] = [
@@ -200,67 +175,25 @@ export default function RosterCheckPage() {
       align: 'right',
       render: (v) => {
         const shiftId = shiftToCover(v);
-        return shiftId ? (
-          <Btn
-            variant="ghost"
-            size="xs"
-            onClick={() => {
-              setError(null);
-              setCoverHolder(v.employee_id);
-              setCoverFor(shiftId);
-            }}
-          >
-            Find cover
-          </Btn>
+        return shiftId && canSeeShifts ? (
+          <div className="flex flex-wrap justify-end gap-1">
+            <ButtonLink variant="quiet" size="xs" to={shiftLink(shiftId)}>
+              Open shift
+            </ButtonLink>
+            <Btn
+              variant="ghost"
+              size="xs"
+              disabled={!ready}
+              onClick={() => {
+                setCoverHolder(v.employee_id);
+                setCoverFor(shiftId);
+              }}
+            >
+              Find cover
+            </Btn>
+          </div>
         ) : null;
       },
-    },
-  ];
-
-  const candidateColumns: readonly DataTableColumn<CoverCandidate>[] = [
-    {
-      key: 'name',
-      header: 'Employee',
-      render: (c) => (
-        <span className="text-ink">
-          {c.name || c.employee_id}
-          {c.job_title && <span className="text-ink3"> · {c.job_title}</span>}
-        </span>
-      ),
-    },
-    {
-      key: 'state',
-      header: 'Status',
-      render: (c) => {
-        const state = CANDIDATE_STATE[candidateState(c)];
-        return (
-          <Chip tone={state.tone} icon={null}>
-            {state.label}
-          </Chip>
-        );
-      },
-    },
-    {
-      key: 'note',
-      header: 'Their week',
-      render: (c) => <span className="whitespace-normal">{candidateNote(c)}</span>,
-    },
-    {
-      key: 'assign',
-      header: 'Assign',
-      headerHidden: true,
-      align: 'right',
-      render: (c) =>
-        mayAssign && c.eligible ? (
-          <Btn
-            variant="primary"
-            size="xs"
-            disabled={assigning !== null}
-            onClick={() => void assign(c)}
-          >
-            {assigning === c.employee_id ? 'Assigning…' : 'Assign'}
-          </Btn>
-        ) : null,
     },
   ];
 
@@ -272,7 +205,11 @@ export default function RosterCheckPage() {
       title="Roster check"
       description="Rest, hours and leave across a schedule, and who can cover a shift."
       actions={
-        <RefreshButton loading={check.loading} onClick={check.reload} updatedAt={check.updatedAt} />
+        <RefreshButton
+          loading={check.loading || schedules.loading}
+          onClick={refresh}
+          updatedAt={check.updatedAt}
+        />
       }
     >
       <ErpStack>
@@ -292,8 +229,15 @@ export default function RosterCheckPage() {
                     const next = new URLSearchParams(params);
                     next.set('schedule', e.target.value);
                     setParams(next, { replace: true });
+                    clearFilters();
+                    setCoverFor(null);
                   }}
                 >
+                  {scheduleId && !schedules.data?.some((s) => s.id === scheduleId) && (
+                    <option value={scheduleId}>
+                      {str(check.data?.schedule['name']) || 'Linked schedule'}
+                    </option>
+                  )}
                   {(schedules.data ?? []).map((s) => (
                     <option key={str(s.id)} value={str(s.id)}>
                       {str(s.name)} ·{' '}
@@ -307,7 +251,10 @@ export default function RosterCheckPage() {
               <Segments
                 label="Rest between days"
                 value={rest}
-                onChange={setRest}
+                onChange={(value) => {
+                  setRest(value);
+                  setCoverFor(null);
+                }}
                 options={REST_CHOICES.map((value) => ({
                   value,
                   label: value === 'rule' ? 'Rest by rule' : `${value} h rest`,
@@ -316,7 +263,10 @@ export default function RosterCheckPage() {
               <Segments
                 label="Hours in a week"
                 value={week}
-                onChange={setWeek}
+                onChange={(value) => {
+                  setWeek(value);
+                  setCoverFor(null);
+                }}
                 options={WEEK_CHOICES.map((value) => ({
                   value,
                   label: value === 'rule' ? 'Week by rule' : `${value} h week`,
@@ -332,7 +282,15 @@ export default function RosterCheckPage() {
             onRetry={schedules.reload}
           />
         )}
-        {schedules.data && schedules.data.length === 0 && (
+        {schedules.data && scheduleError && (
+          <RefreshFailed
+            quiet
+            what="the schedules"
+            error={scheduleError}
+            onRetry={schedules.reload}
+          />
+        )}
+        {schedules.data && schedules.data.length === 0 && !scheduleId && (
           <EmptyStatePresentational
             icon={CalendarCheckIcon}
             title={canCreate ? 'Create a schedule to check' : 'No schedules yet'}
@@ -341,13 +299,8 @@ export default function RosterCheckPage() {
             {canCreate && <NewButton noun="schedule" to={newSchedulePath} />}
           </EmptyStatePresentational>
         )}
-        {check.data && check.lastError && (
-          <RefreshFailed
-            quiet
-            what="the roster check"
-            error={check.lastError}
-            onRetry={check.reload}
-          />
+        {check.data && checkError && (
+          <RefreshFailed quiet what="the roster check" error={checkError} onRetry={check.reload} />
         )}
         {check.error !== null && !check.data && (
           <LoadFailed
@@ -374,9 +327,11 @@ export default function RosterCheckPage() {
                       ? totals.byRule
                           .map((r) => `${r.count} ${ruleLabel(r.rule).toLowerCase()}`)
                           .join(' · ')
-                      : 'Every shift is within the rules'
+                      : check.data.leave_checked
+                        ? 'Every shift is within the rules'
+                        : 'No breaches found in the rules checked'
                   }
-                  tone={totals.breaches ? 'warn' : 'good'}
+                  tone={totals.breaches || !check.data.leave_checked ? 'warn' : 'good'}
                   icon={totals.breaches ? ShieldAlertIcon : ShieldCheckIcon}
                 />
                 <StatTile
@@ -408,77 +363,125 @@ export default function RosterCheckPage() {
         )}
         {check.data && (
           <>
+            {limits && (
+              <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+                {[
+                  limits.min_rest_hours > 0 && `Rest at least ${hoursText(limits.min_rest_hours)}`,
+                  limits.max_daily_hours > 0 && `Daily limit ${hoursText(limits.max_daily_hours)}`,
+                  limits.max_weekly_hours > 0 &&
+                    `Weekly limit ${hoursText(limits.max_weekly_hours)}`,
+                  limits.max_consecutive_days > 0 &&
+                    `Up to ${limits.max_consecutive_days} days in a row`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'No rest or hour limits are active'}
+                {(rest !== 'rule' || week !== 'rule') && (
+                  <Btn
+                    size="xs"
+                    variant="quiet"
+                    onClick={() => {
+                      setRest('rule');
+                      setWeek('rule');
+                      setCoverFor(null);
+                    }}
+                  >
+                    Restore roster rules
+                  </Btn>
+                )}
+              </p>
+            )}
+            <ErpToolbar
+              label="Filter roster"
+              start={
+                <>
+                  <SearchField
+                    label="Find employee"
+                    placeholder="Employee name"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-full max-w-xs"
+                    slashFocus
+                  />
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    aria-label="Breach rule"
+                    value={rule}
+                    onChange={(event) => setRule(event.target.value)}
+                  >
+                    <option value="">All rules</option>
+                    {RULE_ORDER.filter((item) => item !== 'leave' || check.data?.leave_checked).map(
+                      (item) => (
+                        <option key={item} value={item}>
+                          {ruleLabel(item)}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                  <span className={cn(chromeText.sm, 'text-ink3')}>
+                    {violations.length} of {totals.breaches} breaches · {people.length} of{' '}
+                    {totals.people} employees
+                  </span>
+                </>
+              }
+            />
             <ErpPanel title="Breaches" collapsible={false}>
               <DataTable
                 label="Rule breaches"
                 columns={violationColumns}
-                rows={check.data.violations}
+                rows={violations}
                 rowKey={violationKey}
-                empty={{
-                  icon: <ShieldCheckIcon />,
-                  title: 'Nothing to fix',
-                  hint: 'Rest, hours, days in a row and leave all hold for this schedule.',
-                }}
+                empty={
+                  totals.breaches > 0
+                    ? noMatchesEmpty({
+                        title: 'No matching breaches',
+                        hint: 'Try another employee or rule.',
+                        onClear: clearFilters,
+                      })
+                    : {
+                        icon: <ShieldCheckIcon />,
+                        title: check.data.leave_checked
+                          ? 'Nothing to fix'
+                          : 'No breaches found in the checks run',
+                        hint: check.data.leave_checked
+                          ? 'Rest, hours, days in a row and leave all hold for this schedule.'
+                          : 'Leave was not checked.',
+                      }
+                }
               />
             </ErpPanel>
             <ErpPanel title="Who is rostered">
               <DataTable
                 label="Rostered employees"
                 columns={LOAD_COLUMNS}
-                rows={check.data.employees}
+                rows={people}
                 rowKey={loadKey}
-                empty={{ icon: <UsersIcon />, title: 'No shifts in this schedule yet' }}
+                empty={
+                  totals.people
+                    ? noMatchesEmpty({
+                        title: 'No matching employees',
+                        hint: 'Clear the filters to see the roster.',
+                        onClear: clearFilters,
+                      })
+                    : { icon: <UsersIcon />, title: 'No shifts in this schedule yet' }
+                }
               />
             </ErpPanel>
           </>
         )}
       </ErpStack>
-      <Sheet
-        open={coverFor !== null}
-        onClose={
-          assigning
-            ? () => undefined
-            : () => {
-                setError(null);
-                setCoverFor(null);
-              }
-        }
-        title="Find cover"
-        subtitle={
-          cover.data
-            ? [shiftStartLabel(cover.data.shift_start), cover.data.role].filter(Boolean).join(' · ')
-            : undefined
-        }
-      >
-        <div className="flex flex-col gap-3 p-4">
-          {error && <ErpFormError>{error}</ErpFormError>}
-          {cover.error !== null && !cover.loading && (
-            <LoadFailed title="Could not rank cover" error={cover.error} onRetry={cover.reload} />
-          )}
-          {cover.loading && (
-            <p className={cn(chromeText.sm, 'm-0 text-ink3')}>Weighing everyone’s week…</p>
-          )}
-          {ranking && (
-            <>
-              <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
-                {ranking.eligible === 0
-                  ? `None of the ${ranking.considered} employees can take it within the rules.`
-                  : `${ranking.eligible} of ${ranking.considered} employees can take it within the rules. The least loaded this week comes first.`}
-                {ranking.leave_checked
-                  ? ''
-                  : ' Leave was not checked: your role cannot see leave requests.'}
-              </p>
-              <DataTable
-                label="Cover candidates"
-                columns={candidateColumns}
-                rows={ranking.candidates}
-                rowKey={candidateKey}
-                empty={{ icon: <UserRoundSearchIcon />, title: 'No one else to ask' }}
-              />
-            </>
-          )}
-        </div>
-      </Sheet>
+      {coverFor && canOpenCover && (
+        <RosterCoverSheet
+          key={`${scheduleId}:${coverFor}:${rest}:${week}`}
+          coverFor={coverFor}
+          coverHolder={coverHolder}
+          scheduleId={scheduleId}
+          rules={rules}
+          keyPrefix={`${CHECK_KEY}:cover:${coverFor}:${rest}:${week}`}
+          mayAssign={mayAssign && ready}
+          onClose={() => setCoverFor(null)}
+        />
+      )}
     </ErpPage>
   );
 }

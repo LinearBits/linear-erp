@@ -118,6 +118,7 @@ describe('cover candidates', () => {
 
   it('says what the shift does to a free candidate’s week, and why the others cannot', () => {
     expect(candidateNote(candidate({}))).toBe('8 h this week, 16 h with it · 16 h of rest before');
+    expect(candidateNote(candidate({ rest_after_hours: 12 }))).toContain('12 h of rest after');
     expect(candidateNote(candidate({ rest_before_hours: null, week_hours_before: 7.5 }))).toBe(
       '7.5 h this week, 16 h with it',
     );
