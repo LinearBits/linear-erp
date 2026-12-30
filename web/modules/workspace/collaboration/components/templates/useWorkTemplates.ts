@@ -1,6 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { collectPages } from '@erp/kit/collectPages';
 import {
   useTemplateGalleryActions,
   useTemplateLibrary,
@@ -31,30 +33,39 @@ function useReadView<TPayload>(
 
 /** The person's own task templates, the company's shared ones and the ready ones. */
 export function useTaskTemplates() {
-  const rows = useErpResource('entity:TaskTemplate:library', (signal) =>
-    listEntities('TaskTemplate', {
-      size: 200,
-      sort: 'name',
-      filter: { is_active: true },
-      fields: [
-        'id',
-        'name',
-        'category',
-        'description',
-        'title_template',
-        'description_template',
-        'default_priority',
-        'default_checklist',
-        'estimated_hours',
-        'is_active',
-      ],
-      signal,
-    }),
+  const can = useErpCan();
+  const rows = useReviewResource(
+    can('tasks:view') ? 'entity:TaskTemplate:library' : null,
+    (signal) =>
+      collectPages((page, size) =>
+        listEntities('TaskTemplate', {
+          page,
+          size,
+          sort: 'name',
+          filter: { is_active: true },
+          fields: [
+            'id',
+            'name',
+            'category',
+            'description',
+            'title_template',
+            'description_template',
+            'default_priority',
+            'default_checklist',
+            'estimated_hours',
+            'is_active',
+          ],
+          signal,
+        }),
+      ),
   );
-  const items = rows.data?.items ?? NO_ROWS;
+  const items = rows.error || rows.lastError ? NO_ROWS : (rows.data?.items ?? NO_ROWS);
   const shared = useMemo(() => sharedTaskTemplates(items), [items]);
   const companyIds = useMemo(() => companyTemplateIds(shared), [shared]);
-  const rowIds = useMemo(() => new Set(items.map((row) => String(row.id))), [items]);
+  const rowIds = useMemo(
+    () => new Set(items.filter((row) => row['is_active'] !== false).map((row) => String(row.id))),
+    [items],
+  );
   const view = useReadView(
     useTemplateLibrary<TaskTemplatePayload>('erp', 'tasks', shared),
     readTaskPayload,

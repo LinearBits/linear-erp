@@ -135,6 +135,51 @@ afterEach(() => {
 });
 
 describe('the template page', () => {
+  it('filters company templates separately and clears a missing template link', () => {
+    state.rows = [{ id: 'company-1', name: 'Branch audit' }];
+    open('?source=company&use=missing');
+    expect(screen.getByRole('heading', { name: 'Branch audit' })).toBeTruthy();
+    expect(screen.queryByText('Bug report')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear template link' }));
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/erp/collaboration/templates?source=company',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template source' }), {
+      target: { value: 'ready' },
+    });
+    expect(screen.getByText('Bug report')).toBeTruthy();
+    expect(screen.queryByText('Branch audit')).toBeNull();
+  });
+
+  it('sorts personal templates without changing the saved library', () => {
+    const library = templateLibrary('erp', 'tasks');
+    const template = taskNamed('Bug report');
+    library.save({ title: 'Zebra', payload: { ...template.payload, checklist: [] } });
+    library.save({ title: 'Audit', payload: { ...template.payload, checklist: ['One', 'Two'] } });
+    open('?source=personal');
+    const before = structuredClone(library.getState().items);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template order' }), {
+      target: { value: 'name' },
+    });
+    const first = () => screen.getAllByRole('heading', { level: 2 })[0]?.textContent;
+    expect(first()).toContain('Audit');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template order' }), {
+      target: { value: 'shortest' },
+    });
+    expect(first()).toContain('Zebra');
+    expect(library.getState().items).toEqual(before);
+  });
+
+  it('hides company templates and company shortcuts without task read access', () => {
+    state.denied = ['tasks:view'];
+    state.rows = [{ id: 'company-1', name: 'Branch audit' }];
+    open();
+    expect(screen.getByText('Bug report')).toBeTruthy();
+    expect(screen.queryByText('Branch audit')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Shared by the company' })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Company templates' })).toBeNull();
+  });
+
   it('lists the ready tasks when the shared ones could not load, and says so', () => {
     state.rowsError = 'The server is away.';
     open();
