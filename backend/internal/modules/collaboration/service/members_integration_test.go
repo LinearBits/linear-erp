@@ -22,7 +22,13 @@ func TestMembersAreReadByIDFromPostgres(t *testing.T) {
 	ctx := context.Background()
 	pool := testutil.OpenIntegrationPool(t, ctx)
 	tenantID, companyID := testutil.SeedDefaultFlowTenantAndCompany(ctx, t, pool)
-	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, testutil.FlowTestCompanyID2, "Flow Integration Tenant", "Other Integration Company")
+	otherCompanyID := uuid.NewString()
+	_, err := pool.Exec(ctx, `INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2, 'Other Integration Company', 'USD')`, otherCompanyID, tenantID)
+	require.NoError(t, err, "insert second company in the same tenant")
+	t.Cleanup(func() {
+		_, err := pool.Exec(ctx, `DELETE FROM companies WHERE id = $1 AND tenant_id = $2`, otherCompanyID, tenantID)
+		require.NoError(t, err)
+	})
 
 	member := func(name, company, roleType string) string {
 		t.Helper()
@@ -44,7 +50,7 @@ func TestMembersAreReadByIDFromPostgres(t *testing.T) {
 	omar := member("Omar Said", companyID, "sales_rep")
 	nadia := member("Nadia Fahmy", "", "admin")
 	unnamed := member("", companyID, "sales_rep")
-	elsewhere := member("Other Company", testutil.FlowTestCompanyID2, "sales_rep")
+	elsewhere := member("Other Company", otherCompanyID, "sales_rep")
 	shopper := member("Portal Customer", companyID, "customer")
 
 	dir := service.NewMemberDirectory(pluginkit.ServiceDeps{DB: pool, Registry: pluginkit.NewServiceRegistry()})
