@@ -1,14 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRoundIcon, ShieldCheckIcon, UsersIcon, WebhookIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyStatePresentational } from '@linearbits/sdk/ui';
-import { showingOf } from '@erp/kit/format';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, INPUT_CLS } from '@linearbits/sdk/ui';
+import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -25,6 +26,57 @@ import { InvitationsPanel } from './InvitationsPanel';
 import { InviteSheet, type InviteState } from './InviteSheet';
 
 const PAGE_SIZE = 25;
+const SHORTCUTS: readonly (StudioQuickAction & { readonly permission: string })[] = [
+  {
+    id: 'roles',
+    label: 'Roles',
+    icon: ShieldCheckIcon,
+    to: erpModulePath('access', 'roles'),
+    permission: 'roles:view',
+  },
+  {
+    id: 'matrix',
+    label: 'Permission matrix',
+    icon: ShieldCheckIcon,
+    to: erpModulePath('access', 'matrix'),
+    permission: 'roles:view',
+  },
+  {
+    id: 'assignments',
+    label: 'Role assignments',
+    icon: ShieldCheckIcon,
+    to: erpModulePath('access', 'assignments'),
+    permission: 'access_control:manage',
+  },
+  {
+    id: 'sessions',
+    label: 'Sessions',
+    icon: UsersIcon,
+    to: erpModulePath('access', 'sessions'),
+    permission: 'user_sessions:view',
+  },
+  {
+    id: 'keys',
+    label: 'API keys',
+    icon: KeyRoundIcon,
+    to: erpModulePath('access', 'api-keys'),
+    permission: 'apikey:view',
+  },
+  {
+    id: 'webhooks',
+    label: 'Webhooks',
+    icon: WebhookIcon,
+    to: erpModulePath('access', 'webhooks'),
+    permission: 'settings:configure',
+  },
+  {
+    id: 'till-staff',
+    label: 'Till staff',
+    icon: UsersIcon,
+    to: erpModulePath('pos', 'staff'),
+    permission: 'pos:manage',
+  },
+];
 
 interface Person {
   readonly id: string;
@@ -32,6 +84,10 @@ interface Person {
   readonly full_name?: string;
   readonly status?: string;
 }
+
+const isTillOnly = (person: Person) => person.email.toLowerCase().endsWith('@pos.local');
+const personName = (person: Person) =>
+  person.full_name?.trim() || person.email.split('@')[0] || '—';
 
 interface PeopleResponse {
   readonly items?: readonly Person[] | null;
@@ -51,16 +107,14 @@ const peopleColumns = (
   {
     key: 'full_name',
     header: 'Name',
-    render: (p) => (
-      <span className="font-medium text-ink">{p.full_name?.trim() || p.email.split('@')[0]}</span>
-    ),
+    render: (p) => <span className="font-medium text-ink">{personName(p)}</span>,
   },
   {
     key: 'email',
     header: 'Email',
     // A till-only person has no mailbox: the stored address is a placeholder.
     render: (p) =>
-      p.email.endsWith('@pos.local') ? (
+      isTillOnly(p) ? (
         'Till only'
       ) : (
         <span className="inline-flex min-w-0 items-center gap-1">
@@ -118,6 +172,9 @@ export default function PeoplePage() {
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });
   const q = applied.trim();
   const [page, setPage] = usePageParam();
+  const [accountType, setAccountType] = useState('all');
+  const [role, setRole] = useState('');
+  const [sort, setSort] = useState('default');
   const [invite, setInvite] = useState<InviteState>({ kind: 'closed' });
   const searchRef = useRef<HTMLInputElement>(null);
   const invitationsOn = !enabled || enabled.size === 0 || enabled.has('invitations');
@@ -130,11 +187,12 @@ export default function PeoplePage() {
       signal,
     ),
   );
-  const rows = people.data?.items ?? [];
-  const total = people.data?.total ?? rows.length;
-  const ids = rows.map((p) => p.id).filter(Boolean);
+  const source = people.data?.items ?? [];
+  const total = people.data?.total ?? source.length;
+  const ids = source.map((p) => p.id).filter(Boolean);
+  const canSeeRoles = can('user_roles:view');
   const summaries = useErpResource(
-    ids.length && can('user_roles:view') ? `access:people:roles:${ids.join(',')}` : null,
+    ids.length && canSeeRoles ? `access:people:roles:${ids.join(',')}` : null,
     (signal) =>
       callErpFunction<{ readonly items?: readonly AccessSummary[] | null } | null>(
         'listUserAccessSummaries',
@@ -144,6 +202,7 @@ export default function PeoplePage() {
   );
   const rolesById = useMemo(() => {
     const map = new Map<string, string[]>();
+    if (!canSeeRoles) return map;
     for (const item of summaries.data?.items ?? []) {
       const names = (item.roles ?? [])
         .map((r) => heldRoleLabel(r.type ?? '', r.name ?? '', r.branches))
@@ -151,18 +210,37 @@ export default function PeoplePage() {
       map.set(item.user_id, [...new Set(names)]);
     }
     return map;
-  }, [summaries.data]);
-  const tableColumns = useMemo(() => peopleColumns(rolesById), [rolesById]);
+  }, [canSeeRoles, summaries.data]);
+  const roleOptions = [...new Set([...rolesById.values()].flat())].sort();
+  const selectedRole = roleOptions.includes(role) ? role : '';
+  const rows = useMemo(() => {
+    const visible = source.filter((person) => {
+      if (accountType !== 'all' && isTillOnly(person) !== (accountType === 'till')) return false;
+      return !selectedRole || rolesById.get(person.id)?.includes(selectedRole);
+    });
+    if (sort === 'name') visible.sort((a, b) => personName(a).localeCompare(personName(b)));
+    if (sort === 'email') visible.sort((a, b) => a.email.localeCompare(b.email));
+    return visible;
+  }, [accountType, rolesById, selectedRole, sort, source]);
+  const tableColumns = useMemo(
+    () => peopleColumns(rolesById).filter((column) => canSeeRoles || column.key !== 'role'),
+    [canSeeRoles, rolesById],
+  );
   const firstVisit =
     people.data !== undefined &&
     !people.error &&
     !q &&
     page === 1 &&
-    rows.length === 0 &&
+    source.length === 0 &&
     total === 0;
   const canAdd = can('users:create') && Boolean(companyId);
   const openInvite = () => setInvite({ kind: 'form' });
   const clearSearch = () => setDraft('');
+  const clearFilters = () => {
+    setAccountType('all');
+    setRole('');
+  };
+  const shortcuts = SHORTCUTS.filter((shortcut) => can(shortcut.permission));
   const cursor = useListCursor(rows, (p) => p.id, {
     onOpen: (p) => void navigate(personPath(p.id)),
   });
@@ -186,53 +264,9 @@ export default function PeoplePage() {
       }
     >
       <ErpStack>
-        <StudioQuickActions
-          label="Access shortcuts"
-          actions={
-            [
-              {
-                id: 'roles',
-                label: 'Roles',
-                icon: ShieldCheckIcon,
-                to: erpModulePath('access', 'roles'),
-              },
-              {
-                id: 'matrix',
-                label: 'Permission matrix',
-                icon: ShieldCheckIcon,
-                to: erpModulePath('access', 'matrix'),
-              },
-              {
-                id: 'sessions',
-                label: 'Sessions',
-                icon: UsersIcon,
-                to: erpModulePath('access', 'sessions'),
-              },
-              {
-                id: 'keys',
-                label: 'API keys',
-                icon: KeyRoundIcon,
-                to: erpModulePath('access', 'api-keys'),
-              },
-              {
-                id: 'webhooks',
-                label: 'Webhooks',
-                icon: WebhookIcon,
-                to: erpModulePath('access', 'webhooks'),
-              },
-              ...(can('pos:manage')
-                ? [
-                    {
-                      id: 'till-staff',
-                      label: 'Till staff',
-                      icon: UsersIcon,
-                      to: erpModulePath('pos', 'staff'),
-                    },
-                  ]
-                : []),
-            ] satisfies StudioQuickAction[]
-          }
-        />
+        {shortcuts.length > 0 && (
+          <StudioQuickActions label="Access shortcuts" actions={shortcuts} />
+        )}
         <ErpStack tight>
           <ErpToolbar
             label="Find people"
@@ -251,7 +285,7 @@ export default function PeoplePage() {
             end={
               <>
                 <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-                  {people.data ? showingOf(rows.length, total, 'person', 'people') : ''}
+                  {people.data ? showingOf(source.length, total, 'person', 'people') : ''}
                 </p>
                 {canAdd && !firstVisit && (
                   <NewButton label="Invite a person" onClick={openInvite} />
@@ -259,14 +293,74 @@ export default function PeoplePage() {
               </>
             }
           />
-          {people.error && (
+          {source.length > 0 && (
+            <ErpToolbar
+              label="People on this page"
+              start={
+                <>
+                  <select
+                    aria-label="Account type on this page"
+                    className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                    value={accountType}
+                    onChange={(event) => setAccountType(event.target.value)}
+                  >
+                    <option value="all">All account types</option>
+                    <option value="email">Email accounts</option>
+                    <option value="till">Till only</option>
+                  </select>
+                  {roleOptions.length > 0 && (
+                    <select
+                      aria-label="Role on this page"
+                      className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                      value={selectedRole}
+                      onChange={(event) => setRole(event.target.value)}
+                    >
+                      <option value="">All roles</option>
+                      {roleOptions.map((label) => (
+                        <option key={label} value={label}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <select
+                    aria-label="Sort people on this page"
+                    className={cn(INPUT_CLS, 'erp-select w-44 max-w-full')}
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                  >
+                    <option value="default">Default order</option>
+                    <option value="name">Name</option>
+                    <option value="email">Email</option>
+                  </select>
+                </>
+              }
+              end={
+                (selectedRole || accountType !== 'all') && (
+                  <Btn size="xs" variant="quiet" onClick={clearFilters}>
+                    Clear filters · {formatCount(rows.length)} of {formatCount(source.length)} on
+                    this page
+                  </Btn>
+                )
+              }
+            />
+          )}
+          {people.data && people.lastError && (
+            <RefreshFailed
+              quiet
+              what="the latest people"
+              error={people.lastError}
+              onRetry={people.reload}
+            />
+          )}
+          {people.error && !people.data && (
             <LoadFailed
               title="People could not load"
               error={people.error}
               onRetry={people.reload}
             />
           )}
-          {summaries.error && !people.error && (
+          {canSeeRoles && (summaries.error || summaries.lastError) && !people.error && (
             <div className="flex flex-wrap items-center gap-2 px-3 py-1.5" role="status">
               <span className={cn(chromeText.xs, 'text-ink3')}>
                 Role summaries could not load; the Role column may be incomplete.
@@ -294,19 +388,21 @@ export default function PeoplePage() {
                 rows={rows}
                 rowKey={(p) => p.id}
                 loading={people.loading}
-                failed={Boolean(people.error)}
+                failed={Boolean(people.error && !people.data)}
                 onRowActivate={(p) => void navigate(personPath(p.id))}
                 activeKey={cursor.activeKey}
                 empty={
-                  q
-                    ? noMatchesEmpty({
-                        query: q,
-                        onClear: clearSearch,
-                        clearLabel: 'Clear the search',
-                        title: 'No one matches that search',
-                        hint: 'Try another name or email.',
-                      })
-                    : { icon: <UsersIcon />, title: 'No one to show here' }
+                  source.length
+                    ? { icon: <UsersIcon />, title: 'No people match these filters on this page' }
+                    : q
+                      ? noMatchesEmpty({
+                          query: q,
+                          onClear: clearSearch,
+                          clearLabel: 'Clear the search',
+                          title: 'No one matches that search',
+                          hint: 'Try another name or email.',
+                        })
+                      : { icon: <UsersIcon />, title: 'No one to show here' }
                 }
               />
             )
@@ -316,7 +412,10 @@ export default function PeoplePage() {
             total={total}
             size={PAGE_SIZE}
             label="People pages"
-            onPageChange={setPage}
+            onPageChange={(next) => {
+              clearFilters();
+              setPage(next);
+            }}
           />
         </ErpStack>
         {companyId && invitationsOn && can('invitation:view') && (

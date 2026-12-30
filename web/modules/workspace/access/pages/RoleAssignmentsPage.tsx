@@ -1,7 +1,15 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Grid3x3Icon, HistoryIcon, ListIcon, UserCogIcon } from 'lucide-react';
-import { chromeText, cn, EmptyStatePresentational, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -10,7 +18,7 @@ import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
+import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
@@ -20,6 +28,9 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import {
+  assignmentRoleLabel,
+  assignmentState,
+  gridRoleKey,
   personLabel,
   personPath,
   readAssignmentDirectory,
@@ -51,14 +62,14 @@ const VIEW_OPTIONS = [
 type AssignmentView = (typeof VIEW_OPTIONS)[number]['value'];
 const VIEWS = VIEW_OPTIONS.map((o) => o.value);
 
-function assignmentListColumns(now: Date): DataTableColumn<AssignmentRow>[] {
+function assignmentListColumns(now: Date, canPeople: boolean): DataTableColumn<AssignmentRow>[] {
   return [
     {
       key: 'person',
       header: 'Person',
       render: (row) => (
         <span className="flex min-w-0 flex-col">
-          {row.userId ? (
+          {canPeople && row.userId ? (
             <Link
               to={personPath(row.userId)}
               onClick={(e) => e.stopPropagation()}
@@ -94,9 +105,13 @@ export default function RoleAssignmentsPage() {
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });
   const urlQuery = applied.trim();
   const [page, setPage] = usePageParam();
+  const [timing, setTiming] = useState('');
+  const [scope, setScope] = useState('');
+  const [role, setRole] = useState('');
   const [assigning, setAssigning] = useState(false);
   const [editing, setEditing] = useState<AssignmentRow | null>(null);
   const canManage = can('access_control:manage');
+  const canPeople = can('users:view');
 
   const canAssign = canManage && Boolean(companyId);
 
@@ -112,7 +127,7 @@ export default function RoleAssignmentsPage() {
       ),
   );
   const dir = directory.data;
-  const rows = useMemo(() => dir?.rows ?? [], [dir]);
+  const source = useMemo(() => dir?.rows ?? [], [dir]);
   const counts: Record<StatusFilter, number | undefined> = {
     all: dir?.total,
     active: dir?.active,
@@ -120,10 +135,28 @@ export default function RoleAssignmentsPage() {
     inactive: dir ? Math.max(0, dir.total - dir.active - dir.pending) : undefined,
   };
   const now = new Date();
-  const expiringSoon = rows.filter((r) => {
+  const endsSoon = (r: AssignmentRow) => {
     const t = r.expiresAt ? new Date(r.expiresAt).getTime() : Number.NaN;
-    return !Number.isNaN(t) && t > now.getTime() && t - now.getTime() < SOON_MS;
-  }).length;
+    return (
+      r.effective &&
+      assignmentState(r, now) === 'active' &&
+      t > now.getTime() &&
+      t - now.getTime() <= SOON_MS
+    );
+  };
+  const expiringSoon = source.filter(endsSoon).length;
+  const roleOptions = new Map(source.map((row) => [gridRoleKey(row), assignmentRoleLabel(row)]));
+  const selectedRole = roleOptions.has(role) ? role : '';
+  const rows = source.filter((row) => {
+    if (selectedRole && gridRoleKey(row) !== selectedRole) return false;
+    if (scope === 'branches' && !row.warehouseIds.length) return false;
+    if (scope === 'company' && (row.warehouseIds.length || !row.companyId)) return false;
+    if (scope === 'workspace' && (row.warehouseIds.length || row.companyId)) return false;
+    if (timing === 'soon') return endsSoon(row);
+    if (timing === 'scheduled') return assignmentState(row, now) === 'scheduled';
+    if (timing === 'permanent') return !row.expiresAt && row.effective;
+    return true;
+  });
 
   const cursor = useListCursor(rows, (row) => row.key, {
     onOpen: setEditing,
@@ -132,14 +165,21 @@ export default function RoleAssignmentsPage() {
   const listRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(listRef);
 
+  const clearPageFilters = () => {
+    setTiming('');
+    setScope('');
+    setRole('');
+  };
   const clearFilters = () => {
+    clearPageFilters();
     setDraft('');
     setStatus(null, { resets: ['page'] });
   };
   const openAssign = () => setAssigning(true);
   const firstVisit = !directory.error && dir?.total === 0 && status === 'all' && !urlQuery;
-  const emptyList =
-    urlQuery || status !== 'all'
+  const emptyList = source.length
+    ? { icon: <UserCogIcon />, title: 'No assignments match these filters on this page' }
+    : urlQuery || status !== 'all'
       ? noMatchesEmpty({
           query: urlQuery,
           onClear: clearFilters,
@@ -156,13 +196,15 @@ export default function RoleAssignmentsPage() {
       description="Who holds which role, in which company, and until when."
       actions={
         <>
-          <ButtonLink
-            to={`${erpModulePath('reports', 'audit-log')}?q=role&period=30d`}
-            variant="quiet"
-            icon={<HistoryIcon className="size-3.5" />}
-          >
-            Changes
-          </ButtonLink>
+          {can('audit_logs:view') && (
+            <ButtonLink
+              to={`${erpModulePath('reports', 'audit-log')}?q=role&period=30d`}
+              variant="quiet"
+              icon={<HistoryIcon className="size-3.5" />}
+            >
+              Changes
+            </ButtonLink>
+          )}
           <RefreshButton
             loading={directory.loading}
             onClick={directory.reload}
@@ -226,7 +268,7 @@ export default function RoleAssignmentsPage() {
             end={
               <>
                 <span className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-                  {dir ? showingOf(rows.length, dir.matched, 'assignment') : ''}
+                  {dir ? showingOf(source.length, dir.matched, 'assignment') : ''}
                 </span>
                 <ViewToggle
                   label="View"
@@ -238,7 +280,67 @@ export default function RoleAssignmentsPage() {
               </>
             }
           />
-          {directory.error && (
+          {source.length > 0 && (
+            <ErpToolbar
+              label="Assignments on this page"
+              start={
+                <>
+                  <select
+                    aria-label="Role on this page"
+                    className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                    value={selectedRole}
+                    onChange={(event) => setRole(event.target.value)}
+                  >
+                    <option value="">All roles</option>
+                    {[...roleOptions].map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Access scope on this page"
+                    className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value)}
+                  >
+                    <option value="">All scopes</option>
+                    <option value="branches">Selected branches</option>
+                    <option value="company">One whole company</option>
+                    <option value="workspace">Every company</option>
+                  </select>
+                  <select
+                    aria-label="Timing on this page"
+                    className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                    value={timing}
+                    onChange={(event) => setTiming(event.target.value)}
+                  >
+                    <option value="">All dates</option>
+                    <option value="soon">Ending within 2 weeks</option>
+                    <option value="scheduled">Starts later</option>
+                    <option value="permanent">Active without expiry</option>
+                  </select>
+                </>
+              }
+              end={
+                (scope || selectedRole || timing) && (
+                  <Btn size="xs" variant="quiet" onClick={clearPageFilters}>
+                    Clear filters · {formatCount(rows.length)} of {formatCount(source.length)} on
+                    this page
+                  </Btn>
+                )
+              }
+            />
+          )}
+          {dir && directory.lastError && (
+            <RefreshFailed
+              quiet
+              what="the latest assignments"
+              error={directory.lastError}
+              onRetry={directory.reload}
+            />
+          )}
+          {directory.error && !dir && (
             <LoadFailed
               title="Role assignments could not load"
               error={directory.error}
@@ -259,11 +361,11 @@ export default function RoleAssignmentsPage() {
             <div ref={listRef} className="min-w-0">
               <DataTable
                 label={LIST_LABEL}
-                columns={assignmentListColumns(now)}
+                columns={assignmentListColumns(now, canPeople)}
                 rows={rows}
                 rowKey={(row) => row.key}
                 loading={directory.loading}
-                failed={Boolean(directory.error)}
+                failed={Boolean(directory.error && !dir)}
                 onRowActivate={canManage ? setEditing : undefined}
                 activeKey={cursor.activeKey}
                 empty={emptyList}
@@ -290,7 +392,8 @@ export default function RoleAssignmentsPage() {
               ) : (
                 <PeopleRoleGrid
                   rows={rows}
-                  onOpen={(row) => canManage && setEditing(row)}
+                  canPeople={canPeople}
+                  onOpen={canManage ? setEditing : undefined}
                   empty={emptyList}
                 />
               )}
@@ -301,18 +404,23 @@ export default function RoleAssignmentsPage() {
             total={dir?.matched ?? 0}
             size={PAGE_SIZE}
             label="Assignment pages"
-            onPageChange={setPage}
+            onPageChange={(next) => {
+              clearPageFilters();
+              setPage(next);
+            }}
           />
         </ErpStack>
       </ErpStack>
       {companyId && (
         <AssignRoleSheet
-          open={assigning}
+          open={assigning && canAssign}
           onClose={() => setAssigning(false)}
           companyId={companyId}
         />
       )}
-      <AssignmentEditor row={editing} onClose={() => setEditing(null)} onRemoved={rescue} />
+      {canManage && (
+        <AssignmentEditor row={editing} onClose={() => setEditing(null)} onRemoved={rescue} />
+      )}
     </ErpPage>
   );
 }
