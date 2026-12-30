@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Btn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
@@ -32,16 +32,22 @@ export function useSupportStep<T>(
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [running, setRunning] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = (target: T, move: SupportMove): Promise<void> | undefined => {
+    if (submitting.current || pending) return;
     if (!move.reason) {
+      submitting.current = true;
       setRunning(true);
       return run(target, move, '')
         .catch((err: unknown) => {
           toast.push(errorText(err, failure), 'error');
         })
-        .finally(() => setRunning(false));
+        .finally(() => {
+          submitting.current = false;
+          setRunning(false);
+        });
     }
     setNote('');
     setError(null);
@@ -50,7 +56,8 @@ export function useSupportStep<T>(
   };
 
   const submit = async () => {
-    if (!pending) return;
+    if (!pending || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -59,6 +66,7 @@ export function useSupportStep<T>(
     } catch (err) {
       setError(errorText(err, 'Could not save it.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };

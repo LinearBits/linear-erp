@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlarmClockIcon,
@@ -16,6 +16,7 @@ import {
   EmptyState,
   EmptyStatePresentational,
   focusRing,
+  INPUT_CLS,
   SegmentedBarSvg,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -23,7 +24,9 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -34,7 +37,7 @@ import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpBoard } from '@erp/components/ErpBoard';
 import { ErpPage } from '@erp/components/ErpPage';
 import { FieldValue } from '@erp/components/FieldValue';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField, NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
@@ -46,6 +49,7 @@ import { resolutionClock, SLA_TONE } from '../lib/sla';
 import {
   ageLabel,
   FINISHED_COLUMNS,
+  needsAttention,
   resolveTimeLabel,
   STEP_DONE,
   SUPPORT_COLUMNS,
@@ -160,11 +164,14 @@ export default function SupportDeskPage() {
   const [kindParam, setKindParam] = useQueryParam('kind', '');
   const kind = kinds.find((k) => k.id === kindParam) ?? kinds[0];
   const [showFinished, setShowFinished] = useScreenPref<boolean>('showFinished', true);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const [assignee, setAssignee] = useState('');
   const now = useNow();
 
   const entity = kind?.entity ?? 'Ticket';
   const fields = kind ? supportFields(kind) : [];
-  const active = useErpResource(kind ? `entity:${entity}:desk:active` : null, (signal) =>
+  const active = useReviewResource(kind ? `entity:${entity}:desk:active` : null, (signal) =>
     listEntities(entity, {
       size: ACTIVE_LIMIT,
       sort: '-created_at',
@@ -173,7 +180,7 @@ export default function SupportDeskPage() {
       signal,
     }),
   );
-  const done = useErpResource(kind ? `entity:${entity}:desk:done` : null, (signal) =>
+  const done = useReviewResource(kind ? `entity:${entity}:desk:done` : null, (signal) =>
     listEntities(entity, {
       size: DONE_LIMIT,
       sort: '-updated_at',
@@ -187,18 +194,48 @@ export default function SupportDeskPage() {
     [active.data, done.data],
   );
   const refs = useRefLabels(SUPPORT_REFS, records);
+  const assignees = [
+    ...new Set(records.map((record) => textOf(record, 'assigned_to_id')).filter(Boolean)),
+  ];
+  const matches = matchTerms(query);
+  const visible = records.filter((record) => {
+    if (!showFinished && FINISHED_COLUMNS.has(textOf(record, 'status'))) return false;
+    const assigned = textOf(record, 'assigned_to_id');
+    const attention = needsAttention(record, now);
+    return (
+      (!assignee || (assignee === 'unassigned' ? !assigned : assigned === assignee)) &&
+      (filter !== 'urgent' || attention.urgent) &&
+      (filter !== 'stale' || attention.stale) &&
+      matches(
+        textOf(record, 'subject'),
+        textOf(record, kind?.numberField ?? 'ticket_number'),
+        refs.get(textOf(record, 'customer_id')) ?? '',
+        refs.get(assigned) ?? '',
+      )
+    );
+  });
+  const clearFilters = () => {
+    setQuery('');
+    setFilter('');
+    setAssignee('');
+  };
   const stats = useMemo(() => supportStats(records, now), [records, now]);
   const loadingFirst = (active.loading && !active.data) || (done.loading && !done.data);
-  const error = active.error ?? done.error;
+  const error = active.lastError ?? active.error ?? done.lastError ?? done.error;
   const failedFirst = Boolean(error) && records.length === 0;
   const reload = () => {
     active.reload();
     done.reload();
   };
-  const mayMove = kind ? can(`${kind.resource}:edit`) : false;
+  const mayMove = Boolean(
+    kind && can(`${kind.resource}:edit`) && !error && !active.loading && !done.loading,
+  );
 
   const runStep = async (record: ErpRecord, move: SupportMove, reason: string) => {
-    if (!kind) return;
+    const current = records.find((item) => item.id === record.id);
+    if (!kind || !mayMove || !current || current['status'] !== record['status']) {
+      throw new Error('This request has changed. Refresh the desk before moving it.');
+    }
     await callErpFunction(kind.fns[move.step], supportStepPayload(record, reason));
     invalidateErpResources(`entity:${kind.entity}:`);
     toast.push(STEP_DONE[move.step], 'success');
@@ -211,7 +248,10 @@ export default function SupportDeskPage() {
     return move ? stepper.start(record, move) : undefined;
   };
 
-  const setKind = (id: string) => setKindParam(id, { push: true });
+  const setKind = (id: string) => {
+    clearFilters();
+    setKindParam(id, { push: true });
+  };
 
   const tiles: readonly DeskTile[] = [
     {
@@ -315,6 +355,36 @@ export default function SupportDeskPage() {
                   onChange={setKind}
                 />
               )}
+              <SearchField
+                label="Search this desk"
+                placeholder="Number, subject or name"
+                value={query}
+                onChange={setQuery}
+              />
+              <select
+                aria-label="Needs attention"
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+              >
+                <option value="">All priorities</option>
+                <option value="urgent">High or urgent</option>
+                <option value="stale">Older than 2 days</option>
+              </select>
+              <select
+                aria-label="Assigned to"
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={assignee}
+                onChange={(event) => setAssignee(event.target.value)}
+              >
+                <option value="">All assignees</option>
+                <option value="unassigned">Unassigned</option>
+                {assignees.map((id) => (
+                  <option key={id} value={id}>
+                    {refs.get(id) || id}
+                  </option>
+                ))}
+              </select>
               {!loadingFirst && !failedFirst && records.length > 0 && (
                 <div className="hidden items-center gap-1.5 rounded-full border border-edge/70 bg-panel2/50 px-2 py-0.5 sm:inline-flex">
                   <span className={cn(chromeText.xs, 'font-medium text-ink3')}>Desk load</span>
@@ -346,7 +416,7 @@ export default function SupportDeskPage() {
         {loadingFirst ? (
           <KpiStripSkeleton count={tiles.length} />
         ) : (
-          !failedFirst && (
+          !error && (
             <KpiRow label="Desk figures" busy={active.loading || done.loading}>
               {tiles.map((t) => (
                 <StatTile
@@ -362,6 +432,24 @@ export default function SupportDeskPage() {
           )
         )}
 
+        {!error &&
+          ((active.data?.total ?? 0) > (active.data?.items.length ?? 0) ||
+            (done.data?.total ?? 0) > (done.data?.items.length ?? 0)) && (
+            <p className={cn(chromeText.sm, 'text-ink3')}>
+              Figures and filters cover the most recent requests shown on this desk.
+            </p>
+          )}
+        {!loadingFirst &&
+          !failedFirst &&
+          records.length > 0 &&
+          visible.length === 0 &&
+          (filter || assignee || query.trim()) && (
+            <NoMatches
+              title="No matching requests"
+              hint="Try a different search or clear the filters."
+              onClear={clearFilters}
+            />
+          )}
         {!failedFirst &&
           (!loadingFirst && records.length === 0 ? (
             <FirstVisitOrArchived
@@ -396,13 +484,13 @@ export default function SupportDeskPage() {
               <ErpBoard
                 label={`${kind.label} by status`}
                 columns={columns}
-                items={records}
+                items={visible}
                 itemKey={(record) => String(record.id)}
                 columnOf={(record) => textOf(record, 'status')}
                 loading={loadingFirst}
                 emptyColumn="None"
                 headingLevel={2}
-                {...(mayMove
+                {...(mayMove && !stepper.stepping
                   ? {
                       onMove,
                       canMove: (record: ErpRecord, to: string) =>

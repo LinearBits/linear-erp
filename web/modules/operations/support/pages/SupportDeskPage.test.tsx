@@ -85,6 +85,25 @@ function renderDesk(path = '/erp/support') {
 }
 
 describe('SupportDeskPage', () => {
+  it('combines subject, priority and assignment filters without changing the desk totals', () => {
+    answers[ACTIVE] = {
+      items: [
+        { id: 't1', subject: 'Till offline', status: 'open', priority: 'urgent' },
+        { id: 't2', subject: 'Till busy', status: 'open', priority: 'high', assigned_to_id: 'u1' },
+        { id: 't3', subject: 'Printer', status: 'open', priority: 'normal' },
+      ],
+      total: 3,
+    };
+    renderDesk();
+    fireEvent.change(screen.getByLabelText('Search this desk'), { target: { value: 'till' } });
+    fireEvent.change(screen.getByLabelText('Needs attention'), { target: { value: 'urgent' } });
+    fireEvent.change(screen.getByLabelText('Assigned to'), { target: { value: 'unassigned' } });
+    expect(screen.getByRole('link', { name: 'Till offline' })).toBeTruthy();
+    expect(screen.queryByText('Till busy')).toBeNull();
+    expect(screen.queryByText('Printer')).toBeNull();
+    expect(screen.getByLabelText('Desk figures').textContent).toContain('Open3');
+  });
+
   it('shows the board with its figures, when they were read, and the n shortcut', () => {
     answers[ACTIVE] = {
       items: [{ id: 't1', subject: 'Till offline', status: 'open', priority: 'urgent' }],

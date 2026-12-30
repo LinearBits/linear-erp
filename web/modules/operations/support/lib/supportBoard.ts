@@ -183,6 +183,16 @@ export function resolveTimeLabel(hours: number | null): string {
 
 const STALE_MS = 2 * 86_400_000;
 
+export function needsAttention(record: ErpRecord, now: number) {
+  const active = record['status'] === 'open' || record['status'] === 'pending';
+  const priority = String(record['priority'] ?? '').toLowerCase();
+  const at = openedAt(record);
+  return {
+    urgent: active && (priority === 'urgent' || priority === 'high'),
+    stale: active && at !== null && now - at > STALE_MS,
+  };
+}
+
 export function supportStats(
   records: readonly ErpRecord[],
   now: number = Date.now(),
@@ -203,11 +213,8 @@ export function supportStats(
     if (status === 'resolved') resolved++;
     if (status === 'closed') closed++;
     if (active) {
-      const priority = String(record['priority'] ?? '').toLowerCase();
-      const isUrgent = priority === 'urgent' || priority === 'high';
+      const { urgent: isUrgent, stale: isStale } = needsAttention(record, now);
       if (isUrgent) urgent++;
-      const at = openedAt(record);
-      const isStale = at !== null && now - at > STALE_MS;
       if (isStale) stale++;
       if (isStale) load.stale++;
       else if (isUrgent) load.urgent++;
