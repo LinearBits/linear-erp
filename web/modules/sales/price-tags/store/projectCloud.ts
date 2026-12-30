@@ -1,7 +1,10 @@
 import {
+  fetchAccountCloudValue,
   scheduleAccountCloudWrite,
+  writeAccountCloudVersion,
   type AccountCloudWriteOutcome,
 } from '@/lib/persistence/accountCloudStorage';
+import { sameValue } from './projectStoreHelpers';
 import { accountLocalKey, createModuleStateStore } from '@/lib/persistence/moduleState';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
@@ -142,9 +145,10 @@ function setPending(accountId: string, id: string, pending: boolean): void {
   writeJson(accountLocalKey(PENDING_KEY, accountId), next);
 }
 
-export type LocalOnlyReason = 'too-large' | 'full';
+export type LocalOnlyReason = 'too-large' | 'full' | 'conflict' | 'unavailable';
 
 interface Upload {
+  base: ProjectDoc | null;
   /** The latest saved copy. */
   doc: ProjectDoc;
   /** Whether the project is still on this browser's list. */
@@ -161,6 +165,7 @@ interface Upload {
 }
 
 interface ProjectCloudState {
+  host?: CloudProjectHost | undefined;
   readonly localOnly: Map<string, LocalOnlyReason | 'dismissed'>;
   readonly localOnlyListeners: Set<() => void>;
   readonly uploads: Map<string, Upload>;
@@ -243,12 +248,66 @@ function send(accountId: string, upload: Upload, state: ProjectCloudState | null
     () => {
       upload.timer = undefined;
       if (currentAccountSession().accountId !== accountId || state?.fetching.has(key)) return;
-      scheduleAccountCloudWrite(EXTENSION, `project.${doc.meta.id}`, doc, 0, (_stored, outcome) =>
-        settle(accountId, upload, doc, outcome, state),
-      );
+      void sendVersion(accountId, upload, doc, state);
     },
     Math.max(0, upload.dueAt - Date.now()),
   );
+}
+
+async function sendVersion(
+  accountId: string,
+  upload: Upload,
+  doc: ProjectDoc,
+  state: ProjectCloudState | null,
+): Promise<void> {
+  const { id } = doc.meta;
+  const key = `project.${id}`;
+  const current = () =>
+    currentAccountSession().accountId === accountId && !upload.superseded && upload.listed();
+  const read = await fetchAccountCloudValue<ProjectDoc>(EXTENSION, key);
+  if (!current() || upload.doc !== doc) return;
+  if (!read.answered) {
+    settle(accountId, upload, doc, 'failed', state);
+    return;
+  }
+  if (!read.version) {
+    noteLocalOnly(id, 'unavailable', state);
+    return;
+  }
+  const remote = state?.host?.normalizeDoc(read.value);
+  if (sameValue(read.value, doc) || (remote && sameValue(remote, state?.host?.normalizeDoc(doc)))) {
+    settle(accountId, upload, doc, 'stored', state);
+    return;
+  }
+  const matchesBase = upload.base !== null && sameValue(remote ?? read.value, upload.base);
+  const newToCloud =
+    read.value === null && !knownCloudIndex(accountId)?.some((entry) => entry.id === id);
+  let outcome: AccountCloudWriteOutcome =
+    (read.value === null && upload.base === null) || newToCloud || matchesBase
+      ? await writeAccountCloudVersion(EXTENSION, key, doc, read.version)
+      : 'conflict';
+  if (outcome === 'conflict' && current() && state?.host) {
+    const fresh = await fetchAccountCloudValue<ProjectDoc>(EXTENSION, key);
+    if (!current()) return;
+    if (!fresh.answered) outcome = 'failed';
+    else if (sameValue(fresh.value, doc)) outcome = 'stored';
+    else {
+      const latest = state.host.normalizeDoc(fresh.value);
+      if (latest?.meta.id === id && state.host.adopt(latest, accountId, true, true)) {
+        clearTimeout(upload.timer);
+        upload.superseded = true;
+        state.uploads.delete(`${accountId}:${id}`);
+        setPending(accountId, id, false);
+        noteLocalOnly(id, null, state);
+        const listed = state.host.listProjects(accountId).filter((entry) => entry.id !== id);
+        state.host.writeIndex([summaryOf(latest), ...listed], accountId);
+        const others = cloudIndex(accountId, []).filter((entry) => entry.id !== id);
+        rememberCloudIndex(accountId, [summaryOf(latest), ...others]);
+        return;
+      }
+    }
+  }
+  settle(accountId, upload, doc, outcome, state);
 }
 
 function queueUpload(
@@ -256,10 +315,12 @@ function queueUpload(
   doc: ProjectDoc,
   listed: () => boolean,
   state: ProjectCloudState | null,
+  base: ProjectDoc | null = null,
 ): void {
   const key = `${accountId}:${doc.meta.id}`;
   const upload: Upload = state?.uploads.get(key) ?? {
     doc,
+    base,
     listed,
     dueAt: 0,
     startedAt: 0,
@@ -309,6 +370,7 @@ function settle(
   // A project too large to send cost nothing, so its next save need not wait long.
   upload.writes = outcome === 'too-large' ? 0 : writesFor(doc);
   if (outcome !== 'stored') return;
+  upload.base = state?.host?.normalizeDoc(doc) ?? doc;
   if (latest) setPending(accountId, id, false);
   const others = cloudIndex(accountId, []).filter((entry) => entry.id !== id);
   publishCloudIndex(accountId, [summaryOf(doc), ...others]);
@@ -323,12 +385,13 @@ export function uploadProject(
   listedBefore: ProjectSummary[],
   listed: () => boolean,
   runtime: AppRuntime = currentAppRuntime(),
+  base: ProjectDoc | null = null,
 ): void {
   const { accountId } = currentAccountSession();
   if (!accountId) return;
   const state = getCloudState(runtime);
   cloudIndex(accountId, listedBefore);
-  queueUpload(accountId, doc, listed, state);
+  queueUpload(accountId, doc, listed, state, base);
   if (state && state.lastOpened.get(accountId) === doc.meta.id) return;
   state?.lastOpened.set(accountId, doc.meta.id);
   cloud.scheduleWrite('last-project.v1', doc.meta.id);
@@ -383,7 +446,7 @@ export interface CloudProjectHost {
   /** The `updatedAt` of the account's stored copy of a project, or null without one. */
   storedAt(id: string, accountId: string): string | null;
   /** Stores a fetched project for the account. False when storage refused it. */
-  adopt(doc: ProjectDoc, accountId: string, pending: boolean): boolean;
+  adopt(doc: ProjectDoc, accountId: string, pending: boolean, divergent?: boolean): boolean;
   writeIndex(entries: ProjectSummary[], accountId: string): void;
 }
 
@@ -415,7 +478,8 @@ export function hydrateCloudProjects(
   runtime: AppRuntime = currentAppRuntime(),
 ): () => void {
   const state = getCloudState(runtime);
-  return cloud.hydrate<unknown>(INDEX, (remote, accountId) => {
+  state.host = host;
+  const stop = cloud.hydrate<unknown>(INDEX, (remote, accountId) => {
     const remoteIndex = host.normalizeIndex(remote);
     rememberCloudIndex(accountId, remoteIndex);
     writeJson(accountLocalKey(CLOUD_SENT_KEY, accountId), JSON.stringify(remoteIndex));
@@ -479,4 +543,8 @@ export function hydrateCloudProjects(
       host.writeIndex([...adopted, ...kept], accountId);
     });
   });
+  return () => {
+    if (state.host === host) state.host = undefined;
+    stop();
+  };
 }

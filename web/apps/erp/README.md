@@ -130,6 +130,9 @@ show just the items changed in both copies. **Reset choices** restores the initi
 When keeping both labels and products, each label stays linked to its own product copy.
 If a newer cloud version arrives while a closed project has a pending upload, the project
 list keeps the local edits under a separate copy. The open project uses the merge prompt.
+Uploads compare the stored project with the version the editor started from. If another device
+saves between the read and the write, the account store rejects the stale upload and the studio
+offers the same merge choices. This requires a host with conditional account storage enabled.
 
 ### Record details
 

@@ -134,6 +134,7 @@ export function saveProject(doc: ProjectDoc, runtime: AppRuntime = currentAppRun
   // The other tab's stored copy wins until the user picks Reload or Keep mine,
   // so no save path may resurrect or overwrite it meanwhile.
   if (persistence && doc.meta.id === persistence.pausedProjectId) return true;
+  const base = currentAccountSession().accountId ? loadProject(doc.meta.id) : null;
   const saved = writeJson(accountLocalKey(projectKey(doc.meta.id)), doc);
   if (!saved) return false;
   persistence?.localVersions.set(doc.meta.id, {
@@ -150,7 +151,7 @@ export function saveProject(doc: ProjectDoc, runtime: AppRuntime = currentAppRun
   dropReplaced(doc.meta.id);
   const { accountId } = currentAccountSession();
   const stillListed = () => listProjects(accountId).some((entry) => entry.id === doc.meta.id);
-  if (indexed) uploadProject(doc, listed, stillListed, runtime);
+  if (indexed) uploadProject(doc, listed, stillListed, runtime, base);
   return indexed;
 }
 
@@ -399,7 +400,7 @@ export function startAutosave(runtime: AppRuntime = currentAppRuntime()): Autosa
         const raw = readRaw(accountLocalKey(projectKey(id), accountId));
         return raw === null ? null : (parseVersion(raw)?.updatedAt ?? '');
       },
-      adopt(doc, accountId, pending) {
+      adopt(doc, accountId, pending, divergent) {
         const { id } = doc.meta;
         const key = accountLocalKey(projectKey(id), accountId);
         const replaced = readRaw(key);
@@ -435,7 +436,12 @@ export function startAutosave(runtime: AppRuntime = currentAppRuntime()): Autosa
         }
         const written = writeJson(key, doc);
         // No storage event reaches the tab that wrote, so the open project hears of it here.
-        if (written) onStorage({ key, newValue: readRaw(key), storageArea: null } as StorageEvent);
+        if (written && open && divergent) {
+          lastSaved = Number.NaN;
+          setConflict({ projectId: id, kind: 'changed' });
+        } else if (written) {
+          onStorage({ key, newValue: readRaw(key), storageArea: null } as StorageEvent);
+        }
         if (open && conflict?.projectId !== id) dropReplaced(id, accountId);
         return written;
       },

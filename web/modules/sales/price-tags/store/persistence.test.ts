@@ -1106,7 +1106,14 @@ describe('per-account project storage', () => {
           return { ok: true, status: 200, json: async () => ({ keys: [...rows.keys()] }) };
         const held = key.startsWith('project.') && (options.holdOnly ?? key) === key;
         if (held) await options.hold;
-        return { ok: true, status: 200, json: async () => ({ value: rows.get(key) ?? null }) };
+        const value = rows.get(key) ?? null;
+        const version = value === null ? '"absent"' : `"${JSON.stringify(value).length}"`;
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ ETag: version }),
+          json: async () => ({ value }),
+        };
       }
       if (method === 'PUT' && options.refuse?.has(key)) return { ok: false, status: 409 };
       if (method === 'PUT' && key.startsWith('project.')) {
@@ -1115,6 +1122,9 @@ describe('per-account project storage', () => {
         if (status !== undefined) return { ok: false, status };
       }
       if (method === 'PUT') {
+        const expected = new Headers(init?.headers).get('If-Match');
+        const version = rows.has(key) ? `"${JSON.stringify(rows.get(key)).length}"` : '"absent"';
+        if (expected && expected !== version) return { ok: false, status: 412 };
         rows.set(key, (JSON.parse(String(init?.body)) as { value: unknown }).value);
       }
       if (method === 'DELETE') rows.delete(key);
@@ -1528,6 +1538,51 @@ describe('per-account project storage', () => {
       resetAccountCloudStorageForTests();
       vi.unstubAllGlobals();
     }
+  });
+
+  it('opens the merge flow when another writer wins between the read and conditional write', async () => {
+    let release!: () => void;
+    const holdPut = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = validDoc('Original');
+    const id = original.meta.id;
+    const key = `project.${id}`;
+    const local = { ...original, meta: { ...original.meta, name: 'Edited here' } };
+    const rival = { ...original, meta: { ...original.meta, name: 'Edited elsewhere' } };
+    await withCloud(
+      { holdPut },
+      async (cloud, fetchMock) => {
+        memory.setItem(`lb.erp.price-tags.project:${id}:v1@account-a`, JSON.stringify(original));
+        memory.setItem(`${INDEX}@account-a`, JSON.stringify([original.meta]));
+        useProjectStore.getState().loadDoc(local);
+        const autosave = startAutosave();
+        try {
+          await vi.advanceTimersByTimeAsync(100);
+          expect(saveProject(local)).toBe(true);
+          await vi.advanceTimersByTimeAsync(3000);
+          expect(writesOf(fetchMock)).toContain(`PUT ${key}`);
+          cloud.set(key, rival);
+          cloud.set('projects.index.v1', [rival.meta]);
+          release();
+          await vi.advanceTimersByTimeAsync(3000);
+          expect(cloud.get(key)).toEqual(rival);
+          expect(autosave.conflict()).toEqual({ projectId: id, kind: 'changed' });
+          expect(loadProject(id)?.meta.name).toBe('Edited elsewhere');
+          expect(useProjectStore.getState().meta.name).toBe('Edited here');
+          expect(loadInitialDoc().meta.name).toBe('Edited here');
+          expect(autosave.keepMine('Local copy')).toBe(true);
+          await vi.advanceTimersByTimeAsync(3000);
+          expect(cloudNames(cloud).sort()).toEqual(['Edited elsewhere', 'Local copy']);
+        } finally {
+          autosave.stop();
+        }
+      },
+      [
+        ['projects.index.v1', [original.meta]],
+        [key, original],
+      ],
+    );
   });
 
   it('does not upload an edit over a newer document while its download is pending', async () => {

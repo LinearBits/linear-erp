@@ -38,7 +38,12 @@ beforeEach(() => {
   vi.useFakeTimers();
   resetAccountSessionForTests();
   publishAccountSession({ id: 'account-a', anonymous: false });
-  const answer = { ok: true, status: 200, json: async () => ({ value: null }) };
+  const answer = {
+    ok: true,
+    status: 200,
+    headers: new Headers({ ETag: '"absent"' }),
+    json: async () => ({ value: null }),
+  };
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => answer),
