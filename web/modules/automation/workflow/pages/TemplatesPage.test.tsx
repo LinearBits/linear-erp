@@ -65,6 +65,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 }));
 
 import { ErpRegistryContext } from '@erp/components/registryContext';
+import { templateLibrary } from '@/lib/templates';
 import { INSTALLED_KEY } from '../lib/marketplace';
 import { parseTemplate } from '../lib/templates';
 import TemplatesPage from './TemplatesPage';
@@ -215,6 +216,54 @@ afterEach(() => {
 });
 
 describe('TemplatesPage', () => {
+  it('finds recently used templates and narrows them by setup', () => {
+    show([PLAIN, INVOICES, OWN]);
+    templateLibrary('erp', 'workflow-templates').markUsed(INVOICES.id);
+    renderPage('/erp/workflow/templates?source=recent');
+    expect(screen.getByText('Invoice reminders')).toBeTruthy();
+    expect(screen.queryByText('Our own check')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Template setup'), { target: { value: 'simple' } });
+    expect(screen.queryByText('Invoice reminders')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/erp/workflow/templates');
+    expect(screen.getByText('Our own check')).toBeTruthy();
+  });
+
+  it('compares two templates and opens one without creating a workflow', () => {
+    show([PLAIN, INVOICES, OWN]);
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Say hello' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare Invoice reminders' }));
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Compare Our own check' }).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare templates' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Compare templates' }));
+    expect(sheet.getByText('Ask for a decision')).toBeTruthy();
+    expect(sheet.getByText('Say hello')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Use Invoice reminders' }));
+    expect(screen.getByRole('dialog', { name: 'Invoice reminders' })).toBeTruthy();
+    expect(mocks.instantiateTemplate).not.toHaveBeenCalled();
+  });
+
+  it('blocks a direct link to a disabled app and skips installation without edit rights', () => {
+    mocks.role = 'tenant_admin';
+    mocks.denied.add('workflows:edit');
+    show([TILL, LIBRARY], { [INSTALLED_KEY]: { data: new Set() } });
+    renderPage('/erp/workflow/templates?use=builtin%3Atill');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('This template is unavailable')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Install/ })).toBeNull();
+  });
+
+  it('refreshes installation data for admins and withholds installs if a refresh failed', () => {
+    mocks.role = 'tenant_admin';
+    show([LIBRARY], { [INSTALLED_KEY]: { data: new Set(), error: 'Offline' } });
+    renderPage();
+    expect(screen.queryByRole('button', { name: /^Install/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.reload).toHaveBeenCalledWith(INSTALLED_KEY);
+  });
   it('groups the templates by app, those for any app last, with what starts them', () => {
     show([PLAIN, INVOICES]);
     renderPage();

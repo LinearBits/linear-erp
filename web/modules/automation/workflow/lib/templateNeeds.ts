@@ -94,6 +94,10 @@ export function filterTemplates(
       matches(
         template.name,
         template.description,
+        template.trigger,
+        ...template.steps.map((step) => step.title),
+        ...(template.settings ?? []).map((setting) => setting.label),
+        ...needs.toFillIn,
         ...template.tags,
         ...needs.apps.map(appTitle),
         ...needs.records.map(entityNoun),

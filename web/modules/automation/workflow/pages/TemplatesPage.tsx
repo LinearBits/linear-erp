@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LayoutGridIcon, LayoutTemplateIcon, ListIcon } from 'lucide-react';
 import {
   chromeText,
+  Btn,
   cn,
   EmptyStatePresentational,
   RADIUS_SHELL,
@@ -27,7 +28,7 @@ import {
 } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { ConfirmDialog } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
@@ -62,17 +63,27 @@ import {
 import { errorMessage, WORKFLOWS_KEY } from '../lib/workflowApi';
 import { TextLink } from '../components/links';
 import { TemplateDetailsSheet } from '../components/TemplateDetailsSheet';
+import { TemplateFacts, TemplateSteps } from '../components/TemplateOutline';
+import { startsWith } from '../lib/templateOutline';
 import { TemplateCard, TemplateRow, type TemplateItemProps } from '../components/TemplateItems';
 import { TemplateUseSheet, type TemplateAnswers } from '../components/TemplateUseSheet';
 
-const FILTERS: readonly { readonly value: TemplateFilter; readonly label: string }[] = [
+type Filter = TemplateFilter | 'recent';
+const FILTERS: readonly { readonly value: Filter; readonly label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'builtin', label: 'Built in' },
   { value: 'library', label: 'LinearBits library' },
   { value: 'own', label: 'Your organization' },
   { value: 'starred', label: 'Starred' },
+  { value: 'recent', label: 'Recently used' },
 ];
-const FILTER_VALUES: readonly TemplateFilter[] = FILTERS.map((f) => f.value);
+const FILTER_VALUES: readonly Filter[] = FILTERS.map((f) => f.value);
+const SETUP = [
+  { value: '', label: 'Any setup' },
+  { value: 'settings', label: 'Adjustable values' },
+  { value: 'missing', label: 'Needs configuration' },
+  { value: 'simple', label: 'No setup fields' },
+];
 
 const AREA_OPTIONS = [{ value: '', label: 'Every area' }, ...TEMPLATE_AREAS];
 const AREA_VALUES: readonly string[] = AREA_OPTIONS.map((option) => option.value);
@@ -137,25 +148,40 @@ export default function TemplatesPage() {
   const resource = useErpResource(TEMPLATES_KEY, listTemplates);
   const catalog = useAutomationCatalog();
   const [query, setQuery] = useQueryText('q');
-  const [filter, setFilter] = useQueryParam<TemplateFilter>('source', 'all', {
+  const [filter, setFilter] = useQueryParam<Filter>('source', 'all', {
     allowed: FILTER_VALUES,
   });
   const [view, setView] = useViewMode(VIEWS, 'cards');
   const [area, setArea] = useQueryParam('area', '', { allowed: AREA_VALUES });
+  const [setup, setSetup] = useQueryParam('setup', '', {
+    allowed: SETUP.map((option) => option.value),
+  });
   const [openId, setOpenId] = useQueryParam('use', '');
-  const { stars, library } = useTemplateLibrary('erp', 'workflow-templates');
+  const { stars, recent, library } = useTemplateLibrary('erp', 'workflow-templates');
+  const [selection, setSelection] = useState<readonly string[]>([]);
+  const [comparing, setComparing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<WorkflowTemplate | null>(null);
   const [deleting, setDeleting] = useState<WorkflowTemplate | null>(null);
   const [saving, setSaving] = useState(false);
   const [installing, setInstalling] = useState<string | null>(null);
-  const canUse = can('workflows:create');
+  const canUse =
+    can('workflows:create') &&
+    Boolean(resource.data && catalog.data && !resource.error && !catalog.error);
   const canEdit = can('workflows:edit');
   const canDelete = can('workflows:delete');
-  const canInstall = mayInstallTemplates(useErpRole());
+  const canInstall = mayInstallTemplates(useErpRole()) && canEdit;
   const installed = useErpResource(canInstall ? INSTALLED_KEY : null, listInstalled);
 
   const install = async (template: WorkflowTemplate) => {
+    if (
+      !canInstall ||
+      installing ||
+      !installed.data ||
+      installed.error ||
+      isInstalled(template, installed.data)
+    )
+      return;
     setInstalling(template.id);
     try {
       await installTemplate(template);
@@ -186,20 +212,39 @@ export default function TemplatesPage() {
     [all, appTitle, modules],
   );
   const matching = useMemo(() => {
-    const found = filterTemplates(usable, query, filter, appTitle).filter(
-      ({ template }) =>
+    const found = filterTemplates(
+      usable,
+      query,
+      filter === 'recent' ? 'all' : filter,
+      appTitle,
+    ).filter(
+      ({ template, needs }) =>
         (filter !== 'starred' || stars.has(template.id)) &&
+        (filter !== 'recent' || recent.includes(template.id)) &&
+        (setup !== 'settings' || template.settings.length > 0) &&
+        (setup !== 'missing' || needs.toFillIn.length > 0) &&
+        (setup !== 'simple' || (!template.settings.length && !needs.toFillIn.length)) &&
         (!area || templateAreas(template).includes(area)),
     );
+    if (filter === 'recent')
+      return found.sort((a, b) => recent.indexOf(a.template.id) - recent.indexOf(b.template.id));
     return [
       ...found.filter(({ template }) => stars.has(template.id)),
       ...found.filter(({ template }) => !stars.has(template.id)),
     ];
-  }, [appTitle, area, filter, query, stars, usable]);
-  const groups = useMemo(() => groupTemplates(matching, appTitle), [appTitle, matching]);
-  const open = resource.data?.find((template) => template.id === openId);
+  }, [appTitle, area, filter, query, recent, setup, stars, usable]);
+  const groups = useMemo(
+    () =>
+      filter === 'recent' && matching.length
+        ? [{ app: 'recent', title: 'Recently used', templates: matching }]
+        : groupTemplates(matching, appTitle),
+    [appTitle, filter, matching],
+  );
+  const open = usable.find(({ template }) => template.id === openId)?.template;
+  const compared = usable.filter(({ template }) => selection.includes(template.id));
 
   const createFrom = async (template: WorkflowTemplate, answers: TemplateAnswers) => {
+    if (!canUse || creating || saving || installing || open?.id !== template.id) return;
     setCreating(true);
     try {
       const doc = await instantiateTemplate(
@@ -254,7 +299,18 @@ export default function TemplatesPage() {
     appTitle,
     canUse,
     starred: stars.has(template.id),
-    disabled: creating || saving,
+    disabled: creating || saving || Boolean(installing),
+    comparing: selection.includes(template.id),
+    compareDisabled: compared.length === 2 && !selection.includes(template.id),
+    onCompare: () =>
+      setSelection((current) =>
+        current.includes(template.id)
+          ? current.filter((id) => id !== template.id)
+          : [
+              ...current.filter((id) => usable.some((item) => item.template.id === id)),
+              template.id,
+            ].slice(0, 2),
+      ),
     onOpen: () => setOpenId(template.id),
     onStar: (on) => library.setStar(template.id, on),
     ...(canEdit && template.source === 'company' ? { onEdit: () => setEditing(template) } : {}),
@@ -262,7 +318,12 @@ export default function TemplatesPage() {
       ? { onDelete: () => setDeleting(template) }
       : {}),
     install:
-      canInstall && template.source === 'platform' && installed.data
+      canInstall &&
+      template.source === 'platform' &&
+      installed.data &&
+      !installed.error &&
+      !catalog.error &&
+      !resource.error
         ? {
             installed: isInstalled(template, installed.data),
             busy: installing === template.id,
@@ -273,11 +334,10 @@ export default function TemplatesPage() {
 
   const loadingFirst =
     (resource.loading && !resource.data) || (catalog.loading && !catalog.data && !catalog.error);
-  const narrowed = Boolean(query.trim()) || filter !== 'all' || area !== '';
+  const narrowed = Boolean(query.trim()) || filter !== 'all' || area !== '' || setup !== '';
   const showAll = () => {
     setQuery('');
-    setFilter('all');
-    setArea('');
+    setFilter('all', { resets: ['area', 'setup'] });
   };
 
   return (
@@ -289,10 +349,11 @@ export default function TemplatesPage() {
       description="Start from a ready-made workflow, or install one from the LinearBits library into your workspace. See every step and set its values first. You get a copy that you can change; it starts turned off."
       actions={
         <RefreshButton
-          loading={resource.loading}
+          loading={resource.loading || catalog.loading || installed.loading}
           onClick={() => {
             resource.reload();
             catalog.reload();
+            if (canInstall) installed.reload();
           }}
           updatedAt={resource.updatedAt}
         />
@@ -315,7 +376,7 @@ export default function TemplatesPage() {
                 className="w-full max-w-sm"
                 slashFocus
               />
-              <Segments<TemplateFilter>
+              <Segments<Filter>
                 label="Template source"
                 options={FILTERS}
                 value={filter}
@@ -328,17 +389,44 @@ export default function TemplatesPage() {
                 onChange={(event) => setArea(event.target.value)}
                 className="w-auto"
               />
+              <Select
+                aria-label="Template setup"
+                options={SETUP}
+                value={setup}
+                onChange={(event) => setSetup(event.target.value)}
+                className="w-auto"
+              />
             </>
           }
           end={
-            <ViewToggle
-              label="Template layout"
-              options={VIEW_OPTIONS}
-              value={view}
-              onChange={setView}
-            />
+            <>
+              {compared.length > 0 && (
+                <Btn variant="quiet" size="sm" onClick={() => setSelection([])}>
+                  Clear comparison
+                </Btn>
+              )}
+              {compared.length === 2 && (
+                <Btn size="sm" onClick={() => setComparing(true)}>
+                  Compare templates
+                </Btn>
+              )}
+              <ViewToggle
+                label="Template layout"
+                options={VIEW_OPTIONS}
+                value={view}
+                onChange={setView}
+              />
+            </>
           }
         />
+        {openId && resource.data && !open && !loadingFirst && (
+          <NoMatches
+            title="This template is unavailable"
+            hint="Check the template and its required apps."
+            clearLabel="Close template"
+            onClear={() => setOpenId('')}
+          />
+        )}
         {catalog.error && !catalog.data && resource.data && (
           <RefreshFailed
             quiet
@@ -347,7 +435,15 @@ export default function TemplatesPage() {
             onRetry={catalog.reload}
           />
         )}
-        {installed.error && !installed.data && (
+        {catalog.error && catalog.data && (
+          <RefreshFailed
+            quiet
+            what="the latest app availability"
+            error={catalog.error}
+            onRetry={catalog.reload}
+          />
+        )}
+        {installed.error && (
           <RefreshFailed
             quiet
             what="which templates are already in your workspace"
@@ -383,7 +479,7 @@ export default function TemplatesPage() {
           <NoMatches
             query={query}
             {...(query.trim() ? {} : { title: 'No template matches' })}
-            hint="Try another word, source or area."
+            hint="Try another word, source, area or setup filter."
             onClear={showAll}
           />
         ) : groups.length === 0 ? (
@@ -422,6 +518,36 @@ export default function TemplatesPage() {
           </p>
         )}
       </ErpStack>
+      {comparing && compared.length === 2 && (
+        <Sheet open title="Compare templates" onClose={() => setComparing(false)}>
+          <ErpGrid min="16rem">
+            {compared.map(({ template, needs }) => {
+              const values = Object.fromEntries(
+                template.settings.map((setting) => [setting.key, setting.defaultValue]),
+              );
+              return (
+                <ErpStack key={template.id}>
+                  <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>{template.name}</h2>
+                  <p className={chromeText.sm}>{startsWith(template, values)}</p>
+                  {needs.toFillIn.length > 0 && (
+                    <p className={chromeText.sm}>Fill in {formatList(needs.toFillIn)}</p>
+                  )}
+                  <TemplateSteps template={template} values={values} />
+                  <TemplateFacts template={template} values={values} />
+                  <Btn
+                    onClick={() => {
+                      setComparing(false);
+                      setOpenId(template.id);
+                    }}
+                  >
+                    {canUse ? `Use ${template.name}` : `See ${template.name}`}
+                  </Btn>
+                </ErpStack>
+              );
+            })}
+          </ErpGrid>
+        </Sheet>
+      )}
       {open && (
         <TemplateUseSheet
           key={open.id}
