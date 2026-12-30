@@ -6,9 +6,16 @@ import {
   PanelRightOpenIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
+import { localIsoDay } from '@erp/kit/days';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatCount,
+  formatMoney,
+  formatPercent,
+} from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -24,6 +31,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { RUN_PAYROLL_PATH } from '../lib/paths';
+import { YearComparison } from '../components/YearComparison';
 import { YearBreakdown } from '../components/YearBreakdown';
 import {
   clampPayrollYear,
@@ -41,43 +49,71 @@ import {
   type YearEmployee,
 } from '../lib/yearSummary';
 
+function useYearSummary(year: number | null) {
+  return useReviewResource(year ? `payroll:year-summary:${year}` : null, async (signal) => {
+    const result = readYearSummary(
+      await callErpFunction<unknown>('getPayrollYearSummary', { year }, signal),
+      year ?? 0,
+    );
+    if (result.year !== year)
+      throw new Error('The payroll summary returned a different year. Refresh to try again.');
+    return result;
+  });
+}
+
 /** `/erp/payroll/year-summary`: each employee's issued payslips of a year, summed for year-end statements. */
 export default function YearSummaryPage() {
   const currency = useErpCurrency();
   const canOpenEmployee = useErpCan()('employees:view');
-  const thisYear = new Date().getFullYear();
+  const thisYear = Number(localIsoDay().slice(0, 4));
   const [yearParam, setYearParam] = useQueryParam('year', '');
   const year = clampPayrollYear(yearParam, thisYear);
   const [sort, setSort] = useScreenPref<string>('sort', '-gross');
   const [query, setQuery] = useQueryText('q');
+  const [payFilter, setPayFilter] = useQueryParam<string>('pay', '', {
+    allowed: ['', 'tax', 'deductions', 'contributions'],
+  });
+  const [minimum, setMinimum] = useQueryParam<string>('minimum', '', { allowed: ['', '6', '12'] });
+  const [compare, setCompare] = useQueryParam<string>('compare', '', { allowed: ['', 'previous'] });
+  const comparing = compare === 'previous' && year > FIRST_PAYROLL_YEAR;
   const [showShare, setShowShare] = useScreenPref<boolean>('share-column', true);
 
-  const resource = useReviewResource(`payroll:year-summary:${year}`, async (signal) =>
-    readYearSummary(
-      await callErpFunction<unknown>('getPayrollYearSummary', { year }, signal),
-      year,
-    ),
-  );
+  const resource = useYearSummary(year);
+  const previous = useYearSummary(comparing ? year - 1 : null);
   const summary = resource.data;
+  const stale = resource.error || resource.lastError;
+  const priorError = previous.error || previous.lastError;
 
   const { key: sortKey, desc } = readYearSort(sort);
   const sorted = useMemo(
     () => (summary ? sortYearEmployees(summary.employees, sortKey, desc) : []),
     [summary, sortKey, desc],
   );
-  const rows = useMemo(() => filterYearEmployees(sorted, query), [sorted, query]);
+  const rows = useMemo(
+    () =>
+      filterYearEmployees(sorted, query).filter(
+        (row) =>
+          row.payslips >= Number(minimum) &&
+          (!payFilter ||
+            (payFilter === 'tax' && row.totals.tax !== 0) ||
+            (payFilter === 'deductions' && row.totals.deductions !== 0) ||
+            (payFilter === 'contributions' && row.totals.employer_contributions !== 0)),
+      ),
+    [sorted, query, minimum, payFilter],
+  );
   const [inspected, setInspected] = useState<YearEmployee | null>(null);
   const selected =
-    inspected && rows.includes(inspected) && summary?.year === year && !resource.error
+    inspected && rows.includes(inspected) && summary?.year === year && !stale && !resource.loading
       ? inspected
       : null;
   useEffect(() => {
     if (inspected && !selected) setInspected(null);
   }, [inspected, selected]);
-  const filtering = query.trim() !== '';
+  const filtering = Boolean(query.trim() || minimum || payFilter);
+  const decimals = currencyMinorUnits(currency);
   const shownTotals = useMemo(
-    () => (filtering ? sumYearEmployees(rows) : summary),
-    [filtering, rows, summary],
+    () => (filtering ? sumYearEmployees(rows, decimals) : summary),
+    [filtering, rows, summary, decimals],
   );
 
   const setYear = (next: number) => setYearParam(next === thisYear ? null : String(next));
@@ -178,8 +214,11 @@ export default function YearSummaryPage() {
       description="Finalized and paid payslips whose period ends in the year, per employee: the figures for year-end tax statements."
       actions={
         <RefreshButton
-          loading={resource.loading}
-          onClick={resource.reload}
+          loading={resource.loading || (comparing && previous.loading)}
+          onClick={() => {
+            resource.reload();
+            if (comparing) previous.reload();
+          }}
           updatedAt={resource.updatedAt ?? null}
         />
       }
@@ -200,6 +239,15 @@ export default function YearSummaryPage() {
               shortcuts
             />
           }
+          end={
+            year > FIRST_PAYROLL_YEAR && (
+              <ErpSwitch
+                label="Compare previous year"
+                checked={comparing}
+                onChange={(checked) => setCompare(checked ? 'previous' : null)}
+              />
+            )
+          }
         />
         {resource.error && !summary ? (
           <LoadFailed
@@ -209,11 +257,11 @@ export default function YearSummaryPage() {
           />
         ) : (
           <>
-            {resource.error && (
+            {stale && (
               <InlineLoadFailed
                 quiet
                 what={`the latest ${year} figures; the last ones read are shown`}
-                error={resource.error}
+                error={stale}
                 onRetry={resource.reload}
               />
             )}
@@ -254,6 +302,21 @@ export default function YearSummaryPage() {
             ) : (
               <KpiStripSkeleton count={6} />
             )}
+            {comparing &&
+              summary &&
+              !stale &&
+              (priorError ? (
+                <InlineLoadFailed
+                  quiet
+                  what={`the ${year - 1} payroll summary`}
+                  error={priorError}
+                  onRetry={previous.reload}
+                />
+              ) : previous.data?.year === year - 1 && !previous.loading ? (
+                <YearComparison current={summary} previous={previous.data} currency={currency} />
+              ) : (
+                <KpiStripSkeleton count={4} />
+              ))}
             <ErpSection
               title="Employee totals"
               icon={UsersIcon}
@@ -269,14 +332,38 @@ export default function YearSummaryPage() {
                 sticky
                 print="params"
                 start={
-                  <SearchField
-                    value={query}
-                    onChange={setQuery}
-                    label="Find an employee"
-                    printLabel="Search"
-                    slashFocus
-                    className="w-full max-w-xs"
-                  />
+                  <>
+                    <SearchField
+                      value={query}
+                      placeholder="Name or employee ID"
+                      onChange={setQuery}
+                      label="Find an employee"
+                      printLabel="Search"
+                      slashFocus
+                      className="w-full max-w-xs"
+                    />
+                    <select
+                      aria-label="Minimum payslips"
+                      value={minimum}
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      onChange={(e) => setMinimum(e.target.value || null)}
+                    >
+                      <option value="">All payslip counts</option>
+                      <option value="6">6 or more payslips</option>
+                      <option value="12">12 or more payslips</option>
+                    </select>
+                    <select
+                      aria-label="Pay components"
+                      value={payFilter}
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      onChange={(e) => setPayFilter(e.target.value || null)}
+                    >
+                      <option value="">All pay</option>
+                      <option value="tax">Tax withheld</option>
+                      <option value="deductions">Other deductions</option>
+                      <option value="contributions">Employer contributions</option>
+                    </select>
+                  </>
                 }
                 end={
                   <>
@@ -290,7 +377,9 @@ export default function YearSummaryPage() {
                       title={`Payroll year summary ${year}`}
                       header={YEAR_SUMMARY_CSV_HEADER}
                       rows={() => yearSummaryCsvRows(rows)}
-                      disabled={rows.length === 0}
+                      disabled={
+                        !rows.length || Boolean(stale) || resource.loading || summary?.year !== year
+                      }
                     />
                   </>
                 }
@@ -300,9 +389,17 @@ export default function YearSummaryPage() {
                   bare
                   query={query}
                   title="No employee matches"
-                  hint={`Nobody paid in ${year} is named like “${query.trim()}”.`}
-                  onClear={() => setQuery('')}
-                  clearLabel="Clear the search"
+                  hint={
+                    minimum || payFilter
+                      ? 'Try another payslip count or pay component.'
+                      : `Nobody paid in ${year} is named like “${query.trim()}”.`
+                  }
+                  onClear={() => {
+                    setQuery('');
+                    setMinimum(null);
+                    setPayFilter(null);
+                  }}
+                  clearLabel={minimum || payFilter ? 'Clear filters' : 'Clear the search'}
                 />
               ) : (
                 <DataTable

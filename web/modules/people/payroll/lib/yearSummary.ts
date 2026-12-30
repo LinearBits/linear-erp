@@ -27,7 +27,7 @@ export interface YearEmployee {
   readonly totals: PayTotals;
 }
 
-interface YearSummary {
+export interface YearSummary {
   readonly year: number;
   readonly employees: readonly YearEmployee[];
   readonly totals: PayTotals;
@@ -138,25 +138,32 @@ export function clampPayrollYear(value: unknown, currentYear: number): number {
   return Math.min(last, Math.max(FIRST_PAYROLL_YEAR, n));
 }
 
-/** Employees whose name holds `query` (any case); every one for a blank query. */
+/** Employees whose name or ID holds `query` (any case); every one for a blank query. */
 export function filterYearEmployees(
   rows: readonly YearEmployee[],
   query: string,
 ): readonly YearEmployee[] {
-  return query.trim() ? rows.filter((row) => matchesQuery(row.name, query)) : rows;
+  return query.trim()
+    ? rows.filter((row) => matchesQuery(row.name, query) || matchesQuery(row.employeeId, query))
+    : rows;
 }
 
 /** The payslips and pay totals of `rows` added up. */
-export function sumYearEmployees(rows: readonly YearEmployee[]): {
+export function sumYearEmployees(
+  rows: readonly YearEmployee[],
+  decimals = 2,
+): {
   readonly payslips: number;
   readonly totals: PayTotals;
 } {
   const totals: Record<PayTotalKey, number> = { ...ZERO };
+  const scale = 10 ** decimals;
   let payslips = 0;
   for (const row of rows) {
     payslips += row.payslips;
-    for (const { key } of PAY_COLUMNS) totals[key] += row.totals[key];
+    for (const { key } of PAY_COLUMNS) totals[key] += Math.round(row.totals[key] * scale);
   }
+  for (const { key } of PAY_COLUMNS) totals[key] /= scale;
   return { payslips, totals };
 }
 

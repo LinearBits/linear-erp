@@ -20,6 +20,7 @@ const IDLE: Resource = { data: undefined, error: null, loading: false };
 
 const state = vi.hoisted(() => ({
   summary: { data: undefined, error: null, loading: false } as Resource,
+  previous: undefined as Resource | undefined,
   canOpenEmployee: true,
   keys: [] as (string | null)[],
   reload: vi.fn(),
@@ -28,7 +29,9 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     state.keys.push(key);
-    return { ...state.summary, errorStatus: null, reload: state.reload };
+    const result =
+      state.previous && key === `payroll:year-summary:${YEAR - 1}` ? state.previous : state.summary;
+    return { ...result, errorStatus: null, reload: state.reload };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -93,12 +96,42 @@ afterEach(() => {
   cleanup();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   state.summary = IDLE;
+  state.previous = undefined;
   state.canOpenEmployee = true;
   state.keys = [];
   state.reload.mockReset();
 });
 
 describe('YearSummaryPage', () => {
+  it('filters employees by ID and payslip count and prevents stale exports', () => {
+    loaded();
+    const view = render(page('?q=e-2&minimum=12'));
+    expect(screen.getByText('No employee matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Minimum payslips'), { target: { value: '12' } });
+    expect(screen.queryByText('Bo Chen')).toBeNull();
+    expect(screen.getByText('Ana Ruiz')).toBeTruthy();
+    state.summary = { ...state.summary, error: 'Offline' };
+    view.rerender(page());
+    expect(
+      screen.getByRole('button', { name: /Download Payroll year summary .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+  });
+
+  it('compares the previous year only on request and leaves percentage changes blank for zero baselines', () => {
+    loaded();
+    state.previous = {
+      ...IDLE,
+      data: readYearSummary({ year: YEAR - 1, employees: [], totals: totals(0) }, YEAR - 1),
+    };
+    render(page());
+    expect(state.keys).not.toContain(`payroll:year-summary:${YEAR - 1}`);
+    fireEvent.click(screen.getByRole('switch', { name: 'Compare previous year' }));
+    const table = screen.getByRole('table', { name: 'Payroll year comparison' });
+    expect(within(table).getAllByText('—')).toHaveLength(4);
+    expect(table.textContent).toContain('90,000');
+  });
+
   it('totals each employee for the year, biggest gross first', () => {
     loaded();
     render(page());
