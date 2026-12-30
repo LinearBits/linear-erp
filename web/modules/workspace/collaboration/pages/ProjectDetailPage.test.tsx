@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import { dueInstant } from '../lib/templatePlan';
 
 const tasks = {
   items: [
@@ -13,7 +14,7 @@ const tasks = {
   total: 2,
 };
 
-const state = { projectFails: false, tasksRefreshFail: false };
+const state = { projectFails: false, tasksRefreshFail: false, mayAssign: true };
 const reloadProject = vi.fn();
 const createEntity = vi.fn(() => Promise.resolve({ id: 't3' }));
 
@@ -52,11 +53,24 @@ vi.mock('@erp-platform/api/client', () => ({
   updateEntity: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => permission !== 'tasks:assign' || state.mayAssign,
   useErpCurrency: () => 'USD',
   useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/hooks/useRefLabels', () => ({ useRefLabels: () => new Map<string, string>() }));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    onChange: (id: string) => void;
+  }) => (
+    <input aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
 vi.mock('@erp/hooks/useErpWorkspaces', () => ({
   useErpCurrentWorkspace: () => ({ erpUserId: 'u1' }),
 }));
@@ -83,6 +97,7 @@ afterEach(() => {
   cleanup();
   state.projectFails = false;
   state.tasksRefreshFail = false;
+  state.mayAssign = true;
   reloadProject.mockClear();
   createEntity.mockClear();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
@@ -175,6 +190,40 @@ describe('ProjectDetailPage', () => {
     });
     expect(createEntity).toHaveBeenCalledTimes(1);
     expect(title.value).toBe('Hang the posters');
+  });
+
+  it('assigns and schedules project tasks with a positive estimate and clears the submitted fields', async () => {
+    renderAt('/erp/collaboration/project?id=p1');
+    const title = screen.getByRole('textbox', { name: 'Task title' });
+    const member = screen.getByRole('textbox', { name: 'Assign to' });
+    const due = screen.getByLabelText(/^Due date/);
+    const hours = screen.getByRole('spinbutton', { name: 'Estimated hours' });
+    const add = screen.getByRole('button', { name: 'Add' });
+    fireEvent.change(title, { target: { value: 'Check the brief' } });
+    fireEvent.change(member, { target: { value: 'u1' } });
+    fireEvent.change(due, { target: { value: '2027-01-12' } });
+    fireEvent.change(hours, { target: { value: '-1' } });
+    expect(add).toHaveProperty('disabled', true);
+    fireEvent.change(hours, { target: { value: '1.5' } });
+    await act(async () => fireEvent.click(add));
+    expect(createEntity).toHaveBeenCalledWith(
+      'Task',
+      expect.objectContaining({
+        linked_entity_id: 'p1',
+        assigned_to: 'u1',
+        estimated_hours: 1.5,
+        due_at: dueInstant('2027-01-12'),
+      }),
+    );
+    expect(member).toHaveProperty('value', '');
+    expect(due).toHaveProperty('value', '');
+    expect(hours).toHaveProperty('value', '');
+  });
+
+  it('omits assignment controls without permission', () => {
+    state.mayAssign = false;
+    renderAt('/erp/collaboration/project?id=p1');
+    expect(screen.queryByRole('textbox', { name: 'Assign to' })).toBeNull();
   });
 
   it('asks before hiding the panel while the discussion holds an unposted comment', () => {

@@ -1,5 +1,5 @@
 import type { ErpTone, ErpRecord } from '@erp/kit/entity';
-import { dayShortLabel, localIsoDay } from '@erp/kit/days';
+import { dayShortLabel, isIsoDay, localDayOf, localDayStart, localIsoDay } from '@erp/kit/days';
 
 /**
  * The work board (linear-erp `TaskKanban`): tasks in their four columns. A
@@ -38,23 +38,29 @@ export interface DueInfo {
 
 const DAY_MS = 86_400_000;
 
-function localDayStart(date: Date): number {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+function dueTime(task: ErpRecord): number {
+  const value = String(task['due_at'] ?? '');
+  return Date.parse(isIsoDay(value) ? localDayStart(value) : value);
 }
 
 /** "Overdue 3 d", "Due today", "Due tomorrow", "Due Dec 4"; null when done or undated. */
 export function dueInfo(task: ErpRecord, now: Date = new Date()): DueInfo | null {
   if (String(task['status'] ?? '').toLowerCase() === 'completed') return null;
-  const due = new Date(String(task['due_at'] ?? ''));
-  if (Number.isNaN(due.getTime())) return null;
-  const days = Math.round((localDayStart(due) - localDayStart(now)) / DAY_MS);
-  if (due.getTime() < now.getTime() && days < 0) {
+  const at = dueTime(task);
+  if (!Number.isFinite(at)) return null;
+  const day = localDayOf(task['due_at']);
+  if (!day) return null;
+  const days = (Date.parse(day) - Date.parse(localIsoDay(now))) / DAY_MS;
+  if (days < 0) {
     return { label: `Overdue ${-days} d`, tone: 'bad' };
   }
-  if (days <= 0)
-    return { label: 'Due today', tone: due.getTime() < now.getTime() ? 'bad' : 'warn' };
+  if (days === 0)
+    return {
+      label: 'Due today',
+      tone: !isIsoDay(task['due_at']) && at < now.getTime() ? 'bad' : 'warn',
+    };
   if (days === 1) return { label: 'Due tomorrow', tone: 'warn' };
-  return { label: `Due ${dayShortLabel(localIsoDay(due))}`, tone: 'neutral' };
+  return { label: `Due ${dayShortLabel(day)}`, tone: 'neutral' };
 }
 
 export interface BoardStats {
@@ -96,8 +102,12 @@ export function compareTasks(a: ErpRecord, b: ErpRecord): number {
   const pa = PRIORITY_RANK[String(a['priority'] ?? '').toLowerCase()] ?? 2;
   const pb = PRIORITY_RANK[String(b['priority'] ?? '').toLowerCase()] ?? 2;
   if (pa !== pb) return pa - pb;
-  const da = Date.parse(String(a['due_at'] ?? ''));
-  const db = Date.parse(String(b['due_at'] ?? ''));
+  return compareDeadlines(a, b);
+}
+
+export function compareDeadlines(a: ErpRecord, b: ErpRecord): number {
+  const da = dueTime(a);
+  const db = dueTime(b);
   const ha = Number.isFinite(da);
   const hb = Number.isFinite(db);
   if (ha !== hb) return ha ? -1 : 1;

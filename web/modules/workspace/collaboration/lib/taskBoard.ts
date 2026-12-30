@@ -1,5 +1,6 @@
 import type { ErpRecord, ErpTone } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
+import { addDays, localDayOf, localIsoDay } from '@erp/kit/days';
 import {
   assigneeMovePatch,
   assigneeOf,
@@ -31,6 +32,8 @@ export const TASK_VIEWS = ['board', 'list'] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
 
 export type PriorityView = 'all' | 'high';
+export const DEADLINE_VIEWS = ['all', 'overdue', 'today', 'week', 'undated'] as const;
+export type DeadlineView = (typeof DEADLINE_VIEWS)[number];
 
 export const PRIORITY_VIEWS = [
   { value: 'all', label: 'All work' },
@@ -46,15 +49,32 @@ export function visibleTasks(
     priority = 'all',
     query = '',
     hideCompleted = false,
+    assignee = '',
+    deadline = 'all',
+    now = new Date(),
   }: {
     readonly priority?: PriorityView;
     readonly query?: string;
     readonly hideCompleted?: boolean;
+    readonly assignee?: string;
+    readonly deadline?: DeadlineView;
+    readonly now?: Date;
   } = {},
 ): ErpRecord[] {
   const needle = query.trim().toLowerCase();
+  const today = localIsoDay(now);
+  const weekEnd = addDays(today, 6);
   return tasks.filter((task) => {
     if (hideCompleted && isCompleted(task)) return false;
+    if (assignee && assigneeOf(task) !== assignee) return false;
+    if (deadline !== 'all') {
+      if (isCompleted(task)) return false;
+      const day = localDayOf(task['due_at']);
+      if (deadline === 'overdue' && dueInfo(task, now)?.tone !== 'bad') return false;
+      if (deadline === 'today' && day !== today) return false;
+      if (deadline === 'week' && (!day || day < today || day > weekEnd)) return false;
+      if (deadline === 'undated' && day) return false;
+    }
     if (priority === 'high') {
       const p = text(task, 'priority').toLowerCase();
       if (p !== 'high' && p !== 'urgent') return false;
@@ -97,7 +117,10 @@ export function taskGroupColumns(
         id: person.id,
         title: person.title,
         tone: person.id === UNASSIGNED ? ('warn' as const) : undefined,
-        meta: [`${formatCount(person.open)} open`, late ? `${formatCount(late)} overdue` : '']
+        meta: [
+          `${formatCount(shown.filter((task) => columnOf(task) === person.id && !isCompleted(task)).length)} open`,
+          late ? `${formatCount(late)} overdue` : '',
+        ]
           .filter(Boolean)
           .join(' · '),
       };
