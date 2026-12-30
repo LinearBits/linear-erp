@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   reading: null as string | null,
   keys: [] as (string | null)[],
   denied: [] as string[],
+  stale: null as string | null,
 }));
 
 const READ_AT = Date.now() - 2 * 60_000;
@@ -46,7 +47,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: failed ? undefined : entry?.[1],
       loading: state.reading !== null && key?.startsWith(state.reading) === true,
-      error: failed ? 'The server is unavailable' : null,
+      error:
+        failed || (state.stale && key?.startsWith(state.stale))
+          ? 'The server is unavailable'
+          : null,
       errorStatus: failed ? 503 : null,
       updatedAt: failed ? null : READ_AT,
       reload: vi.fn(),
@@ -86,6 +90,7 @@ afterEach(() => {
   state.reading = null;
   state.keys = [];
   state.denied = [];
+  state.stale = null;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -103,6 +108,43 @@ function renderAt(search: string) {
 }
 
 describe('ReportsOverviewPage', () => {
+  it('keeps the selected sales period when the library opens that report', () => {
+    renderAt('?range=this_month');
+    const library = within(screen.getByRole('region', { name: /^All reports/ }));
+    expect(library.getByRole('link', { name: /Sales report/ }).getAttribute('href')).toBe(
+      '/erp/reports/sales?range=this_month',
+    );
+    expect(library.getByRole('link', { name: /Transactions/ }).getAttribute('href')).toBe(
+      '/erp/reports/transactions',
+    );
+  });
+
+  it('filters favorites in the selected category and sorts the remaining reports by name', () => {
+    renderAt('');
+    const library = within(screen.getByRole('region', { name: /^All reports/ }));
+    fireEvent.change(library.getByLabelText('Report category'), { target: { value: 'Sales' } });
+    fireEvent.click(library.getByRole('button', { name: 'Pin Sales report' }));
+    fireEvent.click(library.getByRole('switch', { name: 'Favorites only' }));
+    expect(library.getAllByRole('link')).toHaveLength(1);
+    expect(library.getByRole('link', { name: /Sales report/ })).toBeTruthy();
+    fireEvent.click(library.getByRole('switch', { name: 'Favorites only' }));
+    fireEvent.change(library.getByLabelText('Sort reports'), { target: { value: 'name' } });
+    expect(library.getAllByRole('link')[0]?.textContent).toContain('End of day');
+  });
+
+  it('retains a failed refresh with a quiet retry and hides unavailable finance pivots', () => {
+    state.stale = 'reports:hub:sales';
+    state.denied = ['invoices:view', 'payments:view', 'expenses:view', 'journalentry:view'];
+    renderAt('');
+    const sales = within(screen.getByRole('region', { name: /^Sales/ }));
+    expect(sales.getByText('Mug')).toBeTruthy();
+    expect(sales.getByText('Could not refresh these figures')).toBeTruthy();
+    expect(sales.getByRole('button', { name: 'Try again' })).toBeTruthy();
+    const finance = within(screen.getByRole('region', { name: /^Money owed/ }));
+    expect(finance.queryByRole('link', { name: 'Invoices' })).toBeNull();
+    expect(finance.queryByRole('navigation', { name: 'Money owed pivots' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Transactions/ })).toBeNull();
+  });
   it('shows each area’s headline figures with when they were read, and every report screen', () => {
     renderAt('');
     for (const area of ['Sales', 'Money owed', 'Stock', 'Payroll']) {

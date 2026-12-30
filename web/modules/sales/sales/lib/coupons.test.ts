@@ -35,6 +35,9 @@ describe('coupons', () => {
     expect(couponUsage({ valid_from: '2026-12-01T00:00:00Z' }, today).state).toBe('scheduled');
     expect(couponUsage({ status: 'inactive' }, today).state).toBe('off');
     expect(couponUsage({ current_uses: 3 }, today)).toMatchObject({ fill: null, left: null });
+    expect(couponUsage({ valid_to: '2026-12-05' }, today).expiring).toBe(true);
+    expect(couponUsage({ valid_to: '2026-12-06' }, today).expiring).toBe(false);
+    expect(couponUsage({ status: 'inactive', valid_to: '2026-12-05' }, today).expiring).toBe(false);
   });
 
   it('counts redemptions per day and per coupon, released ones left out', () => {
@@ -49,6 +52,10 @@ describe('coupons', () => {
       [1, 3],
     ]);
     expect(redemptionsByCoupon(rows).get('a')).toEqual({ count: 2, discount: 8 });
+    expect(redemptionsByCoupon(rows, { from: '2026-11-27', to: '2026-11-27' }).get('a')).toEqual({
+      count: 1,
+      discount: 5,
+    });
     expect(redemptionsByCoupon(rows).has('b')).toBe(false);
   });
 

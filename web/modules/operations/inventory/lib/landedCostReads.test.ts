@@ -11,6 +11,36 @@ const page = (items: unknown[], total = items.length) => ({ items, total, hasMor
 afterEach(() => listEntities.mockReset());
 
 describe('received deliveries and their landed costs', () => {
+  it('retains active bill references and flags incomplete receipt costs', async () => {
+    listEntities
+      .mockResolvedValueOnce(page([{ id: 'r1' }]))
+      .mockResolvedValueOnce(
+        page(
+          [
+            {
+              id: 'lc1',
+              goods_receipt_id: 'r1',
+              status: 'allocated',
+              bill_reference: ' A-1 ',
+              total_cost: 1,
+            },
+            {
+              id: 'lc2',
+              goods_receipt_id: 'r1',
+              status: 'reversed',
+              bill_reference: 'A-2',
+              total_cost: 2,
+            },
+          ],
+          3,
+        ),
+      )
+      .mockResolvedValueOnce(page([], 3));
+    const receipts = await loadLandedReceipts(signal);
+    expect(receipts.incomplete).toBe(true);
+    expect(receipts.costs.get('r1')).toEqual({ count: 1, total: 1, references: ['A-1'] });
+  });
+
   it('asks which of the listed receipts have costs, however old the allocation is', async () => {
     listEntities.mockResolvedValueOnce(page([{ id: 'r1' }, { id: 'r2' }], 2)).mockResolvedValueOnce(
       page([

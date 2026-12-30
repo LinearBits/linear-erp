@@ -46,16 +46,18 @@ import { missingPackItems, normalizeTitle, ROLE_ONBOARDING_PACKS } from './onboa
 export function Checklist({
   entry,
   companyId,
+  readOnly = false,
   onChanged,
 }: {
   readonly entry: RosterEntry;
   readonly companyId: string | undefined;
+  readonly readOnly?: boolean;
   readonly onChanged: () => void;
 }) {
   const can = useErpCan();
   const toast = useToast();
-  const canComplete = can('tasks:update');
-  const canManage = can('employees:update');
+  const canComplete = !readOnly && can('tasks:update');
+  const canManage = !readOnly && can('employees:update');
   const canAdd = canManage && can('tasks:create') && Boolean(companyId);
   const canRemove = canManage && can('tasks:delete');
   const [title, setTitle] = useState('');
@@ -498,11 +500,16 @@ export function Checklist({
           </Btn>
         </form>
       )}
-      {!canComplete && total > 0 && (
+      {readOnly && (
+        <p className={cn(chromeText.xs, 'text-ink3')}>
+          Refresh the roster and checklist before making changes.
+        </p>
+      )}
+      {!readOnly && !canComplete && total > 0 && (
         <p className={cn(chromeText.xs, 'text-ink3')}>Ticking items off needs task edit access.</p>
       )}
       <ConfirmDialog
-        open={removing !== null}
+        open={canRemove && removing !== null}
         title="Remove this step?"
         body={
           removing
@@ -512,7 +519,7 @@ export function Checklist({
         confirmLabel="Remove step"
         busy={busy !== null && busy.startsWith('del:')}
         onConfirm={() => {
-          if (removing) void remove(removing);
+          if (canRemove && removing && !busy) void remove(removing);
         }}
         onClose={() => setRemoving(null)}
       />

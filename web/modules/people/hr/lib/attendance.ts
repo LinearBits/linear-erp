@@ -13,7 +13,7 @@ export const ATTENDANCE_FIELDS = [
 
 type AttendanceStatus = 'present' | 'late' | 'half_day' | 'on_leave' | 'absent';
 
-const ATTENDANCE_STATUSES: readonly {
+export const ATTENDANCE_STATUSES: readonly {
   readonly id: AttendanceStatus;
   readonly label: string;
   readonly tone: ErpTone;

@@ -17,7 +17,8 @@ import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { StudioStatBar } from '@erp/components/StudioStatBar';
 import { useModuleTitle } from '@erp/components/registryContext';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { countOf, showingOf } from '@erp/kit/format';
@@ -30,6 +31,7 @@ import {
 import { issueWords } from '../lib/issueWords';
 import { connectionsPath, runsPath } from '../lib/paths';
 import { listedWords } from '../lib/publication';
+import { START_KINDS, startKindOf } from '../lib/startEvents';
 import { recordTitle } from '../lib/valueChoices';
 import { listWaitingWorkflows, WAITING_WORKFLOWS_KEY } from '../lib/waitingVersions';
 import {
@@ -95,8 +97,8 @@ export default function WorkflowListPage() {
   const toast = useToast();
   const can = useErpCan();
   const moduleTitle = useModuleTitle();
-  const resource = useErpResource(WORKFLOWS_KEY, listWorkflows);
-  const waiting = useErpResource(WAITING_WORKFLOWS_KEY, listWaitingWorkflows);
+  const resource = useReviewResource(WORKFLOWS_KEY, listWorkflows);
+  const waiting = useReviewResource(WAITING_WORKFLOWS_KEY, listWaitingWorkflows);
   const catalog = useAutomationCatalog();
   useAutomationChangeSync(refreshWorkflows);
   const [query, setQuery] = useQueryText('q');
@@ -104,6 +106,12 @@ export default function WorkflowListPage() {
   const [sort, setSort] = useQueryParam<WorkflowSort | ''>('sort', '', { allowed: WORKFLOW_SORTS });
   const [app, setApp] = useQueryParam('app', '');
   const [record, setRecord] = useQueryParam('record', '');
+  const [start, setStart] = useQueryParam('start', '');
+  const [owner, setOwner] = useQueryParam('owner', '');
+  const [attention, setAttention] = useQueryParam<'waiting' | 'failed' | ''>('attention', '', {
+    allowed: ['waiting', 'failed'],
+  });
+  const saving = useRef(false);
   const [toggling, setToggling] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<WorkflowRow | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -111,6 +119,8 @@ export default function WorkflowListPage() {
   const [running, setRunning] = useState<WorkflowRow | null>(null);
   const mayCreate = can('workflows:create');
   const mayEdit = can('workflows:edit');
+  const mayDelete = can('workflows:delete');
+  const mayRun = can('workflows:manage');
   const adding = useNewWorkflow(mayCreate);
 
   const open = (id: string) =>
@@ -121,11 +131,46 @@ export default function WorkflowListPage() {
     [catalog.data, resource.data, waiting.data],
   );
   const counts = useMemo(() => workflowStateCounts(all), [all]);
-  const rows = useMemo(
-    () =>
-      sortWorkflows(filterWorkflows(all, { query, state, module: app, recordType: record }), sort),
-    [all, app, query, record, sort, state],
+  const rows = useMemo(() => {
+    const filtered = filterWorkflows(all, { query, state, module: app, recordType: record });
+    return sortWorkflows(
+      filtered.filter(
+        (row) =>
+          (!start || startKindOf(row.trigger || 'manual') === start) &&
+          (!owner || row.ownerName === owner) &&
+          (attention !== 'waiting' || row.waits) &&
+          (attention !== 'failed' || row.recent.failed > 0),
+      ),
+      sort,
+    );
+  }, [all, app, query, record, sort, state, start, owner, attention]);
+  const owners = useMemo(
+    () => all.flatMap((row) => (row.ownerName ? [[row.ownerName, row.ownerName] as const] : [])),
+    [all],
   );
+  const resourceError = resource.lastError ?? resource.error;
+  const waitingError = waiting.lastError ?? waiting.error;
+  const ready = Boolean(resource.data && !resourceError && !resource.loading);
+  const current = (row: WorkflowRow | null) => {
+    if (!ready || !row) return undefined;
+    return all.find(
+      (item) =>
+        item.id === row.id &&
+        item.updatedAt === row.updatedAt &&
+        item.name === row.name &&
+        item.trigger === row.trigger &&
+        item.enabled === row.enabled &&
+        item.recordType === row.recordType,
+    );
+  };
+  const canDelete = mayDelete && current(pendingDelete)?.canChange;
+  const canShare = mayEdit && current(sharing)?.canShare;
+  const canRun = mayRun && current(running)?.enabled;
+  useEffect(() => {
+    if (pendingDelete && !canDelete) setPendingDelete(null);
+    if (sharing && !canShare) setSharing(null);
+    if (running && !canRun) setRunning(null);
+  }, [pendingDelete, canDelete, sharing, canShare, running, canRun]);
   const apps = useMemo(
     () =>
       all
@@ -151,18 +196,24 @@ export default function WorkflowListPage() {
   ];
   const listRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const narrowed = Boolean(query.trim() || app || record) || state !== 'all';
+  const narrowed =
+    Boolean(query.trim() || app || record || start || owner || attention) || state !== 'all';
   const firstVisit = !narrowed && !resource.error && resource.data?.length === 0;
   const showAll = () => {
     setQuery('');
     setState('all');
     setApp(null);
     setRecord(null);
+    setStart(null);
+    setOwner(null);
+    setAttention(null);
   };
   const { activeKey } = useListCursor(rows, (row) => row.id, { onOpen: (row) => open(row.id) });
   useFocusRescue(listRef, { fallback: searchRef });
 
   const toggle = async (row: WorkflowRow, enabled: boolean) => {
+    if (saving.current || !mayEdit || !current(row)?.canChange) return;
+    saving.current = true;
     setToggling(row.id);
     try {
       const answer = await setWorkflowEnabled(row.id, enabled, row.updatedAt);
@@ -184,13 +235,15 @@ export default function WorkflowListPage() {
     } catch (err) {
       toast.push(errorMessage(err, 'Could not switch the workflow.'), 'error');
     } finally {
+      saving.current = false;
       setToggling(null);
       invalidateErpResources(WORKFLOWS_KEY);
     }
   };
 
   const remove = async () => {
-    if (!pendingDelete) return;
+    if (!pendingDelete || !canDelete || saving.current) return;
+    saving.current = true;
     setDeleting(true);
     try {
       await deleteWorkflow(pendingDelete.id);
@@ -199,6 +252,7 @@ export default function WorkflowListPage() {
     } catch (err) {
       toast.push(errorMessage(err, 'Could not delete the workflow.'), 'error');
     } finally {
+      saving.current = false;
       setDeleting(false);
       invalidateErpResources(WORKFLOWS_KEY);
     }
@@ -207,7 +261,7 @@ export default function WorkflowListPage() {
   const columns = workflowColumns({
     moduleTitle,
     toggling,
-    may: { edit: mayEdit, delete: can('workflows:delete'), run: can('workflows:manage') },
+    may: { edit: ready && mayEdit, delete: ready && mayDelete, run: ready && mayRun },
     onToggle: (row, enabled) => void toggle(row, enabled),
     onRun: setRunning,
     onShare: setSharing,
@@ -245,7 +299,7 @@ export default function WorkflowListPage() {
             Templates
           </ButtonLink>
           <RefreshButton
-            loading={resource.loading}
+            loading={resource.loading || waiting.loading}
             onClick={() => {
               resource.reload();
               waiting.reload();
@@ -276,11 +330,11 @@ export default function WorkflowListPage() {
             }
           />
         )}
-        {waiting.error && (
+        {waitingError && (
           <RefreshFailed
             quiet
             what="the versions that wait for approval"
-            error={waiting.error}
+            error={waitingError}
             onRetry={waiting.reload}
           />
         )}
@@ -364,6 +418,35 @@ export default function WorkflowListPage() {
                 options={records}
                 onChange={(next) => setRecord(next || null)}
               />
+              <FilterSelect
+                label="Starts"
+                everything="Any trigger"
+                value={start}
+                current={start}
+                options={START_KINDS.map(({ value, label }) => [value, label])}
+                onChange={(next) => setStart(next || null)}
+              />
+              <FilterSelect
+                label="Owner"
+                everything="Any owner"
+                value={owner}
+                current={owner}
+                options={owners}
+                onChange={(next) => setOwner(next || null)}
+              />
+              <FilterSelect
+                label="Review"
+                everything="All workflows"
+                value={attention}
+                current={attention}
+                options={[
+                  ['failed', 'Failed this week'],
+                  ['waiting', 'Awaiting approval'],
+                ]}
+                onChange={(next) =>
+                  setAttention(next === 'waiting' || next === 'failed' ? next : null)
+                }
+              />
             </>
           }
           end={
@@ -385,19 +468,19 @@ export default function WorkflowListPage() {
             onRetry={catalog.reload}
           />
         )}
-        {resource.error && !resource.data ? (
+        {resourceError && !resource.data ? (
           <LoadFailed
             title="Workflows could not be loaded"
-            error={resource.error}
+            error={resourceError}
             onRetry={resource.reload}
           />
         ) : (
           <div ref={listRef} className="contents">
-            {resource.error && (
+            {resourceError && (
               <RefreshFailed
                 quiet
                 what="the latest workflows"
-                error={resource.error}
+                error={resourceError}
                 onRetry={resource.reload}
               />
             )}
@@ -431,7 +514,7 @@ export default function WorkflowListPage() {
                           query,
                           onClear: showAll,
                           ...(query.trim() ? {} : { title: 'No workflow matches this filter' }),
-                          hint: 'Try another name, state, app or record.',
+                          hint: 'Try a different search or clear the filters.',
                         })
                       : { icon: <WorkflowIcon />, title: 'No workflows to show' }
                   }
@@ -441,13 +524,13 @@ export default function WorkflowListPage() {
           </div>
         )}
       </ErpStack>
-      {adding.start && (
+      {adding.start && mayCreate && (
         <NewWorkflowSheet {...adding.start} onCreated={open} onClose={adding.close} />
       )}
-      <RunNow workflow={running} onClose={() => setRunning(null)} />
-      <ShareSheet workflow={sharing} onClose={() => setSharing(null)} />
+      <RunNow workflow={canRun ? running : null} onClose={() => setRunning(null)} />
+      <ShareSheet workflow={canShare ? sharing : null} onClose={() => setSharing(null)} />
       <ConfirmDialog
-        open={pendingDelete !== null}
+        open={Boolean(canDelete)}
         title={`Delete ${pendingDelete?.name ?? 'workflow'}?`}
         body="Nothing starts it any more and it leaves this list."
         confirmLabel="Delete workflow"

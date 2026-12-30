@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listEntities } from '@erp-platform/api/client';
-import { loadRedemptions } from '../lib/couponsLoad';
+import { loadCoupons, loadRedemptions } from '../lib/couponsLoad';
 import CouponUsagePage from './CouponUsagePage';
 
 const coupons = {
@@ -37,7 +37,7 @@ const redemptions = {
   capped: false,
 };
 
-const state = vi.hoisted(() => ({ noCoupons: false, everAdded: 0 }));
+const state = vi.hoisted(() => ({ noCoupons: false, everAdded: 0, failed: false }));
 
 vi.mock('@erp-platform/api/client', () => ({ createEntity: vi.fn(), listEntities: vi.fn() }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -46,11 +46,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     data: key?.endsWith(':ever')
       ? { items: [], total: state.everAdded }
       : !key?.startsWith('entity:Coupon:')
-        ? redemptions
+        ? state.failed
+          ? undefined
+          : redemptions
         : state.noCoupons
           ? { items: [], total: 0 }
           : coupons,
-    error: null,
+    error: state.failed && key?.startsWith('entity:CouponRedemption:') ? 'Failed' : null,
     errorStatus: null,
     loading: false,
     reload: vi.fn(),
@@ -97,9 +99,47 @@ afterEach(() => {
   cleanup();
   state.noCoupons = false;
   state.everAdded = 0;
+  state.failed = false;
+  coupons.items[0]!.current_uses = 2;
 });
 
 describe('CouponUsagePage', () => {
+  it('includes coupons beyond the first requested page', async () => {
+    vi.mocked(listEntities).mockImplementation(async (_, params) => ({
+      items: [{ id: String(params?.page) }],
+      total: 2,
+      page: params?.page ?? 1,
+      size: 1,
+      hasMore: params?.page === 1,
+    }));
+    const result = await loadCoupons(new AbortController().signal);
+    expect(result.items).toEqual([{ id: '1' }, { id: '2' }]);
+  });
+
+  it('keeps redemption amounts unknown on a failed read', () => {
+    state.failed = true;
+    renderPage();
+    expect(screen.getByText('Redemptions did not load')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Coupons by use' });
+    expect(table.textContent).not.toContain('$0.00');
+    expect(within(table).getAllByText('—')).toHaveLength(6);
+    expect(screen.queryByRole('switch', { name: 'Only codes redeemed' })).toBeNull();
+  });
+
+  it('searches codes, filters by limit and switches to a discount trend', () => {
+    coupons.items[0]!.current_uses = 8;
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Coupon attention'), { target: { value: 'limit' } });
+    expect(screen.queryByText('AUTUMN')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find a coupon by code or name'), {
+      target: { value: 'AUT' },
+    });
+    expect(screen.getByText('No matching coupons')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('AUTUMN')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Discount' }));
+    expect(screen.getByRole('figure', { name: /^Coupon discount per day/ })).toBeTruthy();
+  });
   it("reads redemptions from the viewer's midnight on the first day", async () => {
     vi.mocked(listEntities).mockResolvedValue({
       items: [],

@@ -57,6 +57,49 @@ function renderAt(url: string) {
 }
 
 describe('NotificationPreferencesPage', () => {
+  it('pauses emails for a chosen duration and locks other switches during the write', async () => {
+    let finish!: (value: Record<string, unknown>) => void;
+    erpRequest.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderAt('/erp/collaboration/notification-preferences');
+    fireEvent.change(screen.getByLabelText('Pause emails for'), { target: { value: '1' } });
+    const start = Date.now();
+    fireEvent.click(screen.getByRole('switch', { name: /^Do not disturb/ }));
+    const mentions = screen.getByRole('switch', { name: /^Mentions/ });
+    expect(mentions).toHaveProperty('disabled', true);
+    fireEvent.click(mentions);
+    expect(erpRequest).toHaveBeenCalledTimes(1);
+    expect(erpRequest).toHaveBeenCalledWith('/api/v1/auth/me', {
+      method: 'PATCH',
+      body: { notification_preferences: { dnd: { enabled: true, until: expect.any(String) } } },
+    });
+    const [, request] = erpRequest.mock.calls[0] as unknown as [
+      string,
+      { body: { notification_preferences: { dnd: { until: string } } } },
+    ];
+    expect(
+      Date.parse(request.body.notification_preferences.dnd.until) - start,
+    ).toBeGreaterThanOrEqual(3_600_000);
+    expect(Date.parse(request.body.notification_preferences.dnd.until) - start).toBeLessThan(
+      3_601_000,
+    );
+    await act(async () => finish({}));
+    expect(mentions).toHaveProperty('disabled', false);
+  });
+
+  it('filters by current channel and updates every type in one request', async () => {
+    renderAt('/erp/collaboration/notification-preferences?channel=email');
+    fireEvent.change(screen.getByLabelText('Show notification types'), { target: { value: 'on' } });
+    expect(screen.queryByRole('switch', { name: /^Mentions/ })).toBeNull();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /^Turn off all/ })));
+    expect(erpRequest).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/No matching types/)).toBeTruthy();
+  });
+
   it('saves a switch at once', async () => {
     renderAt('/erp/collaboration/notification-preferences');
     const mentions = screen.getByRole('switch', { name: /^Mentions/ });

@@ -111,7 +111,7 @@ const AGING = {
 };
 
 function seed() {
-  mocks.answers['fn:getOpenItems:'] = { as_of: '2026-11-30', items: ITEMS };
+  mocks.answers['fn:getOpenItems:'] = { as_of: '2026-11-30', items: ITEMS, total: 350 };
   mocks.answers['fn:getARAgingReport:'] = AGING;
   mocks.answers['fn:getAPAgingReport:'] = AGING;
 }
@@ -121,9 +121,14 @@ function Where() {
   return <output aria-label="Location">{location.search}</output>;
 }
 
-function renderAt(page: ReactNode, url = '/', items: readonly unknown[] = ITEMS) {
+function renderAt(
+  page: ReactNode,
+  url = '/',
+  items: readonly unknown[] = ITEMS,
+  total = items === ITEMS ? 350 : undefined,
+) {
   seed();
-  mocks.answers['fn:getOpenItems:'] = { as_of: '2026-11-30', items };
+  mocks.answers['fn:getOpenItems:'] = { as_of: '2026-11-30', items, total };
   render(
     <MemoryRouter initialEntries={[url]}>
       {page}
@@ -163,6 +168,22 @@ afterEach(() => {
 });
 
 describe('Accounts receivable and payable', () => {
+  it('allows CSV export with a balance greater than the number of open items', () => {
+    renderAt(<ReceivablesPage />);
+    expect(
+      screen.getByRole('button', { name: /Download .* as CSV/ }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
+  it('blocks payments and exports when the listed amounts do not match the balance', () => {
+    renderAt(<ReceivablesPage />, '/?view=items', [ITEMS[0]], 350);
+    expect(screen.getByText(/Open items do not match the reported balance/)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download .* as CSV/ }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Record payment' })).toBeNull();
+  });
+
   it('filters credits and payments independently and shows the matching balance', () => {
     const credit = { ...ITEMS[0], id: 'cn', type: 'credit_note', number: 'CN-1', amount: -20 };
     const payment = {
@@ -312,6 +333,31 @@ describe('Accounts receivable and payable', () => {
 });
 
 describe('Aging reports', () => {
+  it('exports real monetary totals and blocks incomplete reports', () => {
+    renderAt(<ArAgingPage />);
+    const download = () => screen.getByRole('button', { name: /Download .* as CSV/ });
+    expect(download().hasAttribute('disabled')).toBe(false);
+    mocks.answers['fn:getARAgingReport:'] = { ...AGING, incomplete: true };
+    fireEvent.change(screen.getByLabelText('Find customers'), { target: { value: 'acme' } });
+    expect(download().hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText(/The report is incomplete/)).toBeTruthy();
+  });
+
+  it('shows an overdue party with a zero net balance and an offset in the current bucket', () => {
+    renderAt(
+      <ArAgingPage />,
+      '/?as_of=2026-11-30',
+      [ITEMS[0], { ...ITEMS[0], id: 'p1', kind: 'payment', date: '2026-11-30', amount: -100 }],
+      0,
+    );
+    fireEvent.click(screen.getByRole('switch', { name: /with something past due/ }));
+    const table = screen.getByRole('table', { name: 'Receivables aging by customer' });
+    expect(within(table).getByText('Acme')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download .* as CSV/ }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
   it('filters the party table by name and credit balance and keeps the report date on links', () => {
     renderAt(<ArAgingPage />, '/?as_of=2026-11-30', [
       ...ITEMS,

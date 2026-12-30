@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import { chromeText, cn, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -174,6 +174,7 @@ function SchemaFormBody({
   level,
   withSectionNavigation,
   onDirtyChange,
+  onSavingChange,
 }: {
   readonly schema: ModuleSettingsSchema;
   readonly saved: Readonly<Record<string, SettingValue>>;
@@ -181,6 +182,7 @@ function SchemaFormBody({
   readonly level: HeadingLevel;
   readonly withSectionNavigation: boolean;
   readonly onDirtyChange: ((dirty: boolean) => void) | undefined;
+  readonly onSavingChange: ((saving: boolean) => void) | undefined;
 }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
@@ -195,6 +197,8 @@ function SchemaFormBody({
   const [error, setError] = useSaveError(baseline);
   const { errors: fieldErrors, report: reportErrors, clear: clearError } = useFieldErrors(baseline);
   const [saving, setSaving] = useState(false);
+  const pending = useRef(false);
+  const [showDefaults, setShowDefaults] = useState(false);
   const holdFocus = useFocusKeeper(formRef, saving);
   const reportInvalid = useInvalidFocus(formRef);
   const standaloneDirty = !onDirtyChange && dirty;
@@ -204,7 +208,7 @@ function SchemaFormBody({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canWrite || saving) return;
+    if (!canWrite || pending.current) return;
     const next: Record<string, SettingValue> = {};
     const problems: Record<string, string> = {};
     for (const field of schemaFields(schema)) {
@@ -226,7 +230,9 @@ function SchemaFormBody({
       markSaved(draft);
       return;
     }
+    pending.current = true;
     setSaving(true);
+    onSavingChange?.(true);
     setError(null);
     try {
       await callErpFunction('saveModuleSettings', { category: schema.category, values });
@@ -236,7 +242,9 @@ function SchemaFormBody({
     } catch (err) {
       setError(errorText(err, 'Could not save these settings.'));
     } finally {
+      pending.current = false;
       setSaving(false);
+      onSavingChange?.(false);
     }
   };
 
@@ -253,14 +261,46 @@ function SchemaFormBody({
     const controls = (
       <SettingRows framed={withSectionNavigation}>
         {section.fields.map((field) => (
-          <SettingControl
-            key={field.key}
-            field={field}
-            value={draft[field.key] ?? ''}
-            error={fieldErrors[field.key]}
-            disabled={!canWrite || saving}
-            onChange={(value) => change(field.key, value)}
-          />
+          <div key={field.key} className="contents">
+            <SettingControl
+              field={field}
+              value={draft[field.key] ?? ''}
+              error={fieldErrors[field.key]}
+              disabled={!canWrite || saving}
+              onChange={(value) => change(field.key, value)}
+            />
+            {withSectionNavigation &&
+              (showDefaults || draft[field.key] !== baseline[field.key]) && (
+                <div
+                  className={cn(
+                    chromeText.xs,
+                    'flex flex-wrap items-center justify-end gap-2 text-ink3',
+                  )}
+                >
+                  {showDefaults && (
+                    <span>Default {describeSetting(field, field.defaultValue)}</span>
+                  )}
+                  {draft[field.key] !== baseline[field.key] && (
+                    <Btn
+                      size="xs"
+                      type="button"
+                      variant="quiet"
+                      disabled={!canWrite || saving}
+                      aria-label={`Undo ${field.label}`}
+                      onClick={() => {
+                        holdFocus();
+                        change(
+                          field.key,
+                          baseline[field.key] ?? settingInputValue(field, field.defaultValue),
+                        );
+                      }}
+                    >
+                      Undo change
+                    </Btn>
+                  )}
+                </div>
+              )}
+          </div>
         ))}
       </SettingRows>
     );
@@ -287,6 +327,9 @@ function SchemaFormBody({
     >
       {withSectionNavigation && sectionLinks.length > 1 && (
         <SettingsSectionNav sections={sectionLinks} />
+      )}
+      {withSectionNavigation && (
+        <ErpSwitch label="Show defaults" checked={showDefaults} onChange={setShowDefaults} />
       )}
       {!canWrite && (
         <ReadOnlyNote>You can see these settings. An owner or admin can change them.</ReadOnlyNote>
@@ -323,6 +366,7 @@ export function SchemaSettingsForm({
   quietFailure = false,
   withSectionNavigation = false,
   onDirtyChange,
+  onSavingChange,
 }: {
   readonly schema: ModuleSettingsSchema;
   readonly level?: HeadingLevel | undefined;
@@ -330,6 +374,7 @@ export function SchemaSettingsForm({
   readonly withSectionNavigation?: boolean | undefined;
   /** For a page that can switch this form away: it then owns the unsaved-changes prompt. */
   readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
+  readonly onSavingChange?: ((saving: boolean) => void) | undefined;
 }) {
   const settings = useModuleSettingsRows(schema.category);
   const saved = useMemo(
@@ -367,10 +412,11 @@ export function SchemaSettingsForm({
         key={schema.category}
         schema={schema}
         saved={saved}
-        canWrite={settings.data?.can_write === true}
+        canWrite={settings.data?.can_write === true && !readError && !settings.loading}
         level={level}
         withSectionNavigation={withSectionNavigation}
         onDirtyChange={onDirtyChange}
+        onSavingChange={onSavingChange}
       />
     </>
   );

@@ -1,12 +1,22 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { SlidersHorizontalIcon } from 'lucide-react';
-import { chromeText, cn, focusRing, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
-import { useErpCompany } from '@erp/hooks/useErpSession';
+import { useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import {
   ERP_DENSITIES,
+  DEFAULT_ERP_PREFS,
   ERP_DENSITY_LABEL,
   updateErpPrefs,
   useErpPrefs,
@@ -24,6 +34,7 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import {
   CURRENCY_DISPLAYS,
   DATE_STYLES,
+  DEFAULT_PREFERENCES,
   LOCALE_OPTIONS,
   preferencesPatch,
   previewFormats,
@@ -73,12 +84,27 @@ const SCREEN_SWITCHES: readonly {
   },
 ];
 
+const screenChoices = ({
+  density,
+  contentWidth,
+  showLedes,
+  showKpis,
+  focusMode,
+  railFocus,
+}: ErpPrefs) => ({ density, contentWidth, showLedes, showKpis, focusMode, railFocus });
+
 function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
-  const flip = (key: ScreenSwitch, on: boolean) => updateErpPrefs((p) => ({ ...p, [key]: on }));
+  const [previous, setPrevious] = useState<ReturnType<typeof screenChoices> | null>(null);
+  const defaults = screenChoices(DEFAULT_ERP_PREFS);
+  const isDefault = JSON.stringify(screenChoices(prefs)) === JSON.stringify(defaults);
+  const change = (next: Partial<ReturnType<typeof screenChoices>>) => {
+    setPrevious(null);
+    updateErpPrefs((p) => ({ ...p, ...next }));
+  };
   return (
     <ErpSection
       title="Screens"
-      description="Applies at once, in this browser."
+      description="Screen changes apply immediately."
       domId="screen-preferences"
       className="scroll-mt-6"
       landmark
@@ -89,7 +115,7 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
             label="Density"
             options={DENSITY_OPTIONS}
             value={prefs.density}
-            onChange={(density) => updateErpPrefs((p) => ({ ...p, density }))}
+            onChange={(density) => change({ density })}
           />
         </SettingRow>
         <SettingRow label="Page width">
@@ -97,7 +123,7 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
             label="Page width"
             options={WIDTH_OPTIONS}
             value={prefs.contentWidth}
-            onChange={(contentWidth) => updateErpPrefs((p) => ({ ...p, contentWidth }))}
+            onChange={(contentWidth) => change({ contentWidth })}
           />
         </SettingRow>
         {SCREEN_SWITCHES.map((item) => (
@@ -107,18 +133,46 @@ function ScreensPanel({ prefs }: { readonly prefs: ErpPrefs }) {
             label={item.label}
             hint={item.hint}
             checked={prefs[item.key]}
-            onChange={(on) => flip(item.key, on)}
+            onChange={(on) => change({ [item.key]: on })}
           />
         ))}
       </SettingRows>
+      <div className="flex gap-2 px-3 py-2">
+        {previous && isDefault ? (
+          <Btn variant="quiet" onClick={() => change(previous)}>
+            Undo screen reset
+          </Btn>
+        ) : (
+          <Btn
+            variant="quiet"
+            disabled={isDefault}
+            onClick={() => {
+              setPrevious(screenChoices(prefs));
+              updateErpPrefs((p) => ({ ...p, ...defaults }));
+            }}
+          >
+            Reset screens
+          </Btn>
+        )}
+      </div>
     </ErpSection>
   );
 }
 
-function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
+function PreferencesForm({
+  saved,
+  appSettings,
+  blocked,
+}: {
+  readonly saved: DisplayPreferences;
+  readonly appSettings: unknown;
+  readonly blocked: boolean;
+}) {
   const toast = useToast();
   const company = useErpCompany();
   const formRef = useRef<HTMLFormElement>(null);
+  const [source, setSource] = useState(saved);
+  const [sample, setSample] = useState(String(SAMPLE_AMOUNT));
   const {
     draft: prefs,
     saved: baseline,
@@ -126,28 +180,44 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
     setDraft,
     discard,
     markSaved,
-  } = useSettingsDraft(saved);
+  } = useSettingsDraft(source);
   const [error, setError] = useSaveError(baseline);
   const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const changed = JSON.stringify(source) !== JSON.stringify(saved);
+  if (changed && (!dirty || error) && !saving) setSource(saved);
   const holdFocus = useFocusKeeper(formRef, saving);
   const prompt = useSettingsDraftGuard(dirty);
   const now = useMemo(() => new Date(), []);
-  const preview = previewFormats(prefs, now, SAMPLE_AMOUNT, company?.currency, company?.timezone);
+  const amount = Number(sample);
+  const validAmount = sample.trim() !== '' && Number.isFinite(amount);
+  const preview = previewFormats(
+    prefs,
+    now,
+    validAmount ? amount : 0,
+    company?.currency,
+    company?.timezone,
+  );
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!dirty || saving) return;
+    if (!dirty || saving || writing.current || blocked || changed) return;
+    writing.current = true;
     holdFocus();
     setSaving(true);
     setError(null);
     try {
-      await erpRequest('/api/v1/auth/me', { method: 'PATCH', body: preferencesPatch(prefs) });
+      await erpRequest('/api/v1/auth/me', {
+        method: 'PATCH',
+        body: preferencesPatch(prefs, appSettings),
+      });
       markSaved(prefs);
       invalidateErpResources('settings:me');
       toast.push('Preferences saved', 'success');
     } catch (err) {
       setError(errorText(err, 'Could not save your preferences.'));
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
@@ -204,23 +274,63 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
               />
             </SettingRow>
           </SettingRows>
+          <div className="px-3 py-2">
+            <Btn
+              type="button"
+              variant="quiet"
+              disabled={saving || JSON.stringify(prefs) === JSON.stringify(DEFAULT_PREFERENCES)}
+              onClick={() => setDraft(() => DEFAULT_PREFERENCES)}
+            >
+              Use default formats
+            </Btn>
+          </div>
+          {changed && dirty && (
+            <ErpFormError className="m-3">
+              Your saved formats changed. Discard edits to load the latest preferences.
+            </ErpFormError>
+          )}
           {error && (
             <div className="px-[var(--erp-panel-pad,0.75rem)] pb-3">
               <ErpFormError>{error}</ErpFormError>
             </div>
           )}
-          <SaveBar
-            dirty={dirty}
-            saving={saving}
-            saveLabel="Save preferences"
-            onDiscard={() => {
-              holdFocus();
-              discard();
-            }}
-          />
+          {dirty && (blocked || changed) ? (
+            <Btn
+              variant="quiet"
+              type="button"
+              disabled={saving}
+              onClick={() => {
+                holdFocus();
+                setSource(saved);
+                discard();
+              }}
+            >
+              Discard changes
+            </Btn>
+          ) : (
+            <SaveBar
+              dirty={dirty}
+              saving={saving}
+              saveLabel="Save preferences"
+              onDiscard={() => {
+                holdFocus();
+                discard();
+              }}
+            />
+          )}
           {prompt}
         </form>
       </ErpSection>
+      <label className="flex flex-wrap items-center gap-2">
+        <span className={cn(chromeText.sm, 'text-ink2')}>Preview amount</span>
+        <TextInput
+          type="number"
+          step="any"
+          className="max-w-48"
+          value={sample}
+          onChange={(event) => setSample(event.target.value)}
+        />
+      </label>
       <KpiRow label="Format preview" live essential>
         <StatTile label="Date" value={preview.date} hint="Today" />
         <StatTile
@@ -228,8 +338,12 @@ function PreferencesForm({ saved }: { readonly saved: DisplayPreferences }) {
           value={preview.dateTime}
           hint={company?.timezone ?? 'Browser time'}
         />
-        <StatTile label="Number" value={preview.number} />
-        <StatTile label="Amount" value={preview.money} hint={company?.currency ?? 'No currency'} />
+        <StatTile label="Number" value={validAmount ? preview.number : '—'} />
+        <StatTile
+          label="Amount"
+          value={validAmount ? preview.money : '—'}
+          hint={company?.currency ?? 'No currency'}
+        />
       </KpiRow>
     </SettingCards>
   );
@@ -246,6 +360,13 @@ export default function PreferencesPage() {
   const company = useErpCompany();
   const prefs = useErpPrefs();
   const me = useMe();
+  const session = useErpSession();
+  const accountKey = JSON.stringify([
+    session.status === 'ready' ? session.epoch : null,
+    me.data?.['id'],
+  ]);
+  const error = me.lastError || me.error;
+  const refused = [401, 403, 404, 410].includes(me.lastErrorStatus ?? me.errorStatus ?? 0);
   const saved = useMemo(
     () => (me.data ? readPreferences(me.data['app_settings']) : null),
     [me.data],
@@ -263,23 +384,34 @@ export default function PreferencesPage() {
       <ErpStack>
         <SettingsSectionNav sections={SECTIONS} />
         <div id={saved ? undefined : 'display-formats'} className="scroll-mt-6">
-          {me.error && !me.data ? (
-            <LoadFailed
-              title="Could not load your preferences"
-              error={me.error}
-              onRetry={me.reload}
-            />
+          {error && (!me.data || refused) ? (
+            <LoadFailed title="Could not load your preferences" error={error} onRetry={me.reload} />
           ) : !saved ? (
             <ErpStack tight role="status" aria-busy="true" aria-label="Loading preferences">
               <Skeleton className="h-20" />
               <Skeleton className="h-36" />
             </ErpStack>
           ) : (
-            <PreferencesForm saved={saved} />
+            <>
+              {error && (
+                <LoadFailed
+                  quiet
+                  title="Could not refresh your preferences"
+                  error={error}
+                  onRetry={me.reload}
+                />
+              )}
+              <PreferencesForm
+                key={accountKey}
+                saved={saved}
+                appSettings={me.data?.['app_settings']}
+                blocked={me.loading || Boolean(error)}
+              />
+            </>
           )}
         </div>
         <SettingCards>
-          <ScreensPanel prefs={prefs} />
+          <ScreensPanel key={accountKey} prefs={prefs} />
           <ErpSection title="Company defaults" domId="company-defaults" className="scroll-mt-6">
             <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
               <FactRow label="Company" value={company?.name ?? '—'} />

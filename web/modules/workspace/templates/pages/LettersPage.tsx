@@ -72,7 +72,7 @@ export default function LettersPage() {
     >
       {template ? (
         <LetterWriter
-          key={template.id}
+          key={`${template.id}:${canSeePay}`}
           template={template}
           templates={templates}
           reader={reader}

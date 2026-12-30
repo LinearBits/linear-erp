@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { Trash2Icon } from 'lucide-react';
-import { Btn, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
@@ -11,6 +11,16 @@ import { removeSsoConfig, updateSsoConfig, type SsoConfig, type SsoPatch } from 
 import { parseDomains } from '../lib/workspaceAdmin';
 import { errorText } from '../lib/format';
 import { SettingForm, SettingRow } from '../components/SettingsSection';
+
+function validIssuer(value: string) {
+  if (!/^https:\/\//i.test(value) || /[\s\\?#]/.test(value)) return false;
+  try {
+    const url = new URL(value);
+    return Boolean(url.hostname && !url.username && !url.password);
+  } catch {
+    return false;
+  }
+}
 
 /** Only the fields that changed, so a save never overwrites what the form did not touch. */
 function patchOf(
@@ -42,13 +52,22 @@ type SsoField = 'issuer' | 'clientId' | 'secret' | 'domains';
 export function SsoForm({
   saved,
   canEdit,
+  blocked,
+  refresh,
 }: {
   readonly saved: SsoConfig;
   readonly canEdit: boolean;
+  readonly blocked: boolean;
+  readonly refresh: number;
 }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [base, setBase] = useState(saved);
+  const [lastRead, setLastRead] = useState(saved);
+  const [lastRefresh, setLastRefresh] = useState(refresh);
+  const [conflict, setConflict] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const writing = useRef(false);
   const [enabled, setEnabled] = useState(saved.enabled);
   const [label, setLabel] = useState(saved.providerLabel);
   const [issuer, setIssuer] = useState(saved.issuer);
@@ -75,11 +94,41 @@ export function SsoForm({
     trust,
   });
   const dirty = Object.keys(patch).length > 0 || domains.invalid.length > 0;
-  const off = !canEdit || saving;
-  useUnsavedChanges(dirty);
+  const off = !canEdit || saving || blocked || conflict || removing !== null || confirming;
+  const identityChanged = issuer.trim() !== base.issuer || clientId.trim() !== base.clientId;
+  const mustReplace = base.hasClientSecret && identityChanged;
+  const hasSecret = base.hasClientSecret && !mustReplace;
+  const reset = (next: SsoConfig) => {
+    setBase(next);
+    setEnabled(next.enabled);
+    setLabel(next.providerLabel);
+    setIssuer(next.issuer);
+    setClientId(next.clientId);
+    setSecret('');
+    setDomainText(next.domainAllowlist.join('\n'));
+    setTrust(next.trustProviderEmail);
+    setInvalid(null);
+    setError(null);
+    setConflict(false);
+    setConfirming(false);
+    setRemoving(null);
+  };
+  if (lastRead !== saved || refresh !== lastRefresh) {
+    setLastRead(saved);
+    setLastRefresh(refresh);
+    setSecret('');
+    setConfirming(false);
+    setRemoving(null);
+    if (JSON.stringify(saved) !== JSON.stringify(lastRead)) {
+      if (dirty && !saving) setConflict(true);
+      else reset(saved);
+    }
+  }
+  useUnsavedChanges(dirty && !saving && canEdit);
   const errorOf = (field: SsoField) => (invalid?.field === field ? invalid.message : null);
   const edited = (field: SsoField) => {
     if (invalid?.field === field) setInvalid(null);
+    setError(null);
   };
 
   const reject = (field: SsoField, message: string) => {
@@ -89,6 +138,7 @@ export function SsoForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (off || !dirty || writing.current) return;
     if (domains.invalid.length > 0) {
       reject('domains', `Not an email domain: ${domains.invalid.join(', ')}`);
       return;
@@ -100,7 +150,7 @@ export function SsoForm({
       );
       return;
     }
-    if (issuer.trim() && !/^https:\/\//i.test(issuer.trim())) {
+    if (issuer.trim() && !validIssuer(issuer.trim())) {
       reject('issuer', 'The issuer is the identity provider’s https address.');
       return;
     }
@@ -110,9 +160,13 @@ export function SsoForm({
         ? 'issuer'
         : !clientId.trim()
           ? 'clientId'
-          : !base.hasClientSecret && !secret.trim()
+          : !hasSecret && !secret.trim()
             ? 'secret'
             : null;
+    if (mustReplace && !secret.trim()) {
+      reject('secret', 'Enter a new secret for this issuer and client ID.');
+      return;
+    }
     if (missing) {
       reject(
         missing,
@@ -120,12 +174,23 @@ export function SsoForm({
       );
       return;
     }
+    if ((enabled && !base.enabled) || (trust && !base.trustProviderEmail)) {
+      setConfirming(true);
+      return;
+    }
+    await save();
+  };
+
+  const save = async () => {
+    if (!canEdit || blocked || conflict || writing.current || !dirty) return;
+    writing.current = true;
+    setConfirming(false);
     setSaving(true);
     setInvalid(null);
     setError(null);
     try {
       await updateSsoConfig(patch);
-      setBase({
+      reset({
         ...base,
         enabled,
         providerLabel: label.trim(),
@@ -135,39 +200,35 @@ export function SsoForm({
         trustProviderEmail: trust,
         hasClientSecret: base.hasClientSecret || Boolean(secret.trim()),
       });
-      setSecret('');
       invalidateErpResources('access:sso');
       toast.push(enabled ? 'Single sign-on saved' : 'Single sign-on settings saved', 'success');
     } catch (err) {
       setError(errorText(err, 'Single sign-on did not save.'));
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
 
   const remove = async () => {
+    if (!canEdit || blocked || conflict || writing.current || removing !== 'ask') return;
+    writing.current = true;
     setRemoving('busy');
     try {
-      await removeSsoConfig();
+      reset(await removeSsoConfig());
       invalidateErpResources('access:sso');
       toast.push('Single sign-on removed: everyone signs in with a password', 'success');
       setRemoving(null);
     } catch (err) {
       toast.push(errorText(err, 'Could not remove single sign-on.'), 'error');
       setRemoving('ask');
+    } finally {
+      writing.current = false;
     }
   };
 
   const cancel = () => {
-    setEnabled(base.enabled);
-    setLabel(base.providerLabel);
-    setIssuer(base.issuer);
-    setClientId(base.clientId);
-    setSecret('');
-    setDomainText(base.domainAllowlist.join('\n'));
-    setTrust(base.trustProviderEmail);
-    setInvalid(null);
-    setError(null);
+    reset(conflict ? saved : base);
   };
 
   return (
@@ -176,18 +237,22 @@ export function SsoForm({
         ref={formRef}
         noValidate
         onSubmit={(e) => void submit(e)}
-        error={error}
+        error={
+          conflict
+            ? 'Single sign-on changed elsewhere. Load the latest configuration before saving.'
+            : error
+        }
         dirty={dirty}
         saving={saving}
         saveLabel="Save"
-        canEdit={canEdit}
+        canEdit={canEdit && !blocked && !conflict}
         onCancel={cancel}
         actions={
           (base.enabled || base.issuer || base.clientId) && (
             <Btn
               variant="quiet"
               icon={<Trash2Icon className="size-3.5" />}
-              disabled={saving}
+              disabled={off}
               onClick={() => setRemoving('ask')}
             >
               Remove configuration
@@ -195,6 +260,11 @@ export function SsoForm({
           )
         }
       >
+        {conflict && (
+          <Btn type="button" variant="quiet" disabled={blocked || saving} onClick={cancel}>
+            Load latest configuration
+          </Btn>
+        )}
         <ErpSwitch
           checked={enabled}
           onChange={setEnabled}
@@ -232,6 +302,7 @@ export function SsoForm({
               spellCheck={false}
               placeholder="https://login.example.com"
               onChange={(e) => {
+                if (e.target.value.trim() !== issuer.trim()) setSecret('');
                 setIssuer(e.target.value);
                 edited('issuer');
               }}
@@ -247,6 +318,7 @@ export function SsoForm({
               disabled={off}
               spellCheck={false}
               onChange={(e) => {
+                if (e.target.value.trim() !== clientId.trim()) setSecret('');
                 setClientId(e.target.value);
                 edited('clientId');
               }}
@@ -256,9 +328,11 @@ export function SsoForm({
         <SettingRow
           label="Client secret"
           hint={
-            base.hasClientSecret
-              ? 'A secret is saved. Enter a new one only to replace it.'
-              : 'Required before turning sign-on on.'
+            mustReplace
+              ? 'Changing the issuer or client ID requires a new secret.'
+              : hasSecret
+                ? 'A secret is saved. Enter a new one only to replace it.'
+                : 'Required before turning sign-on on.'
           }
           error={errorOf('secret')}
         >
@@ -269,7 +343,7 @@ export function SsoForm({
               autoComplete="new-password"
               value={secret}
               disabled={off}
-              placeholder={base.hasClientSecret ? 'Saved' : ''}
+              placeholder={hasSecret ? 'Saved' : ''}
               onChange={(e) => {
                 setSecret(e.target.value);
                 edited('secret');
@@ -279,7 +353,7 @@ export function SsoForm({
         </SettingRow>
         <SettingRow
           label="Allowed email domains"
-          hint="One per line. Only people with these email domains can use single sign-on."
+          hint="Use one domain per line or separate domains with commas."
           error={errorOf('domains')}
         >
           {(id) => (
@@ -298,6 +372,12 @@ export function SsoForm({
             />
           )}
         </SettingRow>
+        <p role="status" className={cn(chromeText.sm, 'px-3 text-ink2')}>
+          {domains.valid.length
+            ? `Allowed domains: ${domains.valid.join(', ')}`
+            : 'No domain restrictions entered.'}
+          {domains.invalid.length > 0 && ` Check: ${domains.invalid.join(', ')}`}
+        </p>
         <ErpSwitch
           checked={trust}
           onChange={setTrust}
@@ -323,13 +403,22 @@ export function SsoForm({
         )}
       </SettingForm>
       <ConfirmDialog
-        open={removing !== null}
+        open={removing !== null && canEdit && !blocked && !conflict}
         title="Remove single sign-on?"
         body="Clears the provider, client details and domains. Everyone signs in with their password from then on."
         confirmLabel="Remove"
         busy={removing === 'busy'}
         onClose={() => setRemoving(null)}
         onConfirm={() => void remove()}
+      />
+      <ConfirmDialog
+        open={confirming && canEdit && !blocked && !conflict}
+        title="Save sign-in changes?"
+        body={`${enabled ? 'Single sign-on will be enabled.' : 'Single sign-on will stay off.'} ${trust ? 'The provider’s email can link existing members without a verified-email claim.' : ''} ${domains.valid.length ? `Allowed domains: ${domains.valid.join(', ')}.` : 'No domain restrictions are set.'}`}
+        confirmLabel="Save changes"
+        busy={saving}
+        onClose={() => setConfirming(false)}
+        onConfirm={() => void save()}
       />
     </>
   );

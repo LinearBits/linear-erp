@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CheckCircle2Icon,
   FileSpreadsheetIcon,
@@ -6,8 +6,8 @@ import {
   TriangleAlertIcon,
   UploadIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Meter } from '@linearbits/sdk/ui';
-import { countOf, formatCount, formatList, showingOf } from '@erp/kit/format';
+import { Btn, chromeText, cn, Meter, Pager } from '@linearbits/sdk/ui';
+import { countOf, formatCount, formatList } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { KpiRow } from '@erp/components/HubParts';
@@ -54,6 +54,7 @@ export function ImportCheck({
   readonly onStart: () => void;
 }) {
   const run = check.state === 'ready' ? check.run : null;
+  const [page, setPage] = useState(0);
   const columns = useMemo<DataTableColumn<Record<string, unknown>>[]>(
     () =>
       target.fields
@@ -79,7 +80,10 @@ export function ImportCheck({
     const out = new Set(
       (run?.notes ?? []).filter((n) => n.status !== 'to_update').map((n) => n.line),
     );
-    return plan.records.filter((_record, i) => !out.has(plan.lines[i] ?? -1));
+    return plan.records.flatMap((record, i) => {
+      const line = plan.lines[i] ?? i + 2;
+      return out.has(line) ? [] : [{ ...record, fileLine: line }];
+    });
   }, [plan, run]);
 
   const back = (
@@ -128,6 +132,7 @@ export function ImportCheck({
 
   const { counts } = run;
   const ready = rowsLeft(run);
+  const start = page * PREVIEW_ROWS;
   const ignored = run.ignored_fields.map(
     (key) => target.fields.find((f) => f.key === key)?.label ?? key,
   );
@@ -183,23 +188,39 @@ export function ImportCheck({
         title="Rows that go in"
         count={ready}
         description={
-          ready > PREVIEW_ROWS
-            ? `${showingOf(PREVIEW_ROWS, ready, 'row')}: the first ones, as they will be saved.`
+          goingIn.length > PREVIEW_ROWS
+            ? `${formatCount(start + 1)}–${formatCount(Math.min(start + PREVIEW_ROWS, goingIn.length))} of ${countOf(goingIn.length, 'row')}`
             : undefined
         }
         landmark
       >
         <DataTable
           label="Rows to import"
-          columns={columns}
-          rows={goingIn.slice(0, PREVIEW_ROWS)}
-          rowKey={(_row, i) => String(i)}
+          columns={[
+            ...columns,
+            {
+              key: 'fileLine',
+              header: 'File line',
+              align: 'right',
+              render: (row) => String(row['fileLine']),
+            },
+          ]}
+          rows={goingIn.slice(start, start + PREVIEW_ROWS)}
+          rowKey={(row) => String(row['fileLine'])}
           empty={{
             icon: <TriangleAlertIcon />,
             title: 'No row goes in',
             hint: 'See the reasons below, fix the file and upload it again.',
           }}
         />
+        {goingIn.length > PREVIEW_ROWS && (
+          <Pager
+            label="Pages of import rows"
+            page={page}
+            pageCount={Math.ceil(goingIn.length / PREVIEW_ROWS)}
+            onPageChange={setPage}
+          />
+        )}
       </ErpSection>
       <IssueTable id="check-issues" title="Rows left out" issues={notesOf(run, 'refused')} />
       <IssueTable
@@ -215,7 +236,7 @@ export function ImportCheck({
             {back}
             <Btn
               variant="primary"
-              disabled={ready === 0}
+              disabled={ready === 0 || run.status !== 'draft' || !run.mine || counts.unchecked > 0}
               loading={starting}
               icon={<UploadIcon className="size-3.5" />}
               onClick={onStart}

@@ -48,11 +48,25 @@ describe('useOverviewLoads', () => {
       'entity:Quotation:sales-overview:2026-09-04',
       null,
       'entity:Invoice:sales-overview:2026-09-04',
+      null,
       'entity:Invoice:sales-overview-unpaid',
       null,
       'fn:getQuotationMetrics:sales-overview',
       null,
     ]);
+  });
+
+  it('requests the comparison only when it is enabled for an authorized viewer', () => {
+    mocks.granted = new Set(['invoices:view']);
+    mocks.keys = [];
+    renderHook(() => useOverviewLoads('2026-09-04', 30));
+    expect(mocks.keys).toContain('entity:Invoice:sales-overview-previous:2026-08-05:2026-09-04');
+    mocks.granted.clear();
+    mocks.keys = [];
+    renderHook(() => useOverviewLoads('2026-09-04', 30));
+    expect(mocks.keys).not.toContain(
+      'entity:Invoice:sales-overview-previous:2026-08-05:2026-09-04',
+    );
   });
 
   it('refreshes every read at once', () => {

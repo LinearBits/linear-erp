@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckIcon, Undo2Icon } from 'lucide-react';
 import { Btn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import { useModuleTitle } from '@erp/components/registryContext';
@@ -76,10 +76,20 @@ export function VersionDecision({
   const [sendingBack, setSendingBack] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const allowed = mine ? mayPublish : mayApprove;
+  useEffect(() => {
+    if (!allowed) {
+      setAsking(null);
+      setSendingBack(false);
+    }
+  }, [allowed]);
   const question = QUESTIONS[asking ?? 'approve'];
   const version = name ? `${revision.version} of ${name}` : revision.version;
 
   const decide = async (verdict: RevisionVerdict) => {
+    if (submitting.current || !allowed || (verdict === 'withdraw') !== mine) return;
+    submitting.current = true;
     setBusy(true);
     try {
       const approved = await decideWorkflowRevision(workflowId, revision.id, verdict, reason);
@@ -100,6 +110,7 @@ export function VersionDecision({
         'error',
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -169,7 +180,7 @@ export function VersionDecision({
         </div>
       )}
       <ConfirmDialog
-        open={asking !== null}
+        open={allowed && asking !== null && (asking === 'withdraw') === mine}
         {...question}
         title={question.title(version)}
         tone="primary"

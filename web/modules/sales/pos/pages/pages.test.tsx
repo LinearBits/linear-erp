@@ -1373,6 +1373,34 @@ describe('Receipt preview', () => {
 });
 
 describe('Device pairing', () => {
+  it('finds a terminal by register and starts a second pairing on the same register', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: {
+        items: [
+          { id: 'reg-1', name: 'Front till' },
+          { id: 'reg-2', name: 'Back till' },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('pos:devices', {
+      data: [
+        { device_id: 'dev-1', register_id: 'reg-1', label: 'Counter tablet', status: 'active' },
+        { device_id: 'dev-2', register_id: 'reg-2', label: 'Kitchen tablet', status: 'active' },
+      ],
+    });
+    show(<DevicesPage />);
+    fireEvent.change(screen.getByLabelText('Search terminals'), { target: { value: 'front' } });
+    expect(screen.queryByText('Kitchen tablet')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Terminal register'), { target: { value: 'reg-2' } });
+    expect(screen.getByText('No matching terminals')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    fireEvent.change(screen.getByLabelText('Terminal register'), { target: { value: 'reg-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Pair another' }));
+    const sheet = screen.getByRole('dialog', { name: 'Pair a terminal' });
+    expect(within(sheet).getByRole('combobox')).toHaveProperty('value', 'reg-2');
+  });
+
   it('removes the pairing QR and copy action when the server no longer knows the link', async () => {
     state.reads.set('entity:Register:pos-active', {
       data: { items: [{ id: 'reg-1', name: 'Front till' }], total: 1 },

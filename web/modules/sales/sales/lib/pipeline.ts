@@ -1,7 +1,8 @@
 import type { ErpEntityAction, ErpFieldOption, ErpRecord, ErpTone } from '@erp/kit/entity';
 import { QUOTATION_ACTIONS, SALES_ORDER_ACTIONS } from './actions';
 import { QUOTATION_STATUSES, SALES_ORDER_STATUSES } from './statuses';
-import { dayDiff, num } from './documents';
+import { dayDiff, num, text } from './documents';
+import { formatMoney } from '@erp/kit/format';
 import { winRate as decidedShare } from './overview';
 
 /**
@@ -106,6 +107,7 @@ export const PIPELINES: Readonly<Record<PipelineKind, PipelineSpec>> = {
       'customer_id',
       'customer_name',
       'total',
+      'currency',
       'status',
       'order_date',
       'delivery_date',
@@ -145,6 +147,43 @@ export function sumAmounts(records: readonly ErpRecord[]): number {
   return records.reduce((sum, record) => sum + num(record['total']), 0);
 }
 
+export function cardCurrency(record: ErpRecord, fallback: string | undefined): string | undefined {
+  const raw = record['raw_payload'];
+  const embedded =
+    raw && typeof raw === 'object' ? (raw as Record<string, unknown>)['currency'] : '';
+  return (text(record['currency']) || text(embedded) || fallback)?.trim().toUpperCase();
+}
+
+export function stageAmounts(records: readonly ErpRecord[], fallback: string | undefined): string {
+  const groups = new Map<string | undefined, ErpRecord[]>();
+  for (const record of records) {
+    const currency = cardCurrency(record, fallback);
+    const group = groups.get(currency) ?? [];
+    group.push(record);
+    groups.set(currency, group);
+  }
+  return Array.from(groups, ([currency, group]) => formatMoney(sumAmounts(group), currency)).join(
+    ' · ',
+  );
+}
+
+export const DEADLINES = ['all', 'overdue', 'soon'] as const;
+export type Deadline = (typeof DEADLINES)[number];
+
+export function deadlineFor(spec: PipelineSpec, record: ErpRecord, today: string): Deadline {
+  const active =
+    spec.kind === 'quotations'
+      ? ['draft', 'sent']
+      : ['pending', 'pending_approval', 'confirmed', 'processing'];
+  if (!active.includes(statusOf(record))) return 'all';
+  const days = daysUntil(
+    record[spec.kind === 'quotations' ? 'valid_until' : 'delivery_date'],
+    today,
+  );
+  if (days === null || days > 3) return 'all';
+  return days < 0 ? 'overdue' : 'soon';
+}
+
 /**
  * Share of decided quotations that were won: accepted or converted, over
  * those plus the rejected and expired. Null before any was decided.
@@ -177,20 +216,23 @@ interface DocumentMetrics {
   readonly pending: number;
   readonly amount: number;
   readonly currencies: readonly string[];
+  readonly amounts?: Readonly<Record<string, number>>;
 }
 
 /** `getQuotationMetrics` / `getSalesOrderMetrics` → one shape. */
 export function parseDocumentMetrics(raw: unknown): DocumentMetrics {
   const row = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const byCurrency = row['amounts_by_currency'];
+  const amounts =
+    byCurrency && typeof byCurrency === 'object' && !Array.isArray(byCurrency)
+      ? Object.fromEntries(Object.entries(byCurrency).map(([key, value]) => [key, num(value)]))
+      : {};
   return {
     total: num(row['total_count']),
     positive: num(row['accepted_count'] ?? row['confirmed_count']),
     pending: num(row['pending_count']),
     amount: num(row['total_amount']),
-    currencies:
-      byCurrency && typeof byCurrency === 'object'
-        ? Object.keys(byCurrency as Record<string, unknown>).sort()
-        : [],
+    currencies: Object.keys(amounts).sort(),
+    ...(Object.keys(amounts).length > 0 ? { amounts } : {}),
   };
 }

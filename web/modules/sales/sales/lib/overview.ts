@@ -193,6 +193,13 @@ const AGING: readonly { key: string; label: string; max: number }[] = [
   { key: '90+', label: 'Over 90 days', max: Number.POSITIVE_INFINITY },
 ];
 
+export function agingKey(invoice: ErpRecord, today: string): string | undefined {
+  const due = dueDayOf(invoice['due_at']);
+  if (!due || due >= today || num(invoice['balance_due']) <= 0) return undefined;
+  const late = dayDiff(due, today);
+  return AGING.find((bucket) => late <= bucket.max)?.key;
+}
+
 /** Unpaid balances of invoices past due on `today`, by how late they are. */
 export function overdueAging(
   invoices: readonly ErpRecord[],
@@ -200,13 +207,10 @@ export function overdueAging(
 ): readonly AgingBucket[] {
   const buckets = AGING.map((bucket) => ({ ...bucket, amount: 0, count: 0 }));
   for (const row of invoices) {
-    const due = dueDayOf(row['due_at']);
-    const balance = num(row['balance_due']);
-    if (!due || due >= today || balance <= 0) continue;
-    const late = dayDiff(due, today);
-    const bucket = buckets.find((b) => late <= b.max);
+    const key = agingKey(row, today);
+    const bucket = buckets.find((b) => b.key === key);
     if (!bucket) continue;
-    bucket.amount += balance;
+    bucket.amount += num(row['balance_due']);
     bucket.count += 1;
   }
   return buckets.map(({ key, label, amount, count }) => ({ key, label, amount, count }));
@@ -219,10 +223,15 @@ export function sumOf(rows: readonly ErpRecord[], key = 'total'): number {
 
 /** Unpaid invoices due before `today` that still owe money. */
 export function overdueInvoices(rows: readonly ErpRecord[], today: string): readonly ErpRecord[] {
-  return rows.filter((row) => {
-    const due = dueDayOf(row['due_at']);
-    return due !== '' && due < today && num(row['balance_due']) > 0;
-  });
+  return rows.filter((row) => agingKey(row, today));
+}
+
+export function documentCurrency(row: ErpRecord, base: string | undefined): string {
+  return (text(row['currency']) || base || '').toUpperCase();
+}
+
+export function inCurrency(rows: readonly ErpRecord[], code: string, base: string | undefined) {
+  return rows.filter((row) => documentCurrency(row, base) === code);
 }
 
 export interface LatestDocument {

@@ -6,10 +6,12 @@ import { resetTemplateLibrariesForTests } from '@/lib/templates';
 
 const mocks = vi.hoisted(() => ({
   print: vi.fn((_element: HTMLElement, _title: string) => true),
+  save: vi.fn(),
   denied: new Set<string>(),
   records: {} as Record<string, Record<string, unknown>>,
 }));
 vi.mock('@erp/components/printFrame', () => ({ printElement: mocks.print }));
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: mocks.save }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (code: string) => !mocks.denied.has(code),
   useErpCompany: () => ({ id: 'co-1', name: 'Nile Home Store', currency: 'EGP' }),
@@ -60,8 +62,10 @@ const fill = (label: RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 beforeEach(() => {
+  localStorage.clear();
   resetTemplateLibrariesForTests();
   mocks.print.mockClear();
+  mocks.save.mockClear();
   mocks.denied.clear();
   mocks.records = {
     'entity:Company:letterhead:co-1': {
@@ -86,6 +90,31 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('LettersPage', () => {
+  it('focuses the first missing field and downloads the completed letter as UTF-8 text', async () => {
+    show('?letter=letter-employment-confirmation&employee=e1');
+    fireEvent.click(screen.getByRole('button', { name: 'Review missing fields' }));
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Kind of employment/));
+    fill(/^Kind of employment/, 'Full time');
+    fill(/^Who signs/, 'Mona Adel');
+    fill(/^Reference/, 'HR-123');
+    fireEvent.click(screen.getByRole('button', { name: 'Download text' }));
+    const [file, filename] = mocks.save.mock.calls[0] as [Blob, string];
+    expect(filename).toBe('Employment confirmation.txt');
+    expect(file.type).toBe('text/plain;charset=utf-8');
+    expect(await file.text()).toContain('Ref: HR-123');
+    expect(await file.text()).toContain('Sara Kim');
+  });
+
+  it('guards reference changes and resets the letter without losing the selected reader', async () => {
+    show('?letter=letter-warning&employee=e1');
+    fill(/^Reference/, 'HR-321');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset letter' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Leave this letter?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Leave it' }));
+    expect(paper()).toContain('Sara Kim');
+    expect(paper()).not.toContain('HR-321');
+  });
+
   it('fills a letter from the employee, and prints it once the blanks are known', () => {
     show('?employee=e1');
     fireEvent.click(screen.getByRole('button', { name: 'Employment confirmation' }));
@@ -113,12 +142,14 @@ describe('LettersPage', () => {
   it('never carries one person’s answers to another', async () => {
     show('?letter=letter-warning&employee=e1');
     fill(/^The facts/, 'You came late');
+    fill(/^Reference/, 'HR-123');
     expect(paper()).toContain('You came late');
     fireEvent.click(screen.getByText('Pick Employee'));
     fireEvent.click(await screen.findByRole('button', { name: 'Leave it' }));
     await waitFor(() => expect(paper()).toContain('Omar Fathy'));
     expect(paper()).not.toContain('You came late');
     expect(paper()).not.toContain('Sara');
+    expect(paper()).not.toContain('HR-123');
   });
 
   it('goes back to the letters, not to the person before with this one’s answers', async () => {

@@ -12,30 +12,42 @@ import {
   TextInput,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatChange,
+  formatCount,
+  formatMoney,
+  formatPercent,
+  formatQuantity,
+} from '@erp/kit/format';
+import { dayRangeLabel } from '@erp/kit/days';
 import { sortRowsBy } from '@erp/kit/sort';
 import { plural } from '@/lib/utils/plural';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
-import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
+import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
-import { ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { useCogsPeriod } from '../hooks/useCogsPeriod';
 import {
   COGS_RANGES,
+  COGS_FILTERS,
   cogsByCategory,
   filterCogs,
   normalizeCogs,
+  previousCogsPeriod,
   summarizeCogs,
+  type CogsFilter,
   type CogsRow,
 } from '../lib/cogs';
 
@@ -43,9 +55,26 @@ const SORT_KEYS = {
   name: (r: CogsRow) => r.name,
   category: (r: CogsRow) => r.category,
   units: (r: CogsRow) => r.units,
-  avg: (r: CogsRow) => r.avgUnitCost,
+  avg: (r: CogsRow) => (r.units === 0 ? null : r.avgUnitCost),
   cogs: (r: CogsRow) => r.cogs,
 };
+
+function useCogsReport(period: { readonly from: string; readonly to: string } | null) {
+  return useReviewResource(
+    period ? `entity:StockMovement:cogs:${period.from}:${period.to}` : null,
+    async (signal) =>
+      normalizeCogs(
+        await callErpFunction<unknown>(
+          'getCOGSReport',
+          {
+            ...(period?.from ? { date_from: period.from } : {}),
+            ...(period?.to ? { date_to: period.to } : {}),
+          },
+          signal,
+        ),
+      ),
+  );
+}
 
 /**
  * `/erp/inventory/cogs`: cost of goods sold per product over company days,
@@ -55,41 +84,41 @@ const SORT_KEYS = {
 export default function CogsReportPage() {
   const can = useErpCan();
   const currency = useErpCurrency();
-  const { range, setRange, period, badPeriod, periodLabel, draft, setDraft } = useCogsPeriod();
+  const decimals = currencyMinorUnits(currency);
+  const { range, setRange, period, badPeriod, invalidDay, periodLabel, draft, setDraft } =
+    useCogsPeriod();
   const [query, setQuery] = useQueryText('q');
   const [category, setCategory] = useQueryParam('category', '');
+  const [kind, setKind] = useQueryParam<CogsFilter>('kind', '', {
+    allowed: COGS_FILTERS.map((f) => f.value),
+  });
+  const [compare, setCompare] = useQueryParam('compare', '', { allowed: ['previous'] });
+  const previous = badPeriod ? null : previousCogsPeriod(period);
   const searched = query.trim();
   const deferredQuery = useDeferredValue(query);
   const [sort, setSort] = useState<string | undefined>(undefined);
   const clearFilters = () => {
     setQuery('');
     setCategory(null);
+    setKind(null);
   };
 
-  const report = useErpResource(
-    badPeriod ? null : `entity:StockMovement:cogs:${period.from}:${period.to}`,
-    async (signal) =>
-      normalizeCogs(
-        await callErpFunction<unknown>(
-          'getCOGSReport',
-          {
-            ...(period.from ? { date_from: period.from } : {}),
-            ...(period.to ? { date_to: period.to } : {}),
-          },
-          signal,
-        ),
-      ),
-  );
-  const data = report.data;
-  const categories = useMemo(() => cogsByCategory(data?.rows ?? []), [data]);
+  const report = useCogsReport(badPeriod ? null : period);
+  const prior = useCogsReport(compare === 'previous' ? previous : null);
+  const error = report.lastError || report.error;
+  const data = badPeriod ? undefined : report.data;
+  const categories = useMemo(() => cogsByCategory(data?.rows ?? [], decimals), [data, decimals]);
   const filtered = useMemo(
-    () => filterCogs(data?.rows ?? [], { query: deferredQuery, category }),
-    [data, deferredQuery, category],
+    () => filterCogs(data?.rows ?? [], { query: deferredQuery, category, kind }),
+    [data, deferredQuery, category, kind],
   );
   const rows = useMemo(() => sortRowsBy(filtered, sort, SORT_KEYS), [filtered, sort]);
-  const summary = useMemo(() => summarizeCogs(filtered), [filtered]);
+  const summary = useMemo(() => summarizeCogs(filtered, decimals), [filtered, decimals]);
   const money = (value: number) => formatMoney(value, currency);
-  const peak = Math.max(1, ...categories.map((c) => c.cogs));
+  const canShowShares =
+    data && data.total > 0 && !data.truncated && categories.every((c) => c.cogs >= 0);
+  const hasFilters = Boolean(deferredQuery.trim() || category || kind);
+  const total = data && !hasFilters ? data.total : summary.cogs;
 
   const applyCustom = () => setRange('custom');
 
@@ -127,7 +156,7 @@ export default function CogsReportPage() {
       sortable: true,
       header: 'Avg unit cost',
       align: 'right',
-      render: (r) => <span className="erp-num">{money(r.avgUnitCost)}</span>,
+      render: (r) => <span className="erp-num">{r.units === 0 ? '—' : money(r.avgUnitCost)}</span>,
     },
     {
       key: 'cogs',
@@ -147,8 +176,11 @@ export default function CogsReportPage() {
       description="What the goods you sold cost you, per product, at the cost each sale took them out of stock. Returns and voided sales are netted off."
       actions={
         <RefreshButton
-          loading={report.loading}
-          onClick={report.reload}
+          loading={report.loading || prior.loading}
+          onClick={() => {
+            report.reload();
+            if (previous && compare === 'previous') prior.reload();
+          }}
           updatedAt={report.updatedAt}
         />
       }
@@ -198,54 +230,89 @@ export default function CogsReportPage() {
               )}
             </>
           }
-          end={<span className={cn(chromeText.xs, 'text-ink3')}>{periodLabel}</span>}
+          end={
+            <>
+              {previous && (
+                <ErpSwitch
+                  label="Compare previous period"
+                  checked={compare === 'previous'}
+                  onChange={(checked) => setCompare(checked ? 'previous' : null)}
+                />
+              )}
+              <span className={cn(chromeText.xs, 'text-ink3')}>{periodLabel}</span>
+            </>
+          }
         />
 
-        {badPeriod && <ErpFormError>The start date is after the end date.</ErpFormError>}
+        {badPeriod && (
+          <ErpFormError>
+            {invalidDay
+              ? 'Enter valid dates for the report.'
+              : 'The start date is after the end date.'}
+          </ErpFormError>
+        )}
         {data?.truncated && (
           <p className={cn(chromeText.xs, 'rounded-[var(--radius)] bg-warnbg px-3 py-2 text-warn')}>
-            The period holds more products than one report returns; the largest are shown. Narrow
-            the dates for the rest.
+            The period total includes all products. Product and category details cover only the
+            largest {formatCount(data.rows.length)} by COGS. Narrow the dates for the rest.
           </p>
         )}
-        {!badPeriod && report.error && data && (
+        {!badPeriod && error && data && (
           <InlineLoadFailed
             quiet
             what="cost of goods sold"
-            error={report.error}
+            error={error}
             onRetry={report.reload}
             retryLabel="Retry"
           />
         )}
-        {badPeriod ? null : report.error && !data ? (
+        {badPeriod ? null : error && !data ? (
           <LoadFailed
             title="Could not load cost of goods sold"
-            error={report.error}
+            error={error}
             onRetry={report.reload}
           />
         ) : !data ? (
           <KpiStripSkeleton />
         ) : (
           <KpiRow label="Cost of goods sold" busy={report.loading}>
-            <StatTile label="Cost of goods sold" value={money(summary.cogs)} hint={periodLabel} />
+            <StatTile
+              label={hasFilters ? 'Filtered COGS' : 'Cost of goods sold'}
+              value={money(total)}
+              hint={hasFilters ? `Period total ${money(data.total)}` : periodLabel}
+            />
             <StatTile
               label="Units sold"
               value={formatQuantity(summary.units)}
-              hint="Net of returns"
+              hint={data.truncated ? 'Shown products only' : 'Net of returns'}
             />
             <StatTile
               label="Products"
               value={formatCount(summary.products)}
-              hint="With sales in the period"
+              hint={data.truncated ? 'Shown products only' : 'With net activity'}
             />
             <StatTile
               label="Average unit cost"
-              value={money(summary.avgUnitCost)}
-              hint="Across every unit"
+              value={summary.units !== 0 ? money(summary.avgUnitCost) : '—'}
+              hint={
+                summary.units === 0
+                  ? 'No net units'
+                  : data.truncated
+                    ? 'Shown products only'
+                    : 'Across every unit'
+              }
             />
           </KpiRow>
         )}
 
+        {previous && compare === 'previous' && data && !error && (
+          <PeriodComparison
+            current={data.total}
+            prior={prior}
+            period={previous}
+            currency={currency}
+          />
+        )}
         <SplitView
           inspectorTitle="By category"
           width="20rem"
@@ -254,10 +321,10 @@ export default function CogsReportPage() {
             <div className="p-[var(--erp-panel-pad,0.75rem)]">
               {badPeriod ? (
                 <EmptyState title="Fix the dates to see the categories" />
-              ) : report.error && !data ? (
+              ) : error && !data ? (
                 <LoadFailed
                   title="Could not load cost of goods sold"
-                  error={report.error}
+                  error={error}
                   onRetry={report.reload}
                   bare
                   quiet
@@ -267,16 +334,32 @@ export default function CogsReportPage() {
               ) : categories.length === 0 ? (
                 <EmptyState title="No sales in this period" />
               ) : (
-                <BreakdownList
-                  label="Cost of goods sold by category"
-                  rows={categories.slice(0, 8).map((c) => ({
-                    key: c.name,
-                    name: c.name,
-                    value: money(c.cogs),
-                    detail: `${formatQuantity(c.units)} ${plural(c.units, 'unit')} · ${countOf(c.products, 'product')}`,
-                    share: Math.max(0, c.cogs) / peak,
-                  }))}
-                />
+                <ol aria-label="Cost of goods sold by category" className="flex flex-col gap-1">
+                  {categories.slice(0, 8).map((c) => (
+                    <li key={c.name}>
+                      <button
+                        tabIndex={0}
+                        type="button"
+                        aria-pressed={category === c.name}
+                        onClick={() => setCategory(category === c.name ? null : c.name)}
+                        className={cn(
+                          focusRing,
+                          chromeText.sm,
+                          'flex w-full flex-wrap items-baseline justify-between gap-1 rounded px-2 py-1.5 text-start hover:bg-panel2 aria-pressed:bg-panel2',
+                        )}
+                      >
+                        <span className="min-w-0 break-words">{c.name}</span>
+                        <span className="erp-num">{money(c.cogs)}</span>
+                        <span className={cn(chromeText.xs, 'w-full text-ink3')}>
+                          {formatQuantity(c.units)} {plural(c.units, 'unit')} ·{' '}
+                          {countOf(c.products, 'product')}
+                          {canShowShares &&
+                            ` · ${formatPercent((c.cogs / data.total) * 100)} of period`}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
               )}
             </div>
           }
@@ -305,6 +388,9 @@ export default function CogsReportPage() {
                       onChange={(e) => setCategory(e.target.value)}
                     >
                       <option value="">All categories</option>
+                      {category && !categories.some((c) => c.name === category) && (
+                        <option value={category}>{category}</option>
+                      )}
                       {categories.map((c) => (
                         <option key={c.name} value={c.name}>
                           {c.name}
@@ -312,6 +398,23 @@ export default function CogsReportPage() {
                       ))}
                     </select>
                   </label>
+                  <select
+                    aria-label="Product activity"
+                    className={cn(INPUT_CLS, 'w-auto max-w-56')}
+                    value={kind}
+                    onChange={(event) => {
+                      const next = COGS_FILTERS.find(
+                        (option) => option.value === event.target.value,
+                      );
+                      if (next) setKind(next.value);
+                    }}
+                  >
+                    {COGS_FILTERS.map((option) => (
+                      <option value={option.value} key={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
                 </>
               }
               end={
@@ -330,9 +433,23 @@ export default function CogsReportPage() {
                       'COGS',
                     ]}
                     rows={() =>
-                      rows.map((r) => [r.sku, r.name, r.category, r.units, r.avgUnitCost, r.cogs])
+                      rows.map((r) => [
+                        r.sku,
+                        r.name,
+                        r.category,
+                        r.units,
+                        r.units === 0 ? '' : r.avgUnitCost,
+                        r.cogs,
+                      ])
                     }
-                    disabled={rows.length === 0 || data?.truncated === true}
+                    disabled={
+                      rows.length === 0 ||
+                      data?.truncated === true ||
+                      Boolean(error) ||
+                      report.loading ||
+                      report.previous ||
+                      deferredQuery !== query
+                    }
                     tooltip={
                       data?.truncated
                         ? 'The report hit its row limit; narrow the dates to export.'
@@ -353,7 +470,7 @@ export default function CogsReportPage() {
               onSort={setSort}
               rowKey={(r, i) => r.productId || `${r.name}-${i}`}
               loading={report.loading && !data}
-              failed={(report.error !== null && !data) || badPeriod}
+              failed={Boolean(error && !data) || badPeriod}
               footer={
                 <tr>
                   <th
@@ -369,12 +486,12 @@ export default function CogsReportPage() {
                 </tr>
               }
               empty={
-                (query || category) && data?.rows.length
+                hasFilters && data?.rows.length
                   ? noMatchesEmpty({
                       query: searched,
                       onClear: clearFilters,
                       title: searched ? `No product matches “${searched}”` : 'No product matches',
-                      hint: 'Clear the search or category.',
+                      hint: 'Clear the product filters.',
                     })
                   : {
                       icon: <PackageSearchIcon />,
@@ -387,5 +504,43 @@ export default function CogsReportPage() {
         </SplitView>
       </ErpStack>
     </ErpPage>
+  );
+}
+
+function PeriodComparison({
+  current,
+  prior,
+  period,
+  currency,
+}: {
+  readonly current: number;
+  readonly prior: ReturnType<typeof useCogsReport>;
+  readonly period: { readonly from: string; readonly to: string };
+  readonly currency: string | undefined;
+}) {
+  const error = prior.lastError || prior.error;
+  if (error)
+    return (
+      <InlineLoadFailed
+        quiet
+        what="previous period"
+        error={error}
+        onRetry={prior.reload}
+        retryLabel="Retry"
+      />
+    );
+  if (!prior.data || prior.loading)
+    return <Skeleton className="h-10" ariaLabel="Loading previous period" />;
+  const previous = prior.data.total;
+  const change = current - previous;
+  return (
+    <p
+      className={cn(chromeText.sm, 'm-0 rounded border border-edge bg-panel2 px-3 py-2 text-ink2')}
+    >
+      All products · Previous period ({dayRangeLabel(period.from, period.to)}){' '}
+      {formatMoney(previous, currency)}
+      {' · '}Change {formatMoney(change, currency)}
+      {previous > 0 && ` (${formatChange((change / previous) * 100)})`}
+    </p>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -12,9 +12,11 @@ const state = vi.hoisted(() => ({
   failing: new Set<string>(),
   reloads: new Map<string, ReturnType<typeof vi.fn>>(),
   fixtures: new Map<string, unknown>(),
+  broadcast: vi.fn(),
+  request: vi.fn(),
 }));
 
-vi.mock('@erp-platform/api/client', () => ({ erpRequest: vi.fn(), listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({ erpRequest: state.request, listEntities: vi.fn() }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
@@ -39,7 +41,7 @@ vi.mock('@erp/hooks/useErpWorkspaces', () => ({
   useErpCurrentWorkspace: () => ({ email: 'interviewer@example.com' }),
 }));
 vi.mock('./useRoomSocket', () => ({
-  useRoomSocket: () => ({ state: 'offline', peers: [], broadcast: vi.fn() }),
+  useRoomSocket: () => ({ state: 'offline', peers: [], broadcast: state.broadcast }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
@@ -85,7 +87,7 @@ function Path() {
 }
 
 function renderRoom() {
-  render(
+  const tree = () => (
     <MemoryRouter initialEntries={['/erp/recruitment/interviews/s1/canvas']}>
       <Routes>
         <Route
@@ -95,8 +97,10 @@ function renderRoom() {
         <Route path="*" element={null} />
       </Routes>
       <Path />
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+  const view = render(tree());
+  return () => view.rerender(tree());
 }
 
 afterEach(() => {
@@ -104,10 +108,74 @@ afterEach(() => {
   state.failing.clear();
   state.reloads.clear();
   state.fixtures.clear();
+  state.broadcast.mockReset();
+  state.request.mockReset();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
 describe('InterviewCanvasPage', () => {
+  it('expands the code editor and saves the shared snapshot with a keyboard shortcut', async () => {
+    state.fixtures.set(ROOM, session);
+    const canvas = { ...session.canvas, code: 'print(42)' };
+    state.request.mockResolvedValue({ data: { ...session, canvas } });
+    renderRoom();
+    const code = screen.getByRole('textbox', { name: 'Shared scratchpad / solution code' });
+    fireEvent.click(screen.getByRole('button', { name: 'Expand editor' }));
+    expect(code.getAttribute('rows')).toBe('32');
+    fireEvent.change(code, { target: { value: 'print(42)' } });
+    expect(screen.getByText(/Canvas changes since/)).toBeTruthy();
+    fireEvent.keyDown(code, { key: 's', ctrlKey: true });
+    await waitFor(() => expect(screen.getByText(/Canvas matches the saved snapshot/)).toBeTruthy());
+    expect(state.request).toHaveBeenCalledWith(expect.any(String), {
+      method: 'PATCH',
+      body: { canvas },
+    });
+  });
+
+  it('asks before leaving unsaved canvas edits and restores a saved snapshot explicitly', () => {
+    state.fixtures.set(ROOM, session);
+    renderRoom();
+    const code = screen.getByRole('textbox', { name: 'Shared scratchpad / solution code' });
+    fireEvent.change(code, { target: { value: 'Draft' } });
+    fireEvent.click(screen.getByRole('link', { name: 'All interviews' }));
+    expect(screen.getByRole('alertdialog', { name: 'Discard changes?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restore snapshot' }));
+    const restore = screen.getByRole('alertdialog', { name: 'Restore the saved canvas?' });
+    fireEvent.click(within(restore).getByRole('button', { name: 'Restore' }));
+    expect(code).toHaveProperty('value', '');
+    expect(state.broadcast).toHaveBeenLastCalledWith({
+      kind: 'code',
+      code: '',
+      language: 'python',
+    });
+  });
+
+  it('preserves the draft and blocks saving if the stored snapshot changes', () => {
+    state.fixtures.set(ROOM, session);
+    const refresh = renderRoom();
+    const code = screen.getByRole('textbox', { name: 'Shared scratchpad / solution code' });
+    fireEvent.change(code, { target: { value: 'My version' } });
+    state.fixtures.set(ROOM, { ...session, canvas: { ...session.canvas, code: 'New version' } });
+    refresh();
+    expect(code).toHaveProperty('value', 'My version');
+    expect(screen.getByText(/The saved snapshot changed/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save snapshot' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    fireEvent.keyDown(code, { key: 's', metaKey: true });
+    expect(state.request).not.toHaveBeenCalled();
+  });
+
+  it('keeps ended rooms read-only until the interview reopens', () => {
+    state.fixtures.set(ROOM, { ...session, status: 'ended' });
+    renderRoom();
+    const code = screen.getByRole('textbox', { name: 'Shared scratchpad / solution code' });
+    expect(code).toHaveProperty('readOnly', true);
+    expect(screen.queryByRole('button', { name: 'Save snapshot' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reopen interview' })).toBeTruthy();
+  });
+
   it('opens the shared canvas beside the private interviewer tools', () => {
     state.fixtures.set(ROOM, session);
     renderRoom();

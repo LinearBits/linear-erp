@@ -1,10 +1,12 @@
 import { oldestRead, readTimeOf } from '@erp/kit/format';
+import { addDays } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import {
   loadBilled,
   loadOrders,
+  loadPreviousInvoices,
   loadQuotations,
   loadUnpaid,
   type DocumentCounts,
@@ -17,7 +19,7 @@ import {
  * `updatedAt` is the oldest of the document reads the viewer sees, once all
  * of them have landed; a read the server refused is left out.
  */
-export function useOverviewLoads(from: string) {
+export function useOverviewLoads(from: string, comparisonDays = 0) {
   const can = useErpCan();
   const enabled = useErpBootstrap().data?.enabledModules;
   const financeOn = !enabled || enabled.size === 0 || enabled.has('finance');
@@ -36,6 +38,13 @@ export function useOverviewLoads(from: string) {
   const billed = useReviewResource(
     invoicesOn ? `entity:Invoice:sales-overview:${from}` : null,
     (signal) => loadBilled(from, signal),
+  );
+  const previousFrom = addDays(from, -comparisonDays);
+  const previous = useReviewResource(
+    invoicesOn && comparisonDays > 0
+      ? `entity:Invoice:sales-overview-previous:${previousFrom}:${from}`
+      : null,
+    (signal) => loadPreviousInvoices(previousFrom, addDays(from, -1), signal),
   );
   const unpaid = useReviewResource(
     invoicesOn ? 'entity:Invoice:sales-overview-unpaid' : null,
@@ -65,6 +74,7 @@ export function useOverviewLoads(from: string) {
     quotes.reload();
     orders.reload();
     billed.reload();
+    if (invoicesOn && comparisonDays > 0) previous.reload();
     unpaid.reload();
     orderMetrics.reload();
     quoteMetrics.reload();
@@ -78,6 +88,7 @@ export function useOverviewLoads(from: string) {
     quotes,
     orders,
     billed,
+    previous,
     unpaid,
     orderMetrics,
     quoteMetrics,

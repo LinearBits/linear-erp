@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, ChevronRightIcon, Undo2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, TextArea, useToast } from '@linearbits/sdk/ui';
 import { ruleStudioPath } from '@erp/components/automationIndex';
@@ -103,10 +103,20 @@ export function LogicWaitingChange({
   const [sendingBack, setSendingBack] = useState(false);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const allowed = mine ? mayPublish : mayApprove;
+  useEffect(() => {
+    if (!allowed) {
+      setAsking(null);
+      setSendingBack(false);
+    }
+  }, [allowed]);
   const question = QUESTIONS[asking ?? 'approve'];
   const sender = mine ? 'You' : sentBy;
 
   const decide = async (verdict: Verdict) => {
+    if (submitting.current || !allowed || (verdict === 'withdraw') !== mine) return;
+    submitting.current = true;
     setBusy(true);
     try {
       await decideRuleChange(change, verdict, reason);
@@ -122,6 +132,7 @@ export function LogicWaitingChange({
         'error',
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -231,7 +242,7 @@ export function LogicWaitingChange({
         </div>
       )}
       <ConfirmDialog
-        open={asking !== null}
+        open={allowed && asking !== null && (asking === 'withdraw') === mine}
         {...question}
         tone="primary"
         busy={busy}

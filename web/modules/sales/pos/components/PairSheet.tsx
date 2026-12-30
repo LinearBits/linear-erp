@@ -90,16 +90,20 @@ function watchPairingLink(
  * or NFC payload) to bind a terminal to a register, and watches for the claim.
  */
 export function PairSheet({
+  initialRegisterId = '',
   onClose,
   onPaired,
 }: {
+  readonly initialRegisterId?: string;
   readonly onClose: () => void;
   readonly onPaired: () => void;
 }) {
   const toast = useToast();
   const registers = useRegisters();
   const rows = registers.data?.items ?? [];
-  const [registerId, setRegisterId] = useState('');
+  const [registerId, setRegisterId] = useState(initialRegisterId);
+  const submitting = useRef(false);
+  const registerError = registers.lastError ?? registers.error;
   const autoPicked = useRef(false);
   const [label, setLabel] = useState('');
   const [method, setMethod] = useState<PairingMethod>('numeric');
@@ -131,17 +135,19 @@ export function PairSheet({
     link && link.expiresInSeconds > 0 ? Math.min(100, (left / link.expiresInSeconds) * 100) : 0;
 
   const generate = async () => {
-    if (!registerId) {
+    if (submitting.current || registers.loading || registerError) return;
+    const register = rows.find((r) => r.id === registerId);
+    if (!register) {
       return fields.fail('register', 'Choose the register this terminal rings on.');
     }
+    submitting.current = true;
     fields.clear();
     setBusy(true);
     setError(null);
     try {
-      const register = rows.find((r) => r.id === registerId);
       const next = await generatePairingLink({
         registerId,
-        registerName: register ? pickRecordLabel(register) : '',
+        registerName: pickRecordLabel(register),
         label,
         method,
       });
@@ -151,6 +157,7 @@ export function PairSheet({
     } catch (err) {
       setError(errorText(err, 'No pairing code was generated.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -217,7 +224,13 @@ export function PairSheet({
               Revoke
             </Btn>
           ) : (
-            <Btn variant="primary" type="submit" form={formId} loading={busy}>
+            <Btn
+              variant="primary"
+              type="submit"
+              form={formId}
+              loading={busy}
+              disabled={registers.loading || Boolean(registerError)}
+            >
               {busy
                 ? 'Working…'
                 : link
@@ -242,7 +255,7 @@ export function PairSheet({
           if (!busy && !live) void generate();
         }}
       >
-        {(error ?? registers.error) && <ErpFormError>{error ?? registers.error}</ErpFormError>}
+        {(error ?? registerError) && <ErpFormError>{error ?? registerError}</ErpFormError>}
 
         <div
           role="radiogroup"

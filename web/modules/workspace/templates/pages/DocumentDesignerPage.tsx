@@ -3,6 +3,8 @@ import { FileCode2Icon, SaveIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { createEntity, getEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
+import { collectPages } from '@erp/kit/collectPages';
+import { matchTerms } from '@erp/kit/termSearch';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -10,6 +12,8 @@ import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { SearchField } from '@erp/components/HubParts';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpColumns, ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { DOCUMENT_KINDS, isDocumentKind, kindLabel, type DocumentKind } from '../lib/catalog';
@@ -72,21 +76,26 @@ export default function DocumentDesignerPage() {
   const canEdit = templateId ? can('templates:update') : can('templates:create');
   const canEditPartials = can('templates:update');
   const [kindParam] = useQueryParam('kind', '');
-  const [fromParam, setFromParam] = useQueryParam('from', '');
+  const [fromParam] = useQueryParam('from', '');
+  const [query, setQuery] = useState('');
   const textRef = useRef<HTMLTextAreaElement>(null);
   const armSaved = useFocusRescue(textRef);
 
-  const templates = useErpResource('templates:designer:list', (signal) =>
-    listEntities('Template', {
-      page: 1,
-      size: 100,
-      sort: '-updated_at',
-      fields: ['id', 'name', 'category', 'is_default', 'updated_at'],
-      signal,
-    }),
+  const templates = useReviewResource('templates:designer:list', (signal) =>
+    collectPages(
+      (page, size) =>
+        listEntities('Template', {
+          page,
+          size,
+          sort: '-updated_at',
+          fields: ['id', 'name', 'category', 'is_default', 'updated_at'],
+          signal,
+        }),
+      { size: 100 },
+    ),
   );
   const partials = useErpResource('templates:designer:partials', loadPartials);
-  const loaded = useErpResource(
+  const loaded = useReviewResource(
     templateId ? `templates:designer:one:${templateId}` : null,
     (signal) => getEntity('Template', templateId, signal),
   );
@@ -104,11 +113,16 @@ export default function DocumentDesignerPage() {
   const [loadedFor, setLoadedFor] = useState('');
   // The saved version the editor holds: a save names it, so it never replaces a newer one.
   const [version, setVersion] = useState<string>();
-  const ready = !templateId || loadedFor === templateId;
+  const ready = !templateId || (loadedFor === templateId && loaded.data !== undefined);
   const edited =
     ready && (name !== base.name || category !== base.category || content !== base.content);
-  const [preview, renderNow] = useLivePreview(content, category, live && ready);
+  const [preview, renderNow] = useLivePreview(ready ? content : '', category, live && ready);
   const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const matches = matchTerms(query);
+  const choices = (templates.data?.items ?? []).filter(
+    (row) => row.id === templateId || matches(templateOption(row)),
+  );
 
   // Open a saved template once its full record (with the markup) arrives. The
   // first answer can be a remembered copy: a newer one replaces it until
@@ -133,8 +147,9 @@ export default function DocumentDesignerPage() {
 
   // `?from=`: start from a copy, unless typing or another template got there first.
   const copyOf = templateId ? '' : fromParam;
-  const sourceQuery = useErpResource(copyOf ? `templates:copy-source:${copyOf}` : null, (signal) =>
-    loadCopySource(copyOf, signal),
+  const sourceQuery = useReviewResource(
+    copyOf ? `templates:copy-source:${copyOf}` : null,
+    (signal) => loadCopySource(copyOf, signal),
   );
   useEffect(() => {
     const source = sourceQuery.data;
@@ -152,6 +167,15 @@ export default function DocumentDesignerPage() {
   const partialNames = useMemo(() => (partials.data ?? []).map((p) => p.name), [partials.data]);
   const problems = useMemo(() => templateProblems(content, partialNames), [content, partialNames]);
   const dirty = edited || (!templateId && content !== STARTER);
+  const canSave =
+    ready &&
+    dirty &&
+    !!name.trim() &&
+    !!content.trim() &&
+    canEdit &&
+    !loaded.loading &&
+    !loaded.error &&
+    !loaded.lastError;
   const { guard, prompt } = useUnsavedChanges(canEdit && edited, {
     title: 'Discard your changes?',
     body: 'This layout has changes that are not saved. Opening another one replaces them.',
@@ -170,7 +194,8 @@ export default function DocumentDesignerPage() {
   };
 
   const save = async () => {
-    if (busy || !ready || !dirty || !name.trim() || !content.trim() || !canEdit) return;
+    if (saving.current || !canSave) return;
+    saving.current = true;
     setBusy(true);
     try {
       const payload = { name: name.trim(), category, content };
@@ -181,8 +206,7 @@ export default function DocumentDesignerPage() {
         const created = await createEntity('Template', { ...payload, is_active: true });
         const id = String(created.id ?? '');
         if (id) {
-          setTemplateParam(id);
-          setFromParam(null);
+          setTemplateParam(id, { resets: ['from'] });
           setVersion(versionOf(created));
           setLoadedFor(id);
         }
@@ -202,6 +226,7 @@ export default function DocumentDesignerPage() {
         'error',
       );
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   };
@@ -220,8 +245,7 @@ export default function DocumentDesignerPage() {
   }, []);
 
   const open = (id: string) => {
-    setTemplateParam(id || null);
-    setFromParam(null);
+    setTemplateParam(id || null, { resets: ['from'] });
     setLoadedFor(id ? '' : templateId);
     if (!id) {
       setName(NEW_NAME);
@@ -231,8 +255,16 @@ export default function DocumentDesignerPage() {
   };
 
   const choose = (id: string) => {
-    if (id === templateId) return;
+    if (id === templateId || saving.current) return;
     guard(() => open(id));
+  };
+  const copyLayout = () => {
+    if (!ready || saving.current || !can('templates:create')) return;
+    setTemplateParam(null, { resets: ['from'] });
+    setLoadedFor(templateId);
+    setVersion(undefined);
+    setName(`${name.trim() || NEW_NAME} (copy)`);
+    setBase({ name: NEW_NAME, category, content: STARTER });
   };
 
   return (
@@ -246,15 +278,20 @@ export default function DocumentDesignerPage() {
         <>
           <ErpSwitch label="Live preview" checked={live} onChange={setLive} />
           {!live && (
-            <Btn variant="ghost" disabled={preview.busy} onClick={renderNow}>
+            <Btn variant="ghost" disabled={preview.busy || !ready} onClick={renderNow}>
               Render
+            </Btn>
+          )}
+          {templateId && ready && can('templates:create') && (
+            <Btn variant="quiet" disabled={busy} onClick={copyLayout}>
+              Copy layout
             </Btn>
           )}
           {canEdit && (
             <Btn
               variant="primary"
               loading={busy}
-              disabled={!ready || !dirty || !name.trim() || !content.trim()}
+              disabled={!canSave}
               icon={<SaveIcon className="size-3.5" />}
               onClick={() => void save()}
               title="Save (⌘S)"
@@ -268,32 +305,53 @@ export default function DocumentDesignerPage() {
     >
       <ErpStack>
         <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,0.8fr)]">
-          <Field label="Template" dense>
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              value={templateId}
-              onChange={(e) => choose(e.target.value)}
-            >
-              <option value="">{NEW_NAME}</option>
-              {(templates.data?.items ?? []).map((t) => (
-                <option key={String(t.id)} value={String(t.id)}>
-                  {templateOption(t)}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="flex min-w-0 flex-col gap-2">
+            <SearchField
+              label="Find a template"
+              value={query}
+              onChange={setQuery}
+              placeholder="Name or document type"
+            />
+            <Field label="Template" dense>
+              <select
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={templateId}
+                disabled={busy}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">{NEW_NAME}</option>
+                {choices.map((t) => (
+                  <option key={String(t.id)} value={String(t.id)}>
+                    {templateOption(t)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {query.trim() && choices.length === 0 && <p role="status">No matching templates.</p>}
+            {templates.data?.truncated && (
+              <p role="status">
+                Only the latest {templates.data.items.length} templates are listed.
+              </p>
+            )}
+          </div>
           <Field
             label="Name"
             dense
             required={canEdit}
             error={canEdit && !name.trim() ? 'Give the layout a name to save it.' : undefined}
           >
-            <TextInput value={name} autoComplete="off" onChange={(e) => setName(e.target.value)} />
+            <TextInput
+              value={name}
+              autoComplete="off"
+              readOnly={!canEdit || !ready}
+              onChange={(e) => setName(e.target.value)}
+            />
           </Field>
           <Field label="Document" dense>
             <select
               className={cn(INPUT_CLS, 'erp-select')}
               value={category}
+              disabled={!canEdit || !ready}
               onChange={(e) => isDocumentKind(e.target.value) && setCategory(e.target.value)}
             >
               {DOCUMENT_KINDS.map((k) => (

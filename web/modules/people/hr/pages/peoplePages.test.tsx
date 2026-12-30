@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localIsoDay } from '@erp/kit/days';
+import { addDays, localIsoDay } from '@erp/kit/days';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import type { ChecklistItem, DepartmentRow, LeaveRow, Person } from '../lib/people';
 
@@ -335,6 +335,55 @@ describe('TeamsPage', () => {
 });
 
 describe('OnboardingPage', () => {
+  it('filters recent and future hires by department and resets the roster controls', () => {
+    reads.set('entity:Employee:hr-staff', {
+      rows: [...people, person('e4', 'Dee', { hireDate: addDays(today, 3), departmentId: 'd2' })],
+      total: 4,
+      truncated: false,
+    });
+    show(<OnboardingPage />);
+    const roster = within(screen.getByRole('list', { name: 'Staff to onboard' }));
+    const hire = screen.getByRole('combobox', { name: 'Hire date' });
+    fireEvent.change(hire, { target: { value: 'recent' } });
+    expect(roster.getAllByRole('button')).toHaveLength(1);
+    expect(roster.getByText('Bo Chen')).toBeTruthy();
+    fireEvent.change(hire, { target: { value: 'upcoming' } });
+    expect(roster.getByText('Dee')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Department' }), {
+      target: { value: 'd2' },
+    });
+    expect(address()).toContain('department=d2');
+    expect(roster.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset roster' }));
+    expect(roster.getAllByRole('button')).toHaveLength(4);
+    expect(address()).toBe('');
+  });
+
+  it('prioritizes the most open steps with ties in hire order', () => {
+    reads.set('entity:Task:onboarding', [
+      ...checklists,
+      { id: 'k3', employeeId: 'e3', title: 'Laptop', done: false },
+      { id: 'k4', employeeId: 'e3', title: 'Training', done: false },
+    ]);
+    show(<OnboardingPage />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Staff order' }), {
+      target: { value: 'open' },
+    });
+    const roster = within(screen.getByRole('list', { name: 'Staff to onboard' }));
+    expect(
+      roster.getAllByText(/Cy Diaz|Bo Chen|Ada Lovelace/).map((item) => item.textContent),
+    ).toEqual(['Cy Diaz', 'Bo Chen', 'Ada Lovelace']);
+    expect(address()).toContain('sort=open');
+  });
+
+  it('shows unknown progress instead of an empty checklist when the checklist query fails', () => {
+    state.failing = 'entity:Task:onboarding';
+    show(<OnboardingPage />, '/?show=none&employee=e2');
+    expect(screen.getAllByText('Progress unavailable')).toHaveLength(3);
+    expect(screen.queryByText('No checklist')).toBeNull();
+    expect(screen.getByText('Could not load the checklist.')).toBeTruthy();
+  });
+
   it('lists current staff with their checklist progress', () => {
     show(<OnboardingPage />);
     const roster = screen.getByRole('list', { name: 'Staff to onboard' });

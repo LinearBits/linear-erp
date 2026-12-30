@@ -1,11 +1,19 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CalculatorIcon, MapPinIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import './taxZones.css';
 import { humanize } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
-import { useQueryText } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
@@ -15,6 +23,9 @@ import { filterZones, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCover
 
 interface CalculatorLink {
   readonly onQuote?: ((id: string) => void) | undefined;
+  readonly onCompare?: ((id: string) => void) | undefined;
+  readonly selectedZoneId?: string | undefined;
+  readonly comparisonId?: string | undefined;
   readonly quotedZoneId?: string | undefined;
   readonly canOpenZone?: boolean | undefined;
 }
@@ -41,9 +52,19 @@ export function RatesByZone({
   const [showInactive, setShowInactive] = useScreenPref<boolean>('rates:inactive', true);
   const [showCategories, setShowCategories] = useScreenPref<boolean>('rates:categories', true);
   const [query, setQuery] = useQueryText('q');
+  const [rawCoverage, setCoverage] = useQueryParam('coverage', '');
+  const coverage = rawCoverage === 'empty' || rawCoverage === 'category' ? rawCoverage : '';
   const hasInactive = zones.some((z) => z.rates.some((r) => !r.active));
   const hasCategories = zones.some((z) => z.categories.length > 0);
-  const shown = useMemo(() => filterZones(zones, query), [zones, query]);
+  const shown = useMemo(() => {
+    const results = filterZones(zones, query);
+    if (coverage === 'empty') return results.filter((z) => !z.rates.some((rate) => rate.active));
+    if (coverage === 'category')
+      return results.filter(
+        (z) => z.categories.length > 0 && !z.rates.some((rate) => rate.active && !rate.category),
+      );
+    return results;
+  }, [zones, query, coverage]);
 
   return (
     <ErpSection
@@ -52,7 +73,7 @@ export function RatesByZone({
       icon={MapPinIcon}
       count={zones.length > 0 ? shown.length : undefined}
       landmark
-      resetKeys={[query]}
+      resetKeys={[query, coverage]}
     >
       {loading && zones.length === 0 ? (
         <ErpStack
@@ -90,8 +111,18 @@ export function RatesByZone({
                   slashFocus
                   className="w-full max-w-xs"
                 />
+                <select
+                  aria-label="Zone coverage"
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  value={coverage}
+                  onChange={(event) => setCoverage(event.target.value || null)}
+                >
+                  <option value="">All zones</option>
+                  <option value="empty">Zones without active rates</option>
+                  <option value="category">Category rates only</option>
+                </select>
                 <span role="status" className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                  {query.trim() && shown.length > 0
+                  {(query.trim() || coverage) && shown.length > 0
                     ? showingOf(shown.length, zones.length, 'zone')
                     : ''}
                 </span>
@@ -122,9 +153,16 @@ export function RatesByZone({
             <NoMatches
               query={query}
               title="No zone matches"
-              hint={`Nothing in a zone’s name, place, or rates contains “${query.trim()}”.`}
-              onClear={() => setQuery('')}
-              clearLabel="Clear search"
+              hint={
+                coverage
+                  ? 'Try another coverage filter or search.'
+                  : `Nothing in a zone’s name, place, or rates contains “${query.trim()}”.`
+              }
+              onClear={() => {
+                setQuery('');
+                setCoverage(null);
+              }}
+              clearLabel={coverage ? 'Clear filters' : 'Clear search'}
               bare
             />
           ) : (
@@ -155,6 +193,9 @@ function ZoneTable({
   showInactive,
   showCategories,
   onQuote,
+  onCompare,
+  selectedZoneId,
+  comparisonId,
   quotedZoneId,
   canOpenZone = true,
 }: CalculatorLink & {
@@ -241,6 +282,23 @@ function ZoneTable({
                     >
                       <CalculatorIcon aria-hidden="true" className="size-3.5" />
                       Quote
+                    </button>
+                  )}
+                  {onCompare && selectedZoneId && zone.id !== selectedZoneId && (
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      data-print="hide"
+                      aria-label={`Compare tax in ${zone.name}`}
+                      aria-pressed={zone.id === comparisonId}
+                      className={cn(
+                        focusRing,
+                        chromeText.xs,
+                        'ms-1 min-h-8 cursor-pointer rounded-[var(--radius)] border border-edge bg-panel px-2 font-medium text-ink2 hover:text-ink print:hidden',
+                      )}
+                      onClick={() => onCompare(zone.id)}
+                    >
+                      Compare
                     </button>
                   )}
                   {showCategories &&

@@ -101,6 +101,8 @@ export function uploadBatches(
   let bytes = 0;
   for (const row of rows) {
     const size = encoder.encode(JSON.stringify(row)).length + 1;
+    if (size > maxBytes)
+      throw new Error(`Line ${row.line} is too large to upload. Shorten its values and try again.`);
     const current = out.at(-1);
     if (!current || current.length >= maxRows || bytes + size > maxBytes) {
       out.push([row]);
@@ -132,7 +134,9 @@ export async function checkFile(
   signal: AbortSignal,
 ): Promise<ImportRun> {
   const rows = uploadRows(upload.plan);
+  const batches = uploadBatches(rows);
   const total = rows.length;
+  signal.throwIfAborted();
   onProgress({ doing: 'sending', done: 0, total });
   let run = await callErpFunction<ImportRun>(
     'createImport',
@@ -148,14 +152,21 @@ export async function checkFile(
     signal,
   );
   let sent = 0;
-  for (const batch of uploadBatches(rows)) {
+  const runId = run.id;
+  if (!runId || run.entity !== upload.target.entity)
+    throw new Error('The server returned a different import.');
+  for (const batch of batches) {
+    signal.throwIfAborted();
     await callErpFunction('addImportRows', { id: run.id, rows: batch }, signal);
     sent += batch.length;
     onProgress({ doing: 'sending', done: sent, total });
   }
   let left = Infinity;
   do {
-    run = await callErpFunction<ImportRun>('checkImport', { id: run.id }, signal);
+    signal.throwIfAborted();
+    run = await callErpFunction<ImportRun>('checkImport', { id: runId }, signal);
+    if (run.id !== runId || run.entity !== upload.target.entity)
+      throw new Error('The server returned a different import.');
     if (run.counts.unchecked >= left) throw new Error('The server could not check the rows.');
     left = run.counts.unchecked;
     onProgress({ doing: 'checking', done: total - left, total });

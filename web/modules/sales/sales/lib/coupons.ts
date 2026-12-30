@@ -1,4 +1,4 @@
-import { dayAxisLabel, daysBetween, isoDayOf, localDayOf } from '@erp/kit/days';
+import { addDays, dayAxisLabel, daysBetween, isoDayOf, localDayOf } from '@erp/kit/days';
 import type { ErpRecord, ErpTone } from '@erp/kit/entity';
 import { formatPercent } from '@erp/kit/format';
 import type { TrendPoint } from '@erp/kit/trendChart';
@@ -23,6 +23,7 @@ export const COUPON_STATE: Readonly<Record<CouponState, { label: string; tone: E
 };
 
 export interface CouponUsage {
+  readonly expiring: boolean;
   readonly uses: number;
   /** 0 = unlimited. */
   readonly cap: number;
@@ -48,6 +49,7 @@ export function couponUsage(coupon: ErpRecord, today: string): CouponUsage {
             : 'live';
   return {
     uses,
+    expiring: state === 'live' && Boolean(to && to <= addDays(today, 7)),
     cap,
     fill: cap > 0 ? Math.min(1, uses / cap) : null,
     left: cap > 0 ? Math.max(0, cap - uses) : null,
@@ -107,10 +109,15 @@ export function redemptionsPerDay(
 /** Redemption count and discount per coupon id; released ones left out. */
 export function redemptionsByCoupon(
   rows: readonly ErpRecord[],
+  window?: { from: string; to: string },
 ): ReadonlyMap<string, { readonly count: number; readonly discount: number }> {
   const out = new Map<string, { count: number; discount: number }>();
   for (const row of rows) {
     if (row['released'] === true) continue;
+    if (window) {
+      const day = localDayOf(row['created_at']);
+      if (!day || day < window.from || day > window.to) continue;
+    }
     const id = text(row['coupon_id']);
     if (!id) continue;
     const entry = out.get(id) ?? { count: 0, discount: 0 };

@@ -5,9 +5,10 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { formatDate, formatDateTime } from '@erp/kit/format';
-import { erpRequest } from '@erp-platform/api/client';
+import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import {
   fetchTenantBillingOverview,
+  fetchTenantIpAllowlist,
   openBillingPortal,
   startBillingCheckout,
   updateTenantIpAllowlist,
@@ -98,7 +99,11 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 }));
 vi.mock('@erp-platform/api/platformApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/platformApi')>()),
-  fetchTenantIpAllowlist: vi.fn(),
+  fetchTenantIpAllowlist: vi.fn(async () => ({
+    allowed_cidrs: ['10.0.0.0/8'],
+    enforce_on_web: true,
+    enforce_on_api: false,
+  })),
   fetchTenantBillingOverview: vi.fn(async () => ({ subscription: null, plans: [] })),
   updateTenantIpAllowlist: vi.fn(async () => ({})),
   openBillingPortal: vi.fn(),
@@ -147,6 +152,88 @@ function leaving(): boolean {
 }
 
 describe('PreferencesPage', () => {
+  it('previews a custom negative amount without marking preferences dirty', () => {
+    renderPage(<PreferencesPage />);
+    const preview = screen.getByLabelText('Format preview');
+    const sample = screen.getByLabelText('Preview amount');
+    fireEvent.change(sample, { target: { value: '-123.5' } });
+    expect(preview.textContent).toContain('-123.5');
+    expect(leaving()).toBe(false);
+    fireEvent.change(sample, { target: { value: '' } });
+    expect(within(preview).getAllByText('—')).toHaveLength(2);
+  });
+
+  it('resets only the screen choices and restores them on undo', () => {
+    renderPage(<PreferencesPage />);
+    const kpis = screen.getByRole('switch', { name: /Summary tiles/ });
+    fireEvent.click(kpis);
+    expect(kpis.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset screens' }));
+    expect(kpis.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo screen reset' }));
+    expect(kpis.getAttribute('aria-checked')).toBe('false');
+    expect(erpRequest).not.toHaveBeenCalled();
+  });
+
+  it('stages format defaults and preserves other account preferences on save', async () => {
+    const previous = ANSWERS['settings:me'];
+    ANSWERS['settings:me'] = {
+      ...(previous as object),
+      app_settings: { linearbits_erp: { locale: 'en-GB', extra: 'keep' } },
+    };
+    try {
+      renderPage(<PreferencesPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Use default formats' }));
+      expect(leaving()).toBe(true);
+      const form = screen.getByRole('form', { name: 'Language and formats' });
+      await act(async () => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+      expect(erpRequest).toHaveBeenCalledTimes(1);
+      expect(erpRequest).toHaveBeenCalledWith('/api/v1/auth/me', {
+        method: 'PATCH',
+        body: {
+          app_settings: {
+            linearbits_erp: {
+              locale: '',
+              extra: 'keep',
+              dateStyle: 'medium',
+              currencyDisplay: 'symbol',
+            },
+          },
+        },
+      });
+    } finally {
+      ANSWERS['settings:me'] = previous;
+    }
+  });
+
+  it('blocks an unsaved format change from overwriting a newer account snapshot', () => {
+    const previous = ANSWERS['settings:me'];
+    const page = () => (
+      <MemoryRouter>
+        <PreferencesPage />
+      </MemoryRouter>
+    );
+    try {
+      const view = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+      ANSWERS['settings:me'] = {
+        ...(previous as object),
+        app_settings: { linearbits_erp: { dateStyle: 'short' } },
+      };
+      view.rerender(page());
+      expect(screen.getByRole('button', { name: 'Long', pressed: true })).toBeTruthy();
+      fireEvent.submit(screen.getByRole('form', { name: 'Language and formats' }));
+      expect(erpRequest).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+      expect(screen.getByRole('button', { name: 'Short', pressed: true })).toBeTruthy();
+    } finally {
+      ANSWERS['settings:me'] = previous;
+    }
+  });
+
   it('previews the saved formats and lays out the screen choices', () => {
     renderPage(<PreferencesPage />);
     expect(screen.getByLabelText('Format preview')).toBeTruthy();
@@ -233,6 +320,74 @@ describe('PreferencesPage', () => {
 });
 
 describe('MyProfilePage', () => {
+  it('copies the email and stages clearing an emergency contact without changing other fields', async () => {
+    const previous = ANSWERS['settings:my-employee'];
+    ANSWERS['settings:my-employee'] = {
+      ...(previous as object),
+      emergencyContactName: 'Mona',
+      emergencyContactPhone: '123456',
+    };
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      renderPage(<MyProfilePage />);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Copy account email' })),
+      );
+      expect(copy).toHaveBeenCalledWith('ana@example.com');
+      fireEvent.click(screen.getByRole('button', { name: 'Clear emergency contact' }));
+      expect(screen.getByText('No emergency contact entered.')).toBeTruthy();
+      const form = screen.getByRole('form', { name: 'Your contact details' });
+      await act(async () => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+      expect(callErpFunction).toHaveBeenCalledTimes(1);
+      expect(callErpFunction).toHaveBeenCalledWith('updateMyEmployeeProfile', {
+        emergency_contact_name: '',
+        emergency_contact_phone: '',
+      });
+    } finally {
+      copy.mockRestore();
+      ANSWERS['settings:my-employee'] = previous;
+    }
+  });
+
+  it('keeps an edited phone when HR refreshes the record and blocks a stale save', () => {
+    const previous = ANSWERS['settings:my-employee'];
+    const page = () => (
+      <MemoryRouter>
+        <MyProfilePage />
+      </MemoryRouter>
+    );
+    try {
+      const view = render(page());
+      const phone = screen.getByLabelText('Phone');
+      fireEvent.change(phone, { target: { value: '123456' } });
+      ANSWERS['settings:my-employee'] = { ...(previous as object), phone: '999999' };
+      view.rerender(page());
+      expect(phone).toHaveProperty('value', '123456');
+      expect(screen.getByText(/Your saved contact details changed/)).toBeTruthy();
+      fireEvent.submit(screen.getByRole('form', { name: 'Your contact details' }));
+      expect(callErpFunction).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+      expect(phone).toHaveProperty('value', '999999');
+      expect(leaving()).toBe(false);
+    } finally {
+      ANSWERS['settings:my-employee'] = previous;
+    }
+  });
+
+  it('allows an uploaded photo path and refuses a protocol-relative URL', () => {
+    renderPage(<MyProfilePage />);
+    const photo = screen.getByLabelText('Photo URL');
+    fireEvent.change(photo, { target: { value: '/uploads/avatar.png' } });
+    expect(photo.getAttribute('aria-invalid')).not.toBe('true');
+    fireEvent.change(photo, { target: { value: '//other.example/image.png' } });
+    expect(photo.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.submit(screen.getByRole('form', { name: 'Your contact details' }));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('shows the account with kit-formatted dates and the contact form', () => {
     renderPage(<MyProfilePage />);
     const summary = screen.getByLabelText('Account summary');
@@ -260,6 +415,96 @@ describe('MyProfilePage', () => {
 });
 
 describe('SecurityBillingPage', () => {
+  it('validates address ranges, normalizes individual hosts and removes repeated ranges', async () => {
+    renderPage(<SecurityBillingPage />);
+    const cidrs = screen.getByLabelText('Allowed CIDRs (one per line)');
+    fireEvent.change(cidrs, { target: { value: '10.0.0.1/33' } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save allowlist' }).disabled).toBe(
+      true,
+    );
+    fireEvent.change(cidrs, { target: { value: '192.0.2.3, 192.0.2.3/32\n2001:db8::1' } });
+    expect(screen.getByText(/1 duplicate ignored/)).toBeTruthy();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' })));
+    expect(updateTenantIpAllowlist).toHaveBeenCalledWith('t1', {
+      allowed_cidrs: ['192.0.2.3/32', '2001:db8::1/128'],
+      enforce_on_web: true,
+      enforce_on_api: false,
+    });
+  });
+
+  it('preserves edits and blocks a stale write when the latest rules changed', async () => {
+    vi.mocked(fetchTenantIpAllowlist).mockResolvedValueOnce({
+      allowed_cidrs: ['192.0.2.9/32'],
+      enforce_on_web: true,
+      enforce_on_api: false,
+    });
+    renderPage(<SecurityBillingPage />);
+    const cidrs = screen.getByLabelText('Allowed CIDRs (one per line)');
+    fireEvent.change(cidrs, { target: { value: '10.0.0.0/8\n192.0.2.1/32' } });
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Save allowlist' })));
+    expect(updateTenantIpAllowlist).not.toHaveBeenCalled();
+    expect(cidrs).toHaveProperty('value', '10.0.0.0/8\n192.0.2.1/32');
+    expect(screen.getByText(/The allowlist changed/)).toBeTruthy();
+  });
+
+  it('closes an old billing tab and ignores the response on a workspace switch', async () => {
+    let resolvePortal: (result: { url: string }) => void = () => {};
+    vi.mocked(openBillingPortal).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePortal = resolve;
+        }),
+    );
+    const replace = vi.fn();
+    const close = vi.fn();
+    const opened = vi
+      .spyOn(window, 'open')
+      .mockReturnValue({ location: { replace }, close } as unknown as Window);
+    const page = () => (
+      <MemoryRouter>
+        <SecurityBillingPage />
+      </MemoryRouter>
+    );
+    try {
+      const { rerender } = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Billing portal' }));
+      SESSION.selection.tenantId = 't2';
+      rerender(page());
+      await act(async () => resolvePortal({ url: 'https://billing.example/portal' }));
+      expect(replace).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledOnce();
+    } finally {
+      SESSION.selection.tenantId = 't1';
+      opened.mockRestore();
+    }
+  });
+
+  it('shows yearly savings, included modules and prevents a second checkout for the active plan', () => {
+    const saved = ANSWERS['settings:billing'];
+    ANSWERS['settings:billing'] = {
+      subscription: { plan_code: 'team', status: 'active' },
+      plans: [
+        {
+          code: 'team',
+          name: 'Team',
+          price_monthly_cents: 2900,
+          price_yearly_cents: 29000,
+          included_modules: ['sales', 'inventory'],
+        },
+      ],
+    };
+    try {
+      renderPage(<SecurityBillingPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Yearly' }));
+      expect(screen.getByText(/Save \$58.00 per year/)).toBeTruthy();
+      expect(screen.getByText('2 included modules')).toBeTruthy();
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Select Team' }).disabled).toBe(
+        true,
+      );
+    } finally {
+      ANSWERS['settings:billing'] = saved;
+    }
+  });
   it('loads the allowlist into the form and lists the plans', () => {
     renderPage(<SecurityBillingPage />);
     expect(screen.getByLabelText('Allowed CIDRs (one per line)')).toHaveProperty(

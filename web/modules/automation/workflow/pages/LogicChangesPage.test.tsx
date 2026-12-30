@@ -117,6 +117,22 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('the changes that wait for a second person', () => {
+  it('filters by sender and summary and moves the oldest submission to the top', async () => {
+    pending = [
+      waiting(),
+      waiting({ id: 'r3', changeSummary: 'Seasonal limit', submittedAt: '2026-12-20T10:00:00Z' }),
+    ];
+    await open();
+    fireEvent.click(screen.getByRole('switch', { name: 'Oldest first' }));
+    expect(change().textContent).toContain('Seasonal limit');
+    fireEvent.change(screen.getByLabelText('Search changes'), { target: { value: 'thousand' } });
+    expect(change().textContent).toContain('From two thousand on');
+    fireEvent.change(screen.getByLabelText('Submitted by'), { target: { value: 'mine' } });
+    expect(screen.getByText('No matching changes')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(change().textContent).toContain('Seasonal limit');
+  });
+
   it('says what each is, who sent it, and what would change', async () => {
     await open();
     const item = change();

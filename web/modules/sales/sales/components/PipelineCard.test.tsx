@@ -23,7 +23,7 @@ function renderCard(showDates: boolean) {
         spec={PIPELINES.quotations}
         record={quote}
         today="2026-12-02"
-        money={(value) => `$${value}`}
+        currency="USD"
         showDates={showDates}
       />
     </MemoryRouter>,
@@ -33,14 +33,14 @@ function renderCard(showDates: boolean) {
 describe('PipelineCard', () => {
   it('describes the card by its date line, which its label leaves out', () => {
     renderCard(true);
-    const card = screen.getByRole('link', { name: 'Q-0012, Acme, $1200' });
+    const card = screen.getByRole('link', { name: 'Q-0012, Acme, $1,200.00' });
     expect(card.getAttribute('aria-describedby')).toBeTruthy();
     expect(screen.getByRole('link', { description: 'Expires in 2d' })).toBe(card);
   });
 
   it('points at no description while dates are hidden', () => {
     renderCard(false);
-    const card = screen.getByRole('link', { name: 'Q-0012, Acme, $1200' });
+    const card = screen.getByRole('link', { name: 'Q-0012, Acme, $1,200.00' });
     expect(card.hasAttribute('aria-describedby')).toBe(false);
     expect(screen.queryByText('Expires in 2d')).toBeNull();
   });

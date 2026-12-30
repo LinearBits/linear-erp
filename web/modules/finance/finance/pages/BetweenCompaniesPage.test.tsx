@@ -173,6 +173,39 @@ describe('Between companies', () => {
     expect(screen.getByRole('button', { name: 'Record payment' })).toHaveProperty('disabled', true);
   });
 
+  it('checks source and destination accounts again after a refresh', () => {
+    const view = show();
+    fireEvent.click(screen.getByRole('button', { name: 'Record a payment for North Co' }));
+    type(/^What you did/, 'repayment');
+    type(/^Arrives in/, 'nbank');
+    type(/^Money leaves/, 'bank');
+    const refresh = () =>
+      view.rerender(
+        <MemoryRouter>
+          <BetweenCompaniesPage />
+        </MemoryRouter>,
+      );
+    const send = () => fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
+    mocks.failures.set('entity:Account', 403);
+    refresh();
+    expect(screen.getByRole('button', { name: 'Record payment' })).toHaveProperty('disabled', true);
+    mocks.failures.delete('entity:Account');
+    const accounts = mocks.answers['entity:Account'];
+    mocks.answers['entity:Account'] = { items: [] };
+    refresh();
+    send();
+    expect(screen.getByText('Choose an available source account.')).toBeTruthy();
+    mocks.answers['entity:Account'] = accounts;
+    mocks.answers['fn:getSisterPaymentChoices'] = {
+      ...(mocks.answers['fn:getSisterPaymentChoices'] as object),
+      money_accounts: [],
+    };
+    refresh();
+    send();
+    expect(screen.getByText('Choose the account the money arrives in.')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
   it('narrows invoice issues by company, reference and discrepancy type', () => {
     const row = {
       state: 'no_bill',

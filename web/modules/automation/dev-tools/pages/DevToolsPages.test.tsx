@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,6 +66,18 @@ describe('developer tool pages', () => {
         .getByRole('link', { name: /UUID guide/ })
         .getAttribute('href'),
     ).toBe('/erp/dev-tools/uuid/guide');
+  });
+
+  it('searches tools and guides and restores the full list when cleared', () => {
+    renderAt(<DevToolsHubPage />);
+    const search = screen.getByLabelText('Search developer tools');
+    fireEvent.change(search, { target: { value: 'guide' } });
+    expect(screen.getByRole('link', { name: /UUID guide/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Epoch time/ })).toBeNull();
+    fireEvent.change(search, { target: { value: 'missing-tool' } });
+    expect(screen.getByText('No matching tools or guides')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 
   it('shows the cron builder with its controls in the page header and syncs on leave', () => {

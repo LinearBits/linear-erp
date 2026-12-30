@@ -35,6 +35,39 @@ export type GalleryFilter = (typeof GALLERY_FILTERS)[number];
 export interface GalleryUrlState {
   filter: GalleryFilter;
   query: string;
+  order?: string;
+  shape?: string;
+}
+
+export function galleryView(search: string) {
+  const params = new URLSearchParams(search);
+  const order = params.get('order');
+  const shape = params.get('shape');
+  return {
+    order: order === 'name' || order === 'size' ? order : '',
+    shape: shape === 'portrait' || shape === 'landscape' || shape === 'square' ? shape : '',
+  };
+}
+
+export function arrangeGallery<T extends { name: string; defaultSizeId: string }>(
+  templates: readonly T[],
+  view: ReturnType<typeof galleryView>,
+): T[] {
+  const size = (template: T) => defaultSizeChoice(template.defaultSizeId);
+  const result = templates.filter((template) => {
+    if (!view.shape) return true;
+    const { customWidthMm: w, customHeightMm: h } = size(template);
+    return view.shape === (w === h ? 'square' : w < h ? 'portrait' : 'landscape');
+  });
+  if (view.order === 'name') result.sort((a, b) => a.name.localeCompare(b.name));
+  if (view.order === 'size') {
+    const area = (template: T) => {
+      const { customWidthMm: w, customHeightMm: h } = size(template);
+      return w * h;
+    };
+    result.sort((a, b) => area(a) - area(b));
+  }
+  return result;
 }
 
 export interface GalleryCollections {
@@ -86,6 +119,11 @@ export function writeGallerySearch(
   const query = state.query.trim();
   if (query === '') params.delete('q');
   else params.set('q', query);
+  for (const key of ['order', 'shape'] as const) {
+    const value = state[key];
+    if (value) params.set(key, value);
+    else if (value === '') params.delete(key);
+  }
   if (state.template === null) params.delete('template');
   else if (state.template !== undefined) {
     params.set('template', state.template);

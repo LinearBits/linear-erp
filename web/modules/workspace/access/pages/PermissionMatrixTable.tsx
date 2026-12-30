@@ -103,6 +103,9 @@ export function PermissionMatrixTable({
   readonly roles: readonly MatrixColumn[];
   readonly rows: readonly MatrixRow[];
 }) {
+  const columns = new Map(
+    roles.filter((role) => !role.unreadable).map((role, index) => [role.id, index]),
+  );
   return (
     <div
       className={cn(
@@ -159,11 +162,17 @@ export function PermissionMatrixTable({
                   )}
                 </span>
               </th>
-              {roles.map((role, i) => {
-                const cell = row.cells[i];
+              {roles.map((role) => {
+                const cell = row.cells[columns.get(role.id) ?? -1];
                 return (
                   <td key={role.id} className={GRID_CELL}>
-                    {cell && <GrantCell grant={cell} role={role.name} area={row.label} />}
+                    {role.unreadable ? (
+                      <span role="img" aria-label={`${role.name} on ${row.label}: unreadable`}>
+                        —
+                      </span>
+                    ) : (
+                      cell && <GrantCell grant={cell} role={role.name} area={row.label} />
+                    )}
                   </td>
                 );
               })}

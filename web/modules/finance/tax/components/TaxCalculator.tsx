@@ -114,6 +114,21 @@ export function TaxCalculator({
         ]}
         onChange={(value) => setIncluded(value === 'gross')}
       />
+      <button
+        tabIndex={0}
+        type="button"
+        className={cn(chromeText.xs, 'self-end cursor-pointer text-ink2 underline hover:text-ink')}
+        onClick={() => {
+          setZoneId('');
+          setAmount('100');
+          setCategory('');
+          setIncluded(false);
+          setComparison('');
+          setAmountFlagged(false);
+        }}
+      >
+        Reset calculator
+      </button>
       <div className="grid grid-cols-2 gap-[var(--erp-gap,0.5rem)]">
         <Field label="Zone" dense className="col-span-2">
           <select

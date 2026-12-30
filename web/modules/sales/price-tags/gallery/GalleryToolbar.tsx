@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
 import {
   BookmarkPlusIcon,
@@ -14,7 +14,8 @@ import { LABEL_CATEGORIES, TEMPLATE_CATEGORIES } from '@linearbits/label-templat
 import { tooltipProps } from '../components/app/useTooltip';
 import type { TemplateGalleryDensity } from '../templates/templatePreferences';
 import { classNames } from './GalleryCards';
-import type { GalleryFilter } from './galleryState';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
+import { writeGallerySearch, type galleryView, type GalleryFilter } from './galleryState';
 
 type GalleryCategory = (typeof TEMPLATE_CATEGORIES)[number] | (typeof LABEL_CATEGORIES)[number];
 
@@ -99,6 +100,9 @@ function moveFilterFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
 }
 
 export function GalleryToolbar({
+  view,
+  onViewChange,
+  activeId,
   toolbarRef,
   searchRef,
   stuck,
@@ -115,6 +119,9 @@ export function GalleryToolbar({
   counts,
   onSelectFilter,
 }: {
+  view: ReturnType<typeof galleryView>;
+  onViewChange(view: ReturnType<typeof galleryView>): void;
+  activeId: string | null;
   toolbarRef: RefObject<HTMLDivElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
   stuck: boolean;
@@ -133,6 +140,8 @@ export function GalleryToolbar({
   onSelectFilter(filter: GalleryFilter): void;
 }) {
   const filtersRef = useRef<HTMLDivElement>(null);
+  const [copyMessage, setCopyMessage] = useState('');
+  useEffect(() => setCopyMessage(''), [activeId, view, filter, query]);
   useEffect(() => {
     const strip = filtersRef.current;
     if (!strip) return;
@@ -257,6 +266,44 @@ export function GalleryToolbar({
         </div>
       </div>
 
+      {filter !== 'custom' && (
+        <div className="template-gallery__options">
+          <select
+            aria-label="Default template orientation"
+            value={view.shape}
+            onChange={(event) => onViewChange({ ...view, shape: event.target.value })}
+          >
+            <option value="">All shapes</option>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+            <option value="square">Square</option>
+          </select>
+          <select
+            aria-label="Template order"
+            value={view.order}
+            onChange={(event) => onViewChange({ ...view, order: event.target.value })}
+          >
+            <option value="">Default order</option>
+            <option value="name">Name A–Z</option>
+            <option value="size">Smallest first</option>
+          </select>
+          <button
+            tabIndex={0}
+            className="button button--small"
+            type="button"
+            onClick={async () => {
+              const search = writeGallerySearch('', { ...view, query, filter, template: activeId });
+              const copied = await writeTextToClipboard(
+                `${window.location.origin}${window.location.pathname}${search}`,
+              );
+              setCopyMessage(copied ? 'Link copied' : 'Could not copy link');
+            }}
+          >
+            Copy gallery link
+          </button>
+          <span role="status">{copyMessage}</span>
+        </div>
+      )}
       <div
         className="template-gallery__filters"
         ref={filtersRef}

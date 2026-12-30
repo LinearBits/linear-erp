@@ -1,6 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ShieldPlusIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
@@ -9,10 +18,13 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
+import { SearchField } from '@erp/components/HubParts';
 import { canGrantRole, roleLabel } from '../lib/roles';
 import { resourceLabel } from '../lib/permissionAreas';
 import {
   addedGrants,
+  buildMatrix,
+  grantSummary,
   grantActions,
   grantFor,
   templateEntries,
@@ -50,11 +62,13 @@ function CreateFromTemplate({
   onDone,
   onCancel,
   onDirtyChange,
+  blocked,
 }: {
   readonly template: RoleTemplate;
   readonly onDone: () => void;
   readonly onCancel: () => void;
   readonly onDirtyChange: (dirty: boolean) => void;
+  readonly blocked: boolean;
 }) {
   const toast = useToast();
   const can = useErpCan();
@@ -63,10 +77,14 @@ function CreateFromTemplate({
   const [name, setName] = useState(template.name);
   const [description, setDescription] = useState(template.description);
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const [source] = useState(() => JSON.stringify([template.baseRole, template.raw]));
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const split = useMemo(() => templateEntries(template.raw, can), [template.raw, can]);
   const dirty = name !== template.name || description !== template.description;
+  const changed = source !== JSON.stringify([template.baseRole, template.raw]);
+  const cannotCreate = blocked || changed || split.entries.length === 0;
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -75,11 +93,13 @@ function CreateFromTemplate({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (writing.current || cannotCreate || !can('roles:create')) return;
     if (!name.trim()) {
       setNameError('Give the role a name.');
       window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
+    writing.current = true;
     setBusy(true);
     setNameError(null);
     setError(null);
@@ -100,6 +120,7 @@ function CreateFromTemplate({
     } catch (err) {
       setError(errorText(err, 'Could not create the role.'));
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   };
@@ -120,9 +141,18 @@ function CreateFromTemplate({
     >
       <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>New role from this template</h3>
       {error && <ErpFormError>{error}</ErpFormError>}
+      {changed && (
+        <ErpFormError>
+          The template changed. Cancel and review its latest grants before creating a role.
+        </ErpFormError>
+      )}
+      {blocked && (
+        <ErpFormError>Refresh the template and base role before creating a role.</ErpFormError>
+      )}
       <Field label="Role name" required dense error={nameError}>
         <TextInput
           value={name}
+          disabled={busy}
           autoComplete="off"
           placeholder={`${template.name}, main store`}
           onChange={(e) => {
@@ -135,6 +165,7 @@ function CreateFromTemplate({
       <Field label="Description" dense>
         <TextInput
           value={description}
+          disabled={busy}
           autoComplete="off"
           placeholder="Who gets this role and what they do with it"
           onChange={(e) => setDescription(e.target.value)}
@@ -157,7 +188,7 @@ function CreateFromTemplate({
           type="submit"
           variant="primary"
           size="sm"
-          disabled={split.entries.length === 0}
+          disabled={cannotCreate}
           loading={busy}
           icon={<ShieldPlusIcon className="size-3.5" />}
         >
@@ -177,18 +208,25 @@ export function RoleTemplateDetail({
   template,
   base,
   baseLoading,
+  blocked,
+  templates,
   onDirtyChange,
   guard,
 }: {
   readonly template: RoleTemplate;
   readonly base: GrantIndex | undefined;
   readonly baseLoading: boolean;
+  readonly blocked: boolean;
+  readonly templates: readonly RoleTemplate[];
   readonly onDirtyChange: (dirty: boolean) => void;
   readonly guard: (leave: () => void) => void;
 }) {
   const can = useErpCan();
   const callerRole = useErpRole();
   const [creating, setCreating] = useState(false);
+  const [compareId, setCompareId] = useState('');
+  const [query, setQuery] = useState('');
+  const comparison = templates.find((item) => item.id === compareId && item.id !== template.id);
   const stopCreating = () => {
     onDirtyChange(false);
     setCreating(false);
@@ -208,6 +246,12 @@ export function RoleTemplateDetail({
   );
   const mayCreate =
     can('roles:create') && !!template.baseRole && canGrantRole(callerRole, template.baseRole);
+  const term = query.trim().toLowerCase();
+  const visible = lines.filter((line) =>
+    [line.label, line.resource, ...line.actions].some((value) =>
+      value.toLowerCase().includes(term),
+    ),
+  );
 
   return (
     <ErpStack className={chromeText.sm}>
@@ -226,10 +270,30 @@ export function RoleTemplateDetail({
           },
         ]}
       />
+      {templates.length > 1 && (
+        <Field label="Compare template grants">
+          <select
+            className={INPUT_CLS}
+            value={compareId}
+            onChange={(event) => setCompareId(event.target.value)}
+          >
+            <option value="">Choose another template</option>
+            {templates
+              .filter((item) => item.id !== template.id)
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+          </select>
+        </Field>
+      )}
+      {comparison && <TemplateComparison first={template} second={comparison} />}
       {mayCreate &&
         (creating ? (
           <CreateFromTemplate
             template={template}
+            blocked={blocked || !base}
             onDone={stopCreating}
             onCancel={() => guard(stopCreating)}
             onDirtyChange={onDirtyChange}
@@ -239,6 +303,7 @@ export function RoleTemplateDetail({
             variant="primary"
             size="sm"
             className="self-start"
+            disabled={blocked}
             icon={<ShieldPlusIcon className="size-3.5" />}
             onClick={() => setCreating(true)}
           >
@@ -265,9 +330,78 @@ export function RoleTemplateDetail({
         </ErpStack>
       )}
       <section className="flex flex-col gap-1.5">
-        <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>Everything it grants</h3>
-        <GrantList lines={lines} label="Everything it grants" />
+        <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>Template grants</h3>
+        {template.index.has('*') && (
+          <p className="text-ink2">The template includes a workspace-wide grant.</p>
+        )}
+        {lines.length > 0 && (
+          <SearchField
+            label="Find a permission"
+            placeholder="Area or action"
+            value={query}
+            onChange={setQuery}
+          />
+        )}
+        {visible.length > 0 ? (
+          <GrantList lines={visible} label="Everything it grants" />
+        ) : (
+          <p className="text-ink3">
+            {term ? 'No matching permissions' : 'No individual areas listed'}
+          </p>
+        )}
       </section>
     </ErpStack>
+  );
+}
+
+function TemplateComparison({
+  first,
+  second,
+}: {
+  readonly first: RoleTemplate;
+  readonly second: RoleTemplate;
+}) {
+  const changes = buildMatrix([first, second], { differencesOnly: true });
+  const wildcard =
+    grantSummary(grantFor(first.index, '*')) !== grantSummary(grantFor(second.index, '*'));
+  return (
+    <section className="flex flex-col gap-2">
+      <p className="text-ink3">
+        Differences between template grants. Each role also inherits its base grants.
+      </p>
+      {changes.length === 0 && !wildcard ? (
+        <p>No differences in template grants.</p>
+      ) : (
+        <table className="w-full text-start">
+          <caption className="sr-only">Template grant differences</caption>
+          <thead>
+            <tr>
+              <th scope="col">Area</th>
+              <th scope="col">{first.name}</th>
+              <th scope="col">{second.name}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {wildcard && (
+              <tr>
+                <th scope="row">All areas</th>
+                <td>{grantSummary(grantFor(first.index, '*'))}</td>
+                <td>{grantSummary(grantFor(second.index, '*'))}</td>
+              </tr>
+            )}
+            {changes.map((row) => (
+              <tr key={row.resource} className="border-t border-edge">
+                <th scope="row" className="py-1 text-start">
+                  {row.label}
+                </th>
+                {row.cells.map((grant, index) => (
+                  <td key={index}>{grantSummary(grant)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   );
 }

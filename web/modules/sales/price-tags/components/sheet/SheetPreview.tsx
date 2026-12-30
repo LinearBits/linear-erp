@@ -116,7 +116,7 @@ export function SheetPreview({
   const [scope, setScope] = useState<SheetScope>('all');
   const [runBaseId, setRunBaseId] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const [zoomMode, setZoomMode] = useState<'fit' | number>('fit');
+  const [zoomMode, setZoomMode] = useState<'fit' | 'width' | number>('fit');
   const [choosingStart, setChoosingStart] = useState(false);
   const pickToggleRef = useRef<HTMLButtonElement>(null);
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>();
@@ -140,6 +140,7 @@ export function SheetPreview({
   const pageCount = previewPageCount(plan);
   const lastPage = pageCount - 1;
   const safePage = Math.min(page, lastPage);
+  if (safePage !== page) setPage(safePage);
   const cellsOnPage = plan.cells.filter((cell) => cell.page === safePage).length;
   const skippedOnPage = safePage === 0 ? plan.startSlot : 0;
   const offset = sheetPrintOffsetMm(sheet);
@@ -179,7 +180,12 @@ export function SheetPreview({
     stageSize.height - CAPTION_ALLOWANCE,
     1.5,
   );
-  const zoom = zoomMode === 'fit' ? fit : zoomMode;
+  const zoom =
+    zoomMode === 'fit'
+      ? fit
+      : zoomMode === 'width'
+        ? fitZoom(pageWidthPx, pageHeightPx, stageSize.width, Number.POSITIVE_INFINITY, 1.5)
+        : zoomMode;
   const zoomPercent = Math.round(zoom * 100);
 
   const presetsForPage = SHEET_PRESETS.filter((preset) => preset.pageSizeId === sheet.pageSizeId);
@@ -306,9 +312,12 @@ export function SheetPreview({
         nodes={nodes}
         selectedCount={selectedCount}
         runBaseValue={runBaseValue}
-        setRunBaseId={setRunBaseId}
+        setRunBaseId={(id) => {
+          setRunBaseId(id);
+          setPage(0);
+        }}
         sheet={sheet}
-        setSheet={setSheet}
+        setSheet={applyPatch}
         handlePageSize={handlePageSize}
         orientation={orientation}
         autoGrid={autoGrid}
@@ -412,6 +421,7 @@ export function SheetPreview({
         goToPage={goToPage}
         zoomBy={zoomBy}
         setZoomMode={setZoomMode}
+        fitWidth={() => setZoomMode('width')}
       />
     </div>
   );

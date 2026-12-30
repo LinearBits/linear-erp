@@ -14,7 +14,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
@@ -55,8 +55,13 @@ const SPAN_VALUES = SPANS.map((s) => s.value);
 const REFUND_SAMPLE = 200;
 const RMA_REQUESTS = erpModulePath('returns', 'rma-requests');
 
-function loadRefunds(from: string, signal: AbortSignal) {
-  return listEntities('Return', {
+async function loadRefunds(
+  from: string,
+  signal: AbortSignal,
+  mayReadSales: boolean,
+  currency: string | undefined,
+) {
+  const page = await listEntities('Return', {
     filter: { created_at: { $gte: localDayStart(from) } },
     sort: '-return_date',
     size: REFUND_SAMPLE,
@@ -77,6 +82,25 @@ function loadRefunds(from: string, signal: AbortSignal) {
     ],
     signal,
   });
+  const missing = page.items.filter((row) => !returnCurrency(row));
+  if (!missing.length) return page;
+  const ids = missing.flatMap((row) =>
+    typeof row['sale_id'] === 'string' && row['sale_id'] ? [row['sale_id']] : [],
+  );
+  const sales =
+    mayReadSales && ids.length
+      ? await fetchEntitiesById('Sale', ids, signal, ['id', 'currency']).catch(() => [])
+      : [];
+  const saleCurrencies = new Map(sales.map((sale) => [sale.id, returnCurrency(sale) || currency]));
+  return {
+    ...page,
+    items: page.items.map((row) => {
+      if (returnCurrency(row)) return row;
+      const id = row['sale_id'];
+      const code = typeof id === 'string' && id ? saleCurrencies.get(id) : currency;
+      return code ? { ...row, currency: code } : row;
+    }),
+  };
 }
 
 /**
@@ -107,8 +131,10 @@ export default function ReturnsHubPage() {
   const wider = widerWindow(span, SPAN_VALUES);
 
   const board = useErpResource(rmaOn ? 'entity:RmaRequest:returns-hub-board' : null, loadRmaBoard);
-  const refunds = useErpResource(refundsOn ? `entity:Return:returns-hub:${from}` : null, (signal) =>
-    loadRefunds(from, signal),
+  const mayReadSales = can('sales:view');
+  const refunds = useErpResource(
+    refundsOn ? `entity:Return:returns-hub:${from}:${mayReadSales}:${currency ?? ''}` : null,
+    (signal) => loadRefunds(from, signal, mayReadSales, currency),
   );
   const returnMetrics = useErpResource(
     refundsOn ? `fn:getReturnMetrics:returns-hub:${from}` : null,
@@ -152,7 +178,9 @@ export default function ReturnsHubPage() {
   const method = summary.byMethod.some((row) => row.method === methodFilter) ? methodFilter : '';
   const visibleRows =
     groups.length > 1
-      ? (refunds.data?.items ?? []).filter((row) => returnCurrency(row) === activeCurrency)
+      ? (refunds.data?.items ?? []).filter(
+          (row) => !returnCurrency(row) || returnCurrency(row) === activeCurrency,
+        )
       : (refunds.data?.items ?? []);
   const limited = (refunds.data?.total ?? 0) > (refunds.data?.items.length ?? 0);
   const sampleHint = summary.sampled && limited ? ' · Latest records only' : '';
@@ -378,6 +406,7 @@ export default function ReturnsHubPage() {
             <LatestReturnsSection
               key={`${from}:${activeCurrency}`}
               rows={visibleRows}
+              unknownCurrency={groups.length > 1}
               count={groups.length > 1 ? visibleRows.length : refunds.data?.total}
               limited={limited}
               method={method}

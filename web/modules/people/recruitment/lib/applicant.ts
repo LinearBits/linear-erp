@@ -1,4 +1,5 @@
 import type { ApplicantHandoff } from '@/lib/resume/applicantHandoff';
+import { isIsoDay } from '@erp/kit/days';
 
 /** The `JobApplication` fields an applicant form fills (`backend/erp/docs/entity-schemas.json`). */
 export interface ApplicantDraft {
@@ -23,7 +24,10 @@ export function safeWebLink(value: string): string | null {
         ? `https:${trimmed}`
         : `https://${trimmed}`;
     const url = new URL(candidate);
-    return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.includes('.')
+    return (url.protocol === 'http:' || url.protocol === 'https:') &&
+      url.hostname.includes('.') &&
+      !url.username &&
+      !url.password
       ? url.href
       : null;
   } catch {
@@ -76,6 +80,8 @@ export function applicantPayload(
     candidate_email: email,
     job_posting_id: draft.job_posting_id,
   };
+  if (draft.applied_date && !isIsoDay(draft.applied_date))
+    return { error: 'Enter a valid application date.', field: 'applied_date' };
   if (draft.applied_date) body['applied_date'] = draft.applied_date;
   const link = draft.resume_url.trim();
   if (link) {

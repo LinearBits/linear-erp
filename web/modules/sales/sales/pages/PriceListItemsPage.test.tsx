@@ -33,18 +33,31 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) =>
     key?.startsWith('entity:PriceList:')
       ? { ...mocks.list, loading: false, reload: mocks.reload }
-      : { data: undefined, error: null, loading: false, reload: vi.fn() },
+      : {
+          data:
+            key === 'entity:ProductVariant:v1'
+              ? { id: 'v1', product_id: 'p1', name: 'Blue', sku: 'BL' }
+              : undefined,
+          error: null,
+          loading: false,
+          reload: vi.fn(),
+        },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/RefPicker', () => ({
-  RefPicker: ({ onChange }: { onChange: (id: string) => void }) => (
-    <button tabIndex={0} type="button" onClick={() => onChange('p2')}>
-      Pick a product
-    </button>
-  ),
+  RefPicker: ({ entity, onChange }: { entity: string; onChange: (id: string) => void }) =>
+    entity === 'ProductVariant' ? (
+      <button tabIndex={0} type="button" onClick={() => onChange('v1')}>
+        Pick variant
+      </button>
+    ) : (
+      <button tabIndex={0} type="button" onClick={() => onChange('p2')}>
+        Pick a product
+      </button>
+    ),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
@@ -83,6 +96,62 @@ afterEach(() => {
 });
 
 describe('PriceListItemsPage', () => {
+  it('copies prices to a variant and saves the variant separately from its product', async () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Add variant price' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pick variant' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy prices to variant' }));
+    expect(screen.getByText('Shirt · Blue')).toBeTruthy();
+    fireEvent.change(screen.getAllByLabelText('List price')[1]!, { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save prices' }));
+    await waitFor(() =>
+      expect(mocks.updateEntity).toHaveBeenCalledWith(
+        'PriceList',
+        'pl-1',
+        {
+          items: [
+            expect.objectContaining({ product_id: 'p1', price: 10 }),
+            expect.objectContaining({ product_id: 'p1', variant_id: 'v1', price: 9 }),
+          ],
+        },
+        record.updated_at,
+      ),
+    );
+  });
+
+  it('previews draft quantity breaks and restores a removed row with its edits', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a quantity break to Shirt' }));
+    fireEvent.change(screen.getByLabelText('Price'), { target: { value: '8' } });
+    fireEvent.change(screen.getByLabelText('Preview quantity'), { target: { value: '10' } });
+    expect(screen.getByText(/At 10 · .*8.00 per unit/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Shirt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo remove' }));
+    expect(screen.getByText(/At 10 · .*8.00 per unit/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText('List price'));
+  });
+
+  it('saves against the version originally edited after a refresh', async () => {
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/sales/price-list?id=pl-1']}>
+        <PriceListItemsPage />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    fireEvent.change(screen.getByLabelText('List price'), { target: { value: '12' } });
+    mocks.list.data = { ...record, updated_at: '2026-12-01T10:00:00Z', items: [] };
+    rerender(page());
+    fireEvent.click(screen.getByRole('button', { name: 'Save prices' }));
+    await waitFor(() =>
+      expect(mocks.updateEntity).toHaveBeenCalledWith(
+        'PriceList',
+        'pl-1',
+        expect.objectContaining({ items: [expect.objectContaining({ price: 12 })] }),
+        record.updated_at,
+      ),
+    );
+  });
+
   it('shows the page-level failure card when the list does not load', () => {
     mocks.list.data = undefined;
     mocks.list.error = 'Network down';
@@ -92,6 +161,34 @@ describe('PriceListItemsPage', () => {
     expect(alert.textContent).toContain('Network down');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(mocks.reload).toHaveBeenCalledOnce();
+  });
+
+  it('waits for the pending product before saving edited prices', async () => {
+    let resolveProduct: (product: Record<string, unknown>) => void = () => {};
+    mocks.getEntity.mockImplementation(() => new Promise((resolve) => (resolveProduct = resolve)));
+    renderPage();
+    const price = screen.getByLabelText<HTMLInputElement>('List price');
+    fireEvent.change(price, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a product' }));
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save prices' });
+    expect(save.disabled).toBe(true);
+    fireEvent.submit(price.form!);
+    expect(mocks.updateEntity).not.toHaveBeenCalled();
+    await act(async () => resolveProduct({ id: 'p2', name: 'Hat', price: 5 }));
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mocks.updateEntity).toHaveBeenCalledWith(
+        'PriceList',
+        'pl-1',
+        {
+          items: [
+            expect.objectContaining({ product_id: 'p1', price: 12 }),
+            expect.objectContaining({ product_id: 'p2', price: 5 }),
+          ],
+        },
+        record.updated_at,
+      ),
+    );
   });
 
   it('keeps price edits made while an added product is still loading', async () => {

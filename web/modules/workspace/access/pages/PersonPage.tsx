@@ -42,6 +42,7 @@ import { PasswordResetSheet } from './PasswordResetSheet';
 import { PersonAccountActions } from './PersonAccountActions';
 import {
   CompanyAccessList,
+  MAX_SESSION_REVOCATIONS,
   PersonRolesSection,
   PersonSessionsSection,
   type SessionRow,
@@ -57,6 +58,10 @@ import { usePersonResources } from './usePersonResources';
  */
 export default function PersonPage() {
   const { userId = '' } = useParams<{ userId: string }>();
+  return <Member key={userId} userId={userId} />;
+}
+
+function Member({ userId }: { readonly userId: string }) {
   const toast = useToast();
   const can = useErpCan();
   const currentWorkspace = useErpCurrentWorkspace();
@@ -97,9 +102,32 @@ export default function PersonPage() {
   const companyRows = (companies.data?.companies ?? []).filter((c) => !c.archived);
   // Only a workspace owner or admin may read another member's companies.
   const companiesHidden = Boolean(companies.error) && companies.errorStatus === 403;
-  const roleRows = roles.data ?? [];
-  const sessionRows = sessions.data ?? [];
+  const roleRows = roles.data?.rows ?? [];
+  const sessionRows = sessions.data?.rows ?? [];
   const activeSessions = sessionRows.filter((s) => s.active && s.id);
+  const current = Boolean(user.data && !user.loading && !user.error && !user.lastError);
+  const canChangeRoles =
+    current &&
+    canGiveRoles &&
+    !roles.loading &&
+    !roles.error &&
+    !roles.lastError &&
+    !roles.data?.truncated;
+  const canRevoke =
+    current &&
+    canSessions &&
+    canRoles &&
+    !sessions.loading &&
+    !sessions.error &&
+    !sessions.lastError;
+  const targets = signingOut?.map((s) => s.id).filter((id): id is string => !!id) ?? [];
+  const canConfirm =
+    canRevoke &&
+    targets.length > 0 &&
+    targets.length <= MAX_SESSION_REVOCATIONS &&
+    (targets.length === 1 || !sessions.data?.truncated) &&
+    targets.every((id) => activeSessions.some((s) => s.id === id));
+  const everywhere = !sessions.data?.truncated && targets.length === activeSessions.length;
   const now = new Date();
   const activeRoles = roleRows.filter((r) => assignmentState(r, now) === 'active').length;
   const sessionsRef = useRef<HTMLDivElement>(null);
@@ -111,8 +139,7 @@ export default function PersonPage() {
     .at(-1);
 
   const signOut = async () => {
-    const targets = (signingOut ?? []).map((s) => s.id).filter((id): id is string => !!id);
-    if (targets.length === 0) return;
+    if (busy || !canConfirm) return;
     setBusy(true);
     try {
       await callErpFunction('revokeUserSessions', { session_ids: targets });
@@ -122,7 +149,9 @@ export default function PersonPage() {
       toast.push(
         targets.length === 1
           ? `${name} is signed out on that device`
-          : `${name} is signed out everywhere`,
+          : everywhere
+            ? `${name} is signed out everywhere`
+            : `${countOf(targets.length, 'session')} ended`,
         'success',
       );
       setSigningOut(null);
@@ -134,6 +163,7 @@ export default function PersonPage() {
   };
 
   const sendReset = async () => {
+    if (!current || !canSendReset || sendingReset) return;
     setSendingReset(true);
     try {
       await callErpFunction('sendPasswordResetEmail', { user_id: userId });
@@ -146,6 +176,7 @@ export default function PersonPage() {
   };
 
   const makeWorkspaceAdmin = async () => {
+    if (!current || !canPromote || promoting) return;
     setPromoting(true);
     try {
       await callErpFunction('assignTenantAdmin', { user_id: userId });
@@ -204,10 +235,11 @@ export default function PersonPage() {
     <ErpStack>
       {canRoles && (
         <PersonRolesSection
-          onOpen={setEditingRole}
-          onAdd={canGiveRoles && companyId && user.data ? () => setAddingRole(true) : undefined}
+          onOpen={canChangeRoles ? setEditingRole : undefined}
+          onAdd={canChangeRoles && companyId ? () => setAddingRole(true) : undefined}
           data={{
             rows: roleRows,
+            truncated: roles.data?.truncated,
             loaded: Boolean(roles.data),
             loading: roles.loading || (!roles.data && !roles.error && !user.data),
             error: roles.data ? roles.lastError : roles.error,
@@ -218,9 +250,10 @@ export default function PersonPage() {
       {canSessions && (
         <div ref={sessionsRef} className="min-w-0">
           <PersonSessionsSection
-            onSignOut={canRoles ? setSigningOut : undefined}
+            onSignOut={canRevoke ? setSigningOut : undefined}
             data={{
               rows: sessionRows,
+              truncated: sessions.data?.truncated,
               loaded: Boolean(sessions.data),
               loading: sessions.loading || (!sessions.data && !sessions.error && !user.data),
               error: sessions.data ? sessions.lastError : sessions.error,
@@ -258,7 +291,7 @@ export default function PersonPage() {
               Manage roles
             </ButtonLink>
           )}
-          {canSendReset && user.data && (
+          {canSendReset && current && (
             <Btn
               variant="quiet"
               size="sm"
@@ -269,7 +302,7 @@ export default function PersonPage() {
               Send reset email
             </Btn>
           )}
-          {canSetPassword && user.data && (
+          {canSetPassword && current && (
             <Btn
               variant="quiet"
               size="sm"
@@ -279,7 +312,7 @@ export default function PersonPage() {
               Reset password
             </Btn>
           )}
-          {canPromote && user.data && (
+          {canPromote && current && (
             <Btn
               variant="quiet"
               size="sm"
@@ -289,7 +322,7 @@ export default function PersonPage() {
               Make workspace admin
             </Btn>
           )}
-          {user.data && (
+          {user.data && current && (
             <PersonAccountActions
               userId={userId}
               name={name}
@@ -299,7 +332,7 @@ export default function PersonPage() {
             />
           )}
           <RefreshButton
-            loading={user.loading}
+            loading={user.loading || companies.loading || roles.loading || sessions.loading}
             onClick={reload}
             updatedAt={[
               user.updatedAt,
@@ -312,6 +345,9 @@ export default function PersonPage() {
       }
     >
       <ErpStack>
+        {user.lastError && (
+          <RefreshFailed quiet what="this member" error={user.lastError} onRetry={user.reload} />
+        )}
         <div className="flex flex-wrap items-center gap-[var(--erp-gap,0.5rem)] rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]">
           {user.data ? (
             <>
@@ -362,7 +398,9 @@ export default function PersonPage() {
           {!canRoles || roles.data || roles.error ? (
             <StatTile
               label="Active roles"
-              value={roles.data ? formatCount(activeRoles) : '—'}
+              value={
+                roles.data ? `${roles.data.truncated ? '≥' : ''}${formatCount(activeRoles)}` : '—'
+              }
               icon={ShieldCheckIcon}
               hint={
                 roles.data
@@ -386,7 +424,11 @@ export default function PersonPage() {
             <>
               <StatTile
                 label="Signed in on"
-                value={sessions.data ? formatCount(activeSessions.length) : '—'}
+                value={
+                  sessions.data
+                    ? `${sessions.data.truncated ? '≥' : ''}${formatCount(activeSessions.length)}`
+                    : '—'
+                }
                 icon={MonitorSmartphoneIcon}
                 hint={
                   sessions.data ? 'Devices right now' : canSessions ? 'Could not load' : 'No access'
@@ -429,8 +471,14 @@ export default function PersonPage() {
         )}
       </ErpStack>
       <ConfirmDialog
-        open={signingOut !== null}
-        title={(signingOut?.length ?? 0) > 1 ? 'Sign out everywhere?' : 'Sign out this session?'}
+        open={canConfirm}
+        title={
+          targets.length > 1
+            ? everywhere
+              ? 'Sign out everywhere?'
+              : 'Sign out selected sessions?'
+            : 'Sign out this session?'
+        }
         body={
           (signingOut?.length ?? 0) > 1
             ? `${name} is signed out on ${countOf(signingOut?.length ?? 0, 'device')} and has to open the workspace again.`
@@ -442,7 +490,7 @@ export default function PersonPage() {
         onClose={() => setSigningOut(null)}
       />
       <ConfirmDialog
-        open={promoteOpen}
+        open={promoteOpen && current && canPromote}
         title="Make them a workspace admin?"
         body={`${name} can then manage every company, member and role of the workspace. Only the workspace owner can take it away again.`}
         confirmLabel="Make workspace admin"
@@ -450,8 +498,11 @@ export default function PersonPage() {
         onConfirm={() => void makeWorkspaceAdmin()}
         onClose={() => setPromoteOpen(false)}
       />
-      <AssignmentEditor row={editingRole} onClose={() => setEditingRole(null)} />
-      {companyId && user.data && (
+      <AssignmentEditor
+        row={canChangeRoles ? editingRole : null}
+        onClose={() => setEditingRole(null)}
+      />
+      {companyId && canChangeRoles && (
         <AssignRoleSheet
           open={addingRole}
           onClose={() => setAddingRole(false)}
@@ -460,7 +511,7 @@ export default function PersonPage() {
         />
       )}
       <PasswordResetSheet
-        open={resetOpen}
+        open={resetOpen && current && canSetPassword}
         userId={userId}
         name={name}
         onClose={() => setResetOpen(false)}

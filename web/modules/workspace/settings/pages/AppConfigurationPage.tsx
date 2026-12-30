@@ -1,10 +1,13 @@
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { SearchField, NoMatches } from '@erp/components/HubParts';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { normalizeText } from '../lib/settingsSearch';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ModuleAutomationPanel } from '@erp/components/ModuleAutomationPanel';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import {
   useErpConfiguration,
@@ -45,18 +48,104 @@ function LinkRows({ links }: { readonly links: readonly ConfigurationLink[] }) {
   );
 }
 
-function ApplicationList({ apps }: { readonly apps: readonly ConfigurationApp[] }) {
-  const groups = new Map<string, ConfigurationApp[]>();
+function ConfigurationBrowser({
+  apps,
+  detail,
+}: {
+  readonly apps: readonly ConfigurationApp[];
+  readonly detail: boolean;
+}) {
+  const [query, setQuery] = useQueryText('q');
+  const [category, setCategory] = useQueryParam('category', '');
+  const [typeFilter, setKind] = useQueryParam('kind', '');
+  const kind = typeFilter === 'Settings' || typeFilter === 'Setup records' ? typeFilter : '';
+  const categories = [...new Set(apps.map((app) => app.category))];
+  const selected = detail ? undefined : categories.find((item) => item === category);
+  const terms = normalizeText(query).split(' ').filter(Boolean);
+  const matches = (...parts: (string | undefined)[]) => {
+    const text = normalizeText(parts.join(' '));
+    return terms.every((term) => text.includes(term));
+  };
+  const groups = new Map<string, ConfigurationLink[]>();
+  const add = (title: string, link: ConfigurationLink) => {
+    const group = groups.get(title) ?? [];
+    if (!group.some((item) => item.href === link.href)) group.push(link);
+    groups.set(title, group);
+  };
   for (const app of apps) {
-    const group = groups.get(app.category) ?? [];
-    group.push(app);
-    groups.set(app.category, group);
+    if (selected && selected !== app.category) continue;
+    if (!detail && !kind && matches(app.title, app.category)) {
+      add(app.category, app);
+      continue;
+    }
+    for (const [type, links] of [
+      ['Settings', app.settings],
+      ['Setup records', app.records],
+    ] as const) {
+      if (kind && kind !== type) continue;
+      for (const link of links) {
+        if (!matches(app.title, link.title, link.description)) continue;
+        add(detail ? type : app.title, link);
+      }
+    }
   }
   return (
     <ErpStack>
-      {[...groups].map(([category, group]) => (
-        <ErpSection key={category} title={category} collapsible={false}>
-          <LinkRows links={group} />
+      <ErpToolbar
+        label="Find app configuration"
+        start={
+          <SearchField
+            label="Search configuration"
+            placeholder="Search apps and setup…"
+            value={query}
+            onChange={setQuery}
+            slashFocus
+          />
+        }
+        end={
+          <>
+            {!detail && categories.length > 1 && (
+              <select
+                aria-label="App category"
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={selected ?? ''}
+                onChange={(event) => setCategory(event.target.value || null)}
+              >
+                <option value="">All categories</option>
+                {categories.map((item) => (
+                  <option key={item} value={item}>
+                    {item}
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              aria-label="Configuration type"
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={kind}
+              onChange={(event) => setKind(event.target.value || null)}
+            >
+              <option value="">All types</option>
+              <option>Settings</option>
+              <option>Setup records</option>
+            </select>
+          </>
+        }
+      />
+      {!groups.size && (query || kind || selected) && (
+        <NoMatches
+          title="No matching configuration"
+          hint="Try a different app or setup name."
+          onClear={() => {
+            setQuery('');
+            setKind(null, { resets: ['category'] });
+          }}
+          clearLabel="Clear filters"
+        />
+      )}
+      {[...groups].map(([title, links]) => (
+        <ErpSection key={title} title={title} count={links.length} collapsible={false}>
+          <LinkRows links={links} />
         </ErpSection>
       ))}
     </ErpStack>
@@ -65,7 +154,13 @@ function ApplicationList({ apps }: { readonly apps: readonly ConfigurationApp[] 
 
 export default function AppConfigurationPage() {
   const { appId } = useParams<{ appId: string }>();
-  const { apps } = useErpConfiguration();
+  const { apps: configuration, canOpen } = useErpConfiguration();
+  const visible = (link: ConfigurationLink) => canOpen?.(link.href) !== false;
+  const apps: ConfigurationApp[] = configuration.filter(visible).map((app) => ({
+    ...app,
+    settings: app.settings.filter(visible),
+    records: app.records.filter(visible),
+  }));
   const app = apps.find((item) => item.id === appId);
 
   return (
@@ -86,15 +181,8 @@ export default function AppConfigurationPage() {
     >
       {app ? (
         <ErpStack>
-          {app.settings.length > 0 && (
-            <ErpSection title="Settings" collapsible={false}>
-              <LinkRows links={app.settings} />
-            </ErpSection>
-          )}
-          {app.records.length > 0 && (
-            <ErpSection title="Setup records" collapsible={false}>
-              <LinkRows links={app.records} />
-            </ErpSection>
+          {(app.settings.length > 0 || app.records.length > 0) && (
+            <ConfigurationBrowser apps={[app]} detail />
           )}
           {app.category !== 'Automation' && <ModuleAutomationPanel moduleId={app.id} />}
         </ErpStack>
@@ -105,7 +193,7 @@ export default function AppConfigurationPage() {
           hint="Configuration depends on which apps are enabled and what your role can access."
         />
       ) : (
-        <ApplicationList apps={apps} />
+        <ConfigurationBrowser apps={apps} detail={false} />
       )}
     </ErpPage>
   );

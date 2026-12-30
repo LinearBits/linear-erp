@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setCompanyTimeZone } from '@erp/kit/days';
 import { LatestDocuments, PastDueList } from './OverviewLists';
+import { overdueAging } from '../lib/overview';
 
 afterEach(cleanup);
 
@@ -60,6 +61,29 @@ describe('LatestDocuments', () => {
 });
 
 describe('PastDueList', () => {
+  it('drills into an aging bucket and clears it', () => {
+    const rows = [
+      { id: 'i1', invoice_number: 'INV-1', due_at: '2026-11-01', balance_due: 12 },
+      { id: 'i2', invoice_number: 'INV-2', due_at: '2026-12-01', balance_due: 18 },
+    ];
+    const today = '2026-12-21';
+    render(
+      <MemoryRouter>
+        <PastDueList
+          aging={overdueAging(rows, today)}
+          rows={rows}
+          today={today}
+          currency="USD"
+          compact={String}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^31–60 days/ }));
+    expect(screen.getByText('INV-1')).toBeTruthy();
+    expect(screen.queryByText('INV-2')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All overdue invoices' }));
+    expect(screen.getByText('INV-2')).toBeTruthy();
+  });
   it('counts days late from the due day of the company', () => {
     setCompanyTimeZone('Africa/Cairo');
     try {

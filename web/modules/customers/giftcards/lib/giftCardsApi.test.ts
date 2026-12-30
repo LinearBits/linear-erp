@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   listEntities: vi.fn(),
   byId: vi.fn(),
+  updateEntity: vi.fn(),
   loads: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
 }));
 
@@ -14,7 +15,7 @@ vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: mocks.byId,
   getEntity: vi.fn(),
   listEntities: mocks.listEntities,
-  updateEntity: vi.fn(),
+  updateEntity: mocks.updateEntity,
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -25,6 +26,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 
 import {
+  cancelGiftCard,
+  useGiftCardPage,
   recognizeGiftCardBreakage,
   replaceGiftCard,
   useCardLedger,
@@ -42,6 +45,36 @@ const entry = (n: number, card = 'g1') => ({
   gift_card_id: card,
   transaction_type: 'REDEEM',
   amount: -1,
+});
+
+describe('card review', () => {
+  it('sends the reviewed version when cancelling', async () => {
+    await cancelGiftCard('g1', '2026-12-01T10:00:00Z');
+    expect(mocks.updateEntity).toHaveBeenCalledWith(
+      'GiftCard',
+      'g1',
+      { status: 'CANCELLED' },
+      '2026-12-01T10:00:00Z',
+    );
+  });
+
+  it('separates the two issue-date orders in the page cache', async () => {
+    mocks.listEntities.mockResolvedValue({ items: [], total: 0 });
+    renderHook(() => useGiftCardPage('ACTIVE', '', 1));
+    renderHook(() => useGiftCardPage('ACTIVE', '', 1, 'issued_date'));
+    expect(mocks.loads.size).toBe(2);
+    for (const read of mocks.loads.values()) await read(new AbortController().signal);
+    expect(mocks.listEntities).toHaveBeenNthCalledWith(
+      1,
+      'GiftCard',
+      expect.objectContaining({ sort: '-issued_date', page: 2 }),
+    );
+    expect(mocks.listEntities).toHaveBeenNthCalledWith(
+      2,
+      'GiftCard',
+      expect.objectContaining({ sort: 'issued_date', page: 2 }),
+    );
+  });
 });
 
 describe('useCardLedger', () => {

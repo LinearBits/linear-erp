@@ -12,9 +12,10 @@ import {
 } from '@linearbits/sdk/ui';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatDate, formatMoney, formatPercent } from '@erp/kit/format';
-import { str } from '@erp/kit/supplyStock';
+import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { focusLanding } from '@erp/components/focusRescue';
 import { ErpStack } from '@erp/components/PageKit';
@@ -63,7 +64,7 @@ export function AllocationTable({
   readonly money: (n: number) => string;
 }) {
   const ids = [...new Set(detail.allocations.map((a) => a.productId).filter(Boolean))].sort();
-  const names = useErpResource(
+  const names = useReviewResource(
     ids.length ? `entity:Product:labels:${ids.join(',')}` : null,
     async (signal) => {
       const rows = await fetchEntitiesById('Product', ids, signal, labelFields('Product'));
@@ -100,9 +101,7 @@ export function AllocationTable({
                 {names.data?.get(a.productId) ?? 'Item'}
               </span>
               {!a.capitalized && a.allocated > 0 && (
-                <span className={cn(chromeText.xs, 'text-ink3')}>
-                  Sold already: booked to cost of sales
-                </span>
+                <span className={cn(chromeText.xs, 'text-ink3')}>Booked to cost of sales</span>
               )}
             </td>
             <td className="erp-num py-1.5 pe-2">{formatPercent(a.ratio * 100)}</td>
@@ -123,6 +122,8 @@ export function AllocateSheet({
   costs,
   initialReceipt,
   currency,
+  blocked,
+  references,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
@@ -131,6 +132,8 @@ export function AllocateSheet({
   readonly costs: ReadonlyMap<string, ReceiptCosts>;
   readonly initialReceipt: string;
   readonly currency: string | undefined;
+  readonly blocked: boolean;
+  readonly references: readonly { readonly receiptId: string; readonly reference: string }[];
 }) {
   const toast = useToast();
   const money = (value: number) => formatMoney(value, currency);
@@ -144,15 +147,29 @@ export function AllocateSheet({
     lines: [blankLine()],
   }));
   const attempt = useRef(crypto.randomUUID());
+  const sending = useRef(false);
+  const [approvedDuplicate, setApprovedDuplicate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [badLine, setBadLine] = useState<string | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<LandedCostDetail | null>(null);
   const [doneLabel, setDoneLabel] = useState('');
-  const total = draftTotal(draft.lines);
+  const [postedTotal, setPostedTotal] = useState(0);
+  const decimals = currencyDecimals(currency);
+  const total = draftTotal(draft.lines, decimals);
   const receipt = receipts.find((r) => r.id === draft.receiptId);
   const already = costs.get(draft.receiptId);
+  const reference = draft.reference.trim().toLowerCase();
+  const duplicate =
+    reference &&
+    (already?.references?.some((bill) => bill.toLowerCase() === reference) ||
+      references.some(
+        (row) =>
+          row.receiptId === draft.receiptId && row.reference.trim().toLowerCase() === reference,
+      ));
+  const duplicateKey = JSON.stringify([draft.receiptId, reference]);
+  const needsApproval = duplicate && approvedDuplicate !== duplicateKey;
   const waiting = receipts.filter((r) => !costs.has(String(r.id)));
   const costed = receipts.filter((r) => costs.has(String(r.id)));
   const errorId = useId();
@@ -204,8 +221,8 @@ export function AllocateSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
-    const built = buildLandedCostPayload(draft, currencyDecimals(currency));
+    if (saving || sending.current || blocked || needsApproval || !receipt) return;
+    const built = buildLandedCostPayload(draft, decimals);
     if (!built.ok) {
       const bad = built.line === undefined ? undefined : draft.lines[built.line];
       setError(built.error);
@@ -213,16 +230,18 @@ export function AllocateSheet({
       if (bad) setFailedTries((n) => n + 1);
       return;
     }
+    sending.current = true;
     setSaving(true);
     setError(null);
     setBadLine(null);
     try {
-      const response = await callErpFunction<unknown>('allocateLandedCosts', {
+      const response = await callErpFunction<Record<string, unknown>>('allocateLandedCosts', {
         id: attempt.current,
         ...built.payload,
       });
       setDoneLabel(str(receipt?.['receipt_number']) || 'Receipt');
       setResult(readLandedCostDetail(response));
+      setPostedTotal(response?.['total_cost'] != null ? num(response['total_cost']) : total);
       invalidateErpResources('entity:LandedCost:');
       invalidateErpResources('entity:GoodsReceipt:landed');
       refreshStock();
@@ -230,6 +249,7 @@ export function AllocateSheet({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The costs were not allocated.');
     } finally {
+      sending.current = false;
       setSaving(false);
     }
   };
@@ -255,7 +275,13 @@ export function AllocateSheet({
               <Btn variant="quiet" onClick={close} disabled={saving}>
                 Cancel
               </Btn>
-              <Btn variant="primary" type="submit" form="landed-cost-form" loading={saving}>
+              <Btn
+                variant="primary"
+                type="submit"
+                form="landed-cost-form"
+                loading={saving}
+                disabled={blocked || !receipt || Boolean(needsApproval)}
+              >
                 {saving ? 'Allocating…' : `Allocate ${money(total)}`}
               </Btn>
             </>
@@ -270,147 +296,181 @@ export function AllocateSheet({
               className={cn(chromeText.sm, 'flex items-center gap-2 text-good outline-none')}
             >
               <CheckCircle2Icon aria-hidden="true" className="size-4" />
-              {`${money(result.costs.reduce((s, c) => s + c.amount, 0) || total)} spread over ${countOf(result.allocations.length, 'line')}.`}
+              {`${money(postedTotal)} spread over ${countOf(result.allocations.length, 'line')}.`}
             </p>
             <AllocationTable detail={result} money={money} />
           </ErpStack>
         ) : (
           <ErpStack as="form" id="landed-cost-form" ref={formRef} onSubmit={(e) => void submit(e)}>
             {error && <ErpFormError id={errorId}>{error}</ErpFormError>}
-            <Field label="Goods receipt" required>
-              <select
-                className={INPUT_CLS}
-                required
-                value={draft.receiptId}
-                onChange={(e) => setDraft((d) => ({ ...d, receiptId: e.target.value }))}
-              >
-                <option value="">Choose a received delivery…</option>
-                {[
-                  { label: 'No landed costs yet', list: waiting },
-                  { label: 'With landed costs', list: costed },
-                ].map(
-                  (group) =>
-                    group.list.length > 0 && (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.list.map((r) => (
-                          <option key={String(r.id)} value={String(r.id)}>
-                            {[
-                              str(r['receipt_number']) || 'Receipt',
-                              str(r['supplier_name']),
-                              dateOf(str(r['received_at'])),
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ),
-                )}
-              </select>
-            </Field>
-            {already && (
-              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
-                {`This receipt already carries ${countOf(already.count, 'landed cost')}, ${money(already.total)} in all. What you enter here is added to it.`}
-              </p>
+            {blocked && <ErpFormError>Refresh the receipt costs before allocating.</ErpFormError>}
+            {initialReceipt && !receipt && (
+              <ErpFormError>
+                The requested receipt is unavailable. Choose a received delivery.
+              </ErpFormError>
             )}
-            <Field
-              label="Bill number"
-              hint="The carrier’s or customs bill, if you have it. A later credit on that bill is then booked correctly."
-            >
-              <TextInput
-                placeholder="FR-88120"
-                value={draft.reference}
-                maxLength={200}
-                onChange={(e) => setDraft((d) => ({ ...d, reference: e.target.value }))}
-              />
-            </Field>
-            <Field
-              label="Spread the costs"
-              hint="By line value suits most deliveries; by quantity when every unit costs the same to ship."
-            >
-              <select
-                className={INPUT_CLS}
-                value={draft.method}
-                onChange={(e) =>
-                  setDraft((d) => ({ ...d, method: e.target.value as LandedCostMethod }))
-                }
-              >
-                {LANDED_COST_METHODS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <fieldset className="flex flex-col gap-2">
-              <legend className={cn(chromeText.sm, 'mb-1 font-medium text-ink')}>Costs</legend>
-              {draft.lines.map((line, index) => (
-                <div
-                  key={line.key}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-[var(--radius)] border border-edge p-2 sm:grid-cols-[8rem_minmax(0,1fr)_7rem_auto] sm:items-center sm:border-0 sm:p-0"
+            <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+              <Field label="Goods receipt" required>
+                <select
+                  className={INPUT_CLS}
+                  required
+                  value={draft.receiptId}
+                  onChange={(e) => {
+                    setApprovedDuplicate('');
+                    setDraft((d) => ({ ...d, receiptId: e.target.value }));
+                  }}
                 >
-                  <select
-                    data-cost-type={line.key}
-                    aria-label={`Cost ${index + 1} type`}
-                    className={INPUT_CLS}
-                    value={line.type}
-                    onChange={(e) => setLine(line.key, { type: e.target.value as LandedCostType })}
-                  >
-                    {LANDED_COST_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                  <TextInput
-                    aria-label={`Cost ${index + 1} description`}
-                    placeholder="Description"
-                    className="col-span-2 sm:col-span-1"
-                    value={line.description}
-                    onChange={(e) => setLine(line.key, { description: e.target.value })}
-                  />
-                  <TextInput
-                    aria-label={`Cost ${index + 1} amount`}
-                    type="number"
-                    min={0}
-                    step="any"
-                    inputMode="decimal"
-                    placeholder="0.00"
-                    aria-invalid={badLine === line.key || undefined}
-                    aria-describedby={badLine === line.key && error ? errorId : undefined}
-                    value={line.amount}
-                    onChange={(e) => setLine(line.key, { amount: e.target.value })}
-                  />
-                  <Btn
-                    variant="quiet"
-                    aria-label={`Remove cost ${index + 1}`}
-                    disabled={draft.lines.length === 1}
-                    icon={<Trash2Icon className="size-3.5" />}
-                    onClick={() => removeLine(line.key)}
-                  />
-                </div>
-              ))}
-              <div>
-                <Btn
-                  ref={addCostRef}
-                  variant="ghost"
-                  size="xs"
-                  icon={<PlusIcon className="size-3.5" />}
-                  onClick={addLine}
-                >
-                  Add a cost
-                </Btn>
-              </div>
-            </fieldset>
-            <p
-              className={cn(
-                chromeText.sm,
-                'flex justify-between border-t border-edge pt-2 text-ink',
+                  <option value="">Choose a received delivery…</option>
+                  {[
+                    { label: 'No landed costs yet', list: waiting },
+                    { label: 'With landed costs', list: costed },
+                  ].map(
+                    (group) =>
+                      group.list.length > 0 && (
+                        <optgroup key={group.label} label={group.label}>
+                          {group.list.map((r) => (
+                            <option key={String(r.id)} value={String(r.id)}>
+                              {[
+                                str(r['receipt_number']) || 'Receipt',
+                                str(r['supplier_name']),
+                                dateOf(str(r['received_at'])),
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ),
+                  )}
+                </select>
+              </Field>
+              {already && (
+                <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                  {`This receipt already carries ${countOf(already.count, 'landed cost')}, ${money(already.total)} in all. What you enter here is added to it.`}
+                </p>
               )}
-            >
-              <span>Total to allocate</span>
-              <span className="erp-num font-semibold">{money(total)}</span>
-            </p>
+              <Field
+                label="Bill number"
+                hint="The carrier’s or customs bill, if you have it. A later credit on that bill is then booked correctly."
+              >
+                <TextInput
+                  placeholder="FR-88120"
+                  value={draft.reference}
+                  maxLength={200}
+                  onChange={(e) => {
+                    setApprovedDuplicate('');
+                    setDraft((d) => ({ ...d, reference: e.target.value }));
+                  }}
+                />
+              </Field>
+              {duplicate && (
+                <label className={cn(chromeText.sm, 'flex items-start gap-2 text-warn')}>
+                  <input
+                    type="checkbox"
+                    checked={!needsApproval}
+                    onChange={(event) =>
+                      setApprovedDuplicate(event.target.checked ? duplicateKey : '')
+                    }
+                  />
+                  This bill already has costs on this receipt. Confirm this is another charge.
+                </label>
+              )}
+              <Field
+                label="Spread the costs"
+                hint="By line value suits most deliveries; by quantity when every unit costs the same to ship."
+              >
+                <select
+                  className={INPUT_CLS}
+                  value={draft.method}
+                  onChange={(e) =>
+                    setDraft((d) => ({ ...d, method: e.target.value as LandedCostMethod }))
+                  }
+                >
+                  {LANDED_COST_METHODS.map((m) => (
+                    <option key={m.value} value={m.value}>
+                      {m.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <fieldset className="flex flex-col gap-2">
+                <legend className={cn(chromeText.sm, 'mb-1 font-medium text-ink')}>Costs</legend>
+                {draft.lines.map((line, index) => (
+                  <div
+                    key={line.key}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-[var(--radius)] border border-edge p-2 sm:grid-cols-[8rem_minmax(0,1fr)_7rem_auto] sm:items-center sm:border-0 sm:p-0"
+                  >
+                    <select
+                      data-cost-type={line.key}
+                      aria-label={`Cost ${index + 1} type`}
+                      className={INPUT_CLS}
+                      value={line.type}
+                      onChange={(e) =>
+                        setLine(line.key, { type: e.target.value as LandedCostType })
+                      }
+                    >
+                      {LANDED_COST_TYPES.map((t) => (
+                        <option key={t.value} value={t.value}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                    <TextInput
+                      aria-label={`Cost ${index + 1} description`}
+                      placeholder="Description"
+                      className="col-span-2 sm:col-span-1"
+                      value={line.description}
+                      onChange={(e) => setLine(line.key, { description: e.target.value })}
+                    />
+                    <TextInput
+                      aria-label={`Cost ${index + 1} amount`}
+                      type="number"
+                      min={0}
+                      step="any"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      aria-invalid={badLine === line.key || undefined}
+                      aria-describedby={badLine === line.key && error ? errorId : undefined}
+                      value={line.amount}
+                      onChange={(e) => setLine(line.key, { amount: e.target.value })}
+                    />
+                    <Btn
+                      variant="quiet"
+                      aria-label={`Remove cost ${index + 1}`}
+                      disabled={draft.lines.length === 1}
+                      icon={<Trash2Icon className="size-3.5" />}
+                      onClick={() => removeLine(line.key)}
+                    />
+                  </div>
+                ))}
+                <div>
+                  <Btn
+                    ref={addCostRef}
+                    variant="ghost"
+                    size="xs"
+                    icon={<PlusIcon className="size-3.5" />}
+                    onClick={addLine}
+                  >
+                    Add a cost
+                  </Btn>
+                </div>
+              </fieldset>
+              <p
+                className={cn(
+                  chromeText.sm,
+                  'flex justify-between border-t border-edge pt-2 text-ink',
+                )}
+              >
+                <span>Total to allocate</span>
+                <span className="erp-num font-semibold">{money(total)}</span>
+              </p>
+              {already && total > 0 && (
+                <p className={cn(chromeText.sm, 'flex justify-between text-ink2')}>
+                  <span>Receipt costs after allocation</span>
+                  <span className="erp-num">{money(already.total + total)}</span>
+                </p>
+              )}
+            </fieldset>
           </ErpStack>
         )}
       </Sheet>

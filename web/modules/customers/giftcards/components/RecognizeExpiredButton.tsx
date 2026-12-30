@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { currentSessionScope } from '@erp-platform/api/session';
 import { HourglassIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { errorText } from '../lib/giftCards';
-import { invalidateGiftCards, recognizeGiftCardBreakage } from '../lib/giftCardsApi';
+import {
+  invalidateGiftCards,
+  readGiftCardOutstanding,
+  recognizeGiftCardBreakage,
+} from '../lib/giftCardsApi';
 
 const cardsWord = (n: number) => `${formatCount(n)} ${n === 1 ? 'card' : 'cards'}`;
 
@@ -19,25 +24,66 @@ export function RecognizeExpiredButton({
   expiredValue,
   expiredCards,
   currency,
+  stale,
 }: {
   readonly canRecognizeBreakage?: boolean | undefined;
   readonly expiredValue: number;
   readonly expiredCards: number;
   readonly currency: string | undefined;
+  readonly stale: boolean;
 }) {
   const can = useErpCan();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [review, setReview] = useState<{
+    amount: number;
+    count: number;
+    currency: string | undefined;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!(canRecognizeBreakage ?? can('gift_cards:edit')) || expiredValue <= 0) return null;
-  const held = formatMoney(expiredValue, currency);
+  const running = useRef(false);
+  const reviewed = useRef(review);
+  useLayoutEffect(() => {
+    reviewed.current = review;
+    return () => {
+      reviewed.current = null;
+    };
+  }, [review]);
+  const allowed =
+    (canRecognizeBreakage ?? can('gift_cards:edit')) && expiredValue > 0 && expiredCards > 0;
+  const changed =
+    review &&
+    (review.amount !== expiredValue ||
+      review.count !== expiredCards ||
+      review.currency !== currency);
+  if (review && (stale || changed || !allowed)) setReview(null);
+  if (!allowed) return null;
+  const held = formatMoney(review?.amount ?? expiredValue, currency);
 
   const recognize = async () => {
-    if (busy) return;
+    if (running.current || !review || stale || changed) return;
+    const scope = currentSessionScope();
+    running.current = true;
     setBusy(true);
     try {
+      const fresh = await readGiftCardOutstanding();
+      if (scope !== currentSessionScope() || reviewed.current !== review) return;
+      if (
+        fresh.expiredValue !== review.amount ||
+        fresh.expiredCards !== review.count ||
+        (fresh.currency && fresh.currency !== review.currency) ||
+        fresh.canRecognizeBreakage === false
+      ) {
+        setReview(null);
+        invalidateGiftCards();
+        toast.push(
+          'Expired balances or permissions changed. Review the latest figures before recognizing income.',
+          'info',
+        );
+        return;
+      }
       const res = await recognizeGiftCardBreakage();
-      setOpen(false);
+      if (scope !== currentSessionScope()) return;
+      setReview(null);
       invalidateGiftCards();
       if (res.cards === 0 && res.failed.length === 0) {
         toast.push('No expired balances were left to recognize.', 'info');
@@ -55,8 +101,11 @@ export function RecognizeExpiredButton({
         );
       }
     } catch (err) {
-      toast.push(errorText(err, 'The expired balances were not recognized.'), 'error');
+      if (scope === currentSessionScope()) {
+        toast.push(errorText(err, 'The expired balances were not recognized.'), 'error');
+      }
     } finally {
+      running.current = false;
       setBusy(false);
     }
   };
@@ -66,12 +115,13 @@ export function RecognizeExpiredButton({
       <Btn
         variant="quiet"
         icon={<HourglassIcon aria-hidden="true" className="size-3.5" />}
-        onClick={() => setOpen(true)}
+        disabled={stale || busy}
+        onClick={() => setReview({ amount: expiredValue, count: expiredCards, currency })}
       >
         Recognize expired balances
       </Btn>
       <ConfirmDialog
-        open={open}
+        open={Boolean(review && !changed && !stale)}
         title="Recognize expired balances as income?"
         body={`${held} is left on ${cardsWord(expiredCards)} whose expiry has passed. It moves from gift card liability to gift card breakage income, dated today, and the cards are emptied. Extending a card’s expiry later puts its balance back.`}
         confirmLabel={`Recognize ${held}`}
@@ -79,7 +129,7 @@ export function RecognizeExpiredButton({
         tone="primary"
         busy={busy}
         onConfirm={() => void recognize()}
-        onClose={() => setOpen(false)}
+        onClose={() => setReview(null)}
       />
     </>
   );

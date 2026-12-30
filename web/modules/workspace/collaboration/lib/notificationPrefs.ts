@@ -253,13 +253,14 @@ export function withDnd(
   prefs: NotificationPrefs,
   on: boolean,
   now: number = Date.now(),
+  hours: number = DND_HOURS,
 ): NotificationPrefs {
   return {
     ...prefs,
     dnd: {
       ...prefs.dnd,
       enabled: on,
-      until: on ? new Date(now + DND_HOURS * 3_600_000).toISOString() : null,
+      until: on ? new Date(now + hours * 3_600_000).toISOString() : null,
     },
   };
 }

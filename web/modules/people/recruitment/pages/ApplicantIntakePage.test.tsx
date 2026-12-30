@@ -15,6 +15,10 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: (...args: unknown[]) => list(...args) as Promise<unknown>,
   fetchEntitiesById: vi.fn(),
 }));
+vi.mock('@erp/hooks/useErpSession', async (original) => ({
+  ...(await original<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => () => true,
+}));
 
 function renderPage() {
   return render(
@@ -38,13 +42,16 @@ beforeEach(() => {
   });
   create.mockReset();
   list.mockReset();
-  list.mockResolvedValue({
+  const openings = {
     items: [{ id: 'post-1', name: 'Product Engineer', department: 'R&D', location: 'Remote' }],
     total: 1,
     page: 1,
     size: 100,
     hasMore: false,
-  });
+  };
+  list.mockImplementation((entity: string) =>
+    Promise.resolve(entity === 'JobPosting' ? openings : { ...openings, items: [], total: 0 }),
+  );
 });
 afterEach(() => {
   cleanup();
@@ -53,6 +60,59 @@ afterEach(() => {
 });
 
 describe('ApplicantIntakePage', () => {
+  it('finds a posting beyond the first page and uses a suggested résumé link', async () => {
+    list
+      .mockResolvedValueOnce({
+        items: [{ id: 'p1', name: 'Manager', location: 'Remote' }],
+        total: 2,
+      })
+      .mockResolvedValueOnce({
+        items: [{ id: 'p2', name: 'Engineer', location: 'Paris' }],
+        total: 2,
+      });
+    renderPage();
+    const search = await screen.findByRole('searchbox', { name: 'Find an opening' });
+    fireEvent.change(search, { target: { value: 'Paris' } });
+    expect(screen.queryByRole('option', { name: /Manager/ })).toBeNull();
+    expect(screen.getByRole('option', { name: /Engineer/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Use https://mayachen.dev/' }));
+    expect(screen.getByLabelText(/Résumé link/)).toHaveProperty('value', 'https://mayachen.dev/');
+  });
+
+  it('links to an existing application and avoids filing the same email twice', async () => {
+    renderPage();
+    const sheet = await screen.findByRole('dialog', { name: 'Create applicant' });
+    await waitFor(() => expect(sheet.querySelector('select')?.value).toBe('post-1'));
+    list.mockResolvedValueOnce({ items: [{ id: 'app-1' }], total: 1 });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Create applicant' }));
+    expect(await screen.findByRole('link', { name: 'Open the application' })).toBeTruthy();
+    expect(list).toHaveBeenCalledWith(
+      'JobApplication',
+      expect.objectContaining({
+        filter: {
+          job_posting_id: 'post-1',
+          candidate_email: { $ieq: 'maya.chen@example.com' },
+          status: { $ne: 'rejected' },
+        },
+      }),
+    );
+    expect(create).not.toHaveBeenCalled();
+    fireEvent.change(within(sheet).getByLabelText(/^Email/), {
+      target: { value: 'other@example.com' },
+    });
+    expect(screen.queryByRole('link', { name: 'Open the application' })).toBeNull();
+  });
+
+  it('blocks intake when the opening list is incomplete', async () => {
+    list.mockResolvedValueOnce({ items: [{ id: 'p1', name: 'Manager' }], total: 2 });
+    list.mockResolvedValueOnce({ items: [], total: 2 });
+    renderPage();
+    expect(await screen.findByText(/Only part of the opening list loaded/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create applicant' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
   it('offers ERP application links and never links to Linear Jobs when no intake is waiting', () => {
     sessionStorage.clear();
     renderPage();

@@ -1,17 +1,23 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, ListTreeIcon } from 'lucide-react';
-import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NoMatches } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
-import { groupSettings, settingHref, type SettingsPageGroup } from '../lib/settingsSearch';
+import {
+  groupSettings,
+  searchSettings,
+  settingHref,
+  type SettingsPageGroup,
+} from '../lib/settingsSearch';
 import {
   SettingsResults,
   SettingsSearchField,
@@ -102,16 +108,33 @@ export default function SettingsIndexPage() {
   const entries = useVisibleSettings();
   const groups = useMemo(() => groupSettings(entries), [entries]);
   const [area, setArea] = useQueryParam('area', '');
+  const [section, setSection] = useQueryParam('section', '');
   const selected = groups.find((group) => group.page === area);
+  const selectedSection = selected?.sections.find((item) => item.title === section);
   const scoped = useMemo(
-    () => (selected ? entries.filter((entry) => entry.page === selected.page) : entries),
-    [entries, selected],
+    () =>
+      selectedSection?.entries ??
+      (selected ? entries.filter((entry) => entry.page === selected.page) : entries),
+    [entries, selected, selectedSection],
   );
   const search = useSettingsSearch(scoped);
   const { query, finder } = search;
   const [showHints, setShowHints] = useScreenPref<boolean>('hints', false);
 
-  const shown = selected ? [selected] : groups;
+  const shown =
+    selectedSection && selected
+      ? [{ ...selected, sections: [selectedSection] }]
+      : selected
+        ? [selected]
+        : groups;
+  const matching = useMemo(
+    () => (query.trim() ? searchSettings(entries, query) : entries),
+    [entries, query],
+  );
+  const link = new URL(erpModulePath('settings', 'all'), window.location.origin);
+  if (selected) link.searchParams.set('area', selected.page);
+  if (selectedSection) link.searchParams.set('section', selectedSection.title);
+  if (query.trim()) link.searchParams.set('q', query.trim());
   return (
     <ErpPage
       size="small"
@@ -120,7 +143,7 @@ export default function SettingsIndexPage() {
       title="All settings"
       description={
         selected
-          ? `${countOf(scoped.length, 'setting')} in ${selected.page}. Select All pages to search every area.`
+          ? `${countOf(scoped.length, 'setting')} in ${selected.page}${selectedSection ? ` · ${selectedSection.title}` : ''}. Select All pages to search every area.`
           : `${countOf(entries.length, 'setting')} on ${countOf(groups.length, 'page')}. Type to search, use ↑ ↓ to choose, then Enter to open.`
       }
     >
@@ -146,18 +169,36 @@ export default function SettingsIndexPage() {
                   value={selected?.page ?? ''}
                   onChange={(event) => {
                     finder.setActive(0);
-                    setArea(event.target.value || null);
+                    setArea(event.target.value || null, { resets: ['section'] });
                   }}
                 >
-                  <option value="">All pages ({entries.length})</option>
+                  <option value="">All pages ({matching.length})</option>
                   {groups.map((group) => (
                     <option key={group.page} value={group.page}>
-                      {group.page} (
-                      {group.sections.reduce((sum, section) => sum + section.entries.length, 0)})
+                      {group.page} ({matching.filter((entry) => entry.page === group.page).length})
                     </option>
                   ))}
                 </select>
               )}
+              {selected && selected.sections.length > 1 && (
+                <select
+                  aria-label="Settings section"
+                  value={selectedSection?.title ?? ''}
+                  className={cn(INPUT_CLS, 'erp-select min-w-0 max-w-[min(100%,15rem)]')}
+                  onChange={(event) => {
+                    finder.setActive(0);
+                    setSection(event.target.value || null);
+                  }}
+                >
+                  <option value="">All sections</option>
+                  {selected.sections.map((item) => (
+                    <option key={item.title} value={item.title}>
+                      {item.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <CopyButton label="Copy settings link" value={link.href} />
               {!query.trim() && (
                 <ErpSwitch label="Descriptions" checked={showHints} onChange={setShowHints} />
               )}
@@ -165,7 +206,12 @@ export default function SettingsIndexPage() {
           }
         />
 
-        {query.trim() ? (
+        {entries.length === 0 ? (
+          <EmptyState
+            title="No settings available"
+            hint="Your role and the active apps determine which settings you can open."
+          />
+        ) : query.trim() ? (
           finder.results.length > 0 ? (
             <PanelBoundary what="the matching settings" resetKeys={[query]}>
               <SettingsResults
@@ -182,9 +228,11 @@ export default function SettingsIndexPage() {
             <NoMatches
               title={`No setting matches “${query.trim()}”`}
               hint={
-                selected
-                  ? `Searching ${selected.page}. Select All pages to include other settings.`
-                  : 'Try a shorter word, like tax, till or leave.'
+                selectedSection
+                  ? `Searching ${selectedSection.title}. Select All sections to include the rest of this page.`
+                  : selected
+                    ? `Searching ${selected.page}. Select All pages to include other settings.`
+                    : 'Try a shorter word, like tax, till or leave.'
               }
               onClear={search.clear}
               clearLabel="Clear search"

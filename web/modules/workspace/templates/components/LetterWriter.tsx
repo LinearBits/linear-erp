@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeftIcon, CopyIcon, PencilLineIcon, PrinterIcon, SaveIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  CopyIcon,
+  DownloadIcon,
+  PencilLineIcon,
+  PrinterIcon,
+  SaveIcon,
+} from 'lucide-react';
+import { saveBlob } from '@erp-platform/api/attachments';
 import { renderTemplate, resolveDynamicValue } from '@linearbits/shared/templates';
 import { TemplateFields, templateFieldId, useTemplateDraft } from '@linearbits/shared/templates/ui';
 import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
@@ -74,6 +82,7 @@ export function LetterWriter({
   );
   const blanks = unfilledBlanks(...Object.values(letter));
   const wrong = words ? [] : variables.filter(({ key }) => draft.problems[key] !== undefined);
+  const firstMissing = wrong[0]?.key ?? variables.find(({ label }) => blanks.includes(label))?.key;
   const dayFormat = letterDirection(letter) === 'rtl' ? 'iso' : 'full';
   const date = day ? renderTemplate(`{{day | date:"${dayFormat}"}}`, { day }) : '';
   const caution = letterCaution(template);
@@ -93,9 +102,13 @@ export function LetterWriter({
   const forReader = (next: LetterReader, id: string) => {
     const go = () => {
       // Another person's answers never stay in the letter.
-      if (readerId) draft.resetAll();
+      if (readerId) {
+        draft.resetAll();
+        setReference('');
+        setDay(resolveDynamicValue('@today'));
+      }
       setWords(null);
-      setChanged(false);
+      if (readerId || words) setChanged(false);
       setAsked(false);
       onReader(next, id);
     };
@@ -104,11 +117,21 @@ export function LetterWriter({
   };
   /** False the first time a letter has blanks: they are shown, and a second press goes on. */
   const ready = () => {
-    if ((blanks.length === 0 && wrong.length === 0) || asked) return true;
+    if (loading) return false;
+    if (wrong.length === 0 && (blanks.length === 0 || asked)) return true;
     setAsked(true);
-    goTo(wrong[0]?.key);
+    goTo(firstMissing);
     return false;
   };
+  const reset = () =>
+    guard(() => {
+      draft.resetAll();
+      setWords(null);
+      setDay(resolveDynamicValue('@today'));
+      setReference('');
+      setChanged(false);
+      setAsked(false);
+    });
   const done = () => {
     setChanged(false);
     templates.markUsed(template, draft.values);
@@ -129,6 +152,13 @@ export function LetterWriter({
       toast.push('Could not copy. Select the letter and copy it instead.', 'error');
     }
   };
+  const download = () => {
+    if (!ready()) return;
+    const text = letterAsText(letter, date, reference.trim());
+    const filename = template.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim() || 'Letter';
+    saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${filename}.txt`);
+    done();
+  };
 
   return (
     <ErpStack>
@@ -148,9 +178,13 @@ export function LetterWriter({
         >
           {template.title}
         </h2>
+        <Btn variant="quiet" onClick={reset}>
+          Reset letter
+        </Btn>
         <Btn
           variant="quiet"
           icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
+          disabled={loading}
           onClick={() =>
             templates.saveAs(words ?? template.payload, {
               title: `${template.title} (my wording)`,
@@ -165,18 +199,45 @@ export function LetterWriter({
         <Btn
           variant="ghost"
           icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
+          disabled={loading}
           onClick={() => void copy()}
         >
           Copy text
         </Btn>
         <Btn
+          variant="ghost"
+          disabled={loading}
+          icon={<DownloadIcon aria-hidden="true" className="size-3.5" />}
+          onClick={download}
+        >
+          Download text
+        </Btn>
+        <Btn
           variant="primary"
           icon={<PrinterIcon aria-hidden="true" className="size-3.5" />}
+          disabled={loading}
           onClick={print}
         >
           {asked && blanks.length > 0 ? 'Print with empty lines' : 'Print or save as PDF'}
         </Btn>
       </div>
+      {!words && (blanks.length > 0 || wrong.length > 0) && (
+        <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-ink3')}>
+          {blanks.length > 0 && <span>{countOf(blanks.length, 'blank')} remaining</span>}
+          {firstMissing && (
+            <Btn
+              variant="quiet"
+              size="xs"
+              onClick={() => {
+                setAsked(true);
+                goTo(firstMissing);
+              }}
+            >
+              Review missing fields
+            </Btn>
+          )}
+        </div>
+      )}
       {asked && blanks.length > 0 && (
         <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
           {`${countOf(blanks.length, 'blank')} left: ${blanks.join(', ')}. Fill them in, or print them as empty lines to write by hand.`}
@@ -287,7 +348,10 @@ export function LetterWriter({
                   draft.setValue(key, value);
                   change();
                 }}
-                onReset={draft.resetValue}
+                onReset={(key) => {
+                  draft.resetValue(key);
+                  change();
+                }}
                 contextLabel={
                   readerId ? `From the ${readerLabel.toLowerCase()} record` : 'From your company'
                 }
@@ -306,7 +370,10 @@ export function LetterWriter({
                   <TextInput
                     type="date"
                     value={day}
-                    onChange={(event) => setDay(event.target.value)}
+                    onChange={(event) => {
+                      setDay(event.target.value);
+                      change();
+                    }}
                   />
                 </Field>
                 <Field label="Reference (optional)">
@@ -315,7 +382,10 @@ export function LetterWriter({
                     maxLength={60}
                     placeholder="HR-2026-014"
                     autoComplete="off"
-                    onChange={(event) => setReference(event.target.value)}
+                    onChange={(event) => {
+                      setReference(event.target.value);
+                      change();
+                    }}
                   />
                 </Field>
               </div>

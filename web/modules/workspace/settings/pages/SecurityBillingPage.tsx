@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CreditCardIcon, ShieldCheckIcon } from 'lucide-react';
 import {
   Btn,
@@ -21,18 +21,30 @@ import {
   type TenantIpAllowlistSettings,
 } from '@erp-platform/api/platformApi';
 import { unwrapData } from '@erp-platform/api/http';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import { currentAccountScope, currentSessionScope } from '@erp-platform/api/session';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
 import { humanize } from '@erp/kit/entity';
-import { formatMinorUnits } from '@erp/kit/format';
+import { countOf, formatList } from '@erp/kit/format';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { SettingsSectionNav } from '../components/BusinessSettingsLayout';
 import { loadBillingOverview } from '../lib/data';
 import { errorText } from '../lib/common';
-import { useFocusKeeper, useSettingsDraft } from '../components/settingsForm';
+import { useFocusKeeper } from '../components/settingsForm';
+import { ownsWorkspace } from '../lib/workspaceOwner';
+import {
+  allowlistDraft,
+  asRecord,
+  billingPlans,
+  parseAllowlist,
+  sameAllowlist,
+  type AllowlistDraft,
+} from '../lib/securityBilling';
 import { SettingRow, SETTINGS_COLUMN } from '../components/SettingRows';
 import { useSettingsDraftGuard } from '../components/useSettingsDraftGuard';
 
@@ -40,40 +52,6 @@ const SECTIONS = [
   { id: 'ip-allowlist', label: 'IP allowlist' },
   { id: 'subscription-plans', label: 'Subscription & plans' },
 ] as const;
-
-function asRecord(value: unknown): Readonly<Record<string, unknown>> | null {
-  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
-}
-
-interface AllowlistDraft {
-  readonly cidrs: string;
-  readonly web: boolean;
-  readonly api: boolean;
-}
-
-function allowlistDraft(data: TenantIpAllowlistSettings | undefined): AllowlistDraft {
-  return {
-    cidrs: (data?.allowed_cidrs ?? []).join('\n'),
-    web: data?.enforce_on_web === true,
-    api: data?.enforce_on_api === true,
-  };
-}
-
-/** Only a workspace owner changes the allowlist (`tenant.IsTenantAdminRole`); others read it. */
-function isWorkspaceOwner(role: string | undefined): boolean {
-  const r = (role ?? '').trim().toLowerCase();
-  return r === 'tenant_admin' || r === 'owner' || r === 'admin' || r === 'platform_admin';
-}
-
-/**
- * The cycle a plan is bought on: monthly, or yearly for a plan sold only
- * yearly (the server answers a cycle without a Stripe price with no price).
- */
-function planCycle(plan: Readonly<Record<string, unknown>>): 'monthly' | 'yearly' {
-  const monthly = Number(plan['price_monthly_cents'] ?? 0);
-  const yearly = Number(plan['price_yearly_cents'] ?? 0);
-  return !(monthly > 0) && yearly > 0 ? 'yearly' : 'monthly';
-}
 
 /**
  * A tab for an address the server still has to give. It is opened while the
@@ -86,6 +64,10 @@ function openPendingTab() {
   return {
     go(url: string | undefined) {
       if (!url) throw new Error('The billing provider gave no address to open.');
+      const target = new URL(url);
+      if (target.protocol !== 'https:' || target.username || target.password) {
+        throw new Error('The billing address is invalid.');
+      }
       if (tab) tab.location.replace(url);
       else window.location.assign(url);
     },
@@ -93,130 +75,188 @@ function openPendingTab() {
   };
 }
 
-function planPriceLabel(
-  plan: Readonly<Record<string, unknown>>,
-  cycle: 'monthly' | 'yearly',
-): string {
-  const cents = Number(
-    cycle === 'yearly' ? (plan['price_yearly_cents'] ?? 0) : (plan['price_monthly_cents'] ?? 0),
-  );
-  if (!(cents > 0)) return '';
-  const currency = String(plan['currency'] ?? 'usd').toUpperCase();
-  if (!/^[A-Z]{3}$/.test(currency)) return '';
-  return `${formatMinorUnits(cents, currency)} / ${cycle === 'yearly' ? 'yr' : 'mo'}`;
-}
-
 export default function SecurityBillingPage() {
-  const toast = useToast();
   const session = useErpSession();
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
-  const owner = isWorkspaceOwner(useErpRole());
+  const scope = JSON.stringify([
+    currentAccountScope(),
+    currentSessionScope(),
+    tenantId,
+    session.status === 'ready' ? session.epoch : 0,
+  ]);
+  return <SecurityBilling key={scope} tenantId={tenantId} />;
+}
+
+function SecurityBilling({ tenantId }: { readonly tenantId: string }) {
+  const toast = useToast();
+  const can = useErpCan();
+  const owner = ownsWorkspace([useErpRole() ?? '']);
+  const canEdit = owner && can('settings:update');
+  const canManage = owner && can('billing:update');
+  const account = currentAccountScope();
+  const session = currentSessionScope();
+  const mounted = useRef(true);
+  const pendingTab = useRef<ReturnType<typeof openPendingTab> | null>(null);
+  const check = useRef<AbortController | null>(null);
+  const current = () =>
+    mounted.current && account === currentAccountScope() && session === currentSessionScope();
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      check.current?.abort();
+      pendingTab.current?.close();
+      pendingTab.current = null;
+    };
+  }, []);
   const [selectedCycle, setSelectedCycle] = useState<'monthly' | 'yearly'>('monthly');
 
-  const allowlist = useErpResource(
+  const allowlist = useReviewResource(
     tenantId ? `settings:ip-allowlist:${tenantId}` : null,
     (signal) => fetchTenantIpAllowlist(tenantId, signal),
   );
-  const billing = useErpResource('settings:billing', loadBillingOverview);
+  const billing = useReviewResource(
+    tenantId ? `settings:billing:${tenantId}` : null,
+    loadBillingOverview,
+  );
 
   const ipForm = useRef<HTMLFormElement>(null);
-  const savedIp = useMemo(
+  const loadedIp = useMemo(
     () => allowlistDraft(unwrapData<TenantIpAllowlistSettings | undefined>(allowlist.data)),
     [allowlist.data],
   );
-  const {
-    draft: ip,
-    dirty: ipDirty,
-    setDraft: setIp,
-    discard: discardIp,
-    markSaved,
-  } = useSettingsDraft(savedIp);
+  const [saved, setSaved] = useState<{
+    source: typeof allowlist.data;
+    value: AllowlistDraft;
+  } | null>(null);
+  const savedIp = saved && saved.source === allowlist.data ? saved.value : loadedIp;
+  const [draft, setDraft] = useState<{ base: AllowlistDraft; value: AllowlistDraft } | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const ip = draft?.value ?? savedIp;
+  const ipDirty = draft !== null;
+  const changed = conflict || Boolean(draft && !sameAllowlist(draft.base, savedIp));
+  const parsed = useMemo(() => parseAllowlist(ip.cidrs), [ip.cidrs]);
+  const invalid = parsed.invalid.length > 0 || ((ip.web || ip.api) && parsed.ranges.length === 0);
+  const setIp = (update: (value: AllowlistDraft) => AllowlistDraft) => {
+    const value = update(ip);
+    const base = draft?.base ?? savedIp;
+    setDraft(sameAllowlist(base, value) ? null : { base, value });
+    if (sameAllowlist(base, value)) setConflict(false);
+  };
+  const discardIp = () => {
+    setDraft(null);
+    setConflict(false);
+  };
   const [savingIp, setSavingIp] = useState(false);
   const [billingBusy, setBillingBusy] = useState<string | null>(null);
   const holdFocus = useFocusKeeper(ipForm, savingIp);
   const prompt = useSettingsDraftGuard(ipDirty);
   const ipFailed = Boolean(allowlist.error) && allowlist.data === undefined;
   const loadingIp = allowlist.loading && !allowlist.data && !allowlist.error;
-  const ipLocked = allowlist.data === undefined || savingIp || !owner;
+  const ipLocked = !tenantId || allowlist.data === undefined || savingIp || !canEdit;
+  const billingReady = Boolean(
+    tenantId && canManage && billing.data && !billing.error && !billing.loading && !billingBusy,
+  );
 
   const handleSaveIp = async (e: FormEvent) => {
     e.preventDefault();
-    if (!tenantId || ipLocked) return;
+    if (
+      ipLocked ||
+      !draft ||
+      invalid ||
+      changed ||
+      allowlist.error ||
+      allowlist.loading ||
+      check.current ||
+      !current()
+    )
+      return;
     holdFocus();
     setSavingIp(true);
+    const controller = new AbortController();
+    check.current = controller;
     try {
-      const allowed_cidrs = ip.cidrs
-        .split(/\r?\n|,/)
-        .map((c) => c.trim())
-        .filter(Boolean);
-      await updateTenantIpAllowlist(tenantId, {
-        allowed_cidrs,
+      const latest = unwrapData<TenantIpAllowlistSettings>(
+        await fetchTenantIpAllowlist(tenantId, controller.signal),
+      );
+      if (!current() || controller.signal.aborted) return;
+      if (
+        !latest ||
+        (latest.tenant_id && latest.tenant_id !== tenantId) ||
+        !sameAllowlist(allowlistDraft(latest), draft.base)
+      ) {
+        setConflict(true);
+        allowlist.reload();
+        return;
+      }
+      const result = await updateTenantIpAllowlist(tenantId, {
+        allowed_cidrs: parsed.ranges,
         enforce_on_web: ip.web,
         enforce_on_api: ip.api,
       });
-      markSaved(ip);
+      if (!current()) return;
+      setSaved({
+        source: allowlist.data,
+        value: result?.allowed_cidrs
+          ? allowlistDraft(result)
+          : { ...ip, cidrs: parsed.ranges.join('\n') },
+      });
+      discardIp();
       toast.push('Tenant IP allowlist updated', 'success');
       allowlist.reload();
+      invalidateErpResources(`access:security:allowlist:${tenantId}`);
     } catch (err) {
-      toast.push(errorText(err, 'Could not update the IP allowlist.'), 'error');
+      if (current()) toast.push(errorText(err, 'Could not update the IP allowlist.'), 'error');
     } finally {
-      setSavingIp(false);
+      check.current = null;
+      if (current()) setSavingIp(false);
     }
   };
 
-  const openPortal = async () => {
-    if (billingBusy) return;
-    setBillingBusy('portal');
+  const openBilling = async (key: string, request: () => Promise<{ readonly url?: string }>) => {
+    if (!billingReady || pendingTab.current || !current()) return;
+    setBillingBusy(key);
     const tab = openPendingTab();
+    pendingTab.current = tab;
     try {
-      tab.go(unwrapData<{ readonly url?: string }>(await openBillingPortal()).url);
+      const result = unwrapData<{ readonly url?: string }>(await request());
+      if (!current()) {
+        if (pendingTab.current === tab) tab.close();
+        return;
+      }
+      tab.go(result?.url);
     } catch (err) {
-      tab.close();
-      toast.push(errorText(err, 'Could not open the billing portal.'), 'error');
+      if (pendingTab.current === tab) tab.close();
+      if (current())
+        toast.push(
+          errorText(
+            err,
+            key === 'portal'
+              ? 'Could not open the billing portal.'
+              : 'Could not start the checkout.',
+          ),
+          'error',
+        );
     } finally {
-      setBillingBusy(null);
+      pendingTab.current = null;
+      if (current()) setBillingBusy(null);
     }
   };
 
-  const checkout = async (planCode: string, cycle: 'monthly' | 'yearly') => {
-    if (billingBusy) return;
-    setBillingBusy(planCode);
-    const tab = openPendingTab();
-    try {
-      const url = window.location.href;
-      const res = await startBillingCheckout({
+  const checkout = (planCode: string, cycle: 'monthly' | 'yearly') => {
+    const url = window.location.origin + window.location.pathname;
+    return openBilling(planCode, () =>
+      startBillingCheckout({
         plan_code: planCode,
         cycle,
         success_url: url,
         cancel_url: url,
-      });
-      tab.go(unwrapData<{ readonly url?: string }>(res).url);
-    } catch (err) {
-      tab.close();
-      toast.push(errorText(err, 'Could not start the checkout.'), 'error');
-    } finally {
-      setBillingBusy(null);
-    }
+      }),
+    );
   };
 
   const sub = asRecord(billing.data?.subscription);
-  const plans = (billing.data?.plans ?? []).map((raw, idx) => {
-    const plan = asRecord(raw) ?? {};
-    const id = String(plan['code'] ?? plan['id'] ?? idx);
-    const hasMonthly = Number(plan['price_monthly_cents'] ?? 0) > 0;
-    const hasYearly = Number(plan['price_yearly_cents'] ?? 0) > 0;
-    const cycle: 'monthly' | 'yearly' = hasMonthly && hasYearly ? selectedCycle : planCycle(plan);
-    const included = Array.isArray(plan['included_modules']) ? plan['included_modules'].length : 0;
-    return {
-      id,
-      name: String(plan['name'] ?? id),
-      description: String(plan['description'] ?? ''),
-      cycle,
-      price: planPriceLabel(plan, cycle),
-      included,
-      dualCycle: hasMonthly && hasYearly,
-    };
-  });
+  const plans = billingPlans(billing.data?.plans ?? [], selectedCycle, sub);
   const hasDualCycle = plans.some((p) => p.dualCycle);
 
   return (
@@ -225,6 +265,16 @@ export default function SecurityBillingPage() {
       icon={ShieldCheckIcon}
       eyebrow="Settings"
       title="Security & billing"
+      actions={
+        <RefreshButton
+          loading={allowlist.loading || billing.loading || savingIp}
+          onClick={() => {
+            allowlist.reload();
+            billing.reload();
+          }}
+          updatedAt={[allowlist.updatedAt, billing.updatedAt]}
+        />
+      }
       description="Configure workspace IP allowlist restrictions, review ERP billing plans, and manage subscription invoices."
     >
       <ErpStack>
@@ -285,6 +335,7 @@ export default function SecurityBillingPage() {
                         id={id}
                         rows={5}
                         disabled={ipLocked}
+                        aria-invalid={parsed.invalid.length > 0 || undefined}
                         value={ip.cidrs}
                         onChange={(e) => {
                           const cidrs = e.target.value;
@@ -297,10 +348,36 @@ export default function SecurityBillingPage() {
                       />
                     )}
                   </SettingRow>
+                  <p role="status" className={cn(chromeText.sm, 'px-3 text-ink2')}>
+                    {countOf(parsed.ranges.length, 'address range')}
+                    {parsed.duplicates > 0 &&
+                      ` · ${countOf(parsed.duplicates, 'duplicate')} ignored`}
+                  </p>
+                  {parsed.invalid.length > 0 && (
+                    <p role="alert" className="px-3 text-bad">
+                      Invalid ranges: {formatList(parsed.invalid)}
+                    </p>
+                  )}
+                  {invalid && !parsed.invalid.length && (
+                    <p role="alert" className="px-3 text-bad">
+                      Add a range before enforcing the allowlist.
+                    </p>
+                  )}
+                  {changed && (
+                    <p role="alert" className="px-3 text-bad">
+                      The allowlist changed. Cancel to review the latest rules before saving.
+                    </p>
+                  )}
                 </FormCardContent>
                 <FormCardFooter
                   dirty={ipDirty}
-                  hint={owner ? undefined : 'Only the workspace owner changes the allowlist.'}
+                  hint={
+                    canEdit
+                      ? undefined
+                      : owner
+                        ? 'Updating the allowlist requires settings edit access.'
+                        : 'Only the workspace owner changes the allowlist.'
+                  }
                 >
                   {ipDirty && (
                     <Btn variant="quiet" disabled={savingIp} onClick={discardIp}>
@@ -310,7 +387,14 @@ export default function SecurityBillingPage() {
                   <Btn
                     type="submit"
                     variant="primary"
-                    disabled={!ipDirty || allowlist.data === undefined || !tenantId || !owner}
+                    disabled={
+                      !ipDirty ||
+                      ipLocked ||
+                      changed ||
+                      invalid ||
+                      Boolean(allowlist.error) ||
+                      allowlist.loading
+                    }
                     loading={savingIp}
                   >
                     Save allowlist
@@ -345,7 +429,7 @@ export default function SecurityBillingPage() {
                 size="xs"
                 variant="ghost"
                 icon={<CreditCardIcon className="size-3.5" />}
-                disabled={!owner || !sub || (billingBusy !== null && billingBusy !== 'portal')}
+                disabled={!billingReady || !sub}
                 title={
                   !owner
                     ? 'Only the workspace owner can open the billing portal.'
@@ -354,7 +438,11 @@ export default function SecurityBillingPage() {
                       : undefined
                 }
                 loading={billingBusy === 'portal'}
-                onClick={() => void openPortal()}
+                onClick={() =>
+                  void openBilling('portal', () =>
+                    openBillingPortal(window.location.origin + window.location.pathname),
+                  )
+                }
               >
                 Billing portal
               </Btn>
@@ -376,6 +464,15 @@ export default function SecurityBillingPage() {
             </ErpStack>
           ) : (
             <ErpStack tight className={chromeText.sm}>
+              {billing.error && (
+                <LoadFailed
+                  bare
+                  quiet
+                  title="Could not refresh billing"
+                  error={billing.error}
+                  onRetry={billing.reload}
+                />
+              )}
               {sub ? (
                 <div className="rounded-[var(--radius)] border border-edge bg-panel2 p-3">
                   <div className="font-semibold text-ink">
@@ -413,20 +510,33 @@ export default function SecurityBillingPage() {
                         <div className={cn(chromeText.xs, 'text-ink3')}>
                           {[
                             plan.description,
-                            plan.included > 0 ? `${plan.included} included modules` : '',
+                            plan.current ? 'Current plan' : '',
                             plan.cycle === 'yearly' ? 'Billed yearly' : 'Billed monthly',
                           ]
                             .filter(Boolean)
                             .join(' · ')}
                         </div>
+                        {plan.cycle === 'yearly' && plan.saving && (
+                          <p className={cn(chromeText.xs, 'text-good')}>
+                            Save {plan.saving} per year compared with monthly billing
+                          </p>
+                        )}
+                        {plan.included.length > 0 && (
+                          <details className={cn(chromeText.xs, 'text-ink2')}>
+                            <summary className="cursor-pointer">
+                              {countOf(plan.included.length, 'included module')}
+                            </summary>
+                            {formatList(plan.included.map(humanize))}
+                          </details>
+                        )}
                       </div>
                       <Btn
                         size="xs"
                         variant="ghost"
                         aria-label={`Select ${plan.name}`}
-                        disabled={!owner || (billingBusy !== null && billingBusy !== plan.id)}
+                        disabled={!billingReady || !plan.code || !plan.price || plan.current}
                         loading={billingBusy === plan.id}
-                        onClick={() => void checkout(plan.id, plan.cycle)}
+                        onClick={() => void checkout(plan.code, plan.cycle)}
                       >
                         Select
                       </Btn>

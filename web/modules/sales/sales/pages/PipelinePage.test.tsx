@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import PipelinePage from './PipelinePage';
 const mocks = vi.hoisted(() => ({
   reload: vi.fn(),
   board: { data: undefined as unknown, error: null as string | null },
+  extra: { data: undefined as unknown, error: null as string | null },
   metricsError: null as string | null,
   metricsLoaded: true,
 }));
@@ -15,8 +16,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn(), listEntities: vi.fn() }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string) =>
-    key.endsWith(':metrics')
+  useErpResource: (key: string | null) =>
+    key?.endsWith(':metrics')
       ? {
           data: mocks.metricsLoaded
             ? { total: 3, positive: 1, pending: 2, amount: 900, currencies: [] }
@@ -25,7 +26,11 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           loading: false,
           reload: vi.fn(),
         }
-      : { ...mocks.board, loading: false, reload: mocks.reload },
+      : {
+          ...(key?.endsWith(':sent:2') ? mocks.extra : mocks.board),
+          loading: false,
+          reload: mocks.reload,
+        },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
@@ -55,6 +60,8 @@ function renderPage(entry = '/erp/sales/pipeline') {
 beforeEach(() => {
   mocks.board.data = undefined;
   mocks.board.error = null;
+  mocks.extra.data = undefined;
+  mocks.extra.error = null;
   mocks.metricsError = null;
   mocks.metricsLoaded = true;
 });
@@ -64,6 +71,73 @@ afterEach(() => {
 });
 
 describe('PipelinePage', () => {
+  it('keeps a server search in the URL and offers to clear an empty search', async () => {
+    mocks.board.data = [];
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Find by number or customer'), {
+      target: { value: 'Acme' },
+    });
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe('?q=Acme'));
+    expect(within(screen.getByRole('main')).getByText('No matching quotations')).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear search' }).at(-1)!);
+    await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
+  });
+
+  it('returns to the available page after the last card of a stage page moves', () => {
+    const page = () => (
+      <MemoryRouter>
+        <PipelinePage />
+      </MemoryRouter>
+    );
+    const first = {
+      stage: 'sent',
+      items: [{ id: 'q-1', status: 'sent', quotation_number: 'Q-1' }],
+      total: 31,
+    };
+    mocks.board.data = [first];
+    mocks.extra.data = {
+      stage: 'sent',
+      items: [{ id: 'q-31', status: 'sent', quotation_number: 'Q-31' }],
+      total: 31,
+    };
+    const { rerender } = render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'Next Sent' }));
+    expect(screen.getByText('Q-31')).toBeTruthy();
+    mocks.extra.data = { stage: 'sent', items: [], total: 30 };
+    rerender(page());
+    expect(screen.queryByText('Q-31')).toBeNull();
+    expect(screen.getByText('Q-1')).toBeTruthy();
+    mocks.board.data = [{ ...first, total: 30 }];
+    rerender(page());
+    expect(screen.queryByRole('group', { name: 'Stage pages' })).toBeNull();
+  });
+
+  it('pages a busy stage and filters the visible cards by deadline', () => {
+    mocks.board.data = [
+      { stage: 'sent', items: [{ id: 'q-1', quotation_number: 'Q-1', status: 'sent' }], total: 31 },
+      {
+        stage: 'accepted',
+        items: [{ id: 'q-2', quotation_number: 'Q-2', status: 'accepted' }],
+        total: 1,
+      },
+    ];
+    mocks.extra.data = {
+      stage: 'sent',
+      items: [{ id: 'q-31', quotation_number: 'Q-31', status: 'sent', valid_until: '2000-01-01' }],
+      total: 31,
+    };
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Sent' }));
+    expect(screen.getByText('Q-31')).toBeTruthy();
+    expect(screen.getByText('Q-2')).toBeTruthy();
+    expect(screen.queryByText('Q-1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue · 1' }));
+    expect(screen.queryByText('Q-2')).toBeNull();
+    expect(screen.getByText('Q-31')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous Sent' }));
+    expect(screen.getByText('No matching deadlines')).toBeTruthy();
+  });
+
   it('shows the failure card instead of an empty board when the board does not load', () => {
     mocks.board.error = 'Server unavailable';
     renderPage();

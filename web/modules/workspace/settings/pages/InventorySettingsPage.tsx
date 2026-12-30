@@ -9,7 +9,9 @@ import {
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow } from '@erp/components/HubParts';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -19,6 +21,7 @@ import { currentRuleValues, ruleGroup } from '../lib/storeRules';
 import { RECEIVING_SETTINGS } from '../lib/settingsSchema';
 import { isRefused, readTimes, unreadableHint } from '../lib/common';
 import { RulesForm } from '../components/RulesForm';
+import { ReceivingSummary } from '../components/ReceivingSummary';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { BusinessSettingsLayout, SettingsGroup } from '../components/BusinessSettingsLayout';
 import { AppOffState, type SettingsLink } from '../components/SettingsParts';
@@ -69,26 +72,44 @@ const LINKS: readonly SettingsLink[] = [
 export default function InventorySettingsPage() {
   useSettingFocus();
   const { canOpen } = useErpConfiguration();
+  const can = useErpCan();
   const has = useModulesOn();
   const inventory = has(STOCK.backendModules);
   const purchasing = has(PURCHASING.backendModules);
   const stock = useModuleSettingsRows(inventory ? 'inventory' : null);
+  const receiving = useModuleSettingsRows(inventory && purchasing ? PURCHASING.category : null);
   const values = useMemo(
-    () => (stock.data ? currentRuleValues(STOCK, stock.data.rows ?? []) : null),
-    [stock.data],
+    () =>
+      stock.data && !stock.lastError && !stock.error
+        ? currentRuleValues(STOCK, stock.data.rows ?? [])
+        : null,
+    [stock.data, stock.lastError, stock.error],
   );
-  const warehouses = useErpResource(
-    inventory ? 'settings:warehouse-count' : null,
+  const canSeeWarehouses = inventory && can('warehouse:view');
+  const canSeeStock = inventory && can('stocklevel:view');
+  const warehouses = useReviewResource(
+    canSeeWarehouses ? 'settings:warehouse-count' : null,
     async (signal) => (await listEntities('Warehouse', { size: 1, fields: ['id'], signal })).total,
   );
-  const lowStock = useErpResource(inventory ? 'settings:low-stock-count' : null, async (signal) => {
-    const res = await callErpFunction<{ count?: number; items?: unknown[] } | null>(
-      'getLowStockItems',
-      { limit: 1 },
-      signal,
-    );
-    return typeof res?.count === 'number' ? res.count : (res?.items?.length ?? 0);
-  });
+  const lowStock = useReviewResource(
+    canSeeStock ? 'settings:low-stock-count' : null,
+    async (signal) => {
+      const res = await callErpFunction<{ count?: number; items?: unknown[] } | null>(
+        'getLowStockItems',
+        { limit: 1 },
+        signal,
+      );
+      if (typeof res?.count !== 'number') throw new Error('Low-stock count unavailable.');
+      return res.count;
+    },
+  );
+  const reads = [
+    stock,
+    ...(purchasing ? [receiving] : []),
+    ...(canSeeWarehouses ? [warehouses] : []),
+    ...(canSeeStock ? [lowStock] : []),
+  ];
+  const busy = reads.some((read) => read.loading);
 
   const { formKey, refresh } = useSettingsRefresh(() => {
     invalidateErpResources('settings:rules:inventory');
@@ -104,13 +125,7 @@ export default function InventorySettingsPage() {
       eyebrow="Settings"
       title="Inventory settings"
       description="How stock moves at the till and in counts, barcodes, and what receiving does."
-      actions={
-        <RefreshButton
-          loading={stock.loading || warehouses.loading || lowStock.loading}
-          onClick={refresh}
-          updatedAt={readTimes([stock, warehouses, lowStock])}
-        />
-      }
+      actions={<RefreshButton loading={busy} onClick={refresh} updatedAt={readTimes(reads)} />}
     >
       {!inventory ? (
         <AppOffState
@@ -129,6 +144,9 @@ export default function InventorySettingsPage() {
           </SettingsGroup>
           {purchasing && (
             <SettingsGroup id={RECEIVING_SECTION.id} title={RECEIVING_SECTION.label}>
+              {receiving.data && !receiving.lastError && !receiving.error && (
+                <ReceivingSummary settings={receiving.data} />
+              )}
               <RulesForm key={`rules:${formKey}`} group={PURCHASING} level={3} />
               <SchemaSettingsForm
                 key={`warehouse:${formKey}`}
@@ -138,30 +156,33 @@ export default function InventorySettingsPage() {
               />
             </SettingsGroup>
           )}
-          <KpiRow
-            label="Inventory summary"
-            busy={stock.loading || warehouses.loading || lowStock.loading}
-          >
-            {warehouses.data !== undefined || warehouses.error ? (
+          <KpiRow label="Inventory summary" busy={busy}>
+            {!canSeeWarehouses ? null : warehouses.data !== undefined || warehouses.error ? (
               <StatTile
                 label="Warehouses"
                 value={warehouses.data === undefined ? '—' : formatCount(warehouses.data)}
                 hint={
-                  warehouses.data === undefined ? unreadableHint(warehouses.errorStatus) : 'On file'
+                  warehouses.data === undefined
+                    ? unreadableHint(warehouses.errorStatus)
+                    : warehouses.lastError
+                      ? 'Last available count'
+                      : 'On file'
                 }
                 to={!canOpen || canOpen(WAREHOUSES) ? WAREHOUSES : undefined}
               />
             ) : (
               <StatTileSkeleton />
             )}
-            {lowStock.data !== undefined || lowStock.error ? (
+            {!canSeeStock ? null : lowStock.data !== undefined || lowStock.error ? (
               <StatTile
                 label="Low stock"
                 value={lowStock.data === undefined ? '—' : formatCount(lowStock.data)}
                 hint={
                   lowStock.data === undefined
                     ? unreadableHint(lowStock.errorStatus)
-                    : 'At or below reorder level'
+                    : lowStock.lastError
+                      ? 'Last available count'
+                      : 'At or below reorder level'
                 }
                 tone={(lowStock.data ?? 0) > 0 ? 'warn' : 'neutral'}
                 to={
@@ -187,8 +208,32 @@ export default function InventorySettingsPage() {
                   value={`${formatCount(Number(values['reservation_minutes']))} min`}
                   hint={values['blind_counts'] === true ? 'Blind counts on' : 'Blind counts off'}
                 />
+                <StatTile
+                  label="Default reorder level"
+                  value={
+                    Number(values['low_stock_threshold']) > 0
+                      ? formatCount(Number(values['low_stock_threshold']))
+                      : 'Off'
+                  }
+                  hint="For items without their own level"
+                  to={canSeeStock && (!canOpen || canOpen(LOW_STOCK)) ? LOW_STOCK : undefined}
+                />
+                <StatTile
+                  label="Adjustment approval"
+                  value={
+                    Number(values['adjustment_approval_qty']) > 0
+                      ? formatCount(Number(values['adjustment_approval_qty']))
+                      : 'By role'
+                  }
+                  hint="Quantity threshold"
+                />
+                <StatTile
+                  label="In-store prefix"
+                  value={String(values['barcode_prefix'] || 'None')}
+                  hint={`Weighed items start with ${String(values['weighted_barcode_prefix'])}`}
+                />
               </>
-            ) : stock.error ? null : (
+            ) : stock.error || stock.lastError ? null : (
               <>
                 <StatTileSkeleton />
                 <StatTileSkeleton />

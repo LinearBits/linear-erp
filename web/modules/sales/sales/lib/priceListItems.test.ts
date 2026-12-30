@@ -103,6 +103,30 @@ describe('price list items', () => {
     });
   });
 
+  it('round trips variant identity and metadata, including fractional breaks from older lists', () => {
+    const variant = {
+      product_id: 'p1',
+      variant_id: 'v1',
+      variant_name: 'Blue',
+      price: 5,
+      notes: 'Wholesale',
+      tiers: [{ min_quantity: 1.5, price: 4, note: 'Box' }],
+    };
+    const rows = draftItems({ items: [{ product_id: 'p1', price: 10 }, variant] });
+    expect(itemsPayload(rows)).toMatchObject({ ok: true, items: [{ price: 10 }, variant] });
+    expect(itemsPayload([...rows, rows[1]!])).toMatchObject({ ok: false, row: 2 });
+    expect(matchingItems(rows, undefined, 'blue')).toHaveLength(1);
+    expect(sameItems(rows, [{ ...rows[0]!, variantId: 'v2' }, rows[1]!])).toBe(false);
+  });
+
+  it('uses the row minimum as a break and starts the next break above it', () => {
+    const item = row({ price: '10', minQty: '25', tiers: [{ key: 'a', minQty: '5', price: '9' }] });
+    expect(priceFor(item, 20)).toBe(9);
+    expect(priceFor(item, 25)).toBe(10);
+    expect(nextBreakQty(item.tiers, item.minQty)).toBe(30);
+    expect(priceFor(item, Infinity)).toBeNull();
+  });
+
   it('prices a quantity by the largest break it reaches', () => {
     const r = row({
       tiers: [

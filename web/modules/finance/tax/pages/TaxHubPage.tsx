@@ -109,18 +109,29 @@ export default function TaxHubPage() {
 
   const loading = (zonesRes.loading && !zonesRes.data) || (rulesRes.loading && !rulesRes.data);
   const partial = zonesRes.data?.truncated || rulesRes.data?.truncated;
+  const zoneError = zonesRes.lastError || zonesRes.error;
+  const ruleError = rulesRes.lastError || rulesRes.error;
   const loadFailed = Boolean(
-    partial || (zonesRes.error && !zonesRes.data) || (rulesRes.error && !rulesRes.data),
+    partial ||
+    !can('taxrule:view') ||
+    (zoneError && !zonesRes.data) ||
+    (ruleError && !rulesRes.data),
   );
   const newZoneTo = can('taxzones:create') ? `${erpModulePath('tax', 'zones')}?new=1` : undefined;
   const zonesWithoutRates = coverage.zones.filter(
-    (z) => z.generalRate === 0 && z.categories.length === 0,
+    (z) => !z.rates.some((rate) => rate.active),
   ).length;
   const reloadAll = () => {
     zonesRes.reload();
     rulesRes.reload();
   };
-  const refreshFailed = [zonesRes, rulesRes].filter((read) => read.error && read.data);
+  const refreshFailed = [zonesRes, rulesRes].filter(
+    (read) => (read.lastError || read.error) && read.data,
+  );
+  const canQuote = !loading && !zoneError && !ruleError;
+  const selectedZone = zones.some((zone) => zone.id === calculatorInputs.zoneId)
+    ? calculatorInputs.zoneId
+    : (defaultZone?.zone.id ?? zones[0]?.id);
 
   return (
     <ErpPage
@@ -203,7 +214,7 @@ export default function TaxHubPage() {
           <RefreshFailed
             quiet
             what="the latest tax setup"
-            error={refreshFailed[0]?.error}
+            error={zoneError || ruleError}
             onRetry={() => {
               for (const read of refreshFailed) read.reload();
             }}
@@ -217,7 +228,7 @@ export default function TaxHubPage() {
               error={
                 partial
                   ? 'The calculator needs every zone and rate. Review the full lists or retry loading the setup.'
-                  : (zonesRes.error ?? rulesRes.error)
+                  : zoneError || ruleError || 'Rate access is required to calculate tax.'
               }
               onRetry={reloadAll}
             />
@@ -242,17 +253,23 @@ export default function TaxHubPage() {
             onOpenChange={setCalculatorOpen}
             width="22rem"
             inspector={
-              <TaxCalculator
-                inputs={calculatorInputs}
-                amountRef={amountRef}
-                zones={coverage.zones}
-                rules={rules}
-                categories={categories}
-                defaultZoneId={defaultZone?.zone.id ?? ''}
-                loading={loading}
-                decimals={currencyMinorUnits(currency)}
-                money={money}
-              />
+              !canQuote && !loading ? (
+                <p className={cn(chromeText.sm, 'p-3 text-ink2')} role="status">
+                  Refresh the tax setup before calculating a quote.
+                </p>
+              ) : (
+                <TaxCalculator
+                  inputs={calculatorInputs}
+                  amountRef={amountRef}
+                  zones={coverage.zones}
+                  rules={rules}
+                  categories={categories}
+                  defaultZoneId={defaultZone?.zone.id ?? ''}
+                  loading={loading}
+                  decimals={currencyMinorUnits(currency)}
+                  money={money}
+                />
+              )
             }
           >
             <ErpStack>
@@ -286,15 +303,20 @@ export default function TaxHubPage() {
                 zones={coverage.zones}
                 loading={loading}
                 createTo={newZoneTo}
-                onQuote={selectZone}
-                canOpenZone={can('taxzones:view')}
-                quotedZoneId={
-                  calculatorOpen
-                    ? zones.some((zone) => zone.id === calculatorInputs.zoneId)
-                      ? calculatorInputs.zoneId
-                      : (defaultZone?.zone.id ?? zones[0]?.id)
+                onQuote={canQuote ? selectZone : undefined}
+                onCompare={
+                  canQuote
+                    ? (id) => {
+                        calculatorInputs.setComparison(id);
+                        setCalculatorOpen(true);
+                        setQuoteRequest((n) => n + 1);
+                      }
                     : undefined
                 }
+                selectedZoneId={selectedZone}
+                comparisonId={calculatorOpen ? calculatorInputs.comparison : undefined}
+                canOpenZone={can('taxzones:view')}
+                quotedZoneId={calculatorOpen ? selectedZone : undefined}
               />
 
               <ErpSection id="go-to" title="Go to" icon={CompassIcon} padded>

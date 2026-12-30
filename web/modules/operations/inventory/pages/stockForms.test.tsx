@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
-type Read = { data: unknown; error: string | null };
+type Read = { data: unknown; error: string | null; loading?: boolean };
 
 const untracked = new Map([
   ['p1', { id: 'p1', track_serial_numbers: false, track_batches: false }],
@@ -74,7 +74,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: read?.data,
       error: read?.error ?? null,
-      loading: false,
+      loading: read?.loading ?? false,
       reload: vi.fn(),
       updatedAt: read?.data ? Date.now() : null,
     };
@@ -210,6 +210,39 @@ describe('AdjustStockPage', () => {
     expect(quantity.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByText('Enter a quantity above zero.')).toBeTruthy();
     await waitFor(() => expect(document.activeElement).toBe(quantity));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('opens a scoped stock adjustment and previews the on-hand balance and opening value', () => {
+    reads['entity:StockLevel:adjustment:'] = {
+      data: {
+        items: [{ product_id: 'p1', warehouse_id: 'w1', quantity_on_hand: 8 }],
+        covered: new Set(['p1']),
+      },
+      error: null,
+    };
+    show(AdjustStockPage, '/erp/inventory/adjust?product=p1&warehouse=w1&type=opening');
+    expect(screen.getByRole('textbox', { name: 'Product' })).toHaveProperty('value', 'p1');
+    expect(screen.getByRole('textbox', { name: 'Warehouse' })).toHaveProperty('value', 'w1');
+    type('Quantity', '2', 'spinbutton');
+    expect(screen.getByText('On hand 8 · After posting 10')).toBeTruthy();
+    expect(screen.getByText('Opening value $6.00')).toBeTruthy();
+    type('Reason', 'damaged', 'combobox');
+    expect(screen.getByText('On hand 8 · After posting 6')).toBeTruthy();
+  });
+
+  it('blocks ledger precision overflow and a variant that belongs to another product', () => {
+    show(AdjustStockPage, '/erp/inventory/adjust?product=p1&warehouse=w1&variant=foreign');
+    type('Quantity', '1', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    expect(screen.getByText('Choose the product variant.')).toBeTruthy();
+    type('Product', 'p2');
+    type('Product', 'p1');
+    type('Quantity', '1.00001', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    expect(
+      screen.getByText(/up to four decimal places within the stock ledger range/),
+    ).toBeTruthy();
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 
@@ -539,6 +572,61 @@ describe('NewTransferPage', () => {
 
 describe('ReceiveOrderPage', () => {
   const url = '/erp/inventory/receive?order=po1';
+
+  it('locks the order and inputs while posting and opens a returned supplier bill', async () => {
+    let resolve!: (value: { receipt_id: string; bill_id: string }) => void;
+    callErpFunction.mockReturnValueOnce(
+      new Promise((done) => {
+        resolve = done;
+      }),
+    );
+    show(ReceiveOrderPage, url);
+    const quantity = screen.getByRole('spinbutton', { name: 'Bolt: quantity received' });
+    submitForm(quantity);
+    submitForm(quantity);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('combobox', { name: 'Purchase order' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(quantity.closest('fieldset')).toHaveProperty('disabled', true);
+    resolve({ receipt_id: 'r9', bill_id: 'b9' });
+    const bill = await screen.findByRole('link', { name: 'Open supplier bill' });
+    expect(bill.getAttribute('href')).toBe('/erp/finance/bills?record=b9');
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:Invoice:');
+  });
+
+  it('keeps staged counts during refresh and requires a reset for a changed order', () => {
+    const page = show(ReceiveOrderPage, url);
+    type('Bolt: quantity received', '2', 'spinbutton');
+    const lines = reads['entity:PurchaseOrderItem:of:']!;
+    lines.loading = true;
+    type('Note', 'Driver late');
+    expect(screen.getByRole('button', { name: 'Receive goods' })).toHaveProperty('disabled', true);
+    lines.loading = false;
+    lines.data = [{ ...(lines.data as Record<string, unknown>[])[0], received_quantity: 9 }];
+    type('Note', 'Driver arrived');
+    expect(screen.getByText(/The order changed while you were counting/)).toBeTruthy();
+    const quantity = screen.getByRole('spinbutton', { name: 'Bolt: quantity received' });
+    expect(quantity).toHaveProperty('value', '2');
+    submitForm(quantity);
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset counts' }));
+    expect(quantity).toHaveProperty('value', '1');
+    expect(screen.getByRole('button', { name: 'Receive goods' })).toHaveProperty('disabled', false);
+    page.unmount();
+  });
+
+  it('shows projected remaining quantities and overages without overriding receiving policy', () => {
+    show(ReceiveOrderPage, url);
+    type('Bolt: quantity received', '2', 'spinbutton');
+    expect(screen.getByText('4 remaining after receipt')).toBeTruthy();
+    expect(screen.getByText('1 of 1 lines selected')).toBeTruthy();
+    type('Bolt: quantity received', '7', 'spinbutton');
+    expect(screen.getByText('1 over the order')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByText('0 of 1 lines selected')).toBeTruthy();
+  });
 
   it('asks before another order replaces what was entered', () => {
     show(ReceiveOrderPage, url);

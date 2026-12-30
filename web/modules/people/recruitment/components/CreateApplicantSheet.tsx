@@ -13,8 +13,13 @@ import {
 } from '@linearbits/sdk/ui';
 import type { ApplicantHandoff } from '@/lib/resume/applicantHandoff';
 import { localIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
+import { matchTerms } from '@erp/kit/termSearch';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { SearchField } from '@erp/components/HubParts';
 import { createEntity, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { rescueFocus } from '@erp/components/focusRescue';
 import { Sheet } from '@erp/components/Sheet';
@@ -33,14 +38,21 @@ interface Opening {
 }
 
 async function loadOpenings(signal: AbortSignal): Promise<readonly Opening[]> {
-  const page = await listEntities('JobPosting', {
-    filter: { status: 'active' },
-    sort: 'name',
-    size: 100,
-    fields: ['id', 'name', 'department', 'location'],
-    signal,
-  });
-  return page.items.flatMap((record) => {
+  const result = await collectPages(
+    (page, size) =>
+      listEntities('JobPosting', {
+        page,
+        filter: { status: 'active' },
+        sort: 'name',
+        size,
+        fields: ['id', 'name', 'department', 'location'],
+        signal,
+      }),
+    { size: 100, maxPages: 10 },
+  );
+  if (result.truncated)
+    throw new Error('Only part of the opening list loaded. Refresh to try again.');
+  return result.items.flatMap((record) => {
     if (typeof record.id !== 'string') return [];
     const name = typeof record['name'] === 'string' ? record['name'] : 'Untitled opening';
     const where = [record['department'], record['location']].filter(
@@ -65,6 +77,8 @@ export function CreateApplicantSheet({
   readonly onClose: (createdId?: string) => void;
 }) {
   const toast = useToast();
+  const can = useErpCan();
+  const canCreate = can('job_applications:create');
   const navigate = useNavigate();
   const formId = useId();
   const linksId = useId();
@@ -77,15 +91,23 @@ export function CreateApplicantSheet({
     readonly field: keyof ApplicantDraft | null;
   } | null>(null);
   const [saving, setSaving] = useState(false);
-  const openings = useErpResource('entity:JobPosting:intake-open', loadOpenings);
+  const submitting = useRef(false);
+  const [query, setQuery] = useState('');
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const openings = useReviewResource('entity:JobPosting:intake-open', loadOpenings);
   const links = resumeLinkOptions(handoff);
   const onlyOpening = openings.data?.length === 1 ? openings.data[0] : undefined;
   const jobPostingId = draft.job_posting_id || (onlyOpening?.id ?? '');
+  const matches = matchTerms(query);
+  const visibleOpenings = (openings.data ?? []).filter(
+    (item) => item.id === jobPostingId || matches(item.label),
+  );
   const dirty = (Object.keys(initial) as (keyof ApplicantDraft)[]).some(
     (key) => draft[key] !== initial[key],
   );
   const { guard, prompt } = useUnsavedChanges(dirty);
-  const openingsError = openings.lastError ?? null;
+  const openingsError = openings.lastError ?? openings.error;
+  const ready = canCreate && !!openings.data && !openings.loading && !openingsError;
 
   useEffect(() => {
     if (!openings.loading) rescueFocus(openingRef);
@@ -95,7 +117,9 @@ export function CreateApplicantSheet({
   };
 
   const set = (key: keyof ApplicantDraft) => (value: string) => {
+    if (submitting.current) return;
     setDraft((current) => ({ ...current, [key]: value }));
+    if (key === 'candidate_email' || key === 'job_posting_id') setDuplicate(null);
     if (error?.field === key) setError(null);
   };
   const fieldError = (key: keyof ApplicantDraft) =>
@@ -103,16 +127,40 @@ export function CreateApplicantSheet({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submitting.current || !ready || duplicate !== null) return;
     const payload = applicantPayload({ ...draft, job_posting_id: jobPostingId });
     if ('error' in payload) {
       setError({ message: payload.error, field: payload.field });
       window.requestAnimationFrame(() => focusFirstInvalid(formRef.current, { ariaOnly: true }));
       return;
     }
+    if (!openings.data?.some((item) => item.id === jobPostingId)) {
+      setError({
+        field: 'job_posting_id',
+        message: 'Choose an opening that is still accepting applications.',
+      });
+      return;
+    }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     try {
+      if (can('job_applications:view')) {
+        const existing = await listEntities('JobApplication', {
+          fields: ['id'],
+          filter: {
+            job_posting_id: jobPostingId,
+            candidate_email: { $ieq: payload.body['candidate_email'] },
+            status: { $ne: 'rejected' },
+          },
+          size: 1,
+        });
+        if (existing.total > 0 || existing.items.length > 0) {
+          const id = existing.items[0]?.id;
+          setDuplicate(typeof id === 'string' ? id : '');
+          return;
+        }
+      }
       const created = await createEntity('JobApplication', payload.body);
       invalidateErpResources('entity:JobApplication:');
       const createdId = typeof created.id === 'string' ? created.id : undefined;
@@ -127,6 +175,8 @@ export function CreateApplicantSheet({
         message: errorText(failure, 'The application did not save. Try again.'),
         field: null,
       });
+    } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -149,7 +199,13 @@ export function CreateApplicantSheet({
           <Btn variant="quiet" onClick={close} disabled={saving}>
             Cancel
           </Btn>
-          <Btn variant="primary" type="submit" form={formId} loading={saving} disabled={noOpenings}>
+          <Btn
+            variant="primary"
+            type="submit"
+            form={formId}
+            loading={saving}
+            disabled={noOpenings || !ready || duplicate !== null}
+          >
             Create applicant
           </Btn>
         </>
@@ -163,6 +219,16 @@ export function CreateApplicantSheet({
         onSubmit={(event) => void submit(event)}
       >
         {error && error.field === null && <ErpFormError>{error.message}</ErpFormError>}
+        {duplicate !== null && (
+          <ErpFormError>
+            This email already has an application for this opening.{' '}
+            {duplicate && (
+              <Link className="underline" to={applicationLink(duplicate)}>
+                Open the application
+              </Link>
+            )}
+          </ErpFormError>
+        )}
         <Field label="Candidate" required {...fieldError('candidate_name')}>
           <TextInput
             placeholder="Maria Lopez"
@@ -184,6 +250,14 @@ export function CreateApplicantSheet({
             onChange={(event) => set('candidate_email')(event.currentTarget.value)}
           />
         </Field>
+        {(openings.data?.length ?? 0) > 1 && (
+          <SearchField
+            label="Find an opening"
+            placeholder="Name, department or location"
+            value={query}
+            onChange={setQuery}
+          />
+        )}
         <Field
           label="Opening"
           required
@@ -202,13 +276,18 @@ export function CreateApplicantSheet({
             onChange={(event) => set('job_posting_id')(event.currentTarget.value)}
           >
             <option value="">{openingsPending ? 'Loading openings…' : 'Choose an opening'}</option>
-            {(openings.data ?? []).map((opening) => (
+            {visibleOpenings.map((opening) => (
               <option key={opening.id} value={opening.id}>
                 {opening.label}
               </option>
             ))}
           </select>
         </Field>
+        {query.trim() && !visibleOpenings.length && (
+          <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+            No opening matches this search.
+          </p>
+        )}
         {openingsError && (
           <Btn
             size="xs"
@@ -232,7 +311,7 @@ export function CreateApplicantSheet({
             first.
           </p>
         )}
-        <Field label="Applied">
+        <Field label="Applied" {...fieldError('applied_date')}>
           <TextInput
             type="date"
             value={draft.applied_date}
@@ -261,11 +340,27 @@ export function CreateApplicantSheet({
           />
         </Field>
         {links.length > 0 && (
-          <datalist id={linksId}>
-            {links.map((link) => (
-              <option key={link} value={link} />
-            ))}
-          </datalist>
+          <>
+            <datalist id={linksId}>
+              {links.map((link) => (
+                <option key={link} value={link} />
+              ))}
+            </datalist>
+            <div className="flex flex-wrap gap-2">
+              {links.map((link) => (
+                <Btn
+                  key={link}
+                  type="button"
+                  variant="quiet"
+                  size="xs"
+                  aria-pressed={draft.resume_url === link}
+                  onClick={() => set('resume_url')(link)}
+                >
+                  Use {link}
+                </Btn>
+              ))}
+            </div>
+          </>
         )}
         <Field label="Notes" hint="A digest of the parsed résumé; edit freely.">
           <TextArea

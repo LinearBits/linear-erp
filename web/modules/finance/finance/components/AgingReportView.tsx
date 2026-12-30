@@ -33,6 +33,7 @@ import {
   bucketLabels,
   halfMinorUnit,
   limitsFromBucketOrder,
+  openItemsIncomplete,
   partyAging,
   readOpenItems,
   type AgingReportResponse,
@@ -122,9 +123,10 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
     [report.data?.bucket_order],
   );
   const labels = bucketLabels(limits);
+  const items = useMemo(() => readOpenItems(openItems.data), [openItems.data]);
   const rows = useMemo(
-    () => partyAging(readOpenItems(openItems.data), asOf, limits, decimals),
-    [openItems.data, asOf, limits, decimals],
+    () => partyAging(items, asOf, limits, decimals, 'buckets'),
+    [items, asOf, limits, decimals],
   );
   const matching = useMemo(
     () =>
@@ -164,7 +166,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   const loading = (report.loading && !report.data) || (openItems.loading && !openItems.data);
   const error = report.lastError ?? report.error ?? openItems.lastError ?? openItems.error;
   const incomplete =
-    report.data?.incomplete || (openItems.data?.total ?? 0) > (openItems.data?.items?.length ?? 0);
+    report.data?.incomplete || openItemsIncomplete(openItems.data, items, decimals);
   const exportDisabled = Boolean(
     error || incomplete || report.loading || openItems.loading || !report.data || !openItems.data,
   );
@@ -240,7 +242,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
               </Field>
               {incomplete && (
                 <p role="status" className={cn(chromeText.xs, 'mb-1.5 text-warn')}>
-                  Some records are missing. Download is unavailable for this partial report.
+                  The report is incomplete or its balances differ. Refresh before downloading.
                 </p>
               )}
             </>

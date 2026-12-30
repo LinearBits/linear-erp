@@ -1,9 +1,11 @@
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BadgeCheckIcon, UserCircleIcon, UserXIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { CopyButton } from '@erp/components/CopyButton';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -53,18 +55,27 @@ function when(value: unknown, show: 'datetime' | 'date'): ReactNode {
 
 const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : '');
 
-function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
+function SelfServiceForm({
+  employee,
+  blocked,
+}: {
+  readonly employee: MyEmployee;
+  readonly blocked: boolean;
+}) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const initial = useMemo(() => selfServiceDraft(employee), [employee]);
-  const { draft, saved, setDraft, discard, markSaved } =
-    useSettingsDraft<SelfServiceDraft>(initial);
+  const [source, setSource] = useState(initial);
+  const { draft, saved, setDraft, discard, markSaved } = useSettingsDraft<SelfServiceDraft>(source);
   const [error, setError] = useSaveError(saved);
   const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
   const holdFocus = useFocusKeeper(formRef, saving);
   const reportInvalid = useInvalidFocus(formRef);
   const patch = selfServicePatch(saved, draft);
   const dirty = Object.keys(patch).length > 0;
+  const changed = JSON.stringify(initial) !== JSON.stringify(source);
+  if (changed && !dirty && !saving) setSource(initial);
   const prompt = useSettingsDraftGuard(dirty);
   const fieldErrors = Object.fromEntries(
     SELF_SERVICE_FIELDS.map((f) => [f.key, selfServiceError(f.key, draft[f.key])]),
@@ -73,11 +84,12 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!dirty || saving) return;
+    if (!dirty || saving || writing.current || blocked || changed) return;
     if (invalid) {
       reportInvalid();
       return;
     }
+    writing.current = true;
     holdFocus();
     setSaving(true);
     setError(null);
@@ -89,6 +101,7 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
     } catch (err) {
       setError(errorText(err, 'Could not save your profile.'));
     } finally {
+      writing.current = false;
       setSaving(false);
     }
   };
@@ -107,36 +120,82 @@ function SelfServiceForm({ employee }: { readonly employee: MyEmployee }) {
             key={field.key}
             label={field.label}
             error={fieldErrors[field.key] ?? undefined}
-            hint={field.kind === 'url' ? 'A link to a square photo (https://…).' : undefined}
+            hint={field.kind === 'url' ? 'Use a web address or an uploaded image path.' : undefined}
           >
             {(id) => (
               <TextInput
                 id={id}
                 name={field.key}
-                type={field.kind === 'phone' ? 'tel' : field.kind === 'url' ? 'url' : 'text'}
+                type={field.kind === 'phone' ? 'tel' : 'text'}
+                inputMode={field.kind === 'url' ? 'url' : undefined}
                 autoComplete={field.key === 'phone' ? 'tel' : 'off'}
                 disabled={saving}
                 value={draft[field.key]}
-                onChange={(e) => setDraft((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                onChange={(e) => {
+                  setError(null);
+                  setDraft((prev) => ({ ...prev, [field.key]: e.target.value }));
+                }}
               />
             )}
           </SettingRow>
         ))}
       </SettingRows>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
+          {draft.emergencyContactName.trim() && draft.emergencyContactPhone.trim()
+            ? 'Emergency contact has a name and phone number.'
+            : draft.emergencyContactName.trim() || draft.emergencyContactPhone.trim()
+              ? 'Add the missing emergency contact detail.'
+              : 'No emergency contact entered.'}
+        </span>
+        {(draft.emergencyContactName.trim() || draft.emergencyContactPhone.trim()) && (
+          <Btn
+            type="button"
+            variant="quiet"
+            size="xs"
+            disabled={saving}
+            onClick={() =>
+              setDraft((prev) => ({ ...prev, emergencyContactName: '', emergencyContactPhone: '' }))
+            }
+          >
+            Clear emergency contact
+          </Btn>
+        )}
+      </div>
+      {changed && dirty && (
+        <ErpFormError className="m-3">
+          Your saved contact details changed. Discard edits to load the latest details.
+        </ErpFormError>
+      )}
       {error && (
         <div className="px-[var(--erp-panel-pad,0.75rem)] pb-2">
           <ErpFormError>{error}</ErpFormError>
         </div>
       )}
-      <SaveBar
-        dirty={dirty}
-        saving={saving}
-        saveLabel="Save"
-        onDiscard={() => {
-          holdFocus();
-          discard();
-        }}
-      />
+      {dirty && (changed || blocked) ? (
+        <Btn
+          type="button"
+          variant="quiet"
+          disabled={saving}
+          onClick={() => {
+            holdFocus();
+            setSource(initial);
+            discard();
+          }}
+        >
+          Discard changes
+        </Btn>
+      ) : (
+        <SaveBar
+          dirty={dirty}
+          saving={saving}
+          saveLabel="Save"
+          onDiscard={() => {
+            holdFocus();
+            discard();
+          }}
+        />
+      )}
       {prompt}
     </form>
   );
@@ -153,14 +212,17 @@ export default function MyProfilePage() {
   useSettingFocus();
   const company = useErpCompany();
   const user = useMe();
-  const employee = useErpResource('settings:my-employee', async (signal) =>
+  const employee = useReviewResource(`settings:my-employee:${company?.id ?? ''}`, async (signal) =>
     readMyEmployee(await callErpFunction<unknown>('getMyEmployeeProfile', {}, signal)),
   );
-  const u = user.data ?? null;
+  const userError = user.lastError || user.error;
+  const employeeError = employee.lastError || employee.error;
+  const u = userError ? null : (user.data ?? null);
   const e = employee.data ?? null;
   const name = str(u?.['full_name']) || e?.fullName || 'You';
   const email = str(u?.['email']) || e?.email || '';
   const photo = e?.photoUrl || str(u?.['avatar_url']);
+  const [badPhoto, setBadPhoto] = useState('');
   const session = useErpBootstrap().data;
   const roles = sessionRoleNames(
     session?.roles,
@@ -187,21 +249,22 @@ export default function MyProfilePage() {
     >
       <ErpStack>
         <SettingsSectionNav sections={SECTIONS} />
-        {user.error && !u && (
-          <LoadFailed
-            title="Could not load your account"
-            error={user.error}
-            onRetry={user.reload}
-          />
+        {userError && (
+          <LoadFailed title="Could not load your account" error={userError} onRetry={user.reload} />
         )}
         <section
           aria-label="Your account"
           className="flex flex-wrap items-center gap-3 rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)]"
         >
-          {photo ? (
+          {photo &&
+          photo !== badPhoto &&
+          !selfServiceError('photoUrl', photo) &&
+          /^(https?:\/\/|\/)/i.test(photo) ? (
             <img
               src={photo}
               alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setBadPhoto(photo)}
               className="size-14 rounded-full border border-edge object-cover"
             />
           ) : (
@@ -213,7 +276,7 @@ export default function MyProfilePage() {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            {u || e || (user.error && employee.error) ? (
+            {u || e || (userError && employeeError) ? (
               <>
                 <p className={cn(chromeText.title, 'truncate text-ink')}>{name}</p>
                 <p className={cn(chromeText.sm, 'truncate text-ink3')}>
@@ -246,11 +309,11 @@ export default function MyProfilePage() {
           className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
           landmark
         >
-          {employee.error && employee.data === undefined ? (
+          {employeeError && employee.data === undefined ? (
             <LoadFailed
               bare
               title="Could not load your employee record"
-              error={employee.error}
+              error={employeeError}
               onRetry={employee.reload}
             />
           ) : employee.data === undefined ? (
@@ -265,7 +328,22 @@ export default function MyProfilePage() {
               ))}
             </div>
           ) : e ? (
-            <SelfServiceForm employee={e} />
+            <>
+              {employeeError && (
+                <LoadFailed
+                  bare
+                  quiet
+                  title="Could not refresh your employee record"
+                  error={employeeError}
+                  onRetry={employee.reload}
+                />
+              )}
+              <SelfServiceForm
+                key={JSON.stringify([company?.id, e.id, user.data?.['id']])}
+                employee={e}
+                blocked={user.loading || employee.loading || Boolean(employeeError || userError)}
+              />
+            </>
           ) : (
             <EmptyState
               icon={<UserXIcon />}
@@ -282,7 +360,19 @@ export default function MyProfilePage() {
           landmark
         >
           <dl className="m-0 divide-y divide-edge px-[var(--erp-panel-pad,0.75rem)] py-1">
-            <FactRow label="Email" value={email || '—'} />
+            <FactRow
+              label="Email"
+              value={
+                email ? (
+                  <span className="inline-flex items-center gap-1">
+                    {email}
+                    <CopyButton value={email} label="Copy account email" />
+                  </span>
+                ) : (
+                  '—'
+                )
+              }
+            />
             <FactRow label="Mobile" value={str(u?.['mobile']) || '—'} />
             <FactRow label="Position" value={str(u?.['position']) || e?.jobTitle || '—'} />
             <FactRow label="Department" value={str(u?.['department_name']) || '—'} />
@@ -300,18 +390,26 @@ export default function MyProfilePage() {
               <StatTile label="Last sign-in" value={when(u['last_login_at'], 'datetime')} />
               <StatTile label="Member since" value={when(u['created_at'], 'date')} />
             </>
-          ) : user.error ? null : (
+          ) : userError ? null : (
             <>
               <StatTileSkeleton />
               <StatTileSkeleton />
               <StatTileSkeleton />
             </>
           )}
-          {employee.data !== undefined || employee.error ? (
+          {employee.data !== undefined || employeeError ? (
             <StatTile
               label="Employee number"
               value={e?.employeeNumber || '—'}
-              hint={e?.badgeId ? `Badge ${e.badgeId}` : e ? 'No badge' : 'Not an employee here'}
+              hint={
+                e?.badgeId
+                  ? `Badge ${e.badgeId}`
+                  : e
+                    ? 'No badge'
+                    : employeeError
+                      ? 'Unavailable'
+                      : 'Not an employee here'
+              }
             />
           ) : (
             <StatTileSkeleton />

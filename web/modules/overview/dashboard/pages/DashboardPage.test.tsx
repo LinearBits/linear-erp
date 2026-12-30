@@ -26,9 +26,15 @@ const READ_AT = Date.now() - 2 * 60_000;
 const HOME = {
   data: {
     metrics: { total_customers: 4, pending_orders: 1, low_stock_count: 0, total_sales: 3 },
-    top_products: [{ product_id: 'p-1', name: 'Mug', revenue: 400, quantity: 6 }],
+    top_products: [
+      { product_id: 'p-1', name: 'Mug', revenue: 400, quantity: 6 },
+      { product_id: 'p-2', name: 'Pen', revenue: 50, quantity: 10 },
+    ],
     sales_by_tender: [{ method: 'cash', net: 300 }],
-    recent_sales: [],
+    recent_sales: [
+      { id: 's-1', sale_number: 'S-1', status: 'completed', total: 90 },
+      { id: 's-2', sale_number: 'S-2', status: 'refunded', total: 12 },
+    ],
   },
   sales: { daily_sales: [], total_sales: 400, prior_total_sales: 200 },
   kpi: { revenue: 400, orders_count: 3, average_order: 133 },
@@ -159,6 +165,26 @@ function renderPage(search = '') {
 }
 
 describe('DashboardPage', () => {
+  it('ranks the same sellers by units and filters recent sales by status', () => {
+    renderPage();
+    const sellers = screen.getByRole('list', { name: 'Best-selling products' });
+    expect(sellers.firstElementChild?.textContent).toContain('Mug');
+    fireEvent.click(screen.getByRole('button', { name: 'Units sold' }));
+    expect(sellers.firstElementChild?.textContent).toContain('Pen');
+    fireEvent.click(screen.getByRole('button', { name: 'Refunded' }));
+    expect(screen.queryByText(/S-1/)).toBeNull();
+    expect(screen.getByText(/S-2/)).toBeTruthy();
+  });
+
+  it('opens exact day links from the daily sales breakdown even with charts off', () => {
+    state.companyWindow = true;
+    renderPage('?period=7d');
+    fireEvent.click(screen.getByText('Daily details'));
+    const table = screen.getByRole('table', { name: 'Daily sales details' });
+    expect(within(table).getAllByRole('link')[0]?.getAttribute('href')).toBe(
+      '/erp/reports/sales?range=custom&from=2026-11-27&to=2026-11-27',
+    );
+  });
   it('shows the period’s widgets with when they were read', () => {
     renderPage();
     const page = screen.getByRole('region', { name: 'Dashboard' });

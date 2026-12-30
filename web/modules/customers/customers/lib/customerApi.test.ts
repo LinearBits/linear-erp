@@ -8,13 +8,35 @@ vi.mock('@erp-platform/api/client', () => ({
   listEntities: mocks.list,
 }));
 
-import { fetchLifetimeValue } from './customerApi';
+import { fetchActivity, fetchLifetimeValue } from './customerApi';
 
 type Query = { readonly filter: Record<string, unknown> };
 const page = (items: Record<string, unknown>[]) => ({ items, total: items.length });
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+it('keeps every loaded activity row when the merged sources exceed 60', async () => {
+  mocks.list.mockImplementation((entity: string) =>
+    Promise.resolve(
+      page(
+        Array.from({ length: 15 }, (_, index) => ({
+          id: `${entity}-${index}`,
+          order_date: '2026-11-01',
+        })),
+      ),
+    ),
+  );
+  const sources = Array.from({ length: 5 }, (_, index) => ({
+    kind: 'order' as const,
+    entity: `Order${index}`,
+    fields: ['id', 'order_date'],
+    sort: '-order_date',
+    filter: { customer_id: 'c1' },
+  }));
+  const activity = await fetchActivity('c1', sources);
+  expect(activity.events).toHaveLength(75);
 });
 
 describe('fetchLifetimeValue', () => {

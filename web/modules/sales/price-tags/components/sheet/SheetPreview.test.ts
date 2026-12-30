@@ -618,6 +618,18 @@ describe('SheetPreview caption and status bar', () => {
     expect(bar).not.toContain('Doesn’t fit');
   });
 
+  it('offers fit-width zoom, first and last pages and numeric jumps for large print runs', () => {
+    const bar = render({
+      copiesPerProduct: 999,
+      marginMm: { top: 90, right: 60, bottom: 90, left: 60 },
+    });
+    expect(bar).toContain('data-tip="Fit width"');
+    expect(bar).toContain('aria-label="First page"');
+    expect(bar).toContain('aria-label="Last page"');
+    expect(bar).toMatch(/<input[^>]+aria-label="Go to page"[^>]+type="number"/);
+    expect(bar).not.toContain('<option');
+  });
+
   it("claims neither for a sheet whose designs don't fit", () => {
     const bar = render({
       marginMm: { ...SHEET.marginMm, top: 280 },

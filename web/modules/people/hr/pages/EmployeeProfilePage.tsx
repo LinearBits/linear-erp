@@ -130,7 +130,8 @@ function Profile({ id }: { readonly id: string }) {
   const today = localIsoDay();
   const [params, update] = usePatchParams();
   const [showEmpty, setShowEmpty] = useScreenPref<boolean>('emptyFields', true);
-  const year = Number(params.get('year')) || Number(today.slice(0, 4));
+  const yearParam = params.get('year') ?? '';
+  const year = /^[1-9]\d{3}$/.test(yearParam) ? Number(yearParam) : Number(today.slice(0, 4));
   const month = monthOf(params.get('month'), today);
 
   const employee = useProfileEmployee(id);
@@ -164,8 +165,8 @@ function Profile({ id }: { readonly id: string }) {
   const tab = current?.value ?? 'overview';
 
   // Headline figures (each read is shared with its tab).
-  const balances = useProfileBalances(id, Number(today.slice(0, 4)));
-  const attendance = useProfileAttendance(id, today.slice(0, 7));
+  const balances = useProfileBalances(id, year);
+  const attendance = useProfileAttendance(id, month);
   const payslips = usePayslips(id, show.pay);
   const reviews = useReviews(id, show.reviews);
   const enrollments = useEnrollments(id, show.training);
@@ -180,6 +181,7 @@ function Profile({ id }: { readonly id: string }) {
     enrollments.reload();
     checklist.reload();
     staff.reload();
+    departments.reload();
   };
 
   const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
@@ -190,7 +192,10 @@ function Profile({ id }: { readonly id: string }) {
   const leftDays = (balances.data ?? []).reduce((s, b) => s + b.left, 0);
   const usedDays = (balances.data ?? []).reduce((s, b) => s + b.used, 0);
   const monthIn = attendance.rows.filter((r) => ['present', 'late', 'half_day'].includes(r.status));
-  const monthLate = attendance.rows.filter((r) => r.status === 'late').length;
+  const monthLate = new Set(attendance.rows.filter((r) => r.status === 'late').map((r) => r.day))
+    .size;
+  const checklistError = checklist.lastError ?? checklist.error;
+  const staffError = staff.lastError ?? staff.error;
   const latestSlip = latestIssuedPayslip(payslips.data?.items ?? []);
   const reviewScores = (reviews.data?.items ?? []).map((r) =>
     r['overall_score'] === null || r['overall_score'] === undefined
@@ -258,7 +263,7 @@ function Profile({ id }: { readonly id: string }) {
             />
           )}
           {record && <RecordActions entity="Employee" record={record} onChanged={refresh} />}
-          {can('employees:edit') && !isErased(record) && (
+          {record && can('employees:edit') && !isErased(record) && (
             <ButtonLink
               to={recordLink('employees', id)}
               variant="quiet"
@@ -272,9 +277,16 @@ function Profile({ id }: { readonly id: string }) {
             onClick={refresh}
             updatedAt={[
               employee.updatedAt,
-              ...[balances, attendance, checklist, staff, payslips, reviews, enrollments].map(
-                readTimeOf,
-              ),
+              ...[
+                balances,
+                attendance,
+                checklist,
+                staff,
+                departments,
+                payslips,
+                reviews,
+                enrollments,
+              ].map(readTimeOf),
             ]}
           />
         </>
@@ -304,6 +316,22 @@ function Profile({ id }: { readonly id: string }) {
           )}
           <ArchivedRibbon record={record} statusField="employment_status" />
           <ErasedNotice record={record} />
+          {staffError && (
+            <RefreshFailed
+              quiet
+              what="the reporting line"
+              error={staffError}
+              onRetry={staff.reload}
+            />
+          )}
+          {departments.error && (
+            <RefreshFailed
+              quiet
+              what="departments"
+              error={departments.error}
+              onRetry={departments.reload}
+            />
+          )}
           <RecordAutomationBar entity="Employee" recordId={id} recordLabel={name} record={record} />
           <ProfileBanner
             record={record}
@@ -320,20 +348,36 @@ function Profile({ id }: { readonly id: string }) {
           >
             <StatTile
               label="Leave left"
-              value={balances.data ? `${formatQuantity(leftDays)} d` : '…'}
-              hint={balances.data ? `${formatQuantity(usedDays)} used this year` : undefined}
+              value={balances.data ? `${formatQuantity(leftDays)} d` : balances.error ? '—' : '…'}
+              hint={
+                balances.data
+                  ? `${formatQuantity(usedDays)} used in ${year}`
+                  : balances.error
+                    ? 'Unavailable'
+                    : undefined
+              }
               icon={CalendarDaysIcon}
-              to={`${profileLink(id)}&tab=leave`}
+              to={`${profileLink(id)}&tab=leave&year=${year}`}
             />
             <StatTile
-              label="In this month"
+              label={month === today.slice(0, 7) ? 'In this month' : `In ${month}`}
               value={
-                attendance.data ? `${formatCount(new Set(monthIn.map((r) => r.day)).size)} d` : '…'
+                attendance.data
+                  ? `${attendance.truncated ? '≥' : ''}${formatCount(new Set(monthIn.map((r) => r.day)).size)} d`
+                  : attendance.error
+                    ? '—'
+                    : '…'
               }
-              hint={monthLate ? `${formatCount(monthLate)} late` : 'Clocked days'}
+              hint={
+                attendance.error
+                  ? 'Unavailable'
+                  : monthLate
+                    ? `${formatCount(monthLate)} late`
+                    : 'Clocked days'
+              }
               tone={monthLate ? 'warn' : 'neutral'}
               icon={CalendarCheckIcon}
-              to={`${profileLink(id)}&tab=attendance`}
+              to={`${profileLink(id)}&tab=attendance&month=${month}`}
             />
             {show.pay && (
               <StatTile
@@ -346,9 +390,19 @@ function Profile({ id }: { readonly id: string }) {
                       )
                     : payslips.data
                       ? '—'
-                      : '…'
+                      : payslips.error
+                        ? '—'
+                        : '…'
                 }
-                hint={latestSlip ? dayText(latestSlip['period_end']) : 'No payslips issued yet'}
+                hint={
+                  latestSlip
+                    ? dayText(latestSlip['period_end'])
+                    : payslips.data
+                      ? 'No payslips issued yet'
+                      : payslips.error
+                        ? 'Unavailable'
+                        : undefined
+                }
                 icon={BanknoteIcon}
                 to={`${profileLink(id)}&tab=pay`}
               />
@@ -356,9 +410,15 @@ function Profile({ id }: { readonly id: string }) {
             {show.reviews && (
               <StatTile
                 label="Review score"
-                value={reviewScore(reviews.data ? averageScore(reviewScores) : undefined)}
+                value={reviewScore(
+                  reviews.data ? averageScore(reviewScores) : reviews.error ? null : undefined,
+                )}
                 hint={
-                  reviews.data ? `${countOf(reviewScores.length, 'review')} · out of 5` : undefined
+                  reviews.data
+                    ? `${countOf(reviewScores.filter((score) => score !== null).length, 'scored review')} · out of 5`
+                    : reviews.error
+                      ? 'Unavailable'
+                      : undefined
                 }
                 icon={StarIcon}
                 to={`${profileLink(id)}&tab=performance`}
@@ -370,9 +430,17 @@ function Profile({ id }: { readonly id: string }) {
                 value={
                   enrollments.data
                     ? `${formatCount(trainingDone)} / ${formatCount(trainingLive.length)}`
-                    : '…'
+                    : enrollments.error
+                      ? '—'
+                      : '…'
                 }
-                hint="Courses completed"
+                hint={
+                  enrollments.error
+                    ? 'Unavailable'
+                    : enrollments.data && enrollments.data.total > training.length
+                      ? 'Courses completed · partial list'
+                      : 'Courses completed'
+                }
                 icon={GraduationCapIcon}
                 to={`${profileLink(id)}&tab=training`}
               />
@@ -394,9 +462,29 @@ function Profile({ id }: { readonly id: string }) {
               />
             }
             end={
-              tab === 'overview' ? (
-                <ErpSwitch label="Empty fields" checked={showEmpty} onChange={setShowEmpty} />
-              ) : undefined
+              <>
+                {tab === 'overview' && (
+                  <ErpSwitch label="Empty fields" checked={showEmpty} onChange={setShowEmpty} />
+                )}
+                {can('employees:view') && (
+                  <div className="w-full sm:w-56">
+                    <RefPicker
+                      entity="Employee"
+                      name="switchEmployee"
+                      label="Switch employee"
+                      value=""
+                      placeholder="Switch employee"
+                      onChange={(next) => {
+                        if (next && next !== id)
+                          update(
+                            { id: next, tab: tab === 'overview' ? null : tab },
+                            { push: true },
+                          );
+                      }}
+                    />
+                  </div>
+                )}
+              </>
             }
           />
 
@@ -410,7 +498,10 @@ function Profile({ id }: { readonly id: string }) {
                 record={record}
                 department={department}
                 people={people}
+                staffIncomplete={!staff.data || Boolean(staff.data.truncated)}
                 checklist={checklist.data}
+                checklistError={checklistError}
+                retryChecklist={checklist.reload}
                 currency={currency}
                 showBenefits={show.benefits}
                 showEmpty={showEmpty}

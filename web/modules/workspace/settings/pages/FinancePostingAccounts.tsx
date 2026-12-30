@@ -11,14 +11,17 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
+import { matchTerms } from '@erp/kit/termSearch';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import {
   groupPostingAccounts,
@@ -29,8 +32,6 @@ import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import { ReadOnlyNote } from '../components/SettingsParts';
 import { usePostingAccounts } from '../lib/data';
-
-const ACCOUNT_LIMIT = 200;
 
 interface AccountOption {
   readonly id: string;
@@ -72,7 +73,11 @@ function PostingAccountSelect({
   if (!canEdit) {
     return (
       <span className={cn(chromeText.sm, current ? 'text-ink' : 'text-warn')}>
-        {current ? `${current.code} · ${current.name}` : row.accountId ? 'Set' : 'Not set'}
+        {current
+          ? `${current.code} · ${current.name}${current.active ? '' : ' (inactive)'}`
+          : row.accountId
+            ? 'Set'
+            : 'Not set'}
       </span>
     );
   }
@@ -82,14 +87,18 @@ function PostingAccountSelect({
       data-posting-symbol={row.symbol}
       className={cn(INPUT_CLS, 'erp-select w-full', !row.accountId && 'border-warn')}
       value={row.accountId}
-      disabled={busy === 'other'}
+      disabled={busy !== null}
       aria-busy={busy === 'this' || undefined}
       onChange={(e) => e.target.value && onPick(e.target.value)}
     >
       {!row.accountId && <option value="">Choose an account…</option>}
-      {row.accountId && !current && <option value={row.accountId}>The account set now</option>}
+      {row.accountId && !choices.some((choice) => choice.id === row.accountId) && (
+        <option value={row.accountId} disabled>
+          Account unavailable
+        </option>
+      )}
       {choices.map((a) => (
-        <option key={a.id} value={a.id}>
+        <option key={a.id} value={a.id} disabled={!a.active}>
           {`${a.code} · ${a.name}${a.active ? '' : ' (inactive)'}`}
         </option>
       ))}
@@ -112,27 +121,72 @@ export function PostingAccountsPanel({
 }) {
   const toast = useToast();
   const posting = usePostingAccounts(canView);
-  const accounts = useErpResource(canView ? 'settings:accounts' : null, async (signal) =>
-    readAccounts(
-      (
-        await listEntities('Account', {
-          size: ACCOUNT_LIMIT,
+  const accounts = useReviewResource(canView ? 'settings:accounts' : null, async (signal) => {
+    const result = await collectPages(
+      (page, size) =>
+        listEntities('Account', {
+          page,
+          size,
           sort: 'account_code',
           fields: ['id', 'account_code', 'account_name', 'account_type', 'is_active'],
           signal,
-        })
-      ).items,
-    ),
-  );
+        }),
+      { maxPages: Infinity },
+    );
+    if (result.truncated)
+      throw new Error('The account list changed during loading. Refresh to continue.');
+    return readAccounts(result.items);
+  });
+  const [search, setSearch] = useState('');
+  const [issuesOnly, setIssuesOnly] = useState(false);
+  const submitting = useRef(false);
   const [busySymbol, setBusySymbol] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missingOnly, setMissingOnly] = useScreenPref<boolean>('missingAccounts', false);
   const rows = useMemo(() => posting.data ?? [], [posting.data]);
   const missing = missingPostingAccounts(rows);
   const narrowed = missingOnly && missing > 0;
+  const byId = useMemo(
+    () => new Map((accounts.data ?? []).map((account) => [account.id, account])),
+    [accounts.data],
+  );
+  const issues = useMemo(
+    () =>
+      new Set(
+        rows
+          .filter((row) => {
+            if (!row.accountId || !accounts.data) return false;
+            const account = byId.get(row.accountId);
+            return !account?.active || account.type !== row.accountType;
+          })
+          .map((row) => row.symbol),
+      ),
+    [rows, accounts.data, byId],
+  );
+  const filterIssues = issuesOnly && issues.size > 0;
+  const accountError = accounts.lastError ?? accounts.error;
+  const postingError = posting.lastError ?? posting.error;
+  const writable =
+    canEdit &&
+    Boolean(accounts.data) &&
+    !accounts.loading &&
+    !posting.loading &&
+    !accountError &&
+    !postingError;
+  const matches = useMemo(() => matchTerms(search), [search]);
   const groups = useMemo(
-    () => groupPostingAccounts(narrowed ? rows.filter((r) => !r.accountId) : rows),
-    [rows, narrowed],
+    () =>
+      groupPostingAccounts(
+        rows.filter((row) => {
+          const account = byId.get(row.accountId);
+          return (
+            (!narrowed || !row.accountId) &&
+            (!filterIssues || issues.has(row.symbol)) &&
+            matches(row.label, row.symbol, account?.code ?? '', account?.name ?? '')
+          );
+        }),
+      ),
+    [rows, narrowed, byId, filterIssues, issues, matches],
   );
 
   const gridRef = useRef<HTMLDivElement>(null);
@@ -147,7 +201,10 @@ export function PostingAccountsPanel({
   }, [busySymbol]);
 
   const pick = async (row: PostingAccountRow, accountId: string) => {
-    if (busySymbol !== null) return;
+    const account = byId.get(accountId);
+    if (submitting.current || !writable || !account?.active || account.type !== row.accountType)
+      return;
+    submitting.current = true;
     const shown = groups.flatMap((g) => g.rows);
     const at = shown.findIndex((r) => r.symbol === row.symbol);
     const next = narrowed
@@ -163,6 +220,7 @@ export function PostingAccountsPanel({
     } catch (err) {
       setError(errorText(err, 'Could not set this account.'));
     } finally {
+      submitting.current = false;
       setBusySymbol(null);
     }
   };
@@ -179,10 +237,31 @@ export function PostingAccountsPanel({
         rows.length > 0 && (
           <>
             {missing > 0 && (
-              <ErpSwitch label="Only not set" checked={missingOnly} onChange={setMissingOnly} />
+              <ErpSwitch
+                label="Only not set"
+                checked={narrowed}
+                onChange={(value) => {
+                  setMissingOnly(value);
+                  if (value) setIssuesOnly(false);
+                }}
+              />
             )}
-            <Chip tone={missing > 0 ? 'warn' : 'good'}>
-              {missing > 0 ? `${formatCount(missing)} not set` : 'All set'}
+            {issues.size > 0 && (
+              <ErpSwitch
+                label="Only unavailable"
+                checked={filterIssues}
+                onChange={(value) => {
+                  setIssuesOnly(value);
+                  if (value) setMissingOnly(false);
+                }}
+              />
+            )}
+            <Chip tone={missing > 0 || issues.size > 0 ? 'warn' : 'good'}>
+              {missing > 0
+                ? `${formatCount(missing)} not set`
+                : issues.size > 0
+                  ? `${formatCount(issues.size)} unavailable`
+                  : 'All set'}
             </Chip>
           </>
         )
@@ -220,13 +299,22 @@ export function PostingAccountsPanel({
       ) : (
         <>
           {error && <ErpFormError className="m-3">{error}</ErpFormError>}
-          {accounts.error &&
+          {postingError && (
+            <InlineLoadFailed
+              quiet
+              className="m-3"
+              what="the default accounts"
+              error={postingError}
+              onRetry={posting.reload}
+            />
+          )}
+          {accountError &&
             (accounts.data ? (
               <InlineLoadFailed
                 quiet
                 className="m-3"
                 what="the latest account list"
-                error={accounts.error}
+                error={accountError}
                 onRetry={accounts.reload}
               />
             ) : (
@@ -234,10 +322,30 @@ export function PostingAccountsPanel({
                 bare
                 className="m-3"
                 title="The account list could not be read; choices are hidden"
-                error={accounts.error}
+                error={accountError}
                 onRetry={accounts.reload}
               />
             ))}
+          <div className="p-3">
+            <SearchField
+              value={search}
+              onChange={setSearch}
+              label="Search posting accounts"
+              placeholder="Posting, account name or code"
+            />
+          </div>
+          {groups.length === 0 && (
+            <NoMatches
+              query={search}
+              title="No matching postings"
+              hint="Try another name or account code."
+              onClear={() => {
+                setSearch('');
+                setMissingOnly(false);
+                setIssuesOnly(false);
+              }}
+            />
+          )}
           <div ref={gridRef}>
             {groups.map((group) => (
               <section
@@ -270,15 +378,20 @@ export function PostingAccountsPanel({
                             )}
                           />
                           {row.label}
+                          {issues.has(row.symbol) && <Chip tone="warn">Unavailable</Chip>}
                         </span>
                       }
                     >
                       <PostingAccountSelect
                         row={row}
                         accounts={accounts.data ?? []}
-                        canEdit={canEdit && (!accounts.error || accounts.data !== undefined)}
+                        canEdit={canEdit && accounts.data !== undefined}
                         busy={
-                          busySymbol === null ? null : busySymbol === row.symbol ? 'this' : 'other'
+                          busySymbol === row.symbol
+                            ? 'this'
+                            : writable && !busySymbol
+                              ? null
+                              : 'other'
                         }
                         onPick={(id) => void pick(row, id)}
                       />

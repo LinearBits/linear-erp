@@ -13,6 +13,8 @@ const SESSIONS = 'recruitment:interviews:1';
 
 const state = vi.hoisted(() => ({
   failing: new Set<string>(),
+  refused: new Set<string>(),
+  denied: new Set<string>(),
   reloads: new Map<string, ReturnType<typeof vi.fn>>(),
   fixtures: new Map<string, unknown>(),
 }));
@@ -21,6 +23,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
     const failed = key !== null && state.failing.has(key);
+    const refused = key !== null && state.refused.has(key);
     let reload = state.reloads.get(key ?? '');
     if (!reload) {
       reload = vi.fn();
@@ -28,15 +31,17 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     }
     return {
       data: key && !failed ? state.fixtures.get(key) : undefined,
-      error: failed ? 'Offline' : null,
-      errorStatus: null,
+      error: refused ? 'Forbidden' : failed ? 'Offline' : null,
+      errorStatus: refused ? 403 : null,
       loading: false,
       updatedAt: failed ? null : Date.now() - 120_000,
       reload,
     };
   },
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => (permission: string) => !state.denied.has(permission),
+}));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({
     title,
@@ -109,6 +114,8 @@ function seed() {
 afterEach(() => {
   cleanup();
   state.failing.clear();
+  state.denied.clear();
+  state.refused.clear();
   state.reloads.clear();
   state.fixtures.clear();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
@@ -124,6 +131,53 @@ function renderHub() {
 }
 
 describe('RecruitmentHubPage', () => {
+  it('keeps the latest stage filter separate from the pipeline totals', () => {
+    renderHub();
+    const picker = screen.getByRole('combobox', { name: 'Application stage' });
+    fireEvent.change(picker, { target: { value: 'offer' } });
+    expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull();
+    expect(screen.getByText('No recent applications in this stage')).toBeTruthy();
+    fireEvent.change(picker, { target: { value: 'screening' } });
+    expect(screen.getByRole('link', { name: /Ada Lovelace/ })).toBeTruthy();
+  });
+
+  it('pages through interviews and labels empty pages separately', () => {
+    seed();
+    state.fixtures.set(SESSIONS, { items: [], hasMore: true });
+    state.fixtures.set('recruitment:interviews:2', {
+      items: [
+        { id: 's2', title: 'Second room', status: 'active', updatedAt: new Date().toISOString() },
+      ],
+      hasMore: false,
+    });
+    render(
+      <MemoryRouter>
+        <RecruitmentHubPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('No live interviews on this page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next interviews' }));
+    expect(screen.getByRole('link', { name: /Second room/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous interviews' }));
+    expect(screen.queryByRole('link', { name: /Second room/ })).toBeNull();
+  });
+
+  it('hides refused applications and avoids fictitious zeroes for missing counts', () => {
+    state.refused.add(RECENT);
+    renderHub();
+    expect(screen.queryByRole('link', { name: /Ada Lovelace/ })).toBeNull();
+    expect(screen.queryByText('0 applied')).toBeNull();
+    expect(screen.getByText('Applications could not load')).toBeTruthy();
+  });
+
+  it('skips restricted opening reads and links', () => {
+    state.denied.add('job_postings:view');
+    renderHub();
+    expect(state.reloads.has(POSTINGS)).toBe(false);
+    expect(screen.queryByRole('link', { name: /Job openings|All openings/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Backend engineer/ })).toBeNull();
+  });
+
   it('shows the figures, open roles, latest candidates and live rooms once read', () => {
     renderHub();
     expect(screen.queryAllByRole('alert')).toHaveLength(0);
@@ -171,6 +225,11 @@ describe('RecruitmentHubPage', () => {
     expect(within(closesToday).getByText(/^Closes /)).toBeTruthy();
     const closed = screen.getByRole('link', { name: /^Designer/ });
     expect(within(closed).getByText('Closing date passed')).toBeTruthy();
+    const picker = screen.getByRole('combobox', { name: 'Closing date' });
+    fireEvent.change(picker, { target: { value: 'soon' } });
+    expect(screen.queryByRole('link', { name: /^Designer/ })).toBeNull();
+    fireEvent.change(picker, { target: { value: 'passed' } });
+    expect(screen.queryByRole('link', { name: /^Backend engineer/ })).toBeNull();
   });
 
   it('retries a failed openings read from its own section', () => {

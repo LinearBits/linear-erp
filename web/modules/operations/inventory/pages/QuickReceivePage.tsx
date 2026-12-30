@@ -257,7 +257,7 @@ export default function QuickReceivePage() {
         ) : (
           <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
             {error && <ErpFormError>{error}</ErpFormError>}
-            {trackingFailed && <ErpFormError>{TRACKING_UNKNOWN}</ErpFormError>}
+            {trackingFailed}
             {!tracking && !trackingFailed && (
               <p role="status">Checking serial and batch requirements…</p>
             )}

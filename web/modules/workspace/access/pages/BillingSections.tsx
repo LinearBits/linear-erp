@@ -68,12 +68,15 @@ export const INVOICE_COLUMNS: readonly DataTableColumn<Invoice>[] = [
     header: 'Still due',
     align: 'right',
     render: (inv) =>
-      inv.amountDue - inv.amountPaid > 0 ? (
-        <span className="font-medium text-warn">
-          {formatCents(inv.amountDue - inv.amountPaid, inv.currency)}
-        </span>
-      ) : (
+      inv.status !== 'open' || inv.amountRemaining === null || !inv.currency ? (
         <span className="text-ink3">—</span>
+      ) : (
+        <span className="font-medium text-warn">
+          {formatCents(inv.amountRemaining, inv.currency)}
+          {inv.dueDate && (
+            <span className={cn(chromeText.xs, 'block text-ink3')}>{day(inv.dueDate)}</span>
+          )}
+        </span>
       ),
   },
   { key: 'paid', header: 'Paid on', render: (inv) => <When value={inv.paidAt} /> },

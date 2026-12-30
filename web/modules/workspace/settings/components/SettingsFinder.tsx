@@ -24,17 +24,21 @@ export function useVisibleSettings(): SettingsEntry[] {
     const indexedPaths = new Set(settings.map((entry) => entry.to));
     for (const app of apps) {
       const page = `${app.title} configuration`;
-      settings.push({
-        id: `app.${app.id}`,
-        label: page,
-        section: page,
-        page,
-        to: app.href,
-        needs: [],
-        focusable: false,
-      });
+      if (!indexedPaths.has(app.href) && canOpen?.(app.href) !== false) {
+        settings.push({
+          id: `app.${app.id}`,
+          label: page,
+          section: page,
+          page,
+          to: app.href,
+          needs: [],
+          focusable: false,
+        });
+        indexedPaths.add(app.href);
+      }
       for (const link of [...app.settings, ...app.records]) {
-        if (indexedPaths.has(link.href)) continue;
+        if (indexedPaths.has(link.href) || canOpen?.(link.href) === false) continue;
+        indexedPaths.add(link.href);
         settings.push({
           id: `app.${app.id}.${link.href}`,
           label: link.title,

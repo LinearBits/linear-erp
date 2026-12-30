@@ -95,6 +95,31 @@ afterEach(() => {
 });
 
 describe('CustomersHubPage', () => {
+  it('pages through new customers, resets the page for search and finds missing contacts', () => {
+    const key = 'entity:Customer:hub-new:';
+    const original = answers[key];
+    answers[key] = {
+      items: [{ id: 'c1', full_name: 'Ana Silva', email: 'ana@example.com' }],
+      total: 12,
+    };
+    try {
+      renderHub();
+      fireEvent.click(screen.getByRole('button', { name: 'Older customers' }));
+      expect(screen.getByText('Page 2 of 2')).toBeTruthy();
+      fireEvent.change(screen.getByLabelText('Search new customers'), { target: { value: 'Ana' } });
+      expect(screen.getByText('Page 1 of 2')).toBeTruthy();
+      fireEvent.click(screen.getByRole('switch', { name: 'Missing contact details on this page' }));
+      expect(screen.getByText('No missing contacts on this page')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear new customer filters' }));
+      expect(screen.getByText('Ana Silva')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Wholesale' }).getAttribute('href')).toBe(
+        '/erp/sales/customer-groups?record=g1',
+      );
+    } finally {
+      answers[key] = original;
+    }
+  });
+
   it('shows the figures, the newest customers, and when they were read', () => {
     renderHub();
     expect(screen.getByRole('region', { name: 'Customers' })).toBeTruthy();

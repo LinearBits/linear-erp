@@ -1,4 +1,6 @@
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { useState } from 'react';
+import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import {
@@ -30,6 +32,10 @@ import {
 /** The UUID reference: foldable sections beside a hideable "On this page" index. */
 export function UuidGuide() {
   const [answersOpen, setAnswersOpen] = useScreenPref<boolean>('faq-answers', true);
+  const [property, setProperty] = useState('');
+  const versions = VERSION_ROWS.filter(
+    (row) => !property || (property === 'sortable' ? row.sortable : row.deterministic) === 'Yes',
+  );
   return (
     <SplitView
       inspectorTitle="On this page"
@@ -51,7 +57,22 @@ export function UuidGuide() {
           </ol>
         </GuideSection>
 
-        <GuideSection id="versions" count={VERSION_ROWS.length}>
+        <GuideSection
+          id="versions"
+          count={versions.length}
+          actions={
+            <select
+              aria-label="Filter UUID versions"
+              value={property}
+              onChange={(event) => setProperty(event.target.value)}
+              className={cn(INPUT_CLS, 'erp-select max-w-full')}
+            >
+              <option value="">All versions</option>
+              <option value="sortable">Sortable</option>
+              <option value="deterministic">Deterministic</option>
+            </select>
+          }
+        >
           <p className={P}>
             All eight layouts uuidForge generates, and when each is the right choice. Every one is
             defined by <Rfc9562Link />, which replaced RFC 4122 in May 2024.
@@ -78,7 +99,7 @@ export function UuidGuide() {
                 </tr>
               </thead>
               <tbody>
-                {VERSION_ROWS.map((row) => (
+                {versions.map((row) => (
                   <tr key={row.version}>
                     <th
                       className={cn(
@@ -173,7 +194,9 @@ export function UuidGuide() {
                     >
                       {label}
                     </th>
-                    <td className={cn(TD, 'font-mono text-[12px] break-all')}>{value}</td>
+                    <td className={cn(TD, 'font-mono text-[12px] break-all')}>
+                      {value} <CopyButton label={`Copy ${label} example`} value={value} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -221,15 +244,12 @@ export function UuidGuide() {
         <GuideSection id="privacy">
           <p className={P}>
             Identifiers are generated locally with the Web Crypto API&apos;s{' '}
-            <code className={CODE}>crypto.getRandomValues</code>. Nothing you generate, paste, or
-            validate leaves the page, so values are safe to use in production and the tool keeps
-            working offline.
+            <code className={CODE}>crypto.getRandomValues</code>. The generator can run offline
+            after the tool has loaded.
           </p>
           <p className={P}>
-            You do not have to take that on trust. Open your browser&apos;s developer tools, switch
-            to the Network tab, generate a batch of 1,000, and count the requests: there are none.
-            Pins, history, and preferences live in local storage only, and the Settings panel
-            exports or erases all of it.
+            Pins, recent identifiers, history and preferences are stored locally and can sync to
+            your account. Use the Settings panel to export or clear saved data.
           </p>
         </GuideSection>
 
@@ -254,7 +274,7 @@ export function UuidGuide() {
         <footer className={cn(chromeText.xs, 'border-t border-edge pt-3 text-ink3')}>
           uuidForge follows{' '}
           <Rfc9562Link className={cn(focusRing, 'rounded-sm underline-offset-2 hover:underline')} />{' '}
-          (May 2024), which obsoletes RFC 4122. Generated identifiers never leave your browser.
+          (May 2024), which obsoletes RFC 4122.
         </footer>
       </ErpStack>
     </SplitView>

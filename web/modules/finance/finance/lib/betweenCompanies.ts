@@ -163,7 +163,11 @@ export function buildSisterPayment(
   if (!draft.company) return { field: 'company', error: 'Choose the company.' };
   const bill = choices?.bills.find((b) => b.id === draft.bill);
   if (draft.kind === 'bill' && !bill) return { field: 'bill', error: 'Choose the bill you paid.' };
-  if (draft.kind !== 'bill' && !draft.partnerAccount) {
+  const destinations = draft.kind === 'expense' ? choices?.expenses : choices?.money_accounts;
+  if (
+    draft.kind !== 'bill' &&
+    !destinations?.some((account) => account.id === draft.partnerAccount)
+  ) {
     return {
       field: 'partnerAccount',
       error:

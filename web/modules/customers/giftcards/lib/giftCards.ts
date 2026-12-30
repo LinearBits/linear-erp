@@ -1,6 +1,6 @@
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
 import { formatDate } from '@erp/kit/format';
-import { localDayOf, localIsoDay } from '@erp/kit/days';
+import { addDays, localDayOf, localIsoDay } from '@erp/kit/days';
 
 /**
  * Gift cards (backend/erp/internal/modules/giftcards, linear-erp
@@ -106,10 +106,61 @@ export function canTopUp(card: ErpRecord): boolean {
 }
 
 export function canResetPin(card: ErpRecord): boolean {
-  return String(card['status'] ?? '').toUpperCase() !== 'CANCELLED';
+  const status = String(card['status'] ?? '').toUpperCase();
+  return GIFT_CARD_STATUSES.some((option) => option.value === status) && status !== 'CANCELLED';
 }
 
-const balanceOf = (card: ErpRecord) => Number(card['balance']) || 0;
+export function knownBalance(card: ErpRecord): number | null {
+  const value = card['balance'];
+  if (typeof value !== 'number' && (typeof value !== 'string' || !value.trim())) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+const balanceOf = (card: ErpRecord) => knownBalance(card) ?? 0;
+
+export function sameCardSnapshot(before: ErpRecord, after: ErpRecord): boolean {
+  return [
+    'id',
+    'card_number',
+    'balance',
+    'status',
+    'currency',
+    'expiry_date',
+    'customer_id',
+    'updated_at',
+  ].every((key) => before[key] === after[key]);
+}
+
+export function cardsOnPage(rows: readonly ErpRecord[], filter: string, today = localIsoDay()) {
+  if (!filter) return rows;
+  const limit = addDays(today, 7);
+  return rows.filter((card) => {
+    if (balanceOf(card) <= 0) return false;
+    if (filter === 'funded') return true;
+    const status = effectiveCardStatus(card, today);
+    if (filter === 'expired') return status === 'EXPIRED';
+    const expires = localDayOf(card['expiry_date']);
+    return status === 'ACTIVE' && expires && expires >= today && expires <= limit;
+  });
+}
+
+export function pageBalances(rows: readonly ErpRecord[], fallback: string | undefined) {
+  const totals = new Map<string, number>();
+  for (const card of rows) {
+    const currency = cardCurrency(card, fallback)?.toUpperCase();
+    const balance = knownBalance(card);
+    if (!currency || balance === null) return null;
+    const scale = 10 ** currencyDigits(currency);
+    const units = (totals.get(currency) ?? 0) + Math.round(balance * scale);
+    if (!Number.isSafeInteger(units)) return null;
+    totals.set(currency, units);
+  }
+  return [...totals].map(([currency, units]) => ({
+    currency,
+    amount: units / 10 ** currencyDigits(currency),
+  }));
+}
 
 /**
  * Cancel is offered only on a card with nothing left on it: cancelling one
@@ -117,7 +168,7 @@ const balanceOf = (card: ErpRecord) => Number(card['balance']) || 0;
  * refuses it too). A card with money on it is replaced instead.
  */
 export function canCancel(card: ErpRecord): boolean {
-  return canResetPin(card) && balanceOf(card) <= 0;
+  return canResetPin(card) && knownBalance(card) === 0;
 }
 
 /** A lost, stolen, or damaged active card with money on it moves to a new card. */

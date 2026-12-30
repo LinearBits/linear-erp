@@ -4,14 +4,14 @@ import {
   LayoutGridIcon,
   ListIcon,
   PackageIcon,
-  TagIcon,
   TagsIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount } from '@erp/kit/format';
-import { num, str } from '@erp/kit/supplyStock';
+import { str } from '@erp/kit/supplyStock';
+import { erpModulePath } from '@erp/erpPaths';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { SearchField } from '@erp/components/HubParts';
@@ -27,7 +27,7 @@ import {
 } from '../lib/product';
 
 export const CATALOG_VIEWS = ['grid', 'list'] as const;
-export type CatalogFilter = 'status' | 'category' | 'type' | 'sort';
+export type CatalogFilter = 'status' | 'category' | 'type' | 'sort' | 'availability';
 type CatalogView = (typeof CATALOG_VIEWS)[number];
 const VIEW_OPTIONS = [
   { value: 'grid', label: 'Cards', icon: LayoutGridIcon },
@@ -44,50 +44,74 @@ export function CatalogSummary({
   categories,
   low,
   showStock,
+  status,
+  onStatus,
+  canSeeCategories,
 }: {
   readonly total: ErpResource<number>;
   readonly active: ErpResource<number>;
   readonly categories: ErpResource<number>;
   readonly low: ErpResource<{ readonly count?: number }>;
   readonly showStock: boolean;
+  readonly status: CatalogStatus;
+  readonly onStatus: (value: CatalogStatus) => void;
+  readonly canSeeCategories: boolean;
 }) {
   if (total.data === undefined && !total.error) {
     return <KpiStripSkeleton count={4} />;
   }
+  const totalCount = total.lastError || total.error ? undefined : total.data;
+  const activeCount = active.lastError || active.error ? undefined : active.data;
+  const categoryCount = categories.lastError || categories.error ? undefined : categories.data;
   const inactiveCount =
-    total.data !== undefined && active.data !== undefined
-      ? Math.max(0, total.data - active.data)
+    totalCount !== undefined && activeCount !== undefined && totalCount >= activeCount
+      ? totalCount - activeCount
       : undefined;
-  const lowCount = num(low.data?.count);
+  const lowCount = low.lastError || low.error ? undefined : low.data?.count;
   return (
     <StudioStatBar
       label="Catalog summary"
       items={[
-        { id: 'products', label: 'Products', value: figure(total.data), icon: PackageIcon },
+        { id: 'products', label: 'Products', value: figure(totalCount), icon: PackageIcon },
         {
           id: 'active',
           label: 'Active',
-          value: figure(active.data),
+          value: figure(activeCount),
           hint: inactiveCount !== undefined ? `${formatCount(inactiveCount)} off` : undefined,
           tone: 'good',
           icon: CircleCheckIcon,
+          onClick: () => onStatus(status === 'active' ? '' : 'active'),
+          active: status === 'active',
         },
-        {
-          id: 'categories',
-          label: 'Categories',
-          value: figure(categories.data),
-          icon: TagsIcon,
-        },
-        showStock
-          ? {
-              id: 'low',
-              label: 'Low or out',
-              value: low.data ? formatCount(lowCount) : '—',
-              hint: lowCount > 0 ? 'Reorder' : 'Healthy',
-              tone: lowCount > 0 ? 'warn' : 'good',
-              icon: TriangleAlertIcon,
-            }
-          : { id: 'on-sale', label: 'On sale', value: figure(active.data), icon: TagIcon },
+        ...(canSeeCategories
+          ? [
+              {
+                id: 'categories',
+                label: 'Categories',
+                value: figure(categoryCount),
+                icon: TagsIcon,
+                to: erpModulePath('catalog', 'categories'),
+              },
+            ]
+          : []),
+        ...(showStock
+          ? [
+              {
+                id: 'low',
+                label: 'Low or out',
+                value: figure(lowCount),
+                hint: lowCount === undefined ? 'Unavailable' : lowCount > 0 ? 'Reorder' : 'Healthy',
+                tone:
+                  lowCount === undefined
+                    ? ('neutral' as const)
+                    : lowCount > 0
+                      ? ('warn' as const)
+                      : ('good' as const),
+                icon: TriangleAlertIcon,
+                to: erpModulePath('inventory', 'low-stock'),
+              },
+            ]
+          : []),
       ]}
     />
   );
@@ -102,6 +126,9 @@ export function CatalogToolbar({
   type,
   sort,
   categories,
+  availability,
+  showStock,
+  canSeeCategories,
   view,
   onView,
   showPictures,
@@ -116,6 +143,9 @@ export function CatalogToolbar({
   readonly type: string;
   readonly sort: CatalogSort;
   readonly categories: readonly ErpRecord[];
+  readonly availability: string;
+  readonly showStock: boolean;
+  readonly canSeeCategories: boolean;
   readonly view: CatalogView;
   readonly onView: (view: CatalogView) => void;
   readonly showPictures: boolean;
@@ -145,22 +175,37 @@ export function CatalogToolbar({
             value={status}
             onChange={(next) => onFilter('status', next)}
           />
-          <label className="flex items-center gap-1">
-            <TagsIcon aria-hidden="true" className="size-3.5 text-ink3" />
-            <span className="sr-only">Category</span>
-            <select
-              className={cn(INPUT_CLS, 'w-auto max-w-48')}
-              value={category}
-              onChange={(e) => onFilter('category', e.target.value)}
-            >
-              <option value="">All categories</option>
-              {categories.map((c) => (
-                <option key={String(c.id)} value={String(c.id)}>
-                  {str(c['name']) || 'Category'}
-                </option>
-              ))}
-            </select>
-          </label>
+          {canSeeCategories && (
+            <label className="flex items-center gap-1">
+              <TagsIcon aria-hidden="true" className="size-3.5 text-ink3" />
+              <span className="sr-only">Category</span>
+              <select
+                className={cn(INPUT_CLS, 'w-auto max-w-48')}
+                value={category}
+                onChange={(e) => onFilter('category', e.target.value)}
+              >
+                <option value="">All categories</option>
+                {category && !categories.some((row) => String(row.id) === category) && (
+                  <option value={category}>Selected category</option>
+                )}
+                {categories.map((c) => (
+                  <option key={String(c.id)} value={String(c.id)}>
+                    {str(c['name']) || 'Category'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <select
+            aria-label="Product availability"
+            className={cn(INPUT_CLS, 'w-auto')}
+            value={availability}
+            onChange={(e) => onFilter('availability', e.target.value)}
+          >
+            <option value="">All availability</option>
+            <option value="pos">Available at the till</option>
+            {showStock && <option value="tracked">Inventory tracking on</option>}
+          </select>
           <label>
             <span className="sr-only">Type</span>
             <select

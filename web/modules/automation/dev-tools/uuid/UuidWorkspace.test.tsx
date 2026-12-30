@@ -55,7 +55,7 @@ describe('UuidGuide', () => {
       'What the anatomy decoder shows',
       'Every output format',
       'Collision odds',
-      'Everything runs in your browser',
+      'Local generation and account sync',
       'Limits, and what this tool will not do',
       'Frequently asked questions',
     ]) {

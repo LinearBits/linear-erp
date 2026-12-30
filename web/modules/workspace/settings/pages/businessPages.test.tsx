@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpConfigurationContext } from '@erp/hooks/useErpConfiguration';
-import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { callErpFunction, getEntity, updateEntity } from '@erp-platform/api/client';
 import { readTerminalConfig } from '../lib/posSettings';
 
 const ANSWERS: Record<string, unknown> = {
@@ -163,6 +163,43 @@ function leaving(): boolean {
 }
 
 describe('FinanceSettingsPage', () => {
+  it('finds postings by account code and isolates unavailable assignments', () => {
+    const accounts = ANSWERS['settings:accounts'];
+    ANSWERS['settings:accounts'] = [
+      { id: 'a1', code: '1100', name: 'Receivables', type: 'asset', active: false },
+    ];
+    try {
+      renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
+      fireEvent.change(screen.getByLabelText('Search posting accounts'), {
+        target: { value: '1100' },
+      });
+      expect(screen.queryByLabelText('Account for Sales revenue')).toBeNull();
+      expect(screen.getByRole('option', { name: /1100.*inactive/ })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      fireEvent.click(screen.getByRole('switch', { name: 'Only unavailable' }));
+      expect(screen.getByText('Unavailable')).toBeTruthy();
+    } finally {
+      ANSWERS['settings:accounts'] = accounts;
+    }
+  });
+
+  it('previews the fiscal year and preserves a draft when another administrator changed it', async () => {
+    vi.mocked(updateEntity).mockClear();
+    vi.mocked(getEntity).mockResolvedValueOnce({ id: 'c1', currency: 'EGP', fiscal_year_start: 9 });
+    renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
+    const form = screen.getByRole('form', { name: 'Fiscal defaults' });
+    fireEvent.change(within(form).getByLabelText('Fiscal year starts in'), {
+      target: { value: '4' },
+    });
+    expect(screen.getByText(/April through March/)).toBeTruthy();
+    await act(async () => fireEvent.submit(form));
+    expect(screen.getByText(/Finance settings changed elsewhere/)).toBeTruthy();
+    expect(updateEntity).not.toHaveBeenCalled();
+    expect(leaving()).toBe(true);
+  });
+
   it('omits related records and the section tab when none of the routes is available', () => {
     renderAt(
       '/erp/settings/finance',
@@ -188,7 +225,10 @@ describe('FinanceSettingsPage', () => {
   it('keeps the account choices when only a refresh of the account list failed', () => {
     stale.add('settings:accounts');
     renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
-    expect(screen.getByRole('combobox', { name: 'Account for Sales revenue' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Account for Sales revenue' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(
       screen
         .getAllByRole('status')
@@ -271,6 +311,30 @@ describe('FinanceSettingsPage', () => {
 });
 
 describe('InventorySettingsPage', () => {
+  it('shows the saved stock policy while hiding counts the role cannot read', () => {
+    permissions = new Set(['settings:view']);
+    renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
+    const summary = screen.getByLabelText('Inventory summary');
+    expect(summary.textContent).toContain('Default reorder levelOff');
+    expect(summary.textContent).toContain('Adjustment approvalBy role');
+    expect(summary.textContent).toContain('Weighed items start with 2');
+    expect(summary.textContent).not.toContain('Warehouses');
+    expect(summary.textContent).not.toContain('Low stock');
+  });
+
+  it('blocks stock and receiving edits when the saved values are stale', () => {
+    stale.add('settings:rules:');
+    renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
+    expect(screen.getByLabelText('Till cart holds stock for (minutes)')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Draft a supplier bill on every receipt' }),
+    ).toHaveProperty('disabled', true);
+    expect(screen.queryByLabelText('Saved purchasing policy')).toBeNull();
+  });
+
   it('shows the stock rules, the live figures and when they were read', () => {
     renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
     expect(screen.getByRole('form', { name: 'Stock rules' })).toBeTruthy();
@@ -482,6 +546,31 @@ describe('PosSettingsPage', () => {
 });
 
 describe('PurchasingSettingsPage', () => {
+  it('shows the saved receipt limit and drafting rules with an order shortcut', () => {
+    const rules = ANSWERS['settings:rules:'];
+    ANSWERS['settings:rules:'] = {
+      rows: [
+        { setting_key: 'over_receipt_pct', setting_value: '8' },
+        { setting_key: 'auto_bill_on_receipt', setting_value: 'false' },
+        { setting_key: 'auto_draft_purchase_orders', setting_value: 'true' },
+      ],
+    };
+    BOOTSTRAP.data.enabledModules.add('receiving');
+    try {
+      renderAt('/erp/settings/purchasing', '/erp/settings/purchasing', <PurchasingSettingsPage />);
+      const summary = screen.getByLabelText('Saved purchasing policy');
+      expect(summary.textContent).toContain('Up to 108 units per 100 ordered');
+      expect(summary.textContent).toContain('Supplier billsManual');
+      expect(summary.textContent).toContain('ReorderingDaily drafts');
+      expect(screen.getByRole('link', { name: /Receive an order/ }).getAttribute('href')).toContain(
+        '/inventory/receive',
+      );
+    } finally {
+      ANSWERS['settings:rules:'] = rules;
+      BOOTSTRAP.data.enabledModules.delete('receiving');
+    }
+  });
+
   it('opens the receiving controls from Purchasing and saves the shared policy', async () => {
     renderAt('/erp/settings/purchasing', '/erp/settings/purchasing', <PurchasingSettingsPage />);
     const nav = screen.getByRole('navigation', { name: 'On this page' });
@@ -520,6 +609,56 @@ describe('ModuleConfigPage', () => {
     renderAt('/erp/settings/configure', '/erp/settings/configure', <ModuleConfigPage />);
     expect(screen.getByRole('link', { name: /^Sales & CRM/ }).getAttribute('href')).toBe(at);
     expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it('finds a single setting before loading a module', () => {
+    renderAt(
+      '/erp/settings/configure?q=credit+an+invoice',
+      '/erp/settings/configure',
+      <ModuleConfigPage />,
+    );
+    const links = within(screen.getByRole('listbox')).getAllByRole('link');
+    expect(links[0]?.getAttribute('href')).toBe(`${at}?find=Credit%20an%20invoice%20up%20to`);
+    expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it('shows defaults and undoes one field without discarding other edits', () => {
+    renderAt(at, pattern, <ModuleConfigPage />);
+    const credit = screen.getByLabelText('Credit an invoice up to (days old)');
+    const footer = screen.getByLabelText('Invoice footer');
+    fireEvent.click(screen.getByRole('switch', { name: 'Show defaults' }));
+    expect(screen.getByText('Default 0 days old')).toBeTruthy();
+    fireEvent.change(credit, { target: { value: '40' } });
+    fireEvent.change(footer, { target: { value: 'Thanks' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo Credit an invoice up to' }));
+    expect(credit).toHaveProperty('value', '0');
+    expect(footer).toHaveProperty('value', 'Thanks');
+    expect(leaving()).toBe(true);
+  });
+
+  it('blocks duplicate submissions and switching or refreshing during a save', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const save = vi.mocked(callErpFunction);
+    save.mockClear();
+    save.mockImplementationOnce(() => pending);
+    renderAt(at, pattern, <ModuleConfigPage />);
+    fireEvent.change(screen.getByLabelText('Credit an invoice up to (days old)'), {
+      target: { value: '40' },
+    });
+    const form = screen.getByRole('form', { name: 'Sales & CRM settings' });
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tax' })).toBeNull();
+    await act(async () => finish());
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(leaving()).toBe(false);
   });
 
   it.each([

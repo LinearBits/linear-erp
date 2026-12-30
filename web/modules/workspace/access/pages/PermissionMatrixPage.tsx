@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Columns3Icon,
@@ -7,12 +7,20 @@ import {
   LayoutTemplateIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
 import { formatCount } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
@@ -29,10 +37,14 @@ import { roleLabel } from '../lib/roles';
 import {
   buildMatrix,
   customRoleGrants,
+  grants,
   grantSummary,
   indexGrants,
+  MATRIX_ACTIONS,
+  MATRIX_ACTION_LABELS,
   roleReach,
   type GrantIndex,
+  type MatrixAction,
 } from '../lib/permissionMatrix';
 import { loadBuiltInRoles } from '../lib/builtInRoles';
 import { isSystemRole, roleName, text } from '../lib/roleRecords';
@@ -52,12 +64,19 @@ const MAX_DEFAULT = 10;
 async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
   const [builtIn, page] = await Promise.all([
     loadBuiltInRoles(signal),
-    listEntities('Role', { page: 1, size: 100, sort: 'name', fields: ROLE_FIELDS, signal }),
+    collectPages(
+      (page, size) =>
+        listEntities('Role', { page, size, sort: 'name', fields: ROLE_FIELDS, signal }),
+      { size: 100, maxPages: 10 },
+    ),
   ]);
-  const custom = await Promise.all(
-    page.items
-      .filter((role) => !isSystemRole(role))
-      .map(async (role: ErpRecord): Promise<LoadedRole> => {
+  if (page.truncated) throw new Error('The role list is incomplete. Refresh to compare all roles.');
+  const candidates = page.items.filter((role) => !isSystemRole(role));
+  const custom: LoadedRole[] = [];
+  for (let start = 0; start < candidates.length; start += 6) {
+    signal.throwIfAborted();
+    const batch = await Promise.all(
+      candidates.slice(start, start + 6).map(async (role): Promise<LoadedRole> => {
         const id = text(role.id);
         let index: GrantIndex = new Map();
         let unreadable = false;
@@ -84,7 +103,9 @@ async function loadRoles(signal: AbortSignal): Promise<LoadedRole[]> {
           index,
         };
       }),
-  );
+    );
+    custom.push(...batch);
+  }
   return [
     ...builtIn.map(({ code, lines }): LoadedRole => ({
       id: code,
@@ -118,29 +139,41 @@ export default function PermissionMatrixPage() {
   const [query, setQuery] = useQueryText('q');
   const [only, setOnly] = useQueryParam<'' | 'diff'>('only', '', { allowed: ['diff'] });
   const [rolesParam, setRolesParam] = useQueryParam('roles', '');
+  const [action, setAction] = useQueryParam<MatrixAction | ''>('grant', '', {
+    allowed: MATRIX_ACTIONS,
+  });
+  const [roleSearch, setRoleSearch] = useState('');
   const filter: RowFilter = only === 'diff' ? 'diff' : 'all';
-  const roles = useErpResource('access:matrix:roles', loadRoles);
+  const roles = useReviewResource('access:matrix:roles', loadRoles);
   const all = useMemo(() => roles.data ?? [], [roles.data]);
 
   const chosenIds = useMemo(() => {
     const ids = rolesParam ? rolesParam.split(',').filter(Boolean) : defaultSelection(all);
-    return ids.filter((id) => all.some((r) => r.id === id));
+    const available = new Set(all.map((r) => r.id));
+    return [...new Set(ids)].filter((id) => available.has(id));
   }, [rolesParam, all]);
   const shown = useMemo(() => {
     const byId = new Map(all.map((r) => [r.id, r]));
     return chosenIds.flatMap((id) => byId.get(id) ?? []);
   }, [chosenIds, all]);
-  const rows = useMemo(
-    () => buildMatrix(shown, { query, differencesOnly: filter === 'diff' }),
-    [shown, query, filter],
-  );
-  const allRows = useMemo(() => buildMatrix(shown), [shown]);
+  const incomplete = shown.some((role) => role.unreadable);
+  const readable = useMemo(() => shown.filter((role) => !role.unreadable), [shown]);
+  const rows = useMemo(() => {
+    const matches = buildMatrix(readable, { query, differencesOnly: filter === 'diff' });
+    return action
+      ? matches.filter((row) => row.cells.some((cell) => grants(cell, action)))
+      : matches;
+  }, [readable, query, filter, action]);
+  const allRows = useMemo(() => buildMatrix(readable), [readable]);
   const differing = allRows.filter((r) => r.differs).length;
   const everything = shown.filter((r) => roleReach(r).everything).length;
   const customCount = all.filter((r) => !r.system).length;
+  const matchingRoles = all.filter((role) =>
+    role.name.toLowerCase().includes(roleSearch.trim().toLowerCase()),
+  );
   const toggleRole = (id: string) => {
     const set = chosenIds.includes(id) ? chosenIds.filter((x) => x !== id) : [...chosenIds, id];
-    setRolesParam(set.join(',') || null);
+    setRolesParam(set.join(',') || '-');
   };
 
   const csvHeader = ['Area', ...shown.map((r) => r.name)];
@@ -174,7 +207,7 @@ export default function PermissionMatrixPage() {
             title="Permission matrix"
             header={csvHeader}
             rows={csvRows}
-            disabled={rows.length === 0}
+            disabled={rows.length === 0 || incomplete || roles.loading || Boolean(roles.lastError)}
           />
           <RefreshButton
             loading={roles.loading}
@@ -203,13 +236,13 @@ export default function PermissionMatrixPage() {
             />
             <StatTile
               label="Areas that differ"
-              value={formatCount(differing)}
+              value={incomplete ? '—' : formatCount(differing)}
               hint="Not every role shown grants the same"
               tone={differing > 0 ? 'warn' : 'neutral'}
             />
             <StatTile
               label="Full access"
-              value={formatCount(everything)}
+              value={incomplete ? '—' : formatCount(everything)}
               hint="Roles that hold every area"
               tone={everything > 0 ? 'warn' : 'good'}
             />
@@ -242,6 +275,21 @@ export default function PermissionMatrixPage() {
                     { value: 'diff', label: 'Only differences', count: differing, tone: 'warn' },
                   ]}
                 />
+                <select
+                  aria-label="Granted action"
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  value={action}
+                  onChange={(event) =>
+                    setAction((event.target.value as MatrixAction) || null, { push: true })
+                  }
+                >
+                  <option value="">Any action</option>
+                  {MATRIX_ACTIONS.map((key) => (
+                    <option key={key} value={key}>
+                      Allows {MATRIX_ACTION_LABELS[key].toLowerCase()}
+                    </option>
+                  ))}
+                </select>
                 <ErpMenu
                   label="Choose the roles shown"
                   icon={<Columns3Icon className="size-3.5" />}
@@ -249,7 +297,16 @@ export default function PermissionMatrixPage() {
                 >
                   {() => (
                     <div className="flex max-h-80 w-64 flex-col gap-0.5 overflow-y-auto p-1">
-                      {all.map((role) => (
+                      <SearchField
+                        label="Find a role"
+                        placeholder="Find a role"
+                        value={roleSearch}
+                        onChange={setRoleSearch}
+                      />
+                      {matchingRoles.length === 0 && (
+                        <p className={cn(chromeText.sm, 'p-2 text-ink3')}>No matching roles</p>
+                      )}
+                      {matchingRoles.map((role) => (
                         <label
                           key={role.id}
                           className={cn(
@@ -265,10 +322,15 @@ export default function PermissionMatrixPage() {
                           />
                           <span className="min-w-0 flex-1 truncate text-ink">{role.name}</span>
                           <span className={cn(chromeText.xs, 'text-ink3')}>
-                            {role.system ? 'Built in' : 'Custom'}
+                            {role.system ? 'Built in' : role.active ? 'Custom' : 'Inactive'}
                           </span>
                         </label>
                       ))}
+                      {shown.length > 0 && (
+                        <Btn variant="quiet" onClick={() => setRolesParam('-')}>
+                          Clear selection
+                        </Btn>
+                      )}
                       {rolesParam && (
                         <button
                           tabIndex={0}
@@ -280,7 +342,7 @@ export default function PermissionMatrixPage() {
                           )}
                           onClick={() => setRolesParam(null)}
                         >
-                          Back to the usual roles
+                          Restore default selection
                         </button>
                       )}
                     </div>
@@ -291,6 +353,18 @@ export default function PermissionMatrixPage() {
             end={<MatrixLegend />}
           />
 
+          {incomplete && (
+            <div className="flex flex-wrap items-center gap-2 text-warn" role="status">
+              <span>
+                Some permissions could not be read. Comparisons cover the readable roles only.
+              </span>
+              <RefreshButton
+                label="Retry permissions"
+                loading={roles.loading}
+                onClick={roles.reload}
+              />
+            </div>
+          )}
           {roles.error && !roles.data ? (
             <LoadFailed
               title="The roles could not load"
@@ -316,20 +390,27 @@ export default function PermissionMatrixPage() {
                 ) : undefined
               }
             />
-          ) : rows.length === 0 && query.trim() ? (
+          ) : rows.length === 0 && (query.trim() || action) ? (
             <NoMatches
               query={query}
               onClear={() => {
                 setQuery('');
+                setAction(null);
                 setOnly(null);
               }}
-              title={`No area matches “${query.trim()}”`}
-              hint="Try another word, like sale or invoice."
+              title={
+                query.trim() ? `No area matches “${query.trim()}”` : 'No areas match this action'
+              }
+              hint="Change the action or clear the area filters."
             />
           ) : rows.length === 0 ? (
             <EmptyState
               icon={<Grid3x3Icon />}
-              title="The roles shown agree everywhere"
+              title={
+                incomplete
+                  ? 'No differences in readable permissions'
+                  : 'The roles shown agree everywhere'
+              }
               hint="Show every area instead."
               action={
                 <Btn variant="quiet" onClick={() => setOnly(null)}>
@@ -340,7 +421,7 @@ export default function PermissionMatrixPage() {
           ) : (
             <PanelBoundary
               what="the permission matrix"
-              resetKeys={[chosenIds.join(','), query, filter]}
+              resetKeys={[chosenIds.join(','), query, filter, action]}
             >
               <PermissionMatrixTable roles={shown} rows={rows} />
             </PanelBoundary>

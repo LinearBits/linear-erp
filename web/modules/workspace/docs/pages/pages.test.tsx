@@ -99,6 +99,24 @@ describe('docs pages render without a backend', () => {
     expect(within(more).getByRole('link', { name: /^Next / })).toBeTruthy();
   });
 
+  it('filters headings, advances to the next section and exposes a link to the current section', async () => {
+    open('/docs/read/linear-erp/backend/architecture');
+    const toc = await screen.findByRole('navigation', { name: 'On this page' });
+    const outline = within(toc);
+    const field = outline.getByLabelText('Find a heading');
+    fireEvent.change(field, { target: { value: 'modules directory' } });
+    expect(outline.getAllByRole('link')).toHaveLength(1);
+    expect(outline.getByRole('link', { name: 'The Modules Directory' })).toBeTruthy();
+    fireEvent.change(field, { target: { value: 'missing heading' } });
+    expect(outline.getByText('No matching headings')).toBeTruthy();
+    fireEvent.change(field, { target: { value: '' } });
+    const next = await outline.findByRole('button', { name: 'Next section' });
+    expect(screen.getByRole('button', { name: /Copy link to/ })).toBeTruthy();
+    const before = outline.getByRole('link', { current: 'location' });
+    fireEvent.click(next);
+    expect(outline.getByRole('link', { current: 'location' })).not.toBe(before);
+  });
+
   it('reader expands nested categories down to the open doc', async () => {
     open('/docs/read/linear-erp/backend/modules/pos');
     expect(await screen.findByRole('heading', { level: 1, name: 'Pos Module' })).toBeTruthy();

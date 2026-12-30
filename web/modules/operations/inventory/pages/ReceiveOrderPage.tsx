@@ -14,8 +14,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { str } from '@erp/kit/supplyStock';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -33,6 +33,7 @@ const ORDER_FIELDS = [
   'id',
   'order_number',
   'supplier_id',
+  'warehouse_id',
   'status',
   'expected_at',
   'subtotal',
@@ -56,9 +57,27 @@ const STATUS_LABEL: Record<string, string> = {
  * stock at the order's line costs, and a draft supplier bill.
  */
 export default function ReceiveOrderPage() {
-  const can = useErpCan();
+  const companyId = useErpCompanyId();
   const [orderId, setOrderId] = useQueryParam('order', '');
+  return (
+    <ReceiveOrder
+      key={JSON.stringify([companyId, orderId])}
+      orderId={orderId}
+      onPick={setOrderId}
+    />
+  );
+}
+
+function ReceiveOrder({
+  orderId,
+  onPick,
+}: {
+  readonly orderId: string;
+  readonly onPick: (id: string) => void;
+}) {
+  const can = useErpCan();
   const [result, setResult] = useState<ReceiveResult | null>(null);
+  const [saving, setSaving] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
   const onDirtyChange = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
   const { guard, prompt } = useUnsavedChanges(draftDirty && !result, {
@@ -67,7 +86,7 @@ export default function ReceiveOrderPage() {
   });
   const orderSelect = useRef<HTMLSelectElement>(null);
 
-  const orders = useErpResource('entity:PurchaseOrder:receivable', (signal) =>
+  const orders = useReviewResource('entity:PurchaseOrder:receivable', (signal) =>
     listEntities('PurchaseOrder', {
       size: 100,
       sort: '-issued_at',
@@ -76,7 +95,7 @@ export default function ReceiveOrderPage() {
       signal,
     }),
   );
-  const order = useErpResource(
+  const order = useReviewResource(
     orderId ? `entity:PurchaseOrder:one:${orderId}` : null,
     async (signal) => {
       const page = await listEntities('PurchaseOrder', {
@@ -85,13 +104,13 @@ export default function ReceiveOrderPage() {
         fields: ORDER_FIELDS,
         signal,
       });
-      return page.items[0] ?? null;
+      return page.items.find((item) => String(item.id) === orderId) ?? null;
     },
   );
   const supplierIds = [
     ...new Set((orders.data?.items ?? []).map((o) => str(o['supplier_id'])).filter(Boolean)),
   ].sort();
-  const suppliers = useErpResource(
+  const suppliers = useReviewResource(
     supplierIds.length ? `entity:Vendor:labels:${supplierIds.join(',')}` : null,
     async (signal) => {
       const rows = await fetchEntitiesById('Vendor', supplierIds, signal, labelFields('Vendor'));
@@ -100,11 +119,11 @@ export default function ReceiveOrderPage() {
   );
 
   const pick = (id: string) => {
-    setResult(null);
-    setOrderId(id);
+    if (!saving) onPick(id);
   };
 
-  const current = order.data;
+  const current = String(order.data?.id) === orderId ? order.data : null;
+  const orderError = order.lastError || order.error;
   const status = str(current?.['status']);
   const receivable = (RECEIVABLE_STATUSES as readonly string[]).includes(status);
   const supplierName = suppliers.data?.get(str(current?.['supplier_id']));
@@ -115,7 +134,7 @@ export default function ReceiveOrderPage() {
       icon={PackageOpenIcon}
       eyebrow="Inventory"
       title="Receive a purchase order"
-      description="Count in what arrived against an approved order. Receiving writes the goods receipt, adds the stock at the order’s prices, and drafts the supplier bill."
+      description="Count in what arrived against an approved order. Receiving posts the goods receipt and updates stock at the order’s prices."
       actions={<RecordAutomationBar entity="GoodsReceipt" />}
     >
       <ErpStack className="max-w-4xl">
@@ -132,6 +151,7 @@ export default function ReceiveOrderPage() {
             <Field label="Purchase order" required>
               <select
                 ref={orderSelect}
+                disabled={saving}
                 className={INPUT_CLS}
                 value={orderId}
                 onChange={(e) => {
@@ -168,6 +188,14 @@ export default function ReceiveOrderPage() {
                 )}
               </p>
             )}
+            {orderError && current && (
+              <InlineLoadFailed
+                what="the order"
+                error={orderError}
+                onRetry={order.reload}
+                retryLabel="Retry"
+              />
+            )}
             {current && (
               <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
                 <Chip tone={receivable ? 'accent' : 'default'} icon={null}>
@@ -188,6 +216,7 @@ export default function ReceiveOrderPage() {
           <ReceivedPanel
             message={`${result.receipt_number || 'Goods receipt'} posted${result.purchase_order_status ? `; the order is now ${(STATUS_LABEL[result.purchase_order_status] ?? result.purchase_order_status).toLowerCase()}` : ''}.`}
             receiptId={result.receipt_id}
+            billId={result.bill_id}
             warnings={result.warnings}
             againLabel="Receive more on this order"
             onAgain={() => {
@@ -195,11 +224,11 @@ export default function ReceiveOrderPage() {
               window.requestAnimationFrame(() => orderSelect.current?.focus());
             }}
           />
-        ) : order.error ? (
-          <LoadFailed title="Could not load the order" error={order.error} onRetry={order.reload} />
+        ) : orderError && !current ? (
+          <LoadFailed title="Could not load the order" error={orderError} onRetry={order.reload} />
         ) : orderId && !current && order.loading ? (
           <Skeleton className="h-40" ariaLabel="Loading the order" />
-        ) : orderId && order.data === null ? (
+        ) : orderId && order.data !== undefined && !current ? (
           <EmptyState
             title="This order was not found"
             hint="It may have been deleted, or belong to another company."
@@ -229,6 +258,8 @@ export default function ReceiveOrderPage() {
             order={current}
             onDone={setResult}
             onDirtyChange={onDirtyChange}
+            onSavingChange={setSaving}
+            orderReady={!order.loading && !orderError && can('purchaseorder:receive')}
           />
         ) : null}
       </ErpStack>

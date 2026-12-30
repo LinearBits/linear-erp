@@ -10,6 +10,7 @@ const state = {
   empty: false,
   unreadFails: false,
   projectsRefreshFails: false,
+  projectRefused: false,
   denied: '',
 };
 const keys = new Set<string>();
@@ -22,10 +23,19 @@ const lists: Readonly<Record<string, { items: Record<string, unknown>[]; total: 
   },
   'entity:Task:collab-hub:done': { items: [], total: 4 },
   'entity:Project:collab-hub:live': {
-    items: [{ id: 'p1', name: 'Launch', status: 'active', progress: 40 }],
+    items: [{ id: 'p1', name: 'Launch', status: 'active', progress: 40, end_date: '2020-01-01' }],
     total: 1,
   },
   'entity:Notification:collab-hub:unread': { items: [], total: 3 },
+  'entity:Task:collab-hub:open:urgent:1': {
+    items: [{ id: 't2', title: 'Fix blocker' }],
+    total: 10,
+  },
+  'entity:Task:collab-hub:open:urgent:2': {
+    items: [{ id: 't3', title: 'Write tests' }],
+    total: 10,
+  },
+  'entity:Project:collab-hub:live:2': { items: [{ id: 'p2', name: 'Migration' }], total: 7 },
 };
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -38,11 +48,14 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       return { data: undefined, loading: false, error: 'The inbox is away.', reload };
     }
     const data = key ? lists[key] : undefined;
+    const refused = key === 'entity:Project:collab-hub:live' && state.projectRefused;
     return {
       data: data && state.empty ? { items: [], total: 0 } : data,
       loading: false,
-      error:
-        key === 'entity:Project:collab-hub:live' && state.projectsRefreshFails
+      errorStatus: refused ? 403 : null,
+      error: refused
+        ? 'Forbidden'
+        : key === 'entity:Project:collab-hub:live' && state.projectsRefreshFails
           ? 'The server is away.'
           : null,
       reload,
@@ -82,6 +95,7 @@ afterEach(() => {
   state.empty = false;
   state.unreadFails = false;
   state.projectsRefreshFails = false;
+  state.projectRefused = false;
   state.denied = '';
   keys.clear();
   reload.mockClear();
@@ -97,6 +111,46 @@ function renderHub() {
 }
 
 describe('CollaborationHubPage', () => {
+  it('paginates tasks independently, resets the page on priority change and shows project deadlines', () => {
+    renderHub();
+    expect(screen.getByText(/Past end date/)).toBeTruthy();
+    const picker = screen.getByRole('combobox', { name: 'Task priority' });
+    fireEvent.change(picker, { target: { value: 'urgent' } });
+    expect(screen.getByText('Fix blocker')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next tasks' }));
+    expect(screen.getByText('Write tests')).toBeTruthy();
+    expect(screen.getByText('Launch')).toBeTruthy();
+    fireEvent.change(picker, { target: { value: '' } });
+    expect(screen.getByText('Write the brief')).toBeTruthy();
+  });
+
+  it('returns from a project page without changing the tasks', () => {
+    render(
+      <MemoryRouter initialEntries={['/erp/collaboration?projectPage=2']}>
+        <CollaborationHubPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Migration')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous projects' }));
+    expect(screen.getByText('Launch')).toBeTruthy();
+    expect(screen.getByText('Write the brief')).toBeTruthy();
+  });
+
+  it('omits notification reads and shortcuts if the role lacks access', () => {
+    state.denied = 'notifications:view';
+    renderHub();
+    expect(keys.has('entity:Notification:collab-hub:unread')).toBe(false);
+    expect(screen.queryByText('Unread')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Notifications' })).toBeNull();
+  });
+
+  it('drops a refused project snapshot', () => {
+    state.projectRefused = true;
+    renderHub();
+    expect(screen.queryByText('Launch')).toBeNull();
+    expect(screen.getByText('Projects could not load')).toBeTruthy();
+  });
+
   it('reads under the keys a write to each entity re-reads', () => {
     renderHub();
     expect([...keys].sort()).toEqual([

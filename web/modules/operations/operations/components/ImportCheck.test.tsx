@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -48,7 +48,7 @@ afterEach(() => {
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
-function renderCheck(check: FileCheck) {
+function renderCheck(check: FileCheck, extra = 0) {
   render(
     <MemoryRouter>
       <ImportCheck
@@ -60,8 +60,9 @@ function renderCheck(check: FileCheck) {
             { full_name: 'Amira Hassan', credit_limit: 5 },
             { full_name: 'Omar Fathy' },
             { full_name: 'Amira Hassan' },
+            ...Array.from({ length: extra }, (_, i) => ({ full_name: `Extra ${i + 1}` })),
           ],
-          lines: [2, 3, 4],
+          lines: [2, 3, 4, ...Array.from({ length: extra }, (_, i) => i + 6)],
           issues: [{ line: 5, message: 'Name is empty.' }],
         }}
         check={check}
@@ -76,6 +77,15 @@ function renderCheck(check: FileCheck) {
 }
 
 describe('ImportCheck', () => {
+  it('pages checked rows with the original line numbers', () => {
+    const run = checked({ total: 11 });
+    renderCheck({ state: 'ready', run: { ...run, counts: { ...run.counts, to_create: 9 } } }, 7);
+    fireEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(screen.getByText('Extra 7')).toBeTruthy();
+    expect(
+      within(screen.getByRole('table', { name: 'Rows to import' })).getByText('12'),
+    ).toBeTruthy();
+  });
   it('keeps the file figures when summary tiles are hidden', () => {
     updateErpPrefs((p) => ({ ...p, showKpis: false }));
     renderCheck({ state: 'ready', run: checked() });

@@ -40,6 +40,28 @@ describe('UuidGuide', () => {
     expect(index.getAttribute('data-print')).toBe('hide');
   });
 
+  it('filters UUID versions and exposes copy controls for the format examples', () => {
+    render(<UuidGuide />);
+    fireEvent.change(screen.getByLabelText('Filter UUID versions'), {
+      target: { value: 'sortable' },
+    });
+    const versions = within(document.getElementById('uuid-guide-versions') as HTMLElement);
+    expect(versions.getAllByRole('rowheader').map((row) => row.textContent)).toEqual(['v7', 'v6']);
+    expect(screen.getByRole('button', { name: 'Copy Canonical example' })).toBeTruthy();
+  });
+
+  it('preserves collapsed answers when filtering questions', () => {
+    render(<UuidGuide />);
+    fireEvent.click(screen.getByRole('button', { name: QUESTION }));
+    const search = screen.getByLabelText('Search questions');
+    fireEvent.change(search, { target: { value: 'no-matching-question' } });
+    expect(screen.queryByRole('button', { name: QUESTION })).toBeNull();
+    fireEvent.change(search, { target: { value: 'guid' } });
+    expect(screen.getByRole('button', { name: QUESTION }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
   it('keeps each FAQ question a heading whose button shows or hides its answer', () => {
     render(<UuidGuide />);
     const heading = screen.getByRole('heading', { level: 3, name: QUESTION });

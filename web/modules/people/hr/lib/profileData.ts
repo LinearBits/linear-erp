@@ -17,7 +17,7 @@ import { calendarWindow } from './leaveCalendar';
 const ALL_LEAVE = ['pending', 'approved', 'rejected', 'cancelled'] as const;
 
 export function useProfileEmployee(id: string) {
-  return useErpResource(`entity:Employee:hr-profile:${id}`, (signal) =>
+  return useReviewResource(`entity:Employee:hr-profile:${id}`, (signal) =>
     getEntity('Employee', id, signal),
   );
 }
@@ -46,7 +46,7 @@ export function useProfileLeave(id: string, year: number) {
 /** The company's attendance of a `YYYY-MM` month (shared with the time clock), and this employee's. */
 export function useProfileAttendance(id: string, month: string) {
   const span = calendarWindow(`${month}-01`, 'month');
-  const resource = useErpResource(`entity:Attendance:hr-month:${month}`, (signal) =>
+  const resource = useReviewResource(`entity:Attendance:hr-month:${month}`, (signal) =>
     loadAttendanceBetween(span.from, span.to, signal),
   );
   const rows = useMemo(
@@ -57,7 +57,9 @@ export function useProfileAttendance(id: string, month: string) {
 }
 
 export function useProfileChecklist(id: string) {
-  return useErpResource(`entity:Task:hr-profile:${id}`, (signal) => loadChecklists([id], signal));
+  return useReviewResource(`entity:Task:hr-profile:${id}`, (signal) =>
+    loadChecklists([id], signal),
+  );
 }
 
 /** One employee's records of `entity`, newest first (`enabled` false skips the read). */
@@ -69,7 +71,7 @@ export function useEmployeeRecords(
   enabled: boolean,
   size = 50,
 ) {
-  return useErpResource(
+  return useReviewResource(
     enabled ? `entity:${entity}:hr-profile:${id}:${sort}:${size}` : null,
     (signal) => listEntities(entity, { filter: { employee_id: id }, fields, sort, size, signal }),
   );

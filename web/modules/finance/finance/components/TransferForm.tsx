@@ -62,6 +62,7 @@ export function TransferForm({
   const [draft, setDraft] = useState(initial);
   const [includesFee, setIncludesFee] = useState(false);
   const [rate, setRate] = useState('');
+  const [appliedRate, setAppliedRate] = useState('');
   const [problem, setProblem] = useState<TransferProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -100,21 +101,30 @@ export function TransferForm({
   const set = (field: TransferField) => (value: string) => {
     if (saving || draft[field] === value) return;
     const accountChanged = field === 'from' || field === 'to';
-    if (accountChanged || field === 'received') setRate('');
+    if (accountChanged || field === 'received') {
+      setRate('');
+      setAppliedRate('');
+    }
     const newCurrency = accountCurrency(byId.get(value), currency);
     const sourceChanged = field === 'from' && Boolean(from) && newCurrency !== currencies.from;
-    setDraft((d) => ({
-      ...d,
+    const next = {
+      ...draft,
       [field]: value,
       ...(accountChanged ? { received: '' } : {}),
       ...(sourceChanged ? { amount: '', fee: '' } : {}),
-    }));
+    };
+    if (appliedRate && (field === 'amount' || (field === 'fee' && includesFee))) {
+      const arrival = calculateArrival(next, currencies, includesFee, appliedRate);
+      next.received = 'received' in arrival ? arrival.received : '';
+    }
+    setDraft(next);
     setError(null);
     setProblem(null);
   };
   const swap = () => {
     if (!from || !to || saving) return;
     setRate('');
+    setAppliedRate('');
     setDraft((d) => ({
       ...d,
       from: d.to,
@@ -133,6 +143,7 @@ export function TransferForm({
       return;
     }
     set('received')(result.received);
+    setAppliedRate(rate.trim());
     setRate('');
     setProblem(null);
   };
@@ -141,6 +152,7 @@ export function TransferForm({
     setDraft(initial);
     setIncludesFee(false);
     setRate('');
+    setAppliedRate('');
     setError(null);
     setProblem(null);
   };
@@ -259,7 +271,11 @@ export function TransferForm({
             <div className="flex min-w-0 items-start gap-2">
               <Field
                 label={`Exchange rate (1 ${currencies.from} in ${currencies.to})`}
-                hint="Apply the rate to the amount before fees."
+                hint={
+                  appliedRate
+                    ? `Using ${appliedRate} before fees. Edit the arrival to enter a statement amount.`
+                    : 'Apply the rate to the amount before fees.'
+                }
                 className="min-w-0 flex-1"
               >
                 <TextInput

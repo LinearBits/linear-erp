@@ -3,7 +3,7 @@ import { setCompanyTimeZone } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { sumOf } from './overview';
-import { loadBilled } from './overviewLoad';
+import { loadBilled, loadPreviousInvoices } from './overviewLoad';
 
 vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn() }));
 
@@ -31,6 +31,19 @@ afterEach(() => {
 
 describe('loadBilled', () => {
   const signal = new AbortController().signal;
+
+  it('bounds prior-period invoice reads separately and requests currency', async () => {
+    setCompanyTimeZone('America/Bogota');
+    serve([{ id: 'p1', currency: 'EUR', invoice_date: '2026-11-01', total: 25 }], 0);
+    const previous = await loadPreviousInvoices('2026-11-01', '2026-11-30', signal);
+    expect(boundOf()).toEqual({
+      $gte: '2026-11-01T00:00:00.000Z',
+      $lt: '2026-12-01T05:00:00.000Z',
+    });
+    expect(read.mock.calls[0]?.[1]?.fields).toContain('currency');
+    expect(previous.rows).toHaveLength(1);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
 
   it("reads from the company's midnight east of UTC, so the first day's early till sales count", async () => {
     setCompanyTimeZone('Europe/Istanbul');

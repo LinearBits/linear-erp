@@ -82,8 +82,27 @@ export function selfServiceError(key: SelfServiceKey, value: string): string | n
   }
   if (field.kind === 'name' && [...v].length > 200)
     return `${field.label} must be at most 200 characters.`;
-  if (field.kind === 'url' && !/^https?:\/\/\S+$/i.test(v))
-    return `${field.label} must be a web address.`;
+  if (field.kind === 'url') {
+    if (new TextEncoder().encode(v).length > 2048) return 'Photo URL must be at most 2048 bytes.';
+    if (
+      /[\s\p{Cc}\\]/u.test(v) ||
+      !(
+        /^https?:\/\/[^/]/i.test(v) ||
+        /^\/(?!\/)/.test(v) ||
+        /^icon:.{1,59}$/.test(v) ||
+        /^default:(avatar|role|product|party|place|logo)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v)
+      )
+    )
+      return `${field.label} must be a web address or an uploaded image path.`;
+    if (/^https?:/i.test(v)) {
+      try {
+        const url = new URL(v);
+        if (url.username || url.password) return 'Photo URL cannot include a username or password.';
+      } catch {
+        return 'Photo URL must be a web address.';
+      }
+    }
+  }
   return null;
 }
 
@@ -104,7 +123,9 @@ export function initialsOf(name: string, email: string): string {
   const source = name.trim() || email.trim();
   const parts = source.split(/[\s@._-]+/).filter(Boolean);
   return (
-    parts.length > 1 ? `${parts[0]![0]}${parts[1]![0]}` : (parts[0] ?? '?').slice(0, 2)
+    parts.length > 1
+      ? `${[...parts[0]!][0]}${[...parts[1]!][0]}`
+      : [...(parts[0] ?? '?')].slice(0, 2).join('')
   ).toUpperCase();
 }
 

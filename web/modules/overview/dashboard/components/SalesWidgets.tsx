@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   LayoutGridIcon,
   PackageSearchIcon,
@@ -27,7 +28,7 @@ import {
   type PeriodCompare,
 } from '../lib/dashboardData';
 import type { WidgetSpan } from '../lib/dashboardLayout';
-import { peakPoint } from '../lib/dashboardWidgets';
+import { peakPoint, salesReportLink } from '../lib/dashboardWidgets';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { SPAN_CLASS, WidgetFrame } from '@erp/components/customWidgets/WidgetFrame';
 import { NoSalesInPeriod } from '@erp/components/customWidgets/WidgetStates';
@@ -281,6 +282,48 @@ export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
             formatAxis={(value) => formatMoney(value, currency, true)}
           />
         )
+      )}
+      {view.trendVisible && view.periodActive && meta.days > 1 && (
+        <details className={cn(chromeText.sm, 'mt-2 text-ink2')}>
+          <summary className="cursor-pointer font-medium">Daily details</summary>
+          <div className="mt-1 max-h-64 overflow-auto">
+            <table aria-label="Daily sales details" className="w-full tabular-nums">
+              <thead>
+                <tr>
+                  <th scope="col" className="text-start">
+                    Day
+                  </th>
+                  <th scope="col" className="text-end">
+                    Sales
+                  </th>
+                  <th scope="col" className="text-end">
+                    Net revenue
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {[...view.trend].reverse().map((day) => (
+                  <tr key={day.date} className="border-t border-edge">
+                    <th scope="row" className="py-1 text-start font-normal">
+                      {reportLink ? (
+                        <Link
+                          className="text-accent-text hover:underline"
+                          to={salesReportLink(period, day.date, day.date, true)}
+                        >
+                          {dayLongLabel(day.date)}
+                        </Link>
+                      ) : (
+                        dayLongLabel(day.date)
+                      )}
+                    </th>
+                    <td className="text-end">{formatCount(day.count)}</td>
+                    <td className="text-end">{money(day.value)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
     </WidgetFrame>
   );

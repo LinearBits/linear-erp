@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, Pager } from '@linearbits/sdk/ui';
@@ -24,6 +24,10 @@ export function SegmentMembers({ segmentId }: { readonly segmentId: string }) {
     fetchSegmentMembers(segmentId, page * PAGE, PAGE, signal),
   );
   const total = members.data?.total ?? 0;
+  const lastPage = Math.max(0, Math.ceil(total / PAGE) - 1);
+  useEffect(() => {
+    if (members.data && page > lastPage) setPage(lastPage);
+  }, [lastPage, members.data, page]);
   const columns = useMemo<DataTableColumn<SegmentMember>[]>(
     () => [
       {
@@ -82,7 +86,9 @@ export function SegmentMembers({ segmentId }: { readonly segmentId: string }) {
             columns={columns}
             rows={members.data?.members ?? []}
             rowKey={(m, i) => String(m.customer.id ?? i)}
-            loading={members.loading && !members.data}
+            loading={
+              (members.loading && !members.data) || (members.data !== undefined && page > lastPage)
+            }
             failed={members.error !== null}
             onRowActivate={(m) =>
               void navigate(
@@ -95,7 +101,7 @@ export function SegmentMembers({ segmentId }: { readonly segmentId: string }) {
               hint: 'Set the rules, or loosen them if you have some.',
             }}
           />
-          {total > PAGE && (
+          {total > PAGE && page <= lastPage && (
             <Pager
               className="border-t border-edge py-2"
               label="Pages of members"

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BadgePercentIcon,
@@ -8,7 +9,7 @@ import {
   ShoppingBagIcon,
   TagsIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { HubLink, LoadFailed } from '@erp/components/HubParts';
@@ -27,7 +28,13 @@ import {
   dueDayOf,
 } from '../lib/documents';
 import { percent } from '../lib/format';
-import type { AgingBucket, FunnelStep, LatestDocument, TopCustomer } from '../lib/overview';
+import {
+  agingKey,
+  type AgingBucket,
+  type FunnelStep,
+  type LatestDocument,
+  type TopCustomer,
+} from '../lib/overview';
 import type { DocumentCounts, TillSale } from '../lib/overviewLoad';
 import { FootNote, ShortDay } from './layout';
 
@@ -141,16 +148,32 @@ export function PastDueList({
   readonly currency: string | undefined;
   readonly compact: (value: number) => string;
 }) {
+  const [selected, setSelected] = useState('');
+  const [expanded, setExpanded] = useState(false);
+  const active = aging.find((bucket) => bucket.key === selected && bucket.count > 0);
+  const matching = active ? rows.filter((row) => agingKey(row, today) === active.key) : rows;
+  const select = (key: string) => {
+    setSelected(key);
+    setExpanded(false);
+  };
   return (
     <>
-      <ErpGrid as="dl" min="6.5rem">
+      <ErpGrid min="6.5rem">
         {aging.map((bucket) => (
-          <div
+          <button
+            tabIndex={bucket.count ? 0 : -1}
             key={bucket.key}
-            className="flex min-w-0 flex-col gap-0.5 rounded border border-edge px-2 py-1.5"
+            type="button"
+            aria-pressed={active?.key === bucket.key}
+            disabled={!bucket.count}
+            onClick={() => select(active?.key === bucket.key ? '' : bucket.key)}
+            className={cn(
+              focusRing,
+              'flex min-w-0 flex-col gap-0.5 rounded border border-edge px-2 py-1.5 text-start enabled:hover:bg-panel2 aria-pressed:bg-panel2 aria-pressed:border-accent',
+            )}
           >
-            <dt className={cn(chromeText.xs, 'truncate text-ink3')}>{bucket.label}</dt>
-            <dd
+            <span className={cn(chromeText.xs, 'text-ink3')}>{bucket.label}</span>
+            <span
               className={cn(
                 chromeText.sm,
                 'm-0 truncate font-semibold tabular-nums',
@@ -162,12 +185,20 @@ export function PastDueList({
               )}
             >
               {compact(bucket.amount)}
-            </dd>
-          </div>
+            </span>
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              {countOf(bucket.count, 'invoice')}
+            </span>
+          </button>
         ))}
       </ErpGrid>
+      {active && (
+        <Btn size="sm" variant="quiet" onClick={() => select('')}>
+          All overdue invoices
+        </Btn>
+      )}
       <ul aria-label="Oldest past-due invoices" className="flex flex-col">
-        {rows.slice(0, 6).map((row) => {
+        {(expanded ? matching : matching.slice(0, 6)).map((row) => {
           const id = String(row.id ?? '');
           const late = dayDiff(dueDayOf(row['due_at']), today);
           return (
@@ -190,6 +221,11 @@ export function PastDueList({
           );
         })}
       </ul>
+      {matching.length > 6 && (
+        <Btn size="sm" variant="quiet" onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show oldest six' : `Show all ${formatCount(matching.length)}`}
+        </Btn>
+      )}
     </>
   );
 }
@@ -296,7 +332,11 @@ function AllTimeTile({
         {formatCount(counts.total_count ?? 0)}
       </span>
       <span className={cn(chromeText.tight, 'block text-ink3 tabular-nums')}>
-        {money(counts.total_amount ?? 0)}
+        {counts.amounts_by_currency && Object.keys(counts.amounts_by_currency).length
+          ? Object.entries(counts.amounts_by_currency)
+              .map(([code, amount]) => formatMoney(amount, code))
+              .join(' · ')
+          : money(counts.total_amount ?? 0)}
       </span>
     </div>
   );
@@ -332,7 +372,9 @@ export function CommercialSnapshot({
                 {sale.customer_name ? ` · ${sale.customer_name}` : ''}
               </span>
               <span className="erp-num shrink-0 font-medium text-ink">
-                {money(Number(sale.total ?? 0))}
+                {sale.currency
+                  ? formatMoney(Number(sale.total ?? 0), sale.currency)
+                  : money(Number(sale.total ?? 0))}
               </span>
             </li>
           ))}

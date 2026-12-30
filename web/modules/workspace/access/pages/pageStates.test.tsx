@@ -132,14 +132,14 @@ beforeEach(() => {
   mocks.errors = {};
   mocks.denied.clear();
   mocks.fixtures = {
-    'entity:Role:access::0': {
+    'entity:Role:access::0::': {
       items: [
         { id: 'r-1', name: 'Manager', base_role_type: 'manager', is_system_role: true },
         { id: 'r-2', name: 'Night shift', base_role_type: 'cashier', is_system_role: false },
       ],
       total: 2,
     },
-    'entity:Role:access:zz:0': { items: [], total: 0 },
+    'entity:Role:access:zz:0::': { items: [], total: 0 },
     'access:assignments:all::1': {
       rows: [assignment],
       total: 1,
@@ -213,22 +213,25 @@ beforeEach(() => {
       delinquent: false,
     },
     'access:billing:methods': [],
-    'access:billing:invoices': [
-      {
-        id: 'in-1',
-        status: 'paid',
-        currency: 'eur',
-        total: 1200,
-        amountDue: 1200,
-        amountPaid: 1200,
-        periodStart: '2026-10-01',
-        periodEnd: '2026-10-31',
-        dueDate: '',
-        paidAt: '2026-11-01T10:00:00Z',
-        hostedUrl: 'https://billing.test/in-1',
-        pdfUrl: '',
-      },
-    ],
+    'access:billing:invoices': {
+      total: 1,
+      truncated: false,
+      items: [
+        {
+          id: 'in-1',
+          status: 'paid',
+          currency: 'eur',
+          total: 1200,
+          amountRemaining: 0,
+          periodStart: '2026-10-01',
+          periodEnd: '2026-10-31',
+          dueDate: '',
+          paidAt: '2026-11-01T10:00:00Z',
+          hostedUrl: 'https://billing.test/in-1',
+          pdfUrl: '',
+        },
+      ],
+    },
     'access:billing:plans': [
       {
         code: 'pro',
@@ -241,10 +244,14 @@ beforeEach(() => {
         order: 1,
       },
     ],
-    'entity:Company:directory': [
-      { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
-      { id: 'c-2', name: 'Bolt', currency: 'GBP', is_active: false },
-    ],
+    'entity:Company:directory': {
+      items: [
+        { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR', timezone: 'Europe/Lisbon' },
+        { id: 'c-2', name: 'Bolt', currency: 'GBP', timezone: 'Europe/London', is_active: false },
+      ],
+      total: 2,
+      truncated: false,
+    },
     'access:people::0': {
       items: [
         { id: 'u-1', email: 'ana@acme.io', full_name: 'Ana Lima' },
@@ -286,7 +293,7 @@ describe('Roles', () => {
   it('tells a search that found nothing from an empty list, and clears it', () => {
     renderAt(<RolesPage />, '/?q=zz');
     expect(screen.getByText('No role matches that search')).toBeTruthy();
-    expect(screen.getByText('Try another role name.')).toBeTruthy();
+    expect(screen.getByText('Try another role name or clear the filters.')).toBeTruthy();
     expect(screen.queryByText('Try fewer filters or a different search.')).toBeNull();
     expect(screen.queryByText('No roles yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
@@ -404,6 +411,15 @@ describe('Role assignments', () => {
 });
 
 describe('Permission matrix', () => {
+  it('filters by action and deduplicates shared role selections', () => {
+    renderAt(<PermissionMatrixPage />, '/?roles=r-2,r-2&grant=create');
+    expect(screen.getByText('No areas match this action')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Granted action'), { target: { value: 'view' } });
+    expect(queryOf().get('grant')).toBe('view');
+    expect(screen.getAllByRole('columnheader', { name: /Cashier/ })).toHaveLength(1);
+    expect(screen.getByRole('img', { name: /Cashier on Invoices: view/ })).toBeTruthy();
+  });
+
   it('compares the usual roles side by side', () => {
     renderAt(<PermissionMatrixPage />);
     expect(screen.getByLabelText('Matrix at a glance')).toBeTruthy();
@@ -425,6 +441,29 @@ describe('Permission matrix', () => {
 });
 
 describe('Usage', () => {
+  it('names unreadable types and never reports a zero total for failed counts', () => {
+    mocks.fixtures[RECORD_KEY] = [{ entity: 'Customer', label: 'Customers', count: null }];
+    mocks.errors['access:usage:members'] = 'Access denied';
+    delete mocks.fixtures['access:usage:members'];
+    renderAt(<UsagePage />);
+    expect(screen.getByText('Customers could not be counted.')).toBeTruthy();
+    expect(screen.getByLabelText('Usage at a glance').textContent).toContain('Counted records—');
+    expect(screen.getByText('Counts could not load')).toBeTruthy();
+  });
+
+  it('sorts by name and reports shares of the counted total', () => {
+    mocks.fixtures[RECORD_KEY] = [
+      { entity: 'Customer', label: 'Customers', count: 2 },
+      { entity: 'Product', label: 'Products', count: 6 },
+    ];
+    renderAt(<UsagePage />);
+    const rows = screen.getByRole('list', { name: 'Records per type' });
+    expect(rows.firstElementChild?.textContent).toContain('Products');
+    fireEvent.change(screen.getByLabelText('Sort record types'), { target: { value: 'name' } });
+    expect(rows.firstElementChild?.textContent).toContain('Customers');
+    expect(rows.firstElementChild?.textContent).toContain('25%');
+  });
+
   it('counts members and records, and says how many empty types it hides', () => {
     renderAt(<UsagePage />);
     expect(screen.getByLabelText('Usage at a glance').textContent).toContain('Team members');
@@ -520,6 +559,55 @@ describe('Integrations', () => {
 });
 
 describe('Billing', () => {
+  it('shows outstanding balances per currency and filters and orders the invoice list', () => {
+    const items = [
+      {
+        id: 'sales-1',
+        status: 'open',
+        currency: 'EUR',
+        amountRemaining: 2500,
+        dueDate: '2026-12-02',
+      },
+      {
+        id: 'sales-2',
+        status: 'open',
+        currency: 'USD',
+        amountRemaining: 900,
+        dueDate: '2026-11-01',
+      },
+      { id: 'sales-3', status: 'paid', currency: 'EUR', amountRemaining: 0, dueDate: '' },
+    ];
+    mocks.fixtures['access:billing:invoices'] = { items, total: 3, truncated: false };
+    renderAt(<BillingPage />);
+    const summary = screen.getByLabelText('Billing at a glance');
+    expect(summary.textContent).toContain('25.00');
+    expect(summary.textContent).toContain('9.00');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Invoice order' }), {
+      target: { value: 'due' },
+    });
+    const table = within(screen.getByRole('table', { name: 'Invoices' }));
+    expect(table.getAllByRole('row')[1]?.textContent).toContain('9.00');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Invoice status' }), {
+      target: { value: 'open' },
+    });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find invoices' }), {
+      target: { value: 'sales-1' },
+    });
+    expect(table.getAllByRole('row')).toHaveLength(2);
+    expect(table.getByText(/25.00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset invoices' }));
+    expect(table.getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('does not present a partial invoice balance as the total owed', () => {
+    mocks.fixtures['access:billing:invoices'] = { items: [], total: 600, truncated: true };
+    renderAt(<BillingPage />);
+    expect(screen.getByLabelText('Billing at a glance').textContent).toContain(
+      'Incomplete invoice data',
+    );
+    expect(screen.getByText(/Showing 0 of 600 invoices/)).toBeTruthy();
+  });
+
   it('shows the plan, the invoices with their paid day, and keeps document links off paper', () => {
     renderAt(<BillingPage />);
     expect(screen.getByLabelText('Billing at a glance').textContent).toContain('Pro');
@@ -544,6 +632,36 @@ describe('Billing', () => {
 });
 
 describe('Company directory', () => {
+  it('filters by currency, time zone and opening rights across cards and table', () => {
+    renderAt(<CompanyDirectoryPage />);
+    const filter = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    filter('Company currency', 'GBP');
+    expect(screen.getByText('Bolt')).toBeTruthy();
+    expect(screen.queryByText('Acme')).toBeNull();
+    filter('Company time zone', 'Europe/Lisbon');
+    expect(screen.getByText('No company matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(where()).toBe('/');
+    filter('Company access', 'openable');
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Bolt')).toBeNull();
+    expect(queryOf().get('access')).toBe('openable');
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+  });
+
+  it('labels partial company counts and shows the reported workspace total', () => {
+    mocks.fixtures['entity:Company:directory'] = {
+      items: [{ id: 'c-1', name: 'Acme' }],
+      total: 1200,
+      truncated: true,
+    };
+    renderAt(<CompanyDirectoryPage />);
+    expect(screen.getByText(/Counts and filters cover only/)).toBeTruthy();
+    expect(screen.getByLabelText('Companies at a glance').textContent).toContain('1,200');
+  });
+
   it('keeps the search and status in the URL and clears both from the no-matches state', () => {
     renderAt(<CompanyDirectoryPage />, '/?q=zzz&status=inactive');
     expect(screen.getByText('No company matches')).toBeTruthy();

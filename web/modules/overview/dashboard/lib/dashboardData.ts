@@ -113,6 +113,7 @@ export interface DashboardView {
   readonly stockVisible: boolean;
   readonly recentSalesVisible: boolean;
   readonly salesBreakdownVisible: boolean;
+  readonly inconsistentWindows: boolean;
   readonly window: SalesWindow;
   readonly exactWindow: boolean;
   readonly revenue: number;
@@ -198,11 +199,21 @@ export function shapeDashboard(
   const daily = sales?.daily_sales ?? [];
   const days = dashboardPeriod(period).days;
   const serverWindow = [sales?.window, data?.window, kpi?.window].find(
-    (window) => window && isIsoDay(window.from) && isIsoDay(window.to),
+    (window) => window && isIsoDay(window.from) && isIsoDay(window.to) && window.from <= window.to,
   );
+  const matchesWindow = (candidate: SalesWindow | undefined) =>
+    !candidate ||
+    !serverWindow ||
+    (candidate.from === serverWindow.from &&
+      candidate.to === serverWindow.to &&
+      candidate.timezone === serverWindow.timezone);
+  const matchingData = matchesWindow(data?.window);
+  const matchingKpi = matchesWindow(kpi?.window) ? kpi : null;
+  const inconsistentWindows = !matchingData || !matchesWindow(kpi?.window);
   const anchor = serverWindow?.to ?? trendAnchor(daily, browserToday);
   const window = serverWindow ?? { from: addDays(anchor, 1 - days), to: anchor, timezone: '' };
-  const trendVisible = sales !== null && sales.series_available !== false;
+  const trendVisible =
+    sales !== null && sales.series_available !== false && matchesWindow(sales.window);
   const trend = trendVisible ? buildTrend(daily, days, anchor) : [];
   const dailyCount = trend.reduce((sum, point) => sum + point.count, 0);
   const dailyGross = daily.reduce((sum, row) => {
@@ -213,7 +224,6 @@ export function shapeDashboard(
   }, 0);
   const revenue = sales ? num(sales.total_sales) : num(kpi?.revenue);
   const priorRevenue = num(sales?.prior_total_sales);
-  const matchingKpi = !kpi?.window || kpi.window.to === anchor ? kpi : null;
   const summaryKpi = sales?.window && trendVisible ? null : matchingKpi;
   const salesCount = summaryKpi ? num(summaryKpi.orders_count) : dailyCount;
   const averageSale = summaryKpi
@@ -221,8 +231,8 @@ export function shapeDashboard(
     : salesCount > 0
       ? dailyGross / salesCount
       : 0;
-  const topProducts = mapTopProducts(data?.top_products);
-  const tenders = mapTenders(data?.sales_by_tender);
+  const topProducts = matchingData ? mapTopProducts(data?.top_products) : [];
+  const tenders = matchingData ? mapTenders(data?.sales_by_tender) : [];
   const recentSales = mapRecentSales(data?.recent_sales);
   const metrics = data?.metrics ?? {};
   const periodActive =
@@ -237,13 +247,15 @@ export function shapeDashboard(
     salesVisible,
     countsVisible: data !== null,
     trendVisible,
-    netRevenueAvailable: sales?.series_available !== false,
+    netRevenueAvailable: trendVisible,
     salesStatsVisible: matchingKpi !== null || trendVisible,
     customersVisible: availability?.customers ?? data !== null,
     ordersVisible: availability?.open_orders ?? data !== null,
     stockVisible: availability?.low_stock ?? data !== null,
     recentSalesVisible,
-    salesBreakdownVisible: availability?.sales_breakdown ?? (data !== null && salesVisible),
+    salesBreakdownVisible:
+      matchingData && (availability?.sales_breakdown ?? (data !== null && salesVisible)),
+    inconsistentWindows,
     window,
     exactWindow: Boolean(serverWindow),
     revenue,
@@ -311,6 +323,7 @@ function compareFigures(current: WindowFigures, prior: WindowFigures): PeriodCom
 export function serverComparison(
   sales: RawDashboardSales | null | undefined,
 ): PeriodCompare | null {
+  if (sales?.comparison_failed) return null;
   const figures = sales?.comparison;
   return figures
     ? compareFigures(

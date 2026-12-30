@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ActivityIcon, SendIcon, WebhookIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, LiveButton } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, LiveButton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatPercent, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as CompactLoadFailed, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -40,6 +41,8 @@ import { SendTestSheet } from './SendTestSheet';
 
 const PAGE_SIZE = 50;
 const OUTCOMES = DELIVERY_OUTCOMES.map((o) => o.value);
+const SORTS = ['-created_at', 'created_at', 'event', '-event', 'status', '-status'] as const;
+type Sort = (typeof SORTS)[number];
 
 interface WebhookRecord {
   readonly id: string;
@@ -83,6 +86,8 @@ function countOutcome(webhookId: string, outcome: DeliveryOutcome, signal: Abort
  */
 export default function WebhookDeliveriesPage() {
   const { webhookId = '' } = useParams<{ webhookId: string }>();
+  const can = useErpCan();
+  const [sort, setSort] = useQueryParam<Sort>('sort', '-created_at', { allowed: SORTS });
   const [outcome, setOutcome] = useQueryParam<DeliveryOutcome>('outcome', '', {
     allowed: OUTCOMES,
   });
@@ -104,12 +109,14 @@ export default function WebhookDeliveriesPage() {
     return list?.items?.find((h) => h.id === webhookId) ?? null;
   });
   const log = useErpResource(
-    webhookId ? `${key}:list:${outcome}:${q}:${page}` : null,
+    webhookId
+      ? `${key}:list:${outcome}:${q}:${page}${sort === '-created_at' ? '' : `:${sort}`}`
+      : null,
     async (signal) =>
       readDeliveries(
         await callErpFunction(
           'getWebhookLogs',
-          { webhook_id: webhookId, outcome, query: q, summary: true, page, size: PAGE_SIZE },
+          { webhook_id: webhookId, outcome, query: q, sort, summary: true, page, size: PAGE_SIZE },
           signal,
         ),
       ),
@@ -128,9 +135,18 @@ export default function WebhookDeliveriesPage() {
     },
   );
 
-  const rows = useMemo(() => log.data?.rows ?? [], [log.data]);
+  const rows = useMemo(
+    () => (log.data?.rows ?? []).filter((row) => !row.webhookId || row.webhookId === webhookId),
+    [log.data, webhookId],
+  );
   const total = log.data?.total ?? 0;
   const open = rows.find((r) => r.id === openId) ?? null;
+  const active = can('settings:configure') && !hook.error && hook.data?.status === 'active';
+  const refresh = () => {
+    hook.reload();
+    log.reload();
+    counts.reload();
+  };
   const c = counts.data;
   const tests = c?.tests ?? 0;
   const sent = c ? Math.max(0, c.all - tests) : 0;
@@ -244,8 +260,12 @@ export default function WebhookDeliveriesPage() {
           >
             All webhooks
           </ButtonLink>
-          {hook.data && (
-            <Btn icon={<SendIcon className="size-3.5" />} onClick={() => setTesting(true)}>
+          {hook.data && can('settings:configure') && (
+            <Btn
+              disabled={!active}
+              icon={<SendIcon className="size-3.5" />}
+              onClick={() => setTesting(true)}
+            >
               Send test event
             </Btn>
           )}
@@ -255,18 +275,12 @@ export default function WebhookDeliveriesPage() {
             intervalMs={10_000}
             refreshOnStart={false}
             onToggle={setLive}
-            onRefresh={() => {
-              log.reload();
-              counts.reload();
-            }}
+            onRefresh={refresh}
           />
           <RefreshButton
-            loading={log.loading}
-            onClick={() => {
-              log.reload();
-              counts.reload();
-            }}
-            updatedAt={[log.updatedAt, counts.updatedAt]}
+            loading={log.loading || hook.loading || counts.loading}
+            onClick={refresh}
+            updatedAt={[log.updatedAt, counts.updatedAt, hook.updatedAt]}
           />
         </>
       }
@@ -328,7 +342,7 @@ export default function WebhookDeliveriesPage() {
             onRetry={hook.reload}
           />
         )}
-        {hook.data && (hook.data.events?.length ?? 0) > 0 && (
+        {hook.data && ((hook.data.events?.length ?? 0) > 0 || hook.data.status !== 'active') && (
           <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-1 text-ink3')}>
             Sends
             {(hook.data.events ?? []).map((event) => (
@@ -368,6 +382,21 @@ export default function WebhookDeliveriesPage() {
                   className="max-w-xs min-w-[12rem] flex-1"
                   slashFocus
                 />
+                <select
+                  className={INPUT_CLS}
+                  aria-label="Sort deliveries"
+                  value={sort}
+                  onChange={(event) =>
+                    setSort(event.target.value as Sort, { resets: ['page'], push: true })
+                  }
+                >
+                  <option value="-created_at">Newest first</option>
+                  <option value="created_at">Oldest first</option>
+                  <option value="event">Event A–Z</option>
+                  <option value="-event">Event Z–A</option>
+                  <option value="status">Delivered first</option>
+                  <option value="-status">Gave up first</option>
+                </select>
               </>
             }
             end={
@@ -420,22 +449,24 @@ export default function WebhookDeliveriesPage() {
         </ErpStack>
       </ErpStack>
       <Sheet
-        open={open !== null}
+        open={openId !== null}
         onClose={() => setDelivery(null)}
-        title={open ? webhookEventLabel(open.event) : ''}
+        title={open ? webhookEventLabel(open.event) : 'Delivery details'}
         subtitle="Delivery"
       >
-        {open && (
+        {openId && (
           <DeliveryDetail
-            key={open.id}
+            key={`${webhookId}:${openId}`}
             webhookId={webhookId}
-            row={open}
-            onRetried={() => counts.reload()}
+            deliveryId={openId}
+            row={open ?? undefined}
+            retryUrl={active ? hook.data?.url : undefined}
+            onRetried={refresh}
           />
         )}
       </Sheet>
       <SendTestSheet
-        hook={testing && hook.data ? hook.data : null}
+        hook={testing && active && hook.data ? hook.data : null}
         onClose={() => setTesting(false)}
         onOpenLog={() => setTesting(false)}
       />

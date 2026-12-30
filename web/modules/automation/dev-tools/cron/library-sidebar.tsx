@@ -212,7 +212,7 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
           </div>
           {saved.length === 0 ? (
             <p className="library-empty">
-              Nothing saved yet. Saved schedules stay in this browser.
+              Nothing saved yet. Saved schedules can sync to your account.
             </p>
           ) : (
             <ul className="library-list">

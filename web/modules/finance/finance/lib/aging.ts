@@ -30,6 +30,7 @@ export interface OpenItem {
 export interface OpenItemsResponse {
   readonly as_of?: string | undefined;
   readonly items?: readonly OpenItem[] | null | undefined;
+  /** Net balance in the company currency. */
   readonly total?: number | undefined;
 }
 
@@ -173,6 +174,7 @@ export function partyAging(
   asOf: string,
   limits: readonly number[],
   decimals = 2,
+  balanceBasis: 'net' | 'buckets' = 'net',
 ): PartyAging[] {
   const width = limits.length + 2;
   const settled = halfMinorUnit(decimals);
@@ -214,7 +216,11 @@ export function partyAging(
         oldestDays: row.oldestDays,
       };
     })
-    .filter((row) => Math.abs(row.total) >= settled)
+    .filter(
+      (row) =>
+        Math.abs(row.total) >= settled ||
+        (balanceBasis === 'buckets' && row.buckets.some((amount) => Math.abs(amount) >= settled)),
+    )
     .sort((a, b) => b.total - a.total || a.partyName.localeCompare(b.partyName));
 }
 
@@ -303,6 +309,22 @@ export function openItemTypeLabel(item: OpenItem): string {
   return (
     TYPE_LABELS[item.type] ??
     (item.kind === 'payment' ? 'Unapplied payment' : item.type ? item.type : 'Document')
+  );
+}
+
+export function openItemsIncomplete(
+  response: OpenItemsResponse | undefined,
+  items: readonly OpenItem[],
+  decimals: number,
+): boolean {
+  if (!response) return false;
+  if (items.length !== (response.items?.length ?? 0)) return true;
+  if (new Set(items.map((item) => `${item.kind}:${item.id}`)).size !== items.length) return true;
+  if (response.total === undefined) return false;
+  const balance = items.reduce((sum, item) => sum + item.amount, 0);
+  return (
+    !Number.isFinite(response.total) ||
+    Math.abs(balance - response.total) >= halfMinorUnit(decimals)
   );
 }
 

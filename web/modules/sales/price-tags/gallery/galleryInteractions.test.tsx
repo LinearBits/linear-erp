@@ -94,6 +94,32 @@ describe('template details on a phone', () => {
 });
 
 describe('filter pills', () => {
+  it('copies the current catalog view and restores filters on browser history changes', async () => {
+    const path = '/erp/price-tags/labels';
+    window.history.replaceState({}, '', `${path}?new=1`);
+    try {
+      renderGallery('labels');
+      const sort = screen.getByLabelText('Template order');
+      fireEvent.change(sort, { target: { value: 'size' } });
+      fireEvent.change(screen.getByLabelText('Default template orientation'), {
+        target: { value: 'portrait' },
+      });
+      const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+      fireEvent.click(screen.getByRole('button', { name: 'Copy gallery link' }));
+      await waitFor(() => expect(screen.getByText('Link copied')).toBeTruthy());
+      const link = new URL(write.mock.calls[0]![0]);
+      expect(link.searchParams.get('shape')).toBe('portrait');
+      expect(link.searchParams.get('order')).toBe('size');
+      expect(link.searchParams.has('new')).toBe(false);
+      window.history.replaceState({}, '', `${path}?order=name`);
+      fireEvent(window, new PopStateEvent('popstate'));
+      expect(sort).toHaveProperty('value', 'name');
+      expect(screen.getByLabelText('Default template orientation')).toHaveProperty('value', '');
+    } finally {
+      window.history.replaceState({}, '', '/');
+    }
+  });
+
   it.each(['templates', 'labels'] as const)(
     'keeps %s filter focus in the strip without changing selection on arrow keys',
     (mode) => {

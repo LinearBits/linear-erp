@@ -8,6 +8,9 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { UpdatedAt } from '@erp/components/RefreshButton';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { useErpCan } from '@erp/hooks/useErpSession';
+import { useModuleOn } from '../hooks/useModuleOn';
+import { pivotEntity } from '../lib/pivotCatalog';
 import { formatPercent } from '@erp/kit/format';
 
 /** The screen pref that shows each area's pivot shortcuts. */
@@ -37,13 +40,22 @@ export function Area({
   readonly icon: LucideIcon;
   readonly title: string;
   readonly meta?: string | undefined;
-  readonly more: Shortcut;
+  readonly more?: Shortcut | undefined;
   readonly pivots: readonly Shortcut[];
   /** What the figures follow (the sales window), so a crashed body retries when it changes. */
   readonly resetKeys?: readonly unknown[] | undefined;
   readonly children: ReactNode;
 }) {
   const [showPivots] = useScreenPref<boolean>(PIVOTS_PREF, true);
+  const can = useErpCan();
+  const on = useModuleOn();
+  const allowed =
+    showPivots && on(['reports']) && can('reports:view')
+      ? pivots.filter((shortcut) => {
+          const entity = pivotEntity(new URLSearchParams(shortcut.to.split('?')[1]).get('entity'));
+          return entity && on(entity.backendModules) && can(entity.permission);
+        })
+      : [];
   return (
     <ErpSection
       title={title}
@@ -57,28 +69,30 @@ export function Area({
       bodyClassName="@container"
       resetKeys={resetKeys}
       actions={
-        <Link
-          to={more.to}
-          className={cn(
-            chromeText.sm,
-            focusRing,
-            'inline-flex shrink-0 items-center gap-1 rounded-[calc(var(--radius)-2px)] px-2 py-1 font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)]',
-          )}
-        >
-          {more.label}
-          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-        </Link>
+        more && (
+          <Link
+            to={more.to}
+            className={cn(
+              chromeText.sm,
+              focusRing,
+              'inline-flex shrink-0 items-center gap-1 rounded-[calc(var(--radius)-2px)] px-2 py-1 font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)]',
+            )}
+          >
+            {more.label}
+            <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          </Link>
+        )
       }
     >
       {children}
-      {showPivots && pivots.length > 0 && (
+      {allowed.length > 0 && (
         <nav
           aria-label={`${title} pivots`}
           data-print="hide"
           className="flex flex-wrap items-center gap-1.5"
         >
           <span className={cn(chromeText.xs, 'text-ink3')}>Pivot:</span>
-          {pivots.map((p) => (
+          {allowed.map((p) => (
             <Link
               key={p.to}
               to={p.to}
@@ -109,6 +123,7 @@ export function Figures<T>({
   readonly view: T | null;
   readonly resource: {
     readonly error: string | null;
+    readonly lastError?: string | null | undefined;
     readonly reload: () => void;
     readonly updatedAt?: number | null | undefined;
   };
@@ -119,9 +134,19 @@ export function Figures<T>({
     if (failed) announce(AREA_FAILED_MESSAGE);
   }, [failed]);
   if (view !== null) {
+    const error = resource.lastError ?? resource.error;
     return (
       <>
         {children(view)}
+        {error && (
+          <LoadFailed
+            title="Could not refresh these figures"
+            error={error}
+            onRetry={resource.reload}
+            bare
+            quiet
+          />
+        )}
         <UpdatedAt at={resource.updatedAt} className="self-end" />
       </>
     );

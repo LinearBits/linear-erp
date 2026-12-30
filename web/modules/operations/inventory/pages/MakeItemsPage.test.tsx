@@ -124,6 +124,33 @@ describe('making items', () => {
     expect(api.call).not.toHaveBeenCalled();
   });
 
+  it('filters ready items and searches production history independently', async () => {
+    answers['listMakeableItems'] = {
+      items: [set, { ...set, product_id: 'box', name: 'Box', can_make: 0 }],
+      more: false,
+    };
+    open();
+    await screen.findByText('Box');
+    fireEvent.click(screen.getByRole('switch', { name: 'Ready to make only' }));
+    expect(screen.queryByText('Box')).toBeNull();
+    const search = screen.getByRole('searchbox', {
+      name: 'Search this page of production history',
+    });
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText('No match on this page')).toBeTruthy();
+    fireEvent.change(search, { target: { value: '000001' } });
+    expect(screen.getByText('MAKE-000001')).toBeTruthy();
+  });
+
+  it('fills the maximum from a fresh plan without posting', async () => {
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Gift set' }));
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Use maximum (5)' }));
+    expect(within(sheet).getByLabelText(/How many to make/)).toHaveProperty('value', '5');
+    expect(sent('makeItems')).toEqual([]);
+  });
+
   it('shows what the quantity takes and sends it once', async () => {
     open();
     fireEvent.click(await screen.findByRole('button', { name: 'Make Gift set' }));

@@ -1,5 +1,6 @@
 import {
   CheckCircle2Icon,
+  Columns2Icon,
   DownloadIcon,
   LayoutTemplateIcon,
   PencilIcon,
@@ -37,6 +38,9 @@ export interface TemplateItemProps {
   readonly canUse: boolean;
   readonly starred: boolean;
   readonly disabled: boolean;
+  readonly comparing: boolean;
+  readonly compareDisabled: boolean;
+  readonly onCompare: () => void;
   /** Opens the steps, and for people who may create workflows the form to use it. */
   readonly onOpen: () => void;
   readonly onStar: (on: boolean) => void;
@@ -124,6 +128,16 @@ function TemplateActions(props: TemplateItemProps) {
   const { template, canUse, disabled, onOpen, install, onEdit, onDelete } = props;
   return (
     <span className="ms-auto flex shrink-0 items-center gap-1">
+      <Btn
+        variant="quiet"
+        size="xs"
+        icon={<Columns2Icon className="size-3.5" />}
+        aria-label={`Compare ${template.name}`}
+        aria-pressed={props.comparing}
+        title={props.comparing ? 'Remove from comparison' : 'Compare with another template'}
+        disabled={disabled || props.compareDisabled}
+        onClick={props.onCompare}
+      />
       <StarButton {...props} />
       {onEdit && (
         <Btn
@@ -157,6 +171,7 @@ function TemplateActions(props: TemplateItemProps) {
           <Btn
             variant="ghost"
             loading={install.busy}
+            disabled={disabled}
             aria-label={`Install ${template.name} into the workspace`}
             title="Add it to the workspace's own templates, for every company"
             icon={<DownloadIcon aria-hidden="true" className="size-3.5" />}

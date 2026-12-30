@@ -9,7 +9,15 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalculatorIcon, PencilIcon, TagsIcon } from 'lucide-react';
-import { announce, Btn, EmptyState, Field, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  announce,
+  Btn,
+  EmptyState,
+  Field,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { countOf, formatMoney, showingOf } from '@erp/kit/format';
@@ -92,11 +100,22 @@ function Editor({ id }: { readonly id: string }) {
   const held = saved !== null && saved.over === record ? saved : null;
   const stored = useMemo(() => held?.rows ?? (record ? draftItems(record) : []), [held, record]);
   const [rows, setRows] = useState<readonly ItemDraft[] | null>(null);
+  const [removed, setRemoved] = useState<{ row: ItemDraft; index: number } | null>(null);
+  const [quantity, setQuantity] = useState('');
+  const [draftBase, setDraftBase] = useState<{
+    record: NonNullable<typeof record>;
+    updatedAt: string | undefined;
+    rows: readonly ItemDraft[];
+  } | null>(null);
   const current = rows ?? stored;
-  const dirty = useMemo(() => rows !== null && !sameItems(rows, stored), [rows, stored]);
+  const dirty = useMemo(
+    () => rows !== null && !sameItems(rows, draftBase?.rows ?? stored),
+    [rows, stored, draftBase],
+  );
   const [query, setQuery] = useQueryText('q');
   const [error, setError] = useState<ItemsError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pendingAdds, setPendingAdds] = useState(0);
   const [picker, setPicker] = useState(0);
   const [simOpen, setSimOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -118,7 +137,7 @@ function Editor({ id }: { readonly id: string }) {
     body: 'The prices, quantities, and products you changed have not been saved.',
   });
   const mayEdit = can('price_lists:update');
-  const code = (record && text(record['currency'])) || currency;
+  const code = text((rows ? draftBase?.record : record)?.['currency']) || currency;
   const money = (value: number) => formatMoney(value, code);
 
   const catalog = useCatalogProducts(current);
@@ -153,39 +172,93 @@ function Editor({ id }: { readonly id: string }) {
     );
   }
 
+  const beginEdit = () => {
+    if (rows !== null && draftBase) return;
+    const updatedAt = record['updated_at'];
+    setDraftBase({
+      record,
+      rows: stored,
+      updatedAt: held ? held.updatedAt : typeof updatedAt === 'string' ? updatedAt : undefined,
+    });
+  };
   const edit = (key: string, patch: Partial<ItemDraft>) => {
+    beginEdit();
     setRows(current.map((row) => (row.key === key ? { ...row, ...patch } : row)));
     setError(null);
   };
   const nameOf = (row: ItemDraft) => catalog?.get(row.productId)?.name || row.productName;
   const remove = (key: string) => {
-    const removed = current.find((row) => row.key === key);
+    const index = current.findIndex((row) => row.key === key);
+    const row = current[index];
+    if (!row) return;
+    beginEdit();
+    setRemoved({ row, index });
     setRows(current.filter((row) => row.key !== key));
     setError(null);
-    if (removed) announce(`${nameOf(removed) || 'Product'} removed`);
+    announce(`${nameOf(row) || 'Product'} removed`);
+  };
+  const insert = (row: ItemDraft, index: number) => {
+    if (
+      current.some(
+        (item) =>
+          item.productId === row.productId && (item.variantId || '') === (row.variantId || ''),
+      )
+    ) {
+      toast.push('This price is already on the list', 'error');
+      return;
+    }
+    beginEdit();
+    focusItem.current = row.key;
+    setQuery('');
+    setRows([...current.slice(0, index), row, ...current.slice(index)]);
+    setError(null);
+    announce(`${nameOf(row) || 'Product'} added`);
+    if (removed?.row === row) setRemoved(null);
+  };
+  const addVariant = (base: ItemDraft, variantId: string, variantName: string, sku: string) => {
+    insert(
+      {
+        key: nextKey('i'),
+        productId: base.productId,
+        productName: nameOf(base),
+        variantId,
+        variantName,
+        sku,
+        price: base.price,
+        minQty: base.minQty,
+        tiers: base.tiers.map(({ minQty, price }) => ({ key: nextKey('t'), minQty, price })),
+      },
+      current.indexOf(base) + 1,
+    );
   };
   const add = async (productId: string) => {
     setPicker((n) => n + 1);
-    if (!productId) return;
-    if (current.some((row) => row.productId === productId)) {
+    if (!productId || saving) return;
+    if (current.some((row) => row.productId === productId && !row.variantId)) {
       toast.push('That product is already on the list', 'error');
       return;
     }
+    beginEdit();
+    setRows((previous) => previous ?? stored);
+    setPendingAdds((count) => count + 1);
     let product: Awaited<ReturnType<typeof getEntity>>;
     try {
       product = await getEntity('Product', productId);
     } catch (err) {
       toast.push(errorText(err, 'Could not read that product. Choose it again.'), 'error');
       return;
+    } finally {
+      setPendingAdds((count) => count - 1);
     }
     const key = nextKey('i');
     focusItem.current = key;
+    setQuery('');
     setRows((prev) => {
-      const now = prev ?? stored;
+      if (!prev) return prev;
       // Chosen twice before the first answer: one row is enough.
-      if (now.some((row) => row.productId === productId)) return now;
+      if (prev.some((row) => row.productId === productId && !row.variantId)) return prev;
       return [
-        ...now,
+        ...prev,
         {
           key,
           productId,
@@ -203,29 +276,32 @@ function Editor({ id }: { readonly id: string }) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!mayEdit || !dirty || saving) return;
+    if (!mayEdit || !dirty || saving || pendingAdds > 0) return;
     const result = itemsPayload(current);
     if (!result.ok) {
+      setQuery('');
       setError({ error: result.error, row: result.row, field: result.field, tier: result.tier });
       return;
     }
     const sent = rows;
     setSaving(true);
     try {
-      const storedAt = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
       const after = await updateEntity(
         'PriceList',
         id,
-        itemsSave(record, result.items),
-        held ? held.updatedAt : storedAt,
+        itemsSave(draftBase?.record ?? record, result.items),
+        draftBase?.updatedAt,
       );
       const savedAt = after['updated_at'];
+      const updatedAt = typeof savedAt === 'string' ? savedAt : undefined;
+      setDraftBase({ record: draftBase?.record ?? record, updatedAt, rows: current });
+      setRemoved(null);
       toast.push('Price list saved', 'success');
       backToList();
       setSaved({
         over: record,
         rows: current,
-        updatedAt: typeof savedAt === 'string' ? savedAt : undefined,
+        updatedAt,
       });
       // Edits typed while the save was on its way stay, still unsaved.
       setRows((latest) => (latest === sent ? null : latest));
@@ -324,13 +400,34 @@ function Editor({ id }: { readonly id: string }) {
               {needle && (
                 <HeaderNote>{showingOf(shown.length, current.length, 'product')}</HeaderNote>
               )}
+              <Field dense label="Preview quantity">
+                <TextInput
+                  inputMode="decimal"
+                  className="w-24"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                />
+              </Field>
             </>
           }
           end={
             mayEdit ? (
               <>
+                {removed && (
+                  <Btn
+                    variant="ghost"
+                    disabled={saving}
+                    onClick={() => insert(removed.row, removed.index)}
+                  >
+                    Undo remove
+                  </Btn>
+                )}
                 {dirty && (
-                  <Btn variant="ghost" disabled={saving} onClick={() => setConfirmDiscard(true)}>
+                  <Btn
+                    variant="ghost"
+                    disabled={saving || pendingAdds > 0}
+                    onClick={() => setConfirmDiscard(true)}
+                  >
                     Discard changes
                   </Btn>
                 )}
@@ -338,7 +435,7 @@ function Editor({ id }: { readonly id: string }) {
                   type="submit"
                   form={formId}
                   variant="primary"
-                  disabled={!dirty}
+                  disabled={!dirty || pendingAdds > 0}
                   loading={saving}
                   onClick={(event) => {
                     if (!event.currentTarget.form) void save(event);
@@ -378,6 +475,12 @@ function Editor({ id }: { readonly id: string }) {
                     row={row}
                     known={catalog?.get(row.productId)}
                     money={money}
+                    quantity={Number(quantity)}
+                    onAddVariant={
+                      mayEdit && can('productvariant:view')
+                        ? (variantId, name, sku) => addVariant(row, variantId, name, sku)
+                        : undefined
+                    }
                     mayEdit={mayEdit}
                     invalid={error?.row === index ? error : null}
                     errorId={errorId}
@@ -394,16 +497,21 @@ function Editor({ id }: { readonly id: string }) {
               data-print="hide"
               className="border-t border-edge p-[var(--erp-panel-pad,0.75rem)]"
             >
-              <Field label="Add a product">
-                <RefPicker
-                  key={picker}
-                  entity="Product"
-                  name="add_product"
-                  label="Add a product"
-                  value=""
-                  placeholder="Search products by name or SKU"
-                  onChange={(productId) => void add(productId)}
-                />
+              <Field
+                label="Add a product"
+                hint={pendingAdds > 0 ? 'Loading product prices…' : undefined}
+              >
+                <fieldset disabled={saving}>
+                  <RefPicker
+                    key={picker}
+                    entity="Product"
+                    name="add_product"
+                    label="Add a product"
+                    value=""
+                    placeholder="Search products by name or SKU"
+                    onChange={(productId) => void add(productId)}
+                  />
+                </fieldset>
               </Field>
             </div>
           )}
@@ -422,6 +530,8 @@ function Editor({ id }: { readonly id: string }) {
         onConfirm={() => {
           backToList();
           setRows(null);
+          setRemoved(null);
+          setDraftBase(null);
           setError(null);
           setConfirmDiscard(false);
         }}

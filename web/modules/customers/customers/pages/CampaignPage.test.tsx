@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
   mail: undefined as Record<string, unknown> | undefined,
   keys: [] as string[],
   denied: new Set<string>(),
+  stale: '',
+  reload: vi.fn(),
+  invalidate: vi.fn(),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -23,7 +26,7 @@ vi.mock('@erp-platform/api/client', () => ({
   createEntity: mocks.create,
 }));
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  invalidateErpResources: vi.fn(),
+  invalidateErpResources: mocks.invalidate,
   useErpResource: (key: string | null) => ({
     data: !key
       ? undefined
@@ -48,9 +51,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
                   ],
                 }),
     error: key?.startsWith('entity:') && !mocks.row ? 'gone' : null,
+    lastError: mocks.stale && key?.startsWith(mocks.stale) ? 'Offline' : null,
     errorStatus: mocks.row ? null : 404,
     loading: false,
-    reload: vi.fn(),
+    reload: mocks.reload,
     updatedAt: null,
   }),
 }));
@@ -76,6 +80,9 @@ afterEach(() => {
   mocks.mail = undefined;
   mocks.keys.length = 0;
   mocks.denied.clear();
+  mocks.stale = '';
+  mocks.progress = {};
+  vi.useRealTimers();
 });
 
 const show = (row: Record<string, unknown> = {}, preview: Record<string, unknown> = {}) => {
@@ -108,6 +115,56 @@ const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', {
 const press = (name: string) => act(async () => fireEvent.click(button(name)));
 
 describe('An email campaign', () => {
+  it('disables test and send when the audience could not refresh', () => {
+    mocks.stale = 'customers:campaign-preview';
+    show();
+    expect(button('Send it').disabled).toBe(true);
+    expect(button('Send me a test').disabled).toBe(true);
+    expect(screen.getByText(/Could not refresh the audience/)).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('cancels a pending confirmation when publish access changes', async () => {
+    const view = show();
+    await press('Send it');
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    mocks.denied.add('customercampaign:publish');
+    view.rerender(
+      <MemoryRouter>
+        <CampaignPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the delivery list during polling and on demand', () => {
+    vi.useFakeTimers();
+    mocks.progress = { status: 'sending', people: { waiting: 2 }, unsubscribed: 0 };
+    show({ status: 'sending' });
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(mocks.reload).toHaveBeenCalledTimes(1);
+    expect(mocks.invalidate).toHaveBeenCalledWith('customers:campaign-people:m1:');
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    expect(mocks.reload).toHaveBeenCalledTimes(3);
+    expect(mocks.invalidate).toHaveBeenCalledWith('customers:campaign-mail:m1:');
+  });
+
+  it('opens the delivery status list, searches this page and resets filters', () => {
+    mocks.progress = { status: 'sent', people: { sent: 3, failed: 1 }, unsubscribed: 0 };
+    show({ status: 'sent' });
+    fireEvent.click(button('Not delivered · 1'));
+    expect(mocks.keys.at(-1)).toBe('customers:campaign-people:m1:failed::0');
+    const search = screen.getByRole('searchbox', { name: 'Search people on this page' });
+    fireEvent.change(search, { target: { value: 'amal address' } });
+    expect(screen.getByText('Amal')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'missing' } });
+    expect(screen.getByText('No matching people on this page')).toBeTruthy();
+    fireEvent.click(button('Clear people filters'));
+    expect(screen.getByText('Amal')).toBeTruthy();
+    expect(mocks.keys.at(-1)).toBe('customers:campaign-people:m1:::0');
+  });
+
   it('says who gets it and asks before it goes out', async () => {
     mocks.call.mockResolvedValue({ status: 'sending', waiting_for: '', people: { waiting: 3 } });
     show();

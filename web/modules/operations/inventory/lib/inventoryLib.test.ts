@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cogsByCategory, cogsWindow, filterCogs, normalizeCogs, summarizeCogs } from './cogs';
+import {
+  cogsByCategory,
+  cogsWindow,
+  filterCogs,
+  normalizeCogs,
+  previousCogsPeriod,
+  summarizeCogs,
+} from './cogs';
 import {
   buildLandedCostPayload,
   currencyDecimals,
@@ -118,6 +125,26 @@ describe('valuation', () => {
 });
 
 describe('cost of goods sold', () => {
+  it('compares the same number of company days across leap day and skips open periods', () => {
+    expect(previousCogsPeriod({ from: '2024-03-01', to: '2024-03-02' })).toEqual({
+      from: '2024-02-28',
+      to: '2024-02-29',
+    });
+    expect(previousCogsPeriod({ from: '', to: '2024-03-01' })).toBeNull();
+    expect(previousCogsPeriod({ from: '2024-02-30', to: '2024-03-01' })).toBeNull();
+  });
+
+  it('sums signed minor units and avoids phantom averages after fractional returns', () => {
+    const report = normalizeCogs({
+      rows: [
+        { units_sold: 0.1, cogs: 0.111, category: 'Parts' },
+        { units_sold: 0.2, cogs: 0.222, category: 'Parts' },
+        { units_sold: -0.3, cogs: -0.311, category: 'Parts' },
+      ],
+    });
+    expect(summarizeCogs(report.rows, 3)).toMatchObject({ units: 0, cogs: 0.022 });
+    expect(cogsByCategory(report.rows, 3)[0]?.cogs).toBe(0.022);
+  });
   it('turns presets into company-day windows', () => {
     expect(cogsWindow('30', '2026-11-28')).toEqual({ from: '2026-10-30', to: '2026-11-28' });
     expect(cogsWindow('year', '2026-11-28')).toEqual({ from: '2026-01-01', to: '2026-11-28' });
@@ -176,6 +203,18 @@ describe('cost of goods sold', () => {
 });
 
 describe('landed costs', () => {
+  it('rounds each amount before adding it to the displayed total', () => {
+    const lines = [
+      { type: 'duty' as const, amount: '1.005', description: '' },
+      { type: 'freight' as const, amount: '2.005', description: '' },
+    ];
+    expect(draftTotal(lines, 2)).toBe(3.02);
+    expect(draftTotal(lines, 3)).toBe(3.01);
+    expect(
+      buildLandedCostPayload({ receiptId: 'r1', method: 'by_value', reference: '', lines }),
+    ).toMatchObject({ ok: true, payload: { costs: [{ amount: 1.01 }, { amount: 2.01 }] } });
+  });
+
   it('builds the payload, dropping blank lines and rounding', () => {
     const built = buildLandedCostPayload({
       receiptId: 'gr1',

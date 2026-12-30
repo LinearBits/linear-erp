@@ -9,12 +9,14 @@ type NativeProps = Omit<
 
 interface DraftNumberInputProps extends NativeProps, NumberBounds {
   value: number;
+  live?: boolean;
   onCommit(next: number): void;
 }
 
 /** A number input that keeps what is typed and clamps it only once editing ends. */
 export function DraftNumberInput({
   value,
+  live = true,
   min,
   max,
   integer,
@@ -45,7 +47,7 @@ export function DraftNumberInput({
       value={draft ?? value}
       onChange={(event) => {
         setDraft(event.target.value);
-        commit(liveNumberDraft(event.target.value, bounds));
+        if (live) commit(liveNumberDraft(event.target.value, bounds));
       }}
       onBlur={(event) => {
         settle();

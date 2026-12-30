@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDaysIcon } from 'lucide-react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayLongLabel, dayOfMonthLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatWeekday, monthLabel } from '@erp/kit/format';
@@ -15,7 +15,13 @@ import { SeeAll } from '@erp/components/CommerceBlocks';
 import { loadHolidays } from '../../lib/data';
 import { useWeekend } from '../../hooks/hooks';
 import { recordLink } from '../../lib/links';
-import { attendanceGrid, countedHours, hoursText, type AttendanceCell } from '../../lib/attendance';
+import {
+  ATTENDANCE_STATUSES,
+  attendanceGrid,
+  countedHours,
+  hoursText,
+  type AttendanceCell,
+} from '../../lib/attendance';
 import { calendarWindow, holidaysInWindow, shiftAnchor } from '../../lib/leaveCalendar';
 import { useProfileAttendance, useProfileLeave } from '../../lib/profileData';
 import { ATTENDANCE_KINDS } from '../attendanceKinds';
@@ -73,6 +79,7 @@ export function AttendanceSection({
   readonly onMonth: (month: string | null) => void;
 }) {
   const navigate = useNavigate();
+  const [status, setStatus] = useState('');
   const today = localIsoDay();
   const span = useMemo(() => calendarWindow(`${month}-01`, 'month'), [month]);
   const attendance = useProfileAttendance(employeeId, month);
@@ -96,8 +103,11 @@ export function AttendanceSection({
   );
   const lead = (new Date(`${span.from}T00:00:00Z`).getUTCDay() + 6) % 7;
   const records = useMemo(
-    () => [...attendance.rows].sort((a, b) => b.day.localeCompare(a.day)),
-    [attendance.rows],
+    () =>
+      attendance.rows
+        .filter((row) => !status || row.status === status)
+        .sort((a, b) => b.day.localeCompare(a.day)),
+    [attendance.rows, status],
   );
   const clockedHours = useMemo(
     () => records.reduce((sum, r) => sum + countedHours(r), 0),
@@ -186,13 +196,31 @@ export function AttendanceSection({
               description="Newest first; open one for its record."
               count={records.length}
               resetKeys={[month]}
+              actions={
+                <select
+                  className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                  aria-label="Clock record status"
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                >
+                  <option value="">All statuses</option>
+                  {ATTENDANCE_STATUSES.map(({ id, label }) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              }
             >
               <DataTable
                 label="Clock records"
                 rows={records}
                 rowKey={(r) => r.id}
                 onRowActivate={(r) => void navigate(recordLink('attendance', r.id))}
-                empty={{ icon: <CalendarDaysIcon />, title: 'No clock records this month' }}
+                empty={{
+                  icon: <CalendarDaysIcon />,
+                  title: status ? 'No matching clock records' : 'No clock records this month',
+                }}
                 footer={
                   records.length > 1 ? (
                     <tr>

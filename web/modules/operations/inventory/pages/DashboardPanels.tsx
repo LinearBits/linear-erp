@@ -7,7 +7,7 @@ import { dayRangeLabel, daysBetween } from '@erp/kit/days';
 import { countOf, formatCount, formatDateTime, formatQuantity } from '@erp/kit/format';
 import { dailyFlow, movementType, num, str, topMovers, type FlowDay } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { BreakdownList } from '@erp/components/charts/StatParts';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
@@ -15,7 +15,13 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { StockFlowChart } from '@erp/components/StockFlowChart';
 import { TextLink } from '../components/links';
 import { movementDateFilter, movementWindow } from '../lib/stockInsights';
-import { isOutOfStock, lowStockKey, lowStockName, type LowStockResponse } from '../lib/lowStock';
+import {
+  isOutOfStock,
+  lowStockKey,
+  lowStockName,
+  shortBy,
+  type LowStockResponse,
+} from '../lib/lowStock';
 
 export const DASHBOARD_RANGES = [
   { value: '7', label: '7 days' },
@@ -29,6 +35,7 @@ const MOVEMENT_FIELDS = [
   'id',
   'product_id',
   'product_name',
+  'warehouse_id',
   'movement_type',
   'quantity',
   'warehouse_name',
@@ -43,7 +50,7 @@ const PANEL_PAD = 'p-[var(--erp-panel-pad,0.75rem)]';
 
 export function useMovementPreview(range: DashboardRange, warehouseId: string, enabled: boolean) {
   const { from, today } = movementWindow(range);
-  const movements = useErpResource(
+  const movements = useReviewResource(
     enabled ? `entity:StockMovement:dashboard:${from}:${today}:${warehouseId}` : null,
     (signal) =>
       listEntities('StockMovement', {
@@ -82,7 +89,7 @@ export function FlowPanel({
   const flow: FlowDay[] = useMemo(() => dailyFlow(rows, days), [rows, days]);
   const movers = useMemo(() => topMovers(rows, 5), [rows]);
   const recent = rows.slice(0, 6);
-  const sampled = total > rows.length;
+  const sampled = total > rows.length || movements.data?.hasMore;
   const peakOut = Math.max(1, ...movers.map((m) => m.out));
   const error = movements.lastError || movements.error;
   const failed = Boolean(error) && !movements.data;
@@ -204,39 +211,49 @@ export function FlowPanel({
             {recent.map((m) => {
               const type = movementType(m['movement_type']);
               const quantity = num(m['quantity']);
+              const params = new URLSearchParams({ record: String(m.id) });
+              const product = str(m['product_id']);
+              const warehouse = str(m['warehouse_id']);
+              if (product) params.set('f.product_id', product);
+              if (warehouse) params.set('f.warehouse_id', warehouse);
               return (
-                <li key={String(m.id)} className={cn(ROW, 'flex items-center gap-2')}>
-                  <span
-                    aria-hidden="true"
-                    data-tone={type.tone}
-                    className="erp-dot size-2 shrink-0 rounded-full"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn(chromeText.sm, 'block truncate text-ink')}>
-                      {str(m['product_name']) || 'Unnamed item'}
-                    </span>
-                    <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                      {[type.label, str(m['warehouse_name']), str(m['reference_number'])]
-                        .filter(Boolean)
-                        .join(' · ')}
-                      {formatDateTime(m['moved_at'] ?? m['created_at']) && (
-                        <>
-                          {' · '}
-                          <Timestamp value={m['moved_at'] ?? m['created_at']} show="relative" />
-                        </>
-                      )}
-                    </span>
-                  </span>
-                  <span
-                    className={cn(
-                      chromeText.sm,
-                      'erp-num shrink-0 font-medium',
-                      quantity >= 0 ? 'text-good' : 'text-warn',
-                    )}
+                <li key={String(m.id)}>
+                  <Link
+                    to={`${erpModulePath('inventory', 'movements')}?${params}`}
+                    className={cn(ROW, focusRing, 'flex items-center gap-2 hover:bg-panel2')}
                   >
-                    {quantity >= 0 ? '+' : '−'}
-                    {formatQuantity(Math.abs(quantity))}
-                  </span>
+                    <span
+                      aria-hidden="true"
+                      data-tone={type.tone}
+                      className="erp-dot size-2 shrink-0 rounded-full"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className={cn(chromeText.sm, 'block truncate text-ink')}>
+                        {str(m['product_name']) || 'Unnamed item'}
+                      </span>
+                      <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                        {[type.label, str(m['warehouse_name']), str(m['reference_number'])]
+                          .filter(Boolean)
+                          .join(' · ')}
+                        {formatDateTime(m['moved_at'] ?? m['created_at']) && (
+                          <>
+                            {' · '}
+                            <Timestamp value={m['moved_at'] ?? m['created_at']} show="relative" />
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <span
+                      className={cn(
+                        chromeText.sm,
+                        'erp-num shrink-0 font-medium',
+                        quantity >= 0 ? 'text-good' : 'text-warn',
+                      )}
+                    >
+                      {quantity >= 0 ? '+' : '−'}
+                      {formatQuantity(Math.abs(quantity))}
+                    </span>
+                  </Link>
                 </li>
               );
             })}
@@ -249,7 +266,7 @@ export function FlowPanel({
 
 /** The items most below their reorder level, each with how far it has to go. */
 export function useLowStockPreview() {
-  return useErpResource('entity:StockLevel:low-stock:dashboard', (signal) =>
+  return useReviewResource('entity:StockLevel:low-stock:dashboard', (signal) =>
     callErpFunction<LowStockResponse>('getLowStockItems', { limit: 6, by_product: true }, signal),
   );
 }
@@ -319,19 +336,34 @@ export function LowStockPanel({
                   height={4}
                   label={`${name}: ${formatQuantity(item.on_hand)} of a reorder level of ${formatQuantity(item.threshold)}`}
                 />
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  {item.warehouse_name ||
+                    (item.warehouse_id ? 'Selected warehouse' : 'All warehouses')}
+                  {shortBy(item) > 0 && ` · Short by ${formatQuantity(shortBy(item))}`}
+                  {item.suggested_quantity != null &&
+                    ` · Suggested order ${formatQuantity(item.suggested_quantity)}`}
+                </span>
               </>
             );
             return (
               <li key={lowStockKey(item)}>
                 {canOpenProduct ? (
                   <Link
-                    to={productPath(item.product_id)}
+                    to={productPath(encodeURIComponent(item.product_id))}
                     className={cn(focusRing, ROW, 'flex flex-col gap-1.5 hover:bg-panel2')}
                   >
                     {body}
                   </Link>
                 ) : (
                   <div className={cn(ROW, 'flex flex-col gap-1.5')}>{body}</div>
+                )}
+                {item.warehouse_id && (
+                  <TextLink
+                    size="sm"
+                    to={`${erpModulePath('inventory', 'low-stock')}?warehouse=${encodeURIComponent(item.warehouse_id)}`}
+                  >
+                    View warehouse shortages
+                  </TextLink>
                 )}
               </li>
             );

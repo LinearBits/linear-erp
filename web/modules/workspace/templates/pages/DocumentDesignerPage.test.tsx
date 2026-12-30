@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { createEntity, updateEntity } from '@erp-platform/api/client';
@@ -53,10 +53,15 @@ vi.mock('@erp-platform/api/platformApi', () => ({
 
 let releaseStandard: (content: string) => void = () => undefined;
 
+function Location() {
+  return <output aria-label="Template address">{useLocation().search}</output>;
+}
+
 function renderAt(search: string) {
   return render(
     <MemoryRouter initialEntries={[`/erp/templates/designer${search}`]}>
       <DocumentDesignerPage />
+      <Location />
     </MemoryRouter>,
   );
 }
@@ -93,6 +98,54 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('DocumentDesignerPage', () => {
+  it('searches available templates by name and document type', async () => {
+    renderAt('?kind=invoice');
+    await screen.findByRole('option', { name: 'Receipt · Invoice' });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a template' }), {
+      target: { value: 'delivery invoice' },
+    });
+    expect(screen.queryByRole('option', { name: 'Receipt · Invoice' })).toBeNull();
+    expect(screen.getByRole('option', { name: 'Delivery · Invoice' })).toBeTruthy();
+  });
+
+  it('finds a literal token and replaces all occurrences without interpreting replacement syntax', () => {
+    renderAt('?kind=invoice');
+    fireEvent.change(markup(), { target: { value: '<p>{{name}} {{name}}</p>' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find in markup' }), {
+      target: { value: '{{name}}' },
+    });
+    expect(screen.getByText('2 matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Find next' }));
+    expect(markup().value.slice(markup().selectionStart, markup().selectionEnd)).toBe('{{name}}');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Replace with' }), {
+      target: { value: '$&' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Replace all' }));
+    expect(markup().value).toBe('<p>$& $&</p>');
+  });
+
+  it('makes a copy from the current markup and saves only the new template', async () => {
+    getEntity.mockResolvedValue({
+      id: 't2',
+      name: 'Receipt',
+      category: 'invoice',
+      content: '<p>R</p>',
+    });
+    vi.mocked(createEntity).mockResolvedValue({ id: 't8' });
+    renderAt('?template=t2');
+    await waitFor(() => expect(layoutName()).toBe('Receipt'));
+    fireEvent.change(markup(), { target: { value: '<p>Draft</p>' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy layout' }));
+    expect(layoutName()).toBe('Receipt (copy)');
+    expect(markup().value).toBe('<p>Draft</p>');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Template address').textContent).toBe('?template=t8'),
+    );
+    expect(updateEntity).not.toHaveBeenCalled();
+    expect(createEntity).toHaveBeenCalledTimes(1);
+  });
+
   it('starts from the standard layout when nothing was typed yet', async () => {
     renderAt('?kind=invoice&from=standard');
     await act(async () => releaseStandard('<p>Standard</p>'));
@@ -130,13 +183,16 @@ describe('DocumentDesignerPage', () => {
     await waitFor(() => expect(layoutName()).toBe('Branded order (copy)'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() =>
-      expect(createEntity).toHaveBeenCalledWith('Template', {
-        name: 'Branded order (copy)',
-        category: 'sales_order',
-        content: '<p>Ours</p>',
-        is_active: true,
-      }),
+      expect(screen.getByLabelText('Template address').textContent).toBe(
+        '?kind=sales_order&template=t8',
+      ),
     );
+    expect(createEntity).toHaveBeenCalledWith('Template', {
+      name: 'Branded order (copy)',
+      category: 'sales_order',
+      content: '<p>Ours</p>',
+      is_active: true,
+    });
     expect(updateEntity).not.toHaveBeenCalled();
   });
 

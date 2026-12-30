@@ -414,6 +414,21 @@ describe('ConnectionsPage', () => {
     expect(screen.queryByText('Nightly report')).toBeNull();
   });
 
+  it('filters by recorded connections and collapses opened records in one action', () => {
+    renderPage();
+    const filter = screen.getByRole('combobox', { name: 'Record coverage' });
+    fireEvent.change(filter, { target: { value: 'unused' } });
+    expect(screen.queryByRole('button', { name: /^Sales order/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Warehouse/ })).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'approval' } });
+    expect(where()).toContain('coverage=approval');
+    fireEvent.click(order());
+    expect(screen.getByRole('region', { name: 'Sales order' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }));
+    expect(screen.queryByRole('region', { name: 'Sales order' })).toBeNull();
+    expect(where()).not.toContain('record=');
+  });
+
   it('opens on the record a link names, also one nothing acts on, and keeps it in the address', () => {
     renderPage('/erp/workflow/connections?record=Quotation');
     expect(screen.getByRole('region', { name: 'Quotation' })).toBeTruthy();

@@ -86,11 +86,15 @@ export function StageFunnel({ steps }: { readonly steps: readonly FunnelStep[] }
 export function OpenRoleList({
   postings,
   perRole,
+  sampled,
   closingIds,
   today,
 }: {
   readonly postings: readonly Posting[];
-  readonly perRole: ReadonlyMap<string, { readonly open: number; readonly total: number }>;
+  readonly perRole:
+    | ReadonlyMap<string, { readonly open: number; readonly total: number }>
+    | undefined;
+  readonly sampled: boolean;
   /** Postings closing within the hub's window. */
   readonly closingIds: ReadonlySet<string>;
   readonly today: string;
@@ -98,7 +102,7 @@ export function OpenRoleList({
   return (
     <ul className="flex flex-col">
       {postings.map((posting) => {
-        const stats = perRole.get(posting.id);
+        const stats = perRole?.get(posting.id);
         const closes = posting.closingDate;
         const passed = closes !== null && closes < today;
         return (
@@ -111,12 +115,14 @@ export function OpenRoleList({
                   'No department set'
                 }
               />
-              <span className={cn(chromeText.xs, 'erp-num shrink-0 text-ink2')}>
-                <span className="block font-semibold text-[var(--eh-ink)]">
-                  {`${formatCount(stats?.open ?? 0)} active`}
+              {perRole && (!sampled || stats) && (
+                <span className={cn(chromeText.xs, 'erp-num shrink-0 text-ink2')}>
+                  <span className="block font-semibold text-[var(--eh-ink)]">
+                    {`${formatCount(stats?.open ?? 0)} active`}
+                  </span>
+                  <span className="block text-ink3">{`${formatCount(stats?.total ?? 0)} applied`}</span>
                 </span>
-                <span className="block text-ink3">{`${formatCount(stats?.total ?? 0)} applied`}</span>
-              </span>
+              )}
               {closes && (
                 <Chip
                   tone={passed ? 'bad' : closingIds.has(posting.id) ? 'warn' : 'muted'}

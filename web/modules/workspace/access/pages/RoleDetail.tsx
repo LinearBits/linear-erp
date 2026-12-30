@@ -1,9 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -98,12 +98,14 @@ export function RoleDetail({
   onDeleted,
   onUpdated,
   onDirtyChange,
+  blocked = false,
   guard = leaveNow,
 }: {
   readonly role: ErpRecord;
   readonly onDeleted: () => void;
   readonly onUpdated: () => void;
   readonly onDirtyChange?: ((dirty: boolean) => void) | undefined;
+  readonly blocked?: boolean;
   readonly guard?: ((leave: () => void) => void) | undefined;
 }) {
   const can = useErpCan();
@@ -112,7 +114,9 @@ export function RoleDetail({
   const roleId = String(role.id ?? '');
   const canEdit = !system && can('roles:edit');
   const canDelete = !system && can('roles:delete');
-  const access = useErpResource(`access:role:${roleId}`, (signal) => loadAccess(role, signal));
+  const access = useReviewResource(`access:role:${roleId}`, (signal) => loadAccess(role, signal));
+  const error = access.lastError || access.error;
+  const ready = !blocked && !access.loading && !error && Boolean(access.data);
   const settings = access.data?.settings ?? null;
   const lines = access.data?.lines ?? [];
   const base = text(role['base_role_type']);
@@ -122,10 +126,14 @@ export function RoleDetail({
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const grantsHeadingId = useId();
+  if (confirmDelete && !deleting && (!ready || !canDelete)) setConfirmDelete(false);
 
   const handleDelete = async () => {
+    if (!canDelete || !ready || deletingRef.current || !confirmDelete) return;
+    deletingRef.current = true;
     setDeleting(true);
     setActionError(null);
     try {
@@ -138,6 +146,7 @@ export function RoleDetail({
       setActionError(errorText(err, 'Could not delete custom role.'));
       setConfirmDelete(false);
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   };
@@ -168,7 +177,7 @@ export function RoleDetail({
               size="sm"
               variant="quiet"
               icon={<PencilIcon className="size-3.5" />}
-              disabled={!settings}
+              disabled={!settings || !ready}
               onClick={() => {
                 setActionError(null);
                 setEditing(true);
@@ -182,7 +191,7 @@ export function RoleDetail({
               size="sm"
               variant="danger"
               icon={<Trash2Icon className="size-3.5" />}
-              disabled={deleting}
+              disabled={deleting || !ready}
               onClick={() => setConfirmDelete(true)}
             >
               Delete custom role
@@ -191,27 +200,30 @@ export function RoleDetail({
         </div>
       )}
 
-      {editing && settings ? (
-        <RoleEditor
-          roleId={roleId}
-          baseRoleType={base}
-          baseLabel={baseLabel}
-          settings={settings}
-          onDirtyChange={onDirtyChange}
-          onSaved={() => {
-            setEditing(false);
-            access.reload();
-            onUpdated();
-          }}
-          onCancel={() => guard(() => setEditing(false))}
-        />
+      {editing && settings && canEdit ? (
+        <fieldset disabled={!ready} className="m-0 min-w-0 border-0 p-0">
+          {!ready && <ErpFormError>Refresh role permissions before saving.</ErpFormError>}
+          <RoleEditor
+            roleId={roleId}
+            baseRoleType={base}
+            baseLabel={baseLabel}
+            settings={settings}
+            onDirtyChange={onDirtyChange}
+            onSaved={() => {
+              setEditing(false);
+              access.reload();
+              onUpdated();
+            }}
+            onCancel={() => guard(() => setEditing(false))}
+          />
+        </fieldset>
       ) : (
         <ErpStack as="section" tight aria-labelledby={grantsHeadingId}>
           <h3 id={grantsHeadingId} className={cn(chromeText.sm, 'font-semibold text-ink')}>
             What it can do
           </h3>
-          {access.error && !access.data ? (
-            <LoadFailed what="its permissions" error={access.error} onRetry={access.reload} />
+          {error ? (
+            <LoadFailed what="its permissions" error={error} onRetry={access.reload} />
           ) : access.loading && !access.data ? (
             <div role="status" className="flex flex-col gap-2" aria-label="Loading permissions">
               {[0, 1, 2].map((row) => (
@@ -240,7 +252,7 @@ export function RoleDetail({
       )}
 
       <ConfirmDialog
-        open={confirmDelete}
+        open={confirmDelete && ready && canDelete}
         title={`Delete custom role "${roleName(role)}"?`}
         body="This archives the custom role and removes it from future assignments. Existing users with other roles keep their access."
         confirmLabel="Delete role"

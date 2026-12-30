@@ -14,6 +14,8 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { RefPicker } from '@erp/components/RefPicker';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { Segments } from '@erp/components/Segments';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
@@ -100,7 +102,7 @@ function Profile({ id }: { readonly id: string }) {
   const on = useBackendModuleOn();
   const currency = useErpCurrency();
 
-  const customer = useErpResource(`entity:Customer:record:${id}`, (signal) =>
+  const customer = useReviewResource(`entity:Customer:record:${id}`, (signal) =>
     getEntity('Customer', id, signal),
   );
   const loyaltyOn = on('loyalty') && can('loyalty_accounts:view');
@@ -167,10 +169,11 @@ function Profile({ id }: { readonly id: string }) {
     invoicesOn,
   );
   const salesOn = on('pos') && can('sales:view');
+  const returnsOn = on('returns') && can('returns:view');
   const lifetimeOn = invoicesOn || salesOn;
   const lifetime = useErpResource(
     lifetimeOn
-      ? `customers:lifetime:${id}:${invoicesOn ? 'i' : ''}${salesOn ? 's' : ''}:${currency ?? ''}`
+      ? `customers:lifetime:${id}:${invoicesOn ? 'i' : ''}${salesOn ? 's' : ''}${returnsOn ? 'r' : ''}:${currency ?? ''}`
       : null,
     (signal) =>
       fetchLifetimeValue(
@@ -178,7 +181,7 @@ function Profile({ id }: { readonly id: string }) {
         {
           invoices: invoicesOn,
           sales: salesOn,
-          returns: on('returns') && can('returns:view'),
+          returns: returnsOn,
           currency,
         },
         signal,
@@ -191,7 +194,14 @@ function Profile({ id }: { readonly id: string }) {
   );
 
   const record = customer.data;
-  const open = !isErased(record) && !text(record?.['merged_into_id']);
+  const open = Boolean(
+    record &&
+    !customer.loading &&
+    !customer.error &&
+    !customer.lastError &&
+    !isErased(record) &&
+    !text(record['merged_into_id']),
+  );
   const name = record ? pickRecordLabel(record) : 'Customer';
   const subtitle = record
     ? [
@@ -204,6 +214,11 @@ function Profile({ id }: { readonly id: string }) {
 
   const setTab = (next: string) => {
     if (next !== tab) guard(() => writeTab(next, { push: true, resets: ['show'] }));
+  };
+  const switchCustomer = (next: string) => {
+    if (!next || next === id) return;
+    const currentTab = tab === 'overview' ? '' : `&tab=${encodeURIComponent(tab)}`;
+    guard(() => void navigate(profilePath(next) + currentTab));
   };
   const refresh = () => {
     customer.reload();
@@ -341,6 +356,20 @@ function Profile({ id }: { readonly id: string }) {
             start={
               <Segments label="Profile sections" value={tab} onChange={setTab} options={tabs} />
             }
+            end={
+              can('customers:view') && (
+                <div className="w-full sm:w-56">
+                  <RefPicker
+                    entity="Customer"
+                    name="switchCustomer"
+                    label="Switch customer"
+                    value=""
+                    onChange={switchCustomer}
+                    placeholder="Switch customer"
+                  />
+                </div>
+              )
+            }
           />
 
           {tab === 'overview' && (
@@ -371,7 +400,7 @@ function Profile({ id }: { readonly id: string }) {
         </ErpStack>
       )}
       {prompt}
-      {merging && (
+      {merging && open && can('customers:archive') && (
         <MergeSheet
           first={id}
           onClose={() => setMerging(false)}

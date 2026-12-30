@@ -1,8 +1,19 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { LayoutGridIcon, ListIcon, PuzzleIcon, Settings2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyState,
+  INPUT_CLS,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpRequest } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { erpModulePath } from '@erp/erpPaths';
 import {
   AUTOMATION_CATALOG_KEY,
   broadcastAutomationChange,
@@ -21,7 +32,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { ConfirmDialog } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { countApps, groupApps, stoppedWorkflows, type TenantApp } from '../lib/apps';
 import { errorText } from '../lib/common';
 import { ReadOnlyNote } from '../components/SettingsParts';
@@ -51,6 +62,7 @@ function AppRow({
   pending,
   disabled,
   onToggle,
+  onReview,
 }: {
   readonly app: TenantApp;
   readonly layout: AppsLayout;
@@ -59,6 +71,7 @@ function AppRow({
   readonly pending: boolean;
   readonly disabled: boolean;
   readonly onToggle: (app: TenantApp) => void;
+  readonly onReview?: (() => void) | undefined;
 }) {
   const canToggle = canManage && app.role === 'optional' && (app.enabled || app.canEnable);
   const action = app.enabled ? 'Deactivate' : 'Activate';
@@ -84,6 +97,11 @@ function AppRow({
               Built in
             </Chip>
           )}
+          {app.role === 'optional' && !app.canEnable && (
+            <Chip tone="warn" icon={null}>
+              {app.enabled ? 'Cannot reactivate on this plan' : 'Outside plan'}
+            </Chip>
+          )}
         </h3>
         {app.description && (
           <p className={cn(chromeText.xs, 'text-ink3 [overflow-wrap:anywhere]')}>
@@ -91,7 +109,7 @@ function AppRow({
           </p>
         )}
       </div>
-      {(path || canToggle) && (
+      {(path || canToggle || onReview) && (
         <div
           className={cn(
             'flex flex-wrap items-center gap-1.5',
@@ -107,6 +125,16 @@ function AppRow({
             >
               Configure
             </ButtonLink>
+          )}
+          {onReview && (
+            <Btn
+              variant="quiet"
+              disabled={disabled}
+              aria-label={`Review workflows for ${app.title}`}
+              onClick={onReview}
+            >
+              Workflows
+            </Btn>
           )}
           {canToggle && (
             <Btn
@@ -164,33 +192,63 @@ function AppSection({
 export default function AppsPage() {
   const toast = useToast();
   const can = useErpCan();
-  const { appPath } = useErpConfiguration();
+  const { appPath, canOpen } = useErpConfiguration();
   const scope = useErpCompany()?.name ?? 'this workspace';
   const canManage = can('platform:manage');
   const [search, setSearch] = useQueryText('q');
   const [state, setState] = useQueryParam<AppState>('state', 'all', {
     allowed: APP_STATES,
   });
+  const [kind, setKind] = useQueryParam('kind', '', { allowed: ['optional', 'beta', 'configure'] });
   const [layout, setLayout] = useViewMode<AppsLayout>(LAYOUTS, 'grid');
   const searchRef = useRef<HTMLInputElement>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const writing = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [turningOff, setTurningOff] = useState<TenantApp | null>(null);
+  const [review, setReview] = useState<TenantApp | null>(null);
   const seesWorkflows = useAutomationAccess().workflows;
-  const leavingId = seesWorkflows ? turningOff?.id : undefined;
-  const impact = useErpResource(leavingId ? dependenciesKey('module', leavingId) : null, (signal) =>
-    fetchDependencies('module', leavingId ?? '', signal),
+  const leavingId = seesWorkflows ? (turningOff ?? review)?.id : undefined;
+  const impact = useReviewResource(
+    leavingId ? dependenciesKey('module', leavingId) : null,
+    (signal) => fetchDependencies('module', leavingId ?? '', signal),
   );
-  const stopped = impact.data
-    ? stoppedWorkflows(impact.data.workflows)
-    : impact.error
-      ? 'Which workflows use it could not be checked.'
-      : leavingId && 'Checking which workflows use it…';
+  const impactError = impact.lastError || impact.error;
+  const stopped =
+    impact.data && !impactError
+      ? stoppedWorkflows(impact.data.workflows)
+      : impactError
+        ? 'Which workflows use it could not be checked.'
+        : leavingId && 'Checking which workflows use it…';
 
   const catalogue = useAppCatalogue(true);
-  const changing = pendingId !== null || catalogue.loading || catalogue.error !== null;
-  const apps = useMemo(() => catalogue.data ?? [], [catalogue.data]);
-  const matches = useMemo(() => groupApps(apps, search), [apps, search]);
+  const catalogueError = catalogue.lastError || catalogue.error;
+  const refused = [401, 403, 404, 410].includes(
+    catalogue.lastErrorStatus ?? catalogue.errorStatus ?? 0,
+  );
+  const data = refused ? undefined : catalogue.data;
+  const changing = pendingId !== null || catalogue.loading || Boolean(catalogueError);
+  const configPath = (app: TenantApp) => {
+    const path = app.enabled ? appPath(app.id) : undefined;
+    return path && canOpen?.(path) !== false ? path : undefined;
+  };
+  const apps = (data ?? []).filter((app) =>
+    kind === 'optional'
+      ? app.role === 'optional'
+      : kind === 'beta'
+        ? app.beta
+        : kind === 'configure'
+          ? Boolean(configPath(app))
+          : true,
+  );
+  const matches = groupApps(apps, search);
+  const current = data?.find((app) => app.id === turningOff?.id);
+  const offReady =
+    canManage &&
+    !changing &&
+    Boolean(current?.enabled && current.role === 'optional') &&
+    current?.canEnable === turningOff?.canEnable;
+  if (turningOff && !pendingId && !offReady) setTurningOff(null);
   const { on, available } = countApps(matches);
   const counts = {
     all: on + available + matches.notInPlan.length,
@@ -222,7 +280,21 @@ export default function AppsPage() {
   );
 
   const toggle = async (app: TenantApp) => {
-    if (!canManage || changing) return;
+    if (!canManage || changing || writing.current || app.role !== 'optional') return;
+    const live = data?.find((item) => item.id === app.id);
+    if (
+      !live ||
+      live.enabled !== app.enabled ||
+      live.role !== 'optional' ||
+      (!live.enabled && !live.canEnable)
+    )
+      return;
+    if (
+      app.enabled &&
+      (!offReady || (leavingId && (!impact.data || impact.loading || impactError)))
+    )
+      return;
+    writing.current = true;
     const enabled = !app.enabled;
     setPendingId(app.id);
     setError(null);
@@ -241,6 +313,7 @@ export default function AppsPage() {
     } catch (err) {
       setError(errorText(err, `${app.title} could not be changed. Try again.`));
     } finally {
+      writing.current = false;
       setPendingId(null);
       setTurningOff(null);
     }
@@ -255,9 +328,11 @@ export default function AppsPage() {
       description={`Manage app availability and open configuration for ${scope}.`}
       actions={
         <div className="flex items-center gap-2">
-          <ButtonLink to="/erp/templates/packs" variant="ghost">
-            Industry packs
-          </ButtonLink>
+          {canOpen?.('/erp/templates/packs') !== false && (
+            <ButtonLink to="/erp/templates/packs" variant="ghost">
+              Industry packs
+            </ButtonLink>
+          )}
           <RefreshButton
             loading={catalogue.loading}
             onClick={catalogue.reload}
@@ -271,10 +346,10 @@ export default function AppsPage() {
           <ReadOnlyNote>Only an owner or admin can activate or deactivate apps.</ReadOnlyNote>
         )}
         {error && <ErpFormError>{error}</ErpFormError>}
-        {catalogue.error && catalogue.data && (
+        {catalogueError && data && (
           <LoadFailed
             title="Could not refresh app availability"
-            error={catalogue.error}
+            error={catalogueError}
             onRetry={catalogue.reload}
             quiet
           />
@@ -283,15 +358,35 @@ export default function AppsPage() {
           label="Find and arrange apps"
           sticky
           start={
-            <SearchField
-              value={search}
-              onChange={setSearch}
-              onClear={() => setSearch('')}
-              label="Search apps"
-              className="w-full max-w-sm"
-              inputRef={searchRef}
-              slashFocus
-            />
+            <>
+              <SearchField
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+                label="Search apps"
+                className="w-full max-w-sm"
+                inputRef={searchRef}
+                slashFocus
+              />
+              <select
+                aria-label="App type"
+                className={cn(INPUT_CLS, 'w-auto')}
+                value={kind}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setKind(
+                    value === 'optional' || value === 'beta' || value === 'configure'
+                      ? value
+                      : null,
+                  );
+                }}
+              >
+                <option value="">All app types</option>
+                <option value="optional">Optional</option>
+                <option value="beta">Beta</option>
+                <option value="configure">Configurable</option>
+              </select>
+            </>
           }
           end={
             <ViewToggle
@@ -303,7 +398,7 @@ export default function AppsPage() {
           }
         />
 
-        {catalogue.data && (
+        {data && (
           <div
             role="group"
             aria-label="App status"
@@ -331,13 +426,13 @@ export default function AppsPage() {
             ))}
           </div>
         )}
-        {catalogue.error && !catalogue.data ? (
+        {catalogueError && !data ? (
           <LoadFailed
             title="Could not load the apps"
-            error={catalogue.error}
+            error={catalogueError}
             onRetry={catalogue.reload}
           />
-        ) : !catalogue.data ? (
+        ) : !data ? (
           <ErpSection padded>
             <ErpStack tight role="status" aria-label="Loading apps">
               {[0, 1, 2, 3].map((row) => (
@@ -362,6 +457,12 @@ export default function AppsPage() {
             hint="Try part of an app’s name, or a word for what it does."
             onClear={() => setSearch('')}
             clearLabel="Clear search"
+          />
+        ) : visibleGroups.length === 0 && kind ? (
+          <NoMatches
+            title="No apps of this type"
+            onClear={() => setKind(null)}
+            clearLabel="Show all app types"
           />
         ) : visibleGroups.length === 0 ? (
           <ErpSection>
@@ -391,7 +492,8 @@ export default function AppsPage() {
                   key={app.id}
                   app={app}
                   layout={layout}
-                  path={app.enabled ? appPath(app.id) : undefined}
+                  path={configPath(app)}
+                  onReview={seesWorkflows && app.enabled ? () => setReview(app) : undefined}
                   canManage={canManage}
                   pending={pendingId === app.id}
                   disabled={changing}
@@ -418,13 +520,71 @@ export default function AppsPage() {
         ]
           .filter(Boolean)
           .join(' ')}
-        confirmLabel="Deactivate"
+        confirmLabel={
+          impactError
+            ? 'Retry workflow check'
+            : leavingId && !impact.data
+              ? 'Check workflows'
+              : 'Deactivate'
+        }
         busyLabel="Deactivating…"
         restoreFocusTo={searchRef}
         busy={pendingId !== null}
-        onConfirm={() => turningOff && void toggle(turningOff)}
+        onConfirm={() => {
+          if (leavingId && (!impact.data || impactError || impact.loading)) {
+            if (!impact.loading) impact.reload();
+          } else if (turningOff) void toggle(turningOff);
+        }}
         onClose={() => setTurningOff(null)}
       />
+      {review && seesWorkflows && data && (
+        <Sheet open title={`Workflows using ${review.title}`} onClose={() => setReview(null)}>
+          {impactError ? (
+            <LoadFailed
+              title="Could not check workflows"
+              error={impactError}
+              onRetry={impact.reload}
+            />
+          ) : !impact.data ? (
+            <Skeleton className="h-28" />
+          ) : impact.data.workflows.length === 0 ? (
+            <EmptyState title="No workflows use this app" />
+          ) : (
+            <ul className="divide-y divide-edge">
+              {impact.data.workflows.map((workflow) => (
+                <li
+                  key={workflow.workflowId}
+                  className="flex flex-wrap items-center justify-between gap-2 py-3"
+                >
+                  <span>{workflow.name}</span>
+                  <Chip tone={workflow.enabled ? 'good' : 'muted'} icon={null}>
+                    {workflow.enabled ? 'On' : 'Off'}
+                    {workflow.inDraft && ' · Draft'}
+                  </Chip>
+                  {workflow.workflowId &&
+                    canOpen?.(
+                      erpModulePath(
+                        'workflow',
+                        `canvas/${encodeURIComponent(workflow.workflowId)}`,
+                      ),
+                    ) !== false && (
+                      <ButtonLink
+                        to={erpModulePath(
+                          'workflow',
+                          `canvas/${encodeURIComponent(workflow.workflowId)}`,
+                        )}
+                        variant="quiet"
+                        size="xs"
+                      >
+                        Open workflow
+                      </ButtonLink>
+                    )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Sheet>
+      )}
     </ErpPage>
   );
 }

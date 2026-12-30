@@ -36,6 +36,7 @@ import {
   type GalleryFilter,
   type SizeChoice,
   availableSearchSuggestions,
+  arrangeGallery,
   countGalleryFilters,
   countGridColumns,
   defaultSizeChoice,
@@ -44,9 +45,6 @@ import {
   matchesCustomTemplateName,
   neighborKeyAfterRemoval,
   nextGridIndex,
-  opensTemplateSheet,
-  readGalleryParams,
-  readGalleryTemplateId,
   templateSizeFromChoice,
 } from './galleryState';
 import {
@@ -71,7 +69,12 @@ import {
   useStickyToolbar,
 } from './galleryLayout';
 import { TemplateDetail } from './TemplateDetail';
-import { handleGallerySheetKeyDown, useGalleryEffects } from './useGalleryEffects';
+import {
+  handleGallerySheetKeyDown,
+  useGalleryEffects,
+  readGalleryHistory,
+  type GalleryHistory,
+} from './useGalleryEffects';
 import { instantiateTemplate, templateSeedProduct } from '../templates/instantiate';
 import './gallery.css';
 
@@ -117,23 +120,18 @@ export function TemplateGalleryPage({
   const addLabelWithProduct = useProjectStore((state) => state.addLabelWithProduct);
   const setEditingLabel = useProjectStore((state) => state.setEditingLabel);
 
-  const [initialUrl] = useState(() =>
-    readGalleryParams(typeof window === 'undefined' ? '' : window.location.search),
-  );
+  const [initialUrl] = useState(readGalleryHistory);
   const [startsNewProject] = useState(
     () => typeof window !== 'undefined' && isNewProjectSearch(window.location.search),
   );
   const [query, setQuery] = useState(initialUrl.query);
   const [filter, setFilter] = useState<GalleryFilter>(initialUrl.filter);
+  const [view, setView] = useState(initialUrl.view);
   const [customTemplates, setCustomTemplates] = useState<CustomTemplate[]>(() =>
     listCustomTemplates(),
   );
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [activeId, setActiveId] = useState<string>(
-    () =>
-      (typeof window === 'undefined' ? null : readGalleryTemplateId(window.location.search)) ??
-      catalogTemplates[0]!.id,
-  );
+  const [activeId, setActiveId] = useState(initialUrl.templateId ?? catalogTemplates[0]!.id);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [preferences, setPreferences] = useState<TemplatePreferences>(() =>
     loadTemplatePreferences(),
@@ -143,12 +141,12 @@ export function TemplateGalleryPage({
   const [poppedId, setPoppedId] = useState<string | null>(null);
   const isSheet = useMediaQuery(SHEET_QUERY);
   // A phone opened on a `?template=` link lands on that template's details.
-  const [sheetOpen, setSheetOpen] = useState(() => {
-    if (!isSheet || typeof window === 'undefined') return false;
-    return opensTemplateSheet(window.history.state, window.location.search, (id) =>
-      catalogTemplates.some((template) => template.id === id),
-    );
-  });
+  const [sheetOpen, setSheetOpen] = useState(
+    () =>
+      isSheet &&
+      initialUrl.open &&
+      catalogTemplates.some((item) => item.id === initialUrl.templateId),
+  );
   const [cameFromStudio] = useState(() => previousPage(runtime) === 'editor');
   const [gridElement, setGridElement] = useState<HTMLDivElement | null>(null);
 
@@ -177,12 +175,17 @@ export function TemplateGalleryPage({
   );
 
   const handlePopParams = useCallback(
-    (next: { filter: GalleryFilter; query: string; templateId: string | null }) => {
+    (next: GalleryHistory) => {
       setFilter(next.filter);
       setQuery(next.query);
-      if (next.templateId) setActiveId(next.templateId);
+      setView(next.view);
+      setActiveId(next.templateId ?? catalogTemplates[0]!.id);
+      setFocusKey(null);
+      setSheetOpen(
+        isSheet && next.open && catalogTemplates.some((item) => item.id === next.templateId),
+      );
     },
-    [],
+    [catalogTemplates, isSheet],
   );
 
   const collections = useMemo(
@@ -206,13 +209,15 @@ export function TemplateGalleryPage({
   );
 
   const filtered = useMemo(
-    () => filterGalleryTemplates(catalogTemplates, filter, query, collections),
-    [catalogTemplates, filter, query, collections],
+    () =>
+      arrangeGallery(filterGalleryTemplates(catalogTemplates, filter, query, collections), view),
+    [catalogTemplates, filter, query, collections, view],
   );
 
   const counts = useMemo(
-    () => countGalleryFilters(catalogTemplates, query, collections, customNames),
-    [catalogTemplates, query, collections, customNames],
+    () =>
+      countGalleryFilters(arrangeGallery(catalogTemplates, view), query, collections, customNames),
+    [catalogTemplates, query, collections, customNames, view],
   );
 
   const suggestions = useMemo(
@@ -354,6 +359,7 @@ export function TemplateGalleryPage({
   };
 
   const selectFilter = (next: GalleryFilter) => {
+    if (next === 'custom') setView({ order: '', shape: '' });
     setFilter(next);
     setDeletingId(null);
     setFocusKey(null);
@@ -363,6 +369,7 @@ export function TemplateGalleryPage({
   };
 
   const searchAll = (next: string) => {
+    setView({ order: '', shape: '' });
     setQuery(next);
     selectFilter('all');
   };
@@ -387,9 +394,10 @@ export function TemplateGalleryPage({
   }, [isSheet, hasDetail]);
 
   useGalleryEffects({
+    view,
     filter,
     query,
-    activeId,
+    activeId: hasDetail ? activeId : catalogTemplates[0]!.id,
     defaultTemplateId: catalogTemplates[0]!.id,
     sheetVisible,
     sheetCloseRef,
@@ -441,7 +449,7 @@ export function TemplateGalleryPage({
 
   const trimmedQuery = query.trim();
   const resultCount = showingCustom ? visibleCustom.length : filtered.length;
-  const filtersActive = filter !== 'all' || trimmedQuery !== '';
+  const filtersActive = filter !== 'all' || trimmedQuery !== '' || !!view.shape || !!view.order;
   const resultNoun = showingCustom ? 'saved template' : isLabelsMode ? 'label' : 'template';
 
   return (
@@ -470,6 +478,9 @@ export function TemplateGalleryPage({
 
         <div className="template-gallery__sentinel" aria-hidden="true" />
         <GalleryToolbar
+          view={view}
+          onViewChange={setView}
+          activeId={hasDetail ? active!.id : null}
           toolbarRef={toolbarRef}
           searchRef={searchRef}
           stuck={stuck}

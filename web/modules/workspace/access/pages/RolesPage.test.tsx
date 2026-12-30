@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,52 @@ describe('the roles page', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it('filters status after the server narrows the type and compares with the base role', async () => {
+    await show(
+      [
+        { id: 'r-1', name: 'Night shift', base_role_type: 'cashier', is_active: false },
+        { id: 'r-2', name: 'Day shift', base_role_type: 'cashier', is_active: true },
+      ],
+      '/?status=inactive&type=custom&q=shift',
+    );
+    expect(await screen.findByText('Night shift')).toBeTruthy();
+    expect(screen.queryByText('Day shift')).toBeNull();
+    expect(mocks.list).toHaveBeenCalledWith(
+      'Role',
+      expect.objectContaining({
+        q: 'shift',
+        searchFields: ['name', 'role_code', 'description'],
+        filter: { is_system_role: false },
+      }),
+    );
+    fireEvent.click(screen.getByText('Night shift'));
+    expect(screen.getByRole('link', { name: 'Compare with base role' }).getAttribute('href')).toBe(
+      '/erp/access/matrix?roles=cashier%2Cr-1&only=diff',
+    );
+  });
+
+  it('paginates after filtering status across server pages', async () => {
+    mocks.list.mockImplementation(async (_entity: string, { page }: { page: number }) => ({
+      items:
+        page === 1
+          ? Array.from({ length: 100 }, (_, i) => ({
+              id: String(i),
+              name: 'Active role',
+              is_active: true,
+            }))
+          : [{ id: '101', name: 'Archived shift', is_active: false }],
+      total: 101,
+    }));
+    render(
+      <MemoryRouter initialEntries={['/?status=inactive']}>
+        <RolesPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Archived shift')).toBeTruthy();
+    expect(screen.getByText('1 role')).toBeTruthy();
+    expect(screen.queryByText('Active role')).toBeNull();
   });
 
   it('shows a new shop its built-in roles and where to start its own', async () => {
@@ -64,7 +110,14 @@ describe('the roles page', () => {
     );
   });
 
-  it('keeps the built-in roles out of a search and out of a list that has them', async () => {
+  it('finds active built-in roles even when the workspace stores no role records', async () => {
+    await show([], '/?type=built-in&status=active&q=stock');
+    expect(await screen.findByText('Stock clerk')).toBeTruthy();
+    expect(screen.queryByText('No role matches that search')).toBeNull();
+    expect(screen.queryByText('Cashier')).toBeNull();
+  });
+
+  it('hides unrelated built-in roles and avoids duplicates when records exist', async () => {
     await show([], '/?q=night');
     expect(await screen.findByText('No role matches that search')).toBeTruthy();
     expect(screen.queryByText('Stock clerk')).toBeNull();

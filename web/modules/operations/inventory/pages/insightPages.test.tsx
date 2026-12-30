@@ -7,7 +7,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 
-type Read = { data: unknown; error: string | null; loading?: boolean };
+type Read = { data: unknown; error: string | null; loading?: boolean; errorStatus?: number };
 
 const today = localIsoDay();
 const recent = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -40,6 +40,7 @@ const fixtures = (): Record<string, Read> => ({
           product_name: 'Bolt',
           movement_type: 'sale',
           quantity: -2,
+          warehouse_id: 'w1',
           warehouse_name: 'Main',
           moved_at: recent,
         },
@@ -451,6 +452,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: read?.data,
       error: read?.error ?? null,
+      errorStatus: read?.errorStatus ?? null,
       loading: read?.loading ?? false,
       reload,
       updatedAt: read?.data ? Date.now() - 60_000 : null,
@@ -575,6 +577,62 @@ const quietFailure = (text: string) => {
 };
 
 describe('InventoryDashboardPage', () => {
+  it('opens the movement record and shows the actionable stock shortage', () => {
+    reads['entity:StockLevel:low-stock:dashboard'] = {
+      data: {
+        count: 1,
+        items: [
+          {
+            product_id: 'p1',
+            name: 'Bolt',
+            on_hand: 1,
+            threshold: 5,
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            suggested_quantity: 8,
+          },
+        ],
+      },
+      error: null,
+    };
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w1');
+    const latest = within(screen.getByRole('list', { name: 'Latest stock movements' }));
+    expect(latest.getByRole('link', { name: /Bolt/ }).getAttribute('href')).toBe(
+      '/erp/inventory/movements?record=m1&f.product_id=p1&f.warehouse_id=w1',
+    );
+    expect(screen.getByText('Main · Short by 4 · Suggested order 8')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'View warehouse shortages' }).getAttribute('href'),
+    ).toBe('/erp/inventory/low-stock?warehouse=w1');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Inventory shortcuts' }))
+        .getByRole('link', { name: 'Stock by warehouse' })
+        .getAttribute('href'),
+    ).toBe('/erp/inventory/matrix?warehouse=w1');
+  });
+
+  it('clears refused stock snapshots and hides movements without permission', () => {
+    denied.add('stockmovement:view');
+    for (const key of ['entity:StockLevel:hub:', 'entity:StockLevel:low-stock:dashboard']) {
+      reads[key] = { data: reads[key]?.data, error: 'Denied', errorStatus: 403 };
+    }
+    show(InventoryDashboardPage, '/erp/inventory');
+    expect(screen.queryByLabelText('Stock figures')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Latest stock movements' })).toBeNull();
+    expect(screen.queryByText('Bolt')).toBeNull();
+    expect(screen.getByText(/Could not load low stock/)).toBeTruthy();
+  });
+
+  it('does not load a warehouse outside the assigned scope from a dashboard link', () => {
+    heldRoles = [{ role: 'manager', name: '', warehouseIds: ['w1'] }];
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w2');
+    const picker = screen.getByRole('combobox', { name: 'Warehouse' });
+    expect(picker).toHaveProperty('value', 'w1');
+    expect(within(picker).queryByRole('option', { name: 'Annex' })).toBeNull();
+    expect(readKeys).toContain('entity:StockLevel:hub:w1');
+    expect(readKeys).not.toContain('entity:StockLevel:hub:w2');
+  });
+
   it('shows the figures, when they were read, and the latest movements with their time', () => {
     show(InventoryDashboardPage, '/erp/inventory');
     expect(screen.getByLabelText('Stock figures')).toBeTruthy();
@@ -948,6 +1006,70 @@ describe('StockMatrixPage', () => {
 });
 
 describe('WarehouseOverviewPage', () => {
+  it('hides export for viewers who cannot export inventory reports', () => {
+    denied.add('inventory_reports:export');
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    expect(screen.getByRole('list', { name: 'Warehouses' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toBeNull();
+  });
+
+  it('suspends stock filters on incomplete rows even when selected in the URL', () => {
+    reads['entity:StockLevel:inventory-warehouse-overview'] = {
+      data: { items: [], complete: false },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview?status=negative');
+    expect(screen.getByRole('option', { name: 'Negative stock' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('option', { name: 'Reserved stock' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/stock filter needs complete data/)).toBeTruthy();
+    expect(screen.getByText('Main')).toBeTruthy();
+    expect(screen.queryByText('No matching warehouses')).toBeNull();
+  });
+
+  it('filters by location and reservations and keeps negative stock visible', () => {
+    const key = 'entity:StockLevel:inventory-warehouse-overview';
+    reads[key] = {
+      data: {
+        items: [
+          {
+            id: 's1',
+            warehouse_id: 'w1',
+            product_id: 'p1',
+            quantity_on_hand: 3,
+            quantity_reserved: 1,
+          },
+          { id: 's2', warehouse_id: 'w2', product_id: 'p2', quantity_on_hand: -1 },
+        ],
+        complete: true,
+      },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide empty warehouses' }));
+    expect(screen.getByText('Annex')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Warehouse status'), { target: { value: 'reserved' } });
+    expect(screen.queryByText('Annex')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find warehouses'), { target: { value: 'Cairo' } });
+    expect(screen.getByText('Main')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide empty warehouses' }));
+  });
+
+  it('blocks downloads of partial stock data', () => {
+    reads['entity:StockLevel:inventory-warehouse-overview'] = {
+      data: { items: [], complete: false },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    expect(
+      screen.getByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toHaveProperty('disabled', true);
+  });
+
   it('shows every warehouse as a card and, as a table, sorts and totals them', () => {
     show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
     expect(screen.getByRole('list', { name: 'Warehouses' })).toBeTruthy();
@@ -995,6 +1117,32 @@ describe('WarehouseOverviewPage', () => {
 });
 
 describe('MovementFlowPage', () => {
+  it('hides export without the inventory report export permission', () => {
+    denied.add('inventory_reports:export');
+    show(MovementFlowPage, '/erp/inventory/flow');
+    expect(screen.getByLabelText('Flow')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Download Stock flow .* as CSV/ })).toBeNull();
+  });
+
+  it('filters incoming and outgoing movements and retains type in the ledger link', () => {
+    show(MovementFlowPage, '/erp/inventory/flow?type=sale');
+    expect(screen.getByRole('link', { name: 'Stock ledger' }).getAttribute('href')).toContain(
+      'f.movement_type=sale',
+    );
+    fireEvent.change(screen.getByLabelText('Movement direction'), { target: { value: 'in' } });
+    expect(screen.getByText('No matching movements')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download Stock flow .* as CSV/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.change(screen.getByLabelText('Movement direction'), { target: { value: 'out' } });
+    expect(screen.getByLabelText('Flow').textContent).toContain('Net change-2');
+    expect(screen.getByRole('button', { name: /Download Stock flow .* as CSV/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('shows the flow figures and when they were read', () => {
     show(MovementFlowPage, '/erp/inventory/flow');
     expect(screen.getByLabelText('Flow')).toBeTruthy();
@@ -1365,6 +1513,80 @@ describe('ValuationReportPage', () => {
 });
 
 describe('CogsReportPage', () => {
+  it('compares all products using server totals even with a filter and truncated detail', () => {
+    const current = reads['entity:StockMovement:cogs:']?.data as Record<string, unknown>;
+    reads['entity:StockMovement:cogs:2026-01-01:2026-01-31'] = {
+      data: { ...current, total: 60, truncated: true },
+      error: null,
+    };
+    reads['entity:StockMovement:cogs:2025-12-01:2025-12-31'] = {
+      data: { ...current, total: 40 },
+      error: null,
+    };
+    show(CogsReportPage, '/erp/inventory/cogs?range=custom&from=2026-01-01&to=2026-01-31&q=bolt');
+    fireEvent.click(screen.getByRole('switch', { name: /Compare previous period/ }));
+    expect(where()).toContain('compare=previous');
+    expect(screen.getByText(/Previous period/).textContent).toMatch(/40\.00.*20\.00.*\+50%/);
+    expect(screen.getByText(/Period total/).textContent).toContain('60.00');
+    expect(screen.queryByText(/of period/)).toBeNull();
+  });
+
+  it('uses true category shares and supports toggling a category from its breakdown', () => {
+    show(CogsReportPage, '/erp/inventory/cogs');
+    const hardware = screen.getByRole('button', { name: /Hardware/ });
+    expect(hardware.textContent).toContain('88.2% of period');
+    fireEvent.click(hardware);
+    expect(where()).toContain('category=Hardware');
+    expect(screen.queryByText('Glue')).toBeNull();
+    fireEvent.click(hardware);
+    expect(screen.getByText('Glue')).toBeTruthy();
+  });
+
+  it('filters net returns and zero-unit adjustments without inventing average costs', () => {
+    reads['entity:StockMovement:cogs:'] = {
+      data: {
+        rows: [
+          {
+            productId: 'a',
+            name: 'Adjustment',
+            category: 'Hardware',
+            units: 0,
+            cogs: 10,
+            avgUnitCost: 0,
+          },
+          {
+            productId: 'b',
+            name: 'Refund',
+            category: 'Chemicals',
+            units: -1,
+            cogs: -4,
+            avgUnitCost: 4,
+          },
+        ],
+        total: 6,
+        truncated: false,
+      },
+      error: null,
+    };
+    show(CogsReportPage, '/erp/inventory/cogs?kind=returns');
+    expect(screen.getByText('Refund')).toBeTruthy();
+    expect(screen.queryByText('Adjustment')).toBeNull();
+    expect(screen.queryByText(/of period/)).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product activity' }), {
+      target: { value: 'zero-units' },
+    });
+    expect(screen.getByText('No net units')).toBeTruthy();
+    expect(screen.getByText('Adjustment').closest('tr')?.textContent).toContain('—');
+    expect(screen.queryByText('Refund')).toBeNull();
+  });
+
+  it('does not widen an invalid custom date into an unbounded report', () => {
+    show(CogsReportPage, '/erp/inventory/cogs?range=custom&from=2026-02-30&to=2026-03-01');
+    expect(screen.getByText('Enter valid dates for the report.')).toBeTruthy();
+    expect(readKeys.some((key) => key?.startsWith('entity:StockMovement:cogs:'))).toBe(false);
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toHaveProperty('disabled', true);
+  });
+
   it('reads a category filter from the address and clears search and category together', () => {
     show(CogsReportPage, '/erp/inventory/cogs?category=Hardware&q=glue');
     expect(screen.getByText('No product matches “glue”')).toBeTruthy();
@@ -1435,6 +1657,62 @@ describe('CogsReportPage', () => {
 });
 
 describe('LandedCostPage', () => {
+  it('filters allocation history by bill and status and clears both filters', () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs?q=bl-7');
+    const table = within(screen.getByRole('table', { name: 'Landed cost allocations' }));
+    expect(table.getByText('GR-1')).toBeTruthy();
+    expect(table.queryByText('GR-3')).toBeNull();
+    expect(table.getByText('Total shown')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reversed' }));
+    expect(where()).toContain('status=reversed');
+    expect(screen.getByText('No matching allocations')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/erp/inventory/landed-costs');
+    expect(table.getByText('GR-3')).toBeTruthy();
+  });
+
+  it('projects receipt costs and requires acknowledgement of a repeated bill', async () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r1');
+    const sheet = within(screen.getByRole('dialog', { name: 'Allocate landed costs' }));
+    fireEvent.change(sheet.getByLabelText(/Bill number/), { target: { value: ' bl-7 ' } });
+    fireEvent.change(sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }), {
+      target: { value: '1.005' },
+    });
+    expect(sheet.getByText('$51.01')).toBeTruthy();
+    const form = sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }).closest('form')!;
+    fireEvent.submit(form);
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole('checkbox', { name: /another charge/ }));
+    callErpFunction.mockResolvedValueOnce({
+      total_cost: 1.02,
+      method: 'by_value',
+      allocations: [],
+    });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(await screen.findByText(/\$1\.02 spread over/)).toBeTruthy();
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open a posting sheet from a direct link without permission', () => {
+    denied.add('landedcost:create');
+    show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r1');
+    expect(screen.queryByRole('dialog', { name: 'Allocate landed costs' })).toBeNull();
+  });
+
+  it('does not treat receipts as uncosted when allocations are incomplete', () => {
+    const read = reads['entity:GoodsReceipt:landed'];
+    reads['entity:GoodsReceipt:landed'] = {
+      data: { ...(read?.data as Record<string, unknown>), incomplete: true },
+      error: null,
+    };
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    expect(
+      screen.queryByRole('list', { name: 'Received deliveries without landed costs' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allocate costs' })).toHaveProperty('disabled', true);
+  });
+
   it('lists the allocations with their total and opens the form with n', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs');
     const table = screen.getByRole('table', {
@@ -1516,10 +1794,10 @@ describe('LandedCostPage', () => {
 
   it('keeps a reversed cost in the list, out of the total, and not reversible again', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs');
-    expect(screen.getByText('Reversed')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
+    expect(within(table).getByText('Reversed')).toBeTruthy();
     expect(screen.getAllByText('$50.00').length).toBeGreaterThan(1);
     expect(screen.queryByText('$75.00')).toBeNull();
-    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
     fireEvent.click(within(table).getByText('GR-3'));
     const sheet = screen.getByRole('dialog', { name: 'GR-3' });
     expect(within(sheet).getByText(/Wrong receipt/)).toBeTruthy();

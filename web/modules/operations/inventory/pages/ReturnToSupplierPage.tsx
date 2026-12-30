@@ -13,12 +13,13 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { localDayOf, localIsoDay } from '@erp/kit/days';
+import { isIsoDay, localDayOf, localIsoDay } from '@erp/kit/days';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { formatDate, formatMoney, formatQuantity } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -48,10 +49,14 @@ const COLUMNS = ['Item', 'Received', 'Already returned', 'Still held', 'Send bac
  * order can be told to expect the goods again.
  */
 export default function ReturnToSupplierPage() {
+  const [receiptId] = useQueryParam('receipt', '');
+  return <SupplierReturn key={receiptId} receiptId={receiptId} />;
+}
+
+function SupplierReturn({ receiptId }: { readonly receiptId: string }) {
   const toast = useToast();
   const can = useErpCan();
-  const currency = useErpCompany()?.currency;
-  const [receiptId] = useQueryParam('receipt', '');
+  const companyCurrency = useErpCompany()?.currency;
   const today = localIsoDay();
   const [returnId, setReturnId] = useState(() => crypto.randomUUID());
   const [entries, setEntries] = useState<ReadonlyMap<number, ReturnEntry>>(new Map());
@@ -62,15 +67,19 @@ export default function ReturnToSupplierPage() {
   const [error, setError] = useState<string | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const [result, setResult] = useState<ReturnToSupplierResult | null>(null);
   const formRef = useRef<HTMLElement>(null);
   const idBase = useId();
 
-  const receipt = useErpResource(
+  const receipt = useReviewResource(
     receiptId ? `entity:GoodsReceipt:return:${receiptId}` : null,
     (signal) => getEntity('GoodsReceipt', receiptId, signal),
   );
   const current = receipt.data;
+  const currency = str(current?.['currency']) || companyCurrency;
+  const stale = receipt.lastError ?? receipt.error;
+  const ready = !receipt.loading && !stale && can('purchaseorder:receive');
   const past = current ? pastReturns(current) : [];
   const lines = current ? heldLines(current, past) : [];
   const unnamed = [...new Set(lines.filter((l) => !l.name && l.productId).map((l) => l.productId))];
@@ -105,6 +114,17 @@ export default function ReturnToSupplierPage() {
   };
 
   const open = lines.filter((l) => l.held > 0);
+  const unavailable = [...entries].some(
+    ([index, entry]) =>
+      (entry.serials.length > 0 || Number(entry.quantity) > 0) &&
+      !open.some((line) => line.index === index),
+  );
+  const selected = open.filter((line) => quantityOf(line) > 0);
+  const clearSelection = () => {
+    setEntries(new Map());
+    setProblems(new Map());
+    setError(null);
+  };
   const value = open.reduce((sum, l) => {
     const qty = quantityOf(l);
     return Number.isFinite(qty) && qty > 0 ? sum + qty * l.unitCost : sum;
@@ -115,7 +135,8 @@ export default function ReturnToSupplierPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || !current) return;
+    if (saving || submitting.current || !current || !ready || !posted || result || unavailable)
+      return;
     const found = new Map<number, string>();
     const picked: Record<string, unknown>[] = [];
     for (const line of open) {
@@ -127,6 +148,11 @@ export default function ReturnToSupplierPage() {
         found.set(line.index, 'Use at most four decimal places.');
       else if (qty > line.held)
         found.set(line.index, `Only ${formatQuantity(line.held)} is still held from this line.`);
+      else if (
+        line.tracked &&
+        entryOf(line).serials.some((serial) => !line.serials.includes(serial))
+      )
+        found.set(line.index, 'A selected serial number is no longer available. Review this line.');
       else
         picked.push({
           line: line.index,
@@ -150,7 +176,11 @@ export default function ReturnToSupplierPage() {
       setError('Enter how much of at least one line goes back.');
       return;
     }
-    if (date > today || (minDay && date && date < minDay)) {
+    if (!isIsoDay(date)) {
+      setError('Choose the day the goods went back.');
+      return;
+    }
+    if (date > today || (minDay && date < minDay)) {
       setError(
         date > today
           ? 'The return date cannot be in the future.'
@@ -158,6 +188,7 @@ export default function ReturnToSupplierPage() {
       );
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -170,7 +201,7 @@ export default function ReturnToSupplierPage() {
         lines: picked,
       });
       refreshStock();
-      for (const prefix of ['entity:GoodsReceipt', 'entity:PurchaseOrder'])
+      for (const prefix of ['entity:GoodsReceipt', 'entity:PurchaseOrder', 'entity:Invoice:'])
         invalidateErpResources(prefix);
       toast.push(
         done?.already_returned ? 'This return was already posted' : 'Goods sent back',
@@ -180,6 +211,7 @@ export default function ReturnToSupplierPage() {
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The goods were not sent back.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -187,7 +219,7 @@ export default function ReturnToSupplierPage() {
   const again = () => {
     setResult(null);
     setReturnId(crypto.randomUUID());
-    setEntries(new Map());
+    clearSelection();
     setReason('');
     setReplace(false);
     setDate(today);
@@ -279,144 +311,202 @@ export default function ReturnToSupplierPage() {
     );
   } else {
     body = (
-      <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
+      <ErpStack as="form" ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
         {error && <ErpFormError>{error}</ErpFormError>}
-        <ErpSection title="What goes back" count={open.length} collapsible={false}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-start">
-              <thead>
-                <tr className={cn(chromeText.xs, 'text-ink3')}>
-                  {COLUMNS.map((c, i) => (
-                    <th
-                      key={c}
-                      scope="col"
-                      className={cn(CELL, 'font-medium', i ? 'text-end' : 'text-start')}
-                    >
-                      {c}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-edge">
-                {open.map((line) => {
-                  const label = labelOf(line);
-                  const entry = entryOf(line);
-                  const problem = problems.get(line.index);
-                  const problemId = `${idBase}-${line.index}-problem`;
-                  return (
-                    <tr key={line.index} className="align-top">
-                      <td className={CELL}>
-                        <span className={cn(chromeText.sm, 'block font-medium text-ink')}>
-                          {label}
-                        </span>
-                        {line.unitCost > 0 && (
-                          <span className={cn(chromeText.xs, 'text-ink3')}>
-                            {`${formatMoney(line.unitCost, currency)} each`}
-                          </span>
-                        )}
-                        {line.tracked && (
-                          <SerialPicks
-                            serials={line.serials}
-                            picked={entry.serials}
-                            onToggle={(serial, on) => toggleSerial(line, serial, on)}
-                          />
-                        )}
-                        {problem && (
-                          <p id={problemId} role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                            {problem}
-                          </p>
-                        )}
-                      </td>
-                      {[line.received, line.returned, line.held].map((n, i) => (
-                        <td
-                          key={i}
-                          className={cn(
-                            CELL,
-                            chromeText.sm,
-                            'erp-num text-end',
-                            i === 2 && 'font-medium',
-                          )}
+        {unavailable && (
+          <ErpFormError>
+            A selected line is no longer available. Clear the selection and review the remaining
+            goods.
+          </ErpFormError>
+        )}
+        {stale && (
+          <LoadFailed
+            title="Could not refresh the receipt"
+            error={stale}
+            onRetry={receipt.reload}
+          />
+        )}
+        <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
+          <ErpStack>
+            <ErpSection title="What goes back" count={open.length} collapsible={false}>
+              <div className="overflow-x-auto">
+                <table className="w-full text-start">
+                  <thead>
+                    <tr className={cn(chromeText.xs, 'text-ink3')}>
+                      {COLUMNS.map((c, i) => (
+                        <th
+                          key={c}
+                          scope="col"
+                          className={cn(CELL, 'font-medium', i ? 'text-end' : 'text-start')}
                         >
-                          {formatQuantity(n)}
-                        </td>
+                          {c}
+                        </th>
                       ))}
-                      <td className={cn(CELL, 'text-end')}>
-                        {line.tracked ? (
-                          <span className={cn(chromeText.sm, 'erp-num text-ink2')}>
-                            {formatQuantity(entry.serials.length)}
-                          </span>
-                        ) : (
-                          <TextInput
-                            type="number"
-                            min={0}
-                            step="any"
-                            inputMode="decimal"
-                            aria-label={`${label}: quantity to send back`}
-                            aria-invalid={problem ? true : undefined}
-                            aria-describedby={problem ? problemId : undefined}
-                            className="ms-auto w-24 text-end"
-                            value={entry.quantity}
-                            onChange={(e) => setEntry(line, { quantity: e.target.value })}
-                          />
-                        )}
-                      </td>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </ErpSection>
+                  </thead>
+                  <tbody className="divide-y divide-edge">
+                    {open.map((line) => {
+                      const label = labelOf(line);
+                      const entry = entryOf(line);
+                      const problem = problems.get(line.index);
+                      const problemId = `${idBase}-${line.index}-problem`;
+                      return (
+                        <tr key={line.index} className="align-top">
+                          <td className={CELL}>
+                            <span className={cn(chromeText.sm, 'block font-medium text-ink')}>
+                              {label}
+                            </span>
+                            {line.unitCost > 0 && (
+                              <span className={cn(chromeText.xs, 'text-ink3')}>
+                                {`${formatMoney(line.unitCost, currency)} each`}
+                              </span>
+                            )}
+                            {line.tracked && (
+                              <SerialPicks
+                                serials={line.serials}
+                                picked={entry.serials}
+                                onToggle={(serial, on) => toggleSerial(line, serial, on)}
+                              />
+                            )}
+                            <Btn
+                              type="button"
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Use all held for ${label}, line ${line.index + 1}`}
+                              disabled={
+                                !ready || (line.tracked && line.serials.length !== line.held)
+                              }
+                              onClick={() =>
+                                setEntry(
+                                  line,
+                                  line.tracked
+                                    ? { serials: line.serials }
+                                    : { quantity: String(line.held) },
+                                )
+                              }
+                            >
+                              Use all held
+                            </Btn>
+                            {problem && (
+                              <p
+                                id={problemId}
+                                role="alert"
+                                className={cn(chromeText.xs, 'text-bad')}
+                              >
+                                {problem}
+                              </p>
+                            )}
+                          </td>
+                          {[line.received, line.returned, line.held].map((n, i) => (
+                            <td
+                              key={i}
+                              className={cn(
+                                CELL,
+                                chromeText.sm,
+                                'erp-num text-end',
+                                i === 2 && 'font-medium',
+                              )}
+                            >
+                              {formatQuantity(n)}
+                            </td>
+                          ))}
+                          <td className={cn(CELL, 'text-end')}>
+                            {line.tracked ? (
+                              <span className={cn(chromeText.sm, 'erp-num text-ink2')}>
+                                {formatQuantity(entry.serials.length)}
+                              </span>
+                            ) : (
+                              <TextInput
+                                type="number"
+                                min={0}
+                                max={line.held}
+                                step="any"
+                                inputMode="decimal"
+                                aria-label={`${label}: quantity to send back`}
+                                aria-invalid={problem ? true : undefined}
+                                aria-describedby={problem ? problemId : undefined}
+                                className="ms-auto w-24 text-end"
+                                value={entry.quantity}
+                                onChange={(e) => setEntry(line, { quantity: e.target.value })}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </ErpSection>
 
-        <ErpSection title="Details" padded collapsible={false}>
-          <ErpStack tight>
-            <ErpGrid min="12rem" fit>
-              <Field label="Returned on" hint="Leave as today unless they left earlier.">
-                <TextInput
-                  type="date"
-                  value={date}
-                  min={minDay}
-                  max={today}
-                  onChange={(e) => setDate(e.target.value)}
-                />
-              </Field>
-              <Field label="Reason">
-                <TextArea
-                  rows={2}
-                  value={reason}
-                  placeholder="Damaged, wrong item, not ordered…"
-                  onChange={(e) => setReason(e.target.value)}
-                />
-              </Field>
-            </ErpGrid>
-            {orderId && (
-              <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink2')}>
-                <input
-                  type="checkbox"
-                  className="size-4 accent-[var(--accent)]"
-                  checked={replace}
-                  onChange={(e) => setReplace(e.target.checked)}
-                />
-                The supplier will send them again
-                <span className={cn(chromeText.xs, 'text-ink3')}>
-                  (the order expects them again)
-                </span>
-              </label>
-            )}
+            <ErpSection title="Details" padded collapsible={false}>
+              <ErpStack tight>
+                <ErpGrid min="12rem" fit>
+                  <Field label="Returned on" hint="Leave as today unless they left earlier.">
+                    <TextInput
+                      type="date"
+                      value={date}
+                      min={minDay}
+                      max={today}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Reason">
+                    <TextArea
+                      rows={2}
+                      value={reason}
+                      placeholder="Damaged, wrong item, not ordered…"
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </Field>
+                </ErpGrid>
+                {orderId && (
+                  <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink2')}>
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-[var(--accent)]"
+                      checked={replace}
+                      onChange={(e) => setReplace(e.target.checked)}
+                    />
+                    The supplier will send them again
+                    <span className={cn(chromeText.xs, 'text-ink3')}>
+                      (the order expects them again)
+                    </span>
+                  </label>
+                )}
+              </ErpStack>
+            </ErpSection>
           </ErpStack>
-        </ErpSection>
-
+        </fieldset>
         <ErpToolbar
           label="Return value"
+          start={
+            <Btn
+              type="button"
+              variant="quiet"
+              disabled={saving || !entries.size}
+              onClick={clearSelection}
+            >
+              Clear selection
+            </Btn>
+          }
           end={
             <>
+              <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
+                {selected.length} of {open.length} lines selected
+              </span>
               <span className={cn(chromeText.sm, 'self-center text-ink2')}>
                 Estimated value{' '}
                 <span className="erp-num font-semibold text-ink">
                   {formatMoney(value, currency)}
                 </span>
               </span>
-              <Btn variant="primary" type="submit" loading={saving}>
+              <Btn
+                variant="primary"
+                type="submit"
+                loading={saving}
+                disabled={!ready || saving || unavailable}
+              >
                 {saving ? 'Sending back…' : 'Send back to supplier'}
               </Btn>
             </>

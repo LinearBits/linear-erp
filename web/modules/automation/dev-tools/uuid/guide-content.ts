@@ -137,7 +137,7 @@ export const FAQ: FaqEntry[] = [
   {
     question: 'Are the UUIDs on this page generated on a server?',
     answer:
-      "No. Every identifier is generated locally in your browser using the Web Crypto API's crypto.getRandomValues, and nothing you generate, paste, or validate is ever transmitted anywhere. That means the values are safe to use in production and the tool keeps working with your network disconnected. Pins, history, and preferences are stored only in your browser's local storage, and the Settings panel can export or erase all of it at any time.",
+      'Generation runs in your browser. Pins, recent identifiers, history and preferences are saved locally and can sync to your account. Use Settings to export or clear saved data.',
   },
 ];
 

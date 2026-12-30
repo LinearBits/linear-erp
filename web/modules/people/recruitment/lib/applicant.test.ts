@@ -62,4 +62,14 @@ describe('applicant from a handed-over résumé', () => {
       'https://mayachen.dev/',
     ]);
   });
+
+  it('rejects credential-bearing links and invalid application dates', () => {
+    const draft = { ...applicantDraft(handoff, '2026-11-29'), job_posting_id: 'p1' };
+    expect(
+      applicantPayload({ ...draft, resume_url: 'https://name:pass@example.com/cv' }),
+    ).toMatchObject({ field: 'resume_url' });
+    expect(applicantPayload({ ...draft, applied_date: '2026-02-30' })).toMatchObject({
+      field: 'applied_date',
+    });
+  });
 });

@@ -17,6 +17,7 @@ const RECEIPT_FIELDS = [
 export interface ReceiptCosts {
   readonly count: number;
   readonly total: number;
+  readonly references?: readonly string[];
 }
 
 export interface LandedReceipts {
@@ -24,6 +25,7 @@ export interface LandedReceipts {
   readonly total: number;
   /** The landed costs each receipt in `items` carries, reversed ones left out. */
   readonly costs: ReadonlyMap<string, ReceiptCosts>;
+  readonly incomplete?: boolean;
 }
 
 /**
@@ -47,7 +49,7 @@ export async function loadLandedReceipts(signal: AbortSignal): Promise<LandedRec
       page: p,
       size,
       filter: { goods_receipt_id: { $in: ids } },
-      fields: ['id', 'goods_receipt_id', 'total_cost', 'status'],
+      fields: ['id', 'goods_receipt_id', 'total_cost', 'status', 'bill_reference'],
       signal,
     }),
   );
@@ -55,10 +57,16 @@ export async function loadLandedReceipts(signal: AbortSignal): Promise<LandedRec
     if (str(cost['status']) === 'reversed') continue;
     const receipt = str(cost['goods_receipt_id']);
     const before = totals.get(receipt);
+    const reference = str(cost['bill_reference']).trim();
     totals.set(receipt, {
       count: (before?.count ?? 0) + 1,
       total: (before?.total ?? 0) + num(cost['total_cost']),
+      ...(reference
+        ? { references: [...(before?.references ?? []), reference] }
+        : before?.references
+          ? { references: before.references }
+          : {}),
     });
   }
-  return { items: page.items, total: page.total, costs: totals };
+  return { items: page.items, total: page.total, costs: totals, incomplete: costs.truncated };
 }

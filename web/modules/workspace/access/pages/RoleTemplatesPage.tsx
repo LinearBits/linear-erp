@@ -18,7 +18,7 @@ import {
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -147,14 +147,19 @@ export default function RoleTemplatesPage() {
   const [query, setQuery] = useQueryText('q');
   const [category, setCategory] = useQueryParam('category', '');
   const [openId, setOpenId] = useQueryParam('template', '');
-  const templates = useErpResource('access:role-templates', loadTemplates);
-  const baseRoles = useErpResource(openId ? 'access:role-templates:base' : null, loadBaseRoles);
+  const templates = useReviewResource('access:role-templates', loadTemplates);
+  const baseRoles = useReviewResource(openId ? 'access:role-templates:base' : null, loadBaseRoles);
+  const error = templates.lastError || templates.error;
+  const baseError = baseRoles.lastError || baseRoles.error;
   const all = useMemo(() => templates.data ?? [], [templates.data]);
   const categories = useMemo(() => templateCategories(all), [all]);
   const shown = useMemo(() => filterTemplates(all, query, category), [all, query, category]);
   const totalUsage = useMemo(() => all.reduce((sum, t) => sum + t.usage, 0), [all]);
   const open = (openId && all.find((t) => t.id === openId)) || null;
-  const openTemplate = (t: RoleTemplate) => setOpenId(t.id);
+  const ready = !templates.loading && !error;
+  const openTemplate = (t: RoleTemplate) => {
+    if (ready) setOpenId(t.id);
+  };
   const cursor = useListCursor(shown, (t) => t.id, { onOpen: openTemplate });
   const [dirty, setDirty] = useState(false);
   const { guard, prompt } = useUnsavedChanges(dirty);
@@ -218,7 +223,7 @@ export default function RoleTemplatesPage() {
                   value={query}
                   onChange={setQuery}
                   label="Search templates"
-                  placeholder="Search templates"
+                  placeholder="Name, area or permission"
                   className="max-w-xs min-w-[12rem] flex-1"
                   slashFocus
                 />
@@ -255,18 +260,18 @@ export default function RoleTemplatesPage() {
               </>
             }
           />
-          {templates.data && templates.lastError && (
+          {templates.data && error && (
             <RefreshFailed
               quiet
               what="the role templates"
-              error={templates.lastError}
+              error={error}
               onRetry={templates.reload}
             />
           )}
-          {templates.error && !templates.data ? (
+          {error && !templates.data ? (
             <LoadFailed
               title="Role templates could not load"
-              error={templates.error}
+              error={error}
               onRetry={templates.reload}
             />
           ) : !templates.data ? (
@@ -326,7 +331,7 @@ export default function RoleTemplatesPage() {
       >
         {open && (
           <>
-            {baseRoles.error && (
+            {baseError && (
               <div className="mb-2 flex flex-wrap items-center gap-2" role="status">
                 <span className={cn(chromeText.xs, 'text-ink3')}>
                   Base role details could not load; comparison may be incomplete.
@@ -343,6 +348,8 @@ export default function RoleTemplatesPage() {
               template={open}
               base={baseRoles.data?.get(open.baseRole)}
               baseLoading={baseRoles.loading}
+              blocked={!ready || Boolean(baseError || baseRoles.loading)}
+              templates={all}
               onDirtyChange={setDirty}
               guard={guard}
             />

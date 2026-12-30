@@ -6,10 +6,14 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectErpWorkspace, resetErpSessionForTests } from '@erp-platform/api/session';
+import * as client from '@erp-platform/api/client';
+import { readDeliveries } from '../lib/webhookLogs';
 
 const mocks = vi.hoisted(() => ({
   fixtures: {} as Record<string, unknown>,
   errors: {} as Record<string, string>,
+  loaders: new Map<string, (signal: AbortSignal) => unknown>(),
+  reload: vi.fn(),
 }));
 
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
@@ -36,13 +40,16 @@ vi.mock('@erp/hooks/useErpSession', async (importOriginal) => {
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string | null) => ({
-    data: key === null ? undefined : mocks.fixtures[key],
-    loading: false,
-    error: key === null ? null : (mocks.errors[key] ?? null),
-    errorStatus: null,
-    reload: vi.fn(),
-  }),
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => unknown) => {
+    if (key) mocks.loaders.set(key, load);
+    return {
+      data: key === null ? undefined : mocks.fixtures[key],
+      loading: false,
+      error: key === null ? null : (mocks.errors[key] ?? null),
+      errorStatus: null,
+      reload: () => mocks.reload(key),
+    };
+  },
 }));
 
 vi.mock('@erp/hooks/useErpWorkspaces', () => ({
@@ -59,6 +66,7 @@ import { RoleDetail } from './RoleDetail';
 import SecurityPage from './SecurityPage';
 import SsoPage from './SsoPage';
 import WebhookDeliveriesPage from './WebhookDeliveriesPage';
+import { DeliveryDetail } from './DeliveryDetail';
 
 function renderAt(element: ReactNode, path = '/', route = '/') {
   return render(
@@ -103,7 +111,136 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  mocks.loaders.clear();
+  mocks.reload.mockClear();
   resetErpSessionForTests();
+});
+
+describe('Webhook delivery checks', () => {
+  const destination = 'https://hooks.example.test/current';
+  const delivery = {
+    webhook_id: 'w-1',
+    id: 'd-1',
+    event: 'sale.created',
+    url: 'https://hooks.example.test/original',
+    status_code: 500,
+    dead_letter: true,
+    payload_snapshot: { value: 42 },
+  };
+  const row = readDeliveries({ items: [delivery] }).rows[0]!;
+  const show = () =>
+    renderAt(
+      <DeliveryDetail webhookId="w-1" row={row} retryUrl={destination} onRetried={vi.fn()} />,
+    );
+
+  it('reads an exact delivery from a direct link outside the current page and rejects mismatches', async () => {
+    const call = vi
+      .spyOn(client, 'callErpFunction')
+      .mockResolvedValueOnce({ items: [{ ...delivery, webhook_id: 'w-2' }] });
+    mocks.fixtures['access:webhook:w-1'] = { id: 'w-1', url: destination, status: 'active' };
+    mocks.fixtures['access:webhook-deliveries:w-1:list:::1'] = { rows: [], total: 0 };
+    renderAt(<WebhookDeliveriesPage />, '/webhooks/w-1?delivery=d-1', '/webhooks/:webhookId');
+    expect(screen.getByRole('dialog', { name: 'Delivery details' })).toBeTruthy();
+    const signal = new AbortController().signal;
+    const read = mocks.loaders.get('access:webhook-log:d-1')!;
+    await expect(read(signal)).rejects.toThrow('could not be verified');
+    expect(call).toHaveBeenCalledWith(
+      'getWebhookLogs',
+      { webhook_id: 'w-1', log_id: 'd-1', page: 1, size: 1 },
+      signal,
+    );
+  });
+
+  it('disables retry until a full delivery is verified and lets the user refresh it', () => {
+    show();
+    const send = screen.getByRole('button', { name: 'Send again' });
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(send);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
+    expect(mocks.reload).toHaveBeenCalledWith('access:webhook-log:d-1');
+  });
+
+  it('keeps retry focus when the latest delivery check fails', () => {
+    mocks.fixtures['access:webhook-log:d-1'] = row;
+    const view = show();
+    const send = screen.getByRole('button', { name: 'Send again' });
+    send.focus();
+    mocks.errors['access:webhook-log:d-1'] = 'Network down';
+    view.rerender(
+      <MemoryRouter>
+        <Routes>
+          <Route
+            path="/"
+            element={
+              <DeliveryDetail
+                webhookId="w-1"
+                row={row}
+                retryUrl={destination}
+                onRetried={vi.fn()}
+              />
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(document.activeElement).toBe(send);
+    expect(send.getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Could not load what was sent. Network down')).toBeTruthy();
+  });
+
+  it('refreshes the webhook and log together and restricts test sends when paused', () => {
+    mocks.fixtures['access:webhook:w-1'] = { id: 'w-1', url: destination, status: 'inactive' };
+    mocks.fixtures['access:webhook-deliveries:w-1:list:::1'] = { rows: [], total: 0 };
+    renderAt(<WebhookDeliveriesPage />, '/webhooks/w-1', '/webhooks/:webhookId');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Send test event' }).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(mocks.reload).toHaveBeenCalledWith('access:webhook:w-1');
+    expect(mocks.reload).toHaveBeenCalledWith('access:webhook-deliveries:w-1:list:::1');
+    expect(mocks.reload).toHaveBeenCalledWith('access:webhook-deliveries:w-1:counts');
+    fireEvent.change(screen.getByLabelText('Sort deliveries'), { target: { value: 'created_at' } });
+    expect(mocks.loaders.has('access:webhook-deliveries:w-1:list:::1:created_at')).toBe(true);
+  });
+
+  it('checks the destination again before retrying and stops when it changed', async () => {
+    mocks.fixtures['access:webhook-log:d-1'] = row;
+    const call = vi
+      .spyOn(client, 'callErpFunction')
+      .mockResolvedValueOnce({ items: [delivery] })
+      .mockResolvedValueOnce({
+        items: [{ id: 'w-1', status: 'active', url: 'https://hooks.example.test/changed' }],
+      });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain(destination);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send again' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(call).toHaveBeenCalledTimes(2);
+  });
+
+  it('confirms a verified retry once and prevents duplicate sends after acceptance', async () => {
+    mocks.fixtures['access:webhook-log:d-1'] = row;
+    const call = vi
+      .spyOn(client, 'callErpFunction')
+      .mockResolvedValueOnce({ items: [delivery] })
+      .mockResolvedValueOnce({ items: [{ id: 'w-1', status: 'active', url: destination }] })
+      .mockResolvedValueOnce({ success: true });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Send again' }));
+    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', {
+      name: 'Send again',
+    });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(screen.getByText('Accepted on retry')).toBeTruthy());
+    expect(call).toHaveBeenCalledTimes(3);
+    expect(call).toHaveBeenLastCalledWith('retryDeadLetter', { log_id: 'd-1' });
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+  });
 });
 
 describe('Give someone a role', () => {

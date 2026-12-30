@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -13,7 +13,7 @@ import {
   type ReplacedCard,
   type ReplaceReason,
 } from '../lib/giftCards';
-import { replaceGiftCard } from '../lib/giftCardsApi';
+import { invalidateGiftCards, replaceGiftCard } from '../lib/giftCardsApi';
 
 /**
  * Replaces a lost, stolen, or damaged card that still holds money: a new card
@@ -34,18 +34,33 @@ export function ReplaceCardSheet({
   const formId = useId();
   const [reason, setReason] = useState<ReplaceReason>('lost');
   const [saving, setSaving] = useState(false);
+  const submitted = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const code = String(card['card_number'] ?? '');
   const held = formatMoney(Number(card['balance']) || 0, cardCurrency(card, currency));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (submitted.current) return;
+    submitted.current = true;
     setSaving(true);
     setError(null);
     try {
-      onReplaced(await replaceGiftCard(String(card.id), reason));
+      const replacement = await replaceGiftCard(String(card.id), reason);
+      if (
+        (replacement.replacedId && replacement.replacedId !== card.id) ||
+        (replacement.replacedCardNumber && replacement.replacedCardNumber !== code) ||
+        replacement.id === card.id
+      ) {
+        invalidateGiftCards();
+        setError(
+          'The returned card does not match this replacement. Refresh the ledger before continuing.',
+        );
+        return;
+      }
+      onReplaced(replacement);
     } catch (err) {
+      submitted.current = false;
       setError(errorText(err, 'The card was not replaced.'));
     } finally {
       setSaving(false);
@@ -63,7 +78,13 @@ export function ReplaceCardSheet({
           <Btn variant="quiet" onClick={onClose} disabled={saving}>
             Keep card
           </Btn>
-          <Btn variant="primary" type="submit" form={formId} loading={saving}>
+          <Btn
+            variant="primary"
+            type="submit"
+            form={formId}
+            loading={saving}
+            disabled={submitted.current}
+          >
             Replace card
           </Btn>
         </>

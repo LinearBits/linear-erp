@@ -1,6 +1,7 @@
 import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import type { PlanLimits } from '@erp/kit/planLimits';
+import { collectPages } from '@erp/kit/collectPages';
 import { readMfa, readPairingMode, type MfaEnforcement, type PairingMode } from './workspaceAdmin';
 
 /**
@@ -252,8 +253,7 @@ export interface Invoice {
   readonly status: string;
   readonly currency: string;
   readonly total: number;
-  readonly amountDue: number;
-  readonly amountPaid: number;
+  readonly amountRemaining: number | null;
   readonly periodStart: string;
   readonly periodEnd: string;
   readonly dueDate: string;
@@ -338,19 +338,43 @@ export async function listPaymentMethods(signal: AbortSignal): Promise<PaymentMe
   }));
 }
 
-export async function listInvoices(size: number, signal: AbortSignal): Promise<Invoice[]> {
-  return rows(
-    await erpRequest('/api/v1/billing/invoices', {
-      signal,
-      query: { page: '1', size: String(size) },
-    }),
-  ).map((r) => ({
+function invoiceBalance(row: Record<string, unknown>): number | null {
+  const remaining = row['amount_remaining'];
+  if (typeof remaining === 'number' && Number.isSafeInteger(remaining))
+    return Math.max(0, remaining);
+  const due = row['amount_due'];
+  const paid = row['amount_paid'];
+  if (
+    typeof due !== 'number' ||
+    !Number.isSafeInteger(due) ||
+    typeof paid !== 'number' ||
+    !Number.isSafeInteger(paid)
+  )
+    return null;
+  return Math.max(0, due - paid);
+}
+
+export async function listInvoices(signal: AbortSignal) {
+  const result = await collectPages(
+    async (page, size) => {
+      const payload = await erpRequest<{ meta?: { total?: number } }>('/api/v1/billing/invoices', {
+        signal,
+        query: { page: String(page), size: String(size) },
+      });
+      const items = rows(payload);
+      const total = payload.meta?.total;
+      if (typeof total !== 'number' || !Number.isSafeInteger(total) || total < 0)
+        throw new Error('The billing service did not return an invoice count.');
+      return { items, total };
+    },
+    { size: 100, maxPages: 5 },
+  );
+  const items = result.items.map((r) => ({
     id: text(r['stripe_invoice_id']) || text(r['id']),
     status: text(r['status']),
-    currency: text(r['currency']),
+    currency: text(r['currency']).toUpperCase(),
     total: num(r['total']),
-    amountDue: num(r['amount_due']),
-    amountPaid: num(r['amount_paid']),
+    amountRemaining: invoiceBalance(r),
     periodStart: text(r['period_start']),
     periodEnd: text(r['period_end']),
     dueDate: text(r['due_date']),
@@ -358,6 +382,12 @@ export async function listInvoices(size: number, signal: AbortSignal): Promise<I
     hostedUrl: safeUrl(r['hosted_invoice_url']),
     pdfUrl: safeUrl(r['invoice_pdf']),
   }));
+  const unique = new Map(items.map((row) => [row.id, row]));
+  return {
+    items: [...unique.values()],
+    total: result.total,
+    truncated: result.truncated || unique.size !== items.length,
+  };
 }
 
 export async function listPlans(signal: AbortSignal): Promise<Plan[]> {

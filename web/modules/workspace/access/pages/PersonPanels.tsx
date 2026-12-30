@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Building2Icon,
   LogOutIcon,
@@ -5,13 +6,19 @@ import {
   PlusIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
-import { ErpSection } from '@erp/components/PageKit';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
 import { roleLabel } from '../lib/roles';
-import { assignmentRoleLabel, type AssignmentRow } from '../lib/assignments';
+import {
+  ASSIGNMENT_STATES,
+  assignmentRoleLabel,
+  assignmentState,
+  type AssignmentRow,
+} from '../lib/assignments';
 import { deviceLabel } from '../lib/format';
 import { assignmentColumns } from '../components/assignmentColumns';
 import { When } from '../components/When';
@@ -36,8 +43,11 @@ export interface SessionRow {
   readonly last_activity?: string;
 }
 
+export const MAX_SESSION_REVOCATIONS = 100;
+
 interface Loaded<T> {
   readonly rows: readonly T[];
+  readonly truncated?: boolean | undefined;
   readonly loaded: boolean;
   readonly loading: boolean;
   readonly error: string | null | undefined;
@@ -139,10 +149,13 @@ export function PersonRolesSection({
   onAdd,
 }: {
   readonly data: Loaded<AssignmentRow>;
-  readonly onOpen: (row: AssignmentRow) => void;
+  readonly onOpen?: ((row: AssignmentRow) => void) | undefined;
   /** Absent when the viewer may not give this person a role. */
   readonly onAdd?: (() => void) | undefined;
 }) {
+  const [state, setState] = useState('');
+  const now = new Date();
+  const rows = data.rows.filter((row) => !state || assignmentState(row, now) === state);
   const add = onAdd && (
     <Btn size="xs" variant="quiet" icon={<PlusIcon className="size-3.5" />} onClick={onAdd}>
       Add a role
@@ -153,10 +166,34 @@ export function PersonRolesSection({
       title="Roles"
       icon={ShieldCheckIcon}
       description="What each role allows adds up."
-      count={data.loaded ? data.rows.length : undefined}
+      count={data.loaded ? rows.length : undefined}
       landmark
-      actions={add}
+      actions={
+        <>
+          {data.rows.length > 0 && (
+            <select
+              aria-label="Role status"
+              className={cn(INPUT_CLS, 'w-auto')}
+              value={state}
+              onChange={(event) => setState(event.target.value)}
+            >
+              <option value="">All roles</option>
+              {Object.entries(ASSIGNMENT_STATES).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+          {add}
+        </>
+      }
     >
+      {data.truncated && (
+        <p role="status" className={cn(chromeText.sm, 'p-2 text-warn')}>
+          Some role assignments are missing. Refresh before editing.
+        </p>
+      )}
       {data.loaded && data.error && (
         <RefreshFailed quiet what="their latest roles" error={data.error} onRetry={data.reload} />
       )}
@@ -170,15 +207,17 @@ export function PersonRolesSection({
       ) : (
         <DataTable
           label="Roles"
-          columns={assignmentColumns(new Date(), { leading: true })}
-          rows={data.rows}
+          columns={assignmentColumns(now, { leading: true })}
+          rows={rows}
           rowKey={(row) => row.key}
           loading={data.loading}
           onRowActivate={onOpen}
           empty={{
             icon: <ShieldCheckIcon />,
-            title: 'No roles yet',
-            hint: 'They cannot open anything until they have one.',
+            title: state ? 'No roles with this status' : 'No roles yet',
+            hint: state
+              ? 'Show all roles to see other assignments.'
+              : 'They cannot open anything until they have one.',
           }}
         />
       )}
@@ -194,7 +233,16 @@ export function PersonSessionsSection({
   readonly data: Loaded<SessionRow>;
   readonly onSignOut: ((sessions: readonly SessionRow[]) => void) | undefined;
 }) {
-  const active = data.rows.filter((s) => s.active && s.id);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
+  const matches = matchTerms(query);
+  const rows = data.rows.filter(
+    (row) =>
+      (!status || row.active === (status === 'active')) &&
+      matches(deviceLabel(row), row.ip_address ?? ''),
+  );
+  const active = rows.filter((s) => s.active && s.id);
+  const filtered = Boolean(query.trim() || status);
   const columns: DataTableColumn<SessionRow>[] = [
     { key: 'device', header: 'Device', render: deviceLabel },
     { key: 'ip', header: 'IP address', render: (row) => row.ip_address || '—' },
@@ -238,21 +286,71 @@ export function PersonSessionsSection({
     <ErpSection
       title="Sessions"
       icon={MonitorSmartphoneIcon}
-      count={data.loaded ? data.rows.length : undefined}
+      count={data.loaded ? rows.length : undefined}
       landmark
       actions={
-        onSignOut && active.length > 1 ? (
+        onSignOut &&
+        !data.truncated &&
+        active.length > 1 &&
+        active.length <= MAX_SESSION_REVOCATIONS ? (
           <Btn
             size="xs"
             variant="danger"
             icon={<LogOutIcon className="size-3.5" />}
             onClick={() => onSignOut(active)}
           >
-            Sign out everywhere
+            {filtered ? 'Sign out matching sessions' : 'Sign out everywhere'}
           </Btn>
         ) : undefined
       }
     >
+      {data.truncated && (
+        <p role="status" className={cn(chromeText.sm, 'p-2 text-warn')}>
+          Some sessions are missing. Only individual sessions can be ended.
+        </p>
+      )}
+      {onSignOut && !data.truncated && active.length > MAX_SESSION_REVOCATIONS && (
+        <p role="status" className={cn(chromeText.sm, 'p-2 text-warn')}>
+          Narrow the list to {MAX_SESSION_REVOCATIONS} active sessions or fewer to sign them out
+          together.
+        </p>
+      )}
+      {data.rows.length > 0 && (
+        <ErpToolbar
+          label="Filter member sessions"
+          start={
+            <>
+              <SearchField
+                label="Find a session"
+                placeholder="Device or IP address"
+                value={query}
+                onChange={setQuery}
+              />
+              <select
+                aria-label="Session status"
+                className={cn(INPUT_CLS, 'w-auto')}
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option value="">All sessions</option>
+                <option value="active">Signed in</option>
+                <option value="ended">Ended</option>
+              </select>
+              {filtered && (
+                <Btn
+                  variant="quiet"
+                  onClick={() => {
+                    setStatus('');
+                    setQuery('');
+                  }}
+                >
+                  Reset sessions
+                </Btn>
+              )}
+            </>
+          }
+        />
+      )}
       {data.loaded && data.error && (
         <RefreshFailed
           quiet
@@ -272,10 +370,13 @@ export function PersonSessionsSection({
         <DataTable
           label="Sessions"
           columns={columns}
-          rows={data.rows}
+          rows={rows}
           rowKey={(row, i) => row.id ?? String(i)}
           loading={data.loading}
-          empty={{ icon: <MonitorSmartphoneIcon />, title: 'No sessions in this company' }}
+          empty={{
+            icon: <MonitorSmartphoneIcon />,
+            title: filtered ? 'No matching sessions' : 'No sessions in this company',
+          }}
         />
       )}
     </ErpSection>

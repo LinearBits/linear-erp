@@ -3,14 +3,14 @@ import { HammerIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Pager } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
-import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -39,14 +39,16 @@ export default function MakeItemsPage() {
   const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
   const [text, setText, typed] = useQueryText('q');
   const [page, setPage] = useState(0);
+  const [readyOnly, setReadyOnly] = useState(false);
+  const [historyQuery, setHistoryQuery] = useState('');
   const [making, setMaking] = useState<MakeableItem | null>(null);
   const [opened, setOpened] = useState<MadeItems | null>(null);
 
-  const makeable = useErpResource(
+  const makeable = useReviewResource(
     warehouseId ? `entity:StockLevel:makeable:${warehouseId}:${typed}` : null,
     (signal) => listMakeableItems(warehouseId, typed, signal),
   );
-  const made = useErpResource(
+  const made = useReviewResource(
     warehouseId ? `entity:StockLevel:made:${warehouseId}:${page}` : null,
     (signal) => listMadeItems(warehouseId, page, signal),
   );
@@ -54,6 +56,20 @@ export default function MakeItemsPage() {
     makeable.reload();
     made.reload();
   };
+  const canStart =
+    !makeable.loading && !makeable.error && !makeable.lastError && text.trim() === typed.trim();
+  const readyItems =
+    makeable.data?.items.filter((item) => item.can_make > 0 && !item.problem) ?? [];
+  const items = readyOnly ? readyItems : (makeable.data?.items ?? []);
+  const historyTerm = historyQuery.trim().toLowerCase();
+  const history = (made.data?.items ?? []).filter((item) =>
+    [item.number, item.name, item.batch_number, ...item.serial_numbers].some((value) =>
+      value.toLowerCase().includes(historyTerm),
+    ),
+  );
+  const selection = made.data?.items.find(
+    (item) => item.id === opened?.id && item.warehouse_id === warehouseId,
+  );
 
   const makeableColumns = useMemo(
     (): DataTableColumn<MakeableItem>[] => [
@@ -80,7 +96,7 @@ export default function MakeItemsPage() {
               render: (item: MakeableItem) => (
                 <Btn
                   size="sm"
-                  disabled={item.can_make <= 0}
+                  disabled={!canStart || item.can_make <= 0 || Boolean(item.problem)}
                   aria-label={`Make ${item.name}`}
                   onClick={() => setMaking(item)}
                 >
@@ -91,7 +107,7 @@ export default function MakeItemsPage() {
           ]
         : []),
     ],
-    [canMake],
+    [canMake, canStart],
   );
   const madeColumns = useMemo(
     (): DataTableColumn<MadeItems>[] => [
@@ -123,7 +139,9 @@ export default function MakeItemsPage() {
               header: 'Cost of the parts',
               align: 'right' as const,
               render: (m: MadeItems) => (
-                <span className="erp-num">{formatMoney(m.total_cost ?? 0, currency)}</span>
+                <span className="erp-num">
+                  {m.total_cost === undefined ? '—' : formatMoney(m.total_cost, currency)}
+                </span>
               ),
             },
           ]
@@ -163,6 +181,9 @@ export default function MakeItemsPage() {
                   onChange={(id) => {
                     setWarehouseId(id);
                     setPage(0);
+                    setMaking(null);
+                    setOpened(null);
+                    setHistoryQuery('');
                   }}
                 />
               </div>
@@ -185,7 +206,10 @@ export default function MakeItemsPage() {
           <>
             <ErpSection
               title="What you can make"
-              count={makeable.data?.items.length}
+              count={makeable.data ? items.length : undefined}
+              actions={
+                <ErpSwitch label="Ready to make only" checked={readyOnly} onChange={setReadyOnly} />
+              }
               description={
                 makeable.data?.more
                   ? 'The first 200 by name. Search to find the others.'
@@ -213,38 +237,61 @@ export default function MakeItemsPage() {
                   <DataTable
                     label="Items that can be made"
                     columns={makeableColumns}
-                    rows={makeable.data?.items ?? []}
+                    rows={items}
                     rowKey={partKey}
                     loading={!makeable.data}
                     empty={
-                      typed
+                      readyOnly && makeable.data?.items.length
                         ? {
                             icon: <HammerIcon />,
-                            title: 'No item to make has this name',
-                            hint: 'Check the spelling, or open the product and fill in what it is made of.',
+                            title: 'No item is ready to make',
+                            hint: 'Review the parts that run out first.',
                             action: (
-                              <Btn size="sm" variant="quiet" onClick={() => setText('')}>
-                                Clear search
+                              <Btn variant="quiet" onClick={() => setReadyOnly(false)}>
+                                Show all items
                               </Btn>
                             ),
                           }
-                        : {
-                            icon: <HammerIcon />,
-                            title: 'Nothing to make yet',
-                            hint: 'Open a product you keep in stock and list its parts under Made of. It then shows up here.',
-                            action: can('product:view') ? (
-                              <TextLink to={erpModulePath('catalog', 'products')} size="sm">
-                                Products
-                              </TextLink>
-                            ) : undefined,
-                          }
+                        : typed
+                          ? {
+                              icon: <HammerIcon />,
+                              title: 'No item to make has this name',
+                              hint: 'Check the spelling, or open the product and fill in what it is made of.',
+                              action: (
+                                <Btn size="sm" variant="quiet" onClick={() => setText('')}>
+                                  Clear search
+                                </Btn>
+                              ),
+                            }
+                          : {
+                              icon: <HammerIcon />,
+                              title: 'Nothing to make yet',
+                              hint: 'Open a product you keep in stock and list its parts under Made of. It then shows up here.',
+                              action: can('product:view') ? (
+                                <TextLink to={erpModulePath('catalog', 'products')} size="sm">
+                                  Products
+                                </TextLink>
+                              ) : undefined,
+                            }
                     }
                   />
                 </>
               )}
             </ErpSection>
 
-            <ErpSection title="Made so far" count={made.data?.total} landmark>
+            <ErpSection
+              title="Made so far"
+              count={made.data?.total}
+              landmark
+              actions={
+                <SearchField
+                  label="Search this page of production history"
+                  placeholder="Number, item, batch or serial"
+                  value={historyQuery}
+                  onChange={setHistoryQuery}
+                />
+              }
+            >
               {made.error && !made.data ? (
                 <LoadFailed
                   title="Could not load what was made"
@@ -265,14 +312,21 @@ export default function MakeItemsPage() {
                   <DataTable
                     label="Items made"
                     columns={madeColumns}
-                    rows={made.data?.items ?? []}
+                    rows={history}
                     rowKey={(m) => m.id}
                     loading={!made.data}
                     onRowActivate={setOpened}
                     empty={{
                       icon: <HammerIcon />,
-                      title: 'Nothing made here yet',
-                      hint: 'What you make in this warehouse is listed here, and can be undone.',
+                      title: historyTerm ? 'No match on this page' : 'Nothing made here yet',
+                      hint: historyTerm
+                        ? 'Try another page or clear the search.'
+                        : 'What you make in this warehouse is listed here, and can be undone.',
+                      action: historyTerm ? (
+                        <Btn variant="quiet" onClick={() => setHistoryQuery('')}>
+                          Clear history search
+                        </Btn>
+                      ) : undefined,
                     }}
                   />
                   {pages > 1 && (
@@ -291,7 +345,7 @@ export default function MakeItemsPage() {
           </>
         )}
       </ErpStack>
-      {making && (
+      {making && canMake && (
         <MakeItemsSheet
           key={partKey(making)}
           item={making}
@@ -306,8 +360,8 @@ export default function MakeItemsPage() {
       )}
       <MadeItemsSheet
         key={opened?.id ?? 'none'}
-        made={opened}
-        canUndo={canMake}
+        made={selection ?? null}
+        canUndo={canMake && !made.loading && !made.error && !made.lastError}
         currency={currency}
         onClose={() => setOpened(null)}
       />

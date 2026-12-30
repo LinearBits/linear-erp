@@ -38,6 +38,7 @@ export function sortCouponRows(rows: readonly CouponRow[], sort: SortValue): rea
 export function couponColumns(
   money: (value: number) => string,
   redeemedHeader: string,
+  available: boolean,
 ): DataTableColumn<CouponRow>[] {
   return [
     {
@@ -83,15 +84,17 @@ export function couponColumns(
       key: 'redeemed',
       header: redeemedHeader,
       align: 'right',
-      sortable: true,
-      render: (row) => <span className="erp-num">{formatCount(row.redeemed)}</span>,
+      sortable: available,
+      render: (row) => (
+        <span className="erp-num">{available ? formatCount(row.redeemed) : '—'}</span>
+      ),
     },
     {
       key: 'discount',
       header: 'Discount given',
       align: 'right',
-      sortable: true,
-      render: (row) => <span className="erp-num">{money(row.discount)}</span>,
+      sortable: available,
+      render: (row) => <span className="erp-num">{available ? money(row.discount) : '—'}</span>,
     },
     {
       key: 'state',

@@ -2,6 +2,13 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Building2Icon, LockIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { EmptyState } from '@linearbits/sdk/ui';
+import { NoMatches } from '@erp/components/HubParts';
+import {
+  SettingsResults,
+  SettingsSearchField,
+  useSettingsSearch,
+  useVisibleSettings,
+} from '../components/SettingsFinder';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
@@ -90,6 +97,32 @@ export default function ModuleConfigPage() {
           hint="Enable this app in your workspace to configure it."
         />
       ) : available.length ? (
+        <ModuleDirectory available={available} />
+      ) : (
+        <AppOffState
+          icon={<SlidersHorizontalIcon />}
+          title="No module settings available"
+          hint="Available settings depend on the apps in your workspace and your role."
+        />
+      )}
+    </ErpPage>
+  );
+}
+
+function ModuleDirectory({ available }: { readonly available: readonly ModuleSettingsSchema[] }) {
+  const entries = useVisibleSettings().filter((entry) =>
+    available.some((schema) => entry.to === configurationPath(schema.category)),
+  );
+  const search = useSettingsSearch(entries);
+  const { query, finder } = search;
+  return (
+    <ErpStack>
+      <SettingsSearchField
+        search={search}
+        label="Search module settings"
+        placeholder="Search settings across modules…"
+      />
+      {!query.trim() ? (
         <SettingsLinkList
           label="Module settings"
           links={available.map((schema) => ({
@@ -99,14 +132,17 @@ export default function ModuleConfigPage() {
             icon: SlidersHorizontalIcon,
           }))}
         />
+      ) : finder.results.length ? (
+        <SettingsResults finder={finder} query={query} />
       ) : (
-        <AppOffState
-          icon={<SlidersHorizontalIcon />}
-          title="No module settings available"
-          hint="Available settings depend on the apps in your workspace and your role."
+        <NoMatches
+          title="No matching module settings"
+          hint="Try a module or setting name."
+          onClear={search.clear}
+          clearLabel="Clear search"
         />
       )}
-    </ErpPage>
+    </ErpStack>
   );
 }
 
@@ -120,6 +156,7 @@ function ModuleSettingsEditor({
   const navigate = useNavigate();
   const rows = useModuleSettingsRows(schema.category);
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [refreshRevision, setRefreshRevision] = useState(0);
   const { guard, prompt } = useUnsavedChanges(dirty, {
     body: 'The changes to these settings have not been saved.',
@@ -135,7 +172,8 @@ function ModuleSettingsEditor({
       title={`${schema.title} settings`}
       description={schema.description}
       actions={
-        rows.data !== undefined && (
+        rows.data !== undefined &&
+        !saving && (
           <RefreshButton
             loading={rows.loading}
             onClick={() =>
@@ -149,7 +187,7 @@ function ModuleSettingsEditor({
       }
     >
       <ErpStack>
-        {available.length > 1 && (
+        {available.length > 1 && !saving && (
           <ErpToolbar
             label="Choose an app"
             start={
@@ -169,6 +207,7 @@ function ModuleSettingsEditor({
           schema={schema}
           withSectionNavigation
           onDirtyChange={setDirty}
+          onSavingChange={setSaving}
         />
         {app && <ModuleAutomationPanel moduleId={app} />}
       </ErpStack>

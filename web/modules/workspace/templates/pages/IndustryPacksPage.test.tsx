@@ -141,6 +141,41 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('IndustryPacksPage', () => {
+  it('filters packs by required apps and bundle types and restores the list', async () => {
+    renderPage();
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Creates' }), {
+      target: { value: 'logic' },
+    });
+    expect(screen.getByRole('region', { name: 'F&B / café starter pack panel' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'App readiness' }), {
+      target: { value: 'ready' },
+    });
+    expect(screen.queryByRole('button', { name: 'Apply pack' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(screen.getByRole('region', { name: 'Retail starter pack panel' })).toBeTruthy();
+  });
+
+  it('keeps the last result available when returning to the original contents', async () => {
+    renderPage();
+    const panel = await screen.findByRole('region', { name: 'Retail starter pack panel' });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply pack' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apply pack' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Review pack contents' }));
+    expect(screen.getByRole('region', { name: 'What the pack creates' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show last result' }));
+    expect(screen.getByRole('region', { name: 'Created' })).toBeTruthy();
+  });
+
+  it('does not report success for an incomplete apply response', async () => {
+    renderPage();
+    const panel = await screen.findByRole('region', { name: 'Retail starter pack panel' });
+    request.mockResolvedValueOnce({ data: { ...applied, bundles: [] } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Apply pack' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apply pack' }));
+    expect(await screen.findByText(/application result was incomplete/)).toBeTruthy();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
   it('lists the packs and what each turns on and creates', async () => {
     renderPage();
     const panel = await screen.findByRole('region', { name: 'Retail starter pack panel' });
@@ -153,7 +188,11 @@ describe('IndustryPacksPage', () => {
     expect(
       await screen.findByRole('region', { name: 'F&B / café starter pack panel' }),
     ).toBeTruthy();
-    expect(screen.getByText('Business rule')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'What the pack creates' })).getByText(
+        'Business rule',
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe('?pack=pack.fnb');
   });
 
@@ -280,6 +319,7 @@ describe('IndustryPacksPage', () => {
     expect(notice).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('region', { name: 'Retail starter pack panel' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Apply pack' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('leaves applying to an administrator', async () => {

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { DownloadIcon } from 'lucide-react';
 import {
   Btn,
@@ -9,7 +9,7 @@ import {
   TextConfirmDialog,
   useToast,
 } from '@linearbits/sdk/ui';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -74,17 +74,27 @@ export function PrivacyRequestSheet({
   readonly id: string;
   readonly onClose: () => void;
 }) {
-  const details = useErpResource(`${PRIVACY_KEY}request:${id}`, (signal) =>
+  const details = useReviewResource(`${PRIVACY_KEY}request:${id}`, (signal) =>
     getPrivacyRequest(id, signal),
   );
-  if (details.data) return <Answer request={details.data} onClose={onClose} />;
+  const error = details.lastError || details.error;
+  if (details.data?.id === id)
+    return (
+      <Answer
+        request={details.data}
+        onClose={onClose}
+        unavailable={details.loading || Boolean(error)}
+        error={error}
+        reload={details.reload}
+      />
+    );
   return (
     <Sheet open onClose={onClose} title="Privacy request">
-      {details.error ? (
+      {error || details.data ? (
         <LoadFailed
           bare
           title="This request could not load"
-          error={details.error}
+          error={error || 'The returned request does not match this record.'}
           onRetry={details.reload}
         />
       ) : (
@@ -97,24 +107,48 @@ export function PrivacyRequestSheet({
 function Answer({
   request,
   onClose,
+  error: readError,
+  reload,
+  unavailable,
 }: {
   readonly request: PrivacyRequestDetails;
   readonly onClose: () => void;
+  readonly error: string | null;
+  readonly reload: () => void;
+  readonly unavailable: boolean;
 }) {
   const can = useErpCan();
   const toast = useToast();
   const [asking, setAsking] = useState<'erase' | 'refuse' | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const [answered, setAnswered] = useState(false);
+  const [snapshot, setSnapshot] = useState(request);
   const [error, setError] = useState<string | null>(null);
   const open = request.status === 'open';
   const erase = request.kind === 'erase';
-  const canDecide = open && can('privacyrequest:approve');
+  const canDecide = open && !answered && can('privacyrequest:approve');
   const blocked = request.blockers.length > 0;
   const written = reason.trim().length >= 3;
   const person = request.person_name.trim() || 'this person';
+  const canDownload =
+    !erase && request.status !== 'refused' && (!open || !answered) && can('privacyrequest:export');
+  const canErase =
+    erase && canDecide && request.can_approve && !blocked && (!request.needs_reason || written);
+  if (request !== snapshot) {
+    setSnapshot(request);
+    if (JSON.stringify(request) !== JSON.stringify(snapshot)) {
+      setAsking(null);
+      setReason('');
+      setError(null);
+    }
+  }
+  if (asking && (unavailable || !canDecide || (asking === 'erase' && !canErase))) setAsking(null);
 
   const run = async (work: () => Promise<void>, failed: string) => {
+    if (unavailable || writing.current) return;
+    writing.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -122,19 +156,24 @@ function Answer({
     } catch (err) {
       setError(errorText(err, failed));
     } finally {
+      writing.current = false;
       setBusy(false);
       setAsking(null);
     }
   };
   const download = () =>
+    canDownload &&
     run(async () => {
       window.location.assign(await privacyCopyLink(request.id));
+      if (open) setAnswered(true);
       toast.push('The copy is downloading. Send it to the person safely.', 'success');
     }, 'The copy could not be made.');
   const decide = (decision: 'erase' | 'refuse') =>
+    (decision === 'erase' ? canErase : canDecide && written) &&
     run(
       async () => {
         await decidePrivacyRequest(request.id, decision, reason);
+        setAnswered(true);
         toast.push(
           decision === 'erase' ? `${request.person_name} is erased` : 'The request is refused',
           'success',
@@ -169,17 +208,18 @@ function Answer({
           {canDecide && (
             <Btn
               variant="quiet"
-              disabled={busy || !written}
+              disabled={busy || unavailable || !written}
               title={written ? undefined : 'Write the reason first'}
               onClick={() => setAsking('refuse')}
             >
               Refuse
             </Btn>
           )}
-          {!erase && request.status !== 'refused' && can('privacyrequest:export') && (
+          {canDownload && (
             <Btn
               variant="primary"
               loading={busy}
+              disabled={unavailable}
               icon={<DownloadIcon className="size-3.5" />}
               onClick={() => void download()}
             >
@@ -189,7 +229,7 @@ function Answer({
           {erase && canDecide && request.can_approve && (
             <Btn
               variant="danger"
-              disabled={blocked || (request.needs_reason && !written)}
+              disabled={unavailable || !canErase}
               loading={busy}
               onClick={() => setAsking('erase')}
             >
@@ -201,8 +241,18 @@ function Answer({
     >
       <div className="flex flex-col gap-4">
         {error && <ErpFormError>{error}</ErpFormError>}
+        {readError && (
+          <LoadFailed
+            title="Could not refresh this request"
+            error={readError}
+            onRetry={reload}
+            bare
+          />
+        )}
         <dl className="m-0 grid grid-cols-2 gap-3">
-          <Fact label="Status">{status}</Fact>
+          <Fact label="Status">
+            {open && answered ? 'Answered. Refresh to see the latest status.' : status}
+          </Fact>
           <Fact label="Asked on">{formatDay(request.received_on)}</Fact>
           <Fact label="Recorded by">{request.requested_by || '—'}</Fact>
           {request.decided_at && (
@@ -252,7 +302,7 @@ function Answer({
         {request.names_kept_until && (
           <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
             The name stays on invoices, payments and payslips until{' '}
-            {formatDay(request.names_kept_until)} at the latest, then it is replaced by itself.
+            {formatDay(request.names_kept_until)} at the latest, then it is replaced.
           </p>
         )}
         {open && !erase && (
@@ -277,6 +327,7 @@ function Answer({
               className={INPUT_CLS}
               rows={2}
               maxLength={1000}
+              disabled={busy || unavailable}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />

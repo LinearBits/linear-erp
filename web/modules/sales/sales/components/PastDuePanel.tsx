@@ -43,10 +43,15 @@ export function PastDuePanel({
           className="py-6"
           icon={<AlarmClockIcon />}
           title="Nothing past due"
-          hint="Every issued invoice is paid or still inside its terms."
+          hint={
+            unpaid.data && unpaid.data.total > unpaid.data.items.length
+              ? 'No overdue invoices in the loaded records.'
+              : `No unpaid invoices in ${currency || 'this currency'} are past their due date.`
+          }
         />
       ) : (
         <PastDueList
+          key={currency}
           aging={aging}
           rows={rows}
           today={today}

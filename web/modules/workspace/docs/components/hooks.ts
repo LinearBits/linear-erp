@@ -98,32 +98,40 @@ export function useActiveHeading(
 ): string | undefined {
   const [active, setActive] = useState<string | undefined>(undefined);
   const key = ids.join('\n');
+  const hash = safeDecode(useLocation().hash.replace(/^#/, ''));
   useEffect(() => {
     const root = scroller.current;
     if (!root) return undefined;
     const list = key ? key.split('\n') : [];
+    const target = list.includes(hash) ? hash : undefined;
     let frame = 0;
     const measure = () => {
       frame = 0;
+      if (root.clientHeight === 0) {
+        setActive(target ?? list[0]);
+        return;
+      }
       const top = root.getBoundingClientRect().top + 96;
       let current: string | undefined = list[0];
       for (const id of list) {
         const el = document.getElementById(id);
         if (el && el.getBoundingClientRect().top <= top) current = id;
       }
-      if (root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 4)
-        current = list[list.length - 1];
+      if (root.scrollTop > 0 && root.scrollTop + root.clientHeight >= root.scrollHeight - 4) {
+        const anchor = target && document.getElementById(target);
+        current = anchor && anchor.getBoundingClientRect().top >= top - 100 ? target : list.at(-1);
+      }
       setActive(current);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(measure);
     };
-    onScroll();
+    measure();
     root.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       root.removeEventListener('scroll', onScroll);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [key, scroller]);
+  }, [key, scroller, hash]);
   return active;
 }
