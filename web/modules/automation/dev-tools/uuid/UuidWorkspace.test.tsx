@@ -1,9 +1,33 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BulkCard } from './BulkCard';
+import { useUuidWorkspace } from './useUuidWorkspace';
 import UuidWorkspace from './UuidWorkspace';
 import { UuidGuide } from './UuidGuide';
 
 describe('UuidWorkspace', () => {
+  afterEach(cleanup);
+
+  it('applies an exact batch size only after a valid submission and resets drafts on presets', () => {
+    function Batch() {
+      return <BulkCard uuid={useUuidWorkspace()} onFocus={() => undefined} />;
+    }
+    render(<Batch />);
+    const size = screen.getByRole('spinbutton', { name: 'Exact batch size' }) as HTMLInputElement;
+    const submit = screen.getByRole('button', { name: 'Set size' }) as HTMLButtonElement;
+    fireEvent.change(size, { target: { value: '37' } });
+    expect(screen.getByText('… 94 more')).toBeTruthy();
+    fireEvent.click(submit);
+    expect(screen.getByText('… 31 more')).toBeTruthy();
+    fireEvent.change(size, { target: { value: '1001' } });
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '10' }));
+    expect(size.value).toBe('10');
+    expect(screen.getByText('… 4 more')).toBeTruthy();
+  });
+
   it('renders all five puzzle cards, each titled below the page heading', () => {
     const html = renderToString(<UuidWorkspace />);
     expect(html).toMatch(/class="[^"]*\berp-dev-tools dt-puzzle uuid-app\b/);

@@ -133,7 +133,7 @@ export function ConverterCard({
               className="h-7 min-w-0 w-full border-0 bg-transparent font-mono text-[13px] font-bold tracking-[-.03em] tabular-nums outline-none"
               id="date-input"
               type="datetime-local"
-              step="1"
+              step="0.001"
               value={epoch.dateText}
               onChange={epoch.changeDate}
               onBlur={() => {

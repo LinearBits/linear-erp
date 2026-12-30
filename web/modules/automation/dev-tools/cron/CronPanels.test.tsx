@@ -71,7 +71,17 @@ const shownRuns = () =>
   Array.from(document.querySelectorAll('.ledger-abs'), (run) => run.textContent);
 
 describe('NextRunsPanel', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('copies a single run as an unambiguous UTC timestamp from a different zone', () => {
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    render(<Runs zone="Asia/Tokyo" copy={() => undefined} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copy run 1 as UTC ISO timestamp' }));
+    expect(write).toHaveBeenCalledWith('2026-11-30T15:05:00.000Z');
+  });
 
   it('shows each run on a 24-hour clock in the schedule zone, and copies the same lines', () => {
     const copy = vi.fn();
@@ -117,6 +127,12 @@ describe('NextRunsPanel', () => {
   it('shows a run lost to spring-forward when the schedule runs that day', () => {
     render(<DstLedger expression="30 2 * * 0" />);
     expect(screen.queryByText('skipped')).toBeTruthy();
+  });
+
+  it('explains startup schedules without reporting an invalid expression', () => {
+    render(<DstLedger expression="@reboot" />);
+    expect(screen.getByText(/Runs on startup/)).toBeTruthy();
+    expect(screen.queryByText(/Fix the expression/)).toBeNull();
   });
 
   it('shows no lost run when the schedule does not run on the spring-forward day', () => {

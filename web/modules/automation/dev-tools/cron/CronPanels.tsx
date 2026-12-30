@@ -12,6 +12,7 @@ import {
   TriangleAlertIcon,
 } from 'lucide-react';
 import { countOf } from '@erp/kit/format';
+import { CopyButton } from '@erp/components/CopyButton';
 import { relativeTime, TARGETS, type Check as AuditCheck, type Target } from './cron';
 import type { CopyKind } from './useCopyToast';
 import { runDay, runText } from './useCronExports';
@@ -319,14 +320,24 @@ export function NextRunsPanel({
           visibleRuns.map((run, i) => (
             <div className={`ledger-row ${i === 0 ? 'is-next' : ''}`} key={run.toISOString()}>
               <span className="ledger-rel">{relativeTime(now, run)}</span>
-              <time className="ledger-abs" dateTime={run.toISOString()}>
-                {runText(run, zone)}
-              </time>
+              <span className="inline-flex items-center gap-1">
+                <time className="ledger-abs" dateTime={run.toISOString()}>
+                  {runText(run, zone)}
+                </time>
+                <CopyButton
+                  value={run.toISOString()}
+                  label={`Copy run ${i + 1} as UTC ISO timestamp`}
+                />
+              </span>
             </div>
           ))
         ) : (
           <p className="audit-body">
-            {freq.never ? freq.neverReason : 'Fix the expression to preview runs.'}
+            {schedule.effective === '@reboot'
+              ? 'Runs on startup. The next start time depends on the machine.'
+              : freq.never
+                ? freq.neverReason
+                : 'Fix the expression to preview runs.'}
           </p>
         )}
         {dstSkipped && visibleRuns.length ? (

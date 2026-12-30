@@ -8,11 +8,18 @@ import {
   getCalendarStats,
   parseEpoch,
   toEpochText,
+  toLocalInput,
 } from './time-format';
 
 const MOMENT = 1784253139000;
 
 describe('epoch time-format helpers', () => {
+  it('keeps milliseconds in local input and avoids overflow near Date limits', () => {
+    expect(toLocalInput(MOMENT + 123)).toMatch(/\.123$/);
+    expect(toLocalInput(8640000000000000)).toBe('');
+    expect(toLocalInput(-8640000000000000)).toBe('');
+  });
+
   it('writes and parses epochs in either unit', () => {
     expect(toEpochText(MOMENT, 'seconds')).toBe('1784253139');
     expect(toEpochText(MOMENT, 'milliseconds')).toBe('1784253139000');
