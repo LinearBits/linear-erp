@@ -21,10 +21,12 @@ export function SisterDocumentsTable({
   rows,
   tenantId,
   canDraft,
+  ready,
 }: {
   readonly rows: readonly SisterDocumentRow[];
   readonly tenantId: string;
   readonly canDraft: boolean;
+  readonly ready: boolean;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState('');
@@ -43,7 +45,7 @@ export function SisterDocumentsTable({
   );
 
   const draft = async (row: SisterDocumentRow) => {
-    if (busy || !row.invoice) return;
+    if (busy || !row.invoice || !ready) return;
     setBusy(row.invoice.id);
     setError(null);
     try {
@@ -175,7 +177,7 @@ export function SisterDocumentsTable({
                           size="xs"
                           variant="ghost"
                           loading={busy === row.invoice.id}
-                          disabled={busy !== ''}
+                          disabled={busy !== '' || !ready}
                           aria-label={`Draft the bill of ${row.invoice.number}`}
                           onClick={() => void draft(row)}
                         >

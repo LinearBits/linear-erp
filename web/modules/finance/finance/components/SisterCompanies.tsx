@@ -63,7 +63,7 @@ export function SisterCompanyCard({
   }
 
   const save = async () => {
-    if (busy || !changed) return;
+    if (busy || !changed || !canEdit) return;
     setBusy(true);
     setError(null);
     try {
@@ -170,7 +170,7 @@ export function SisterCompanyCard({
           >
             Undo
           </Btn>
-          <Btn variant="primary" loading={busy} onClick={() => void save()}>
+          <Btn variant="primary" loading={busy} disabled={!canEdit} onClick={() => void save()}>
             {busy ? 'Saving…' : 'Save'}
           </Btn>
         </div>

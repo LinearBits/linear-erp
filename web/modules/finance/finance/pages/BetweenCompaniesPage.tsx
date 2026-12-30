@@ -3,7 +3,7 @@ import { Building2Icon } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import {
   useErpBootstrap,
   useErpCan,
@@ -42,11 +42,12 @@ export default function BetweenCompaniesPage() {
   const [paying, setPaying] = useState<SisterCompany | null>(null);
   const seesCompanies = can('account:view');
   const seesDocuments = can('invoice:view');
-  const companies = useErpResource<{ readonly companies: readonly SisterCompany[] }>(
+  const companies = useReviewResource<{ readonly companies: readonly SisterCompany[] }>(
     seesCompanies ? SISTER_COMPANIES_KEY : null,
     (signal) => callErpFunction('getSisterCompanies', {}, signal),
   );
   const list = companies.data?.companies;
+  const companiesReady = !companies.loading && !companies.lastError && !companies.error;
   const payingCompany =
     paying?.company_id && seesCompanies && can('journalentry:create')
       ? list?.find(
@@ -54,7 +55,7 @@ export default function BetweenCompaniesPage() {
         )
       : undefined;
   const marked = !list || list.some((c) => c.customer_id || c.supplier_id);
-  const documents = useErpResource<SisterDocuments>(
+  const documents = useReviewResource<SisterDocuments>(
     seesDocuments && marked ? 'fn:getSisterDocuments:all' : null,
     (signal) => callErpFunction('getSisterDocuments', {}, signal),
   );
@@ -112,10 +113,10 @@ export default function BetweenCompaniesPage() {
                   <SisterCompanyCard
                     key={`${company.company_id ?? ''}|${company.customer_id}|${company.supplier_id}`}
                     company={company}
-                    canEdit={can('account:edit')}
+                    canEdit={companiesReady && can('account:edit')}
                     picks={picks}
                     onPay={
-                      can('journalentry:create') && company.company_id
+                      companiesReady && can('journalentry:create') && company.company_id
                         ? () => setPaying(company)
                         : undefined
                     }
@@ -160,6 +161,7 @@ export default function BetweenCompaniesPage() {
                     rows={documents.data.rows}
                     tenantId={tenantId}
                     canDraft={can('invoice:create')}
+                    ready={!documents.loading && !documents.lastError && !documents.error}
                   />
                 )}
                 {(documents.data.more || documents.data.unreadable > 0) && (
@@ -189,6 +191,7 @@ export default function BetweenCompaniesPage() {
         <SisterPaymentSheet
           key={payingCompany.company_id}
           company={payingCompany}
+          companyReady={companiesReady}
           currency={currency}
           today={today}
           onClose={() => setPaying(null)}

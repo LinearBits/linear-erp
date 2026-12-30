@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
   denied: new Set<string>(),
+  failures: new Map<string, number>(),
   call: vi.fn(async (_fn: string, _args: Record<string, unknown>): Promise<unknown> => ({})),
   toast: vi.fn(),
   invalidated: vi.fn(),
@@ -16,7 +17,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: mocks.invalidated,
   useErpResource: (key: string | null) => ({
     data: key === null ? undefined : mocks.answers[key.split(':').slice(0, 2).join(':')],
-    error: null,
+    error:
+      key && mocks.failures.has(key.split(':').slice(0, 2).join(':')) ? 'Could not refresh' : null,
+    errorStatus: key ? mocks.failures.get(key.split(':').slice(0, 2).join(':')) : null,
     loading: false,
     reload: () => undefined,
   }),
@@ -132,10 +135,44 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.denied.clear();
+  mocks.failures.clear();
   vi.useRealTimers();
 });
 
 describe('Between companies', () => {
+  it('hides a refused company snapshot and prevents drafting on stale invoices', () => {
+    mocks.failures.set('fn:getSisterCompanies', 403);
+    mocks.failures.set('fn:getSisterDocuments', 503);
+    mocks.answers['fn:getSisterDocuments'] = {
+      rows: [
+        {
+          state: 'no_bill',
+          direction: 'out',
+          company_id: 'c2',
+          name: 'South Co',
+          invoice: paper('1'),
+          bill: null,
+        },
+      ],
+      more: false,
+      unreadable: 0,
+    };
+    show();
+    expect(screen.queryByText('North as customer')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Record a payment for North Co' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Draft the bill of N-1' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('prevents recording against stale payment choices', () => {
+    mocks.failures.set('fn:getSisterPaymentChoices', 503);
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Record a payment for North Co' }));
+    expect(screen.getByRole('button', { name: 'Record payment' })).toHaveProperty('disabled', true);
+  });
+
   it('narrows invoice issues by company, reference and discrepancy type', () => {
     const row = {
       state: 'no_bill',

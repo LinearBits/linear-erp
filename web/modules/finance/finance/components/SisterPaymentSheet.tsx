@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
@@ -38,11 +39,13 @@ const EXPLAINS: Readonly<Record<SisterPaymentKind, string>> = {
  */
 export function SisterPaymentSheet({
   company,
+  companyReady,
   currency,
   today,
   onClose,
 }: {
   readonly company: SisterCompany;
+  readonly companyReady: boolean;
   /** The open company's currency. */
   readonly currency: string;
   readonly today: string;
@@ -69,7 +72,7 @@ export function SisterPaymentSheet({
   const [problem, setProblem] = useState<SisterPaymentProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const choices = useErpResource<SisterPaymentChoices>(
+  const choices = useReviewResource<SisterPaymentChoices>(
     `fn:getSisterPaymentChoices:${companyId}`,
     (signal) => callErpFunction('getSisterPaymentChoices', { company_id: companyId }, signal),
   );
@@ -93,6 +96,7 @@ export function SisterPaymentSheet({
     problem?.field === field ? problem.error : undefined;
 
   const data = choices.data;
+  const ready = companyReady && !choices.loading && !choices.error && !choices.lastError;
   const bill = data?.bills.find((b) => b.id === draft.bill);
   const owed = data?.owed_by_us ?? [];
   const paysIn = draft.kind === 'bill' && bill ? bill.currency : draft.currency;
@@ -121,7 +125,7 @@ export function SisterPaymentSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !data) return;
+    if (busy || !data || !ready) return;
     const built = buildSisterPayment(draft, data, currency, today);
     setError(null);
     if ('field' in built) {
@@ -168,7 +172,13 @@ export function SisterPaymentSheet({
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={busy} disabled={!data}>
+          <Btn
+            type="submit"
+            form={FORM_ID}
+            variant="primary"
+            loading={busy}
+            disabled={!data || !ready}
+          >
             {busy ? 'Recording…' : 'Record payment'}
           </Btn>
         </>
@@ -182,6 +192,9 @@ export function SisterPaymentSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
+        {!companyReady && (
+          <ErpFormError>Refresh company details before recording the payment.</ErpFormError>
+        )}
         {(choices.error || choices.lastError) && (
           <LoadFailed
             bare

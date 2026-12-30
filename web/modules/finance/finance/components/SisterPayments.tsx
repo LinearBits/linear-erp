@@ -14,7 +14,8 @@ import {
 } from '@linearbits/sdk/ui';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
@@ -104,7 +105,7 @@ export function SisterPaymentsList() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('');
   const [taking, setTaking] = useState<SisterPayment | null>(null);
-  const read = useErpResource<SisterPayments>(
+  const read = useReviewResource<SisterPayments>(
     `fn:getSisterPayments:${page}`,
     (signal) => callErpFunction('getSisterPayments', { page }, signal),
     { keepPrevious: 'fn:getSisterPayments' },
@@ -122,7 +123,12 @@ export function SisterPaymentsList() {
           text?.toLowerCase().includes(term),
         )),
   );
-  const canVoid = can('journalentry:edit') && !read.previous;
+  const canVoid =
+    can('journalentry:edit') && !read.previous && !read.loading && !read.lastError && !read.error;
+  const selected =
+    canVoid &&
+    taking &&
+    items.find((p) => p.id === taking.id && p.known && p.status === 'posted' && p.can_void);
   return (
     <>
       {(read.error || read.lastError) && (
@@ -300,7 +306,7 @@ export function SisterPaymentsList() {
           </Btn>
         </div>
       )}
-      {taking && canVoid && <TakeBackSheet payment={taking} onClose={() => setTaking(null)} />}
+      {selected && <TakeBackSheet payment={selected} onClose={() => setTaking(null)} />}
     </>
   );
 }
