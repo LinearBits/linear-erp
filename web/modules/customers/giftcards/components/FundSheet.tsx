@@ -41,7 +41,8 @@ import {
 } from '../lib/giftCardsApi';
 
 export type FundTarget =
-  { readonly kind: 'issue' } | { readonly kind: 'topup'; readonly card: ErpRecord };
+  | { readonly kind: 'issue' }
+  | { readonly kind: 'topup'; readonly card: ErpRecord };
 
 /** Issue a card or top one up: paid (cash into a till, card, bank) or a manager's goodwill. */
 export function FundSheet({
