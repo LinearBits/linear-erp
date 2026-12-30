@@ -163,6 +163,34 @@ describe('PriceListItemsPage', () => {
     expect(mocks.reload).toHaveBeenCalledOnce();
   });
 
+  it('waits for the pending product before saving edited prices', async () => {
+    let resolveProduct: (product: Record<string, unknown>) => void = () => {};
+    mocks.getEntity.mockImplementation(() => new Promise((resolve) => (resolveProduct = resolve)));
+    renderPage();
+    const price = screen.getByLabelText<HTMLInputElement>('List price');
+    fireEvent.change(price, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a product' }));
+    const save = screen.getByRole<HTMLButtonElement>('button', { name: 'Save prices' });
+    expect(save.disabled).toBe(true);
+    fireEvent.submit(price.form!);
+    expect(mocks.updateEntity).not.toHaveBeenCalled();
+    await act(async () => resolveProduct({ id: 'p2', name: 'Hat', price: 5 }));
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(mocks.updateEntity).toHaveBeenCalledWith(
+        'PriceList',
+        'pl-1',
+        {
+          items: [
+            expect.objectContaining({ product_id: 'p1', price: 12 }),
+            expect.objectContaining({ product_id: 'p2', price: 5 }),
+          ],
+        },
+        record.updated_at,
+      ),
+    );
+  });
+
   it('keeps price edits made while an added product is still loading', async () => {
     let resolveProduct: (product: Record<string, unknown>) => void = () => {};
     mocks.getEntity.mockImplementation(() => new Promise((resolve) => (resolveProduct = resolve)));

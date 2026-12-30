@@ -83,6 +83,35 @@ describe('PipelinePage', () => {
     await waitFor(() => expect(screen.getByTestId('search').textContent).toBe(''));
   });
 
+  it('returns to the available page after the last card of a stage page moves', () => {
+    const page = () => (
+      <MemoryRouter>
+        <PipelinePage />
+      </MemoryRouter>
+    );
+    const first = {
+      stage: 'sent',
+      items: [{ id: 'q-1', status: 'sent', quotation_number: 'Q-1' }],
+      total: 31,
+    };
+    mocks.board.data = [first];
+    mocks.extra.data = {
+      stage: 'sent',
+      items: [{ id: 'q-31', status: 'sent', quotation_number: 'Q-31' }],
+      total: 31,
+    };
+    const { rerender } = render(page());
+    fireEvent.click(screen.getByRole('button', { name: 'Next Sent' }));
+    expect(screen.getByText('Q-31')).toBeTruthy();
+    mocks.extra.data = { stage: 'sent', items: [], total: 30 };
+    rerender(page());
+    expect(screen.queryByText('Q-31')).toBeNull();
+    expect(screen.getByText('Q-1')).toBeTruthy();
+    mocks.board.data = [{ ...first, total: 30 }];
+    rerender(page());
+    expect(screen.queryByRole('group', { name: 'Stage pages' })).toBeNull();
+  });
+
   it('pages a busy stage and filters the visible cards by deadline', () => {
     mocks.board.data = [
       { stage: 'sent', items: [{ id: 'q-1', quotation_number: 'Q-1', status: 'sent' }], total: 31 },

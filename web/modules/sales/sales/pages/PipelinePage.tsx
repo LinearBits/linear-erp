@@ -114,17 +114,27 @@ export default function PipelinePage() {
     Promise.all(spec.stages.map((stage) => loadStage(stage.id, 1, signal))),
   );
   const stagesShown = useMemo(() => visibleStages(spec, showClosed), [spec, showClosed]);
-  const activePage =
-    paging?.scope === scope && stagesShown.some((stage) => stage.id === paging.stage)
+  const pageTotal = board.data?.find((column) => column.stage === paging?.stage)?.total;
+  const requestedPage =
+    paging?.scope === scope &&
+    pageTotal !== undefined &&
+    pageTotal > (paging.page - 1) * CARD_LIMIT &&
+    stagesShown.some((stage) => stage.id === paging.stage)
       ? paging
       : null;
   const extra = useErpResource(
-    activePage ? `${scope}:${activePage.stage}:${activePage.page}` : null,
+    requestedPage ? `${scope}:${requestedPage.stage}:${requestedPage.page}` : null,
     (signal) =>
-      activePage ? loadStage(activePage.stage, activePage.page, signal) : Promise.resolve(null),
+      requestedPage
+        ? loadStage(requestedPage.stage, requestedPage.page, signal)
+        : Promise.resolve(null),
   );
 
   const byStage = new Map((board.data ?? []).map((column) => [column.stage, column]));
+  const activePage =
+    requestedPage && extra.data && extra.data.total > (requestedPage.page - 1) * CARD_LIMIT
+      ? requestedPage
+      : null;
   if (activePage && extra.data?.stage === activePage.stage)
     byStage.set(activePage.stage, extra.data);
   const counts = useMemo(
@@ -218,7 +228,7 @@ export default function PipelinePage() {
             onClick={() => {
               board.reload();
               metrics.reload();
-              if (activePage) extra.reload();
+              if (requestedPage) extra.reload();
             }}
             updatedAt={[board.updatedAt, metrics.updatedAt]}
           />
@@ -341,7 +351,7 @@ export default function PipelinePage() {
           </KpiStrip>
         )}
 
-        {activePage && extra.error && (
+        {requestedPage && extra.error && (
           <LoadFailed what="that page" error={extra.error} onRetry={extra.reload} quiet />
         )}
         {stagesShown.some(
@@ -352,7 +362,7 @@ export default function PipelinePage() {
             {stagesShown.map((stage) => {
               const column = byStage.get(stage.id);
               const page = activePage?.stage === stage.id && extra.data ? activePage.page : 1;
-              const pages = Math.ceil((column?.total ?? 0) / CARD_LIMIT);
+              const pages = Math.max(1, Math.ceil((column?.total ?? 0) / CARD_LIMIT));
               if (pages <= 1 && page === 1) return null;
               return (
                 <div key={stage.id} className="flex items-center gap-1">

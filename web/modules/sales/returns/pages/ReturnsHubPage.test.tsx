@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { formatDate } from '@erp/kit/format';
-import { listEntities } from '@erp-platform/api/client';
+import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 
 type Read = { data: unknown; error: string | null };
 const board: Read = {
@@ -110,6 +110,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: (...args: unknown[]) => callErpFunction(...args),
   listEntities: vi.fn(),
+  fetchEntitiesById: vi.fn(),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({
@@ -238,6 +239,50 @@ describe('ReturnsHubPage', () => {
     expect(within(recent).getByText('RET-2')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear Cash filter' }));
     expect(within(recent).getByText('RET-3')).toBeTruthy();
+  });
+
+  it('resolves missing return currencies from readable sales only', async () => {
+    vi.mocked(listEntities).mockResolvedValue({
+      items: [
+        { id: 'r1', sale_id: 's1', raw_payload: {} },
+        { id: 'r2', sale_id: 's2', raw_payload: { currency: 'USD' } },
+        { id: 'r3', sale_id: 's3' },
+      ],
+      total: 3,
+      page: 1,
+      size: 200,
+      hasMore: false,
+    });
+    vi.mocked(fetchEntitiesById).mockResolvedValue([{ id: 's1', currency: 'EUR' }]);
+    render(page());
+    const [, load] = [...loaders].find(([name]) => name.startsWith('entity:Return:')) ?? [];
+    const signal = new AbortController().signal;
+    const result = await load?.(signal);
+    expect(fetchEntitiesById).toHaveBeenCalledWith('Sale', ['s1', 's3'], signal, [
+      'id',
+      'currency',
+    ]);
+    expect(result).toMatchObject({
+      items: [
+        { id: 'r1', currency: 'EUR' },
+        { id: 'r2', raw_payload: { currency: 'USD' } },
+        { id: 'r3' },
+      ],
+    });
+    refunds.data = result;
+    metricsWindow.current = {
+      count: 3,
+      by_currency: [
+        { currency: 'USD', count: 1 },
+        { currency: 'EUR', count: 2 },
+      ],
+    };
+    cleanup();
+    render(page());
+    expect(screen.getByText(/currency unavailable/)).toBeTruthy();
+    expect(
+      screen.getByRole('list', { name: 'Latest returns' }).querySelectorAll('li'),
+    ).toHaveLength(2);
   });
 
   it("reads returns from the viewer's midnight on the window's first day", async () => {

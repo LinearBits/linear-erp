@@ -115,6 +115,7 @@ function Editor({ id }: { readonly id: string }) {
   const [query, setQuery] = useQueryText('q');
   const [error, setError] = useState<ItemsError | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pendingAdds, setPendingAdds] = useState(0);
   const [picker, setPicker] = useState(0);
   const [simOpen, setSimOpen] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -232,28 +233,32 @@ function Editor({ id }: { readonly id: string }) {
   };
   const add = async (productId: string) => {
     setPicker((n) => n + 1);
-    if (!productId) return;
+    if (!productId || saving) return;
     if (current.some((row) => row.productId === productId && !row.variantId)) {
       toast.push('That product is already on the list', 'error');
       return;
     }
     beginEdit();
+    setRows((previous) => previous ?? stored);
+    setPendingAdds((count) => count + 1);
     let product: Awaited<ReturnType<typeof getEntity>>;
     try {
       product = await getEntity('Product', productId);
     } catch (err) {
       toast.push(errorText(err, 'Could not read that product. Choose it again.'), 'error');
       return;
+    } finally {
+      setPendingAdds((count) => count - 1);
     }
     const key = nextKey('i');
     focusItem.current = key;
     setQuery('');
     setRows((prev) => {
-      const now = prev ?? stored;
+      if (!prev) return prev;
       // Chosen twice before the first answer: one row is enough.
-      if (now.some((row) => row.productId === productId && !row.variantId)) return now;
+      if (prev.some((row) => row.productId === productId && !row.variantId)) return prev;
       return [
-        ...now,
+        ...prev,
         {
           key,
           productId,
@@ -271,7 +276,7 @@ function Editor({ id }: { readonly id: string }) {
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!mayEdit || !dirty || saving) return;
+    if (!mayEdit || !dirty || saving || pendingAdds > 0) return;
     const result = itemsPayload(current);
     if (!result.ok) {
       setQuery('');
@@ -418,7 +423,11 @@ function Editor({ id }: { readonly id: string }) {
                   </Btn>
                 )}
                 {dirty && (
-                  <Btn variant="ghost" disabled={saving} onClick={() => setConfirmDiscard(true)}>
+                  <Btn
+                    variant="ghost"
+                    disabled={saving || pendingAdds > 0}
+                    onClick={() => setConfirmDiscard(true)}
+                  >
                     Discard changes
                   </Btn>
                 )}
@@ -426,7 +435,7 @@ function Editor({ id }: { readonly id: string }) {
                   type="submit"
                   form={formId}
                   variant="primary"
-                  disabled={!dirty}
+                  disabled={!dirty || pendingAdds > 0}
                   loading={saving}
                   onClick={(event) => {
                     if (!event.currentTarget.form) void save(event);
@@ -488,16 +497,21 @@ function Editor({ id }: { readonly id: string }) {
               data-print="hide"
               className="border-t border-edge p-[var(--erp-panel-pad,0.75rem)]"
             >
-              <Field label="Add a product">
-                <RefPicker
-                  key={picker}
-                  entity="Product"
-                  name="add_product"
-                  label="Add a product"
-                  value=""
-                  placeholder="Search products by name or SKU"
-                  onChange={(productId) => void add(productId)}
-                />
+              <Field
+                label="Add a product"
+                hint={pendingAdds > 0 ? 'Loading product prices…' : undefined}
+              >
+                <fieldset disabled={saving}>
+                  <RefPicker
+                    key={picker}
+                    entity="Product"
+                    name="add_product"
+                    label="Add a product"
+                    value=""
+                    placeholder="Search products by name or SKU"
+                    onChange={(productId) => void add(productId)}
+                  />
+                </fieldset>
               </Field>
             </div>
           )}

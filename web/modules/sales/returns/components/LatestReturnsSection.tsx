@@ -62,6 +62,7 @@ export function LatestReturnsSection({
   onWiden,
   resetKeys,
   method = '',
+  unknownCurrency = false,
   onClearMethod,
   limited = (count ?? 0) > rows.length,
 }: {
@@ -77,6 +78,7 @@ export function LatestReturnsSection({
   /** What the rows follow (the window), so a failed body retries when it changes; the view and voided toggle count too. */
   readonly resetKeys?: readonly unknown[] | undefined;
   readonly method?: string;
+  readonly unknownCurrency?: boolean;
   readonly onClearMethod?: () => void;
   readonly limited?: boolean;
 }) {
@@ -112,6 +114,7 @@ export function LatestReturnsSection({
   const amountOf = (row: ErpRecord) => {
     const code = returnCurrency(row);
     const amount = Number(row['total']) || 0;
+    if (!code && unknownCurrency) return `${amount} (currency unavailable)`;
     return code ? formatMoney(amount, code) : money(amount);
   };
   const empty = filtered
