@@ -57,6 +57,68 @@ const props = {
 };
 
 describe('RecordProperties', () => {
+  it('finds visible line values without searching hidden fields or copying table contents', () => {
+    render(
+      <RecordProperties
+        {...props}
+        record={{
+          ...props.record,
+          items: [{ label: 'Recurring service', amount: 23, internal: 'Secret fee' }],
+        }}
+      />,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Find a field or value' });
+    fireEvent.change(search, { target: { value: 'recurring SERVICE' } });
+    expect(screen.getByRole('table', { name: 'Lines' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy values' })).toBeNull();
+    fireEvent.change(search, { target: { value: formatMoney(23, 'EUR') } });
+    expect(screen.getByRole('table', { name: 'Lines' })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'Secret fee' } });
+    expect(screen.getByText('No matching fields.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'Lines' })).toBeNull();
+  });
+
+  it('searches visible line labels and respects conditional columns, nested rows and line currencies', () => {
+    const detail: ErpEntitySurface = {
+      ...surface,
+      fields: [
+        ...surface.fields.filter((field) => field.key !== 'items'),
+        {
+          key: 'items',
+          label: 'Lines',
+          type: 'json',
+          readOnly: true,
+          rows: {
+            noun: 'line',
+            fields: [
+              { key: 'label', label: 'Item', type: 'text' },
+              { key: 'amount', label: 'Amount', type: 'money' },
+              { key: 'currency', label: 'Currency', type: 'text', column: false },
+              { key: 'internal', label: 'Note', type: 'text', when: () => false },
+            ],
+          },
+        },
+      ],
+    };
+    render(
+      <RecordProperties
+        {...props}
+        surface={detail}
+        record={{
+          ...props.record,
+          items: {
+            items: [{ label: 'Stock', amount: 23, currency: 'USD', internal: 'Private line' }],
+          },
+        }}
+      />,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Find a field or value' });
+    fireEvent.change(search, { target: { value: formatMoney(23, 'USD') } });
+    expect(screen.getByRole('table', { name: 'Lines' })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'Private line' } });
+    expect(screen.getByText('No matching fields.')).toBeTruthy();
+  });
+
   it('finds displayed values and empty field labels and restores the list on clear', () => {
     render(<RecordProperties {...props} review />);
     const search = screen.getByRole('searchbox', { name: 'Find a field or value' });

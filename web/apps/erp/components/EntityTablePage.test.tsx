@@ -256,6 +256,21 @@ describe('EntityTablePage ticks', () => {
 });
 
 describe('EntityTablePage views', () => {
+  it('cancels a pending search when resetting filters before the search commits', async () => {
+    renderPage(boardSurface, '/?f.customer_id=c1');
+    const reset = await screen.findByRole('button', { name: 'Reset filters' });
+    const search = screen.getByRole<HTMLInputElement>('searchbox');
+    fireEvent.change(search, { target: { value: 'pending' } });
+    fireEvent.click(reset);
+    expect(search.value).toBe('');
+    await waitFor(() =>
+      expect(listEntities).toHaveBeenLastCalledWith(
+        'SalesOrder',
+        expect.objectContaining({ filter: {}, q: '' }),
+      ),
+    );
+  });
+
   it('copies a list link with the draft search and layout, without paging or create actions', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);

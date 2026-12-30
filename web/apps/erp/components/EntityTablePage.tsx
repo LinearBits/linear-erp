@@ -521,7 +521,10 @@ export function EntityTablePage({
         onBoardMove={presentation.moveCard}
         onBoardColumnOf={presentation.boardColumnOf}
         onRecordTitle={recordTitle}
-        onClearSearch={view.clearSearchAndFilters}
+        onClearSearch={() => {
+          setQuery('');
+          view.clearSearchAndFilters();
+        }}
         onShowAll={status ? () => view.setStatus(ALL) : undefined}
         onStartBulkAction={bulk.startBulkAction}
         onBulkDelete={() => bulk.setBulkConfirm({ action: null })}

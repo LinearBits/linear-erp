@@ -44,6 +44,7 @@ import { EntityFormReview } from './EntityFormReview';
 import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RecordTemplateSave } from './lazyTemplates';
+import { LockedReference } from './LockedReference';
 import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
 import { SelectOrCustomInput } from './SelectOrCustomInput';
@@ -196,6 +197,7 @@ export function FieldInput({
     );
   }
   if (field.type === 'ref' && field.refEntity) {
+    if (disabled) return <LockedReference field={field} value={String(value)} />;
     return (
       <RefPicker
         entity={field.refEntity}
