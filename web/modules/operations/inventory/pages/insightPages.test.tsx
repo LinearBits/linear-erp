@@ -1570,6 +1570,62 @@ describe('CogsReportPage', () => {
 });
 
 describe('LandedCostPage', () => {
+  it('filters allocation history by bill and status and clears both filters', () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs?q=bl-7');
+    const table = within(screen.getByRole('table', { name: 'Landed cost allocations' }));
+    expect(table.getByText('GR-1')).toBeTruthy();
+    expect(table.queryByText('GR-3')).toBeNull();
+    expect(table.getByText('Total shown')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reversed' }));
+    expect(where()).toContain('status=reversed');
+    expect(screen.getByText('No matching allocations')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(where()).toBe('/erp/inventory/landed-costs');
+    expect(table.getByText('GR-3')).toBeTruthy();
+  });
+
+  it('projects receipt costs and requires acknowledgement of a repeated bill', async () => {
+    show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r1');
+    const sheet = within(screen.getByRole('dialog', { name: 'Allocate landed costs' }));
+    fireEvent.change(sheet.getByLabelText(/Bill number/), { target: { value: ' bl-7 ' } });
+    fireEvent.change(sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }), {
+      target: { value: '1.005' },
+    });
+    expect(sheet.getByText('$51.01')).toBeTruthy();
+    const form = sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }).closest('form')!;
+    fireEvent.submit(form);
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole('checkbox', { name: /another charge/ }));
+    callErpFunction.mockResolvedValueOnce({
+      total_cost: 1.02,
+      method: 'by_value',
+      allocations: [],
+    });
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(await screen.findByText(/\$1\.02 spread over/)).toBeTruthy();
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open a posting sheet from a direct link without permission', () => {
+    denied.add('landedcost:create');
+    show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r1');
+    expect(screen.queryByRole('dialog', { name: 'Allocate landed costs' })).toBeNull();
+  });
+
+  it('does not treat receipts as uncosted when allocations are incomplete', () => {
+    const read = reads['entity:GoodsReceipt:landed'];
+    reads['entity:GoodsReceipt:landed'] = {
+      data: { ...(read?.data as Record<string, unknown>), incomplete: true },
+      error: null,
+    };
+    show(LandedCostPage, '/erp/inventory/landed-costs');
+    expect(
+      screen.queryByRole('list', { name: 'Received deliveries without landed costs' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'Allocate costs' })).toHaveProperty('disabled', true);
+  });
+
   it('lists the allocations with their total and opens the form with n', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs');
     const table = screen.getByRole('table', {
@@ -1651,10 +1707,10 @@ describe('LandedCostPage', () => {
 
   it('keeps a reversed cost in the list, out of the total, and not reversible again', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs');
-    expect(screen.getByText('Reversed')).toBeTruthy();
+    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
+    expect(within(table).getByText('Reversed')).toBeTruthy();
     expect(screen.getAllByText('$50.00').length).toBeGreaterThan(1);
     expect(screen.queryByText('$75.00')).toBeNull();
-    const table = screen.getByRole('table', { name: 'Landed cost allocations' });
     fireEvent.click(within(table).getByText('GR-3'));
     const sheet = screen.getByRole('dialog', { name: 'GR-3' });
     expect(within(sheet).getByText(/Wrong receipt/)).toBeTruthy();

@@ -1,4 +1,4 @@
-import { formatDecimal } from '@erp/kit/format';
+import { currencyMinorUnits, formatDecimal } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 
 // Receipt lines carry no weight or volume and products have no field for
@@ -44,9 +44,12 @@ export interface AllocateLandedCostsPayload {
   readonly costs: readonly { cost_type: string; description?: string; amount: number }[];
 }
 
-function roundTo(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  return Math.round(value * factor) / factor;
+function minorUnits(amount: string, decimals: number): number {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  // Shift before rounding so a decimal half-unit such as 1.005 stays a tie.
+  const [digits, exponent = '0'] = String(value).split('e');
+  return Math.round(Number(`${digits}e${Number(exponent) + decimals}`));
 }
 
 /**
@@ -74,7 +77,7 @@ export function buildLandedCostPayload(
         line: draft.lines.indexOf(line),
       };
     }
-    const rounded = roundTo(amount, decimals);
+    const rounded = minorUnits(line.amount, decimals) / 10 ** decimals;
     if (rounded <= 0) {
       return {
         ok: false,
@@ -88,6 +91,8 @@ export function buildLandedCostPayload(
       amount: rounded,
     });
   }
+  if (draftTotal(lines, decimals) >= 10 ** 10)
+    return { ok: false, error: 'The total must be less than 10 billion.' };
   return {
     ok: true,
     payload: {
@@ -99,11 +104,8 @@ export function buildLandedCostPayload(
   };
 }
 
-export function draftTotal(lines: readonly LandedCostLineDraft[]): number {
-  return lines.reduce((sum, line) => {
-    const amount = Number(line.amount);
-    return sum + (Number.isFinite(amount) && amount > 0 ? amount : 0);
-  }, 0);
+export function draftTotal(lines: readonly LandedCostLineDraft[], decimals = 2): number {
+  return lines.reduce((sum, line) => sum + minorUnits(line.amount, decimals), 0) / 10 ** decimals;
 }
 
 interface LandedCostAllocation {
@@ -157,7 +159,10 @@ export function readLandedCostDetail(raw: unknown): LandedCostDetail {
 }
 
 export function methodLabel(method: string): string {
-  return LANDED_COST_METHODS.find((m) => m.value === method)?.label ?? 'By line value';
+  return (
+    LANDED_COST_METHODS.find((m) => m.value === method)?.label ??
+    (method === 'by_weight' ? 'By weight' : method === 'by_volume' ? 'By volume' : 'Unknown')
+  );
 }
 
 export function costTypeLabel(type: string): string {
@@ -165,14 +170,4 @@ export function costTypeLabel(type: string): string {
 }
 
 /** Minor-unit digits of a currency (2 when unknown). */
-export function currencyDecimals(currency: string | undefined): number {
-  if (!currency || !/^[A-Z]{3}$/.test(currency)) return 2;
-  try {
-    return (
-      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
-}
+export const currencyDecimals = currencyMinorUnits;

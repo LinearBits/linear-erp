@@ -203,6 +203,18 @@ describe('cost of goods sold', () => {
 });
 
 describe('landed costs', () => {
+  it('rounds each amount before adding it to the displayed total', () => {
+    const lines = [
+      { type: 'duty' as const, amount: '1.005', description: '' },
+      { type: 'freight' as const, amount: '2.005', description: '' },
+    ];
+    expect(draftTotal(lines, 2)).toBe(3.02);
+    expect(draftTotal(lines, 3)).toBe(3.01);
+    expect(
+      buildLandedCostPayload({ receiptId: 'r1', method: 'by_value', reference: '', lines }),
+    ).toMatchObject({ ok: true, payload: { costs: [{ amount: 1.01 }, { amount: 2.01 }] } });
+  });
+
   it('builds the payload, dropping blank lines and rounding', () => {
     const built = buildLandedCostPayload({
       receiptId: 'gr1',
