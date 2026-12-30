@@ -15,7 +15,7 @@ describe('readPayItemFile', () => {
         name: 'Sales commission',
         kind: 'earning',
         amount: 1250,
-        taxable: true,
+        is_taxable: true,
         books_to: '',
         effective_date: '2026-06-25',
         reason: 'May sales',
@@ -25,7 +25,7 @@ describe('readPayItemFile', () => {
         name: 'Late penalty',
         kind: 'deduction',
         amount: 100,
-        taxable: false,
+        is_taxable: false,
         books_to: '',
         effective_date: '2026-06-25',
         reason: '',
@@ -38,7 +38,7 @@ describe('readPayItemFile', () => {
       '\uFEFF' +
         csv('Amount,Employee,Due from,What for', '"1,250.50",E-1,2026-06-01,"Bonus, June"'),
     );
-    expect(file.rows[0]).toMatchObject({ amount: 1250.5, name: 'Bonus, June', taxable: null });
+    expect(file.rows[0]).toMatchObject({ amount: 1250.5, name: 'Bonus, June', is_taxable: null });
   });
 
   it('never reads a decimal comma as a thousands mark', () => {
@@ -75,5 +75,36 @@ describe('readPayItemFile', () => {
     expect(readPayItemFile('Employee,What for,Amount,Due from').problems[0]?.message).toBe(
       'The file has no pay items.',
     );
+  });
+
+  it('keeps physical row numbers through blank lines and quoted multiline notes', () => {
+    const file = readPayItemFile(
+      csv(
+        'Employee,What for,Amount,Due from,Notes',
+        '',
+        'E-1,Bonus,100,2026-06-01,"June',
+        'sales"',
+        '',
+        'E-2,Bonus,50,2026-06-01,June',
+      ),
+    );
+    expect(file.sourceRows).toEqual([3, 6]);
+    expect(file.rows[0]?.reason).toBe('June\r\nsales');
+  });
+
+  it('rejects impossible dates, duplicate headings, malformed rows and unsupported precision', () => {
+    const header = 'Employee,What for,Amount,Due from';
+    expect(
+      readPayItemFile(csv(header, '', 'E-1,Bonus,1.005,2026-02-30'), 'USD').problems[0],
+    ).toEqual({
+      row: 3,
+      message: 'Use at most 2 decimal places for USD. Due from is a date like 2026-06-25.',
+    });
+    expect(readPayItemFile(csv(header, 'E-1,Bonus,1.005,2026-06-01'), 'KWD').rows).toHaveLength(1);
+    expect(readPayItemFile(csv(header + ',Name', 'E-1,Bonus,20,2026-06-01,Other')).rows).toEqual(
+      [],
+    );
+    expect(readPayItemFile(csv(header, 'E-1,Bonus,20,2026-06-01,Extra')).rows).toEqual([]);
+    expect(readPayItemFile(csv(header, 'E-1,"Bonus,20,2026-06-01')).rows).toEqual([]);
   });
 });
