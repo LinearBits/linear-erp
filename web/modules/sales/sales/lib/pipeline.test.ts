@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   daysUntil,
+  deadlineFor,
   invoicedRate,
   moveAction,
   parseDocumentMetrics,
   PIPELINES,
   sumAmounts,
+  stageAmounts,
   visibleStages,
   winRate,
 } from './pipeline';
@@ -50,6 +52,29 @@ describe('sales pipeline moves', () => {
 });
 
 describe('pipeline figures', () => {
+  it('keeps stage amounts in separate currencies and uses the company fallback', () => {
+    expect(
+      stageAmounts(
+        [{ total: 1, currency: 'usd' }, { total: 3 }, { total: 2, currency: 'EUR' }],
+        'USD',
+      ),
+    ).toBe('$4.00 · €2.00');
+  });
+
+  it('flags live deadlines only, including their three-day boundary', () => {
+    expect(deadlineFor(quotes, { status: 'sent', valid_until: '2026-12-01' }, '2026-12-02')).toBe(
+      'overdue',
+    );
+    expect(
+      deadlineFor(quotes, { status: 'accepted', valid_until: '2026-12-01' }, '2026-12-02'),
+    ).toBe('all');
+    expect(
+      deadlineFor(orders, { status: 'processing', delivery_date: '2026-12-05' }, '2026-12-02'),
+    ).toBe('soon');
+    expect(
+      deadlineFor(orders, { status: 'invoiced', delivery_date: '2026-12-03' }, '2026-12-02'),
+    ).toBe('all');
+  });
   it('sums card amounts, skipping non-numbers', () => {
     expect(sumAmounts([{ total: 10.5 }, { total: '4.5' }, { total: null }, {}])).toBe(15);
   });
@@ -79,7 +104,14 @@ describe('pipeline figures', () => {
         total_amount: 1200.5,
         amounts_by_currency: { USD: 1000, EGP: 200.5 },
       }),
-    ).toEqual({ total: 9, positive: 3, pending: 4, amount: 1200.5, currencies: ['EGP', 'USD'] });
+    ).toEqual({
+      total: 9,
+      positive: 3,
+      pending: 4,
+      amount: 1200.5,
+      currencies: ['EGP', 'USD'],
+      amounts: { USD: 1000, EGP: 200.5 },
+    });
     expect(parseDocumentMetrics({ total_count: 2, confirmed_count: 1 }).positive).toBe(1);
     expect(parseDocumentMetrics(null)).toEqual({
       total: 0,
