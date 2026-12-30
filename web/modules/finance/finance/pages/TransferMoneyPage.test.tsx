@@ -140,6 +140,20 @@ describe('Transfer money', () => {
     expect(screen.getByLabelText(/^Fee/)).toHaveProperty('value', '');
   });
 
+  it('recalculates only derived arrivals when the principal changes', () => {
+    renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=100');
+    type(/^Exchange rate/, '0.9');
+    fireEvent.click(screen.getByRole('button', { name: 'Apply rate' }));
+    type(/^Amount moved/, '200');
+    expect(screen.getByLabelText(/^Amount that arrived/)).toHaveProperty('value', '180.00');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Amount includes the fee' }));
+    type(/^Fee/, '10');
+    expect(screen.getByLabelText(/^Amount that arrived/)).toHaveProperty('value', '171.00');
+    type(/^Amount that arrived/, '170');
+    type(/^Total debit/, '210');
+    expect(screen.getByLabelText(/^Amount that arrived/)).toHaveProperty('value', '170');
+  });
+
   it('shows the fee-exclusive exchange rate and clears old amounts when reversing currencies', () => {
     renderAt(<TransferMoneyPage />, '?from=bank&to=euro&amount=100');
     type(/^Fee/, '2');

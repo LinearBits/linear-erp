@@ -21,6 +21,8 @@ import {
   type SisterPaymentProblem,
 } from '../lib/betweenCompanies';
 import { MoneyAccountSelect } from './MoneyAccountSelect';
+import { useAccounts } from './useAccounts';
+import { moneyAccounts } from '../lib/moneyAccounts';
 import { useRetryKey } from './useRetryKey';
 
 const FORM_ID = 'sister-payment-form';
@@ -96,7 +98,16 @@ export function SisterPaymentSheet({
     problem?.field === field ? problem.error : undefined;
 
   const data = choices.data;
-  const ready = companyReady && !choices.loading && !choices.error && !choices.lastError;
+  const accounts = useAccounts();
+  const accountError = accounts.lastError ?? accounts.error;
+  const ready =
+    companyReady &&
+    !choices.loading &&
+    !choices.error &&
+    !choices.lastError &&
+    !accounts.loading &&
+    !accountError &&
+    Boolean(accounts.data);
   const bill = data?.bills.find((b) => b.id === draft.bill);
   const owed = data?.owed_by_us ?? [];
   const paysIn = draft.kind === 'bill' && bill ? bill.currency : draft.currency;
@@ -126,6 +137,13 @@ export function SisterPaymentSheet({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !data || !ready) return;
+    if (
+      draft.account &&
+      !moneyAccounts(accounts.data?.items, 'transfer').some((row) => row.id === draft.account)
+    ) {
+      setProblem({ field: 'account', error: 'Choose an available source account.' });
+      return;
+    }
     const built = buildSisterPayment(draft, data, currency, today);
     setError(null);
     if ('field' in built) {
@@ -192,6 +210,14 @@ export function SisterPaymentSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
+        {accountError && (
+          <LoadFailed
+            bare
+            title="Could not refresh your accounts"
+            error={accountError}
+            onRetry={accounts.reload}
+          />
+        )}
         {!companyReady && (
           <ErpFormError>Refresh company details before recording the payment.</ErpFormError>
         )}
