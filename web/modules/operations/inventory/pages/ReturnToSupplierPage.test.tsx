@@ -95,6 +95,22 @@ const quantityFor = (item: string) =>
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Send back to supplier' }));
 
 describe('ReturnToSupplierPage', () => {
+  it('fills only what is still held, including remaining serials, and clears the selection', async () => {
+    open('gr-remaining');
+    const bolt = await quantityFor('Bolt');
+    fireEvent.click(screen.getByRole('button', { name: /Use all held for Bolt/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Use all held for Scanner/ }));
+    expect(bolt).toHaveProperty('value', '6');
+    expect(screen.getByRole('checkbox', { name: 'S-2' })).toHaveProperty('checked', true);
+    expect(screen.getByRole('checkbox', { name: 'S-3' })).toHaveProperty('checked', true);
+    expect(screen.getByText('2 of 2 lines selected')).toBeTruthy();
+    expect(screen.getByText('$62.00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(bolt).toHaveProperty('value', '');
+    expect(screen.getByRole('checkbox', { name: 'S-2' })).toHaveProperty('checked', false);
+    expect(screen.getByText('0 of 2 lines selected')).toBeTruthy();
+  });
+
   it('lists what is still held and posts the picked lines and serials', async () => {
     open('gr-post');
     fireEvent.change(await quantityFor('Bolt'), { target: { value: '2' } });
