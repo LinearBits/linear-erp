@@ -395,6 +395,7 @@ const fixtures = (): Record<string, Read> => ({
     },
     error: null,
   },
+  'entity:ApprovalWorkflow:stock-count:': { data: false, error: null },
   'entity:StockCount:review-lines:': {
     data: [
       {
