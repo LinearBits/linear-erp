@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatList } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { LoadFailed } from '@erp/components/HubParts';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { Sheet } from '@erp/components/Sheet';
@@ -21,7 +21,7 @@ export function PreviewSheet({
   readonly onClose: () => void;
 }) {
   const key = target ? previewKey(target) : null;
-  const preview = useErpResource(key, (signal) =>
+  const preview = useReviewResource(key, (signal) =>
     target ? renderPreview(target, signal) : Promise.resolve({ html: '', content: '' }),
   );
   const partials = preview.data ? partialsUsed(preview.data.content) : [];

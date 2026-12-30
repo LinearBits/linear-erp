@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { ErpApiError } from '@erp-platform/api/http';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import TemplateCatalogPage from './TemplateCatalogPage';
 
@@ -79,9 +80,57 @@ beforeEach(() => {
   createEntity.mockResolvedValue({ id: 't-new' });
   request.mockResolvedValue({ data: [{ name: 'company_header', content: '<h1>Co</h1>' }] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe('TemplateCatalogPage', () => {
+  it('drops private partials and the active sheet when the refresh is refused', async () => {
+    renderAt();
+    fireEvent.click(await screen.findByText('{{> company_header}}'));
+    expect(screen.getByRole('dialog', { name: 'company_header' })).toBeTruthy();
+    request.mockRejectedValue(new ErpApiError('Access revoked', 403));
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'company_header' })).toBeNull(),
+    );
+    expect(screen.queryByText('{{> company_header}}')).toBeNull();
+    expect(screen.queryByText('<h1>Co</h1>')).toBeNull();
+  });
+
+  it('finds partials by markup, copies their include and opens nested blocks', async () => {
+    request.mockResolvedValue({
+      data: [
+        { name: 'company_header', content: '<h1>Co</h1>{{> logo}}' },
+        { name: 'logo', content: '<img alt="Logo">' },
+      ],
+    });
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    renderAt();
+    const search = await screen.findByRole('searchbox', { name: 'Search partials' });
+    fireEvent.change(search, { target: { value: 'h1' } });
+    expect(screen.queryByText('{{> logo}}')).toBeNull();
+    fireEvent.click(screen.getByText('{{> company_header}}'));
+    const sheet = screen.getByRole('dialog', { name: 'company_header' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy include' }));
+    expect(write).toHaveBeenCalledWith('{{> company_header}}');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy markup' }));
+    expect(write).toHaveBeenCalledWith('<h1>Co</h1>{{> logo}}');
+    fireEvent.click(within(sheet).getByRole('button', { name: 'logo' }));
+    expect(screen.getByRole('dialog', { name: 'logo' }).textContent).toContain('<img alt="Logo">');
+  });
+
+  it('clears a partial search independently from the document type', async () => {
+    renderAt('?kind=invoice');
+    const search = await screen.findByRole('searchbox', { name: 'Search partials' });
+    fireEvent.change(search, { target: { value: 'absent' } });
+    expect(screen.getByText('No matching partials')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear partial search' }));
+    expect(screen.getByText('{{> company_header}}')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe('?kind=invoice');
+  });
+
   it('shows what each document prints with', async () => {
     renderAt();
     const invoices = (await screen.findByRole('heading', { name: 'Invoice' })).closest('section');
