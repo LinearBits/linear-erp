@@ -116,6 +116,26 @@ describe('transactions report', () => {
     expect(view.incomplete).toBe(false);
   });
 
+  it('finds offsetting differences at company precision only for complete reads', () => {
+    const entries = [
+      { journal_id: 'j1', debit: 1.001, credit: 1 },
+      { journal_id: 'j2', debit: 1, credit: 1.001 },
+      { journal_id: 'j3', debit: 2, credit: 2 },
+    ];
+    const view = shapeTransactions({ rows: entries }, window, 'KWD');
+    expect(view.difference).toBe(0);
+    expect([...view.differences]).toEqual([
+      ['j1', 0.001],
+      ['j2', -0.001],
+    ]);
+    const filter = { account: '', type: '', q: '', differencesOnly: true };
+    expect(filterLines(view.lines, filter, view.differences)).toHaveLength(2);
+    expect(
+      shapeTransactions({ rows: entries, incomplete: true }, window, 'KWD').differences.size,
+    ).toBe(0);
+    expect(shapeTransactions({ rows: entries }, window, 'USD').differences.size).toBe(0);
+  });
+
   it('reports an out-of-balance or capped read', () => {
     const view = shapeTransactions({ rows, incomplete: true }, window);
     expect(view.difference).toBe(5);

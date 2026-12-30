@@ -1,5 +1,6 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ListFilterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Pager } from '@linearbits/sdk/ui';
 import { dayRangeLabel } from '@erp/kit/days';
 import { formatMoney, showingOf } from '@erp/kit/format';
@@ -15,9 +16,7 @@ import {
   accountLedgerLink,
   accountText,
   DEFAULT_LINE_SORT,
-  filterLines,
   journalLink,
-  sortLines,
   typeLabel,
   type AccountName,
   type LedgerLine,
@@ -36,7 +35,15 @@ export interface LedgerFilter extends LineFilter {
   readonly sort: string;
 }
 
-const CLEARED = { account: null, type: null, q: null, page: null } as const;
+export const CLEAR_LEDGER_FILTERS = {
+  account: null,
+  type: null,
+  q: null,
+  page: null,
+  journal: null,
+  side: null,
+  differences: null,
+} as const;
 
 const amount = (value: number, money: (value: number) => string) =>
   value ? <span className="erp-num">{money(value)}</span> : <span className="text-ink3">—</span>;
@@ -65,6 +72,7 @@ export function LedgerLines({
   currency,
   reportWindow,
   filter,
+  matches,
   setFilter,
   setQuery,
 }: {
@@ -73,6 +81,7 @@ export function LedgerLines({
   readonly currency: string | undefined;
   readonly reportWindow: ReportWindow;
   readonly filter: LedgerFilter;
+  readonly matches: readonly LedgerLine[];
   readonly setFilter: (patch: ParamPatch) => void;
   /** Types into `?q=` (`useQueryText`): the lines follow at once, the address once typing rests. */
   readonly setQuery: (query: string) => void;
@@ -81,21 +90,28 @@ export function LedgerLines({
   const searchRef = useRef<HTMLInputElement>(null);
   const [showDescriptions, setShowDescriptions] = useScreenPref<boolean>('descriptions', true);
   const money = (value: number) => formatMoney(value, currency);
-  const { shown, debit, credit } = useMemo(() => {
-    const lines = sortLines(filterLines(view.lines, filter), filter.sort);
+  const { debit, credit } = useMemo(() => {
     let debitSum = 0;
     let creditSum = 0;
-    for (const line of lines) {
+    for (const line of matches) {
       debitSum += line.debit;
       creditSum += line.credit;
     }
-    return { shown: lines, debit: debitSum, credit: creditSum };
-  }, [view.lines, filter]);
-  const pageCount = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+    return { debit: debitSum, credit: creditSum };
+  }, [matches]);
+  const pageCount = Math.max(1, Math.ceil(matches.length / PAGE_SIZE));
   const page = Math.min(filter.page, pageCount - 1);
-  const rows = shown.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const rows = matches.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const query = filter.q.trim();
-  const filtered = Boolean(filter.account || filter.type || query);
+  const filtered = Boolean(
+    filter.account ||
+    filter.type ||
+    filter.side ||
+    filter.journal ||
+    filter.differencesOnly ||
+    query,
+  );
+  const journal = filter.journal && view.lines.find((line) => line.journalId === filter.journal);
   const openJournal = (line: LedgerLine) => {
     if (line.journalId) void navigate(journalLink(line.journalId));
   };
@@ -105,12 +121,15 @@ export function LedgerLines({
   };
   const clearFilters = () => {
     setQuery('');
-    setFilter(CLEARED);
+    setFilter(CLEAR_LEDGER_FILTERS);
   };
   const scope = [
     dayRangeLabel(view.from, view.to),
     filter.account && accountText(names, filter.account),
     filter.type && typeLabel(filter.type === '-' ? '' : filter.type),
+    filter.side && (filter.side === 'debit' ? 'Debits' : 'Credits'),
+    filter.differencesOnly && 'Journals with differences',
+    filter.journal && ((journal && journal.reference) || filter.journal),
     query && `“${query}”`,
   ]
     .filter(Boolean)
@@ -133,12 +152,26 @@ export function LedgerLines({
       header: 'Reference',
       render: (line) =>
         line.journalId ? (
-          <Link
-            to={journalLink(line.journalId)}
-            className={cn(focusRing, 'font-mono text-[var(--eh-ink)] hover:underline')}
-          >
-            {line.reference || 'Journal'}
-          </Link>
+          <span className="inline-flex items-center gap-1">
+            <Link
+              to={journalLink(line.journalId)}
+              className={cn(focusRing, 'font-mono text-[var(--eh-ink)] hover:underline')}
+            >
+              {line.reference || 'Journal'}
+            </Link>
+            {!filter.journal && (
+              <Btn
+                variant="ghost"
+                aria-label={`Show all lines for ${line.reference || line.journalId}`}
+                icon={<ListFilterIcon className="size-3.5" />}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setQuery('');
+                  setFilter({ ...CLEAR_LEDGER_FILTERS, journal: line.journalId });
+                }}
+              />
+            )}
+          </span>
         ) : (
           <span className="font-mono">{line.reference || '—'}</span>
         ),
@@ -192,7 +225,7 @@ export function LedgerLines({
       description={scope}
       count={view.lines.length}
       landmark
-      resetKeys={[view.from, view.to, filter.account, filter.type, query, filter.sort, page]}
+      resetKeys={[scope, filter.sort, page]}
     >
       <ErpToolbar
         label="Ledger line filters"
@@ -228,6 +261,29 @@ export function LedgerLines({
                 ))}
               </select>
             </InlineField>
+            <InlineField label="Side" className="w-44 max-w-full">
+              <select
+                className={FILTER_SELECT}
+                value={filter.side}
+                onChange={(e) => setFilter({ side: e.target.value || null, page: null })}
+              >
+                <option value="">Both sides</option>
+                <option value="debit">Debits</option>
+                <option value="credit">Credits</option>
+              </select>
+            </InlineField>
+            {!view.incomplete && (view.differences.size > 0 || filter.differencesOnly) && (
+              <ErpSwitch
+                checked={Boolean(filter.differencesOnly)}
+                onChange={(on) => setFilter({ differences: on ? '1' : null, page: null })}
+                label={`Journals with differences (${view.differences.size})`}
+              />
+            )}
+            {filter.journal && (
+              <Btn variant="quiet" onClick={() => setFilter({ journal: null, page: null })}>
+                All journals
+              </Btn>
+            )}
             <SearchField
               className="w-64 max-w-full"
               label="Find a reference or description"
@@ -254,7 +310,7 @@ export function LedgerLines({
         end={
           <>
             <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
-              {showingOf(shown.length, view.lines.length, 'line')}
+              {showingOf(matches.length, view.lines.length, 'line')}
             </span>
             <ErpSwitch
               checked={showDescriptions}

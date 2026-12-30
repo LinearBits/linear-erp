@@ -30,10 +30,9 @@ import {
 import { EmptyPanel, ReportLoading } from '../components/ReportParts';
 import { ReportRangeBar } from '../components/ReportRangeBar';
 import { useReportRange } from '../hooks/useReportParams';
-import type { LedgerFilter } from './LedgerLines';
+import { CLEAR_LEDGER_FILTERS, type LedgerFilter } from './LedgerLines';
 import { LEDGER_COLUMNS, TransactionsBody } from './TransactionsBody';
 
-const FILTER_RESET = { account: null, type: null, q: null, page: null } as const;
 const PAGE_RESET = { page: null } as const;
 
 function useAccountNames(): ReadonlyMap<string, AccountName> {
@@ -47,7 +46,7 @@ function useAccountNames(): ReadonlyMap<string, AccountName> {
  * them, the busiest accounts, and the lines themselves.
  */
 export default function TransactionsReportPage() {
-  const rangeState = useReportRange({ onRange: FILTER_RESET, onApply: PAGE_RESET });
+  const rangeState = useReportRange({ onRange: CLEAR_LEDGER_FILTERS, onApply: PAGE_RESET });
   const { params, update, reportWindow } = rangeState;
   const [query, setQuery] = useQueryText('q');
   const currency = useErpCurrency();
@@ -62,18 +61,29 @@ export default function TransactionsReportPage() {
       ),
   );
   const view = useMemo(
-    () => (resource.data && reportWindow ? shapeTransactions(resource.data, reportWindow) : null),
-    [resource.data, reportWindow],
+    () =>
+      resource.data && reportWindow
+        ? shapeTransactions(resource.data, reportWindow, currency)
+        : null,
+    [resource.data, reportWindow, currency],
   );
+  const side = params.get('side');
   const filter = useMemo<LedgerFilter>(
     () => ({
       account: params.get('account') ?? '',
       type: params.get('type') ?? '',
+      side: side === 'debit' || side === 'credit' ? side : '',
+      journal: params.get('journal') ?? '',
+      differencesOnly: params.get('differences') === '1' && !view?.incomplete,
       q: query,
-      page: Math.max(0, (Number(params.get('page')) || 1) - 1),
+      page: Math.max(0, Math.floor(Number(params.get('page')) || 1) - 1),
       sort: lineSortOf(params.get('sort')),
     }),
-    [params, query],
+    [params, query, side, view?.incomplete],
+  );
+  const matches = useMemo(
+    () => (view ? sortLines(filterLines(view.lines, filter, view.differences), filter.sort) : []),
+    [view, filter],
   );
 
   let body: ReactNode;
@@ -93,6 +103,7 @@ export default function TransactionsReportPage() {
         currency={currency}
         reportWindow={reportWindow}
         filter={filter}
+        matches={matches}
         setFilter={update}
         setQuery={setQuery}
       />
@@ -134,7 +145,7 @@ export default function TransactionsReportPage() {
             }
             header={['Date', 'Reference', 'Account', 'Description', 'Posted by', 'Debit', 'Credit']}
             rows={() =>
-              (view ? sortLines(filterLines(view.lines, filter), filter.sort) : []).map((line) => [
+              matches.map((line) => [
                 line.date,
                 line.reference,
                 line.accountId ? accountText(names, line.accountId) : '',
@@ -144,7 +155,7 @@ export default function TransactionsReportPage() {
                 line.credit || '',
               ])
             }
-            disabled={!view || view.lines.length === 0}
+            disabled={matches.length === 0}
           />
           <ScheduleReportLink report="transaction_report" />
           <RefreshButton
