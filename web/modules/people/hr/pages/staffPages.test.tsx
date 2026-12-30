@@ -237,6 +237,65 @@ afterEach(() => {
 });
 
 describe('AttendancePage', () => {
+  it('searches by name and limits the daily footer to matching employees', () => {
+    const second = { ...staff[0]!, id: 'e2', name: 'Grace Hopper' };
+    reads.set('entity:Employee:hr-staff', { rows: [...staff, second], total: 2, truncated: false });
+    reads.set('entity:Attendance:hr-month', {
+      rows: [clocked, { ...clocked, id: 'a2', employeeId: 'e2' }],
+      total: 2,
+      truncated: false,
+    });
+    show(<AttendancePage />);
+    const month = within(screen.getByRole('region', { name: /^Month at a glance/ }));
+    const footer = () => month.getByText('In each day').closest('tr')?.textContent;
+    expect(footer()).toBe('In each day2');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search employees' }), {
+      target: { value: ' HOPPER ' },
+    });
+    expect(month.queryByRole('link', { name: 'Ada Lovelace' })).toBeNull();
+    expect(month.getByRole('link', { name: 'Grace Hopper' })).toBeTruthy();
+    expect(footer()).toBe('In each day1');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(footer()).toBe('In each day2');
+  });
+
+  it('ranks employees by hours and filters by late arrivals and absences', () => {
+    const second = { ...staff[0]!, id: 'e2', name: 'Grace Hopper' };
+    reads.set('entity:Employee:hr-staff', { rows: [...staff, second], total: 2, truncated: false });
+    reads.set('entity:Attendance:hr-month', {
+      rows: [
+        { ...clocked, status: 'absent' },
+        { ...clocked, id: 'a2', employeeId: 'e2', status: 'late' },
+      ],
+      total: 2,
+      truncated: false,
+    });
+    show(<AttendancePage />);
+    const month = within(screen.getByRole('region', { name: /^Month at a glance/ }));
+    const names = () => month.getAllByRole('rowheader').map((row) => row.textContent);
+    expect(names()[0]).toBe('Ada Lovelace');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort employees' }), {
+      target: { value: 'hours' },
+    });
+    expect(address()).toContain('sort=hours');
+    expect(names()[0]).toBe('Grace Hopper');
+    fireEvent.click(screen.getByRole('button', { name: 'Absent' }));
+    expect(names()).toEqual(['Ada Lovelace', 'In each day']);
+    fireEvent.click(screen.getByRole('button', { name: 'Late' }));
+    expect(names()).toEqual(['Grace Hopper', 'In each day']);
+  });
+
+  it('does not classify missing days from a partial attendance read', () => {
+    reads.set('entity:Attendance:hr-month', { rows: [], total: 20, truncated: true });
+    show(<AttendancePage />, '/?month=2020-01&show=unrecorded');
+    expect(screen.getByText('Missing days need a complete month')).toBeTruthy();
+    const figures = within(screen.getByLabelText("The month's attendance"));
+    expect(
+      figures.getByText('Not recorded').closest('dt')?.nextElementSibling?.textContent,
+    ).toMatch(/^—/);
+    expect(screen.getByRole('button', { name: 'Missing' }).hasAttribute('disabled')).toBe(true);
+  });
+
   it('shows the month for everyone beside your own clock', () => {
     show(<AttendancePage />);
     const month = screen.getByRole('region', { name: /^Month at a glance/ });
