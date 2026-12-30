@@ -85,6 +85,29 @@ const press = (name: string) =>
 const saved = () => call.mock.calls.filter(([name]) => name === 'saveOnlinePayments');
 
 describe('Online payments', () => {
+  it('previews the account mode and requires confirmation before switching to live payments', async () => {
+    state.account = { ...connected, webhook_secret_set: true };
+    await show();
+    expect(screen.getByRole('button', { name: 'Copy webhook events' })).toBeTruthy();
+    const liveKey = KEY.replace('sk_test_', 'sk_live_');
+    type('Secret key', liveKey);
+    expect(screen.getByText('Live, for real payments')).toBeTruthy();
+    await press('Check and replace the key');
+    expect(saved()).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Switch to Stripe live payments?' })).toBeTruthy();
+    await press('Switch account');
+    expect(call).toHaveBeenCalledWith('saveOnlinePayments', { secret_key: liveKey });
+  });
+
+  it('clears a key when changing providers so the old key cannot be sent to a different provider', async () => {
+    await show();
+    type('Secret key', KEY);
+    type('Payment provider', 'revolut');
+    expect(screen.getByLabelText('Secret key')).toHaveProperty('value', '');
+    await press('Check and connect');
+    expect(saved()).toHaveLength(0);
+  });
+
   it('keeps what is typed in one field when another is saved', async () => {
     state.account = { ...connected, webhook_secret_set: true };
     await show();

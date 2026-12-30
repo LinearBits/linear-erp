@@ -114,6 +114,11 @@ export function keyModeUnknown(key: string, provider: string): boolean {
   );
 }
 
+export function keyMode(key: string, provider: string): 'live' | 'sandbox' | null {
+  if (keyProblem(key, provider) || keyModeUnknown(key, provider)) return null;
+  return /^(sk|rk)_(live|rev_prod)_/.test(key.trim()) ? 'live' : 'sandbox';
+}
+
 export function signingSecretProblem(secret: string, provider = 'stripe'): string | null {
   const typed = secret.trim();
   if (!typed) return 'Paste the signing secret.';

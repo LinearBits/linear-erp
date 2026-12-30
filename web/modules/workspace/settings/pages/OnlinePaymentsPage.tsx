@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CreditCardIcon } from 'lucide-react';
 import {
   Btn,
@@ -11,7 +11,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -26,6 +26,7 @@ import { errorText } from '../lib/common';
 import { SettingRow, SettingRows, SETTINGS_COLUMN } from '../components/SettingRows';
 import {
   DEFAULT_PROVIDERS,
+  keyMode,
   keyModeUnknown,
   keyProblem,
   loadOnlinePayments,
@@ -40,7 +41,8 @@ import {
 
 /** `/erp/settings/online-payments`: the company's own payment provider account. */
 export default function OnlinePaymentsPage() {
-  const read = useErpResource(ONLINE_PAYMENTS_KEY, loadOnlinePayments);
+  const read = useReviewResource(ONLINE_PAYMENTS_KEY, loadOnlinePayments);
+  const stale = read.lastError ?? read.error;
   return (
     <ErpPage
       size="small"
@@ -49,20 +51,22 @@ export default function OnlinePaymentsPage() {
       title="Online payments"
       description="Let customers pay an invoice from the link you send them, and guests pay an online order on its page. The money goes straight to your own payment account."
     >
+      {stale && (
+        <LoadFailed
+          title="Could not load the online payment settings."
+          error={stale}
+          onRetry={read.reload}
+        />
+      )}
       {read.data ? (
         <PaymentsScreen
+          locked={read.loading || Boolean(stale)}
           account={read.data.account}
           providers={read.data.providers?.length ? read.data.providers : DEFAULT_PROVIDERS}
         />
-      ) : read.error ? (
-        <LoadFailed
-          title="Could not load the online payment settings."
-          error={read.error}
-          onRetry={read.reload}
-        />
-      ) : (
+      ) : !stale ? (
         <Skeleton ariaLabel="Loading the online payment settings" className="h-64" />
-      )}
+      ) : null}
     </ErpPage>
   );
 }
@@ -76,10 +80,12 @@ function nowTaken(account: OnlinePaymentAccount): string {
 }
 
 function PaymentsScreen({
+  locked,
   account,
   providers,
 }: {
   readonly account: OnlinePaymentAccount | null;
+  readonly locked: boolean;
   readonly providers: readonly OnlinePaymentProviderInfo[];
 }) {
   const toast = useToast();
@@ -92,14 +98,21 @@ function PaymentsScreen({
   const [wrong, setWrong] = useState<{ field: 'key' | 'mode' | 'secret'; text: string } | null>(
     null,
   );
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const inFlight = useRef(false);
+  const busy = saving || locked;
+  const [confirmChange, setConfirmChange] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [secretRemoved, setSecretRemoved] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !busy);
+  const { prompt } = useUnsavedChanges((key !== '' || secret !== '') && !saving);
 
   useEffect(() => {
     setSelectedProvider(activeProvider);
+    setKey('');
+    setMode('');
+    setSecret('');
+    setConfirmChange(false);
   }, [activeProvider]);
 
   const connectedName = account?.provider_title || 'Stripe';
@@ -107,11 +120,15 @@ function PaymentsScreen({
   const selectedCopy = providerCopy(selectedProvider, selectedInfo?.title);
   const connectedCopy = providerCopy(account?.provider || 'stripe', connectedName);
   const askMode = keyModeUnknown(key, selectedProvider);
+  const detectedMode = keyMode(key, selectedProvider);
+  const targetMode = askMode ? mode : detectedMode;
   const switching = Boolean(account && selectedProvider !== account.provider);
+  const changesMode = Boolean(account && targetMode && account.live !== (targetMode === 'live'));
 
   const run = async (work: () => Promise<unknown>, done: string, clear?: () => void) => {
-    if (busy) return;
-    setBusy(true);
+    if (busy || inFlight.current) return;
+    inFlight.current = true;
+    setSaving(true);
     setError(null);
     try {
       await work();
@@ -120,12 +137,15 @@ function PaymentsScreen({
     } catch (err) {
       setError(errorText(err, 'That did not work. Try again.'));
     } finally {
-      setBusy(false);
+      inFlight.current = false;
+      setSaving(false);
+      setConfirmChange(false);
       setRemoving(false);
     }
   };
-  const saveKey = (event: FormEvent) => {
-    event.preventDefault();
+  const saveKey = (event?: FormEvent) => {
+    event?.preventDefault();
+    if (busy) return;
     const problem = keyProblem(key, selectedProvider);
     setWrong(problem ? { field: 'key', text: problem } : null);
     if (!problem && askMode && !mode) {
@@ -133,6 +153,10 @@ function PaymentsScreen({
       return;
     }
     if (!problem) {
+      if ((switching || changesMode) && !confirmChange) {
+        setConfirmChange(true);
+        return;
+      }
       const includeProvider = selectedProvider !== (account?.provider ?? 'stripe');
       void run(
         async () => {
@@ -148,7 +172,7 @@ function PaymentsScreen({
           setKey('');
           setMode('');
           // The secret was typed for the provider that was just replaced.
-          if (switching) setSecret('');
+          if (switching || changesMode) setSecret('');
         },
       );
     }
@@ -242,6 +266,8 @@ function PaymentsScreen({
                     disabled={busy}
                     onChange={(e) => {
                       setSelectedProvider(e.target.value);
+                      setKey('');
+                      setMode('');
                       setWrong(null);
                     }}
                   >
@@ -267,16 +293,25 @@ function PaymentsScreen({
                 <TextInput
                   id={id}
                   type="password"
+                  disabled={busy}
                   value={key}
                   autoComplete="off"
                   spellCheck={false}
                   onChange={(e) => {
                     setWrong(null);
                     setKey(e.target.value);
+                    setMode('');
                   }}
                 />
               )}
             </SettingRow>
+            {detectedMode && (
+              <SettingRow label="Account of this key">
+                <Chip tone={detectedMode === 'live' ? 'good' : 'warn'}>
+                  {detectedMode === 'live' ? 'Live, for real payments' : 'Test mode'}
+                </Chip>
+              </SettingRow>
+            )}
             {askMode && (
               <SettingRow
                 label="Account of this key"
@@ -303,7 +338,7 @@ function PaymentsScreen({
             )}
           </SettingRows>
           <FormCardFooter dirty={key !== ''}>
-            <Btn type="submit" variant="primary" loading={busy}>
+            <Btn type="submit" variant="primary" loading={saving} disabled={busy}>
               {switching
                 ? `Switch to ${selectedCopy.title}`
                 : account
@@ -356,13 +391,24 @@ function PaymentsScreen({
                 )}
               </SettingRow>
               <SettingRow label="Events to send" hint="Select exactly these.">
-                <ul aria-label="Events to send" className="m-0 flex list-none flex-col gap-0.5 p-0">
-                  {account.webhook_events.map((event) => (
-                    <li key={event}>
-                      <code className={cn(chromeText.xs, 'text-ink')}>{event}</code>
-                    </li>
-                  ))}
-                </ul>
+                <div className="flex flex-col items-start gap-2">
+                  <ul
+                    aria-label="Events to send"
+                    className="m-0 flex list-none flex-col gap-0.5 p-0"
+                  >
+                    {account.webhook_events.map((event) => (
+                      <li key={event}>
+                        <code className={cn(chromeText.xs, 'text-ink')}>{event}</code>
+                      </li>
+                    ))}
+                  </ul>
+                  {account.webhook_events.length > 0 && (
+                    <CopyButton
+                      text="Copy webhook events"
+                      value={account.webhook_events.join('\n')}
+                    />
+                  )}
+                </div>
               </SettingRow>
               <SettingRow
                 label="Signing secret"
@@ -377,6 +423,7 @@ function PaymentsScreen({
                   <TextInput
                     id={id}
                     type="password"
+                    disabled={busy}
                     value={secret}
                     autoComplete="off"
                     spellCheck={false}
@@ -389,7 +436,7 @@ function PaymentsScreen({
               </SettingRow>
             </SettingRows>
             <FormCardFooter dirty={secret !== ''}>
-              <Btn type="submit" variant="primary" loading={busy}>
+              <Btn type="submit" variant="primary" loading={saving} disabled={busy}>
                 Save the signing secret
               </Btn>
             </FormCardFooter>
@@ -454,6 +501,15 @@ function PaymentsScreen({
       )}
 
       {prompt}
+      <ConfirmDialog
+        open={confirmChange}
+        title={`Switch to ${selectedCopy.title} ${targetMode === 'live' ? 'live' : 'test'} payments?`}
+        body="Check the account before switching. Open payment pages may close and the signing secret may need to be replaced."
+        confirmLabel="Switch account"
+        busy={busy}
+        onConfirm={() => saveKey()}
+        onClose={() => setConfirmChange(false)}
+      />
       <ConfirmDialog
         open={removing}
         title={`Disconnect ${connectedName}?`}
