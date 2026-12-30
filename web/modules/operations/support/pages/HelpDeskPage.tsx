@@ -16,7 +16,8 @@ import {
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { createEntity, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -49,12 +50,15 @@ export default function HelpDeskPage() {
   const searchRef = useRef<HTMLInputElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const [query, setQuery, appliedQuery] = useQueryText('q');
   const q = searchTerms(appliedQuery);
   const [subject, setSubject] = useState('');
   const [details, setDetails] = useState('');
   const [priority, setPriority] = useState<RequestPriority>('normal');
   const [busy, setBusy] = useState(false);
+  const [scope, setScope] = useState('');
+  const [limit, setLimit] = useState(RESULTS);
   const [subjectError, setSubjectError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [opened, setOpened] = useState<{ id: string; number: string } | null>(null);
@@ -64,16 +68,18 @@ export default function HelpDeskPage() {
   // Whoever may open a request may not read the list it lands in.
   const readsTarget = target !== null && can(`${target.resource}:view`);
   const knowledgeOn = backendOn(enabled, 'knowledge') || backendOn(enabled, 'knowledge_management');
-  const readsDocs = can('documents:view') && knowledgeOn;
+  const canReadDocs = can('documents:view') && knowledgeOn;
+  const canReadArticles = can('supportarticles:view') && backendOn(enabled, 'support');
+  const readsDocs = canReadDocs && (!canReadArticles || scope !== 'articles');
   const managesDocs = can('documents:edit') && knowledgeOn;
-  const readsArticles = can('supportarticles:view') && backendOn(enabled, 'support');
+  const readsArticles = canReadArticles && (!canReadDocs || scope !== 'docs');
   const writesArticles = can('supportarticles:create') && backendOn(enabled, 'support');
 
-  const docs = useErpResource(
-    readsDocs ? `entity:Document:helpdesk:${managesDocs}:${q}` : null,
+  const docs = useReviewResource(
+    readsDocs ? `entity:Document:helpdesk:${managesDocs}:${limit}:${q}` : null,
     (signal) =>
       listEntities('Document', {
-        size: RESULTS,
+        size: limit,
         q,
         sort: '-updated_at',
         searchFields: ['title', 'category'],
@@ -82,11 +88,11 @@ export default function HelpDeskPage() {
         signal,
       }),
   );
-  const articles = useErpResource(
-    readsArticles ? `entity:SupportArticle:helpdesk:${q}` : null,
+  const articles = useReviewResource(
+    readsArticles ? `entity:SupportArticle:helpdesk:${limit}:${q}` : null,
     (signal) =>
       listEntities('SupportArticle', {
-        size: RESULTS,
+        size: limit,
         q,
         sort: '-updated_at',
         searchFields: ['name', 'category', 'slug'],
@@ -126,13 +132,14 @@ export default function HelpDeskPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!target) return;
+    if (!target || submitting.current) return;
     const built = requestPayload({ subject, details, priority });
     if ('error' in built) {
       flushSync(() => setSubjectError(built.error));
       focusFirstInvalid(formRef.current);
       return;
     }
+    submitting.current = true;
     setBusy(true);
     setSubjectError(null);
     setFormError(null);
@@ -148,6 +155,7 @@ export default function HelpDeskPage() {
     } catch (err) {
       setFormError(errorText(err, 'Could not send the request.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -155,7 +163,9 @@ export default function HelpDeskPage() {
   const nothingFound =
     q !== '' &&
     !docs.error &&
+    !docs.lastError &&
     !articles.error &&
+    !articles.lastError &&
     !docs.loading &&
     !articles.loading &&
     docHits.length === 0 &&
@@ -190,6 +200,32 @@ export default function HelpDeskPage() {
               slashFocus
             />
           </label>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {canReadDocs && canReadArticles && (
+              <select
+                aria-label="Search source"
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={scope}
+                onChange={(event) => setScope(event.target.value)}
+              >
+                <option value="">All sources</option>
+                <option value="docs">Knowledge base</option>
+                <option value="articles">Help articles</option>
+              </select>
+            )}
+            {(canReadDocs || canReadArticles) && (
+              <select
+                aria-label="Results per source"
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={limit}
+                onChange={(event) => setLimit(Number(event.target.value))}
+              >
+                <option value={RESULTS}>8 per source</option>
+                <option value={24}>24 per source</option>
+                <option value={50}>50 per source</option>
+              </select>
+            )}
+          </div>
           <div aria-live="polite">
             {nothingFound && (
               <p className={cn(chromeText.xs, 'mt-2 text-ink2')}>
@@ -203,7 +239,7 @@ export default function HelpDeskPage() {
                       'font-medium text-[var(--eh-ink,var(--accent))] underline',
                     )}
                     onClick={() => {
-                      setSubject(query.trim());
+                      if (!subject.trim()) setSubject(query.trim());
                       subjectRef.current?.focus();
                     }}
                   >
@@ -229,7 +265,7 @@ export default function HelpDeskPage() {
                   label="Knowledge base"
                   hits={docHits}
                   loading={docs.loading}
-                  error={docs.error}
+                  error={docs.lastError ?? docs.error}
                   onRetry={docs.reload}
                   query={q}
                   onClear={clearSearch}
@@ -249,7 +285,7 @@ export default function HelpDeskPage() {
                   label="Help articles"
                   hits={articleHits}
                   loading={articles.loading}
-                  error={articles.error}
+                  error={articles.lastError ?? articles.error}
                   onRetry={articles.reload}
                   query={q}
                   onClear={clearSearch}
@@ -317,13 +353,14 @@ export default function HelpDeskPage() {
                 className="flex flex-col gap-3"
                 onSubmit={(e) => void submit(e)}
                 noValidate
+                inert={busy}
               >
                 {formError && <ErpFormError>{formError}</ErpFormError>}
                 <Field label="Subject" required error={subjectError ?? undefined}>
                   <TextInput
                     ref={subjectRef}
                     value={subject}
-                    maxLength={240}
+                    maxLength={200}
                     required
                     onChange={(e) => {
                       setSubject(e.target.value);
@@ -337,6 +374,18 @@ export default function HelpDeskPage() {
                 >
                   <TextArea value={details} rows={5} onChange={(e) => setDetails(e.target.value)} />
                 </Field>
+                {query.trim() && !details.includes(query.trim()) && (
+                  <Btn
+                    type="button"
+                    variant="quiet"
+                    size="xs"
+                    onClick={() =>
+                      setDetails((current) => [current, query.trim()].filter(Boolean).join('\n'))
+                    }
+                  >
+                    Add search to details
+                  </Btn>
+                )}
                 <Field label="Priority">
                   <select
                     className={cn(INPUT_CLS, 'erp-select')}

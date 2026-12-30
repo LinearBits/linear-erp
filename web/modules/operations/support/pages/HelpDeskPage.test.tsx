@@ -74,6 +74,21 @@ function renderHelp(path = '/erp/support/help') {
 }
 
 describe('HelpDeskPage', () => {
+  it('limits the source, expands results and adds the search without replacing a request draft', () => {
+    renderHelp('/erp/support/help?q=gift%20card');
+    fireEvent.change(screen.getByLabelText('Search source'), { target: { value: 'articles' } });
+    fireEvent.change(screen.getByLabelText('Results per source'), { target: { value: '24' } });
+    expect(screen.getAllByText('No matches for “gift card”')).toHaveLength(1);
+    const subject = screen.getByLabelText(/Subject/);
+    fireEvent.change(subject, { target: { value: 'Refund delay' } });
+    fireEvent.click(screen.getByText('Ask the team instead'));
+    expect(subject).toHaveProperty('value', 'Refund delay');
+    const details = screen.getByRole('textbox', { name: 'Details' });
+    fireEvent.change(details, { target: { value: 'At the register' } });
+    fireEvent.click(screen.getByText('Add search to details'));
+    expect(details).toHaveProperty('value', 'At the register\ngift card');
+  });
+
   it('lists the latest articles with when each was updated', () => {
     answers['entity:SupportArticle:helpdesk:'] = {
       items: [
