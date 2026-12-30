@@ -155,7 +155,7 @@ export function ReturnSheet({
 
   const chosen = picks.filter((p) => p.quantity > 0);
   // As in useReturnRefund, an approval covers this sale, method, and lines only.
-  const windowFor = JSON.stringify([saleId, method, chosen]);
+  const windowFor = JSON.stringify([saleId, method, reason.trim(), chosen]);
   const windowToken = windowApproval?.covers === windowFor ? windowApproval.token : '';
   const previewKey =
     record && chosen.length > 0
@@ -180,6 +180,11 @@ export function ReturnSheet({
   const tookCard = record ? saleTookCard(record) : false;
   const hasCustomer = !!record?.['customer_id'];
   const needsCardConfirm = method === 'original_payment' && tookCard;
+  const cardScope = JSON.stringify([windowFor, saleCurrency, preview.data?.net]);
+  useEffect(() => {
+    setCardDone(false);
+    setCardRef('');
+  }, [cardScope]);
   const registerId = String(session['register_id'] ?? '');
   const pieces = chosen.reduce((n, p) => n + p.quantity, 0);
   const offline: OfflineReturnContext | null = record
@@ -201,7 +206,7 @@ export function ReturnSheet({
         onSaved: onSavedOffline,
       }
     : null;
-  const refund = useReturnRefund({ saleId, picks, method, offline });
+  const refund = useReturnRefund({ saleId, picks, method, reason: reason.trim(), offline });
   const { busy, error, done, approval } = refund;
   // What the server held as exchange credit: a points share of the sale went back as points.
   const exchangeHeld = done
@@ -245,7 +250,19 @@ export function ReturnSheet({
   const setPick = (index: number, patch: Partial<ReturnPick>) =>
     setPicks((list) => list.map((p) => (p.index === index ? { ...p, ...patch } : p)));
 
+  const selectAll = (select: boolean) => {
+    setPicks((list) =>
+      list.map((pick) => {
+        const quantity = select
+          ? (lines.find((line) => line.index === pick.index)?.returnable ?? 0)
+          : 0;
+        return { ...pick, quantity, units: quantity === pick.quantity ? pick.units : undefined };
+      }),
+    );
+  };
+
   const submit = (tokens?: Readonly<Record<string, string>>) => {
+    if (busy || refundBlocked) return;
     if (!record || chosen.length === 0) return refund.setError('Choose what comes back.');
     const unsettled = lines.flatMap((line) => {
       const pick = chosen.find((p) => p.index === line.index);
@@ -275,6 +292,9 @@ export function ReturnSheet({
   const reset = () => {
     setSaleId('');
     refund.reset();
+    fields.clear();
+    setReason(RETURN_REASONS[0]);
+    setWindowApproval(null);
     setMethod('original_payment');
     setNotes('');
     setCardDone(false);
@@ -389,7 +409,7 @@ export function ReturnSheet({
       {done ? (
         <ReturnDone done={done} money={money} />
       ) : !saleId ? (
-        <FindSale session={session} money={money} onPick={setSaleId} />
+        <FindSale session={session} currency={currency} onPick={setSaleId} />
       ) : sale.error && !record ? (
         <LoadFailed what="the sale" error={sale.error} onRetry={sale.reload} />
       ) : !record ? (
@@ -465,6 +485,7 @@ export function ReturnSheet({
               units={units.data}
               money={money}
               onChange={setPick}
+              onSelectAll={selectAll}
             />
             <Field label="Reason" required error={fields.errorOf('reason')}>
               <TextInput
@@ -492,7 +513,7 @@ export function ReturnSheet({
                   : []),
               ]}
             />
-            {needsCardConfirm && (
+            {needsCardConfirm && chosen.length > 0 && preview.data && (
               <CardRefundConfirm
                 done={cardDone}
                 reference={cardRef}

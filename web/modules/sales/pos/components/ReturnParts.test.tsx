@@ -135,6 +135,7 @@ describe('ReturnLineList quantity', () => {
       <ReturnLineList lines={[kilo]} picks={[]} units={units} money={money} onChange={onChange} />,
     );
     expect(screen.getByText(/per kg · sold 1 kg/)).toBeTruthy();
+    expect(screen.getByText(/1 kg remaining/)).toBeTruthy();
     const box = screen.getByRole('textbox', { name: 'How much Cumin comes back, in g' });
     fireEvent.change(box, { target: { value: '250' } });
     fireEvent.blur(box);

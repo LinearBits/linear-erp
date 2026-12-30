@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
     refunds: [],
   })),
   announce: vi.fn(),
+  reload: vi.fn(),
   queued: [] as Record<string, unknown>[],
   putOfflineEntry: vi.fn(async (entry: Record<string, unknown>) => entry),
 }));
@@ -46,7 +47,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         : ([...state.errors.entries()].find(([prefix]) => key.startsWith(prefix))?.[1] ?? null),
     errorStatus: null,
     loading: false,
-    reload: vi.fn(),
+    reload: state.reload,
     updatedAt: null,
   }),
 }));
@@ -91,6 +92,7 @@ afterEach(() => {
     refunds: [],
   }));
   state.announce.mockClear();
+  state.reload.mockClear();
   state.putOfflineEntry.mockClear();
   state.queued = [];
 });
@@ -112,6 +114,123 @@ async function settle() {
 }
 
 describe('ReturnSheet', () => {
+  it('prioritizes the exact invoice number, shows the sale currency and supports search refresh', () => {
+    const foreign = {
+      ...SALE,
+      id: 'sale-2',
+      invoice_number: 'INV-44',
+      sale_number: 'POS-3',
+      currency: 'EUR',
+    };
+    state.reads.set('entity:Sale:pos-return-recent:', { items: [SALE], total: 1 });
+    state.reads.set('entity:Sale:pos-return-find:', {
+      items: [{ ...SALE, invoice_number: 'INV-441' }, foreign],
+      total: 4,
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('Receipt or invoice number'), {
+      target: { value: ' inv-44 ' },
+    });
+    const find = screen.getByRole('button', { name: 'Find' });
+    fireEvent.click(find);
+    expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('POS-3 · INV-44');
+    expect(screen.getByText('€10.00')).toBeTruthy();
+    expect(screen.getByText(/Showing 2 of 4 sales/)).toBeTruthy();
+    fireEvent.click(find);
+    expect(state.reload).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.queryByText('€10.00')).toBeNull();
+    expect(screen.getByText('Latest sales on this till')).toBeTruthy();
+  });
+
+  it('requires fresh card confirmation after changing quantities, reason or refund method', async () => {
+    state.reads.set('entity:Sale:record:', {
+      ...SALE,
+      total: 30,
+      items: [{ ...SALE.items[0], quantity: 3, returned_quantity: 1 }],
+    });
+    state.reads.set('pos:return-preview:', {
+      valid: true,
+      reason: '',
+      issues: [],
+      subtotal: 10,
+      tax: 0,
+      fee: 0,
+      net: 10,
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        initialSaleId="sale-1"
+        onClose={vi.fn()}
+      />,
+    );
+    const confirm = () =>
+      screen.getByLabelText('I refunded the card part on the card terminal') as HTMLInputElement;
+    const refund = () => screen.getByRole('button', { name: /Refund \$/ }) as HTMLButtonElement;
+    fireEvent.click(screen.getByRole('button', { name: 'One more Mug' }));
+    fireEvent.click(confirm());
+    fireEvent.change(screen.getByLabelText('Terminal reference'), { target: { value: 'CARD-1' } });
+    expect(refund().disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Select all remaining' }));
+    expect(confirm().checked).toBe(false);
+    expect(refund().disabled).toBe(true);
+    fireEvent.click(confirm());
+    expect((screen.getByLabelText('Terminal reference') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Defective' } });
+    expect(confirm().checked).toBe(false);
+    fireEvent.click(confirm());
+    fireEvent.click(screen.getByRole('button', { name: 'Cash' }));
+    fireEvent.click(screen.getByRole('button', { name: 'How they paid' }));
+    expect(confirm().checked).toBe(false);
+    fireEvent.submit(screen.getByRole('textbox', { name: 'Notes' }).closest('form')!);
+    await settle();
+    expect(state.callErpFunction).not.toHaveBeenCalledWith('processReturn', expect.anything());
+  });
+
+  it('selects only outstanding units and clears the return before switching sales', () => {
+    const first = { ...SALE, items: [{ ...SALE.items[0], quantity: 4, returned_quantity: 2 }] };
+    state.reads.set('entity:Sale:record:', first);
+    state.reads.set('entity:Sale:pos-return-recent:', { items: [first], total: 1 });
+    state.reads.set('pos:return-preview:', {
+      valid: true,
+      reason: '',
+      issues: [],
+      subtotal: 20,
+      tax: 0,
+      fee: 0,
+      net: 20,
+    });
+    render(
+      <ReturnSheet
+        session={{ id: 'sess-1', register_id: 'reg-1' }}
+        currency="USD"
+        initialSaleId="sale-1"
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/2 back already · 2 remaining/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Select all remaining' }));
+    expect(
+      (screen.getByRole('button', { name: 'One more Mug' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(
+      (screen.getByRole('button', { name: 'One less Mug' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Reason/), { target: { value: 'Defective' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Other sale' }));
+    fireEvent.click(screen.getByRole('button', { name: /POS-1/ }));
+    expect((screen.getByLabelText(/Reason/) as HTMLInputElement).value).toBe('Changed mind');
+  });
+
   it('reports a failed sales lookup as a status, not an alert that takes focus', () => {
     state.errors.set('entity:Sale:pos-return-recent:', 'Network down');
     render(
@@ -258,8 +377,7 @@ describe('ReturnSheet', () => {
     it('queues a cash refund the server already previewed, under the same key', async () => {
       const saved = await refundOffline();
       const call = state.callErpFunction.mock.calls.find(([fn]) => fn === 'processReturn') as
-        | [string, Record<string, unknown>]
-        | undefined;
+        [string, Record<string, unknown>] | undefined;
       expect(state.putOfflineEntry).toHaveBeenCalledWith(
         expect.objectContaining({
           kind: 'return',
