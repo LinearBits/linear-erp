@@ -421,12 +421,17 @@ export function startAutosave(runtime: AppRuntime = currentAppRuntime()): Autosa
             removeKey(copyKey);
             return false;
           }
+          if (!writeJson(key, doc)) {
+            if (writeJson(projectIndexKey(accountId), listed)) removeKey(copyKey);
+            return false;
+          }
           uploadProject(
             copy,
             listed,
             () => listProjects(accountId).some((entry) => entry.id === copy.meta.id),
             runtime,
           );
+          return true;
         }
         const written = writeJson(key, doc);
         // No storage event reaches the tab that wrote, so the open project hears of it here.

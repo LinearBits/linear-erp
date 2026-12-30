@@ -1530,6 +1530,77 @@ describe('per-account project storage', () => {
     }
   });
 
+  it('does not upload an edit over a newer document while its download is pending', async () => {
+    let finish!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const local = validDoc('Edited here');
+    local.meta.updatedAt = '2026-01-01T00:00:00.000Z';
+    const remote = {
+      ...local,
+      meta: { ...local.meta, name: 'Edited elsewhere', updatedAt: '2026-02-01T00:00:00.000Z' },
+    };
+    const key = `project.${local.meta.id}`;
+    await withCloud(
+      { hold, holdOnly: key },
+      async (cloud, fetchMock) => {
+        const autosave = startAutosave();
+        try {
+          await vi.advanceTimersByTimeAsync(100);
+          expect(saveProject(local)).toBe(true);
+          await vi.advanceTimersByTimeAsync(3000);
+          expect(writesOf(fetchMock)).not.toContain(`PUT ${key}`);
+          finish();
+          await vi.advanceTimersByTimeAsync(5000);
+          expect(loadProject(local.meta.id)?.meta.name).toBe('Edited elsewhere');
+          expect(cloud.get(key)).toEqual(remote);
+          expect(writesOf(fetchMock)).not.toContain(`PUT ${key}`);
+          expect(cloudNames(cloud)).toEqual(
+            expect.arrayContaining(['Edited elsewhere', 'Edited here copy']),
+          );
+        } finally {
+          autosave.stop();
+        }
+      },
+      [
+        ['projects.index.v1', [remote.meta]],
+        [key, remote],
+      ],
+    );
+  });
+
+  it('rolls back the extra copy if the cloud document fails to replace the original', async () => {
+    const local = validDoc('Pending');
+    local.meta.updatedAt = '2026-01-01T00:00:00.000Z';
+    const remote = {
+      ...local,
+      meta: { ...local.meta, name: 'Edited elsewhere', updatedAt: '2026-02-01T00:00:00.000Z' },
+    };
+    await withCloud(
+      {},
+      async (_, fetchMock) => {
+        expect(saveProject(local)).toBe(true);
+        memory.failKey = `lb.erp.price-tags.project:${local.meta.id}:v1@account-a`;
+        const autosave = startAutosave();
+        try {
+          await vi.advanceTimersByTimeAsync(5000);
+          expect(names()).toEqual(['Pending']);
+          expect(loadProject(local.meta.id)?.meta.name).toBe('Pending');
+          expect(writesOf(fetchMock).filter((write) => write.startsWith('PUT project.'))).toEqual(
+            [],
+          );
+        } finally {
+          autosave.stop();
+        }
+      },
+      [
+        ['projects.index.v1', [remote.meta]],
+        [`project.${local.meta.id}`, remote],
+      ],
+    );
+  });
+
   it('keeps an unsynced closed project beside its newer cloud version', async () => {
     signIn('account-a');
     const local = validDoc('Pending labels');

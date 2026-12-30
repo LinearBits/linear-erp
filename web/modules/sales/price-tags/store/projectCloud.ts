@@ -156,12 +156,15 @@ interface Upload {
   /** What an upload of the project costs the host's allowance. */
   writes: number;
   retries: number;
+  timer?: ReturnType<typeof setTimeout> | undefined;
+  superseded?: boolean;
 }
 
 interface ProjectCloudState {
   readonly localOnly: Map<string, LocalOnlyReason | 'dismissed'>;
   readonly localOnlyListeners: Set<() => void>;
   readonly uploads: Map<string, Upload>;
+  readonly fetching: Set<string>;
   readonly lastOpened: Map<string, string>;
 }
 
@@ -173,12 +176,15 @@ function getCloudState(runtime: AppRuntime): ProjectCloudState {
       localOnly: new Map(),
       localOnlyListeners: new Set(),
       uploads: new Map(),
+      fetching: new Set(),
       lastOpened: new Map(),
     };
     rt.onAccountReset(() => {
       const hadNotice = state.localOnly.size > 0;
       state.localOnly.clear();
+      for (const upload of state.uploads.values()) clearTimeout(upload.timer);
       state.uploads.clear();
+      state.fetching.clear();
       state.lastOpened.clear();
       if (hadNotice) {
         for (const listener of state.localOnlyListeners) listener();
@@ -230,9 +236,18 @@ export function subscribeLocalOnly(
 
 function send(accountId: string, upload: Upload, state: ProjectCloudState | null): void {
   const { doc } = upload;
-  const wait = Math.max(0, upload.dueAt - Date.now());
-  scheduleAccountCloudWrite(EXTENSION, `project.${doc.meta.id}`, doc, wait, (_stored, outcome) =>
-    settle(accountId, upload, doc, outcome, state),
+  const key = `${accountId}:${doc.meta.id}`;
+  clearTimeout(upload.timer);
+  if (state?.fetching.has(key)) return;
+  upload.timer = setTimeout(
+    () => {
+      upload.timer = undefined;
+      if (currentAccountSession().accountId !== accountId || state?.fetching.has(key)) return;
+      scheduleAccountCloudWrite(EXTENSION, `project.${doc.meta.id}`, doc, 0, (_stored, outcome) =>
+        settle(accountId, upload, doc, outcome, state),
+      );
+    },
+    Math.max(0, upload.dueAt - Date.now()),
   );
 }
 
@@ -274,7 +289,7 @@ function settle(
   state: ProjectCloudState | null,
 ): void {
   const { id } = doc.meta;
-  if (currentAccountSession().accountId !== accountId) return;
+  if (currentAccountSession().accountId !== accountId || upload.superseded) return;
   if (!upload.listed()) {
     // Deleted here while it was on its way up, so what landed comes down again.
     if (outcome === 'stored') eraseCloudProjectWithState(id, state);
@@ -345,7 +360,9 @@ export function unlistCloudProject(id: string, listedBefore: ProjectSummary[]): 
 function eraseCloudProjectWithState(id: string, state: ProjectCloudState | null): void {
   const { accountId } = currentAccountSession();
   if (accountId) {
-    state?.uploads.delete(`${accountId}:${id}`);
+    const key = `${accountId}:${id}`;
+    clearTimeout(state?.uploads.get(key)?.timer);
+    state?.uploads.delete(key);
     setPending(accountId, id, false);
   }
   noteLocalOnly(id, null, state);
@@ -412,16 +429,39 @@ export function hydrateCloudProjects(
     });
     if (toFetch.length === 0) return;
     const fetches = toFetch.map(async (entry) => {
-      const doc = host.normalizeDoc(await cloud.readCloud<unknown>(`project.${entry.id}`));
+      const key = `${accountId}:${entry.id}`;
+      state.fetching.add(key);
+      const queued = state.uploads.get(key);
+      clearTimeout(queued?.timer);
+      let doc: ProjectDoc | null;
+      try {
+        doc = host.normalizeDoc(await cloud.readCloud<unknown>(`project.${entry.id}`));
+      } catch {
+        return null;
+      } finally {
+        state.fetching.delete(key);
+      }
       if (!doc || !stillSignedIn()) return null;
       // Deleted here while the fetch was under way: it stays deleted.
       const listedNow = host.listProjects(accountId).some((listed) => listed.id === entry.id);
       if (listedAtStart.has(entry.id) && !listedNow) return null;
       // The cloud's list can be ahead of its document, so a newer copy held here is kept.
       const held = host.storedAt(entry.id, accountId);
-      if (held !== null && doc.meta.updatedAt <= held) return null;
+      if (held !== null && doc.meta.updatedAt <= held) {
+        const waiting = state.uploads.get(key);
+        if (waiting && idList(PENDING_KEY, accountId).includes(entry.id)) {
+          send(accountId, waiting, state);
+        }
+        return null;
+      }
       const pending = idList(PENDING_KEY, accountId).includes(entry.id);
       if (!host.adopt(doc, accountId, pending)) return null;
+      const waiting = state.uploads.get(key);
+      if (waiting) {
+        clearTimeout(waiting.timer);
+        waiting.superseded = true;
+        state.uploads.delete(key);
+      }
       if (pending) setPending(accountId, entry.id, false);
       return summaryOf(doc);
     });
