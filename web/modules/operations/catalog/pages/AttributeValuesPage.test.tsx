@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   updateEntity: vi.fn(),
   canEdit: true,
+  version: '2026-12-01T00:00:00Z',
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -18,7 +19,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           id: 'a1',
           attribute_name: 'Color',
           attribute_code: 'color',
-          updated_at: '2026-12-01T00:00:00Z',
+          updated_at: mocks.version,
           values: [
             { value: 'Red', color: '#ff0000', display_order: 1 },
             { value: 'Blue', display_order: 0 },
@@ -52,7 +53,7 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import AttributeValuesPage, { valuesToAdd } from './AttributeValuesPage';
 
 function renderPage() {
-  render(
+  return render(
     <MemoryRouter>
       <AttributeValuesPage />
     </MemoryRouter>,
@@ -65,9 +66,74 @@ afterEach(() => {
   cleanup();
   mocks.updateEntity.mockReset();
   mocks.canEdit = true;
+  mocks.version = '2026-12-01T00:00:00Z';
 });
 
 describe('AttributeValuesPage', () => {
+  it('reorders values, edits a color, and keeps the new version for the next save', async () => {
+    mocks.updateEntity.mockResolvedValue({ updated_at: '2026-12-02T00:00:00Z' });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder and set colors' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Red earlier' }));
+    fireEvent.change(screen.getByLabelText('Swatch for Blue'), { target: { value: '#345678' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Color values' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Save Color values' })).toBeNull(),
+    );
+    expect(mocks.updateEntity).toHaveBeenCalledWith(
+      'ProductAttribute',
+      'a1',
+      {
+        values: [
+          { value: 'Red', color: '#ff0000' },
+          { value: 'Blue', color: '#345678' },
+        ],
+      },
+      mocks.version,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Red' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Color values' }));
+    await waitFor(() =>
+      expect(mocks.updateEntity).toHaveBeenLastCalledWith(
+        'ProductAttribute',
+        'a1',
+        { values: [{ value: 'Blue', color: '#345678' }] },
+        '2026-12-02T00:00:00Z',
+      ),
+    );
+  });
+
+  it('keeps unsaved changes while filtering and restores the last removal', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Blue' }));
+    fireEvent.change(screen.getByLabelText('Find an attribute or value'), {
+      target: { value: 'shoe' },
+    });
+    expect(screen.queryByRole('list', { name: 'Color values' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find an attribute or value'), {
+      target: { value: 'red' },
+    });
+    expect(valueList().textContent).toBe('Red');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo change' }));
+    expect(valueList().textContent).toBe('BlueRed');
+  });
+
+  it('keeps the draft visible and blocks saving against a newer server revision', () => {
+    const { rerender } = renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Blue' }));
+    mocks.version = '2026-12-02T00:00:00Z';
+    rerender(
+      <MemoryRouter>
+        <AttributeValuesPage />
+      </MemoryRouter>,
+    );
+    expect(valueList().textContent).toBe('Red');
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Save Color values' }).disabled,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(valueList().textContent).toBe('BlueRed');
+  });
   it('splits typed values into new ones and repeats', () => {
     expect(valuesToAdd([{ value: 'Red' }], 'Green, red,\nGreen')).toEqual({
       added: [{ value: 'Green' }],
