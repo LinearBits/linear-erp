@@ -112,6 +112,19 @@ const fileOrder = () =>
 const where = () => screen.getByTestId('where').textContent;
 
 describe('ImportMonitorPage', () => {
+  it('combines file and outcome filters and clears them when nothing matches', () => {
+    renderMonitor('/erp/operations/import-monitor?q=imp-a&outcome=undoable');
+    expect(fileOrder()).toEqual(['imp-a.csv']);
+    fireEvent.change(screen.getByLabelText('Import outcome'), { target: { value: 'partial' } });
+    expect(screen.getByText('No matching imports')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download imports/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByText('Show every import'));
+    expect(fileOrder()).toEqual(['imp-a.csv', 'imp-b.csv', 'imp-c.csv']);
+  });
+
   it('lists the finished imports with when each ran and when the page was read', () => {
     renderMonitor();
     expect(fileOrder()).toEqual(['imp-a.csv', 'imp-b.csv', 'imp-c.csv']);
