@@ -1,15 +1,16 @@
 import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ScaleIcon } from 'lucide-react';
-import { chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
+import { chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { addDays, dayMediumLabel, dayRangeLabel } from '@erp/kit/days';
+import { addDays, dayMediumLabel, dayRangeLabel, isIsoDay } from '@erp/kit/days';
+import { matchTerms } from '@erp/kit/termSearch';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -23,7 +24,7 @@ import {
   LoadFailed as RefreshFailed,
   StatusChip,
 } from '@erp/components/CommerceBlocks';
-import { LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ReconciliationFigures } from '../components/ReconciliationFigures';
 import { businessDay } from '../lib/endOfDay';
@@ -84,7 +85,10 @@ export default function ReconciliationPage() {
   });
   const [registerId, setRegister] = useQueryParam('register', '');
   const [sort, setSort] = useQueryParam('sort', '', { allowed: SORTS });
-  const today = businessDay(new Date(), zone);
+  const [query, setQuery] = useQueryText('q');
+  const [end, setEnd] = useQueryParam('end', '');
+  const currentDay = businessDay(new Date(), zone);
+  const today = isIsoDay(end) && end <= currentDay ? end : currentDay;
   const from = addDays(today, -(Number(span) - 1));
   const registers = useRegisters();
   const money = (value: number | null) => (value === null ? '—' : formatMoney(value, currency));
@@ -119,16 +123,31 @@ export default function ReconciliationPage() {
     () => (registerId ? all.filter((r) => r.registerId === registerId) : all),
     [all, registerId],
   );
+  const unnamed = useMemo(
+    () => inRegister.filter((r) => !r.registerName).map((r) => ({ register_id: r.registerId })),
+    [inRegister],
+  );
+  const registerNames = useRefLabels(REGISTER_REF, unnamed);
+  const matching = useMemo(() => {
+    const matches = matchTerms(query);
+    return inRegister.filter((row) =>
+      matches(
+        row.sessionNumber,
+        row.cashierName,
+        row.registerName || registerNames.get(row.registerId) || '',
+      ),
+    );
+  }, [inRegister, query, registerNames]);
   const shown = useMemo(
     () =>
       sortRowsBy(
-        inRegister.filter((r) => matchesFilter(r, filter)),
+        matching.filter((r) => matchesFilter(r, filter)),
         sort,
         SORT_BY,
       ),
-    [inRegister, filter, sort],
+    [matching, filter, sort],
   );
-  const filtered = filter !== 'all' || registerId !== '';
+  const filtered = filter !== 'all' || registerId !== '' || Boolean(query.trim());
   const openClose = (r: ReconRow) => {
     if (r.sessionId) {
       void navigate(
@@ -138,12 +157,7 @@ export default function ReconciliationPage() {
   };
   const keyOf = (r: ReconRow, i = 0) => r.id || String(i);
   const cursor = useListCursor(shown, keyOf, { onOpen: openClose });
-  const summary = useMemo(() => summarizeRecon(inRegister), [inRegister]);
-  const unnamed = useMemo(
-    () => shown.filter((r) => !r.registerName).map((r) => ({ register_id: r.registerId })),
-    [shown],
-  );
-  const registerNames = useRefLabels(REGISTER_REF, unnamed);
+  const summary = useMemo(() => summarizeRecon(matching), [matching]);
   const registerOf = (row: ReconRow) =>
     row.registerName || registerNames.get(row.registerId) || '—';
 
@@ -152,7 +166,19 @@ export default function ReconciliationPage() {
       key: 'day',
       header: 'Day',
       sortable: true,
-      render: (r) => dayMediumLabel(r.day) || '—',
+      render: (r) =>
+        isIsoDay(r.day) ? (
+          <Link
+            className="text-accent hover:underline"
+            to={`${erpModulePath('pos', 'end-of-day')}?${new URLSearchParams({ day: r.day, register: r.registerId })}`}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={`End of day for ${dayMediumLabel(r.day)}`}
+          >
+            {dayMediumLabel(r.day)}
+          </Link>
+        ) : (
+          '—'
+        ),
     },
     { key: 'register', header: 'Register', render: (r) => registerOf(r) },
     {
@@ -216,9 +242,9 @@ export default function ReconciliationPage() {
     () =>
       FILTERS.map((f) => ({
         ...f,
-        count: inRegister.filter((r) => matchesFilter(r, f.value)).length,
+        count: matching.filter((r) => matchesFilter(r, f.value)).length,
       })),
-    [inRegister],
+    [matching],
   );
 
   return (
@@ -233,7 +259,7 @@ export default function ReconciliationPage() {
           <ReportCsvButton
             title="Till reconciliation"
             label="Export"
-            disabled={shown.length === 0}
+            disabled={shown.length === 0 || snapshots.loading || Boolean(snapshots.lastError)}
             header={[
               'Day',
               'Register',
@@ -275,6 +301,17 @@ export default function ReconciliationPage() {
           start={
             <>
               <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
+              <Field label="Through" dense className="w-44">
+                <TextInput
+                  type="date"
+                  max={currentDay}
+                  value={today}
+                  onChange={(event) => {
+                    if (!event.target.value || isIsoDay(event.target.value))
+                      setEnd(event.target.value || null);
+                  }}
+                />
+              </Field>
               <Field label="Register" dense className="w-48">
                 <select
                   className={INPUT_CLS}
@@ -336,6 +373,17 @@ export default function ReconciliationPage() {
                 options={snapshots.data ? outcomeOptions : FILTERS}
               />
             }
+            end={
+              <SearchField
+                label="Search till closes"
+                placeholder="Cashier, session or register"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-60 max-w-full"
+                slashFocus
+              />
+            }
           />
           <ErpSection
             id="till-closes"
@@ -343,7 +391,7 @@ export default function ReconciliationPage() {
             icon={ScaleIcon}
             count={snapshots.data ? shown.length : undefined}
             landmark
-            resetKeys={[span, filter, registerId, sort]}
+            resetKeys={[span, filter, registerId, sort, query, today]}
           >
             <DataTable
               label="Till closes"
@@ -364,7 +412,11 @@ export default function ReconciliationPage() {
                     </th>
                     <td className="erp-num">{money(footTotals.sales)}</td>
                     <td colSpan={2} />
-                    <td className="erp-num">{money(footTotals.variance)}</td>
+                    <td className="erp-num">
+                      {shown.some((row) => row.variance !== null)
+                        ? money(footTotals.variance)
+                        : '—'}
+                    </td>
                     <td />
                   </tr>
                 ) : undefined
@@ -377,6 +429,7 @@ export default function ReconciliationPage() {
                       onClear: () => {
                         setFilter(null);
                         setRegister(null);
+                        setQuery('');
                       },
                     })
                   : {

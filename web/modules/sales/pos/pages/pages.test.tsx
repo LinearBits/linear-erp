@@ -528,6 +528,21 @@ describe('Sales', () => {
 });
 
 describe('End of day', () => {
+  it('filters closed tills by session and steps to the previous company day', () => {
+    state.reads.set('entity:CashierSession:pos-eod:', {
+      data: {
+        rows: [SESSION, { ...SESSION, id: 'sess-2', session_number: 'S-002' }],
+        capped: false,
+      },
+    });
+    show(<EndOfDayPage />, '/?day=2026-11-18&q=S-002');
+    const table = screen.getByRole('table', { name: 'Tills closed that day' });
+    expect(within(table).queryByText('S-001')).toBeNull();
+    expect(within(table).getByText('S-002')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }));
+    expect(search()).toContain('day=2026-11-17');
+  });
+
   it('sums the day’s closed tills', () => {
     state.reads.set('entity:Register:pos-active', {
       data: { items: [], total: 0 },
@@ -631,6 +646,22 @@ describe('Reconciliation history', () => {
     expect(screen.getByRole('button', { name: '30 days' }).getAttribute('aria-pressed')).toBe(
       'true',
     );
+  });
+
+  it('searches by session and links to that register’s end of day', () => {
+    state.reads.set('entity:EndOfDaySnapshot:recon:', {
+      data: { rows: [snapshot('a', -4, 10), snapshot('b', 6, 20)], capped: false, total: 2 },
+    });
+    show(<ReconciliationPage />, '/?q=S-a&end=2026-11-18');
+    const table = screen.getByRole('table', { name: 'Till closes' });
+    expect(within(table).getByText('S-a')).toBeTruthy();
+    expect(within(table).queryByText('S-b')).toBeNull();
+    expect(
+      within(table)
+        .getByRole('link', { name: /End of day for/ })
+        .getAttribute('href'),
+    ).toBe('/erp/pos/end-of-day?day=2026-11-18&register=reg-1');
+    expect(within(table).getByText('$100.00')).toBeTruthy();
   });
 
   it('keeps the closes and their figures when a refresh fails', () => {

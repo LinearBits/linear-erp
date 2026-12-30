@@ -2,15 +2,18 @@ import { useMemo, useState } from 'react';
 import { CalendarCheckIcon, FileSpreadsheetIcon, ScaleIcon } from 'lucide-react';
 import { Btn, cn, Field, INPUT_CLS, Notice, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { addDays, dayMediumLabel, isIsoDay } from '@erp/kit/days';
+import { matchTerms } from '@erp/kit/termSearch';
 import { countOf, formatCount, formatMoney, formatTime } from '@erp/kit/format';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -30,7 +33,9 @@ export default function EndOfDayPage() {
   const registers = useRegisters();
   const [dayParam, setDay] = useQueryParam('day', '');
   const [registerId, setRegister] = useQueryParam('register', '');
-  const day = dayParam || businessDay(new Date(), zone);
+  const today = businessDay(new Date(), zone);
+  const day = isIsoDay(dayParam) ? dayParam : today;
+  const [query, setQuery] = useQueryText('q');
   const { report, sessions, summary, sales, mix, mixCapped } = useEndOfDay({
     day,
     registerId,
@@ -45,7 +50,17 @@ export default function EndOfDayPage() {
       sessions.filter((s) => wasCounted(s) && !isBalanced(Number(s['variance']) || 0, currency)),
     [sessions, currency],
   );
-  const shownSessions = onlyDifferences ? differences : sessions;
+  const shownSessions = useMemo(() => {
+    const matches = matchTerms(query);
+    return (onlyDifferences ? differences : sessions).filter((s) =>
+      matches(
+        String(s['session_number'] ?? ''),
+        String(s['register_name'] ?? ''),
+        String(s['cashier_name'] ?? ''),
+      ),
+    );
+  }, [onlyDifferences, differences, sessions, query]);
+  const hasCount = shownSessions.some(wasCounted);
   const shownTotals = useMemo(
     () =>
       shownSessions.reduce<{
@@ -148,7 +163,7 @@ export default function EndOfDayPage() {
         <>
           <ReportCsvButton
             title={`Z report ${day}`}
-            disabled={sessions.length === 0}
+            disabled={shownSessions.length === 0 || report.loading || Boolean(report.lastError)}
             header={[
               'Session',
               'Register',
@@ -164,7 +179,7 @@ export default function EndOfDayPage() {
               'Difference',
             ]}
             rows={() =>
-              sessions.map((s) => [
+              shownSessions.map((s) => [
                 String(s['session_number'] ?? ''),
                 String(s['register_name'] ?? ''),
                 String(s['cashier_name'] ?? ''),
@@ -197,8 +212,21 @@ export default function EndOfDayPage() {
           align="end"
           start={
             <>
+              <PeriodStepper
+                label={dayMediumLabel(day)}
+                unit="day"
+                onStep={(step) => setDay(addDays(day, step), { push: true })}
+                onToday={() => setDay(null, { push: true })}
+                shortcuts
+              />
               <Field label="Day" dense className="w-44">
-                <TextInput type="date" value={day} onChange={(e) => setDay(e.target.value)} />
+                <TextInput
+                  type="date"
+                  value={day}
+                  onChange={(e) => {
+                    if (isIsoDay(e.target.value)) setDay(e.target.value, { push: true });
+                  }}
+                />
               </Field>
               <Field label="Register" dense className="w-56">
                 <select
@@ -323,13 +351,24 @@ export default function EndOfDayPage() {
           icon={CalendarCheckIcon}
           count={report.data ? shownSessions.length : undefined}
           landmark
-          resetKeys={[day, registerId, onlyDifferences]}
+          resetKeys={[day, registerId, onlyDifferences, query]}
           actions={
-            <ErpSwitch
-              checked={onlyDifferences}
-              onChange={setOnlyDifferences}
-              label="Only cash differences"
-            />
+            <>
+              <SearchField
+                label="Search closed tills"
+                placeholder="Cashier, session or register"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-60 max-w-full"
+                slashFocus
+              />
+              <ErpSwitch
+                checked={onlyDifferences}
+                onChange={setOnlyDifferences}
+                label="Only cash differences"
+              />
+            </>
           }
         >
           <DataTable
@@ -346,30 +385,40 @@ export default function EndOfDayPage() {
                     {countOf(shownSessions.length, 'till')}
                   </th>
                   <td className="erp-num">{money(shownTotals.sales)}</td>
-                  <td className="erp-num">{money(shownTotals.expected)}</td>
-                  <td className="erp-num">{money(shownTotals.counted)}</td>
-                  <td className="erp-num">{money(shownTotals.variance)}</td>
+                  <td className="erp-num">{hasCount ? money(shownTotals.expected) : '—'}</td>
+                  <td className="erp-num">{hasCount ? money(shownTotals.counted) : '—'}</td>
+                  <td className="erp-num">{hasCount ? money(shownTotals.variance) : '—'}</td>
                   <td />
                 </tr>
               ) : undefined
             }
             empty={
-              onlyDifferences && sessions.length > 0
+              query.trim() && sessions.length > 0
                 ? {
                     icon: <ScaleIcon />,
-                    title: 'Every counted drawer balanced',
-                    hint: 'No till closed short or over that day.',
+                    title: 'No matching tills',
                     action: (
-                      <Btn size="xs" variant="quiet" onClick={() => setOnlyDifferences(false)}>
-                        Show every till
+                      <Btn variant="quiet" onClick={() => setQuery('')}>
+                        Clear search
                       </Btn>
                     ),
                   }
-                : {
-                    icon: <CalendarCheckIcon />,
-                    title: 'No till was closed that day',
-                    hint: 'Pick another day, or close a till from Open tills.',
-                  }
+                : onlyDifferences && sessions.length > 0
+                  ? {
+                      icon: <ScaleIcon />,
+                      title: 'Every counted drawer balanced',
+                      hint: 'No till closed short or over that day.',
+                      action: (
+                        <Btn size="xs" variant="quiet" onClick={() => setOnlyDifferences(false)}>
+                          Show every till
+                        </Btn>
+                      ),
+                    }
+                  : {
+                      icon: <CalendarCheckIcon />,
+                      title: 'No till was closed that day',
+                      hint: 'Pick another day, or close a till from Open tills.',
+                    }
             }
           />
         </ErpSection>

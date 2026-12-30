@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ledgerStanding, salesMix } from './endOfDay';
+import { ledgerStanding, salesMix, wasCounted } from './endOfDay';
+
+it('distinguishes a genuine zero count from missing or malformed drawer entries', () => {
+  const zero = { closing_balance: 0, variance: '0.00' };
+  expect(wasCounted(zero)).toBe(true);
+  expect(wasCounted({ ...zero, drawer_uncounted: true })).toBe(false);
+  expect(wasCounted({ ...zero, closing_balance: ' ' })).toBe(false);
+  expect(wasCounted({ ...zero, variance: 'bad' })).toBe(false);
+});
 
 describe('POS Z report sales mix', () => {
   it('ranks items by what was kept, counts voids apart, and sums takings per method', () => {

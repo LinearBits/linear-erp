@@ -15,6 +15,10 @@ const snapshot = (payload: Record<string, unknown>, extra: Record<string, unknow
 });
 
 describe('reconRow', () => {
+  it('reads earlier expected cash fields and keeps blank amounts uncounted', () => {
+    const row = reconRow(snapshot({ expected_cash: 20, closing_balance: ' ', variance: 0 }), 'USD');
+    expect(row).toMatchObject({ expected: 20, counted: null, variance: null, status: 'uncounted' });
+  });
   it('reads the count and difference a close saved', () => {
     const row = reconRow(
       snapshot({
