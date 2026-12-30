@@ -197,10 +197,14 @@ export async function replaceGiftCard(
  * A manager recognises the value left on expired cards as income (gift card
  * breakage): each card is emptied with a ledger entry and its own journal.
  */
-export async function recognizeGiftCardBreakage(): Promise<BreakageResult> {
+export async function recognizeGiftCardBreakage(review: {
+  readonly currency: string;
+  readonly cards: number;
+  readonly amount: number;
+}): Promise<BreakageResult> {
   return parseBreakage(
     unwrapData<unknown>(
-      await erpRequest('/api/v1/giftcards/breakage', { method: 'POST', body: {} }),
+      await erpRequest('/api/v1/giftcards/breakage/reviewed', { method: 'POST', body: review }),
     ),
   );
 }

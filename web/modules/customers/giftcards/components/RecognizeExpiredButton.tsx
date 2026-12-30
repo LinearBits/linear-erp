@@ -49,7 +49,10 @@ export function RecognizeExpiredButton({
     };
   }, [review]);
   const allowed =
-    (canRecognizeBreakage ?? can('gift_cards:edit')) && expiredValue > 0 && expiredCards > 0;
+    (canRecognizeBreakage ?? can('gift_cards:edit')) &&
+    Boolean(currency) &&
+    expiredValue > 0 &&
+    expiredCards > 0;
   const changed =
     review &&
     (review.amount !== expiredValue ||
@@ -60,7 +63,7 @@ export function RecognizeExpiredButton({
   const held = formatMoney(review?.amount ?? expiredValue, currency);
 
   const recognize = async () => {
-    if (running.current || !review || stale || changed) return;
+    if (running.current || !review?.currency || stale || changed) return;
     const scope = currentSessionScope();
     running.current = true;
     setBusy(true);
@@ -81,7 +84,11 @@ export function RecognizeExpiredButton({
         );
         return;
       }
-      const res = await recognizeGiftCardBreakage();
+      const res = await recognizeGiftCardBreakage({
+        amount: review.amount,
+        cards: review.count,
+        currency: review.currency,
+      });
       if (scope !== currentSessionScope()) return;
       setReview(null);
       invalidateGiftCards();
@@ -102,6 +109,8 @@ export function RecognizeExpiredButton({
       }
     } catch (err) {
       if (scope === currentSessionScope()) {
+        setReview(null);
+        invalidateGiftCards();
         toast.push(errorText(err, 'The expired balances were not recognized.'), 'error');
       }
     } finally {

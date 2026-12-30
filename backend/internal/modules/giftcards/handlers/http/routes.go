@@ -186,6 +186,12 @@ func (h *Routes) Mount(r interface {
 	}, func(ctx context.Context, _ *http.Request) (any, error) {
 		return h.svc.RecognizeBreakage(ctx, tenant.FromContext(ctx).TenantID)
 	}))
+	r.Post("/breakage/reviewed", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
+		Resource: "giftcard", Action: plugincaps.ActionEdit, LogModule: "giftcard", LogAction: "recognize_reviewed_breakage",
+		Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxGiftCardBodyBytes,
+	}, func(ctx context.Context, review giftcardstypes.BreakageReview) (any, error) {
+		return h.svc.RecognizeReviewedBreakage(ctx, tenant.FromContext(ctx).TenantID, review)
+	}))
 	r.Post("/verify", platformhttp.HandleJSON(platformhttp.HandleJSONOptions{
 		Resource: "giftcard", Action: plugincaps.ActionView,
 		LogModule: "giftcard", LogAction: "verify",

@@ -186,32 +186,7 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 		if value <= 0 {
 			return nil
 		}
-		entryID := uuid.New().String()
-		description := "Gift card " + maskCode(card.Code) + " expired: unused balance recognized as income"
-		if err := s.postBreakageJournal(ctx, companyID, card, value, now, loc, false, entryID, description); err != nil {
-			return err
-		}
-		was := *card
-		if err := s.repo.ExpireForBreakage(ctx, tenantID, card.ID); err != nil {
-			if errors.Is(err, types.ErrBreakageNotApplied) {
-				return apperr.Conflict("the gift card changed while its expired balance was being recognized; try again")
-			}
-			return err
-		}
-		stamp := now.UTC()
-		if err := s.repo.AddLedgerEntry(ctx, &types.GiftCardLedger{
-			Base:            types.Base{ID: entryID, TenantID: tenantID, CompanyID: companyID, CreatedAt: stamp, UpdatedAt: stamp},
-			GiftCardID:      card.ID,
-			TransactionType: types.LedgerBreakage,
-			Amount:          -value,
-			BalanceAfter:    0,
-			ReferenceType:   breakageReference,
-			ReferenceID:     entryID,
-			Notes:           "Expired: unused balance recognized as income",
-		}); err != nil {
-			return err
-		}
-		if err := s.announceCard(ctx, was); err != nil {
+		if err := s.postLockedBreakage(ctx, tenantID, companyID, card, value, now, loc); err != nil {
 			return err
 		}
 		amount, taken = value, card
@@ -224,6 +199,38 @@ func (s *DefaultService) recognizeCardBreakage(ctx context.Context, tenantID, co
 		s.auditBreakage(ctx, "gift_card_breakage", taken, amount)
 	}
 	return amount, nil
+}
+
+func (s *DefaultService) postLockedBreakage(ctx context.Context, tenantID, companyID string, card *types.GiftCard, value float64, now time.Time, loc *time.Location) error {
+	entryID := uuid.New().String()
+	description := "Gift card " + maskCode(card.Code) + " expired: unused balance recognized as income"
+	if err := s.postBreakageJournal(ctx, companyID, card, value, now, loc, false, entryID, description); err != nil {
+		return err
+	}
+	was := *card
+	if err := s.repo.ExpireForBreakage(ctx, tenantID, card.ID); err != nil {
+		if errors.Is(err, types.ErrBreakageNotApplied) {
+			return apperr.Conflict("the gift card changed while its expired balance was being recognized; try again")
+		}
+		return err
+	}
+	stamp := now.UTC()
+	if err := s.repo.AddLedgerEntry(ctx, &types.GiftCardLedger{
+		Base:            types.Base{ID: entryID, TenantID: tenantID, CompanyID: companyID, CreatedAt: stamp, UpdatedAt: stamp},
+		GiftCardID:      card.ID,
+		TransactionType: types.LedgerBreakage,
+		Amount:          -value,
+		BalanceAfter:    0,
+		ReferenceType:   breakageReference,
+		ReferenceID:     entryID,
+		Notes:           "Expired: unused balance recognized as income",
+	}); err != nil {
+		return err
+	}
+	if err := s.announceCard(ctx, was); err != nil {
+		return err
+	}
+	return nil
 }
 
 // postBreakageJournal books breakage (Dr gift card liability / Cr gift card
