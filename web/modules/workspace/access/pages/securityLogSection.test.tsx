@@ -3,6 +3,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addDays, dayLongLabel, localIsoDay } from '@erp/kit/days';
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
@@ -82,6 +83,7 @@ describe('Audit log period', () => {
     expect(picker().value).toBe('0');
     fireEvent.change(picker(), { target: { value: '731' } });
     const dialog = screen.getByRole('alertdialog');
+    expect(dialog.textContent).toContain(dayLongLabel(addDays(localIsoDay(), -731)));
     expect(within(dialog).getByText(/older than 2 years are deleted the next night/)).toBeTruthy();
     expect(mocks.call).not.toHaveBeenCalled();
     await act(async () => {
@@ -92,6 +94,20 @@ describe('Audit log period', () => {
     });
     expect(mocks.push).toHaveBeenCalledWith('The audit log is kept for 2 years', 'success');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('withdraws a pending change if the policy is refreshed or access is lost', () => {
+    const view = render(<LogRetentionSection canEdit />);
+    expect(screen.getByText(/Workspace standard · 2557 days/)).toBeTruthy();
+    fireEvent.change(picker(), { target: { value: '731' } });
+    mocks.resource = { data: { ...standard, days: 1096, standard: false } };
+    view.rerender(<LogRetentionSection canEdit />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByText(/The retention policy changed/)).toBeTruthy();
+    fireEvent.change(picker(), { target: { value: '731' } });
+    view.rerender(<LogRetentionSection canEdit={false} />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
   });
 
   it('does not warn about a longer period, and keeps the old one when saving fails', async () => {

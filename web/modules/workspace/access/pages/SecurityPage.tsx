@@ -47,7 +47,12 @@ export default function SecurityPage() {
     getIpAllowlist(tenantId, signal),
   );
   const sso = useErpResource(linearbits ? null : 'access:sso', getSsoConfig);
-  const mfaLabel = MFA_OPTIONS.find((o) => o.value === mfa.data)?.label;
+  const mfaOption = MFA_OPTIONS.find((o) => o.value === mfa.data);
+  const mfaLabel = mfaOption?.label;
+  const canEditRules = owner && can('settings:configure');
+  const channels = [list.data?.enforceOnWeb && 'web', list.data?.enforceOnApi && 'API'].filter(
+    Boolean,
+  );
 
   return (
     <ErpPage
@@ -87,9 +92,9 @@ export default function SecurityPage() {
           ) : mfa.data ? (
             <StatTile
               label="Two-step sign-in"
-              value={mfaLabel ?? 'Optional'}
-              tone={mfa.data === 'off' ? 'warn' : 'good'}
-              hint={mfa.data === 'off' ? 'Not required' : 'Required'}
+              value={mfaLabel ?? 'Unknown'}
+              tone={mfa.data === 'off' || !mfaOption ? 'warn' : 'good'}
+              hint={mfaOption?.hint ?? 'Check the saved policy'}
             />
           ) : mfa.error ? (
             <StatTile label="Two-step sign-in" value="—" hint="Could not load" />
@@ -100,8 +105,20 @@ export default function SecurityPage() {
             <StatTile
               label="Allowed ranges"
               value={formatCount(list.data.allowedCidrs.length)}
-              hint={list.data.enforceOnWeb || list.data.enforceOnApi ? 'Enforced' : 'Not enforced'}
-              tone={list.data.enforceOnWeb || list.data.enforceOnApi ? 'good' : 'neutral'}
+              hint={
+                channels.length === 0
+                  ? 'No enforcement'
+                  : list.data.allowedCidrs.length === 0
+                    ? 'Enforcement enabled with no ranges'
+                    : `Enforced for ${channels.join(' and ')}`
+              }
+              tone={
+                channels.length === 0
+                  ? 'neutral'
+                  : list.data.allowedCidrs.length === 0
+                    ? 'warn'
+                    : 'good'
+              }
             />
           ) : list.error ? (
             <StatTile label="Allowed ranges" value="—" hint="Could not load" />
@@ -124,8 +141,14 @@ export default function SecurityPage() {
           )}
           <StatTile
             label="Sign-in rules"
-            value={owner ? 'You can edit' : 'Read only'}
-            hint={owner ? 'You own this workspace' : 'The workspace owner edits them'}
+            value={canEditRules ? 'You can edit' : 'Read only'}
+            hint={
+              canEditRules
+                ? 'You own this workspace'
+                : owner
+                  ? 'Settings permission required'
+                  : 'The workspace owner edits them'
+            }
           />
         </KpiRow>
         {!owner && (
@@ -143,10 +166,10 @@ export default function SecurityPage() {
                   : undefined
               }
             />
-            <SignInRulesSection canEdit={owner && can('settings:configure')} />
+            <SignInRulesSection canEdit={canEditRules} />
           </>
         ) : (
-          <MfaSection canEdit={owner && can('settings:configure')} />
+          <MfaSection canEdit={canEditRules} />
         )}
         {tenantId && (
           <AllowlistSection tenantId={tenantId} canEdit={owner && can('settings:update')} />
@@ -164,7 +187,7 @@ export default function SecurityPage() {
           </p>
         )}
         {showPos && <PosSection canEdit={owner} />}
-        <LogRetentionSection canEdit={owner && can('settings:configure')} />
+        <LogRetentionSection canEdit={canEditRules} />
         {canDeleteWorkspace(role) && can('settings:configure') && (
           <>
             <WorkspaceCopySection />

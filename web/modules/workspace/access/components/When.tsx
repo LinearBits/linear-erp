@@ -12,9 +12,9 @@ export function When({
   empty = '—',
 }: {
   readonly value: string | null | undefined;
-  readonly show?: 'date' | 'relative' | undefined;
+  readonly show?: 'date' | 'relative' | 'datetime' | undefined;
   readonly empty?: string | undefined;
 }) {
   if (!formatDate(value)) return <span className="text-ink3">{empty}</span>;
-  return <Timestamp value={value} show={show} />;
+  return <Timestamp value={value} show={show} seconds={show === 'datetime'} />;
 }

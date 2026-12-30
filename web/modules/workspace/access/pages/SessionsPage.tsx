@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MonitorSmartphoneIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
-import { showingOf } from '@erp/kit/format';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
+import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -11,7 +11,8 @@ import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
-import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -50,6 +51,11 @@ function ownerName(row: SessionRow): string {
   return row.owner_name || row.owner_email || '';
 }
 
+function lastActivity(row: SessionRow): number {
+  const time = Date.parse(row.last_activity ?? '');
+  return Number.isFinite(time) ? time : Infinity;
+}
+
 /**
  * Access → Sessions: who is signed in to this company, on what device, and a
  * way to sign a session out (`revokeUserSessions`, access_control:manage).
@@ -67,6 +73,9 @@ function WorkspaceSessionsPage() {
   const [draft, setDraft, applied] = useQueryText('q', { resets: ['page'] });
   const q = applied.trim();
   const [page, setPage] = usePageParam();
+  const [device, setDevice] = useState('');
+  const [order, setOrder] = useState('default');
+  const [exact, setExact] = useState(false);
   const [revoking, setRevoking] = useState<SessionRow | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -77,8 +86,18 @@ function WorkspaceSessionsPage() {
       signal,
     ),
   );
-  const rows = sessions.data?.items ?? [];
-  const total = sessions.data?.matched ?? sessions.data?.total ?? rows.length;
+  const source = sessions.data?.items ?? [];
+  const total = sessions.data?.matched ?? sessions.data?.total ?? source.length;
+  const devices = [...new Set(source.map(deviceLabel))].sort();
+  const activeDevice = devices.includes(device) ? device : '';
+  const rows = useMemo(() => {
+    const visible = source.filter((row) => !activeDevice || deviceLabel(row) === activeDevice);
+    if (order === 'person') visible.sort((a, b) => ownerName(a).localeCompare(ownerName(b)));
+    if (order === 'oldest') visible.sort((a, b) => lastActivity(a) - lastActivity(b));
+    return visible;
+  }, [activeDevice, order, source]);
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const pastEnd = Boolean(sessions.data && !sessions.loading && page > lastPage);
   const rowKey = (row: SessionRow, i: number) => row.id ?? String(i);
   const openPerson = (row: SessionRow) => {
     if (row.owner_id) void navigate(personPath(row.owner_id));
@@ -93,12 +112,19 @@ function WorkspaceSessionsPage() {
     setStatusParam(value, { push: true, resets: ['page'] });
   const clearSearch = () => {
     setDraft('');
+    setDevice('');
     setStatusParam(null, { resets: ['page'] });
   };
 
   const revoke = async () => {
     const target = revoking;
-    if (!target?.id) return;
+    if (
+      !target?.id ||
+      !canRevoke ||
+      busy ||
+      !source.some((row) => row.id === target.id && row.active)
+    )
+      return;
     setBusy(true);
     try {
       await callErpFunction('revokeUserSessions', { session_ids: [target.id] });
@@ -131,7 +157,7 @@ function WorkspaceSessionsPage() {
     {
       key: 'last',
       header: 'Last active',
-      render: (row) => <When value={row.last_activity} show="relative" />,
+      render: (row) => <When value={row.last_activity} show={exact ? 'datetime' : 'relative'} />,
     },
     {
       key: 'status',
@@ -203,7 +229,55 @@ function WorkspaceSessionsPage() {
             </p>
           }
         />
-        {sessions.error && (
+        {source.length > 0 && (
+          <ErpToolbar
+            label="Sessions on this page"
+            start={
+              <>
+                <select
+                  aria-label="Device on this page"
+                  className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                  value={activeDevice}
+                  onChange={(event) => setDevice(event.target.value)}
+                >
+                  <option value="">All devices on this page</option>
+                  {devices.map((label) => (
+                    <option key={label} value={label}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Sort sessions on this page"
+                  className={cn(INPUT_CLS, 'erp-select w-48 max-w-full')}
+                  value={order}
+                  onChange={(event) => setOrder(event.target.value)}
+                >
+                  <option value="default">Default order</option>
+                  <option value="oldest">Oldest activity first</option>
+                  <option value="person">Person name</option>
+                </select>
+                <ErpSwitch label="Exact times" checked={exact} onChange={setExact} />
+              </>
+            }
+            end={
+              activeDevice && (
+                <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+                  {formatCount(rows.length)} of {formatCount(source.length)} on this page
+                </span>
+              )
+            }
+          />
+        )}
+        {sessions.data && sessions.lastError && (
+          <RefreshFailed
+            quiet
+            what="the latest sessions"
+            error={sessions.lastError}
+            onRetry={sessions.reload}
+          />
+        )}
+        {sessions.error && !sessions.data && (
           <LoadFailed
             title="Sessions could not load"
             error={sessions.error}
@@ -218,27 +292,37 @@ function WorkspaceSessionsPage() {
               rows={rows}
               rowKey={rowKey}
               loading={sessions.loading}
-              failed={Boolean(sessions.error)}
+              failed={Boolean(sessions.error && !sessions.data)}
               onRowActivate={canPeople ? openPerson : undefined}
               activeKey={cursor.activeKey}
               empty={
-                q
-                  ? noMatchesEmpty({
-                      query: q,
-                      onClear: clearSearch,
-                      title: 'No session matches that search',
-                    })
-                  : status === 'active'
-                    ? {
-                        icon: <MonitorSmartphoneIcon />,
-                        title: 'No sessions to show',
-                        action: (
-                          <Btn variant="quiet" onClick={() => setStatus('all')}>
-                            Show every session
-                          </Btn>
-                        ),
-                      }
-                    : { icon: <MonitorSmartphoneIcon />, title: 'No sessions to show' }
+                pastEnd
+                  ? {
+                      icon: <MonitorSmartphoneIcon />,
+                      title: 'This page no longer has sessions',
+                      action: (
+                        <Btn variant="quiet" onClick={() => setPage(lastPage)}>
+                          Go to last page
+                        </Btn>
+                      ),
+                    }
+                  : q
+                    ? noMatchesEmpty({
+                        query: q,
+                        onClear: clearSearch,
+                        title: 'No session matches that search',
+                      })
+                    : status === 'active'
+                      ? {
+                          icon: <MonitorSmartphoneIcon />,
+                          title: 'No sessions to show',
+                          action: (
+                            <Btn variant="quiet" onClick={() => setStatus('all')}>
+                              Show every session
+                            </Btn>
+                          ),
+                        }
+                      : { icon: <MonitorSmartphoneIcon />, title: 'No sessions to show' }
               }
             />
           </div>
@@ -248,11 +332,18 @@ function WorkspaceSessionsPage() {
           total={total}
           size={PAGE_SIZE}
           label="Session pages"
-          onPageChange={setPage}
+          onPageChange={(next) => {
+            setDevice('');
+            setPage(next);
+          }}
         />
       </ErpStack>
       <ConfirmDialog
-        open={revoking !== null}
+        open={
+          canRevoke &&
+          revoking !== null &&
+          source.some((row) => row.id === revoking.id && row.active)
+        }
         title="Sign out this session?"
         body={`${(revoking && ownerName(revoking)) || 'This person'} is signed out on ${
           revoking ? deviceLabel(revoking) : 'this device'
