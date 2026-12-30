@@ -14,8 +14,9 @@ backend-native: $(ZEN_SENTINEL)
 BACKEND_TEST_EXCLUDE ?=
 
 backend-test: backend-native
-	@if [ -n "$(BACKEND_TEST_EXCLUDE)" ]; then \
-		pkgs=$$(GOWORK=off go -C backend list ./... | grep -vE '$(BACKEND_TEST_EXCLUDE)'); \
+	@set -e; if [ -n '$(value BACKEND_TEST_EXCLUDE)' ]; then \
+		all_pkgs=$$(GOWORK=off go -C backend list ./...); \
+		pkgs=$$(printf '%s\n' "$$all_pkgs" | grep -vE '$(value BACKEND_TEST_EXCLUDE)'); \
 		GOWORK=off go -C backend test -short $$pkgs; \
 	else \
 		GOWORK=off go -C backend test -short ./...; \
