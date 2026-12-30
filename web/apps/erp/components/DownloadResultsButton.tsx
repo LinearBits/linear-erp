@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
-export type ExportFormat = 'csv' | 'json' | 'tsv';
+export type ExportFormat = 'csv' | 'json' | 'tsv' | 'xlsx';
 
 const FORMAT_META: Readonly<
   Record<
@@ -17,11 +17,12 @@ const FORMAT_META: Readonly<
   >
 > = {
   csv: { label: 'CSV (.csv)', hint: 'Spreadsheet compatible', icon: FileSpreadsheetIcon },
+  xlsx: { label: 'Excel (.xlsx)', hint: 'Formatted workbook', icon: FileSpreadsheetIcon },
   json: { label: 'JSON (.json)', hint: 'Structured records', icon: FileCode2Icon },
   tsv: { label: 'TSV (.tsv)', hint: 'Tab-separated values', icon: FileTextIcon },
 };
 
-const FORMATS: readonly ExportFormat[] = ['csv', 'json', 'tsv'];
+const FORMATS: readonly ExportFormat[] = ['csv', 'xlsx', 'json', 'tsv'];
 
 export interface DownloadResultsButtonProps {
   readonly title: string;

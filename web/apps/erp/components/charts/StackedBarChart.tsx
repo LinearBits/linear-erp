@@ -1,5 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { canUseCanvas2d } from './canvasSupport';
+import { LazyEChartCanvas, type LazyEChartOption } from './LazyEChartCanvas';
 
 export interface StackedSeries {
   readonly id: string;
@@ -40,6 +42,22 @@ export function StackedBarChart({
     [categories, series],
   );
   const maxTotal = useMemo(() => Math.max(1, ...totals), [totals]);
+  const canvasReady = canUseCanvas2d();
+  const echartOption = useMemo<LazyEChartOption>(
+    () => ({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+      grid: { left: 10, right: 16, top: 8, bottom: 8, containLabel: true },
+      xAxis: { type: 'value' },
+      yAxis: { type: 'category', data: [...categories], inverse: true },
+      series: series.map((s) => ({
+        name: s.label,
+        type: 'bar',
+        stack: 'total',
+        data: categories.map((_, ci) => Math.max(0, s.values[ci] ?? 0)),
+      })),
+    }),
+    [categories, series],
+  );
 
   return (
     <figure className={cn('m-0 flex min-w-0 flex-col gap-2', className)}>
@@ -62,12 +80,20 @@ export function StackedBarChart({
         </div>
       </div>
 
-      <div
-        role="list"
-        aria-label={title}
-        aria-describedby={`${id}-desc`}
-        className="flex flex-col gap-2"
-      >
+      {canvasReady && categories.length > 0 ? (
+        <LazyEChartCanvas
+          option={echartOption}
+          heightClass="h-44"
+          ariaLabel={title}
+          onSelectIndex={onSelectCategory}
+        />
+      ) : (
+        <div
+          role="list"
+          aria-label={title}
+          aria-describedby={`${id}-desc`}
+          className="flex flex-col gap-2"
+        >
         <span id={`${id}-desc`} className="sr-only">
           {description}
         </span>
@@ -147,7 +173,8 @@ export function StackedBarChart({
             </div>
           );
         })}
-      </div>
+        </div>
+      )}
 
       <table className="sr-only">
         <caption>{title}</caption>
