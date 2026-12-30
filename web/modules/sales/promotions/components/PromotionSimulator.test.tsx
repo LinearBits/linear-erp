@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PromotionSimulator } from './PromotionSimulator';
@@ -24,6 +24,76 @@ afterEach(() => {
 });
 
 describe('PromotionSimulator', () => {
+  it('evaluates separate cart lines and multiple coupon codes, and explains policy exclusions', async () => {
+    callErpFunction.mockResolvedValue({
+      cart_total: 300,
+      final_total: 270,
+      total_discount: 30,
+      applied_promotions: [
+        {
+          promotion_name: 'Winter sale',
+          discount: 30,
+          lines: [
+            { index: 0, discount: 10 },
+            { index: 1, discount: 20 },
+          ],
+        },
+      ],
+      left_out: [{ promotion_id: 'x', promotion_name: 'Summer', reason: 'Cannot stack' }],
+    });
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('Select Product'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add product' }));
+    const submit = screen.getByRole<HTMLButtonElement>('button', { name: 'Evaluate cart' });
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(screen.getAllByText('Select Product')[1]!);
+    fireEvent.change(screen.getAllByRole('spinbutton')[1]!, { target: { value: '2' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Coupon code (optional)' }), {
+      target: { value: ' FIRST, , SECOND, FIRST ' },
+    });
+    await act(async () => fireEvent.click(submit));
+    expect(callErpFunction).toHaveBeenCalledWith(
+      'applyPromotions',
+      expect.objectContaining({
+        items: [
+          { product_id: 'p1', quantity: 1 },
+          { product_id: 'p1', quantity: 2 },
+        ],
+        coupons: ['FIRST', 'SECOND'],
+      }),
+    );
+    expect(
+      within(screen.getByRole('list', { name: 'Promotions applied' })).getByText(
+        'Product 2 · −$20.00',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('Summer · Cannot stack')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove product 1' }));
+    expect(screen.queryByText('Final: $270.00')).toBeNull();
+    expect(screen.getByRole<HTMLInputElement>('spinbutton').value).toBe('2');
+  });
+
+  it('clears a previous answer when evaluating the same cart fails', async () => {
+    callErpFunction
+      .mockResolvedValueOnce({ final_total: 90 })
+      .mockRejectedValueOnce(new Error('Offline'));
+    render(
+      <MemoryRouter>
+        <PromotionSimulator open onClose={() => undefined} currency="USD" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText('Select Product'));
+    const form = screen.getByRole('form', { name: 'Test cart' });
+    await act(async () => fireEvent.submit(form));
+    expect(screen.getByText('Final: $90.00')).toBeTruthy();
+    await act(async () => fireEvent.submit(form));
+    expect(screen.queryByText('Final: $90.00')).toBeNull();
+  });
+
   it('requires a catalog product and a positive quantity even on form submission', () => {
     render(
       <MemoryRouter>
