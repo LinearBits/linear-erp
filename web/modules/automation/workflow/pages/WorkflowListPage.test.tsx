@@ -316,7 +316,7 @@ describe('WorkflowListPage', () => {
     mocks.rows = [ROW];
     renderPage('/erp/workflow?state=off');
     expect(screen.getByText('No workflow matches this filter')).toBeTruthy();
-    expect(screen.getByText('Try another name, state, app or record.')).toBeTruthy();
+    expect(screen.getByText('Try a different search or clear the filters.')).toBeTruthy();
   });
 
   it('marks a workflow whose version waits for approval, and leads to where it is decided', () => {
@@ -329,6 +329,32 @@ describe('WorkflowListPage', () => {
     expect(screen.getByRole('link', { name: 'See what waits' }).getAttribute('href')).toBe(
       '/erp/workflow/logic-changes',
     );
+  });
+
+  it('combines trigger, owner and review filters and clears them from the URL', () => {
+    mocks.rows = [ROW, { ...ORDERS, ownerName: 'Dina' }, BY_HAND];
+    mocks.waiting = [{ workflowId: 'w3' }];
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Starts'), { target: { value: 'record' } });
+    fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'Dina' } });
+    fireEvent.change(screen.getByLabelText('Review'), { target: { value: 'waiting' } });
+    expect(shownIds()).toEqual(['w3']);
+    expect(where()).toContain('attention=waiting');
+    fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'Sara' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(shownIds()).toHaveLength(3);
+    expect(where()).toBe('/erp/workflow');
+  });
+
+  it('cancels a delete when the workflow changes before confirmation', () => {
+    mocks.rows = [ROW];
+    const again = renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Invoice reminders' }));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    mocks.rows = [{ ...ROW, updatedAt: '2026-12-01T10:00:00Z' }];
+    again();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(mocks.deleteWorkflow).not.toHaveBeenCalled();
   });
 
   it('says when the waiting versions could not be read, and keeps the list', () => {
