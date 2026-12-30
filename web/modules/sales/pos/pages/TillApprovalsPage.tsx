@@ -20,8 +20,8 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { useAuth } from '@/platform/session/authContext';
-import { countOf, formatCount, formatMoney } from '@erp/kit/format';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
+import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
+import { callErpFunction } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -39,13 +39,16 @@ import { Timestamp } from '@erp/components/Timestamp';
 import {
   approvalRefusal,
   decisionPayload,
+  REMOTE_TTL_MS,
   timeLeft,
   tillRequestFrom,
   type TillRequest,
 } from '../lib/approval';
 import { useHeldError } from '../lib/usePos';
+import { loadPages } from '../lib/loadPages';
 
 const REFRESH_MS = 5000;
+const URGENT_MS = 2 * 60_000;
 const REQUESTS_KEY = 'entity:ApprovalWorkflow:pos-till-approvals';
 
 /** How long the oldest request has waited: "under a minute", "3 minutes". */
@@ -78,6 +81,7 @@ function RequestCard({
   now,
   money,
   mayDecide,
+  ownRequest,
   approverName,
   onDecided,
 }: {
@@ -88,14 +92,19 @@ function RequestCard({
   readonly now: number;
   readonly money: (n: number) => string;
   readonly mayDecide: boolean;
+  readonly ownRequest: boolean;
   readonly approverName: string;
   readonly onDecided: () => void;
 }) {
   const toast = useToast();
   const { rejecting, reason, busy, error, saved } = draft;
+  const needsReason = request.action === 'cash_out';
+  const missingReason = needsReason && !reason.trim();
 
   const decide = async (decision: 'approve' | 'reject') => {
-    if (busy || saved || request.stale || !mayDecide || request.submittedAt === null) return;
+    if (busy || saved || request.stale || ownRequest || !mayDecide || request.submittedAt === null)
+      return;
+    if (decision === 'reject' && missingReason) return;
     if (timeLeft(request.submittedAt, Date.now()) === '0:00') {
       updateDraft({ error: 'This request expired. The cashier can ask again.' });
       return;
@@ -147,6 +156,11 @@ function RequestCard({
           “{request.reason}”
         </p>
       )}
+      {request.discountPct !== null && (
+        <p className={cn(chromeText.sm, 'text-ink2')}>
+          Discount {formatPercent(request.discountPct, 2)}
+        </p>
+      )}
       {request.rule && (
         <p className={cn(chromeText.xs, 'text-ink2')}>Your rule asks for this: {request.rule}</p>
       )}
@@ -166,17 +180,24 @@ function RequestCard({
         )}
       </p>
       {error && <ErpFormError>{error}</ErpFormError>}
-      {mayDecide && !request.stale && !saved && (
+      {ownRequest && !saved && !request.stale && (
+        <p className={cn(chromeText.sm, 'text-ink2')}>Another manager must decide your request.</p>
+      )}
+      {mayDecide && !ownRequest && !request.stale && !saved && (
         <>
           {rejecting && (
-            <Field label="Why not? The cashier sees this." dense>
+            <Field label="Why not? The cashier sees this." dense required={needsReason}>
               <TextInput
-                placeholder="The discount is over the limit for this item."
+                placeholder={
+                  needsReason
+                    ? 'Explain why cash cannot leave this drawer.'
+                    : 'Explain your decision.'
+                }
                 value={reason}
                 disabled={busy !== null}
                 maxLength={200}
                 autoFocus
-                onChange={(e) => updateDraft({ reason: e.target.value })}
+                onChange={(e) => updateDraft({ reason: e.target.value, error: null })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.nativeEvent.isComposing && busy === null) {
                     e.preventDefault();
@@ -202,6 +223,7 @@ function RequestCard({
                   variant="danger"
                   icon={<XCircleIcon className="size-3.5" />}
                   loading={busy === 'reject'}
+                  disabled={missingReason}
                   onClick={() => void decide('reject')}
                 >
                   {busy === 'reject' ? 'Turning down…' : 'Turn down'}
@@ -247,29 +269,31 @@ export default function TillApprovalsPage() {
   const currency = useErpCurrency();
   const money = (n: number) => formatMoney(n, currency);
   const [now, setNow] = useState(() => Date.now());
-  const requests = useReviewResource(REQUESTS_KEY, (signal) =>
-    listEntities('ApprovalWorkflow', {
-      page: 1,
-      size: 50,
-      sort: '-created_at',
-      filter: { entity_type: 'POSApproval', status: 'pending' },
-      fields: ['id', 'status', 'raw_payload', 'created_at'],
+  const requests = useReviewResource(REQUESTS_KEY, async (signal) => {
+    const result = await loadPages(
+      'ApprovalWorkflow',
+      {
+        sort: '-created_at',
+        filter: { entity_type: 'POSApproval', status: 'pending' },
+        fields: ['id', 'status', 'raw_payload', 'created_at'],
+      },
       signal,
-    }),
-  );
+    );
+    return { items: result.rows, total: result.total, capped: result.capped };
+  });
   const { reload } = requests;
   const requestsError = useHeldError(requests);
   useEffect(() => {
     const timer = window.setInterval(() => {
       setNow(Date.now());
-      if (document.visibilityState === 'visible') reload();
+      if (document.visibilityState === 'visible' && !requests.loading) reload();
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [reload]);
+  }, [reload, requests.loading]);
 
   const list = useMemo(
     () =>
-      (requests.data?.items ?? [])
+      [...new Map((requests.data?.items ?? []).map((row) => [row.id, row])).values()]
         .flatMap((row) => {
           const request = tillRequestFrom(row, now);
           return request ? [request] : [];
@@ -287,11 +311,19 @@ export default function TillApprovalsPage() {
   const [priority, setPriority] = useQueryParam<string>('priority', '', {
     allowed: ['', 'newest', 'amount'],
   });
+  const [urgent, setUrgent] = useQueryParam('urgent', '');
+  const urgentOnly = urgent === '1';
+  const expiring = (request: TillRequest) =>
+    !request.stale &&
+    request.submittedAt !== null &&
+    now - request.submittedAt >= REMOTE_TTL_MS - URGENT_MS;
+  const urgentCount = waiting.filter(expiring).length;
   const term = query.trim().toLowerCase();
   const actions = new Map(list.map((request) => [request.action, request.title]));
   const shown = (showExpired ? list : waiting).filter(
     (request) =>
       (!action || request.action === action) &&
+      (!urgentOnly || expiring(request)) &&
       (!term ||
         [request.cashier, request.register, request.title, request.reason, request.rule].some(
           (value) => value.toLowerCase().includes(term),
@@ -308,7 +340,7 @@ export default function TillApprovalsPage() {
   }
   const clearFilters = () => {
     setQuery('');
-    setAction(null, { resets: ['priority'] });
+    setAction(null, { resets: ['priority', 'urgent'] });
   };
   const [layout, setLayout] = useViewMode(['review', 'cards'] as const, 'review', 'approvalLayout');
   // A notification links to its request; the list's first otherwise.
@@ -349,6 +381,7 @@ export default function TillApprovalsPage() {
       now={now}
       money={money}
       mayDecide={mayDecide}
+      ownRequest={Boolean(auth.userId && request.requesterId === auth.userId)}
       approverName={approverName}
       onDecided={decided}
     />
@@ -391,9 +424,10 @@ export default function TillApprovalsPage() {
               {!mayDecide && requests.data && waiting.length > 0
                 ? ' · Your role can see these but not decide them.'
                 : ''}
-              {requests.data && requests.data.total > requests.data.items.length && (
-                <span className="block text-warn">{`Only the newest ${countOf(requests.data.items.length, 'request')} are shown.`}</span>
-              )}
+              {requests.data &&
+                (requests.data.capped || requests.data.total > requests.data.items.length) && (
+                  <span className="block text-warn">{`Only the newest ${countOf(requests.data.items.length, 'request')} are shown.`}</span>
+                )}
               {requestsError && requests.data ? (
                 <span className="block text-warn">
                   {`Could not check for new requests (${requestsError}). Trying again every few seconds.`}
@@ -435,6 +469,13 @@ export default function TillApprovalsPage() {
                 <option value="amount">Highest amount first</option>
               </select>
               <ErpSwitch
+                checked={urgentOnly}
+                onChange={(on) => setUrgent(on ? '1' : null)}
+                label="Expiring in 2 minutes"
+                hint={urgentCount ? countOf(urgentCount, 'request') : undefined}
+                className="items-center"
+              />
+              <ErpSwitch
                 checked={showExpired}
                 onChange={setShowExpired}
                 label="Show expired requests"
@@ -471,7 +512,7 @@ export default function TillApprovalsPage() {
               </li>
             ))}
           </ErpGrid>
-        ) : shown.length === 0 && (term || action) ? (
+        ) : shown.length === 0 && (term || action || urgentOnly) ? (
           <NoMatches query={query} onClear={clearFilters} />
         ) : shown.length === 0 ? (
           <EmptyState

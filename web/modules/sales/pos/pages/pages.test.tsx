@@ -39,7 +39,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (
       key?.startsWith('entity:Sale:ledger') ||
       key?.startsWith('entity:TipEntry:report:') ||
-      key === 'entity:CashierSession:live'
+      key === 'entity:CashierSession:live' ||
+      key === 'entity:ApprovalWorkflow:pos-till-approvals'
     )
       state.loaders.set(key, load);
     const hit =
@@ -116,7 +117,7 @@ vi.mock('@erp/components/RefPicker', () => ({
   ),
 }));
 vi.mock('@/platform/session/authContext', () => ({
-  useAuth: () => ({ profile: { display_name: 'Mona' } }),
+  useAuth: () => ({ userId: 'manager-1', profile: { display_name: 'Mona' } }),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -460,6 +461,108 @@ describe('Live tills', () => {
 });
 
 describe('Till approvals', () => {
+  it('shows the discount depth and prevents a manager deciding their own request', () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'approval-1',
+            created_at: new Date().toISOString(),
+            raw_payload: {
+              binding: { action: 'apply_discount', resource_id: 'till-1', amount: 20 },
+              metadata: { requested_by: 'manager-1', discount_pct: 25 },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    expect(screen.getByText(/Discount 25/)).toBeTruthy();
+    expect(screen.getByText(/Another manager must decide/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Approve|Turn down/ })).toBeNull();
+  });
+
+  it('requires a reason to turn down cash out even with Enter', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'approval-1',
+            created_at: new Date().toISOString(),
+            raw_payload: {
+              binding: { action: 'cash_out', resource_id: 'till-1', amount: 20 },
+              metadata: { requested_by: 'cashier-1' },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Turn down…' }));
+    const reason = screen.getByRole('textbox');
+    fireEvent.change(reason, { target: { value: '  ' } });
+    fireEvent.keyDown(reason, { key: 'Enter' });
+    expect(state.call).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Turn down' })).toHaveProperty('disabled', true);
+    fireEvent.change(reason, { target: { value: ' Missing receipt ' } });
+    await act(async () => fireEvent.keyDown(reason, { key: 'Enter' }));
+    expect(state.call).toHaveBeenCalledWith(
+      'decidePosRemoteApproval',
+      expect.objectContaining({
+        id: 'approval-1',
+        decision: 'reject',
+        reason: 'Missing receipt',
+        approval_amount: 20,
+      }),
+    );
+  });
+
+  it('finds expiring requests on later pages and clears the urgency filter', async () => {
+    const rows = [1, 9, 11].map((minutes) => ({
+      id: `apr-${minutes}`,
+      created_at: new Date(Date.now() - minutes * 60_000).toISOString(),
+      raw_payload: {
+        binding: { action: 'cash_out', resource_id: `till-${minutes}`, amount: 5 },
+        metadata: { cashier_name: `Cashier ${minutes}` },
+      },
+    }));
+    const key = 'entity:ApprovalWorkflow:pos-till-approvals';
+    state.reads.set(key, { data: { items: rows, total: rows.length } });
+    show(<TillApprovalsPage />);
+    const list = screen.getByRole('list', { name: 'Till requests' });
+    fireEvent.click(screen.getByRole('switch', { name: /Expiring in 2 minutes/ }));
+    expect(within(list).getAllByRole('button')).toHaveLength(1);
+    expect(within(list).getByRole('button', { name: /Cashier 9/ })).toBeTruthy();
+    expect(search()).toContain('urgent=1');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search requests' }), {
+      target: { value: 'missing' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).not.toContain('urgent=1');
+    expect(
+      within(screen.getByRole('list', { name: 'Till requests' })).getByRole('button', {
+        name: /Cashier 1\b/,
+      }),
+    ).toBeTruthy();
+    vi.mocked(listEntities)
+      .mockResolvedValueOnce({
+        items: Array.from({ length: 100 }, (_, i) => ({ ...rows[0], id: `later-${i}` })),
+        total: 101,
+      })
+      .mockResolvedValueOnce({ items: [rows[1]!], total: 101 });
+    const data = await state.loaders.get(key)?.(new AbortController().signal);
+    expect(data).toMatchObject({ total: 101, capped: false });
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'ApprovalWorkflow',
+      expect.objectContaining({
+        page: 2,
+        filter: { entity_type: 'POSApproval', status: 'pending' },
+      }),
+    );
+  });
+
   it('keeps requests readable without offering a decision to a viewer', () => {
     state.denied.add('pos:approve');
     state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
