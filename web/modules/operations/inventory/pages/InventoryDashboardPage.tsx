@@ -24,10 +24,11 @@ import {
   SegmentedBarSvg,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -130,7 +131,10 @@ export default function InventoryDashboardPage() {
   const [chosenWarehouse, setWarehouseId] = useQueryParam('warehouse', '');
   const ownBranches = useOwnBranches();
   // The server totals one branch at a time for somebody held to several.
-  const warehouseId = chosenWarehouse || (ownBranches.length > 1 ? (ownBranches[0] ?? '') : '');
+  const warehouseId =
+    chosenWarehouse && (!ownBranches.length || ownBranches.includes(chosenWarehouse))
+      ? chosenWarehouse
+      : (ownBranches[0] ?? '');
   const [pickedWarehouse, setPickedWarehouse] = useState(false);
   const [allShortcutsOpen, setAllShortcutsOpen] = useScreenPref<boolean>('shortcutsAll', false);
   const canSeeWarehouses = can('warehouse:view');
@@ -138,30 +142,40 @@ export default function InventoryDashboardPage() {
   const flow = useMovementPreview(range, warehouseId, canSeeMovements);
   const low = useLowStockPreview();
 
-  const stats = useErpResource(`entity:StockLevel:hub:${warehouseId}`, (signal) =>
+  const stats = useReviewResource(`entity:StockLevel:hub:${warehouseId}`, (signal) =>
     callErpFunction<HubStats>(
       'getInventoryHubStats',
       warehouseId ? { warehouse_id: warehouseId } : {},
       signal,
     ),
   );
-  const warehouses = useErpResource(
+  const warehouses = useReviewResource(
     canSeeWarehouses ? 'entity:Warehouse:dashboard' : null,
     (signal) =>
-      listEntities('Warehouse', {
-        size: 100,
-        sort: 'name',
-        filter: { is_active: true },
-        fields: ['id', 'name', 'code'],
-        signal,
-      }),
+      collectPages((page, size) =>
+        listEntities('Warehouse', {
+          page,
+          size,
+          sort: 'name',
+          filter: { is_active: true },
+          fields: ['id', 'name', 'code'],
+          signal,
+        }),
+      ),
   );
 
   const s = stats.data;
   const statsError = stats.lastError || stats.error;
   const warehouseName = (warehouse: Record<string, unknown>) =>
     str(warehouse['name']) || str(warehouse['code']) || 'Warehouse';
-  const warehouseRows = warehouses.data?.items ?? [];
+  const warehouseRows = (warehouses.data?.items ?? []).filter(
+    (row) => !ownBranches.length || ownBranches.includes(String(row.id)),
+  );
+  const warehouseError = warehouses.lastError || warehouses.error;
+  const matrixPath = erpModulePath('inventory', 'matrix');
+  const matrixLink = warehouseId
+    ? `${matrixPath}?warehouse=${encodeURIComponent(warehouseId)}`
+    : matrixPath;
   const selectedWarehouse = warehouseRows.find((w) => String(w.id) === warehouseId);
   const warehouseLabel = selectedWarehouse
     ? warehouseName(selectedWarehouse)
@@ -191,11 +205,7 @@ export default function InventoryDashboardPage() {
                   setPickedWarehouse(true);
                 }}
               >
-                {ownBranches.length < 2 && (
-                  <option value="">
-                    {ownBranches.length === 1 ? 'Your warehouse' : 'All warehouses'}
-                  </option>
-                )}
+                {!ownBranches.length && <option value="">All warehouses</option>}
                 {warehouseId && !selectedWarehouse && (
                   <option value={warehouseId}>{warehouseLabel}</option>
                 )}
@@ -229,11 +239,17 @@ export default function InventoryDashboardPage() {
             Some counts could not be totalled just now; refresh in a moment.
           </p>
         )}
-        {warehouses.error && (
+        {warehouses.data?.truncated && (
+          <p className={cn(chromeText.xs, 'text-warn')}>
+            Only the first {formatCount(warehouseRows.length)} warehouses are available in the
+            picker.
+          </p>
+        )}
+        {warehouseError && (
           <LoadFailed
             quiet
             what="the warehouse list"
-            error={warehouses.error}
+            error={warehouseError}
             onRetry={warehouses.reload}
             retryLabel="Retry warehouses"
           />
@@ -331,7 +347,13 @@ export default function InventoryDashboardPage() {
               {(allShortcutsOpen ? links : links.slice(0, 4)).map((link) => (
                 <HubLink
                   key={link.path}
-                  to={link.path === 'flow' ? flow.flowLink : erpModulePath('inventory', link.path)}
+                  to={
+                    link.path === 'flow'
+                      ? flow.flowLink
+                      : link.path === 'matrix'
+                        ? matrixLink
+                        : erpModulePath('inventory', link.path)
+                  }
                   icon={link.icon}
                   title={link.label}
                 />

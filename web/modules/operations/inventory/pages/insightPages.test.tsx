@@ -7,7 +7,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { usePageShortcuts } from '@erp/components/pageKeys';
 
-type Read = { data: unknown; error: string | null; loading?: boolean };
+type Read = { data: unknown; error: string | null; loading?: boolean; errorStatus?: number };
 
 const today = localIsoDay();
 const recent = new Date(Date.now() - 5 * 60_000).toISOString();
@@ -40,6 +40,7 @@ const fixtures = (): Record<string, Read> => ({
           product_name: 'Bolt',
           movement_type: 'sale',
           quantity: -2,
+          warehouse_id: 'w1',
           warehouse_name: 'Main',
           moved_at: recent,
         },
@@ -451,6 +452,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     return {
       data: read?.data,
       error: read?.error ?? null,
+      errorStatus: read?.errorStatus ?? null,
       loading: read?.loading ?? false,
       reload,
       updatedAt: read?.data ? Date.now() - 60_000 : null,
@@ -575,6 +577,62 @@ const quietFailure = (text: string) => {
 };
 
 describe('InventoryDashboardPage', () => {
+  it('opens the movement record and shows the actionable stock shortage', () => {
+    reads['entity:StockLevel:low-stock:dashboard'] = {
+      data: {
+        count: 1,
+        items: [
+          {
+            product_id: 'p1',
+            name: 'Bolt',
+            on_hand: 1,
+            threshold: 5,
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            suggested_quantity: 8,
+          },
+        ],
+      },
+      error: null,
+    };
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w1');
+    const latest = within(screen.getByRole('list', { name: 'Latest stock movements' }));
+    expect(latest.getByRole('link', { name: /Bolt/ }).getAttribute('href')).toBe(
+      '/erp/inventory/movements?record=m1&f.product_id=p1&f.warehouse_id=w1',
+    );
+    expect(screen.getByText('Main · Short by 4 · Suggested order 8')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'View warehouse shortages' }).getAttribute('href'),
+    ).toBe('/erp/inventory/low-stock?warehouse=w1');
+    expect(
+      within(screen.getByRole('navigation', { name: 'Inventory shortcuts' }))
+        .getByRole('link', { name: 'Stock by warehouse' })
+        .getAttribute('href'),
+    ).toBe('/erp/inventory/matrix?warehouse=w1');
+  });
+
+  it('clears refused stock snapshots and hides movements without permission', () => {
+    denied.add('stockmovement:view');
+    for (const key of ['entity:StockLevel:hub:', 'entity:StockLevel:low-stock:dashboard']) {
+      reads[key] = { data: reads[key]?.data, error: 'Denied', errorStatus: 403 };
+    }
+    show(InventoryDashboardPage, '/erp/inventory');
+    expect(screen.queryByLabelText('Stock figures')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Latest stock movements' })).toBeNull();
+    expect(screen.queryByText('Bolt')).toBeNull();
+    expect(screen.getByText(/Could not load low stock/)).toBeTruthy();
+  });
+
+  it('does not load a warehouse outside the assigned scope from a dashboard link', () => {
+    heldRoles = [{ role: 'manager', name: '', warehouseIds: ['w1'] }];
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w2');
+    const picker = screen.getByRole('combobox', { name: 'Warehouse' });
+    expect(picker).toHaveProperty('value', 'w1');
+    expect(within(picker).queryByRole('option', { name: 'Annex' })).toBeNull();
+    expect(readKeys).toContain('entity:StockLevel:hub:w1');
+    expect(readKeys).not.toContain('entity:StockLevel:hub:w2');
+  });
+
   it('shows the figures, when they were read, and the latest movements with their time', () => {
     show(InventoryDashboardPage, '/erp/inventory');
     expect(screen.getByLabelText('Stock figures')).toBeTruthy();
