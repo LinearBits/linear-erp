@@ -26,6 +26,7 @@ import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { printElement } from '@erp/components/printFrame';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { CopyButton } from '@erp/components/CopyButton';
 import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -100,7 +101,9 @@ function DeliveryScreen({ id }: { readonly id: string }) {
   const toast = useToast();
   const company = useErpCompany();
   const paperRef = useRef<HTMLDivElement>(null);
-  const [chosenPaper, setPaper] = useState<DeliveryPaperKind | null>(null);
+  const [chosenPaper, setPaper] = useQueryParam('paper', '', {
+    allowed: ['pick-list', 'delivery-note'],
+  });
   const [pendingStep, setPending] = useState<ErpEntityAction | null>(null);
   const [stepValue, setStepValue] = useState<string | boolean>('');
   const [stepError, setStepError] = useState<string | null>(null);
@@ -120,7 +123,7 @@ function DeliveryScreen({ id }: { readonly id: string }) {
     delivery && text(delivery['status']) === 'draft' ? delivery : undefined,
   );
   const status = deliveryStatus(delivery?.['status']);
-  const paper = chosenPaper ?? (status.value === 'draft' ? 'pick-list' : 'delivery-note');
+  const paper = chosenPaper || (status.value === 'draft' ? 'pick-list' : 'delivery-note');
   const number = text(delivery?.['delivery_number']);
   const parts = useReviewResource(
     delivery && paper === 'pick-list' ? `entity:SalesDelivery:parts:${id}` : null,
@@ -227,7 +230,16 @@ function DeliveryScreen({ id }: { readonly id: string }) {
               {step.label}
             </Btn>
           ))}
-          <RefreshButton loading={read.loading} onClick={read.reload} updatedAt={read.updatedAt} />
+          {number && <CopyButton label="Copy delivery number" value={number} />}
+          <RefreshButton
+            loading={read.loading || parts.loading || companyRecord.loading}
+            onClick={() => {
+              read.reload();
+              if (company?.id) companyRecord.reload();
+              if (delivery && paper === 'pick-list') parts.reload();
+            }}
+            updatedAt={read.updatedAt}
+          />
         </>
       }
     >

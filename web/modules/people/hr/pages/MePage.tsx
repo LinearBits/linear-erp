@@ -51,7 +51,7 @@ const MY_KEYS = [
 export default function MePage() {
   const on = useBackendModuleOn();
   const can = useErpCan();
-  const [section, setSection] = useQueryParam('section', '', {
+  const [section, setSection] = useQueryParam<string>('section', '', {
     allowed: ['work', 'pay', 'development', 'personal'],
   });
   const visible = (group: string) => !section || section === group;
