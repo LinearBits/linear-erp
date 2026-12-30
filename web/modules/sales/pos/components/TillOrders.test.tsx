@@ -139,6 +139,59 @@ const onOrder = async () => {
 };
 
 describe('orders at the till', () => {
+  it('shows paid layaways and late pickups separately, with a warning about incomplete results', async () => {
+    const rows = (answers['findTillOrders'] as { items: Record<string, unknown>[] }).items;
+    answers['findTillOrders'] = {
+      items: [
+        ...rows,
+        {
+          ...rows[0],
+          id: 'so-2',
+          number: 'SO-10',
+          customer_name: 'Sara',
+          left_to_pay: 0,
+          late: false,
+        },
+      ],
+      has_more: true,
+      layaway_on: true,
+    };
+    openSheet();
+    fireEvent.click(await screen.findByRole('button', { name: /Paid layaways/ }));
+    expect(screen.getByText('SO-10')).toBeTruthy();
+    expect(screen.queryByText('SO-9')).toBeNull();
+    fireEvent.click(button(/Past collection date/));
+    expect(screen.getByText('SO-9')).toBeTruthy();
+    expect(screen.queryByText('SO-10')).toBeNull();
+    expect(screen.getByText(/Filters count only the orders loaded here/)).toBeTruthy();
+    fireEvent.click(button('Clear filters'));
+    expect(screen.getByText('SO-10')).toBeTruthy();
+  });
+
+  it('queries the server for layaways and refreshes a repeated search', async () => {
+    openSheet();
+    fireEvent.click(await screen.findByRole('switch', { name: 'Layaways only' }));
+    await waitFor(() =>
+      expect(calls('findTillOrders').at(-1)?.[1]).toEqual({
+        register_id: 'r-1',
+        layaways: true,
+      }),
+    );
+    type(/Customer name, phone/, 'Mona');
+    fireEvent.click(button('Find'));
+    await screen.findByText('SO-9');
+    const count = calls('findTillOrders').length;
+    fireEvent.click(button('Find'));
+    await waitFor(() => expect(calls('findTillOrders')).toHaveLength(count + 1));
+    expect(calls('findTillOrders').at(-1)?.[1]).toEqual({
+      register_id: 'r-1',
+      layaways: true,
+      query: 'Mona',
+    });
+    fireEvent.click(button('Clear filters'));
+    expect((screen.getByLabelText(/Customer name, phone/) as HTMLInputElement).value).toBe('');
+  });
+
   it('finds one by its customer and takes a payment for it, once for a lost answer', async () => {
     openSheet();
     expect(await screen.findByText(/Late since/)).toBeTruthy();
@@ -309,14 +362,14 @@ describe('orders at the till', () => {
 describe('setting goods aside', () => {
   const LAMP: CartLine = { key: 'lamp:', productId: 'lamp', name: 'Lamp', quantity: 4, tax: null };
   const onDone = vi.fn();
-  const setAside = (problem: string | null = null) =>
+  const setAside = (problem: string | null = null, accepted = ACCEPTED) =>
     render(
       <LayawaySheet
         session={SESSION}
         lines={[LAMP]}
         customerId="c-1"
         customerName="Mona"
-        accepted={ACCEPTED}
+        accepted={accepted}
         promotions
         problem={problem}
         onClose={vi.fn()}
@@ -324,16 +377,42 @@ describe('setting goods aside', () => {
       />,
     );
 
+  const quote = {
+    currency: 'USD',
+    lines: [LINE],
+    tax: 0,
+    total: 100,
+    first_payment: 20,
+    collect_by: '2099-01-22',
+    keep_percent: 0,
+  };
+
+  it('previews the remaining balance and cancellation split for the chosen payment', async () => {
+    answers['quoteLayaway'] = { ...quote, keep_percent: 25 };
+    setAside();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay in full' }));
+    expect(screen.getByText('Remaining balance $0.00')).toBeTruthy();
+    expect(screen.getByText(/keeps \$25\.00 and returns \$75\.00/)).toBeTruthy();
+    fireEvent.click(button(/Minimum/));
+    expect(screen.getByText('Remaining balance $80.00')).toBeTruthy();
+    expect(screen.getByText(/keeps \$5\.00 and returns \$15\.00/)).toBeTruthy();
+    fireEvent.click(button('Today'));
+    const input = screen.getByLabelText(/collect by/) as HTMLInputElement;
+    expect(input.value).toBe(input.min);
+    fireEvent.click(button('Latest allowed date'));
+    expect(input.value).toBe(quote.collect_by);
+  });
+
+  it('does not send a fabricated cash payment when no tender is enabled', async () => {
+    answers['quoteLayaway'] = quote;
+    setAside(null, { cash: false, card: false, bankTransfer: false });
+    expect(await screen.findByText(/No payment method is available/)).toBeTruthy();
+    fireEvent.click(button('Set aside and take payment'));
+    expect(calls('createLayaway')).toHaveLength(0);
+  });
+
   it('takes at least the first payment for the server’s own total', async () => {
-    answers['quoteLayaway'] = {
-      currency: 'USD',
-      lines: [LINE],
-      tax: 0,
-      total: 100,
-      first_payment: 20,
-      collect_by: '2099-01-22',
-      keep_percent: 0,
-    };
+    answers['quoteLayaway'] = quote;
     setAside();
     expect(await screen.findByText(/Promotions are not taken off/)).toBeTruthy();
     expect(screen.getByText(/everything paid goes back/)).toBeTruthy();
