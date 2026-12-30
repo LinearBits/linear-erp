@@ -84,7 +84,12 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
           value={draft ?? bulkCount}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="submit" className={SMALL_BUTTON} disabled={!canApply}>
+        <button
+          type="submit"
+          tabIndex={canApply ? 0 : -1}
+          className={SMALL_BUTTON}
+          disabled={!canApply}
+        >
           Set size
         </button>
       </form>
