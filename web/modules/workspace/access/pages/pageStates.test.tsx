@@ -404,6 +404,15 @@ describe('Role assignments', () => {
 });
 
 describe('Permission matrix', () => {
+  it('filters by action and deduplicates shared role selections', () => {
+    renderAt(<PermissionMatrixPage />, '/?roles=r-2,r-2&grant=create');
+    expect(screen.getByText('No areas match this action')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Granted action'), { target: { value: 'view' } });
+    expect(queryOf().get('grant')).toBe('view');
+    expect(screen.getAllByRole('columnheader', { name: /Cashier/ })).toHaveLength(1);
+    expect(screen.getByRole('img', { name: /Cashier on Invoices: view/ })).toBeTruthy();
+  });
+
   it('compares the usual roles side by side', () => {
     renderAt(<PermissionMatrixPage />);
     expect(screen.getByLabelText('Matrix at a glance')).toBeTruthy();
@@ -425,6 +434,29 @@ describe('Permission matrix', () => {
 });
 
 describe('Usage', () => {
+  it('names unreadable types and never reports a zero total for failed counts', () => {
+    mocks.fixtures[RECORD_KEY] = [{ entity: 'Customer', label: 'Customers', count: null }];
+    mocks.errors['access:usage:members'] = 'Access denied';
+    delete mocks.fixtures['access:usage:members'];
+    renderAt(<UsagePage />);
+    expect(screen.getByText('Customers could not be counted.')).toBeTruthy();
+    expect(screen.getByLabelText('Usage at a glance').textContent).toContain('Counted records—');
+    expect(screen.getByText('Counts could not load')).toBeTruthy();
+  });
+
+  it('sorts by name and reports shares of the counted total', () => {
+    mocks.fixtures[RECORD_KEY] = [
+      { entity: 'Customer', label: 'Customers', count: 2 },
+      { entity: 'Product', label: 'Products', count: 6 },
+    ];
+    renderAt(<UsagePage />);
+    const rows = screen.getByRole('list', { name: 'Records per type' });
+    expect(rows.firstElementChild?.textContent).toContain('Products');
+    fireEvent.change(screen.getByLabelText('Sort record types'), { target: { value: 'name' } });
+    expect(rows.firstElementChild?.textContent).toContain('Customers');
+    expect(rows.firstElementChild?.textContent).toContain('25%');
+  });
+
   it('counts members and records, and says how many empty types it hides', () => {
     renderAt(<UsagePage />);
     expect(screen.getByLabelText('Usage at a glance').textContent).toContain('Team members');

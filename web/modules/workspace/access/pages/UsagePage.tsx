@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
 import { ChartAreaIcon, DatabaseIcon, UsersIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
-import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { plural } from '@/lib/utils/plural';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { useErpBootstrap, useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -56,16 +59,15 @@ function isCounted<T extends { readonly count: number | null }>(
   return row.count !== null;
 }
 
-/** Breakdown rows, largest first, each bar scaled to the largest count. */
-function breakdownRows(rows: readonly Counted[]) {
-  const counts = rows.map((r) => r.count);
+/** Each bar shows the share of counted records. */
+function breakdownRows(rows: readonly Counted[], byName = false) {
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
   return [...rows]
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => (byName ? 0 : b.count - a.count) || a.name.localeCompare(b.name))
     .map((r) => ({
-      key: r.key,
-      name: r.name,
+      ...r,
       value: formatCount(r.count),
-      share: shareOfMax(r.count, counts),
+      share: total > 0 ? r.count / total : 0,
     }));
 }
 
@@ -81,6 +83,7 @@ export default function UsagePage() {
   const companies = bootstrap.data?.companies ?? [];
   const canUsers = can('users:view');
   const [showEmpty, setShowEmpty] = useScreenPref<boolean>('showEmpty', true);
+  const [byName, setByName] = useScreenPref<boolean>('sortByName', false);
 
   const types = useMemo(
     () =>
@@ -92,17 +95,21 @@ export default function UsagePage() {
     [enabled, can],
   );
 
-  const invitesOn = Boolean(companyId) && can('invitation:view');
+  const invitesOn =
+    Boolean(companyId) &&
+    can('invitation:view') &&
+    (!enabled || enabled.size === 0 || enabled.has('invitations'));
   // Members are counted in the open company only: the server scopes the user
   // list to it, so another company's count would be refused.
-  const members = useErpResource(canUsers ? 'access:usage:members' : null, (signal) =>
-    countMembers('', signal),
+  const members = useReviewResource(
+    canUsers && companyId ? 'access:usage:members' : null,
+    (signal) => countMembers('', signal),
   );
   const openCompany = companies.find((c) => c.id === companyId);
-  const invites = useErpResource(invitesOn ? 'access:invitations' : null, (signal) =>
+  const invites = useReviewResource(invitesOn ? 'access:invitations' : null, (signal) =>
     listInvitations(companyId, signal),
   );
-  const records = useErpResource(
+  const records = useReviewResource(
     types.length ? `access:usage:records:${types.map((t) => t.entity).join(',')}` : null,
     async (signal) =>
       Promise.all(
@@ -122,10 +129,12 @@ export default function UsagePage() {
   );
   const emptyTypes = counted.filter((r) => r.count === 0).length;
   const recordRows = useMemo(
-    () => breakdownRows(showEmpty ? counted : counted.filter((r) => r.count > 0)),
-    [counted, showEmpty],
+    () => breakdownRows(showEmpty ? counted : counted.filter((r) => r.count > 0), byName),
+    [counted, showEmpty, byName],
   );
   const totalRecords = counted.reduce((sum, r) => sum + r.count, 0);
+  const missing = (records.data ?? []).filter((r) => r.count === null);
+  const stale = members.lastError ?? invites.lastError ?? records.lastError;
   const pendingInvites = (invites.data ?? []).filter((i) => i.status === 'pending').length;
   const companyRows = useMemo(
     () =>
@@ -151,7 +160,7 @@ export default function UsagePage() {
       description="Who uses the workspace and how much it holds. A plan can limit people, companies and tills, never how many records you keep."
       actions={
         <RefreshButton
-          loading={records.loading || members.loading}
+          loading={records.loading || members.loading || invites.loading}
           onClick={reload}
           updatedAt={[
             ...(canUsers ? [members.updatedAt] : []),
@@ -163,6 +172,15 @@ export default function UsagePage() {
     >
       <ErpStack>
         <PlanUsage />
+        {stale && <RefreshFailed quiet what="usage counts" error={stale} onRetry={reload} />}
+        {invites.error && !invites.data && (
+          <LoadFailed
+            bare
+            title="Invitations could not load"
+            error={invites.error}
+            onRetry={invites.reload}
+          />
+        )}
         <KpiRow
           label="Usage at a glance"
           className="xl:grid-cols-5"
@@ -172,6 +190,7 @@ export default function UsagePage() {
             (members.data !== undefined || members.error ? (
               <StatTile
                 label="Team members"
+                to={erpModulePath('access', 'people')}
                 value={members.data !== undefined ? formatCount(members.data) : '—'}
                 hint={members.error ? 'Could not count' : 'With access to this company'}
               />
@@ -182,6 +201,7 @@ export default function UsagePage() {
             <>
               <StatTile
                 label="Companies"
+                to={can('companies:view') ? erpModulePath('access', 'directory') : undefined}
                 value={formatCount(companies.length)}
                 hint="You can open"
               />
@@ -200,6 +220,7 @@ export default function UsagePage() {
           {invites.data !== undefined && (
             <StatTile
               label="Pending invitations"
+              to={canUsers ? erpModulePath('access', 'people') : undefined}
               value={formatCount(pendingInvites)}
               hint="For this company"
               tone={pendingInvites > 0 ? 'warn' : 'neutral'}
@@ -208,10 +229,10 @@ export default function UsagePage() {
           {types.length > 0 &&
             (records.data || records.error ? (
               <StatTile
-                label="Records"
-                value={records.data ? formatCount(totalRecords) : '—'}
+                label={missing.length ? 'Counted records' : 'Records'}
+                value={counted.length ? formatCount(totalRecords) : '—'}
                 hint={
-                  records.data
+                  counted.length
                     ? `Across ${countOf(counted.length, 'record type')}`
                     : 'Could not count'
                 }
@@ -229,9 +250,35 @@ export default function UsagePage() {
             padded
             landmark
             actions={
-              emptyTypes > 0 && (
-                <ErpSwitch checked={showEmpty} onChange={setShowEmpty} label="Show empty types" />
-              )
+              <>
+                {counted.length > 1 && (
+                  <select
+                    aria-label="Sort record types"
+                    className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                    value={byName ? 'name' : 'count'}
+                    onChange={(event) => setByName(event.target.value === 'name')}
+                  >
+                    <option value="count">Most records</option>
+                    <option value="name">Name</option>
+                  </select>
+                )}
+                {emptyTypes > 0 && (
+                  <ErpSwitch checked={showEmpty} onChange={setShowEmpty} label="Show empty types" />
+                )}
+                {can('access_control:manage') && (
+                  <ReportCsvButton
+                    title="Records by type"
+                    header={['Company', 'Record type', 'Records']}
+                    rows={() => recordRows.map((row) => [openCompany?.name, row.name, row.count])}
+                    disabled={
+                      !recordRows.length ||
+                      records.loading ||
+                      Boolean(records.lastError) ||
+                      missing.length > 0
+                    }
+                  />
+                )}
+              </>
             }
           >
             {types.length === 0 ? (
@@ -255,11 +302,16 @@ export default function UsagePage() {
               </div>
             ) : (
               <>
-                <BreakdownList label="Records per type" rows={recordRows} />
-                {counted.length < records.data.length && (
+                {recordRows.length > 0 && (
+                  <>
+                    <p className={cn(chromeText.xs, 'mb-2 text-ink3')}>Share of counted records</p>
+                    <BreakdownList label="Records per type" rows={recordRows} />
+                  </>
+                )}
+                {missing.length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-2" role="status">
                     <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-                      {`${countOf(records.data.length - counted.length, 'record type')} could not be counted.`}
+                      {missing.map((row) => row.label).join(', ')} could not be counted.
                     </p>
                     <RefreshButton
                       label="Retry counts"
@@ -291,18 +343,18 @@ export default function UsagePage() {
                 title="Members are hidden"
                 hint="Counting people needs access to users."
               />
-            ) : companies.length <= 1 ? (
-              <EmptyState
-                icon={<UsersIcon />}
-                title={members.data !== undefined ? countOf(members.data, 'member') : 'One company'}
-                hint="You can open only this company, so these are its members."
-              />
             ) : members.error && members.data === undefined ? (
               <LoadFailed
                 bare
                 title="Counts could not load"
                 error={members.error}
                 onRetry={members.reload}
+              />
+            ) : companies.length <= 1 ? (
+              <EmptyState
+                icon={<UsersIcon />}
+                title={members.data !== undefined ? countOf(members.data, 'member') : 'One company'}
+                hint="You can open only this company, so these are its members."
               />
             ) : members.data === undefined ? (
               <div className="flex flex-col gap-2" role="status" aria-label="Counting members">
