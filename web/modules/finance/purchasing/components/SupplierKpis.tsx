@@ -39,7 +39,7 @@ export function SupplierKpis({
   /** The latest orders (a sample when `ordersTotal` is larger). */
   readonly orders: readonly ErpRecord[];
   readonly ordersTotal: number;
-  readonly ordersState: 'loading' | 'failed' | 'ready';
+  readonly ordersState: 'loading' | 'failed' | 'ready' | 'restricted';
   readonly busy: boolean;
   readonly today: string;
   /** The supplier's currency, else the company's. */
@@ -50,8 +50,7 @@ export function SupplierKpis({
   readonly openItems: { readonly items?: OpenItem[]; readonly total?: number } | undefined;
   /** Undefined until the contracts load, or when the viewer may not see them. */
   readonly contractStates:
-    | readonly { readonly state: ContractState; readonly daysLeft: number | null }[]
-    | undefined;
+    readonly { readonly state: ContractState; readonly daysLeft: number | null }[] | undefined;
 }) {
   const summary = useMemo(() => orderSummary(orders, today), [orders, today]);
   const spend = useMemo(
@@ -69,43 +68,47 @@ export function SupplierKpis({
 
   return (
     <KpiRow label="Supplier figures" busy={busy}>
-      <StatTile
-        label="Ordered"
-        value={failed ? '—' : formatMoney(spend.amount, spend.code || currency)}
-        hint={
-          failed
-            ? undefined
-            : spend.others > 0
-              ? `Plus orders in ${countOf(spend.others, 'other currency', 'other currencies')}`
-              : ordersTotal > orders.length
-                ? `Latest ${countOf(orders.length, 'order')}`
-                : 'Every order not cancelled'
-        }
-      />
-      <StatTile
-        label="Open orders"
-        value={failed ? '—' : formatCount(open)}
-        hint={
-          failed
-            ? undefined
-            : late > 0
-              ? `${formatCount(late)} late`
-              : `${formatCount(ordersTotal)} in all`
-        }
-        tone={late > 0 ? 'bad' : 'neutral'}
-        to={`${erpModulePath('purchasing', 'orders')}?f.supplier_id=${encodeURIComponent(supplierId)}&status=all`}
-      />
-      <StatTile
-        label="On time"
-        value={rate === null || failed ? '—' : formatPercent(rate * 100, 0)}
-        hint="Received by the expected day"
-        tone={onTimeTone(rate)}
-      />
-      <StatTile
-        label="Delivery time"
-        value={days === null || failed ? '—' : `${formatQuantity(days)} ${plural(days, 'day')}`}
-        hint="Average, order to receipt"
-      />
+      {ordersState !== 'restricted' && (
+        <>
+          <StatTile
+            label="Ordered"
+            value={failed ? '—' : formatMoney(spend.amount, spend.code || currency)}
+            hint={
+              failed
+                ? undefined
+                : spend.others > 0
+                  ? `Plus orders in ${countOf(spend.others, 'other currency', 'other currencies')}`
+                  : ordersTotal > orders.length
+                    ? `Latest ${countOf(orders.length, 'order')}`
+                    : 'Every order not cancelled'
+            }
+          />
+          <StatTile
+            label="Open orders"
+            value={failed ? '—' : formatCount(open)}
+            hint={
+              failed
+                ? undefined
+                : late > 0
+                  ? `${formatCount(late)} late`
+                  : `${formatCount(ordersTotal)} in all`
+            }
+            tone={late > 0 ? 'bad' : 'neutral'}
+            to={`${erpModulePath('purchasing', 'orders')}?f.supplier_id=${encodeURIComponent(supplierId)}&status=all`}
+          />
+          <StatTile
+            label="On time"
+            value={rate === null || failed ? '—' : formatPercent(rate * 100, 0)}
+            hint="Received by the expected day"
+            tone={onTimeTone(rate)}
+          />
+          <StatTile
+            label="Delivery time"
+            value={days === null || failed ? '—' : `${formatQuantity(days)} ${plural(days, 'day')}`}
+            hint="Average, order to receipt"
+          />
+        </>
+      )}
       <StatTile
         label="You owe"
         // Open items and the supplier's balance are both kept in the company currency.

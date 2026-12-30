@@ -51,6 +51,8 @@ export default function SupplierOverviewPage() {
   const today = localIsoDay();
   const canSeeContracts = can('vendorcontracts:view');
   const canSeeBank = can('vendorbank:view');
+  const canSeeOrders = can('purchaseorder:view') && isBackendOn(enabled, 'purchasing');
+  const canReceive = can('purchaseorder:receive') && isBackendOn(enabled, 'receiving');
 
   const vendor = useErpResource(id ? `entity:Vendor:detail:${id}` : null, async (signal) => {
     const page = await listEntities('Vendor', {
@@ -82,31 +84,34 @@ export default function SupplierOverviewPage() {
     });
     return page.items[0] ?? null;
   });
-  const orders = useErpResource(id ? `entity:PurchaseOrder:supplier:${id}` : null, (signal) =>
-    listEntities('PurchaseOrder', {
-      size: ORDER_SAMPLE,
-      sort: '-issued_at',
-      filter: { supplier_id: id },
-      fields: [
-        'id',
-        'order_number',
-        'status',
-        'issued_at',
-        'expected_at',
-        'received_at',
-        'total',
-        'currency',
-        'exchange_rate',
-        'created_at',
-      ],
-      signal,
-    }),
+  const orders = useErpResource(
+    id && canSeeOrders ? `entity:PurchaseOrder:supplier:${id}` : null,
+    (signal) =>
+      listEntities('PurchaseOrder', {
+        size: ORDER_SAMPLE,
+        sort: '-issued_at',
+        filter: { supplier_id: id },
+        fields: [
+          'id',
+          'order_number',
+          'status',
+          'issued_at',
+          'expected_at',
+          'received_at',
+          'total',
+          'currency',
+          'exchange_rate',
+          'created_at',
+        ],
+        signal,
+      }),
   );
   const orderIds = useMemo(
     () => (orders.data?.items ?? []).slice(0, 100).map((o) => String(o.id)),
     [orders.data],
   );
-  const canSeeReceipts = can('goodsreceipt:view') && isBackendOn(enabled, 'inventory');
+  const canSeeReceipts =
+    canSeeOrders && can('goodsreceipt:view') && isBackendOn(enabled, 'inventory');
   const receipts = useErpResource(
     canSeeReceipts && orderIds.length
       ? `entity:GoodsReceipt:supplier:${id}:${orderIds.join(',')}`
@@ -227,37 +232,44 @@ export default function SupplierOverviewPage() {
 
   const main = (
     <ErpStack>
-      <SupplierOrders
-        supplierId={id}
-        name={name}
-        orders={orderRows}
-        loading={orders.loading && !orders.data}
-        error={orders.error}
-        onRetry={orders.reload}
-        today={today}
-        currency={currency}
-      />
+      {canSeeOrders && (
+        <SupplierOrders
+          key={id}
+          supplierId={id}
+          name={name}
+          orders={orderRows}
+          total={orders.data?.total ?? orderRows.length}
+          canReceive={canReceive}
+          loading={orders.loading && !orders.data}
+          error={orders.error}
+          onRetry={orders.reload}
+          today={today}
+          currency={currency}
+        />
+      )}
       <SupplierPriceList side="supplier" id={id} />
       <CustomFieldsSection entity="Vendor" record={v} permission="vendor:edit" />
       <RecordPanels entity="Vendor" record={v} tabs />
-      <ErpGrid min="20rem" fit align="start">
-        <MonthlySpend
-          months={months}
-          currency={currency}
-          loaded={Boolean(orders.data)}
-          error={ordersError}
-        />
-        {canSeeReceipts && (
-          <SupplierDeliveries
-            receipts={receipts.data?.items}
-            error={receipts.error ?? ordersError}
-            quiet={!receipts.error}
-            onRetry={receipts.reload}
-            ordersLoaded={Boolean(orders.data)}
-            hasOrders={orderIds.length > 0}
+      {canSeeOrders && (
+        <ErpGrid min="20rem" fit align="start">
+          <MonthlySpend
+            months={months}
+            currency={currency}
+            loaded={Boolean(orders.data)}
+            error={ordersError}
           />
-        )}
-      </ErpGrid>
+          {canSeeReceipts && (
+            <SupplierDeliveries
+              receipts={receipts.data?.items}
+              error={receipts.error ?? ordersError}
+              quiet={!receipts.error}
+              onRetry={receipts.reload}
+              ordersLoaded={Boolean(orders.data)}
+              hasOrders={orderIds.length > 0}
+            />
+          )}
+        </ErpGrid>
+      )}
     </ErpStack>
   );
 
@@ -286,8 +298,8 @@ export default function SupplierOverviewPage() {
             updatedAt={[vendor.updatedAt, orders.updatedAt]}
             onClick={() => {
               vendor.reload();
-              orders.reload();
-              receipts.reload();
+              if (canSeeOrders) orders.reload();
+              if (canSeeReceipts) receipts.reload();
               contracts.reload();
               openItems.reload();
               refundable.reload();
@@ -305,7 +317,15 @@ export default function SupplierOverviewPage() {
           supplierId={id}
           orders={orderRows}
           ordersTotal={orders.data?.total ?? 0}
-          ordersState={orders.data ? 'ready' : orders.error ? 'failed' : 'loading'}
+          ordersState={
+            !canSeeOrders
+              ? 'restricted'
+              : orders.data
+                ? 'ready'
+                : orders.error
+                  ? 'failed'
+                  : 'loading'
+          }
           busy={orders.loading || openItems.loading}
           today={today}
           currency={currency}

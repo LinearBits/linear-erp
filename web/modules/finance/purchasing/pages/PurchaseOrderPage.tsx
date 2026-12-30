@@ -45,7 +45,7 @@ import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
 import { chipTone, optionOf, PAYMENT_TERMS } from '../lib/options';
-import { orderStatus } from '../lib/procurement';
+import { AWAITING_GOODS, orderStatus } from '../lib/procurement';
 import { draftOf, isChanged, lineValues, parseDraft, type LineDraft } from '../lib/lineDraft';
 import { refreshPurchasing } from '../lib/refresh';
 
@@ -56,7 +56,6 @@ const LINE_FIELDS = [
 ];
 /** The server takes line changes only while an order is a draft or was rejected. */
 const REWORKABLE = new Set(['draft', 'rejected']);
-const RECEIVABLE = new Set(['approved', 'sent', 'partially_received']);
 const FIGURES = ['Quantity', 'Received', 'Unit price', 'Discount', 'Line total'];
 const CELL = 'px-[var(--erp-cell-x,0.625rem)] py-[var(--erp-cell-y,0.4rem)]';
 const HEAD = cn(chromeText.xs, CELL, 'font-medium text-ink3');
@@ -177,7 +176,7 @@ function OrderScreen({ id }: { readonly id: string }) {
   const reworkable = REWORKABLE.has(status);
   const editable = reworkable && can('purchaseorder:edit');
   const receivable =
-    RECEIVABLE.has(status) &&
+    AWAITING_GOODS.has(status) &&
     can('purchaseorder:receive') &&
     (!enabled || enabled.size === 0 || enabled.has('receiving'));
   const busy = pending !== null || order.loading || lines.loading;
