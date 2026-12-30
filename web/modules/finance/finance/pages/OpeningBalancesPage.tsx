@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { DoorOpenIcon, SaveIcon, SendIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
 import { Btn, Chip, Field, TextInput } from '@linearbits/sdk/ui';
-import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
+import { addDays, dayMediumLabel, isIsoDay, localIsoDay, monthStart } from '@erp/kit/days';
 import { countOf, formatDate, formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpEmpty, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -14,8 +15,10 @@ import { currencyDecimals } from '../lib/bankStatement';
 import { accountRefs } from '../lib/journalDraft';
 import {
   parseOpenDocuments,
+  openingDraftRows,
   parseTrialBalance,
   type DocumentDraft,
+  type OpeningDraft,
   type LineDraft,
   type OpeningSide,
 } from '../lib/openingBalances';
@@ -53,14 +56,25 @@ export default function OpeningBalancesPage() {
   const money = (value: number) => formatMoney(value, currency);
   const accounts = useAccounts(can('account:view'));
   const refs = useMemo(() => accountRefs(accounts.data?.items ?? []), [accounts.data]);
-  const [confirm, setConfirm] = useState<'post' | 'discard' | 'reverse' | null>(null);
+  const [confirm, setConfirm] = useState<'post' | 'discard' | 'reverse' | 'latest' | null>(null);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
+  const [undoImport, setUndoImport] = useState<OpeningDraft | null>(null);
   const [fileNote, setFileNote] = useState<string | null>(null);
   const { prompt } = useUnsavedChanges(dirty, {
     body: 'The opening balances have edits that are not saved in the draft.',
   });
 
   const posted = set?.status === 'posted';
+  const today = localIsoDay();
+  const invalidDate = !isIsoDay(draft?.cutoverDate ?? '') || (draft?.cutoverDate ?? '') > today;
+  const accountProblem = accounts.error || accounts.lastError;
+  const blocked = opening.stale || Boolean(busy);
+  const draftRows = draft ? openingDraftRows(draft, refs.list, currency) : [];
+  const edit = (patch: Partial<OpeningDraft>, row?: string) => {
+    setUndoImport(null);
+    setFileNote(null);
+    opening.edit(patch, row);
+  };
   const check = set?.check;
   const difference = check?.difference ?? 0;
   const documentsOf = (side: OpeningSide) => draft?.documents.filter((d) => d.side === side) ?? [];
@@ -85,6 +99,8 @@ export default function OpeningBalancesPage() {
     }
     const { rows, skipped } = parsed;
     const land = () => {
+      if (!draft || blocked) return;
+      setUndoImport(draft);
       apply(rows);
       setReplacement(null);
       setFileNote(
@@ -113,7 +129,11 @@ export default function OpeningBalancesPage() {
       cutoverDate={draft?.cutoverDate ?? ''}
       money={money}
       busy={busy !== null}
-      onChange={(rows, edited) => setDocuments(side, rows, edited)}
+      onChange={(rows, edited) => {
+        setUndoImport(null);
+        setFileNote(null);
+        setDocuments(side, rows, edited);
+      }}
       onCsv={(text, fileName) =>
         readFile(
           fileName,
@@ -142,7 +162,7 @@ export default function OpeningBalancesPage() {
                 <Btn
                   variant="quiet"
                   icon={<Trash2Icon className="size-3.5" />}
-                  disabled={busy !== null}
+                  disabled={blocked}
                   onClick={() => setConfirm('discard')}
                 >
                   Discard draft
@@ -152,9 +172,10 @@ export default function OpeningBalancesPage() {
                 variant={dirty || set.status === 'none' ? 'primary' : 'ghost'}
                 icon={<SaveIcon className="size-3.5" />}
                 loading={busy === 'save'}
-                disabled={busy !== null || (!dirty && set.status === 'draft')}
+                disabled={blocked || invalidDate || (!dirty && set.status === 'draft')}
                 onClick={() => {
                   setFileNote(null);
+                  setUndoImport(null);
                   void opening.save();
                 }}
               >
@@ -164,7 +185,7 @@ export default function OpeningBalancesPage() {
                 variant={dirty || set.status === 'none' ? 'ghost' : 'primary'}
                 icon={<SendIcon className="size-3.5" />}
                 loading={busy === 'post'}
-                disabled={busy !== null || dirty || !check?.ready}
+                disabled={blocked || dirty || !check?.ready}
                 title={
                   dirty
                     ? 'Save and check the draft first.'
@@ -182,7 +203,7 @@ export default function OpeningBalancesPage() {
             <Btn
               variant="ghost"
               icon={<Undo2Icon className="size-3.5" />}
-              disabled={busy !== null}
+              disabled={blocked}
               onClick={() => {
                 opening.setError(null);
                 setConfirm('reverse');
@@ -190,6 +211,28 @@ export default function OpeningBalancesPage() {
             >
               Take back
             </Btn>
+          )}
+          {set && !posted && (
+            <ReportCsvButton
+              title={`Opening balances ${draft?.cutoverDate ?? ''}`}
+              header={[
+                'Cutover',
+                'Kind',
+                'Account or party',
+                'Document',
+                'Date',
+                'Due',
+                'Currency',
+                'Rate',
+                'Debit',
+                'Credit',
+                'Open amount',
+              ]}
+              rows={() => draftRows}
+              disabled={
+                (!opening.conflict && blocked) || !draftRows.length || Boolean(accountProblem)
+              }
+            />
           )}
           <RefreshButton
             updatedAt={opening.resource.updatedAt}
@@ -213,7 +256,27 @@ export default function OpeningBalancesPage() {
       ) : (
         <ErpStack>
           {opening.error && confirm !== 'reverse' && <Notice>{opening.error}</Notice>}
-          {fileNote && <Notice tone="warn">{fileNote}</Notice>}
+          {opening.conflict && (
+            <Notice tone="warn">
+              A newer version is available. Your changes are still here.
+              <Btn size="sm" variant="quiet" onClick={() => setConfirm('latest')}>
+                Review latest version
+              </Btn>
+            </Notice>
+          )}
+          {set && (opening.resource.error || opening.resource.lastError) && (
+            <Notice tone="warn">Refresh the opening balances before making changes.</Notice>
+          )}
+          {fileNote && (
+            <Notice tone="warn">
+              {fileNote}
+              {undoImport && canWrite && (
+                <Btn size="sm" variant="quiet" disabled={blocked} onClick={() => edit(undoImport)}>
+                  Undo import
+                </Btn>
+              )}
+            </Notice>
+          )}
           {posted ? (
             <OpeningPosted set={set} money={money} />
           ) : !canWrite && set.status === 'none' ? (
@@ -224,7 +287,7 @@ export default function OpeningBalancesPage() {
             />
           ) : (
             <fieldset
-              disabled={!canWrite || busy !== null}
+              disabled={!canWrite || blocked}
               className="m-0 flex min-w-0 flex-col gap-[var(--erp-gap,0.75rem)] border-0 p-0"
             >
               <legend className="sr-only">Opening balances draft</legend>
@@ -245,16 +308,38 @@ export default function OpeningBalancesPage() {
                     label="Cutover date"
                     required
                     hint="The last day of your old books. Everything after it is entered here as usual."
-                    error={general.find((p) => p.section === 'date')?.message}
+                    error={
+                      invalidDate
+                        ? 'Choose a valid date up to today.'
+                        : general.find((p) => p.section === 'date')?.message
+                    }
                   >
                     <TextInput
                       type="date"
                       required
-                      max={localIsoDay()}
+                      max={today}
                       value={draft.cutoverDate}
-                      onChange={(e) => opening.edit({ cutoverDate: e.target.value })}
+                      onChange={(e) => edit({ cutoverDate: e.target.value })}
                     />
                   </Field>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Btn
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => edit({ cutoverDate: addDays(monthStart(today), -1) })}
+                    >
+                      End of last month
+                    </Btn>
+                    <Btn
+                      variant="quiet"
+                      size="sm"
+                      onClick={() =>
+                        edit({ cutoverDate: `${Number(today.slice(0, 4)) - 1}-12-31` })
+                      }
+                    >
+                      End of last year
+                    </Btn>
+                  </div>
                 </div>
               </ErpSection>
               {accounts.error && !accounts.data && (
@@ -264,6 +349,11 @@ export default function OpeningBalancesPage() {
                   onRetry={accounts.reload}
                 />
               )}
+              {accounts.data?.truncated && (
+                <Notice tone="warn">
+                  Only part of the account list is available. Review account matches before saving.
+                </Notice>
+              )}
               <OpeningLinesSection
                 lines={draft.lines}
                 accounts={refs.list}
@@ -271,8 +361,8 @@ export default function OpeningBalancesPage() {
                 problems={rowProblems}
                 decimals={decimals}
                 money={money}
-                busy={busy !== null || !accounts.data}
-                onChange={(lines, edited) => opening.edit({ lines }, edited)}
+                busy={blocked || !accounts.data || Boolean(accountProblem)}
+                onChange={(lines, edited) => edit({ lines }, edited)}
                 onCsv={(text, fileName) =>
                   readFile<LineDraft>(
                     fileName,
@@ -305,7 +395,21 @@ export default function OpeningBalancesPage() {
       )}
 
       <ConfirmDialog
-        open={confirm === 'post'}
+        open={confirm === 'latest' && opening.conflict}
+        title="Load the latest opening balances?"
+        body="Your unsaved changes will be discarded. Export them first if you need a copy."
+        confirmLabel="Load latest"
+        cancelLabel="Keep changes"
+        onClose={() => setConfirm(null)}
+        onConfirm={() => {
+          opening.loadLatest();
+          setUndoImport(null);
+          setFileNote(null);
+          setConfirm(null);
+        }}
+      />
+      <ConfirmDialog
+        open={confirm === 'post' && !opening.stale && canWrite && !dirty && Boolean(check?.ready)}
         title="Post the opening balances?"
         body={`They go into the books dated ${dayMediumLabel((set?.cutover_date ?? '').slice(0, 10))}, and the unpaid documents become invoices and bills you can collect and pay.${
           difference !== 0
@@ -319,7 +423,7 @@ export default function OpeningBalancesPage() {
         onClose={() => setConfirm(null)}
       />
       <ConfirmDialog
-        open={confirm === 'discard'}
+        open={confirm === 'discard' && !opening.stale && canWrite}
         title="Discard this draft?"
         body="The balances and documents entered here are given up. Nothing has been posted."
         confirmLabel="Discard draft"
@@ -336,7 +440,7 @@ export default function OpeningBalancesPage() {
         onConfirm={() => replacement?.apply()}
         onClose={() => setReplacement(null)}
       />
-      {confirm === 'reverse' && set && (
+      {confirm === 'reverse' && set && canReverse && !opening.stale && (
         <ReverseOpeningSheet
           set={set}
           busy={busy === 'reverse'}

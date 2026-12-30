@@ -212,6 +212,35 @@ describe('OpeningBalancesPage', () => {
     );
   });
 
+  it('undoes a CSV replacement and offers cutover presets', async () => {
+    show(checked({ lines: [{ account_id: 'bank', debit: 5, credit: 0 }] }));
+    upload('Read the trial balance from a CSV', 'Account,Balance\nBank account,9\n');
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo import' }));
+    expect(screen.getByLabelText('Line 1 debit')).toHaveProperty('value', '5');
+    fireEvent.click(screen.getByRole('button', { name: 'End of last year' }));
+    expect(screen.getByLabelText(/^Cutover date/)).toHaveProperty('value', '2025-12-31');
+  });
+
+  it('keeps an edited draft on a conflicting refresh and requires explicit replacement', () => {
+    const view = show(checked({ lines: [{ account_id: 'bank', debit: 5, credit: 0 }] }));
+    fireEvent.change(screen.getByLabelText('Line 1 debit'), { target: { value: '7' } });
+    mocks.set.current = checked({
+      revision: 2,
+      lines: [{ account_id: 'bank', debit: 9, credit: 0 }],
+    });
+    view.rerender(
+      <MemoryRouter>
+        <OpeningBalancesPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText('Line 1 debit')).toHaveProperty('value', '7');
+    expect(screen.getByRole('button', { name: 'Save and check' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Review latest version' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load latest' }));
+    expect(screen.getByLabelText('Line 1 debit')).toHaveProperty('value', '9');
+  });
+
   it('posts a difference only when it is confirmed', async () => {
     show(
       checked(
