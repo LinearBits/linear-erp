@@ -4,6 +4,7 @@
  * invoices whose two sides differ, and what one paid for the other.
  */
 import type { SisterDocumentState, SisterPaper } from '@erp/components/SisterDocument';
+import { isIsoDay } from '@erp/kit/days';
 import { amountMinor } from '@erp/kit/refundCredit';
 import { countOf, currencyMinorUnits } from '@erp/kit/format';
 import { LEDGER_CACHES } from './ledgerCaches';
@@ -192,7 +193,7 @@ export function buildSisterPayment(
     const owed = choices?.owed_by_us.find((b) => b.currency === currency)?.amount ?? 0;
     if (amount > owed) return { field: 'amount', error: 'That is more than you owe them.' };
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date)) {
+  if (!isIsoDay(draft.date)) {
     return { field: 'date', error: 'Enter the day the money was paid.' };
   }
   if (draft.date > today) return { field: 'date', error: 'The date is in the future.' };

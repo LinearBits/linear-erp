@@ -47,6 +47,13 @@ export default function BetweenCompaniesPage() {
     (signal) => callErpFunction('getSisterCompanies', {}, signal),
   );
   const list = companies.data?.companies;
+  const payingCompany =
+    paying?.company_id && seesCompanies && can('journalentry:create')
+      ? list?.find(
+          (company) =>
+            company.known && company.can_pay && company.company_id === paying.company_id,
+        )
+      : undefined;
   const marked = !list || list.some((c) => c.customer_id || c.supplier_id);
   const documents = useErpResource<SisterDocuments>(
     seesDocuments && marked ? 'fn:getSisterDocuments:all' : null,
@@ -78,6 +85,13 @@ export default function BetweenCompaniesPage() {
             count={list?.length}
             landmark
           >
+            {companies.lastError && list && (
+              <LoadFailed
+                title="Could not refresh your other companies"
+                error={companies.lastError}
+                onRetry={companies.reload}
+              />
+            )}
             {companies.error && !list ? (
               <LoadFailed
                 title="Could not load your other companies"
@@ -101,7 +115,11 @@ export default function BetweenCompaniesPage() {
                     company={company}
                     canEdit={can('account:edit')}
                     picks={picks}
-                    onPay={can('journalentry:create') ? () => setPaying(company) : undefined}
+                    onPay={
+                      can('journalentry:create') && company.company_id
+                        ? () => setPaying(company)
+                        : undefined
+                    }
                   />
                 ))}
               </ul>
@@ -115,6 +133,13 @@ export default function BetweenCompaniesPage() {
             count={documents.data?.rows.length}
             landmark
           >
+            {documents.lastError && documents.data && (
+              <LoadFailed
+                title="Could not refresh the invoices"
+                error={documents.lastError}
+                onRetry={documents.reload}
+              />
+            )}
             {documents.error && !documents.data ? (
               <LoadFailed
                 title="Could not compare the invoices"
@@ -127,7 +152,9 @@ export default function BetweenCompaniesPage() {
               <>
                 {documents.data.rows.length === 0 ? (
                   <p className={cn(chromeText.sm, 'm-0 px-3 py-4 text-ink3')}>
-                    Every invoice between your companies says the same on both sides.
+                    {documents.data.more || documents.data.unreadable > 0
+                      ? 'No differences found in the invoices compared.'
+                      : 'Every invoice between your companies says the same on both sides.'}
                   </p>
                 ) : (
                   <SisterDocumentsTable
@@ -159,9 +186,10 @@ export default function BetweenCompaniesPage() {
           <SisterPaymentsList />
         </ErpSection>
       </ErpStack>
-      {paying && (
+      {payingCompany && (
         <SisterPaymentSheet
-          company={paying}
+          key={payingCompany.company_id}
+          company={payingCompany}
           currency={currency}
           today={today}
           onClose={() => setPaying(null)}

@@ -136,6 +136,49 @@ afterEach(() => {
 });
 
 describe('Between companies', () => {
+  it('narrows invoice issues by company, reference and discrepancy type', () => {
+    const row = {
+      state: 'no_bill',
+      direction: 'in',
+      company_id: 'c2',
+      name: 'North Co',
+      invoice: paper('1'),
+      bill: null,
+    };
+    mocks.answers['fn:getSisterDocuments'] = {
+      rows: [
+        row,
+        {
+          ...row,
+          state: 'differs',
+          name: 'South Co',
+          invoice: paper('2'),
+          bill: paper('3', { type: 'purchase' }),
+        },
+      ],
+      more: false,
+      unreadable: 0,
+    };
+    show();
+    type('Search invoice differences', 'n-3');
+    expect(screen.queryByRole('link', { name: 'N-1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'N-3' })).toBeTruthy();
+    type('Invoice issue', 'no_bill');
+    expect(screen.getByText('No matching invoices in this list.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear invoice filters' }));
+    expect(screen.getByRole('link', { name: 'N-1' })).toBeTruthy();
+    type('Search invoice differences', 'South Co');
+    expect(screen.queryByRole('link', { name: 'N-1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'N-2' })).toBeTruthy();
+  });
+
+  it('does not claim all invoices agree when some could not be compared', () => {
+    mocks.answers['fn:getSisterDocuments'] = { rows: [], more: false, unreadable: 1 };
+    show();
+    expect(screen.getByText('No differences found in the invoices compared.')).toBeTruthy();
+    expect(screen.queryByText(/Every invoice between your companies/)).toBeNull();
+  });
+
   it('says which customer and supplier another company is', async () => {
     show();
     expect(screen.getByText('They owe you $120.00. You owe them €40.00')).toBeTruthy();
@@ -275,6 +318,78 @@ describe('Between companies', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
     expect(screen.getByText('That is more than you owe them.')).toBeTruthy();
     expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('restores the open balance in the selected currency and rejects impossible dates', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Record a payment for North Co' }));
+    type(/^Their bill/, 'b1');
+    type(/^Money leaves/, 'bank');
+    type(/^Amount \(EUR\)/, '10');
+    fireEvent.click(screen.getByRole('button', { name: 'Use full balance €75.00' }));
+    expect(screen.getByLabelText(/^Amount \(EUR\)/)).toHaveProperty('value', '75');
+    type(/^Date/, '2026-02-30');
+    fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
+    expect(screen.getByText('Enter the day the money was paid.')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+    type(/^What you did/, 'repayment');
+    type(/^Amount \(EUR\)/, '12');
+    fireEvent.click(screen.getByRole('button', { name: 'Use full balance €40.00' }));
+    expect(screen.getByLabelText(/^Amount \(EUR\)/)).toHaveProperty('value', '40');
+  });
+
+  it('filters payments without revealing a hidden company and keeps a path back from an empty page', () => {
+    const payment = {
+      id: 'p1',
+      number: 'ICP-1',
+      paid: true,
+      kind: 'advance',
+      status: 'posted',
+      date: '2026-12-02',
+      amount: 50,
+      currency: 'USD',
+      journal_id: 'j1',
+      account: 'Bank',
+      known: true,
+      name: 'North Co',
+      reference: 'TR-11',
+      can_void: true,
+    };
+    mocks.answers['fn:getSisterPayments'] = {
+      items: [
+        payment,
+        {
+          ...payment,
+          id: 'p2',
+          number: 'ICP-2',
+          known: false,
+          name: 'Hidden Co',
+          paid: false,
+          reference: 'TR-22',
+        },
+      ],
+      more: true,
+    };
+    const page = show();
+    type('Payment direction or status', 'received');
+    expect(screen.queryByRole('link', { name: 'ICP-1' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'ICP-2' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Take ICP-2 back' })).toBeNull();
+    type('Search payments on this page', 'Hidden Co');
+    expect(screen.getByText('No matching payments on this page.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear payment filters' }));
+    type('Search payments on this page', 'TR-11');
+    expect(screen.getByRole('link', { name: 'ICP-1' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }));
+    mocks.answers['fn:getSisterPayments'] = { items: [], more: false };
+    page.rerender(
+      <MemoryRouter>
+        <BetweenCompaniesPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('No older payments.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Newer' }));
+    expect(screen.getByText('Nothing was paid between the companies yet.')).toBeTruthy();
   });
 
   it('takes a payment back for a reason', async () => {
