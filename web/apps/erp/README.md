@@ -180,6 +180,10 @@ directory. Links resolve against the active suite, enabled apps, and route permi
 - The list's view state lives in the URL (`?status=&q=&sort=&page=`), and `?record=<id>` opens a
   record's detail sheet, so any filtered list or record is a link. `/` focuses search and `n`
   starts a new record.
+- On shared create and edit forms, select the remaining required field count to jump to the first
+  empty field. **Review changes** lists edited fields and opens folded options when selected.
+  **Reset all changes** restores the opening values. **Undo reset** restores the draft and its
+  template until the next edit.
 - A **page** is a custom screen under `web/modules/<domain>/<id>/pages/`. Build it from
   `@erp/components/*` and the SDK UI kit (`@linearbits/sdk/ui`: buttons, fields, `Card`, `Chip`,
   `EmptyState`, `Skeleton`, `Pager`, `DataTable`, `Sheet`, `useToast`, `cn`). `make web-arch`
