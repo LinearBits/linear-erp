@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import {
   CheckCircle2Icon,
   CircleAlertIcon,
@@ -14,6 +14,7 @@ import {
   cn,
   EmptyStatePresentational,
   focusRing,
+  INPUT_CLS,
   Skeleton,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -21,7 +22,8 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { LoadFailed as LoadFailedLine } from '@erp/components/CommerceBlocks';
@@ -58,6 +60,18 @@ const STATUS: Record<PackItemStatus, StatusLook> = {
 };
 
 const PACKS_TEMPLATE = '18rem minmax(0, 1fr)';
+
+function hasCompleteResult(pack: IndustryPack, result: PackApplyResult) {
+  const covered = (expected: readonly { id: string }[], items: readonly PackItemResult[]) => {
+    const ids = new Set(items.map((item) => item.id));
+    return ids.size === items.length && expected.every((item) => ids.has(item.id));
+  };
+  return (
+    result.pack === pack.id &&
+    covered(pack.apps, result.apps) &&
+    covered(pack.bundles, result.bundles)
+  );
+}
 
 /** What one bundle does once it is there; nothing for a bundle this version does not know. */
 function BundleDetails({ id }: { readonly id: string }) {
@@ -172,38 +186,48 @@ export default function IndustryPacksPage() {
   const canManage = can('platform:manage');
   const [packParam, setPackParam] = useQueryParam('pack', '');
   const [query, setQuery] = useState('');
+  const [readiness, setReadiness] = useState('');
+  const [kind, setKind] = useState('');
+  const [showContents, setShowContents] = useState(false);
+  const applying = useRef(false);
   const [confirming, setConfirming] = useState<IndustryPack | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ packId: string; message: string } | null>(null);
-  const [result, setResult] = useState<PackApplyResult | null>(null);
-  const packs = useErpResource('templates:packs', async (signal) =>
+  const [results, setResults] = useState<ReadonlyMap<string, PackApplyResult>>(new Map());
+  const packs = useReviewResource('templates:packs', async (signal) =>
     readIndustryPacks(unwrapData(await erpRequest('/api/v1/plugins/packs', { signal }))),
   );
   const list = packs.data ?? [];
   const matches = matchTerms(query);
-  const visible = list.filter((p) =>
-    matches(
-      p.name,
-      p.description,
-      ...p.industries,
-      ...p.apps.map((app) => app.title),
-      ...p.bundles.map((item) => item.name),
-    ),
+  const visible = list.filter(
+    (p) =>
+      (!readiness || p.apps.some((app) => !app.enabled) === (readiness === 'missing')) &&
+      (!kind || p.bundles.some((bundle) => bundle.kind === kind)) &&
+      matches(
+        p.name,
+        p.description,
+        ...p.industries,
+        ...p.apps.map((app) => app.title),
+        ...p.bundles.map((item) => item.name),
+      ),
   );
   const pack = visible.find((p) => p.id === packParam) ?? visible[0] ?? null;
-  const reviewing = canManage && pack !== null && confirming === pack;
+  const packError = packs.lastError ?? packs.error;
+  const ready = !packs.loading && !packError && !packs.previous;
+  const reviewing = canManage && ready && pack !== null && confirming === pack;
   useEffect(() => {
     if (!reviewing) setConfirming(null);
   }, [reviewing]);
-  const shownResult = result && pack && result.pack === pack.id ? result : null;
+  const shownResult = pack ? results.get(pack.id) : undefined;
 
   const choose = (id: string) => {
     setPackParam(id);
-    setError(null);
+    setShowContents(false);
   };
 
   const apply = async () => {
-    if (!reviewing || !pack || busy) return;
+    if (!reviewing || !pack || busy || applying.current) return;
+    applying.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -220,7 +244,13 @@ export default function IndustryPacksPage() {
           }),
         ),
       );
-      setResult(applied);
+      if (!hasCompleteResult(pack, applied)) {
+        throw new Error(
+          'The application result was incomplete. Refresh the pack before trying again.',
+        );
+      }
+      setResults((old) => new Map(old).set(pack.id, applied));
+      setShowContents(false);
       const counts = countPackResult(applied);
       toast.push(
         `${pack.name}: ${formatCount(counts.applied)} applied, ${formatCount(counts.already_present)} already there, ${formatCount(counts.skipped)} skipped` +
@@ -230,6 +260,7 @@ export default function IndustryPacksPage() {
     } catch (err) {
       setError({ packId: pack.id, message: errorText(err, 'The pack could not be applied.') });
     } finally {
+      applying.current = false;
       // The server turns apps on one at a time, so even a failed apply may
       // have turned some on: re-read the apps and the navigation either way.
       invalidateErpResources('templates:packs');
@@ -261,7 +292,11 @@ export default function IndustryPacksPage() {
       <NoMatches
         query={query}
         hint="Try a pack, app or template name."
-        onClear={() => setQuery('')}
+        onClear={() => {
+          setQuery('');
+          setKind('');
+          setReadiness('');
+        }}
       />
     );
   } else if (!pack) {
@@ -336,7 +371,7 @@ export default function IndustryPacksPage() {
                 variant="primary"
                 size="xs"
                 icon={<PowerIcon className="size-3.5" />}
-                disabled={busy}
+                disabled={busy || !ready}
                 onClick={() => setConfirming(pack)}
               >
                 Apply pack
@@ -349,7 +384,17 @@ export default function IndustryPacksPage() {
           <ErpStack>
             <p className={cn(chromeText.sm, 'text-ink2')}>{pack.description}</p>
             {error?.packId === pack.id && <ErpFormError>{error.message}</ErpFormError>}
-            {shownResult ? (
+            {shownResult && (
+              <Btn
+                size="sm"
+                variant="quiet"
+                className="self-start"
+                onClick={() => setShowContents(!showContents)}
+              >
+                {showContents ? 'Show last result' : 'Review pack contents'}
+              </Btn>
+            )}
+            {shownResult && !showContents ? (
               <>
                 <ResultRows title="Apps" items={shownResult.apps} />
                 <ResultRows title="Created" items={shownResult.bundles} />
@@ -389,21 +434,57 @@ export default function IndustryPacksPage() {
       }
     >
       <ErpStack>
-        {packs.error && packs.data && (
-          <LoadFailedLine quiet what="the packs" error={packs.error} onRetry={packs.reload} />
+        {packError && packs.data && (
+          <LoadFailedLine quiet what="the packs" error={packError} onRetry={packs.reload} />
         )}
         {(list.length > 1 || query) && (
           <ErpToolbar
             label="Find industry packs"
             start={
-              <SearchField
-                label="Search packs"
-                value={query}
-                onChange={setQuery}
-                onClear={() => setQuery('')}
-                className="w-full max-w-sm"
-                slashFocus
-              />
+              <>
+                <SearchField
+                  label="Search packs"
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  className="w-full max-w-sm"
+                  slashFocus
+                />
+                <select
+                  aria-label="App readiness"
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  value={readiness}
+                  onChange={(event) => setReadiness(event.target.value)}
+                >
+                  <option value="">Any app status</option>
+                  <option value="missing">Apps to enable</option>
+                  <option value="ready">All apps on</option>
+                </select>
+                <select
+                  aria-label="Creates"
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  value={kind}
+                  onChange={(event) => setKind(event.target.value)}
+                >
+                  <option value="">Any bundle type</option>
+                  {Object.entries(BUNDLE_KINDS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {(kind || readiness) && (
+                  <Btn
+                    variant="quiet"
+                    onClick={() => {
+                      setKind('');
+                      setReadiness('');
+                    }}
+                  >
+                    Reset filters
+                  </Btn>
+                )}
+              </>
             }
             end={
               <span role="status" className={cn(chromeText.sm, 'erp-num text-ink2')}>
