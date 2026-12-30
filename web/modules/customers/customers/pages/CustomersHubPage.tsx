@@ -11,21 +11,29 @@ import {
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
+import { addDays, dayMediumLabel, localDayStart, localIsoDay } from '@erp/kit/days';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatDecimal, formatMoney, formatPercent } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { BreakdownList } from '@erp/components/charts/StatParts';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import {
+  ErpColumns,
+  ErpGrid,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+} from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { LoadFailed as SectionLoadFailed } from '@erp/components/HubParts';
+import { LoadFailed as SectionLoadFailed, SearchField } from '@erp/components/HubParts';
 import {
   StudioQuickActions,
   StudioStatBar,
@@ -55,29 +63,39 @@ export default function CustomersHubPage() {
   const currency = useErpCurrency();
   const today = localIsoDay();
   const since = monthStart(today);
+  const thisMonth = {
+    created_at: { $gte: localDayStart(since), $lt: localDayStart(addDays(today, 1)) },
+  };
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [missingOnly, setMissingOnly] = useState(false);
 
   const [topReadAt, setTopReadAt] = useState<number | null>(null);
   const [doubles, setDoubles] = useState(false);
-  const counts = useErpResource(`entity:Customer:hub-counts:${since}`, async (signal) => {
+  const counts = useReviewResource(`entity:Customer:hub-counts:${today}`, async (signal) => {
     const [all, fresh, vip, blocked] = await Promise.all([
       countRecords('Customer', {}, signal),
-      countRecords('Customer', { created_at: { $gte: since } }, signal),
+      countRecords('Customer', thisMonth, signal),
       countRecords('Customer', { status: 'vip' }, signal),
       countRecords('Customer', { status: 'blocked' }, signal),
     ]);
     return { all, fresh, vip, blocked };
   });
-  const newest = useErpResource(`entity:Customer:hub-new:${since}`, (signal) =>
-    listEntities('Customer', {
-      filter: { created_at: { $gte: since } },
-      sort: '-created_at',
-      size: 8,
-      fields: ['id', 'full_name', 'email', 'phone', 'created_at', 'customer_type'],
-      signal,
-    }),
+  const newest = useReviewResource(
+    `entity:Customer:hub-new:${today}:${page}:${query.trim()}`,
+    (signal) =>
+      listEntities('Customer', {
+        filter: thisMonth,
+        page,
+        ...(query.trim() ? { q: query.trim(), searchFields: ['full_name', 'email', 'phone'] } : {}),
+        sort: '-created_at',
+        size: 8,
+        fields: ['id', 'full_name', 'email', 'phone', 'created_at', 'customer_type'],
+        signal,
+      }),
   );
   const segmentsOn = can('customer_segments:view');
-  const segments = useErpResource(segmentsOn ? 'entity:CustomerSegment:hub' : null, (signal) =>
+  const segments = useReviewResource(segmentsOn ? 'entity:CustomerSegment:hub' : null, (signal) =>
     listEntities('CustomerSegment', {
       filter: { status: 'active' },
       sort: '-customer_count',
@@ -87,7 +105,7 @@ export default function CustomersHubPage() {
     }),
   );
   const groupsOn = can('customer_groups:view');
-  const groups = useErpResource(groupsOn ? 'entity:CustomerGroup:hub' : null, (signal) =>
+  const groups = useReviewResource(groupsOn ? 'entity:CustomerGroup:hub' : null, (signal) =>
     listEntities('CustomerGroup', {
       filter: { is_active: true },
       sort: 'name',
@@ -101,6 +119,15 @@ export default function CustomersHubPage() {
   const segmentRows = segments.data?.items ?? [];
   const segmentMax = Math.max(0, ...segmentRows.map((s) => num(s['customer_count'])));
   const newRows = newest.data?.items ?? [];
+  const visibleNew = missingOnly
+    ? newRows.filter((row) => !text(row['email']).trim() && !text(row['phone']).trim())
+    : newRows;
+  const newPages = Math.ceil((newest.data?.total ?? 0) / 8);
+  const clearNew = () => {
+    setPage(1);
+    setQuery('');
+    setMissingOnly(false);
+  };
   const groupRows = groups.data?.items ?? [];
   const directory = erpModulePath('customers', 'directory');
   const segmentsPath = erpModulePath('sales', 'customer-segments');
@@ -273,6 +300,27 @@ export default function CustomersHubPage() {
             bodyClassName="p-1.5"
             landmark
           >
+            <ErpToolbar
+              label="New customer filters"
+              start={
+                <>
+                  <SearchField
+                    label="Search new customers"
+                    placeholder="Name, email or phone"
+                    value={query}
+                    onChange={(value) => {
+                      setQuery(value);
+                      setPage(1);
+                    }}
+                  />
+                  <ErpSwitch
+                    label="Missing contact details on this page"
+                    checked={missingOnly}
+                    onChange={setMissingOnly}
+                  />
+                </>
+              }
+            />
             {newest.error ? (
               <SectionLoadFailed
                 bare
@@ -282,7 +330,18 @@ export default function CustomersHubPage() {
               />
             ) : newest.loading && !newest.data ? (
               <RowsSkeleton className="p-1.5" label="Loading new customers" />
-            ) : newRows.length === 0 ? (
+            ) : visibleNew.length === 0 && (query.trim() || missingOnly || page > 1) ? (
+              <EmptyState
+                title={
+                  missingOnly ? 'No missing contacts on this page' : 'No matching new customers'
+                }
+                action={
+                  <Btn variant="quiet" onClick={clearNew}>
+                    Clear new customer filters
+                  </Btn>
+                }
+              />
+            ) : visibleNew.length === 0 ? (
               <EmptyState
                 className="py-6"
                 icon={<UserPlusIcon />}
@@ -297,7 +356,7 @@ export default function CustomersHubPage() {
             ) : (
               <>
                 <ul className="flex flex-col" aria-label="New customers this month">
-                  {newRows.map((row: ErpRecord) => {
+                  {visibleNew.map((row: ErpRecord) => {
                     const name = pickRecordLabel(row);
                     return (
                       <li key={String(row.id)}>
@@ -320,12 +379,35 @@ export default function CustomersHubPage() {
                   })}
                 </ul>
                 <CappedNote
-                  shown={newRows.length}
-                  total={newest.data?.total}
+                  shown={visibleNew.length}
+                  total={missingOnly ? newRows.length : newest.data?.total}
                   one="new customer"
                   className="px-1.5 pt-1"
                 />
               </>
+            )}
+            {(page > 1 || newPages > 1) && (
+              <div className="flex items-center justify-end gap-2 p-2">
+                <Btn
+                  variant="quiet"
+                  size="sm"
+                  disabled={page <= 1 || newest.loading}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Newer customers
+                </Btn>
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  Page {page} of {Math.max(newPages, page)}
+                </span>
+                <Btn
+                  variant="quiet"
+                  size="sm"
+                  disabled={page >= newPages || newest.loading}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Older customers
+                </Btn>
+              </div>
             )}
           </ErpSection>
 
@@ -368,7 +450,7 @@ export default function CustomersHubPage() {
                       key: String(s.id),
                       name: text(s['name']) || 'Segment',
                       value: formatCount(num(s['customer_count'])),
-                      detail: `Avg. lifetime value ${formatMoney(num(s['avg_ltv']), currency)} · ${formatDecimal(num(s['avg_order_frequency']), 1)} orders`,
+                      detail: `Avg. lifetime value ${s['avg_ltv'] == null ? '—' : formatMoney(num(s['avg_ltv']), currency)} · ${s['avg_order_frequency'] == null ? '—' : formatDecimal(num(s['avg_order_frequency']), 1)} orders`,
                       share: segmentMax > 0 ? num(s['customer_count']) / segmentMax : 0,
                     }))}
                   />
@@ -423,9 +505,12 @@ export default function CustomersHubPage() {
                         className="flex items-center gap-2 rounded-[calc(var(--radius)-2px)] border border-edge px-2.5 py-2"
                       >
                         <span className="min-w-0 flex-1">
-                          <span className={cn(chromeText.sm, 'block truncate text-ink')}>
+                          <Link
+                            to={`${groupsPath}?record=${encodeURIComponent(String(g.id))}`}
+                            className={cn(chromeText.sm, 'block truncate text-ink hover:underline')}
+                          >
                             {text(g['name']) || 'Group'}
-                          </span>
+                          </Link>
                           {text(g['description']) && (
                             <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
                               {text(g['description'])}
