@@ -44,7 +44,13 @@ vi.mock('@erp/components/RefPicker', () => ({
   ),
 }));
 
-import { heldText, isOverdue, namesRule, type PrivacyRequestDetails } from '../lib/privacy';
+import {
+  heldText,
+  isOverdue,
+  listPrivacyRequests,
+  namesRule,
+  type PrivacyRequestDetails,
+} from '../lib/privacy';
 import PrivacyPage from './PrivacyPage';
 
 const LIST = 'access:privacy:list:';
@@ -110,6 +116,66 @@ describe('what the screens say', () => {
 });
 
 describe('Privacy requests', () => {
+  it('filters by person, kind and overdue status without storing a name in the address', () => {
+    mocks.answers[LIST] = {
+      requests: [
+        erase,
+        { ...erase, id: 'r-2', kind: 'export', person_name: 'Mona' },
+        { ...erase, id: 'r-3', due_on: '2099-12-31', person_name: 'Nasir' },
+      ],
+      total: 3,
+      open: 3,
+      overdue: 2,
+    };
+    show();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search privacy requests' }), {
+      target: { value: 'na' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Request type' }), {
+      target: { value: 'erase' },
+    });
+    expect(screen.queryByText('Mona')).toBeNull();
+    expect(screen.getByText('Nasir')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Overdue only' }));
+    expect(screen.queryByText('Nasir')).toBeNull();
+    expect(screen.getByText('Nadia Mansour')).toBeTruthy();
+  });
+
+  it('reads additional pages for filtering and flags a changing list as partial', async () => {
+    mocks.call.mockResolvedValueOnce({ requests: [erase], total: 51, open: 51, overdue: 1 });
+    mocks.call.mockResolvedValueOnce({ requests: [], total: 50, open: 50, overdue: 1 });
+    const result = await listPrivacyRequests('open', 1, new AbortController().signal, true);
+    expect(mocks.call).toHaveBeenLastCalledWith(
+      'listPrivacyRequests',
+      { status: 'open', offset: 50 },
+      expect.anything(),
+    );
+    expect(result.partial).toBe(true);
+    expect(result.requests).toEqual([erase]);
+  });
+
+  it('withdraws the confirmation on stale reads and never approves a mismatched record', () => {
+    mocks.answers[REQUEST] = erase;
+    const page = () => (
+      <MemoryRouter initialEntries={['/erp/access/privacy?request=r-1']}>
+        <PrivacyPage />
+      </MemoryRouter>
+    );
+    const view = render(page());
+    fireEvent.click(button('Erase for good'));
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    mocks.errors[REQUEST] = 'Unavailable';
+    view.rerender(page());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(button('Erase for good')).toHaveProperty('disabled', true);
+    mocks.errors = {};
+    mocks.answers[REQUEST] = { ...erase, id: 'r-2' };
+    view.rerender(page());
+    expect(screen.getByText('This request could not load')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Erase for good' })).toBeNull();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
   it('lists them and says which are late', () => {
     show();
     expect(screen.getByText('Overdue')).toBeTruthy();

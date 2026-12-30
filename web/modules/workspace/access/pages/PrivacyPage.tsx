@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import { Settings2Icon, UserRoundXIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { formatCount, showingOf } from '@erp/kit/format';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -97,25 +97,58 @@ const COLUMNS: DataTableColumn<PrivacyRequest>[] = [
  * `?request=` opens one; `?for=customer:ID` starts one for that person.
  */
 export default function PrivacyPage() {
+  const companyId = useErpCompanyId();
+  return <PrivacyRequests key={companyId} />;
+}
+
+function PrivacyRequests() {
   const can = useErpCan();
   const canCreate = can('privacyrequest:create');
   const [filter, setFilter] = useQueryParam<Filter>('status', 'open', { allowed: FILTER_VALUES });
   const [openId, setOpenId] = useQueryParam('request', '');
   const [forPerson, setForPerson] = useQueryParam('for', '');
   const [page, setPage] = usePageParam();
+  const [search, setSearch] = useState('');
+  const [kind, setKind] = useQueryParam('kind', '', { allowed: ['export', 'erase'] });
+  const [late, setLate] = useQueryParam('overdue', '', { allowed: ['1'] });
   const [adding, setAdding] = useState(false);
   const [settings, setSettings] = useState(false);
 
-  const list = useErpResource(`${PRIVACY_KEY}list:${filter}:${page}`, (signal) =>
-    listPrivacyRequests(filter === 'all' ? '' : filter, page, signal),
+  const term = search.trim().toLowerCase();
+  const overdueOnly = late === '1' && (filter === 'open' || filter === 'all');
+  const filtered = Boolean(term || kind || overdueOnly);
+  const status = overdueOnly ? 'open' : filter === 'all' ? '' : filter;
+  const list = useReviewResource(
+    `${PRIVACY_KEY}list:${status}:${filtered ? 'search' : page}`,
+    (signal) => listPrivacyRequests(status, page, signal, filtered),
   );
-  const rows = list.data?.requests ?? [];
-  const total = list.data?.total ?? 0;
+  const error = list.lastError || list.error;
+  const ready = !list.loading && !error;
+  const matches = (list.data?.requests ?? []).filter(
+    (row) =>
+      (!kind || row.kind === kind) &&
+      (!overdueOnly || isOverdue(row)) &&
+      (!term ||
+        row.person_name.toLowerCase().includes(term) ||
+        row.id.toLowerCase().includes(term)),
+  );
+  const rows = filtered
+    ? matches.slice((page - 1) * PRIVACY_PAGE_SIZE, page * PRIVACY_PAGE_SIZE)
+    : matches;
+  const total = filtered ? matches.length : (list.data?.total ?? 0);
   const overdue = list.data?.overdue ?? 0;
-  const open = (row: PrivacyRequest) => setOpenId(row.id, { push: true });
+  const open = (row: PrivacyRequest) => {
+    if (ready) setOpenId(row.id, { push: true });
+  };
   const cursor = useListCursor(rows, (row) => row.id, { onOpen: open });
   const person = personFrom(forPerson);
-  const newOpen = canCreate && (adding || person !== null);
+  const newOpen = canCreate && ready && (adding || person !== null);
+  const clearFilters = () => {
+    setSearch('');
+    setKind(null);
+    setLate(null);
+    setPage(1);
+  };
 
   return (
     <ErpPage
@@ -142,32 +175,70 @@ export default function PrivacyPage() {
           label="Filter privacy requests"
           sticky
           start={
-            <Segments
-              label="Privacy requests"
-              options={FILTERS}
-              value={filter}
-              onChange={(value) => setFilter(value, { push: true, resets: ['page'] })}
-            />
+            <>
+              <Segments
+                label="Privacy requests"
+                options={FILTERS}
+                value={filter}
+                onChange={(value) => setFilter(value, { push: true, resets: ['page', 'overdue'] })}
+              />
+              <SearchField
+                label="Search privacy requests"
+                placeholder="Person or request ID"
+                value={search}
+                onChange={(next) => {
+                  setSearch(next);
+                  setPage(1);
+                }}
+                className="w-52 max-w-full"
+              />
+              <select
+                aria-label="Request type"
+                value={kind}
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setKind(value === 'export' || value === 'erase' ? value : null, {
+                    resets: ['page'],
+                  });
+                }}
+              >
+                <option value="">All types</option>
+                <option value="export">{KIND_LABEL.export}</option>
+                <option value="erase">{KIND_LABEL.erase}</option>
+              </select>
+              {(filter === 'open' || filter === 'all') && (
+                <ErpSwitch
+                  label="Overdue only"
+                  checked={overdueOnly}
+                  onChange={(checked) => setLate(checked ? '1' : null, { resets: ['page'] })}
+                />
+              )}
+            </>
           }
           end={
             <>
               <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
                 {list.data
-                  ? `${showingOf(rows.length, total, 'request')}${overdue > 0 ? ` · ${formatCount(overdue)} overdue` : ''}`
+                  ? `${showingOf(rows.length, total, 'request')}${!filtered && overdue > 0 ? ` · ${formatCount(overdue)} overdue` : ''}`
                   : ''}
               </p>
-              {canCreate && <NewButton noun="request" onClick={() => setAdding(true)} />}
+              {canCreate && (
+                <NewButton noun="request" disabled={!ready} onClick={() => setAdding(true)} />
+              )}
             </>
           }
         />
-        {list.error && (
-          <LoadFailed
-            title="Privacy requests could not load"
-            error={list.error}
-            onRetry={list.reload}
-          />
+        {list.data?.partial && (
+          <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+            Search covers only the first {formatCount(list.data.requests.length)} of{' '}
+            {formatCount(list.data.total)} requests in this status.
+          </p>
         )}
-        {(list.data || !list.error) && (
+        {error && (
+          <LoadFailed title="Privacy requests could not load" error={error} onRetry={list.reload} />
+        )}
+        {(list.data || !error) && (
           <div className="erp-stacked-records">
             <DataTable
               label="Privacy requests"
@@ -175,14 +246,25 @@ export default function PrivacyPage() {
               rows={rows}
               rowKey={(row) => row.id}
               loading={list.loading}
-              failed={Boolean(list.error)}
+              failed={Boolean(error)}
               onRowActivate={open}
               activeKey={cursor.activeKey}
-              empty={{
-                icon: <UserRoundXIcon />,
-                title: filter === 'open' ? 'Nothing to answer' : 'No privacy requests to show here',
-                hint: 'Record one when a customer or a former employee writes, calls or asks in person.',
-              }}
+              empty={
+                filtered
+                  ? noMatchesEmpty({
+                      query: '',
+                      title: 'No matching requests',
+                      onClear: clearFilters,
+                    })
+                  : {
+                      icon: <UserRoundXIcon />,
+                      title:
+                        filter === 'open'
+                          ? 'Nothing to answer'
+                          : 'No privacy requests to show here',
+                      hint: 'Record one when a customer or a former employee writes, calls or asks in person.',
+                    }
+              }
             />
           </div>
         )}

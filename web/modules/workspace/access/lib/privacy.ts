@@ -1,5 +1,5 @@
 import { apiUrl } from '@linearbits/shared/api/request';
-import { localIsoDay } from '@erp/kit/days';
+import { isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -53,6 +53,7 @@ export interface PrivacyPage {
   readonly total: number;
   readonly open: number;
   readonly overdue: number;
+  readonly partial?: boolean;
 }
 
 export interface PrivacySettings {
@@ -64,16 +65,35 @@ export interface PrivacySettings {
 
 export const PRIVACY_PAGE_SIZE = 50;
 
-export function listPrivacyRequests(
+export async function listPrivacyRequests(
   status: PrivacyStatus | '',
   page: number,
   signal: AbortSignal,
+  search = false,
 ): Promise<PrivacyPage> {
-  return callErpFunction<PrivacyPage>(
-    'listPrivacyRequests',
-    { status, offset: (page - 1) * PRIVACY_PAGE_SIZE },
-    signal,
-  );
+  const read = (index: number) =>
+    callErpFunction<PrivacyPage>(
+      'listPrivacyRequests',
+      { status, offset: (index - 1) * PRIVACY_PAGE_SIZE },
+      signal,
+    );
+  const first = await read(search ? 1 : page);
+  if (!search || first.total <= first.requests.length) return first;
+  const requests = new Map(first.requests.map((request) => [request.id, request]));
+  let partial = false;
+  for (let index = 2; index <= 5 && requests.size < first.total; index++) {
+    const more = await read(index);
+    if (more.total !== first.total || more.requests.length === 0) {
+      partial = true;
+      break;
+    }
+    for (const item of more.requests) requests.set(item.id, item);
+  }
+  return {
+    ...first,
+    requests: [...requests.values()],
+    partial: partial || requests.size < first.total,
+  };
 }
 
 export function getPrivacyRequest(id: string, signal: AbortSignal): Promise<PrivacyRequestDetails> {
@@ -141,7 +161,7 @@ export const isPersonKind = (value: string): value is PersonKind =>
 
 /** Whether an open request is past the day it had to be answered by. */
 export function isOverdue(request: PrivacyRequest, today = localIsoDay()): boolean {
-  return request.status === 'open' && request.due_on < today;
+  return request.status === 'open' && isIsoDay(request.due_on) && request.due_on < today;
 }
 
 /** "12 sales · 3 invoices, name kept on 2". */
