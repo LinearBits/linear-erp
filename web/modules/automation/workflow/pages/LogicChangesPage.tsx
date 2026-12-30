@@ -1,3 +1,4 @@
+import { useQueryText } from '@erp/hooks/useQueryParam';
 import { useRef, useState, type ReactNode } from 'react';
 import { ClipboardCheckIcon } from 'lucide-react';
 import { EmptyState, INPUT_CLS, cn, useToast } from '@linearbits/sdk/ui';
@@ -132,7 +133,7 @@ export default function LogicChangesPage() {
   const editsWorkflows = can('workflows:edit');
   const viewer = useErpViewer();
   const isMine = (sender: string | undefined) => Boolean(viewer.userId) && viewer.userId === sender;
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useQueryText('q', {});
   const [queue, setQueue] = useState('');
   const [oldest, setOldest] = useState(false);
   const pending = useReviewResource(PENDING_RULES_KEY, listPendingRuleChanges);
@@ -159,6 +160,7 @@ export default function LogicChangesPage() {
       includesSender(change.submittedById) &&
       matches(
         titleOf(change.ruleKey),
+        change.ruleKey,
         change.summary,
         change.submittedByName || names.get(change.submittedById) || '',
       ),

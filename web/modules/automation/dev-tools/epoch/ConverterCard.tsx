@@ -189,6 +189,14 @@ export function ConverterCard({
             {label}
           </button>
         ))}
+        <button
+          tabIndex={0}
+          className={QUICK_BUTTON}
+          type="button"
+          onClick={() => epoch.jumpToMoment(Math.floor(moment / DAY) * DAY)}
+        >
+          UTC midnight
+        </button>
         <button tabIndex={0} className={QUICK_BUTTON} type="button" onClick={epoch.startOfDay}>
           <RotateCcwIcon size={14} /> Start of day
         </button>

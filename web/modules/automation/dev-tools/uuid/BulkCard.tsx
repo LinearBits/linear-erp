@@ -1,5 +1,7 @@
 import { CheckIcon, CopyIcon, DicesIcon, LayersIcon } from 'lucide-react';
 import { useState } from 'react';
+import { SearchField } from '@erp/components/HubParts';
+import { CopyButton } from '@erp/components/CopyButton';
 import { countOf, formatCount } from '@erp/kit/format';
 import { COPY_BUTTON, PANEL, SMALL_BUTTON, smallButton } from '../shared/board';
 import { CardHeading } from '../shared/CardHeading';
@@ -22,6 +24,11 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
   const { version, copied, copy, bulk } = uuid;
   const { bulkCount, bulkLines, bulkOptions } = bulk;
   const [draft, setDraft] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const needle = search.trim().toLowerCase();
+  const matches = needle
+    ? bulkLines.filter((line) => line.toLowerCase().includes(needle))
+    : bulkLines;
   const count = Number(draft);
   const canApply = Number.isInteger(count) && count >= 1 && count <= 1000;
 
@@ -139,14 +146,28 @@ export function BulkCard({ uuid, onFocus }: UuidCardProps) {
           </button>
         ))}
       </div>
+      <div className="nodrag mt-2 flex items-center gap-2">
+        <SearchField
+          label="Find identifiers in batch"
+          value={search}
+          onChange={setSearch}
+          placeholder="UUID or fragment"
+        />
+        {needle && matches.length > 0 && (
+          <CopyButton label="Copy matching identifiers" value={matches.join('\n')} />
+        )}
+      </div>
       <div className="bulk-preview code-scroll nowheel mt-2.5 max-h-[92px] overflow-y-auto rounded-[10px] border border-edge bg-panel2 p-2 font-mono text-[12px] leading-relaxed tabular-nums text-ink2">
-        {bulkLines.slice(0, 6).map((line, index) => (
+        {matches.slice(0, 6).map((line, index) => (
           <div className="truncate" key={index}>
             {line}
           </div>
         ))}
-        {bulkLines.length > 6 && (
-          <div className="text-ink3">… {formatCount(bulkLines.length - 6)} more</div>
+        {matches.length > 6 && (
+          <div className="text-ink3">… {formatCount(matches.length - 6)} more</div>
+        )}
+        {needle && !matches.length && bulkLines.length > 0 && (
+          <div role="status">No matching identifiers</div>
         )}
         {bulkLines.length === 0 && <div className="text-ink3">Minting…</div>}
       </div>

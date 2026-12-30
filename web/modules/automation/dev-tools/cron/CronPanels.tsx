@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   ArrowRightIcon,
   CheckIcon,
@@ -301,6 +301,7 @@ export function NextRunsPanel({
   readonly showAll: boolean;
   readonly onShowAll: () => void;
 }) {
+  const [compareUtc, setCompareUtc] = useState(false);
   const { runs, freq, dstSkipped } = schedule;
   const visibleRuns = showAll ? runs : runs.slice(0, 12);
   return (
@@ -308,6 +309,17 @@ export function NextRunsPanel({
       <div className="panel-head">
         <h2 id="ledger-h">Next runs</h2>
         <p className="panel-sub">{zone}</p>
+        {zone !== 'UTC' && visibleRuns.length > 0 && (
+          <button
+            type="button"
+            tabIndex={0}
+            className="ledger-more"
+            aria-pressed={compareUtc}
+            onClick={() => setCompareUtc(!compareUtc)}
+          >
+            Compare UTC
+          </button>
+        )}
       </div>
       <div className="ledger">
         {!now ? (
@@ -323,6 +335,9 @@ export function NextRunsPanel({
               <span className="inline-flex items-center gap-1">
                 <time className="ledger-abs" dateTime={run.toISOString()}>
                   {runText(run, zone)}
+                  {compareUtc && zone !== 'UTC' && (
+                    <span className="block text-ink3">{runText(run, 'UTC')} UTC</span>
+                  )}
                 </time>
                 <CopyButton
                   value={run.toISOString()}
