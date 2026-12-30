@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { UserRoundIcon, UserRoundXIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Notice, Skeleton } from '@linearbits/sdk/ui';
+import { CopyButton } from '@erp/components/CopyButton';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { INPUT_CLS } from '@linearbits/sdk/ui';
 import { readTimeOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -48,6 +51,10 @@ const MY_KEYS = [
 export default function MePage() {
   const on = useBackendModuleOn();
   const can = useErpCan();
+  const [section, setSection] = useQueryParam('section', '', {
+    allowed: ['work', 'pay', 'development', 'personal'],
+  });
+  const visible = (group: string) => !section || section === group;
   const [pinOpen, setPinOpen] = useState(false);
   const profile = useErpResource('hr:my-profile', async (signal) =>
     readMyProfile(await callErpFunction<unknown>('getMyEmployeeProfile', {}, signal)),
@@ -125,6 +132,12 @@ export default function MePage() {
                   .join(' · ') || 'Employee'}
               </p>
             </div>
+            <CopyButton
+              label="Copy employee contact card"
+              value={[me.name, me.jobTitle, me.employeeNumber, me.email, me.phone]
+                .filter(Boolean)
+                .join('\n')}
+            />
             {can('employees:view') && (
               <ButtonLink to={profileLink(me.id)} icon={<UserRoundIcon className="size-3.5" />}>
                 Full profile
@@ -132,23 +145,48 @@ export default function MePage() {
             )}
           </section>
 
-          <ErpColumns template="minmax(18rem, 24rem) minmax(0, 1fr)">
-            <ClockCard />
-            <MyNumbers />
-          </ErpColumns>
+          <div className="flex flex-wrap gap-2" data-print="hide">
+            <select
+              aria-label="Self-service section"
+              className={INPUT_CLS}
+              value={section}
+              onChange={(event) => setSection(event.target.value || null)}
+            >
+              <option value="">All sections</option>
+              <option value="work">Time and leave</option>
+              {on('payroll') && <option value="pay">Pay and loans</option>}
+              {(on('performance') || on('training')) && (
+                <option value="development">Reviews and training</option>
+              )}
+              <option value="personal">Personal details</option>
+            </select>
+            <Btn size="sm" variant="quiet" onClick={() => window.print()}>
+              Print current view
+            </Btn>
+          </div>
+          {visible('work') && (
+            <ErpColumns template="minmax(18rem, 24rem) minmax(0, 1fr)">
+              <ClockCard />
+              <MyNumbers />
+            </ErpColumns>
+          )}
 
           <ErpGrid min="30rem" align="start">
-            <MyLeavePanel />
-            {on('scheduling') && <MyShiftsPanel />}
-            {on('payroll') && <MyPayslipsPanel name={me.name} />}
-            {on('payroll') && <MyLoansPanel />}
-            {on('performance') && <MyReviewsPanel />}
-            {on('training') && <MyTrainingPanel />}
-            {can('employeedocument:view') && <MyDocumentsPanel employeeId={me.id} />}
-            <MyDetailsPanel
-              key={`${me.phone}|${me.emergencyName}|${me.emergencyPhone}`}
-              profile={me}
-            />
+            {visible('work') && <MyLeavePanel />}
+            {visible('work') && on('scheduling') && <MyShiftsPanel />}
+            {visible('pay') && on('payroll') && <MyPayslipsPanel name={me.name} />}
+            {visible('pay') && on('payroll') && <MyLoansPanel />}
+            {visible('development') && on('performance') && <MyReviewsPanel />}
+            {visible('development') && on('training') && <MyTrainingPanel />}
+            {visible('personal') && can('employeedocument:view') && (
+              <MyDocumentsPanel employeeId={me.id} />
+            )}
+            <div hidden={!visible('personal')}>
+              <MyDetailsPanel
+                key={`${me.phone}|${me.emergencyName}|${me.emergencyPhone}`}
+                profile={me}
+              />
+            </div>
           </ErpGrid>
         </ErpStack>
       )}

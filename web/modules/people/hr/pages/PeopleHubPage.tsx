@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   CalendarPlusIcon,
   ClockIcon,
@@ -10,6 +10,8 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
+import { Btn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { humanize } from '@erp/kit/entity';
@@ -23,7 +25,7 @@ import { MlInsightsPanel } from '@erp/components/charts/MlInsightsPanel';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { SeeAll, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadLeaveOverlapping, loadPendingLeave } from '../lib/data';
@@ -78,7 +80,18 @@ export default function PeopleHubPage() {
   );
   const mix = useMemo(() => statusMix(people), [people]);
   const hires = useMemo(() => hiresAround(people, today, HIRE_WINDOW_DAYS), [people, today]);
-  const hireList = useMemo(() => [...hires.upcoming, ...hires.recent].slice(0, 8), [hires]);
+  const [hireQuery, setHireQuery] = useState('');
+  const [hirePeriod, setHirePeriod] = useState('');
+  const [allHires, setAllHires] = useState(false);
+  const candidates =
+    hirePeriod === 'upcoming'
+      ? hires.upcoming
+      : hirePeriod === 'recent'
+        ? hires.recent
+        : [...hires.upcoming, ...hires.recent];
+  const matchesHire = matchTerms(hireQuery);
+  const filteredHires = candidates.filter((person) => matchesHire(person.name, person.title ?? ''));
+  const hireList = allHires ? filteredHires : filteredHires.slice(0, 8);
   const unassigned = depts.find((d) => d.id === '')?.count ?? 0;
   const activeDepartments = (departments.data ?? []).filter((d) => d.active).length;
   const probation = people.filter((p) => p.status === 'probation').length;
@@ -359,7 +372,7 @@ export default function PeopleHubPage() {
             <ErpSection
               title="New and upcoming hires"
               description={`Hired in the last ${HIRE_WINDOW_DAYS} days, or starting soon.`}
-              count={staff.data ? hires.recent.length + hires.upcoming.length : undefined}
+              count={staff.data ? filteredHires.length : undefined}
               padded
             >
               {!staff.data ? (
@@ -371,27 +384,53 @@ export default function PeopleHubPage() {
                   hint={`People hired in the last ${HIRE_WINDOW_DAYS} days appear here.`}
                 />
               ) : (
-                <ul className="flex flex-col">
-                  {hireList.map((person: Person) => {
-                    const hired = person.hireDate ?? today;
-                    const ahead = hired > today;
-                    return (
-                      <PersonLine
-                        key={person.id}
-                        to={profileLink(person.id)}
-                        name={person.name}
-                        detail={person.title || 'No job title'}
-                        aside={
-                          <Chip tone={ahead ? 'accent' : 'good'} icon={null} className="shrink-0">
-                            {ahead
-                              ? `Starts ${dayRangeLabel(hired, hired)}`
-                              : dayRangeLabel(hired, hired)}
-                          </Chip>
-                        }
-                      />
-                    );
-                  })}
-                </ul>
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <SearchField
+                      label="Find hires"
+                      placeholder="Name or job title"
+                      value={hireQuery}
+                      onChange={setHireQuery}
+                    />
+                    <select
+                      className={INPUT_CLS}
+                      aria-label="Hire date period"
+                      value={hirePeriod}
+                      onChange={(event) => setHirePeriod(event.target.value)}
+                    >
+                      <option value="">Recent and upcoming</option>
+                      <option value="upcoming">Upcoming</option>
+                      <option value="recent">Recent</option>
+                    </select>
+                  </div>
+                  {!hireList.length && <p role="status">No matching hires</p>}
+                  <ul className="flex flex-col">
+                    {hireList.map((person: Person) => {
+                      const hired = person.hireDate ?? today;
+                      const ahead = hired > today;
+                      return (
+                        <PersonLine
+                          key={person.id}
+                          to={profileLink(person.id)}
+                          name={person.name}
+                          detail={person.title || 'No job title'}
+                          aside={
+                            <Chip tone={ahead ? 'accent' : 'good'} icon={null} className="shrink-0">
+                              {ahead
+                                ? `Starts ${dayRangeLabel(hired, hired)}`
+                                : dayRangeLabel(hired, hired)}
+                            </Chip>
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                  {filteredHires.length > 8 && (
+                    <Btn size="sm" variant="quiet" onClick={() => setAllHires(!allHires)}>
+                      {allHires ? 'Show first eight hires' : 'Show all matching hires'}
+                    </Btn>
+                  )}
+                </>
               )}
             </ErpSection>
           )}

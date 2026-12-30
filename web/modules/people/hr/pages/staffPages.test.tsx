@@ -565,6 +565,20 @@ describe('EmployeeProfilePage', () => {
 });
 
 describe('MePage', () => {
+  it('offers the employee contact card and a printable section that can be shared by URL', () => {
+    show(<MePage />);
+    expect(screen.getByRole('button', { name: 'Copy employee contact card' })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Self-service section' }), {
+      target: { value: 'personal' },
+    });
+    expect(screen.queryByText('10 available')).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Emergency contact' })).toBeTruthy();
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    fireEvent.click(screen.getByRole('button', { name: 'Print current view' }));
+    expect(print).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
   it('offers the till PIN and the full record only to those who can use them', () => {
     const { unmount } = show(<MePage />);
     expect(screen.getByRole('button', { name: 'Change POS PIN' })).toBeTruthy();
@@ -717,6 +731,21 @@ describe('MyReviewsPanel', () => {
 });
 
 describe('HrSettingsPage', () => {
+  it('reviews pending fields, undoes a single edit and discards the remaining draft', () => {
+    show(<HrSettingsPage />);
+    const day = screen.getByRole('spinbutton', { name: 'Pay day of month' }) as HTMLInputElement;
+    fireEvent.change(day, { target: { value: '13' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Pay frequency' }), {
+      target: { value: 'weekly' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo pay day' }));
+    expect(day.value).toBe('28');
+    expect(screen.getByRole('button', { name: 'Undo pay frequency' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Discard all changes' }));
+    expect(screen.getByRole('button', { name: 'Save HR settings' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
   it('saves only once something changed', () => {
     show(<HrSettingsPage />);
     const save = screen.getByRole('button', { name: 'Save HR settings' });
