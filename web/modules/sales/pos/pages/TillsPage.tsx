@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLineIcon,
   ArrowUpFromLineIcon,
@@ -9,23 +9,27 @@ import {
   VaultIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDateTime, formatMoney } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ShiftReportSheet } from '../components/ShiftReportSheet';
 import { CashSheet, CloseTillSheet, OpenTillSheet } from '../components/TillSheets';
+import { shiftLength } from '../lib/liveTills';
+import { matchesTill, openTillTotals, tillFigure, TILL_SORT, TILL_SORTS } from '../lib/openTills';
 import { useTillHold } from '../lib/tillHold';
 import { useOpenTills } from '../lib/usePos';
 
@@ -40,13 +44,7 @@ function text(value: unknown): string {
   return typeof value === 'string' && value.trim() ? value : '—';
 }
 
-const amount = (value: unknown) => Number(value) || 0;
-
-interface TillTotals {
-  readonly float: number;
-  readonly sales: number;
-  readonly count: number;
-}
+const shownCount = (count: number | null) => (count === null ? 'Hidden' : formatCount(count));
 
 /** Open tills: every live cashier session, with pay in, pay out, and close. */
 export default function TillsPage() {
@@ -54,52 +52,110 @@ export default function TillsPage() {
   const currency = useErpCurrency();
   const tills = useOpenTills();
   const [pending, setPending] = useState<Pending | null>(null);
+  const [query, setQuery] = useQueryText('q');
+  const [actionable, setActionable] = useQueryParam('actionable', '');
+  const [sort, setSort] = useQueryParam('sort', '', { allowed: TILL_SORTS });
+  const [now, setNow] = useState(Date.now);
   const rows = useMemo(() => tills.data?.items ?? [], [tills.data]);
+  const partial = Boolean(tills.data && (tills.data.capped || tills.data.total > rows.length));
+  useEffect(() => {
+    if (!rows.length) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [rows.length]);
   const mayOpen = can('cashier_sessions:create');
   const mayMoveCash = can('cash_movements:create');
   const mayClose = can('cashier_sessions:edit');
   const holdOf = useTillHold();
-  const money = (value: unknown) => formatMoney(amount(value), currency);
-  const totals = useMemo(
-    () =>
-      rows.reduce<TillTotals>(
-        (sum, r) => ({
-          float: sum.float + amount(r['opening_balance']),
-          sales: sum.sales + amount(r['total_sales']),
-          count: sum.count + amount(r['total_transactions']),
-        }),
-        { float: 0, sales: 0, count: 0 },
-      ),
-    [rows],
+  const actionsFor = (row: ErpRecord) => {
+    const hold = holdOf(row);
+    return { move: mayMoveCash && hold === 'run', close: mayClose && hold !== 'look' };
+  };
+  const term = query.trim().toLowerCase();
+  const onlyActionable = actionable === '1';
+  const filtered = Boolean(term || onlyActionable);
+  const visible = sortRowsBy(
+    rows.filter((row) => {
+      if (!matchesTill(row, term)) return false;
+      if (!onlyActionable) return true;
+      const actions = actionsFor(row);
+      return actions.move || actions.close;
+    }),
+    sort,
+    TILL_SORT,
   );
+  const money = (value: number | null) =>
+    value === null ? 'Hidden' : formatMoney(value, currency);
+  const totals = openTillTotals(rows, currency);
+  const subtotal = filtered ? openTillTotals(visible, currency) : totals;
   const keyOf = (r: ErpRecord, i: number) => String(r.id ?? i);
   const listRef = useRef<HTMLDivElement>(null);
   useFocusRescue(listRef);
   const openTill = () => setPending({ kind: 'open' });
 
   const columns: DataTableColumn<ErpRecord>[] = [
-    { key: 'session_number', header: 'Session', render: (r) => text(r['session_number']) },
-    { key: 'register_name', header: 'Register', render: (r) => text(r['register_name']) },
-    { key: 'cashier_name', header: 'Cashier', render: (r) => text(r['cashier_name']) },
+    {
+      key: 'session_number',
+      header: 'Session',
+      sortable: true,
+      render: (r) => text(r['session_number']),
+    },
+    {
+      key: 'register_name',
+      header: 'Register',
+      sortable: true,
+      render: (r) => text(r['register_name']),
+    },
+    {
+      key: 'cashier_name',
+      header: 'Cashier',
+      sortable: true,
+      render: (r) => text(r['cashier_name']),
+    },
     {
       key: 'opened_at',
       header: 'Opened',
-      render: (r) => (formatDateTime(r['opened_at']) ? <Timestamp value={r['opened_at']} /> : '—'),
+      sortable: true,
+      render: (r) =>
+        formatDateTime(r['opened_at']) ? (
+          <span className="flex flex-col">
+            <Timestamp value={r['opened_at']} />
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              {shiftLength(r['opened_at'], now)}
+            </span>
+          </span>
+        ) : (
+          '—'
+        ),
     },
     {
       key: 'opening_balance',
       header: 'Float',
+      sortable: true,
       align: 'right',
-      render: (r) => money(r['opening_balance']),
+      render: (r) => money(tillFigure(r['opening_balance'])),
     },
-    { key: 'total_sales', header: 'Sales', align: 'right', render: (r) => money(r['total_sales']) },
+    {
+      key: 'total_transactions',
+      header: 'Transactions',
+      sortable: true,
+      align: 'right',
+      render: (r) => shownCount(tillFigure(r['total_transactions'])),
+    },
+    {
+      key: 'total_sales',
+      header: 'Sales',
+      sortable: true,
+      align: 'right',
+      render: (r) => money(tillFigure(r['total_sales'])),
+    },
     {
       key: '__actions',
       header: 'Actions',
       align: 'right',
       render: (r) => (
         <span data-print="hide" className="flex flex-wrap justify-end gap-1">
-          {mayMoveCash && holdOf(r) === 'run' && (
+          {actionsFor(r).move && (
             <>
               <Btn
                 size="xs"
@@ -133,7 +189,7 @@ export default function TillsPage() {
           >
             X-Report
           </Btn>
-          {mayClose && holdOf(r) !== 'look' && (
+          {actionsFor(r).close && (
             <Btn
               size="xs"
               variant="danger"
@@ -172,12 +228,22 @@ export default function TillsPage() {
       }
     >
       <ErpStack>
-        {tills.error && (
+        {(tills.lastError || tills.error) && (
           <LoadFailed
-            title="Could not load the open tills."
-            error={tills.error}
+            title={
+              tills.data ? 'Could not refresh the open tills.' : 'Could not load the open tills.'
+            }
+            error={tills.lastError || tills.error}
             onRetry={tills.reload}
           />
+        )}
+        {partial && (
+          <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+            {tills.data && tills.data.total > rows.length
+              ? `Showing ${formatCount(rows.length)} of ${formatCount(tills.data.total)} open tills.`
+              : 'The open till list is incomplete.'}{' '}
+            Totals cover loaded tills only.
+          </p>
         )}
         {tills.loading && !tills.data ? (
           <KpiStripSkeleton count={3} />
@@ -186,22 +252,26 @@ export default function TillsPage() {
             <KpiStrip label="Open till figures" busy={tills.loading}>
               <StatTile
                 label="Open tills"
-                value={formatCount(rows.length)}
+                value={partial ? `At least ${formatCount(rows.length)}` : formatCount(rows.length)}
                 icon={WalletIcon}
                 tone={rows.length > 0 ? 'good' : 'neutral'}
               />
               <StatTile
                 label="Floats in drawers"
-                value={formatMoney(totals.float, currency)}
+                value={money(totals.float)}
                 hint="Opening cash across the open tills"
                 icon={VaultIcon}
               />
               <StatTile
                 label="Shift sales"
-                value={formatMoney(totals.sales, currency)}
-                hint={`${countOf(totals.count, 'sale')} so far`}
+                value={money(totals.sales)}
+                hint={
+                  totals.count === null
+                    ? 'Transaction count hidden'
+                    : `${countOf(totals.count, 'sale')} so far`
+                }
                 icon={ShoppingCartIcon}
-                tone="good"
+                tone={totals.sales === null ? 'neutral' : 'good'}
               />
             </KpiStrip>
           )
@@ -212,47 +282,84 @@ export default function TillsPage() {
             title="Open tills"
             icon={WalletIcon}
             description="Pay cash in or out of a drawer, or count it and close the till."
-            count={tills.data ? rows.length : undefined}
+            count={tills.data ? visible.length : undefined}
+            resetKeys={[term, onlyActionable, sort]}
+            actions={
+              <div className="flex flex-wrap items-center gap-2">
+                <SearchField
+                  label="Search open tills"
+                  placeholder="Session, register or cashier"
+                  value={query}
+                  onChange={setQuery}
+                  className="w-56 max-w-full"
+                  slashFocus
+                />
+                {(mayClose || mayMoveCash || onlyActionable) && (
+                  <ErpSwitch
+                    label="Can move cash or close"
+                    checked={onlyActionable}
+                    onChange={(on) => setActionable(on ? '1' : null)}
+                  />
+                )}
+              </div>
+            }
             landmark
           >
             <DataTable
               label="Open tills"
               columns={columns}
-              rows={rows}
+              rows={visible}
               rowKey={keyOf}
+              sort={sort || undefined}
+              onSort={(next) => setSort(next ?? null)}
               loading={tills.loading}
               failed={tills.error !== null}
               footer={
-                rows.length > 1 ? (
+                visible.length > 1 || (filtered && visible.length > 0) ? (
                   <tr>
                     <th scope="row" colSpan={4} className="text-start font-medium">
-                      {countOf(rows.length, 'open till')}
+                      {countOf(visible.length, 'open till')}
+                      {filtered && ' shown'}
                     </th>
-                    <td className="erp-num">{formatMoney(totals.float, currency)}</td>
-                    <td className="erp-num">{formatMoney(totals.sales, currency)}</td>
+                    <td className="erp-num">{money(subtotal.float)}</td>
+                    <td className="erp-num">{shownCount(subtotal.count)}</td>
+                    <td className="erp-num">{money(subtotal.sales)}</td>
                     <td />
                   </tr>
                 ) : undefined
               }
-              empty={{
-                icon: <WalletIcon />,
-                title: 'No till is open',
-                hint: 'Open a till to start taking sales.',
-                ...(mayOpen
-                  ? {
-                      action: (
-                        <Btn
-                          size="xs"
-                          variant="primary"
-                          icon={<PlusIcon className="size-3" />}
-                          onClick={openTill}
-                        >
-                          Open a till
-                        </Btn>
-                      ),
+              empty={
+                filtered
+                  ? noMatchesEmpty({
+                      query,
+                      hint: 'Try another session, register or cashier, or clear the filters.',
+                      onClear: () => {
+                        setQuery('');
+                        setActionable(null);
+                      },
+                    })
+                  : {
+                      icon: <WalletIcon />,
+                      title: partial ? 'Open till list incomplete' : 'No till is open',
+                      hint: partial
+                        ? 'Refresh to check for open tills.'
+                        : 'Open a till to start taking sales.',
+                      ...(mayOpen && !partial
+                        ? {
+                            action: (
+                              <Btn
+                                size="xs"
+                                variant="primary"
+                                icon={<PlusIcon className="size-3" />}
+                                onClick={openTill}
+                              >
+                                Open a till
+                              </Btn>
+                            ),
+                          }
+                        : {}),
                     }
-                  : {}),
-              }}
+              }
             />
           </ErpSection>
         </div>

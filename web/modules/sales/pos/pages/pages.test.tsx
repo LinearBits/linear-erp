@@ -179,6 +179,73 @@ function show(page: ReactNode, url = '/') {
 const search = () => screen.getByTestId('where').textContent ?? '';
 
 describe('Open tills', () => {
+  it('searches by session, register and cashier, sorting and totaling the visible shifts', () => {
+    const after = {
+      ...SESSION,
+      id: 'sess-2',
+      session_number: 'S-002',
+      register_name: 'Back till',
+      cashier_name: 'Leila',
+      total_transactions: 9,
+      total_sales: 375,
+    };
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION, after], total: 2 },
+    });
+    show(<TillsPage />, '/?sort=-total_transactions');
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Leila');
+    const field = screen.getByRole('searchbox', { name: 'Search open tills' });
+    for (const value of ['s-002', 'BACK', 'leila']) {
+      fireEvent.change(field, { target: { value } });
+      expect(within(table).queryByText('Omar')).toBeNull();
+      expect(within(table).getByText('1 open till shown')).toBeTruthy();
+      expect(within(table).getAllByText('$375.00')).toHaveLength(2);
+    }
+    fireEvent.change(field, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(within(table).getByText('Omar')).toBeTruthy();
+    expect(search()).toContain('sort=-total_transactions');
+  });
+
+  it('limits the actionable view to tills the employee can run or close', () => {
+    state.denied.add('pos:manage');
+    state.denied.add('pos:approve');
+    state.reads.set('pos:users', { data: [{ id: 'emp-1', is_you: true }] });
+    const mine = { ...SESSION, cashier_id: 'emp-1' };
+    const other = { ...SESSION, cashier_id: 'emp-2', id: 'sess-2', cashier_name: 'Leila' };
+    state.reads.set('entity:CashierSession:pos-open', { data: { items: [mine, other], total: 2 } });
+    show(<TillsPage />);
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Can move cash or close' }));
+    expect(within(table).getByText('Omar')).toBeTruthy();
+    expect(within(table).queryByText('Leila')).toBeNull();
+    expect(within(table).getByRole('button', { name: 'Pay in' })).toBeTruthy();
+  });
+
+  it('keeps blind sales hidden in the table and totals, while retaining recorded zeroes', () => {
+    const blind = { ...SESSION, id: 'sess-2', total_sales: undefined, total_transactions: null };
+    const zero = { ...SESSION, total_sales: 0, total_transactions: 0 };
+    state.reads.set('entity:CashierSession:pos-open', { data: { items: [blind, zero], total: 2 } });
+    show(<TillsPage />, '/?sort=total_sales');
+    const table = screen.getByRole('table', { name: 'Open tills' });
+    const rows = within(table).getAllByRole('row');
+    expect(rows[1]?.textContent).toContain('$0.00');
+    expect(rows[2]?.textContent).toContain('Hidden');
+    expect(rows[3]?.textContent).toContain('Hidden');
+    expect(screen.getByText('Transaction count hidden')).toBeTruthy();
+    expect(screen.getAllByText('$0.00')).toHaveLength(1);
+  });
+
+  it('identifies partial shift totals even if the server count is unavailable', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: { items: [SESSION], total: 1, capped: true },
+    });
+    show(<TillsPage />);
+    expect(screen.getByText(/Totals cover loaded tills only/)).toBeTruthy();
+    expect(screen.getByText('At least 1')).toBeTruthy();
+  });
+
   it('lists the open tills with their totals and when they were read', () => {
     state.reads.set('entity:CashierSession:pos-open', {
       data: {
@@ -1244,6 +1311,7 @@ describe('Device pairing', () => {
   });
 
   it('lists the paired terminals and opens pairing with n', () => {
+    const now = Date.now();
     state.reads.set('pos:devices', {
       data: [
         {
@@ -1251,11 +1319,11 @@ describe('Device pairing', () => {
           register_id: 'reg-1',
           label: 'Counter iPad',
           status: 'active',
-          bound_at: NOW - 86_400_000 * 30,
-          last_seen_at: NOW - 120_000,
+          bound_at: now - 86_400_000 * 30,
+          last_seen_at: now - 120_000,
         },
       ],
-      updatedAt: NOW,
+      updatedAt: now,
     });
     state.reads.set('pos:users', { data: [] });
     show(<DevicesPage />);
