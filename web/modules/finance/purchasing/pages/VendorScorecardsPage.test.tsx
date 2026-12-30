@@ -89,6 +89,8 @@ const scorecards: VendorScorecards = {
 const state = vi.hoisted(() => ({
   data: null as unknown,
   error: null as string | null,
+  lastError: null as string | null,
+  lastErrorStatus: undefined as number | undefined,
   keys: [] as string[],
   maySeeSuppliers: true,
 }));
@@ -97,7 +99,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string) => {
     state.keys.push(key);
-    return { data: state.data, loading: false, error: state.error, reload: vi.fn() };
+    return { ...state, loading: false, reload: vi.fn() };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: vi.fn() }));
@@ -126,6 +128,8 @@ const show = () =>
 beforeEach(() => {
   state.data = scorecards;
   state.error = null;
+  state.lastError = null;
+  state.lastErrorStatus = undefined;
   state.keys = [];
   state.maySeeSuppliers = true;
 });
@@ -133,6 +137,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('VendorScorecardsPage', () => {
+  it('combines search, grade and risk filters while retaining the report-wide summary', () => {
+    show();
+    fireEvent.change(screen.getByLabelText('Search suppliers'), { target: { value: 'V-SLP' } });
+    fireEvent.change(screen.getByLabelText('Grade'), { target: { value: 'D' } });
+    fireEvent.change(screen.getByLabelText('Supplier risk'), { target: { value: 'overdue' } });
+    expect(screen.getByText('1 of 3 loaded')).toBeTruthy();
+    expect(screen.getByText('Of 7 with an order or a receipt')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Grade'), { target: { value: 'A' } });
+    expect(screen.getByText('No matching suppliers')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('3 of 3 loaded')).toBeTruthy();
+  });
+
+  it('compares two suppliers across filters and excludes absent measures from their weights', () => {
+    state.data = {
+      ...scorecards,
+      suppliers: [
+        card({ price_rate: null, quality_rate: null }),
+        scorecards.suppliers[1],
+        scorecards.suppliers[2],
+      ],
+    };
+    show();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Compare Slipping Supply/ }));
+    fireEvent.change(screen.getByLabelText('Search suppliers'), { target: { value: 'V-REL' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /Compare Reliable Mills/ }));
+    expect(screen.queryByText('Open the supplier')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare suppliers (2/2)' }));
+    const comparison = within(screen.getByRole('table', { name: 'Supplier comparison' }));
+    expect(comparison.getByText('50% · 61.5% weight')).toBeTruthy();
+    expect(comparison.getByText('100% · 40% weight')).toBeTruthy();
+    expect(comparison.getAllByText('—')).toHaveLength(2);
+    expect(comparison.getByText('Compared bill lines')).toBeTruthy();
+  });
+
+  it('drops supplier data after a revoked read', () => {
+    state.lastError = 'Access denied';
+    state.lastErrorStatus = 403;
+    show();
+    expect(screen.getByText('Could not score the suppliers')).toBeTruthy();
+    expect(screen.queryByText('Slipping Supply')).toBeNull();
+    expect(screen.queryByLabelText('Scorecard summary')).toBeNull();
+  });
   it('sums the supplier base up', () => {
     show();
     const summary = within(screen.getByLabelText('Scorecard summary'));

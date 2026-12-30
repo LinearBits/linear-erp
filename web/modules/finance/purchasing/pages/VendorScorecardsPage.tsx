@@ -6,16 +6,17 @@ import {
   ShieldAlertIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
-import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatCount, formatDecimal, formatMoney } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -31,13 +32,91 @@ import {
   SCORE_WINDOWS,
   supplierPath,
   weightsNote,
+  weightedMeasures,
   windowLabel,
   type ScoreWindow,
+  type ScoreWeights,
   type VendorScorecard,
 } from '../lib/vendorScorecards';
 
 const cardKey = (card: VendorScorecard) => card.supplier_id;
 const nameOf = (card: VendorScorecard) => card.name || 'Unnamed supplier';
+const displayName = (card: VendorScorecard) =>
+  [nameOf(card), card.code].filter(Boolean).join(' · ');
+
+function Comparison({
+  cards,
+  weights,
+  money,
+}: {
+  readonly cards: readonly VendorScorecard[];
+  readonly weights: ScoreWeights;
+  readonly money: (value: number) => string;
+}) {
+  const measures = cards.map((card) => weightedMeasures(card, weights));
+  const rows = [
+    {
+      label: 'Grade and score',
+      values: cards.map((card) =>
+        card.score === null ? 'Not scored' : `${card.grade} · ${card.score}`,
+      ),
+    },
+    ...measures[0]!.map(({ label }, index) => ({
+      label,
+      values: measures.map((parts) => {
+        const part = parts[index]!;
+        return part.share === null
+          ? '—'
+          : `${rateText(part.rate)} · ${rateText(part.share)} weight`;
+      }),
+    })),
+    { label: 'Orders due', values: cards.map((card) => formatCount(card.orders_due)) },
+    { label: 'Overdue orders', values: cards.map((card) => formatCount(card.overdue_orders)) },
+    { label: 'Compared bill lines', values: cards.map((card) => formatCount(card.billed_lines)) },
+    { label: 'Receipts', values: cards.map((card) => formatCount(card.receipts)) },
+    { label: 'Order to receipt', values: cards.map((card) => daysText(card.lead_time_days)) },
+    { label: 'Ordered', values: cards.map((card) => money(card.spend)) },
+  ];
+  return (
+    <div className="overflow-x-auto p-4">
+      <table
+        className={cn(chromeText.sm, 'w-full min-w-96 text-ink')}
+        aria-label="Supplier comparison"
+      >
+        <thead>
+          <tr>
+            <th scope="col" className="text-start">
+              Measure
+            </th>
+            {cards.map((card) => (
+              <th key={card.supplier_id} scope="col" className="text-end">
+                {displayName(card)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.label} className="border-t border-edge">
+              <th scope="row" className="py-2 pe-2 text-start font-medium text-ink2">
+                {row.label}
+              </th>
+              {cards.map((card, index) => (
+                <td key={card.supplier_id} className="erp-num py-2 text-end">
+                  {row.values[index]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className={cn(chromeText.xs, 'mt-3 text-ink3')}>
+        Each weight is the share of the score after excluding missing measures. Price includes bills
+        at or below the ordered price and a 1% allowance above it.
+      </p>
+    </div>
+  );
+}
 
 const RATE_TEXT: Readonly<Record<ReturnType<typeof rateTone>, string>> = {
   good: 'text-ink',
@@ -73,15 +152,53 @@ export default function VendorScorecardsPage() {
     allowed: SCORE_WINDOWS,
   });
   const [open, setOpen] = useState<string | null>(null);
-  const resource = useErpResource(`entity:PurchaseOrder:scorecards:${days}`, (signal) =>
+  const [query, setQuery] = useState('');
+  const [grade, setGrade] = useState('');
+  const [risk, setRisk] = useState('');
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const resource = useReviewResource(`entity:PurchaseOrder:scorecards:${days}`, (signal) =>
     fetchVendorScorecards(Number(days), signal),
   );
   const scorecards = resource.data;
   const summary = scorecards?.summary;
-  const openCard = scorecards?.suppliers.find((card) => card.supplier_id === open);
+  const refreshError = resource.lastError ?? resource.error;
+  const matches = matchTerms(query);
+  const visible = (scorecards?.suppliers ?? []).filter(
+    (card) =>
+      matches(card.name, card.code) &&
+      (!grade || (grade === 'none' ? !card.grade : card.grade === grade)) &&
+      (!risk || (risk === 'overdue' ? card.overdue_orders > 0 : card.thin)),
+  );
+  const openCard = visible.find((card) => card.supplier_id === open);
+  const selected = (scorecards?.suppliers ?? []).filter((card) =>
+    picked.includes(card.supplier_id),
+  );
   const money = (value: number) => formatMoney(value, currency);
 
   const columns: readonly DataTableColumn<VendorScorecard>[] = [
+    {
+      key: 'compare',
+      header: 'Compare',
+      render: (card) => (
+        <input
+          type="checkbox"
+          className="erp-check accent-[var(--eh)]"
+          aria-label={`Compare ${displayName(card)}`}
+          checked={picked.includes(card.supplier_id)}
+          disabled={selected.length >= 2 && !picked.includes(card.supplier_id)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+          onChange={(event) =>
+            setPicked(
+              event.target.checked
+                ? [...selected.map(cardKey), card.supplier_id]
+                : picked.filter((id) => id !== card.supplier_id),
+            )
+          }
+        />
+      ),
+    },
     {
       key: 'supplier',
       header: 'Supplier',
@@ -125,7 +242,7 @@ export default function VendorScorecardsPage() {
     },
     {
       key: 'price',
-      header: 'At ordered price',
+      header: 'Price within tolerance',
       align: 'right',
       render: (card) => <Rate value={card.price_rate} />,
     },
@@ -159,7 +276,12 @@ export default function VendorScorecardsPage() {
             <Segments
               label="Look back over"
               value={days}
-              onChange={setDays}
+              onChange={(value) => {
+                setDays(value);
+                setOpen(null);
+                setPicked([]);
+                setComparing(false);
+              }}
               options={SCORE_WINDOWS.map((value) => ({ value, label: windowLabel(value) }))}
             />
           }
@@ -171,9 +293,9 @@ export default function VendorScorecardsPage() {
             onRetry={resource.reload}
           />
         )}
-        {resource.error !== null && scorecards && (
+        {refreshError && scorecards && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-warn')}>
-            Could not refresh ({resource.error}). These are the figures from before.
+            Could not refresh ({refreshError}). These are the figures from before.
           </p>
         )}
         {(scorecards || resource.loading) && (
@@ -219,26 +341,108 @@ export default function VendorScorecardsPage() {
         )}
         {scorecards && (
           <ErpPanel title="Suppliers" collapsible={false}>
+            <ErpToolbar
+              label="Filter suppliers"
+              start={
+                <>
+                  <SearchField
+                    label="Search suppliers"
+                    placeholder="Supplier name or code"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-full max-w-xs"
+                    slashFocus
+                  />
+                  <select
+                    aria-label="Grade"
+                    value={grade}
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    onChange={(event) => setGrade(event.target.value)}
+                  >
+                    <option value="">All grades</option>
+                    {['A', 'B', 'C', 'D'].map((value) => (
+                      <option key={value} value={value}>
+                        Grade {value}
+                      </option>
+                    ))}
+                    <option value="none">Unscored</option>
+                  </select>
+                  <select
+                    aria-label="Supplier risk"
+                    value={risk}
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    onChange={(event) => setRisk(event.target.value)}
+                  >
+                    <option value="">All suppliers</option>
+                    <option value="overdue">Overdue orders</option>
+                    <option value="thin">Few orders due</option>
+                  </select>
+                  <span className={cn(chromeText.sm, 'text-ink3')}>
+                    {visible.length} of {scorecards.suppliers.length} loaded
+                  </span>
+                </>
+              }
+              end={
+                <>
+                  {selected.length > 0 && (
+                    <Btn size="sm" variant="quiet" onClick={() => setPicked([])}>
+                      Clear selection
+                    </Btn>
+                  )}
+                  <Btn
+                    size="sm"
+                    variant="quiet"
+                    disabled={selected.length !== 2}
+                    onClick={() => setComparing(true)}
+                  >
+                    Compare suppliers ({selected.length}/2)
+                  </Btn>
+                </>
+              }
+            />
             <DataTable
               label="Suppliers, the lowest score first"
               columns={columns}
-              rows={scorecards.suppliers}
+              rows={visible}
               rowKey={cardKey}
               onRowActivate={(card) => setOpen(card.supplier_id)}
               activeKey={open ?? undefined}
-              empty={{
-                icon: <CircleCheckIcon />,
-                title: 'No supplier to score',
-                hint: 'No purchase order was sent, and nothing was received, in this window.',
-              }}
+              empty={
+                scorecards.suppliers.length > 0
+                  ? noMatchesEmpty({
+                      title: 'No matching suppliers',
+                      hint: 'Try another supplier, grade or risk filter.',
+                      onClear: () => {
+                        setQuery('');
+                        setGrade('');
+                        setRisk('');
+                      },
+                    })
+                  : {
+                      icon: <CircleCheckIcon />,
+                      title: 'No supplier to score',
+                      hint: 'No purchase order was sent, and nothing was received, in this window.',
+                    }
+              }
             />
             <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
               {scorecards.truncated ? 'Showing the suppliers that most need a look. ' : ''}
-              {weightsNote(scorecards.weights)}
+              {weightsNote(scorecards.weights)} Price includes a 1% allowance above the ordered
+              price.
             </p>
           </ErpPanel>
         )}
       </ErpStack>
+      <Sheet
+        open={comparing && selected.length === 2}
+        onClose={() => setComparing(false)}
+        title="Compare suppliers"
+      >
+        {scorecards && selected.length === 2 && (
+          <Comparison cards={selected} weights={scorecards.weights} money={money} />
+        )}
+      </Sheet>
       <Sheet
         open={openCard !== undefined}
         onClose={() => setOpen(null)}
@@ -256,16 +460,20 @@ export default function VendorScorecardsPage() {
               <Fact label="Orders placed" value={formatCount(openCard.orders)} />
               <Fact label="Ordered" value={money(openCard.spend)} />
               <Fact label="Orders due in the window" value={formatCount(openCard.orders_due)} />
-              <Fact label="Received by the promised day" value={rateText(openCard.on_time_rate)} />
-              <Fact label="Received in full" value={rateText(openCard.in_full_rate)} />
+              <Fact
+                label="Units received by the promised day"
+                value={rateText(openCard.on_time_rate)}
+              />
+              <Fact label="Units received in full" value={rateText(openCard.in_full_rate)} />
               <Fact label="Order to receipt" value={daysText(openCard.lead_time_days)} />
               <Fact
                 label="Still owed on overdue orders"
                 value={
-                  openCard.overdue_orders ? formatQuantity(openCard.overdue_quantity) : 'Nothing'
+                  openCard.overdue_orders ? formatDecimal(openCard.overdue_quantity, 4) : 'Nothing'
                 }
               />
-              <Fact label="Billed at the ordered price" value={rateText(openCard.price_rate)} />
+              <Fact label="Bill lines compared" value={formatCount(openCard.billed_lines)} />
+              <Fact label="Price within tolerance" value={rateText(openCard.price_rate)} />
               <Fact label="Receipts" value={formatCount(openCard.receipts)} />
               <Fact label="Receipts without a problem" value={rateText(openCard.quality_rate)} />
             </dl>
