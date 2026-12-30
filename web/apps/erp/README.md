@@ -108,6 +108,13 @@ module, screen and pin counts. Use the shared `EntityTablePage` for record lists
 `?view=review` layout pairs the filtered queue with the selected record, keeping row actions
 and permissions in the owning module. Approval screens start in Review and keep their list view.
 
+### Record details
+
+In a record sheet or review queue, search by field name or displayed value. Pin a field
+to put it first on that screen across records. The preference stores only the field key.
+**Copy values** copies the displayed scalar fields, including zero and false, as plain
+text. Search narrows the copy. For line tables and JSON, use the individual field controls.
+
 ## Adding an ERP domain
 
 Create `web/modules/<domain>/<id>/module.ts` with a default export using `defineModule` from `@linearbits/sdk`. The registry discovers it by glob, so there is no central table to edit; run `make menu` to add it to the sidebar and launcher:

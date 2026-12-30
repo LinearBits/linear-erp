@@ -151,6 +151,7 @@ function RecordFields({
   return (
     <>
       <RecordProperties
+        key={id}
         surface={surface}
         record={record}
         context={{ ...context, refLabels }}
