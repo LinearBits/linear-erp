@@ -6,8 +6,9 @@ import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/forma
 import { shapeReceivables, type RawFinanceMetrics } from '@erp/kit/insightsMetrics';
 import { callErpFunction } from '@erp-platform/api/client';
 import { StatTile } from '@erp/components/charts/StatParts';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { type ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { loadFinanceMetrics, loadInventoryStats, loadPayrollYear } from '../lib/data';
 import {
   pivotPath,
@@ -40,19 +41,24 @@ export function useHubReads(
   const today = localIsoDay();
   const { from, to } = presetWindow(range, today);
   const year = Number(today.slice(0, 4));
-  const sales = useErpResource(shown.sales ? `reports:hub:sales:${from}:${to}` : null, (signal) =>
-    callErpFunction<RawSalesAnalytics>(
-      'getSalesAnalytics',
-      { date_from: from, date_to: to, product_limit: 5 },
-      signal,
-    ),
+  const sales = useReviewResource(
+    shown.sales ? `reports:hub:sales:${from}:${to}` : null,
+    (signal) =>
+      callErpFunction<RawSalesAnalytics>(
+        'getSalesAnalytics',
+        { date_from: from, date_to: to, product_limit: 5 },
+        signal,
+      ),
   );
-  const finance = useErpResource(shown.finance ? 'reports:hub:finance' : null, loadFinanceMetrics);
-  const inventory = useErpResource(
+  const finance = useReviewResource(
+    shown.finance ? 'reports:hub:finance' : null,
+    loadFinanceMetrics,
+  );
+  const inventory = useReviewResource(
     shown.inventory ? 'reports:hub:inventory' : null,
     loadInventoryStats,
   );
-  const payroll = useErpResource(shown.people ? `reports:hub:payroll:${year}` : null, (signal) =>
+  const payroll = useReviewResource(shown.people ? `reports:hub:payroll:${year}` : null, (signal) =>
     loadPayrollYear(year, signal),
   );
   return { sales, finance, inventory, payroll, salesWindow: { from, to }, year };
@@ -131,6 +137,7 @@ export function SalesArea({
 
 export function FinanceArea({ resource }: { readonly resource: ErpResource<RawFinanceMetrics> }) {
   const currency = useErpCurrency();
+  const invoicesOn = useErpCan()('invoices:view');
   const view = useMemo(
     () => (resource.data ? shapeReceivables(resource.data) : null),
     [resource.data],
@@ -142,7 +149,7 @@ export function FinanceArea({ resource }: { readonly resource: ErpResource<RawFi
       icon={HandCoinsIcon}
       title="Money owed"
       meta="Open sales invoices, as of today"
-      more={{ label: 'Invoices', to: INVOICES_BY_DUE }}
+      more={invoicesOn ? { label: 'Invoices', to: INVOICES_BY_DUE } : undefined}
       pivots={[
         {
           label: 'Payments by method',
@@ -171,7 +178,7 @@ export function FinanceArea({ resource }: { readonly resource: ErpResource<RawFi
                 value={money(v.overdue)}
                 hint={`${formatCount(v.overdueCount)} past due`}
                 tone={v.overdue > 0 ? 'bad' : 'good'}
-                to={INVOICES_BY_DUE}
+                to={invoicesOn ? INVOICES_BY_DUE : undefined}
               />
               <StatTile label="Received" value={money(v.received)} hint="Payments in" tone="good" />
             </Tiles>
@@ -218,7 +225,11 @@ export function InventoryArea({ resource }: { readonly resource: ErpResource<Raw
         {(v) => (
           <>
             <Tiles>
-              <StatTile label="Products" value={formatCount(v.products)} hint="Tracked in stock" />
+              <StatTile
+                label="Products"
+                value={v.incomplete ? '—' : formatCount(v.products)}
+                hint="Tracked in stock"
+              />
               <StatTile
                 label="Stock value"
                 value={v.value === null ? '—' : formatMoney(v.value, v.currency ?? currency)}
@@ -226,21 +237,25 @@ export function InventoryArea({ resource }: { readonly resource: ErpResource<Raw
               />
               <StatTile
                 label="Low stock"
-                value={formatCount(v.low)}
+                value={v.incomplete ? '—' : formatCount(v.low)}
                 hint="Products at or below reorder level"
                 tone={v.low > 0 ? 'warn' : 'good'}
                 to={LOW_STOCK}
               />
               <StatTile
                 label="Out of stock"
-                value={formatCount(v.out)}
+                value={v.incomplete ? '—' : formatCount(v.out)}
                 hint="Nothing on hand"
                 tone={v.out > 0 ? 'bad' : 'good'}
               />
             </Tiles>
-            {v.products > 0 && (
+            {!v.incomplete && v.products > 0 && (
               <ShareMeter
-                caption="Products above their reorder level"
+                caption={
+                  v.low > 0 && v.out > 0
+                    ? 'At most this share is above reorder level'
+                    : 'Products above their reorder level'
+                }
                 percent={v.healthyShare * 100}
                 good={90}
                 fair={70}

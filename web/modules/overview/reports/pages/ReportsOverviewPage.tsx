@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3Icon,
+  BookOpenTextIcon,
   CalendarClockIcon,
   Grid3x3Icon,
   LandmarkIcon,
@@ -16,7 +17,7 @@ import {
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
@@ -43,6 +44,7 @@ import {
   HUB_RANGES,
   isHubRange,
   REPORT_LIBRARY,
+  salesReportPath,
   type HubRange,
 } from '../lib/reportsHub';
 import { PIVOTS_PREF } from '../components/OverviewArea';
@@ -58,6 +60,7 @@ const LIBRARY_VIEWS = [
 
 const LIBRARY_ICONS: Readonly<Record<string, LucideIcon>> = {
   sales: BarChart3Icon,
+  transactions: BookOpenTextIcon,
   pivot: Grid3x3Icon,
   schedules: CalendarClockIcon,
   audit: ScrollTextIcon,
@@ -99,8 +102,27 @@ export default function ReportsOverviewPage() {
   const library = REPORT_LIBRARY.filter(
     (r) => on(r.backendModules) && can(r.permission) && (r.needs ?? []).every(can),
   );
+  const categories = [...new Set(library.map((r) => r.category))].sort();
+  const category = categories.find((value) => value === params.get('category')) ?? '';
+  const favorites = params.get('favorites') === '1';
+  const alphabetical = params.get('sort') === 'name';
   const matches = matchTerms(query);
-  const visible = library.filter((r) => matches(r.category, r.title, r.description));
+  const visible = library
+    .filter(
+      (r) =>
+        (!category || r.category === category) &&
+        (!favorites || pinnedIds.includes(r.id)) &&
+        matches(r.category, r.title, r.description),
+    )
+    .sort((a, b) =>
+      alphabetical
+        ? a.title.localeCompare(b.title)
+        : Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)),
+    );
+  const clearFilters = () => {
+    setQuery('');
+    update({ category: null, favorites: null });
+  };
   const areaList = (
     <>
       {areas.sales && <SalesArea range={range} reads={reads} />}
@@ -163,93 +185,124 @@ export default function ReportsOverviewPage() {
               <ErpToolbar
                 label="Report library"
                 start={
-                  <SearchField
-                    label="Search reports"
-                    value={query}
-                    onChange={setQuery}
-                    onClear={() => setQuery('')}
-                    className="w-full max-w-sm"
-                    slashFocus
-                  />
+                  <>
+                    <SearchField
+                      label="Search reports"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      className="w-full max-w-sm"
+                      slashFocus
+                    />
+                    <select
+                      className={INPUT_CLS}
+                      aria-label="Report category"
+                      value={category}
+                      onChange={(event) => update({ category: event.target.value })}
+                    >
+                      <option value="">All categories</option>
+                      {categories.map((item) => (
+                        <option key={item} value={item}>
+                          {item}
+                        </option>
+                      ))}
+                    </select>
+                    <ErpSwitch
+                      label="Favorites only"
+                      checked={favorites}
+                      onChange={(enabled) => update({ favorites: enabled ? '1' : null })}
+                    />
+                  </>
                 }
                 end={
-                  <ViewToggle
-                    label="Report layout"
-                    options={LIBRARY_VIEWS}
-                    value={view}
-                    onChange={setView}
-                  />
+                  <>
+                    <select
+                      className={INPUT_CLS}
+                      aria-label="Sort reports"
+                      value={alphabetical ? 'name' : ''}
+                      onChange={(event) => update({ sort: event.target.value })}
+                    >
+                      <option value="">Favorites first</option>
+                      <option value="name">Name A–Z</option>
+                    </select>
+                    <ViewToggle
+                      label="Report layout"
+                      options={LIBRARY_VIEWS}
+                      value={view}
+                      onChange={setView}
+                    />
+                  </>
                 }
               />
               {!visible.length ? (
                 <NoMatches
                   query={query}
-                  hint="Try a report name, category or keyword."
-                  onClear={() => setQuery('')}
+                  hint={
+                    favorites
+                      ? 'Pin a report to keep it in favorites, or clear the filters.'
+                      : 'Try a report name, category or keyword.'
+                  }
+                  onClear={clearFilters}
                 />
               ) : (
                 <ErpGrid as="ul" min={view === 'list' ? '100%' : '15rem'}>
-                  {[...visible]
-                    .sort(
-                      (a, b) => Number(pinnedIds.includes(b.id)) - Number(pinnedIds.includes(a.id)),
-                    )
-                    .map((report) => {
-                      const Icon = LIBRARY_ICONS[report.id] ?? BarChart3Icon;
-                      const pinned = pinnedIds.includes(report.id);
-                      return (
-                        <li
-                          key={report.id}
-                          data-erp-hue={hueForCategory(report.category)}
-                          className="relative"
+                  {visible.map((report) => {
+                    const Icon = LIBRARY_ICONS[report.id] ?? BarChart3Icon;
+                    const pinned = pinnedIds.includes(report.id);
+                    return (
+                      <li
+                        key={report.id}
+                        data-erp-hue={hueForCategory(report.category)}
+                        className="relative"
+                      >
+                        <Link
+                          to={report.id === 'sales' ? salesReportPath(range) : report.to}
+                          className={cn(
+                            focusRing,
+                            'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border pe-9',
+                            view === 'list' ? 'items-center px-3 py-2' : 'p-3',
+                          )}
                         >
-                          <Link
-                            to={report.to}
+                          <span aria-hidden="true" className="erp-chip size-8">
+                            <Icon className="size-4" />
+                          </span>
+                          <span
                             className={cn(
-                              focusRing,
-                              'erp-card flex h-full min-w-0 items-start gap-2.5 rounded-[var(--radius)] border pe-9',
-                              view === 'list' ? 'items-center px-3 py-2' : 'p-3',
+                              'min-w-0 flex-1',
+                              view === 'list' &&
+                                'md:grid md:grid-cols-[minmax(9rem,1fr)_3fr] md:items-center md:gap-4',
                             )}
                           >
-                            <span aria-hidden="true" className="erp-chip size-8">
-                              <Icon className="size-4" />
+                            <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
+                              {report.title}
                             </span>
-                            <span
-                              className={cn(
-                                'min-w-0 flex-1',
-                                view === 'list' &&
-                                  'md:grid md:grid-cols-[minmax(9rem,1fr)_3fr] md:items-center md:gap-4',
-                              )}
-                            >
-                              <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
-                                {report.title}
-                              </span>
-                              <span className={cn(chromeText.xs, 'block text-ink3')}>
-                                {report.description}
-                              </span>
+                            <span className={cn(chromeText.xs, 'block text-ink3')}>
+                              {report.description}
                             </span>
-                          </Link>
-                          <button
-                            tabIndex={0}
-                            type="button"
-                            aria-pressed={pinned}
-                            aria-label={`${pinned ? 'Unpin' : 'Pin'} ${report.title}`}
-                            title={pinned ? 'Unpin favorite report' : 'Pin favorite report'}
-                            onClick={() => togglePin(report.id)}
-                            className={cn(
-                              focusRing,
-                              'absolute end-2 top-2 grid size-6 place-items-center rounded text-ink3 transition-colors hover:bg-surface-200 hover:text-ink',
-                              pinned && 'text-accent-text',
-                            )}
-                          >
-                            <StarIcon
-                              aria-hidden="true"
-                              className="size-3.5"
-                              fill={pinned ? 'currentColor' : 'none'}
-                            />
-                          </button>
-                        </li>
-                      );
-                    })}
+                          </span>
+                        </Link>
+                        <button
+                          tabIndex={0}
+                          type="button"
+                          aria-pressed={pinned}
+                          aria-label={`${pinned ? 'Unpin' : 'Pin'} ${report.title}`}
+                          title={pinned ? 'Unpin favorite report' : 'Pin favorite report'}
+                          onClick={() => togglePin(report.id)}
+                          className={cn(
+                            focusRing,
+                            'absolute end-2 top-2 grid size-6 place-items-center rounded text-ink3 transition-colors hover:bg-surface-200 hover:text-ink',
+                            pinned && 'text-accent-text',
+                          )}
+                        >
+                          <StarIcon
+                            aria-hidden="true"
+                            className="size-3.5"
+                            fill={pinned ? 'currentColor' : 'none'}
+                          />
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ErpGrid>
               )}
             </ErpStack>

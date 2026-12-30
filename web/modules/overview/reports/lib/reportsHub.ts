@@ -153,6 +153,15 @@ export const REPORT_LIBRARY: readonly ReportLink[] = [
     category: 'Sales',
   },
   {
+    id: 'transactions',
+    title: 'Transactions',
+    description: 'Ledger entries, debits and credits by account and period.',
+    to: erpModulePath('reports', 'transactions'),
+    permission: 'journalentry:view',
+    backendModules: ['accounting'],
+    category: 'Finance',
+  },
+  {
     id: 'pivot',
     title: 'Pivot builder',
     description: 'Group any record type by two fields and total a measure. Download as CSV.',
