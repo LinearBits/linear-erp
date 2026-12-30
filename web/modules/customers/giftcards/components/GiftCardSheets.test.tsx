@@ -41,6 +41,13 @@ function sheet(card: ErpRecord, onReplaceCard = vi.fn()) {
 }
 
 describe('CardSheet', () => {
+  it('uses the effective expiry even if the stored status still says active', () => {
+    render(sheet({ ...CARD, status: 'ACTIVE', expiry_date: '2020-01-01' }));
+    expect(screen.getByRole('button', { name: 'Extend expiry' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Top up' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Replace card' })).toBeNull();
+  });
+
   it('keeps focus in the sheet when cancelling removes the Cancel card button', () => {
     const view = render(sheet({ ...CARD, balance: 0, status: 'ACTIVE' }));
     screen.getByRole('button', { name: 'Cancel card' }).focus();

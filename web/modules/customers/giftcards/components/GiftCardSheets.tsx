@@ -22,6 +22,7 @@ import {
   canTopUp,
   cardCurrency,
   cardStatus,
+  effectiveCardStatus,
   formatDay,
   keepsValueNote,
 } from '../lib/giftCards';
@@ -147,7 +148,7 @@ export function CardSheet({
   const customerId = typeof card['customer_id'] === 'string' ? card['customer_id'] : '';
   const balance = Number(card['balance']) || 0;
   const initial = Number(card['initial_balance']) || 0;
-  const status = cardStatus(card['status']);
+  const status = cardStatus(effectiveCardStatus(card));
   const keepsValue = mayEdit ? keepsValueNote(card, money(balance)) : null;
   const heroRef = useRef<HTMLDivElement>(null);
   // Cancelling removes the focused Cancel card button; keep focus in the sheet.

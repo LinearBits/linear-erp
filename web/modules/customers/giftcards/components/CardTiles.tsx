@@ -6,7 +6,7 @@ import { formatMoney } from '@erp/kit/format';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { BalanceBar } from './BalanceBar';
-import { cardCurrency, cardStatus, formatDay } from '../lib/giftCards';
+import { cardCurrency, cardStatus, effectiveCardStatus, formatDay } from '../lib/giftCards';
 
 const TILE_MIN = '15rem';
 
@@ -87,7 +87,7 @@ export function CardTiles({
                 <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate font-mono text-ink')}>
                   {String(card['card_number'] ?? '—')}
                 </span>
-                <StatusChip option={cardStatus(card['status'])} />
+                <StatusChip option={cardStatus(effectiveCardStatus(card))} />
               </span>
               <span className="flex items-baseline gap-1.5">
                 <span className="text-xl font-semibold tabular-nums text-ink">
