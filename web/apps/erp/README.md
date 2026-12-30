@@ -363,7 +363,7 @@ export and Art. 17 erasure coverage):
 - **PriceTag Studio (`erp-price-tags`), Developer Tools (`erp-dev-tools`), and Reports Saved Pivots
   (`erp-reports`)**: sync label projects (`modules/sales/price-tags/store/persistence.ts`), saved
   cron/epoch/UUID items (`modules/automation/dev-tools/shared/storage.ts`), and report pivot configurations
-  (`modules/overview/reports/useSavedPivots.ts`) to PostgreSQL.
+  (`modules/overview/reports/hooks/useSavedPivots.ts`) to PostgreSQL. The pivot library places saved reports and templates beside the builder on wide screens and in a disclosure on small screens. Record relationships traces the reference fields between the reporting sources the current role can read. The People directory can show or hide its permitted columns.
 
 ## Design system
 

@@ -56,8 +56,8 @@ import {
 import { PivotGrid } from '../components/PivotGrid';
 import { PivotSettings } from '../components/PivotSettings';
 import { EmptyPanel, Notice, ReportLoading } from '../components/ReportParts';
-import { ReadyPivotsMenu } from '../components/ReadyPivotsMenu';
-import { SavedPivotsMenu } from '../components/SavedPivotsMenu';
+import { PivotLibrary } from '../components/PivotLibrary';
+import { PivotRelationships } from '../components/PivotRelationships';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { useQueryPatch } from '../hooks/useReportParams';
 import { useSavedPivots } from '../hooks/useSavedPivots';
@@ -341,16 +341,6 @@ export default function PivotPage() {
         entity &&
         rowDim && (
           <>
-            {setup && <ReadyPivotsMenu available={available} current={setup} />}
-            {setup && (
-              <SavedPivotsMenu
-                saved={saved}
-                onChange={updateSaved}
-                current={setup}
-                suggestedName={suggestPivotName(entity.label, rowDim.label, colDim?.label ?? null)}
-                entityLabel={(id) => PIVOT_ENTITIES.find((e) => e.id === id)?.label ?? id}
-              />
-            )}
             <ReportCsvButton
               title={`Pivot ${entity.label} by ${rowDim.label}${colDim ? ` and ${colDim.label}` : ''}`}
               header={csv?.[0]?.map(String) ?? [rowDim.label, valueLabel]}
@@ -366,65 +356,84 @@ export default function PivotPage() {
         )
       }
     >
-      <ErpStack>
-        {entity && rowDim && (
-          <>
-            <PivotSettings
-              available={available}
-              entity={entity}
-              rowDim={rowDim}
-              colDim={colDim}
-              measure={measure}
-              update={update}
-            />
-            <ErpToolbar
-              label="Pivot view"
-              print="params"
-              start={
-                <>
-                  <Segments
-                    label="Period"
-                    options={PIVOT_PERIODS}
-                    value={period}
-                    onChange={(next) =>
-                      update({ period: next === DEFAULT_PIVOT_PERIOD ? null : next })
-                    }
-                  />
-                  <span className={cn(chromeText.xs, 'text-ink3')}>
-                    {period === 'all'
-                      ? `Every record, by ${entity.dateLabel.toLowerCase()}`
-                      : `By ${entity.dateLabel.toLowerCase()}, up to today`}
-                  </span>
-                </>
-              }
-              end={
-                <>
-                  {view === 'table' && colDim && (
-                    <ErpSwitch checked={heat} onChange={setHeat} label="Heat map" />
-                  )}
-                  <ViewToggle
-                    label="Show as"
-                    options={VIEW_OPTIONS}
-                    value={view}
-                    onChange={(next) =>
-                      update({ view: next === 'table' ? null : next }, { push: true })
-                    }
-                  />
-                </>
-              }
-            />
-          </>
+      <div
+        className={cn(
+          'min-w-0',
+          setup && 'grid items-start gap-3 xl:grid-cols-[15rem_minmax(0,1fr)]',
         )}
-        {resource.data && resource.lastError && (
-          <RefreshFailed
-            quiet
-            what="the records"
-            error={resource.lastError}
-            onRetry={resource.reload}
+      >
+        {entity && rowDim && setup && (
+          <PivotLibrary
+            available={available}
+            current={setup}
+            saved={saved}
+            onChange={updateSaved}
+            suggestedName={suggestPivotName(entity.label, rowDim.label, colDim?.label ?? null)}
           />
         )}
-        {body}
-      </ErpStack>
+        <div className="min-w-0">
+          <ErpStack>
+            {entity && rowDim && (
+              <>
+                <PivotSettings
+                  available={available}
+                  entity={entity}
+                  rowDim={rowDim}
+                  colDim={colDim}
+                  measure={measure}
+                  update={update}
+                />
+                <ErpToolbar
+                  label="Pivot view"
+                  print="params"
+                  start={
+                    <>
+                      <Segments
+                        label="Period"
+                        options={PIVOT_PERIODS}
+                        value={period}
+                        onChange={(next) =>
+                          update({ period: next === DEFAULT_PIVOT_PERIOD ? null : next })
+                        }
+                      />
+                      <span className={cn(chromeText.xs, 'text-ink3')}>
+                        {period === 'all'
+                          ? `Every record, by ${entity.dateLabel.toLowerCase()}`
+                          : `By ${entity.dateLabel.toLowerCase()}, up to today`}
+                      </span>
+                    </>
+                  }
+                  end={
+                    <>
+                      {view === 'table' && colDim && (
+                        <ErpSwitch checked={heat} onChange={setHeat} label="Heat map" />
+                      )}
+                      <ViewToggle
+                        label="Show as"
+                        options={VIEW_OPTIONS}
+                        value={view}
+                        onChange={(next) =>
+                          update({ view: next === 'table' ? null : next }, { push: true })
+                        }
+                      />
+                    </>
+                  }
+                />
+              </>
+            )}
+            {resource.data && resource.lastError && (
+              <RefreshFailed
+                quiet
+                what="the records"
+                error={resource.lastError}
+                onRetry={resource.reload}
+              />
+            )}
+            {entity && <PivotRelationships available={available} reportEntity={entity} />}
+            {body}
+          </ErpStack>
+        </div>
+      </div>
       {entity && (
         <PivotDrilldownSheet
           selection={drilldown && drilldown.table === table ? drilldown.selection : null}
