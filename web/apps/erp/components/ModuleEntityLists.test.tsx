@@ -6,29 +6,16 @@ import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { listEntities } from '@erp-platform/api/client';
+import { RecordActionReview } from './RecordActionReview';
 import { EntityTablePage } from './EntityTablePage';
-import assets from '../../../modules/finance/assets/module';
-import budgeting from '../../../modules/finance/budgeting/module';
-import finance from '../../../modules/finance/finance/module';
-import purchasing from '../../../modules/finance/purchasing/module';
-import tax from '../../../modules/finance/tax/module';
-import catalog from '../../../modules/operations/catalog/module';
-import events from '../../../modules/operations/events/module';
-import inventory from '../../../modules/operations/inventory/module';
-import operations from '../../../modules/operations/operations/module';
-import support from '../../../modules/operations/support/module';
-const modules = [
-  assets,
-  budgeting,
-  finance,
-  purchasing,
-  tax,
-  catalog,
-  events,
-  inventory,
-  operations,
-  support,
-];
+import type { PlatformModule } from '@linearbits/sdk';
+
+const modules = Object.values(
+  import.meta.glob<PlatformModule>('../../../modules/*/*/module.ts', {
+    eager: true,
+    import: 'default',
+  }),
+);
 
 vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
@@ -101,5 +88,39 @@ it.each(features)(
     fireEvent.click(screen.getByTitle('Saved views'));
     fireEvent.click(screen.getByRole('button', { name: 'Baseline list' }));
     expect(search.value).toBe('');
+  },
+);
+
+const actions = features.flatMap(({ path, surface }) =>
+  (surface.actions ?? []).map((action) => ({
+    path,
+    action,
+    title: surface.noun,
+  })),
+);
+it.each(actions)(
+  '$path/$action.id finds, previews and copies the eligible configured action',
+  async ({ action, title }) => {
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    const preview = vi.fn();
+    const record = title + ' 123';
+    render(
+      <RecordActionReview title={record} actions={[action]} onPreview={preview} busy={false} />,
+    );
+    fireEvent.click(screen.getByText(/Review available actions/));
+    const search = screen.getByLabelText('Find a record action');
+    fireEvent.change(search, { target: { value: 'unmatched-fixture-phrase' } });
+    expect(screen.getByText('No matching actions')).toBeTruthy();
+    fireEvent.change(search, { target: { value: action.label } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview ' + action.label }));
+    expect(preview).toHaveBeenCalledWith(action);
+    fireEvent.click(screen.getByLabelText('Copy ' + action.label + ' summary'));
+    await waitFor(() =>
+      expect(copy).toHaveBeenCalledWith(
+        [record, action.label, action.confirm, action.input?.label, action.reason?.label]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+    );
   },
 );
