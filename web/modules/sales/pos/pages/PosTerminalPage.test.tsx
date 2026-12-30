@@ -120,6 +120,9 @@ describe('PosTerminalPage', () => {
     verifyTerminal.mockResolvedValueOnce(null);
     const token = 'b'.repeat(64);
     const detect = vi.fn(async () => [{ rawValue: `/erp/pos/pair#pair=${token}` }]);
+    const bitmap = { close: vi.fn() };
+    const decode = vi.fn(async () => bitmap);
+    vi.stubGlobal('createImageBitmap', decode);
     vi.stubGlobal(
       'BarcodeDetector',
       class {
@@ -131,7 +134,9 @@ describe('PosTerminalPage', () => {
     const file = new File(['image'], 'pair.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
     expect(await screen.findByDisplayValue(token)).toBeTruthy();
-    expect(detect).toHaveBeenCalledWith(file);
+    expect(decode).toHaveBeenCalledWith(file);
+    expect(detect).toHaveBeenCalledWith(bitmap);
+    expect(bitmap.close).toHaveBeenCalledOnce();
     expect(claimPairingCode).not.toHaveBeenCalled();
   });
 

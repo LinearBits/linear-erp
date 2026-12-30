@@ -8,7 +8,7 @@ interface DetectedCode {
 }
 
 interface BarcodeDetectorLike {
-  detect: (source: HTMLVideoElement | Blob) => Promise<DetectedCode[]>;
+  detect: (source: HTMLVideoElement | Blob | ImageBitmap) => Promise<DetectedCode[]>;
 }
 
 type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
@@ -30,12 +30,17 @@ export async function readQrImage(file: File): Promise<string> {
     throw new Error('Choose a QR image up to 10 MB.');
   }
   const detector = new Detector({ formats: ['qr_code'] });
-  const codes = await detector.detect(file);
-  const value = codes[0]?.rawValue?.trim();
-  if (!value || codes.length !== 1) {
-    throw new Error('Choose an image with exactly one pairing QR code.');
+  const bitmap = typeof createImageBitmap === 'function' ? await createImageBitmap(file) : null;
+  try {
+    const codes = await detector.detect(bitmap ?? file);
+    const value = codes[0]?.rawValue?.trim();
+    if (!value || codes.length !== 1) {
+      throw new Error('Choose an image with exactly one pairing QR code.');
+    }
+    return value;
+  } finally {
+    bitmap?.close();
   }
-  return value;
 }
 
 export function isCameraScannerSupported(): boolean {
