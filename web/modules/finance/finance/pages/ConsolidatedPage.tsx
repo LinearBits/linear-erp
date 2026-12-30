@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Building2Icon } from 'lucide-react';
-import { EmptyState } from '@linearbits/sdk/ui';
+import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { currencyMinorUnits, formatDate, formatList, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -44,9 +44,10 @@ export default function ConsolidatedPage() {
   const { from, to } = period.range;
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
   const rates = useMemo(() => usableRates(typed), [typed]);
 
-  const report = useErpResource<ConsolidatedStatements>(
+  const report = useReviewResource<ConsolidatedStatements>(
     period.problem
       ? null
       : `fn:getConsolidatedStatements:${from}:${to}:${chosen.join(',')}:${JSON.stringify(rates)}`,
@@ -77,6 +78,19 @@ export default function ConsolidatedPage() {
     [data, eliminated],
   );
   const foreign = data ? otherCurrencies(data.companies, data.currency) : [];
+  const sameCurrency = data?.companies.filter((c) => c.currency === currency) ?? [];
+  const stale = report.lastError || report.error;
+  const pendingRate = foreign.some(({ currency: code }) => {
+    const draft = drafts[code] ?? '';
+    return draft !== (typed[code] ?? '') || (draft !== '' && !rates[code]);
+  });
+  const exportDisabled = Boolean(
+    period.problem ||
+    report.loading ||
+    stale ||
+    pendingRate ||
+    included.length !== data?.profit_loss.length,
+  );
   const alone = data && data.companies.length < 2;
   const headers = [...names, ...(eliminated ? [BETWEEN_THEM] : []), 'Total'];
 
@@ -146,6 +160,27 @@ export default function ConsolidatedPage() {
               landmark
             >
               <ErpStack tight className="p-3">
+                <div className="flex flex-wrap gap-2">
+                  <Btn variant="quiet" disabled={chosen.length === 0} onClick={() => setChosen([])}>
+                    All companies
+                  </Btn>
+                  {sameCurrency.length > 0 && sameCurrency.length < data.companies.length && (
+                    <Btn variant="quiet" onClick={() => setChosen(sameCurrency.map((c) => c.id))}>
+                      Only {currency} companies
+                    </Btn>
+                  )}
+                  {Object.values(drafts).some(Boolean) && (
+                    <Btn
+                      variant="quiet"
+                      onClick={() => {
+                        setDrafts({});
+                        setTyped({});
+                      }}
+                    >
+                      Reset rates
+                    </Btn>
+                  )}
+                </div>
                 <CompanyChoice
                   companies={data.companies}
                   chosen={chosen.length > 0 ? chosen : included.map((c) => c.id)}
@@ -159,6 +194,8 @@ export default function ConsolidatedPage() {
                         company={c}
                         currency={data.currency}
                         typed={typed[c.currency] ?? ''}
+                        draft={drafts[c.currency] ?? ''}
+                        onChange={(text) => setDrafts((now) => ({ ...now, [c.currency]: text }))}
                         day={c.rate_day ? formatDate(c.rate_day) : ''}
                         onCommit={(text) => setTyped((now) => ({ ...now, [c.currency]: text }))}
                       />
@@ -167,7 +204,13 @@ export default function ConsolidatedPage() {
                 )}
               </ErpStack>
             </ErpSection>
-            {report.error && <Notice>{report.error}</Notice>}
+            {stale && (
+              <Notice tone="warn">{stale} Refresh the statements before downloading.</Notice>
+            )}
+            {report.loading && <Notice>Updating the statements…</Notice>}
+            {pendingRate && (
+              <Notice>Apply the rate with Enter or leave the field to update the figures.</Notice>
+            )}
             {data.missing_rates.length > 0 ? (
               <Notice tone="warn">
                 {`Enter a rate for ${formatList(data.missing_rates)} to add these companies up.`}
@@ -199,7 +242,7 @@ export default function ConsolidatedPage() {
                           ...line.amounts.map((a) => (a === null ? '' : a.toFixed(decimals))),
                         ])
                       }
-                      disabled={lines.length === 0}
+                      disabled={exportDisabled || lines.length === 0}
                     />
                   }
                   headers={headers}
@@ -208,6 +251,7 @@ export default function ConsolidatedPage() {
                 />
                 {data.mismatches.length > 0 && <ConsolidatedMismatches report={data} />}
                 <ConsolidatedTrialBalance
+                  exportDisabled={exportDisabled}
                   report={data}
                   headers={names}
                   eliminated={eliminated}

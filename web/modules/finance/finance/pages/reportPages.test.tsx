@@ -647,6 +647,59 @@ describe('ConsolidatedPage', () => {
     );
   });
 
+  it('selects companies by currency and restores all companies', () => {
+    show(report);
+    fireEvent.click(screen.getByRole('button', { name: 'Only USD companies' }));
+    expect(screen.getByRole('checkbox', { name: /Europe Co/ })).toHaveProperty('checked', false);
+    fireEvent.click(screen.getByRole('button', { name: 'All companies' }));
+    expect(screen.getByRole('checkbox', { name: /Europe Co/ })).toHaveProperty('checked', true);
+  });
+
+  it('filters eliminations and totals only the visible accounts', () => {
+    show({
+      ...report,
+      trial_balance: [
+        { ...report.trial_balance[0], elimination: -100, total: 700 },
+        report.trial_balance[1],
+      ],
+    });
+    fireEvent.click(screen.getByRole('switch', { name: 'Intercompany eliminations only' }));
+    const balance = screen.getByRole('table', { name: 'Trial balance of the companies' });
+    expect(within(balance).getByRole('row', { name: /^Filtered total/ }).textContent).toBe(
+      'Filtered total$700.00$0.00',
+    );
+    fireEvent.change(screen.getByLabelText('Find consolidated accounts'), {
+      target: { value: '4000' },
+    });
+    expect(screen.getByText('No matching accounts')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /trial balance .*CSV/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(
+      within(screen.getByRole('table', { name: 'Trial balance of the companies' })).getByText(
+        'Sales',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('blocks both downloads for an unapplied rate and restores stored rates', () => {
+    show(report);
+    const field = screen.getByLabelText('1 EUR in USD');
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.blur(field);
+    for (const button of screen.getAllByRole('button', { name: /CSV/ })) {
+      expect(button).toHaveProperty('disabled', true);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Reset rates' }));
+    expect(field).toHaveProperty('value', '');
+    expect(screen.getByRole('button', { name: /trial balance .*CSV/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('keeps at least one company ticked', () => {
     show(report);
     fireEvent.click(screen.getByRole('checkbox', { name: /Europe Co/ }));
