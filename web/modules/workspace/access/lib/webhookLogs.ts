@@ -22,6 +22,7 @@ export type DeliveryOutcome = (typeof DELIVERY_OUTCOMES)[number]['value'];
 
 export interface DeliveryRow {
   readonly id: string;
+  readonly webhookId?: string;
   readonly event: string;
   readonly url: string;
   readonly statusCode: number;
@@ -53,6 +54,7 @@ export function readDeliveries(payload: unknown): {
       const snapshot = r['payload_snapshot'];
       return {
         id: text(r['id']),
+        webhookId: text(r['webhook_id']),
         event: text(r['event']),
         url: text(r['url']),
         statusCode: num(r['status_code']),
