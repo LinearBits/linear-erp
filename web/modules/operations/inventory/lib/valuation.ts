@@ -1,4 +1,5 @@
 import { num, str } from '@erp/kit/supplyStock';
+import { matchTerms } from '@erp/kit/termSearch';
 
 /** One stock level valued at its unit cost (`getInventoryValuation`). */
 export interface ValuationRow {
@@ -12,6 +13,7 @@ export interface ValuationRow {
   readonly status: 'valued' | 'no_cost' | 'negative';
   /** Stock still held by a deleted product. */
   readonly deleted: boolean;
+  readonly missingCost?: boolean;
 }
 
 export interface ValuationReport {
@@ -45,8 +47,7 @@ export function normalizeValuation(raw: unknown): ValuationReport {
     const quantity = num(row['quantity']);
     const unitCost = num(row['unit_cost']);
     const negative = row['negative_stock'] === true || quantity < 0;
-    const noCost =
-      !negative && (row['cost_unknown'] === true || (quantity !== 0 && unitCost === 0));
+    const missingCost = row['cost_unknown'] === true || (quantity !== 0 && unitCost === 0);
     return {
       productId: str(row['product_id']),
       productName: str(row['product_name']) || 'Product unavailable',
@@ -56,7 +57,8 @@ export function normalizeValuation(raw: unknown): ValuationReport {
       unitCost,
       // A negative line at zero cost comes back as -0 ("-EGP 0.00").
       value: num(row['total_value']) || 0,
-      status: negative ? 'negative' : noCost ? 'no_cost' : 'valued',
+      status: negative ? 'negative' : missingCost ? 'no_cost' : 'valued',
+      missingCost,
       deleted: row['product_deleted'] === true,
     };
   });
@@ -149,18 +151,28 @@ export interface ValuationFilter {
   readonly query: string;
   readonly warehouseId: string;
   readonly status: '' | ValuationRow['status'];
+  readonly productId?: string;
+  readonly issue?: string;
+}
+
+export function needsCost(row: ValuationRow): boolean {
+  return row.missingCost ?? row.status === 'no_cost';
 }
 
 export function filterValuation(
   rows: readonly ValuationRow[],
   filter: ValuationFilter,
 ): ValuationRow[] {
-  const needle = filter.query.trim().toLowerCase();
+  const matches = matchTerms(filter.query);
   return rows.filter(
     (row) =>
       (!filter.warehouseId || (row.warehouseId || row.warehouseName) === filter.warehouseId) &&
       (!filter.status || row.status === filter.status) &&
-      (!needle || row.productName.toLowerCase().includes(needle)),
+      (!filter.productId || filter.productId === row.productId) &&
+      (filter.issue !== 'deleted' || row.deleted) &&
+      (filter.issue !== 'cost' || needsCost(row)) &&
+      (filter.issue !== 'review' || row.deleted || needsCost(row) || row.status === 'negative') &&
+      matches(row.productName, row.productId, row.warehouseName),
   );
 }
 

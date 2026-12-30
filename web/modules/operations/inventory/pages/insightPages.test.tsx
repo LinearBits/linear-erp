@@ -516,7 +516,7 @@ import MovementFlowPage from './MovementFlowPage';
 import BatchExpiryPage from './BatchExpiryPage';
 import LowStockPage from './LowStockPage';
 import ValuationReportPage from './ValuationReportPage';
-import { normalizeClosingValuation } from '../lib/valuation';
+import { normalizeClosingValuation, normalizeValuation } from '../lib/valuation';
 import CogsReportPage from './CogsReportPage';
 import LandedCostPage from './LandedCostPage';
 import SerialTracePage from './SerialTracePage';
@@ -1128,6 +1128,62 @@ describe('LowStockPage', () => {
 });
 
 describe('ValuationReportPage', () => {
+  it('finds missing costs even on negative lines and focuses the same product across warehouses', () => {
+    reads['entity:StockLevel:valuation'] = {
+      data: normalizeValuation({
+        rows: [
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w1',
+            warehouse_name: 'Main',
+            quantity: -2,
+            cost_unknown: true,
+          },
+          {
+            product_id: 'p1',
+            product_name: 'Bolt',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            quantity: 5,
+            unit_cost: 2,
+            total_value: 10,
+          },
+          {
+            product_id: 'p2',
+            product_name: 'Nut',
+            warehouse_id: 'w2',
+            warehouse_name: 'Annex',
+            quantity: 4,
+            unit_cost: 1,
+            product_deleted: true,
+          },
+        ],
+      }),
+      error: null,
+    };
+    show(ValuationReportPage, '/erp/inventory/valuation?issue=cost&warehouse=w1');
+    const table = screen.getByRole('table', { name: /Stock valuation/ });
+    expect(within(table).getByText('Unknown')).toBeTruthy();
+    expect(within(table).getByText('Negative stock')).toBeTruthy();
+    fireEvent.click(within(table).getByRole('button', { name: 'Show Bolt across warehouses' }));
+    expect(where()).toBe('/erp/inventory/valuation?product=p1');
+    expect(within(table).getByText('Annex')).toBeTruthy();
+    expect(within(table).getByText('$10.00', { selector: 'tfoot td' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /All products · Bolt/ }));
+    fireEvent.change(screen.getByLabelText('Review stock'), { target: { value: 'deleted' } });
+    expect(within(table).getByText('Nut', { exact: false })).toBeTruthy();
+    expect(within(table).queryByText('Bolt')).toBeNull();
+  });
+
+  it('does not silently substitute current stock for an invalid closing date', () => {
+    show(ValuationReportPage, '/erp/inventory/valuation?as_of=9999-12-31');
+    expect(screen.getByText('Choose a valid date through today.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: /Stock valuation/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show stock now' }));
+    expect(screen.getByRole('table', { name: /Stock valuation/ })).toBeTruthy();
+  });
+
   it('values the stock and keeps a search in the address until it is cleared', async () => {
     show(ValuationReportPage, '/erp/inventory/valuation');
     expect(screen.getByLabelText('Valuation')).toBeTruthy();
