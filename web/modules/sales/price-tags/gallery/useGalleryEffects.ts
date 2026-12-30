@@ -3,6 +3,7 @@ import { pageFromPathname } from '../components/app/appNavigation';
 import { isTypingTarget } from '../lib/typingTarget';
 import {
   readGalleryParams,
+  galleryView,
   readGalleryTemplateId,
   recordedSheetState,
   withSheetState,
@@ -10,8 +11,30 @@ import {
   type GalleryFilter,
 } from './galleryState';
 
+export interface GalleryHistory {
+  filter: GalleryFilter;
+  query: string;
+  templateId: string | null;
+  view: ReturnType<typeof galleryView>;
+  open: boolean;
+}
+
+export function readGalleryHistory(): GalleryHistory {
+  const search = typeof window === 'undefined' ? '' : window.location.search;
+  const templateId = readGalleryTemplateId(search);
+  return {
+    ...readGalleryParams(search),
+    view: galleryView(search),
+    templateId,
+    open:
+      typeof window !== 'undefined' &&
+      (recordedSheetState(window.history.state) ?? Boolean(templateId)),
+  };
+}
+
 export function useGalleryEffects({
   filter,
+  view,
   query,
   activeId,
   defaultTemplateId,
@@ -21,19 +44,21 @@ export function useGalleryEffects({
   onPopParams,
 }: {
   filter: GalleryFilter;
+  view: ReturnType<typeof galleryView>;
   query: string;
   activeId: string;
   defaultTemplateId: string;
   sheetVisible: boolean;
   sheetCloseRef: RefObject<HTMLButtonElement | null>;
   searchRef: RefObject<HTMLInputElement | null>;
-  onPopParams(next: { filter: GalleryFilter; query: string; templateId: string | null }): void;
+  onPopParams(next: GalleryHistory): void;
 }): void {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const page = pageFromPathname(window.location.pathname);
       if (page !== 'templates' && page !== 'labels') return;
       const next = writeGallerySearch(window.location.search, {
+        ...view,
         filter,
         query,
         template: activeId === defaultTemplateId ? null : activeId,
@@ -46,18 +71,13 @@ export function useGalleryEffects({
       );
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [filter, query, activeId, defaultTemplateId]);
+  }, [filter, query, activeId, defaultTemplateId, view]);
 
   useEffect(() => {
     const handlePop = () => {
       const page = pageFromPathname(window.location.pathname);
       if (page !== 'templates' && page !== 'labels') return;
-      const next = readGalleryParams(window.location.search);
-      onPopParams({
-        filter: next.filter,
-        query: next.query,
-        templateId: readGalleryTemplateId(window.location.search),
-      });
+      onPopParams(readGalleryHistory());
     };
     window.addEventListener('popstate', handlePop);
     return () => window.removeEventListener('popstate', handlePop);

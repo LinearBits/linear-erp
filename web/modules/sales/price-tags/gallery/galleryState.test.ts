@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   availableSearchSuggestions,
+  arrangeGallery,
+  galleryView,
   countGalleryFilters,
   countGridColumns,
   customSizeBelowMinimum,
@@ -76,6 +78,23 @@ const catalog: GalleryTemplate[] = [
 ];
 
 describe('gallery url params', () => {
+  it('orders default stock by area or name and filters by shape without changing source order', () => {
+    const samples = [
+      { name: 'B', defaultSizeId: 'shelf-105x74' },
+      { name: 'C', defaultSizeId: 'shelf-38x25' },
+      { name: 'A', defaultSizeId: 'hangtag-50x90' },
+    ];
+    expect(
+      arrangeGallery(samples, galleryView('?order=size&shape=landscape')).map((item) => item.name),
+    ).toEqual(['C', 'B']);
+    expect(arrangeGallery(samples, galleryView('?order=name')).map((item) => item.name)).toEqual([
+      'A',
+      'B',
+      'C',
+    ]);
+    expect(samples[0]?.name).toBe('B');
+  });
+
   it('reads a known filter and trimmed query', () => {
     expect(readGalleryParams('?filter=grocery&q=%20coffee%20')).toEqual({
       filter: 'grocery',
