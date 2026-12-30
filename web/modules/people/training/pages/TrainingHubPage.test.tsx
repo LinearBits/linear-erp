@@ -34,7 +34,7 @@ const enrollments = {
   truncated: false,
 };
 const failing = { enrollments: false, refresh: false };
-const read: { courses: typeof courses } = { courses };
+const read: { courses: typeof courses; enrollments: typeof enrollments } = { courses, enrollments };
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -51,7 +51,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
           data: key?.startsWith('entity:TrainingCourse:')
             ? read.courses
             : key?.startsWith('entity:TrainingEnrollment:')
-              ? enrollments
+              ? read.enrollments
               : undefined,
           loading: false,
           error:
@@ -89,6 +89,7 @@ afterEach(() => {
   failing.enrollments = false;
   failing.refresh = false;
   read.courses = courses;
+  read.enrollments = enrollments;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -115,6 +116,57 @@ const courseNames = () =>
 const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent ?? '');
 
 describe('TrainingHubPage', () => {
+  it('shows expired completions and lets staff filter and export the follow-up list', () => {
+    const expired = {
+      id: 'expired',
+      course_id: 'c2',
+      employee_id: 'e2',
+      status: 'completed',
+      expires_at: '2000-12-31',
+      completed_at: '1999-12-31',
+    };
+    const late = {
+      id: 'late',
+      course_id: 'c1',
+      employee_id: 'e1',
+      status: 'assigned',
+      due_date: '2000-01-01',
+    };
+    read.enrollments = { items: [late, expired], total: 2, truncated: false };
+    renderHub();
+    const list = within(screen.getByRole('list', { name: 'Training follow-up' }));
+    expect(list.getByRole('link', { name: /Data safety.*Expired/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Follow-up status' }), {
+      target: { value: 'expired' },
+    });
+    expect(list.queryByText('Onboarding')).toBeNull();
+    const download = screen.getByRole('button', { name: /Download list/ });
+    expect(download).toHaveProperty('disabled', false);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find training follow-up' }), {
+      target: { value: 'ONB-1' },
+    });
+    expect(screen.getByText('No matching follow-ups')).toBeTruthy();
+    expect(download).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('list', { name: 'Training follow-up' })).toBeTruthy();
+  });
+
+  it('shows overdue assignments beyond the old eight-row cutoff', () => {
+    const items = Array.from({ length: 18 }, (_, index) => ({
+      id: `late-${index}`,
+      course_id: 'c1',
+      employee_id: `e${index}`,
+      status: 'assigned',
+      due_date: '2000-01-01',
+    }));
+    read.enrollments = { items, total: items.length, truncated: false };
+    renderHub();
+    const list = within(screen.getByRole('list', { name: 'Training follow-up' }));
+    expect(list.getAllByRole('link')).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Show more (6 remaining)' }));
+    expect(list.getAllByRole('link')).toHaveLength(18);
+  });
+
   it('shows each course’s enrollment figures once enrollments are read', () => {
     renderHub();
     expect(screen.getByRole('list', { name: 'Onboarding enrollments by status' })).toBeTruthy();

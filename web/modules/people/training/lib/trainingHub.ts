@@ -223,6 +223,7 @@ export interface TrainingSummary {
   readonly overdue: readonly Enrollment[];
   readonly expiring: readonly Enrollment[];
   readonly expired: number;
+  readonly expiredRows: readonly Enrollment[];
 }
 
 /** Overdue soonest-due first; expiring soonest first. A renewed completion no longer expires. */
@@ -240,6 +241,9 @@ export function summarizeTraining(
     (e) => e.completed,
   );
   const current = completions.filter((e) => !renewed(e));
+  const expiredRows = current
+    .filter((e) => isExpired(e, today))
+    .sort((a, b) => (b.expires ?? '').localeCompare(a.expires ?? ''));
   return {
     counts,
     enrolled: counts.assigned + counts.in_progress + counts.completed,
@@ -250,7 +254,8 @@ export function summarizeTraining(
     expiring: current
       .filter((e) => isExpiring(e, today, horizon))
       .sort((a, b) => (a.expires ?? '').localeCompare(b.expires ?? '')),
-    expired: current.filter((e) => isExpired(e, today)).length,
+    expired: expiredRows.length,
+    expiredRows,
   };
 }
 

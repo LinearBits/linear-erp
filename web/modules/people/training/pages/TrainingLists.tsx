@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2Icon } from 'lucide-react';
 import {
   Chip,
+  Btn,
+  INPUT_CLS,
   chromeText,
   cn,
   EmptyState,
@@ -12,9 +15,10 @@ import {
 } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { learnCourseHref, learnProgressLabel } from '@erp/kit/learnTraining';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { enrollmentLink } from '../lib/links';
 import {
   enrollmentStatusLabel,
@@ -27,8 +31,11 @@ import { LearnLink } from './LearnLink';
 
 export interface AttentionItem {
   readonly e: Enrollment;
-  readonly kind: 'overdue' | 'expiring';
+  readonly kind: 'overdue' | 'expiring' | 'expired';
 }
+
+const ATTENTION_STEP = 12;
+const KINDS = { overdue: 'Overdue', expiring: 'Expiring soon', expired: 'Expired' } as const;
 
 function EmployeeAndCourse({
   employee,
@@ -47,7 +54,7 @@ function EmployeeAndCourse({
   );
 }
 
-/** Training past its due date, then completions about to lapse. */
+/** Open assignments past due and the latest completions due for renewal. */
 export function AttentionList({
   items,
   loading,
@@ -64,6 +71,24 @@ export function AttentionList({
   readonly nameOf: (id: string) => string;
   readonly courseById: ReadonlyMap<string, Course>;
 }) {
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const [limit, setLimit] = useState(ATTENTION_STEP);
+  const needle = query.trim().toLowerCase();
+  const matching = items.filter(({ e, kind }) => {
+    if (filter && filter !== kind) return false;
+    const course = courseById.get(e.courseId);
+    return (
+      !needle ||
+      [nameOf(e.employeeId), course?.name, course?.code].some((value) =>
+        value?.toLowerCase().includes(needle),
+      )
+    );
+  });
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    setLimit(ATTENTION_STEP);
+  };
   return (
     <div className="p-[var(--erp-panel-pad,0.75rem)]">
       {error ? (
@@ -76,37 +101,105 @@ export function AttentionList({
         <EmptyState
           icon={<CheckCircle2Icon />}
           title="Nothing late or lapsing"
-          hint="Training past its due date, and completions expiring in 30 days, show here."
+          hint="Overdue assignments, expired completions, and those expiring in 30 days show here."
         />
       ) : (
-        <ul aria-label="Overdue and expiring training" className="m-0 flex list-none flex-col p-0">
-          {items.map(({ e, kind }) => {
-            const day = kind === 'overdue' ? e.due : e.expires;
-            return (
-              <li key={e.id}>
-                <Link
-                  to={enrollmentLink(e.id)}
-                  className={cn(
-                    focusRing,
-                    RADIUS_CTRL,
-                    '-mx-1.5 flex min-w-0 items-center gap-2 px-1.5 py-1.5 hover:bg-panel2',
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <EmployeeAndCourse
-                      employee={nameOf(e.employeeId)}
-                      detail={courseById.get(e.courseId)?.name ?? 'Course'}
-                    />
-                  </span>
-                  <Chip tone={kind === 'overdue' ? 'bad' : 'warn'} icon={null} className="shrink-0">
-                    {kind === 'overdue' ? 'Due' : 'Expires'}{' '}
-                    {day && <Timestamp value={day} show="short" />}
-                  </Chip>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Find training follow-up"
+              placeholder="Employee or course"
+              className="min-w-40 flex-1"
+              value={query}
+              onChange={changeQuery}
+              onClear={() => changeQuery('')}
+              clearLabel="Clear follow-up search"
+            />
+            <select
+              className={cn(INPUT_CLS, 'w-auto')}
+              aria-label="Follow-up status"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value);
+                setLimit(ATTENTION_STEP);
+              }}
+            >
+              <option value="">All follow-ups</option>
+              {Object.entries(KINDS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ReportCsvButton
+              title="Training follow-up"
+              label="Download list"
+              csvOnly
+              disabled={matching.length === 0}
+              header={['Employee', 'Course', 'Reason', 'Date']}
+              rows={() =>
+                matching.map(({ e, kind }) => [
+                  nameOf(e.employeeId),
+                  courseById.get(e.courseId)?.name ?? '',
+                  KINDS[kind],
+                  kind === 'overdue' ? e.due : e.expires,
+                ])
+              }
+            />
+          </div>
+          {matching.length === 0 ? (
+            <NoMatches
+              bare
+              title="No matching follow-ups"
+              onClear={() => {
+                setFilter('');
+                changeQuery('');
+              }}
+            />
+          ) : (
+            <ul aria-label="Training follow-up" className="m-0 flex list-none flex-col p-0">
+              {matching.slice(0, limit).map(({ e, kind }) => {
+                const day = kind === 'overdue' ? e.due : e.expires;
+                return (
+                  <li key={e.id}>
+                    <Link
+                      to={enrollmentLink(e.id)}
+                      className={cn(
+                        focusRing,
+                        RADIUS_CTRL,
+                        '-mx-1.5 flex min-w-0 items-center gap-2 px-1.5 py-1.5 hover:bg-panel2',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <EmployeeAndCourse
+                          employee={nameOf(e.employeeId)}
+                          detail={courseById.get(e.courseId)?.name ?? 'Course'}
+                        />
+                      </span>
+                      <Chip
+                        tone={kind === 'expiring' ? 'warn' : 'bad'}
+                        icon={null}
+                        className="shrink-0"
+                      >
+                        {kind === 'overdue' ? 'Due' : kind === 'expired' ? 'Expired' : 'Expires'}{' '}
+                        {day && <Timestamp value={day} show="short" />}
+                      </Chip>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {matching.length > limit && (
+            <Btn
+              size="sm"
+              variant="quiet"
+              onClick={() => setLimit((count) => count + ATTENTION_STEP)}
+            >
+              Show more ({formatCount(matching.length - limit)} remaining)
+            </Btn>
+          )}
+        </>
       )}
     </div>
   );
