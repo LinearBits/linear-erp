@@ -125,7 +125,7 @@ describe('ImportWizardPage', () => {
     const Back = () => {
       const navigate = useNavigate();
       return (
-        <button type="button" onClick={() => void navigate(-1)}>
+        <button type="button" tabIndex={0} onClick={() => void navigate(-1)}>
           Previous target
         </button>
       );

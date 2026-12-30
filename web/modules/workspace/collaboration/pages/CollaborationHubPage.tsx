@@ -58,6 +58,7 @@ function PageControls({
   return (
     <div className={cn(chromeText.xs, 'flex items-center justify-end gap-3 p-2 text-ink2')}>
       <button
+        tabIndex={page === 1 ? -1 : 0}
         type="button"
         className="disabled:opacity-50"
         disabled={page === 1}
@@ -67,6 +68,7 @@ function PageControls({
       </button>
       <span>Page {formatCount(page)}</span>
       <button
+        tabIndex={page * size >= (total ?? 0) ? -1 : 0}
         type="button"
         className="disabled:opacity-50"
         disabled={page * size >= (total ?? 0)}
@@ -203,6 +205,7 @@ export default function CollaborationHubPage() {
           title="No tasks on this page"
           action={
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 setPriority(null);

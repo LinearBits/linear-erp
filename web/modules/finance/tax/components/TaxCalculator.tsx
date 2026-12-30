@@ -115,6 +115,7 @@ export function TaxCalculator({
         onChange={(value) => setIncluded(value === 'gross')}
       />
       <button
+        tabIndex={0}
         type="button"
         className={cn(chromeText.xs, 'self-end cursor-pointer text-ink2 underline hover:text-ink')}
         onClick={() => {

@@ -102,6 +102,7 @@ function useGalleryOptions<T extends TemplateDefinition>({
             </select>
             {source && !visible.length && (
               <button
+                tabIndex={0}
                 type="button"
                 className={cn(chromeText.sm, 'underline')}
                 onClick={() => setSource(null)}
@@ -120,7 +121,7 @@ function MissingTemplate({ onOpen }: Pick<GalleryProps, 'onOpen'>) {
   return (
     <p className={cn(chromeText.sm, 'text-ink2')} role="status">
       This template is unavailable.{' '}
-      <button type="button" className="underline" onClick={() => onOpen(null)}>
+      <button type="button" tabIndex={0} className="underline" onClick={() => onOpen(null)}>
         Clear template link
       </button>
     </p>

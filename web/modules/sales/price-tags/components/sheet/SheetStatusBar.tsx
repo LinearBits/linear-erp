@@ -81,6 +81,7 @@ export function SheetStatusBar({
       <div className="sheet-statusbar__pages" role="group" aria-label="Pages">
         {pageCount > 2 && (
           <button
+            tabIndex={safePage === 0 ? -1 : 0}
             type="button"
             className="sheet-icon-button"
             disabled={safePage === 0}
@@ -146,6 +147,7 @@ export function SheetStatusBar({
         </button>
         {pageCount > 2 && (
           <button
+            tabIndex={safePage >= lastPage ? -1 : 0}
             type="button"
             className="sheet-icon-button"
             disabled={safePage >= lastPage}
@@ -196,6 +198,7 @@ export function SheetStatusBar({
           Fit
         </button>
         <button
+          tabIndex={0}
           type="button"
           className={`sheet-icon-button sheet-icon-button--text${zoomMode === 'width' ? ' is-active' : ''}`}
           aria-pressed={zoomMode === 'width'}

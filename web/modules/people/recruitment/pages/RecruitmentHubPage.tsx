@@ -327,6 +327,7 @@ export default function RecruitmentHubPage() {
                       title="No roles match this deadline"
                       action={
                         <button
+                          tabIndex={0}
                           type="button"
                           className={panelLink}
                           onClick={() => setDeadline(null)}
@@ -417,7 +418,12 @@ export default function RecruitmentHubPage() {
                     icon={<UserPlusIcon />}
                     title="No recent applications in this stage"
                     action={
-                      <button type="button" className={panelLink} onClick={() => setStage(null)}>
+                      <button
+                        type="button"
+                        tabIndex={0}
+                        className={panelLink}
+                        onClick={() => setStage(null)}
+                      >
                         All stages
                       </button>
                     }
@@ -450,6 +456,7 @@ export default function RecruitmentHubPage() {
               page > 1 || sessions.data?.hasMore ? (
                 <>
                   <button
+                    tabIndex={page === 1 || sessions.loading ? -1 : 0}
                     type="button"
                     className={panelLink}
                     disabled={page === 1 || sessions.loading}
@@ -458,6 +465,7 @@ export default function RecruitmentHubPage() {
                     Previous interviews
                   </button>
                   <button
+                    tabIndex={!sessions.data?.hasMore || sessions.loading ? -1 : 0}
                     type="button"
                     className={panelLink}
                     disabled={!sessions.data?.hasMore || sessions.loading}

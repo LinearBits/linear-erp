@@ -288,6 +288,7 @@ export function GalleryToolbar({
             <option value="size">Smallest first</option>
           </select>
           <button
+            tabIndex={0}
             className="button button--small"
             type="button"
             onClick={async () => {

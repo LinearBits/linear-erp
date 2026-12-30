@@ -161,6 +161,7 @@ export function PastDueList({
       <ErpGrid min="6.5rem">
         {aging.map((bucket) => (
           <button
+            tabIndex={bucket.count ? 0 : -1}
             key={bucket.key}
             type="button"
             aria-pressed={active?.key === bucket.key}

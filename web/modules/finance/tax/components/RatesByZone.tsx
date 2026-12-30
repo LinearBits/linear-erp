@@ -286,6 +286,7 @@ function ZoneTable({
                   )}
                   {onCompare && selectedZoneId && zone.id !== selectedZoneId && (
                     <button
+                      tabIndex={0}
                       type="button"
                       data-print="hide"
                       aria-label={`Compare tax in ${zone.name}`}
