@@ -402,6 +402,47 @@ describe('SalesDocumentView', () => {
     expect(screen.queryByRole('dialog', { name: 'Invoice part of the order' })).toBeNull();
   });
 
+  it('reviews the remaining lines and invoices only the included ones after clearing quantities', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'order-1',
+      order_number: 'SO-1',
+      status: 'processing',
+      items: [
+        { product_name: 'Bolt', quantity: 4, unit_price: 10, delivered_quantity: 2 },
+        { product_name: 'Nut', quantity: 3, unit_price: 2 },
+      ],
+    };
+    invoke.mockResolvedValueOnce({ invoice_id: 'inv-2' });
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/order?id=order-1']}>
+        <SalesDocumentView kind="order" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Invoice part' }));
+    const sheet = within(screen.getByRole('dialog', { name: 'Invoice part of the order' }));
+    expect(
+      sheet.getByText('1 line selected · 2 lines left open · 0 lines beyond delivered quantities'),
+    ).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Everything open' }));
+    expect(
+      sheet.getByText('2 lines selected · 0 lines left open · 2 lines beyond delivered quantities'),
+    ).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Skip Bolt, line 1' }));
+    expect(
+      sheet.getByRole('button', { name: 'Everything open' }).getAttribute('aria-pressed'),
+    ).toBe('false');
+    fireEvent.click(sheet.getByRole('button', { name: 'Clear quantities' }));
+    fireEvent.click(sheet.getByRole('button', { name: 'Create invoice' }));
+    expect(sheet.getByText('Enter a quantity on at least one line.')).toBeTruthy();
+    fireEvent.click(sheet.getByRole('button', { name: 'Include Nut, line 2' }));
+    await act(async () => fireEvent.click(sheet.getByRole('button', { name: 'Create invoice' })));
+    expect(invoke).toHaveBeenCalledWith('invoiceSalesOrder', {
+      sales_order_id: 'order-1',
+      lines: [{ line: 1, quantity: 3 }],
+    });
+  });
+
   it('asks which invoice a credit note applies to, with or without warehouse access', () => {
     denied.add('warehouse:view');
     doc.error = null;
