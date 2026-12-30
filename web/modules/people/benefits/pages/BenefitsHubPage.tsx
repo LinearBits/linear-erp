@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   Building2Icon,
   HeartHandshakeIcon,
@@ -11,13 +11,14 @@ import { chromeText, cn } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { localIsoDay } from '@erp/kit/days';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { LoadFailed as CompactLoadFailed, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpGrid, ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import {
   ENROLLMENT_FIELDS,
@@ -30,6 +31,7 @@ import {
 } from '../lib/benefitsHub';
 import { enrollmentsPath, plansPath } from '../lib/paths';
 import { EnrollmentMix } from '../components/EnrollmentMix';
+import { EnrollmentReview } from '../components/EnrollmentReview';
 import { PlanCostTable } from '../components/PlanCostTable';
 
 /**
@@ -42,15 +44,17 @@ export default function BenefitsHubPage() {
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const canEnrollments = can('benefit_enrollments:view');
+  const [includeScheduled, setIncludeScheduled] = useState(false);
+  const today = localIsoDay();
 
-  const plans = useErpResource('entity:BenefitPlan:benefits-hub', (signal) =>
+  const plans = useReviewResource('entity:BenefitPlan:benefits-hub', (signal) =>
     collectPages(
       (page, size) =>
         listEntities('BenefitPlan', { page, size, sort: 'name', fields: PLAN_FIELDS, signal }),
       { maxPages: 2 },
     ),
   );
-  const enrollments = useErpResource(
+  const enrollments = useReviewResource(
     canEnrollments ? 'entity:BenefitEnrollment:benefits-hub-active' : null,
     (signal) =>
       collectPages(
@@ -77,8 +81,8 @@ export default function BenefitsHubPage() {
     [enrollments.data],
   );
   const summary = useMemo(
-    () => summarizeBenefits(planRows, enrollmentRows),
-    [planRows, enrollmentRows],
+    () => summarizeBenefits(planRows, enrollmentRows, today, includeScheduled),
+    [planRows, enrollmentRows, today, includeScheduled],
   );
   const activePlans = planRows.filter((p) => p.status === 'active').length;
   const ready = Boolean(plans.data) && (!canEnrollments || Boolean(enrollments.data));
@@ -106,7 +110,9 @@ export default function BenefitsHubPage() {
     plans.reload();
     enrollments.reload();
   };
-  const staleError = failure ? null : (plans.error ?? enrollments.error);
+  const staleError = failure
+    ? null
+    : (plans.lastError ?? plans.error ?? enrollments.lastError ?? enrollments.error);
 
   const costTable = (
     <PlanCostTable
@@ -115,7 +121,7 @@ export default function BenefitsHubPage() {
       canEnrollments={canEnrollments}
       canCreatePlan={can('benefit_plans:create')}
       ready={ready}
-      failed={Boolean(plans.error || enrollments.error)}
+      failed={Boolean(staleError)}
     />
   );
 
@@ -138,6 +144,23 @@ export default function BenefitsHubPage() {
         {staleError && (
           <CompactLoadFailed quiet what="the latest figures" error={staleError} onRetry={reload} />
         )}
+        {ready && canEnrollments && summary.scheduled > 0 && (
+          <ErpToolbar
+            label="Scheduled coverage"
+            start={
+              <span className={cn(chromeText.sm, 'text-ink')}>
+                {countOf(summary.scheduled, 'scheduled start')}
+              </span>
+            }
+            end={
+              <ErpSwitch
+                label="Include scheduled starts"
+                checked={includeScheduled}
+                onChange={setIncludeScheduled}
+              />
+            }
+          />
+        )}
         {failure ? (
           <LoadFailed title={failure.title} error={failure.error} onRetry={failure.retry} />
         ) : !ready ? (
@@ -154,14 +177,22 @@ export default function BenefitsHubPage() {
             {canEnrollments && (
               <>
                 <StatTile
-                  label="Active enrollments"
+                  label={
+                    includeScheduled && summary.scheduled
+                      ? 'Current and scheduled'
+                      : 'Active enrollments'
+                  }
                   value={formatCount(summary.activeEnrollments)}
-                  hint={`${countOf(summary.employees, 'employee')} covered`}
+                  hint={`${countOf(summary.employees, 'employee')} ${includeScheduled && summary.scheduled ? 'in projection' : 'covered'}`}
                   icon={UsersIcon}
                   to={`${enrollmentsPath}?status=active`}
                 />
                 <StatTile
-                  label="Monthly cost"
+                  label={
+                    includeScheduled && summary.scheduled
+                      ? 'Projected monthly cost'
+                      : 'Monthly cost'
+                  }
                   value={money(summary.totalMonthly)}
                   hint="Employee and company share"
                   icon={WalletIcon}
@@ -234,6 +265,16 @@ export default function BenefitsHubPage() {
           </SplitView>
         ) : (
           costTable
+        )}
+        {canEnrollments && ready && enrollmentRows.length > 0 && (
+          <EnrollmentReview
+            enrollments={enrollmentRows}
+            plans={planRows}
+            today={today}
+            currency={currency}
+            canEnroll={activePlans > 0 && can('benefit_enrollments:create')}
+            canNameEmployees={can('employees:view')}
+          />
         )}
       </ErpStack>
     </ErpPage>

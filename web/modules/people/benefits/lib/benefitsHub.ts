@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { isoDayOf, localIsoDay } from '@erp/kit/days';
 
 /**
  * Benefit costs as payroll charges them: each active enrollment's monthly
@@ -23,6 +24,7 @@ export const ENROLLMENT_FIELDS = [
   'id',
   'employee_id',
   'benefit_plan_id',
+  'enrollment_date',
   'coverage_level',
   'employee_cost',
   'employer_cost',
@@ -52,6 +54,7 @@ export interface Enrollment {
   readonly id: string;
   readonly employeeId: string;
   readonly planId: string;
+  readonly start?: string | undefined;
   readonly coverage: string;
   readonly employeeCost: number | null;
   readonly employerCost: number | null;
@@ -91,6 +94,7 @@ export function toEnrollment(record: ErpRecord): Enrollment | null {
     id,
     employeeId: text(record['employee_id']),
     planId: text(record['benefit_plan_id']),
+    start: isoDayOf(record['enrollment_date']) ?? '',
     coverage: text(record['coverage_level']) || 'employee',
     employeeCost: amount(record['employee_cost']),
     employerCost: amount(record['employer_cost']),
@@ -110,6 +114,7 @@ export interface PlanCost {
 export interface BenefitsSummary {
   readonly plans: readonly PlanCost[];
   readonly activeEnrollments: number;
+  readonly scheduled: number;
   /** Distinct employees with at least one active enrollment. */
   readonly employees: number;
   readonly employeeMonthly: number;
@@ -135,6 +140,8 @@ function ranked(counts: Map<string, number>) {
 export function summarizeBenefits(
   plans: readonly Plan[],
   enrollments: readonly Enrollment[],
+  today = localIsoDay(),
+  includeScheduled = false,
 ): BenefitsSummary {
   const planById = new Map(plans.map((p) => [p.id, p]));
   const perPlan = new Map<string, { enrolled: number; employee: number; employer: number }>();
@@ -144,8 +151,13 @@ export function summarizeBenefits(
   let employeeMonthly = 0;
   let employerMonthly = 0;
   let activeEnrollments = 0;
+  let scheduled = 0;
   for (const e of enrollments) {
     if (e.status !== 'active') continue;
+    if (e.start && e.start > today) {
+      scheduled += 1;
+      if (!includeScheduled) continue;
+    }
     const plan = planById.get(e.planId);
     const employee = e.employeeCost ?? plan?.employeeCost ?? 0;
     const employer = e.employerCost ?? plan?.employerCost ?? 0;
@@ -185,6 +197,7 @@ export function summarizeBenefits(
   return {
     plans: rows,
     activeEnrollments,
+    scheduled,
     employees: covered,
     employeeMonthly,
     employerMonthly,

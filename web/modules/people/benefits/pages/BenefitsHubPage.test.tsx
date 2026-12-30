@@ -8,6 +8,21 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const PLANS = 'entity:BenefitPlan:benefits-hub';
 const ENROLLMENTS = 'entity:BenefitEnrollment:benefits-hub-active';
+const saved = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob: saved }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+vi.mock('@erp/hooks/useRefLabels', () => ({
+  useRefLabels: () =>
+    new Map([
+      ['e1', 'Ada Lovelace'],
+      ['e2', 'Omar'],
+      ['e3', 'Lee'],
+    ]),
+  readLabelsOnly: (labels: ReadonlyMap<string, string>) => labels,
+}));
 const failing = new Set<string>();
 const stale = new Set<string>();
 const denied = new Set<string>();
@@ -57,6 +72,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 import BenefitsHubPage from './BenefitsHubPage';
 
 afterEach(() => {
+  saved.mockReset();
   cleanup();
   failing.clear();
   stale.clear();
@@ -135,6 +151,110 @@ function planOrder(): string[] {
 }
 
 describe('BenefitsHubPage', () => {
+  it('finds enrollments, opens the matching record and exports visible coverage only', async () => {
+    loadPlans();
+    answers[ENROLLMENTS] = {
+      items: [
+        {
+          id: 'n1',
+          employee_id: 'e1',
+          benefit_plan_id: 'p1',
+          status: 'active',
+          coverage_level: 'family',
+          enrollment_date: '2999-01-01',
+        },
+        {
+          id: 'n2',
+          employee_id: 'e2',
+          benefit_plan_id: 'p2',
+          status: 'active',
+          coverage_level: 'employee',
+          enrollment_date: '2025-01-01',
+        },
+      ],
+      total: 2,
+      truncated: false,
+    };
+    renderHub();
+    fireEvent.click(screen.getByRole('button', { name: /Enrollment review/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Coverage level' }), {
+      target: { value: 'family' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Enrollment timing' }), {
+      target: { value: 'scheduled' },
+    });
+    const table = within(screen.getByRole('table', { name: 'Enrollment review' }));
+    expect(table.getByRole('link', { name: 'Ada Lovelace' }).getAttribute('href')).toContain(
+      'record=n1',
+    );
+    expect(table.queryByText('Omar')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible enrollments as CSV' }));
+    const csv = await saved.mock.calls[0]![0].text();
+    expect(csv).toContain('Ada Lovelace');
+    expect(csv).toContain('2999-01-01');
+    expect(csv).not.toContain('Omar');
+  });
+
+  it('does not show a new enrollment action or employee names without the corresponding grants', () => {
+    loadPlans();
+    denied.add('employees:view');
+    denied.add('benefit_enrollments:create');
+    renderHub();
+    fireEvent.click(screen.getByRole('button', { name: /Enrollment review/ }));
+    expect(screen.queryByText('Ada Lovelace')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'New enrollment' })).toBeNull();
+  });
+
+  it('shows scheduled enrollments separately and previews their effect on monthly costs', () => {
+    loadPlans();
+    answers[ENROLLMENTS] = {
+      items: [
+        {
+          id: 'n1',
+          employee_id: 'e1',
+          benefit_plan_id: 'p1',
+          status: 'active',
+          enrollment_date: '2999-01-01',
+        },
+      ],
+      total: 1,
+      truncated: false,
+    };
+    renderHub();
+    expect(screen.getByText('1 scheduled start')).toBeTruthy();
+    const kpis = within(screen.getByLabelText('Benefits at a glance'));
+    expect(kpis.getAllByText('$0.00').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('switch', { name: 'Include scheduled starts' }));
+    expect(kpis.getAllByText('$200.00')).toHaveLength(2);
+  });
+
+  it('filters by tax treatment and keeps missing-plan warnings visible', () => {
+    loadPlans();
+    answers[PLANS] = {
+      items: [{ ...plan('p1', 'Medical', 50, 150), pre_tax: true }],
+      total: 3,
+      truncated: true,
+    };
+    renderHub();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tax treatment' }), {
+      target: { value: 'pre-tax' },
+    });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find benefit plans' }), {
+      target: { value: 'medical' },
+    });
+    expect(screen.getByText(/2 enrollments could not be matched/)).toBeTruthy();
+    expect(planOrder()).toEqual(['Medical']);
+  });
+
+  it('projects quarterly costs without changing the monthly summary', () => {
+    loadPlans();
+    renderHub();
+    fireEvent.click(screen.getByRole('switch', { name: 'Quarterly projection' }));
+    const table = screen.getByRole('table', { name: 'Quarterly projection by plan' });
+    expect(within(table).getByText('All plans').closest('tr')?.textContent).toContain('$720.00');
+    expect(screen.getByText('Monthly cost')).toBeTruthy();
+  });
+
   it('projects only matching plans and keeps the visible cost total separate from the hub', () => {
     loadPlans();
     renderHub();

@@ -24,6 +24,13 @@ afterEach(() => {
 });
 
 describe('benefits module', () => {
+  it('limits the new enrollment picker to active benefit plans', () => {
+    const surface = benefits.entities?.find((item) => item.id === 'enrollments');
+    expect(surface?.fields.find((field) => field.key === 'benefit_plan_id')?.refFilter).toEqual({
+      status: 'active',
+    });
+  });
+
   it("ends coverage on the company's today, not the browser's", async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     // 1 Dec, 02:00 UTC is still 30 Nov in New York.
