@@ -11,6 +11,7 @@ import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErp
 import { useBins } from '@erp/hooks/useBins';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
@@ -45,22 +46,24 @@ const FIRST_LINE: readonly TransferLine[] = [blankLine(0)];
 function linesAskedFor(
   asked: TransferDraft['items'],
   stockRows: readonly ErpRecord[],
-): { readonly lines: readonly TransferLine[]; readonly missing: number } {
+): { readonly lines: readonly TransferLine[]; readonly missing: number; readonly reduced: number } {
+  let reduced = 0;
   const lines = asked.flatMap(({ productId, variantId, quantity }, key) => {
     const row = stockRows.find(
       (r) => text(r, 'product_id') === productId && text(r, 'product_variant_id') === variantId,
     );
-    return row
-      ? [
-          {
-            ...blankLine(key),
-            stockId: String(row.id),
-            quantity: String(Math.min(quantity, availableQuantity(row))),
-          },
-        ]
-      : [];
+    if (!row) return [];
+    const available = availableQuantity(row);
+    if (quantity > available) reduced++;
+    return [
+      {
+        ...blankLine(key),
+        stockId: String(row.id),
+        quantity: String(Math.min(quantity, available)),
+      },
+    ];
   });
-  return { lines, missing: asked.length - lines.length };
+  return { lines, missing: asked.length - lines.length, reduced };
 }
 
 /**
@@ -76,7 +79,8 @@ export default function NewTransferPage() {
   const [asked, setAsked] = useState(() => readTransferLink(query));
   const [from, setFrom] = useState(asked?.from ?? '');
   const [to, setTo] = useState(asked?.to ?? '');
-  const [missing, setMissing] = useState(0);
+  const [suggestions, setSuggestions] = useState({ missing: 0, reduced: 0 });
+  const [search, setSearch] = useState('');
   const [autoFrom, setAutoFrom] = useState('');
   const [autoTo, setAutoTo] = useState('');
   const routeAutoApplied = useRef({ from: false, to: false });
@@ -163,7 +167,7 @@ export default function NewTransferPage() {
   if (asked && stock.data) {
     const wanted = linesAskedFor(asked.items, stockRows);
     setAsked(null);
-    setMissing(wanted.missing);
+    setSuggestions({ missing: wanted.missing, reduced: wanted.reduced });
     if (wanted.lines.length > 0) setLines(wanted.lines);
   }
   const labels = useRefLabels(LINE_REFS, stockRows);
@@ -182,11 +186,36 @@ export default function NewTransferPage() {
   const trackingOf = (row: ErpRecord | undefined) =>
     row && tracking ? tracking(text(row, 'product_id'), text(row, 'product_variant_id')) : null;
 
-  const stockLabel = (row: ErpRecord) => {
+  const itemName = (row: ErpRecord) => {
     const product = labels.get(text(row, 'product_id')) ?? 'Product';
     const variantId = text(row, 'product_variant_id');
     const variant = variantId ? ` · ${labels.get(variantId) ?? 'variant'}` : '';
-    return `${product}${variant} — ${formatQuantity(availableQuantity(row))} available`;
+    return `${product}${variant}`;
+  };
+  const stockLabel = (row: ErpRecord) =>
+    `${itemName(row)} — ${formatQuantity(availableQuantity(row))} available`;
+  const term = search.trim().toLowerCase();
+  const matches = term
+    ? stockRows.filter((row) => itemName(row).toLowerCase().includes(term))
+    : stockRows;
+  const quantities = lines.map((line) =>
+    trackingOf(stockById.get(line.stockId))?.serial ? line.serials.length : Number(line.quantity),
+  );
+  const requested = quantities.map((amount) =>
+    Number.isFinite(amount) && amount > 0 ? amount : 0,
+  );
+  const totals = new Map<string, number>();
+  for (const [index, line] of lines.entries()) {
+    totals.set(line.stockId, (totals.get(line.stockId) ?? 0) + (requested[index] ?? 0));
+  }
+
+  const resetSource = (id: string) => {
+    setFrom(id);
+    setLines(FIRST_LINE);
+    setAsked(null);
+    setSuggestions({ missing: 0, reduced: 0 });
+    setSearch('');
+    setInvalid(null);
   };
 
   const changeFrom = (id: string) => {
@@ -195,8 +224,7 @@ export default function NewTransferPage() {
       setPendingFrom(id);
       return;
     }
-    setFrom(id);
-    setLines(FIRST_LINE);
+    resetSource(id);
   };
 
   const updateLine = (key: number, patch: Partial<Omit<TransferLine, 'key'>>) => {
@@ -231,7 +259,7 @@ export default function NewTransferPage() {
     for (const [index, line] of lines.entries()) {
       const row = stockById.get(line.stockId);
       const tracked = trackingOf(row);
-      const quantity = tracked?.serial ? line.serials.length : Number(line.quantity);
+      const quantity = quantities[index] ?? 0;
       if (!row || !Number.isFinite(quantity) || quantity <= 0) {
         return tracked?.serial
           ? { message: `Line ${index + 1}: tick the serial number of each unit that moves.` }
@@ -385,9 +413,28 @@ export default function NewTransferPage() {
             {from && !stock.data && !stock.error && (
               <Skeleton className="h-9" ariaLabel="Loading what this warehouse holds" />
             )}
-            {missing > 0 && (
+            {suggestions.missing > 0 && (
               <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
-                {`${countOf(missing, 'suggested item')} no longer available here, so left out.`}
+                {`${countOf(suggestions.missing, 'suggested item')} no longer available here, so left out.`}
+              </p>
+            )}
+            {suggestions.reduced > 0 && (
+              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                {`Reduced ${countOf(suggestions.reduced, 'suggested quantity', 'suggested quantities')} to the available stock.`}
+              </p>
+            )}
+            {from && stockRows.length > 1 && (
+              <SearchField
+                label="Search transfer items"
+                placeholder="Product or variant"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+              />
+            )}
+            {from && term && stockRows.length > 0 && matches.length === 0 && (
+              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                No matching items in the loaded stock.
               </p>
             )}
             {from && stock.data && stockRows.length === 0 && (
@@ -408,7 +455,8 @@ export default function NewTransferPage() {
                     row={row}
                     bin={row ? binOf(text(row, 'product_id'), text(row, 'product_variant_id')) : ''}
                     tracked={trackingOf(row)}
-                    stockRows={stockRows}
+                    stockRows={matches}
+                    otherQuantity={(totals.get(line.stockId) ?? 0) - (requested[index] ?? 0)}
                     stockLabel={stockLabel}
                     problem={lineProblem(line.key)}
                     canRemove={lines.length > 1}
@@ -480,8 +528,7 @@ export default function NewTransferPage() {
         confirmLabel="Change and clear items"
         cancelLabel="Keep this warehouse"
         onConfirm={() => {
-          if (pendingFrom !== null) setFrom(pendingFrom);
-          setLines(FIRST_LINE);
+          if (pendingFrom !== null) resetSource(pendingFrom);
           setPendingFrom(null);
         }}
         onClose={() => setPendingFrom(null)}

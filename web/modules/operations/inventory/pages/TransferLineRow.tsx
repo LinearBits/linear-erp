@@ -32,6 +32,7 @@ export function TransferLineRow({
   bin,
   tracked,
   stockRows,
+  otherQuantity,
   stockLabel,
   problem,
   canRemove,
@@ -47,6 +48,7 @@ export function TransferLineRow({
   readonly bin: string;
   readonly tracked: Tracked | null;
   readonly stockRows: readonly ErpRecord[];
+  readonly otherQuantity: number;
   readonly stockLabel: (row: ErpRecord) => string;
   readonly problem: TransferProblem | null;
   readonly canRemove: boolean;
@@ -54,6 +56,7 @@ export function TransferLineRow({
   readonly onRemove: () => void;
 }) {
   const limit = row ? availableQuantity(row) : undefined;
+  const remaining = Math.max(0, Math.round(((limit ?? 0) - otherQuantity) * 10_000) / 10_000);
   const moving = tracked?.serial ? line.serials.length : Number(line.quantity);
   const over = limit !== undefined && moving > limit;
   const overId = `${idBase}-line-${line.key}-over`;
@@ -76,9 +79,14 @@ export function TransferLineRow({
             aria-invalid={shownProblem?.field === 'item' || undefined}
             aria-describedby={describedBy('item')}
             value={line.stockId}
-            onChange={(e) => onChange({ stockId: e.target.value, serials: [], batch: '' })}
+            onChange={(e) =>
+              onChange({ stockId: e.target.value, quantity: '', serials: [], batch: '' })
+            }
           >
             <option value="">Choose…</option>
+            {row && !stockRows.includes(row) && (
+              <option value={line.stockId}>{stockLabel(row)}</option>
+            )}
             {stockRows.map((stockRow) => (
               <option key={String(stockRow.id)} value={String(stockRow.id)}>
                 {stockLabel(stockRow)}
@@ -109,6 +117,23 @@ export function TransferLineRow({
         />
       </div>
       <BinNote bin={bin} />
+      {row && tracked && !tracked.serial && !tracked.batch && (
+        <div className="flex items-center justify-end gap-2">
+          {otherQuantity > 0 && (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              {formatQuantity(remaining)} available after other lines
+            </span>
+          )}
+          <Btn
+            variant="quiet"
+            aria-label={`Use available quantity for item ${index + 1}`}
+            disabled={remaining === 0 || remaining === moving}
+            onClick={() => onChange({ quantity: String(remaining) })}
+          >
+            Use available
+          </Btn>
+        </div>
+      )}
       {row && tracked?.serial && (
         <SerialSelect
           productId={text(row, 'product_id')}
