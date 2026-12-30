@@ -254,17 +254,15 @@ export function TillOrdersSheet({
               }
             />
           ) : (
-            <>
-              <ul aria-label={heading} className="m-0 flex list-none flex-col p-0">
-                {rows.map((row) => (
-                  <OrderRow
-                    key={`${row.document}:${row.id}`}
-                    row={row}
-                    onPick={() => setOpen({ document: row.document, id: row.id })}
-                  />
-                ))}
-              </ul>
-            </>
+            <ul aria-label={heading} className="m-0 flex list-none flex-col p-0">
+              {rows.map((row) => (
+                <OrderRow
+                  key={`${row.document}:${row.id}`}
+                  row={row}
+                  onPick={() => setOpen({ document: row.document, id: row.id })}
+                />
+              ))}
+            </ul>
           )}
           {found.data?.has_more && (
             <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
