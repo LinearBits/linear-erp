@@ -141,6 +141,42 @@ describe('ExportCenterPage', () => {
     expect(exportCall).toHaveBeenLastCalledWith({ entity_name: 'Customer', format: 'csv' });
   });
 
+  it('keeps selected columns across searches and exports them in the new order', async () => {
+    renderExport();
+    fireEvent.click(screen.getByLabelText('Name'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find columns' }), {
+      target: { value: 'sku' },
+    });
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Product code'));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Product code up' }));
+    await act(async () => fireEvent.click(download()));
+    expect(exportCall).toHaveBeenLastCalledWith({
+      entity_name: 'Product',
+      format: 'csv',
+      columns: ['sku', 'name'],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear columns' }));
+    expect(screen.queryByRole('button', { name: 'Move Product code up' })).toBeNull();
+  });
+
+  it('carries builder filters into JSON and resets them when the entity changes', async () => {
+    renderExport();
+    fireEvent.click(screen.getByRole('button', { name: 'Add filter', hidden: true }));
+    fireEvent.change(screen.getByLabelText('Filter value 1'), { target: { value: 'Mug' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Write filter as JSON', hidden: true }));
+    const json = screen.getByRole('textbox', {
+      name: 'Filter JSON',
+      hidden: true,
+    }) as HTMLTextAreaElement;
+    expect(JSON.parse(json.value)).toEqual({ name: 'Mug' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'What to export' }), {
+      target: { value: 'Customer' },
+    });
+    await act(async () => fireEvent.click(download()));
+    expect(exportCall).toHaveBeenLastCalledWith({ entity_name: 'Customer', format: 'csv' });
+  });
+
   it('offers no columns for a JSON file, which always carries them all', () => {
     renderExport('/erp/operations/export?format=json');
     expect(screen.queryByRole('group', { name: 'Columns' })).toBeNull();

@@ -86,6 +86,20 @@ describe('export request', () => {
     ).toHaveProperty('filterError');
   });
 
+  it('rejects rules that overwrite another condition or refer to a removed field', () => {
+    const fields: ErpEntityField[] = [{ key: 'total', label: 'Total', type: 'money' }];
+    const first = { id: '1', field: 'total', operator: 'gte', value: '2' } as const;
+    for (const operator of ['gte', 'eq'] as const) {
+      const second = { ...first, id: '2', operator, value: '5' };
+      expect(exportRequest({ ...form, fields, filterRules: [first, second] })).toHaveProperty(
+        'filterError',
+      );
+    }
+    expect(
+      exportRequest({ ...form, fields, filterRules: [{ ...first, field: 'missing' }] }),
+    ).toHaveProperty('filterError');
+  });
+
   it('knows the exportable entities', () => {
     expect(isExportable('Invoice')).toBe(true);
     expect(isExportable('Nope')).toBe(false);

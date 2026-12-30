@@ -15,6 +15,7 @@ interface ExportFilterBuilderProps {
   readonly rules: readonly ExportFilterRule[];
   readonly rawJson: string;
   readonly useRawJson: boolean;
+  readonly resetOnSwitch: boolean;
   readonly error: string | null;
   readonly onRulesChange: (next: readonly ExportFilterRule[]) => void;
   readonly onRawJsonChange: (next: string) => void;
@@ -26,6 +27,7 @@ export function ExportFilterBuilder({
   rules,
   rawJson,
   useRawJson,
+  resetOnSwitch,
   error,
   onRulesChange,
   onRawJsonChange,
@@ -72,7 +74,11 @@ export function ExportFilterBuilder({
           )}
           onClick={() => onToggleRawJson(!useRawJson)}
         >
-          {useRawJson ? 'Use filter builder' : 'Write filter as JSON'}
+          {resetOnSwitch
+            ? 'Clear JSON and use filter builder'
+            : useRawJson
+              ? 'Use filter builder'
+              : 'Write filter as JSON'}
         </button>
       </div>
 

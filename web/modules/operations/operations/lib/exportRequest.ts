@@ -136,7 +136,7 @@ export function compileExportFilterRules(
   fields: readonly ErpEntityField[],
 ): { readonly filters: Record<string, unknown> | null } | { readonly filterError: string } {
   const byKey = new Map(fields.map((f) => [f.key, f]));
-  const out: Record<string, unknown> = {};
+  const out: Record<string, unknown> = Object.create(null);
   for (let i = 0; i < rules.length; i++) {
     const rule = rules[i]!;
     const fieldKey = rule.field.trim();
@@ -146,14 +146,28 @@ export function compileExportFilterRules(
       return { filterError: `Choose a field for filter row ${i + 1}, or remove it.` };
     }
     const field = byKey.get(fieldKey);
+    if (fields.length && !field) {
+      return { filterError: `Choose an available field for filter row ${i + 1}.` };
+    }
     const parsed = parseRuleValue(rawValue, field, i + 1);
     if ('error' in parsed) return { filterError: parsed.error };
+    const existing = out[fieldKey];
+    const opKey = `$${rule.operator}`;
+    if (
+      existing !== undefined &&
+      (rule.operator === 'eq' ||
+        existing === null ||
+        typeof existing !== 'object' ||
+        Object.hasOwn(existing, opKey))
+    ) {
+      return {
+        filterError: `Filter row ${i + 1} would replace a condition on ${field?.label ?? fieldKey}. Change it or remove the earlier rule.`,
+      };
+    }
     if (rule.operator === 'eq') {
       out[fieldKey] = parsed.value;
       continue;
     }
-    const existing = out[fieldKey];
-    const opKey = `$${rule.operator}`;
     const existingObj =
       existing && typeof existing === 'object' && !Array.isArray(existing)
         ? (existing as Record<string, unknown>)
