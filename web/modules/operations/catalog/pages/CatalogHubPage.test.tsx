@@ -8,6 +8,9 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 const mocks = vi.hoisted(() => ({
   failing: new Set<string>(),
   stale: new Set<string>(),
+  denied: new Set<string>(),
+  refused: new Set<string>(),
+  keys: new Set<string>(),
   reloads: new Map<string, () => void>(),
   stockCovered: null as string[] | null,
   noProducts: false,
@@ -51,15 +54,17 @@ const answers: Record<string, (key: string) => unknown> = {
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
+    if (key) mocks.keys.add(key);
     const name = Object.keys(answers).find((prefix) => key?.startsWith(prefix));
+    const refused = name !== undefined && mocks.refused.has(name);
     const failed = name !== undefined && mocks.failing.has(name);
     const stale = name !== undefined && mocks.stale.has(name);
     const reload = vi.fn();
     if (name) mocks.reloads.set(name, reload);
     return {
       data: name && key && !failed ? answers[name]?.(key) : undefined,
-      error: failed || stale ? 'Offline' : null,
-      errorStatus: null,
+      error: refused ? 'Forbidden' : failed || stale ? 'Offline' : null,
+      errorStatus: refused ? 403 : null,
       loading: false,
       reload,
       updatedAt: name && !failed ? Date.now() : null,
@@ -68,7 +73,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn(), callErpFunction: vi.fn() }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
 }));
@@ -111,6 +116,9 @@ afterEach(() => {
   cleanup();
   mocks.failing.clear();
   mocks.stale.clear();
+  mocks.denied.clear();
+  mocks.refused.clear();
+  mocks.keys.clear();
   mocks.reloads.clear();
   mocks.stockCovered = null;
   mocks.noProducts = false;
@@ -120,6 +128,67 @@ afterEach(() => {
 });
 
 describe('CatalogHubPage', () => {
+  it('filters by till availability or inventory tracking and resets pagination', () => {
+    mocks.noProducts = true;
+    renderHub('/erp/catalog?page=2&status=active');
+    const picker = screen.getByRole('combobox', { name: 'Product availability' });
+    fireEvent.change(picker, { target: { value: 'pos' } });
+    expect(location()).toBe('/erp/catalog?status=active&availability=pos');
+    expect([...mocks.keys].some((key) => key.includes('"available_in_pos":true'))).toBe(true);
+    fireEvent.change(picker, { target: { value: 'tracked' } });
+    expect([...mocks.keys].some((key) => key.includes('"track_inventory":true'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(location()).toBe('/erp/catalog');
+  });
+
+  it('opens category and low-stock lists and toggles active products from the summary', () => {
+    renderHub();
+    const summary = within(screen.getByRole('region', { name: 'Catalog summary' }));
+    expect(summary.getByRole('link', { name: /Categories/ }).getAttribute('href')).toBe(
+      '/erp/catalog/categories',
+    );
+    expect(summary.getByRole('link', { name: /Low or out/ }).getAttribute('href')).toBe(
+      '/erp/inventory/low-stock',
+    );
+    const active = summary.getByRole('button', { name: /Active/ });
+    fireEvent.click(active);
+    expect(location()).toBe('/erp/catalog?status=active');
+    fireEvent.click(active);
+    expect(location()).toBe('/erp/catalog');
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    expect(mocks.reloads.get('entity:Category:catalog-filter')).toHaveBeenCalled();
+  });
+
+  it('hides category and stock reads and controls when the permissions are missing', () => {
+    mocks.denied.add('stocklevel:view');
+    mocks.denied.add('category:view');
+    renderHub('/erp/catalog?category=c1&availability=tracked');
+    expect(
+      [...mocks.keys].some((key) => /Category|StockLevel|category_id|track_inventory/.test(key)),
+    ).toBe(false);
+    expect(screen.queryByRole('link', { name: /Categories|Low or out/ })).toBeNull();
+    expect(screen.queryByRole('option', { name: 'Inventory tracking on' })).toBeNull();
+  });
+
+  it('keeps failed stock counts unknown and suppresses bulk edits on a stale product page', () => {
+    mocks.stale.add('entity:StockLevel:low-stock:catalog');
+    mocks.stale.add('entity:StockLevel:grid:');
+    mocks.stale.add('entity:Product:grid:');
+    renderHub();
+    expect(screen.queryByText('Healthy')).toBeNull();
+    expect(screen.getByText('Unavailable')).toBeTruthy();
+    expect(screen.queryByText('Out of stock')).toBeNull();
+    expect(screen.getByRole('button', { name: /Bulk edit/ }).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('discards refused product snapshots and their bulk actions', () => {
+    mocks.refused.add('entity:Product:grid:');
+    renderHub();
+    expect(screen.queryByRole('link', { name: 'Linen shirt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Bulk edit/ })).toBeNull();
+    expect(screen.getByText('Could not load products.')).toBeTruthy();
+  });
+
   it('shows the products as cards, how many, and when they were read', () => {
     renderHub();
     const cards = screen.getByRole('list', { name: 'Products' });

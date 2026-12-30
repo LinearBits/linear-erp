@@ -15,7 +15,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { collectPages } from '@erp/kit/collectPages';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -76,7 +77,14 @@ export default function CatalogHubPage() {
   const showStock = can('stocklevel:view') && isBackendOn(enabled, 'inventory');
   const [text, setText, typed] = useQueryText('q');
   const query = typed.trim();
-  const [category, setCategory] = useQueryParam('category', '');
+  const canSeeCategories = can('category:view');
+  const [rawCategory, setCategory] = useQueryParam('category', '');
+  const category = canSeeCategories ? rawCategory : '';
+  const [rawAvailability, setAvailability] = useQueryParam('availability', '');
+  const availability =
+    rawAvailability === 'pos' || (showStock && rawAvailability === 'tracked')
+      ? rawAvailability
+      : '';
   const [rawStatus, setStatus] = useQueryParam('status', '');
   const status = catalogStatus(rawStatus);
   const [type, setType] = useQueryParam('type', '');
@@ -84,11 +92,17 @@ export default function CatalogHubPage() {
   const sort: CatalogSort = isCatalogSort(rawSort) ? rawSort : 'name';
   const [pageParam, setPage] = useQueryParam('page', '');
   const page = Math.max(1, Number.parseInt(pageParam || '1', 10) || 1);
-  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkScope, setBulkScope] = useState<string | null>(null);
   const [view, setView] = useViewMode(CATALOG_VIEWS, 'grid');
   const [showPictures, setShowPictures] = useScreenPref<boolean>('pictures', true);
 
-  const filterSetters = { category: setCategory, status: setStatus, type: setType, sort: setSort };
+  const filterSetters = {
+    category: setCategory,
+    status: setStatus,
+    type: setType,
+    sort: setSort,
+    availability: setAvailability,
+  };
   const setFilter = (filter: CatalogFilter, value: string) => {
     filterSetters[filter](value || null);
     setPage(null);
@@ -102,6 +116,7 @@ export default function CatalogHubPage() {
     setCategory(null);
     setStatus(null);
     setType(null);
+    setAvailability(null);
     setPage(null);
   };
 
@@ -109,22 +124,32 @@ export default function CatalogHubPage() {
     ...(category ? { category_id: category } : {}),
     ...(status ? { is_active: status === 'active' } : {}),
     ...(type ? { product_type: type } : {}),
+    ...(availability === 'pos' ? { available_in_pos: true } : {}),
+    ...(availability === 'tracked' ? { track_inventory: true } : {}),
   };
   const filterKey = JSON.stringify(filter);
 
-  const totalProducts = useErpResource('entity:Product:count:all', count('Product'));
-  const activeProducts = useErpResource(
+  const totalProducts = useReviewResource('entity:Product:count:all', count('Product'));
+  const activeProducts = useReviewResource(
     'entity:Product:count:active',
     count('Product', { is_active: true }),
   );
-  const categoryCount = useErpResource('entity:Category:count', count('Category'));
-  const low = useErpResource(showStock ? 'entity:StockLevel:low-stock:catalog' : null, (signal) =>
-    readLowStock(null, signal),
+  const categoryCount = useReviewResource(
+    canSeeCategories ? 'entity:Category:count' : null,
+    count('Category'),
   );
-  const categories = useErpResource('entity:Category:catalog-filter', (signal) =>
-    listEntities('Category', { size: 200, sort: 'name', fields: ['id', 'name'], signal }),
+  const low = useReviewResource(
+    showStock ? 'entity:StockLevel:low-stock:catalog' : null,
+    (signal) => readLowStock(null, signal),
   );
-  const products = useErpResource(
+  const categories = useReviewResource(
+    canSeeCategories ? 'entity:Category:catalog-filter' : null,
+    (signal) =>
+      collectPages((page, size) =>
+        listEntities('Category', { page, size, sort: 'name', fields: ['id', 'name'], signal }),
+      ),
+  );
+  const products = useReviewResource(
     `entity:Product:grid:${query}:${filterKey}:${sort}:${page}`,
     (signal) =>
       listEntities('Product', {
@@ -140,30 +165,46 @@ export default function CatalogHubPage() {
   );
   const items = useMemo(() => products.data?.items ?? [], [products.data]);
   const ids = useMemo(() => items.map((p) => String(p.id)), [items]);
-  const levels = useErpResource(
+  const levels = useReviewResource(
     showStock && ids.length ? `entity:StockLevel:grid:${ids.join(',')}` : null,
     (signal) => stockLevelsOf(ids, signal),
   );
+  const stockError = levels.lastError || levels.error;
+  const lowError = low.lastError || low.error;
+  const productError = products.lastError || products.error;
+  const categoryError = categories.lastError || categories.error;
   const onHand = useMemo(
-    () => (levels.data ? onHandOfRead(ids, levels.data) : undefined),
-    [ids, levels.data],
+    () =>
+      levels.data && !stockError
+        ? onHandOfRead(ids, levels.data)
+        : stockError
+          ? new Map<string, number | null>()
+          : undefined,
+    [ids, levels.data, stockError],
   );
   const categoryRows = useMemo(() => categories.data?.items ?? [], [categories.data]);
   const views = useMemo(() => {
     const names = new Map(categoryRows.map((c) => [String(c.id), str(c['name'])]));
-    return items.map((p) => productView(p, names.get(str(p['category_id'])), low.data));
-  }, [items, categoryRows, low.data]);
+    return items.map((p) =>
+      productView(p, names.get(str(p['category_id'])), lowError ? undefined : low.data),
+    );
+  }, [items, categoryRows, low.data, lowError]);
   const total = products.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   // A bulk update or a removal can empty the last page: go back to the last one there is.
-  const pastEnd = Boolean(products.data) && !products.error && page > pages;
+  const pastEnd = Boolean(products.data) && !productError && page > pages;
   useEffect(() => {
     if (pastEnd) setPage(pages > 1 ? String(pages) : null);
   }, [pastEnd, pages, setPage]);
-  const filtered = Boolean(query || category || status || type);
-  const pending = !products.data && !products.error;
-  const noMatches = filtered && Boolean(products.data) && items.length === 0;
-  const firstVisit = !filtered && products.data?.total === 0;
+  const filtered = Boolean(query || category || status || type || availability);
+  const pending = !products.data && !productError;
+  const noMatches = !productError && filtered && Boolean(products.data) && items.length === 0;
+  const firstVisit = !productError && !filtered && products.data?.total === 0;
+  const ready =
+    !products.loading && !productError && !categoryError && text.trim() === query && !pastEnd;
+  const currentScope = JSON.stringify([query, filterKey, sort, page, ids]);
+  if (bulkScope && (!ready || bulkScope !== currentScope || !can('product:edit')))
+    setBulkScope(null);
   const canCreate = can('product:create');
   const openProduct = (product: { readonly id: string }) =>
     void navigate(erpModulePath('catalog', `products/${product.id}`));
@@ -178,6 +219,7 @@ export default function CatalogHubPage() {
     totalProducts.reload();
     activeProducts.reload();
     categoryCount.reload();
+    categories.reload();
     low.reload();
   };
 
@@ -193,8 +235,9 @@ export default function CatalogHubPage() {
             <Btn
               size="sm"
               variant="quiet"
+              disabled={!ready}
               icon={<LayersIcon className="size-3.5" />}
-              onClick={() => setBulkOpen(true)}
+              onClick={() => setBulkScope(currentScope)}
             >
               {`Bulk edit (${formatCount(ids.length)})`}
             </Btn>
@@ -216,24 +259,26 @@ export default function CatalogHubPage() {
                   variant="quiet"
                   size="sm"
                   className="justify-start"
-                  to={`${erpModulePath('catalog', 'labels')}${ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
+                  to={`${erpModulePath('catalog', 'labels')}${ready && ids.length ? `?ids=${ids.slice(0, 50).join(',')}` : ''}`}
                   title="Print labels for the products on this page"
                   icon={<TagIcon aria-hidden="true" className="size-3.5" />}
                   onClick={close}
                 >
                   Labels
                 </ButtonLink>
-                <ButtonLink
-                  variant="quiet"
-                  size="sm"
-                  className="justify-start"
-                  to={erpModulePath('price-tags', 'products')}
-                  title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
-                  icon={<TagsIcon aria-hidden="true" className="size-3.5" />}
-                  onClick={close}
-                >
-                  PriceTag Studio
-                </ButtonLink>
+                {can('products:view') && (
+                  <ButtonLink
+                    variant="quiet"
+                    size="sm"
+                    className="justify-start"
+                    to={erpModulePath('price-tags', 'products')}
+                    title="Design price tags, shelf signs, and retail promotions in PriceTag Studio"
+                    icon={<TagsIcon aria-hidden="true" className="size-3.5" />}
+                    onClick={close}
+                  >
+                    PriceTag Studio
+                  </ButtonLink>
+                )}
                 {canCreate && (
                   <ButtonLink
                     variant="quiet"
@@ -265,6 +310,9 @@ export default function CatalogHubPage() {
           categories={categoryCount}
           low={low}
           showStock={showStock}
+          status={status}
+          onStatus={(value) => setFilter('status', value)}
+          canSeeCategories={canSeeCategories}
         />
 
         <CatalogToolbar
@@ -275,6 +323,9 @@ export default function CatalogHubPage() {
           type={type}
           sort={sort}
           categories={categoryRows}
+          canSeeCategories={canSeeCategories}
+          showStock={showStock}
+          availability={availability}
           view={view}
           onView={setView}
           showPictures={showPictures}
@@ -283,23 +334,42 @@ export default function CatalogHubPage() {
           newButton={canCreate ? <NewButton noun="product" to={NEW_PRODUCT} /> : undefined}
         />
 
-        {products.error &&
+        {categoryError && (
+          <RefreshFailed
+            quiet
+            what="categories"
+            error={categoryError}
+            onRetry={categories.reload}
+          />
+        )}
+        {categories.data?.truncated && (
+          <p className={cn(chromeText.xs, 'text-warn')}>
+            Only the first {formatCount(categoryRows.length)} categories are available.
+          </p>
+        )}
+        {stockError && (
+          <RefreshFailed quiet what="stock quantities" error={stockError} onRetry={levels.reload} />
+        )}
+        {lowError && (
+          <RefreshFailed quiet what="reorder alerts" error={lowError} onRetry={low.reload} />
+        )}
+        {productError &&
           (items.length > 0 ? (
             <RefreshFailed
               quiet
               what="the latest products"
-              error={products.error}
+              error={productError}
               onRetry={products.reload}
             />
           ) : (
             <LoadFailed
               title="Could not load products."
-              error={products.error}
+              error={productError}
               onRetry={products.reload}
             />
           ))}
 
-        {products.error && items.length === 0 ? null : noMatches ? (
+        {productError && items.length === 0 ? null : noMatches ? (
           <NoMatches query={query} onClear={clearFilters} />
         ) : firstVisit ? (
           <FirstVisitOrArchived
@@ -329,7 +399,7 @@ export default function CatalogHubPage() {
             showStock={showStock}
             currency={currency}
             loading={products.loading}
-            failed={products.error !== null}
+            failed={Boolean(productError)}
             empty={{ icon: <PackageSearchIcon />, title: 'No products on this page' }}
             activeKey={activeKey}
             onOpen={openProduct}
@@ -383,11 +453,11 @@ export default function CatalogHubPage() {
         )}
       </ErpStack>
 
-      {bulkOpen && (
+      {bulkScope && ready && can('product:edit') && (
         <CatalogBulkEditSheet
           products={items}
           categories={categoryRows}
-          onClose={() => setBulkOpen(false)}
+          onClose={() => setBulkScope(null)}
           onUpdated={reloadAll}
         />
       )}
