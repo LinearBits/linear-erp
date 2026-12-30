@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useHref, useNavigate, useParams } from 'react-router-dom';
 import {
   BookmarkIcon,
   BookOpenIcon,
@@ -24,6 +24,7 @@ import {
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { firstControl, rescueFocus } from '@erp/components/focusRescue';
@@ -139,6 +140,8 @@ function Reader({ id }: { readonly id: string }) {
     scroller,
   );
   const title = entry?.title ?? 'Doc';
+  const current = toc.find((heading) => heading.id === active);
+  const href = useHref({ pathname: docsPaths.doc(id), hash: current ? `#${current.id}` : '' });
 
   usePageKeys({ '/': { run: () => void navigate(docsPaths.search()), label: 'Search the docs' } });
 
@@ -180,7 +183,7 @@ function Reader({ id }: { readonly id: string }) {
   };
 
   const publishToKnowledgeBase = () => {
-    if (!parsed) return;
+    if (!parsed || !canPublishToKnowledge) return;
     void knowledge.publish({
       docId: id,
       title: parsed.title ?? title,
@@ -223,6 +226,12 @@ function Reader({ id }: { readonly id: string }) {
           >
             {bookmarked ? 'Saved' : 'Save doc'}
           </Btn>
+          {parsed && (
+            <CopyButton
+              label={current ? `Copy link to ${current.text}` : 'Copy doc link'}
+              value={new URL(href, window.location.href).toString()}
+            />
+          )}
           {canPublishToKnowledge && (doc.status === 'loading' || parsed !== undefined) && (
             <Btn
               size="sm"
@@ -330,6 +339,7 @@ function Reader({ id }: { readonly id: string }) {
                 <div className="sticky top-5">
                   {outlineShown ? (
                     <TableOfContents
+                      key={id}
                       id={OUTLINE_ID}
                       headings={toc}
                       active={active}

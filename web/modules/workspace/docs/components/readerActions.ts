@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -38,10 +38,12 @@ export function useKnowledgePublish(): {
   readonly publish: (doc: KnowledgeDoc) => Promise<void>;
 } {
   const [publishing, setPublishing] = useState(false);
+  const inFlight = useRef(false);
   const toast = useToast();
   const navigate = useNavigate();
   const publish = async (doc: KnowledgeDoc) => {
-    if (publishing) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     setPublishing(true);
     try {
       const created = await createEntity('Document', toKnowledgeDocumentPayload(doc));
@@ -60,6 +62,7 @@ export function useKnowledgePublish(): {
         'error',
       );
     } finally {
+      inFlight.current = false;
       setPublishing(false);
     }
   };
