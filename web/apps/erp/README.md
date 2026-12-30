@@ -126,6 +126,9 @@ to put it first on that screen across records. The preference stores only the fi
 **Copy values** copies the displayed scalar fields, including zero and false, as plain
 text. Search narrows the copy. For line tables and JSON, use the individual field controls.
 
+In a record’s Files panel, drop files onto the panel or use **Add file**. Search by filename
+or uploader. **Retry failed uploads** resends only failed files using their original upload IDs.
+
 ## Adding an ERP domain
 
 Create `web/modules/<domain>/<id>/module.ts` with a default export using `defineModule` from `@linearbits/sdk`. The registry discovers it by glob, so there is no central table to edit; run `make menu` to add it to the sidebar and launcher:

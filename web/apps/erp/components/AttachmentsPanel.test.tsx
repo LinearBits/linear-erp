@@ -82,6 +82,50 @@ describe('AttachmentsPanel', () => {
     expect((sent[0]?.init?.body as FormData).get('file')).toBeInstanceOf(File);
   });
 
+  it('drops files and retries only the failed upload with its original id', async () => {
+    const urls: string[] = [];
+    server(
+      () => answer(files()),
+      (url) => {
+        urls.push(url);
+        return urls.length === 2 ? answer({ message: 'Busy' }, 503) : answer(receipt);
+      },
+    );
+    show();
+    const panel = await screen.findByRole('region', { name: /Files/ });
+    await screen.findByText('taxi.pdf');
+    const list = [new File(['a'], 'a.pdf'), new File(['b'], 'b.pdf')];
+    fireEvent.drop(panel, { dataTransfer: { files: list } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry failed uploads (1)' }));
+    await waitFor(() => expect(screen.queryByText(/Retry failed uploads/)).toBeNull());
+    expect(urls).toHaveLength(3);
+    expect(urls[0]).not.toBe(urls[1]);
+    expect(urls[2]).toBe(urls[1]);
+  });
+
+  it('searches filenames and uploaders and ignores drops on read-only records', async () => {
+    const other = vi.fn(() => answer(receipt));
+    server(
+      () =>
+        answer(
+          files({
+            can_add: false,
+            items: [receipt, { ...receipt, id: 'f-2', file_name: 'bill.pdf', uploaded_by: 'Sam' }],
+          }),
+        ),
+      other,
+    );
+    show();
+    const search = await screen.findByRole('searchbox', { name: 'Find files' });
+    fireEvent.change(search, { target: { value: 'mona taxi' } });
+    expect(screen.queryByText('bill.pdf')).toBeNull();
+    expect(screen.getByText('taxi.pdf')).toBeTruthy();
+    fireEvent.drop(screen.getByRole('region', { name: /Files/ }), {
+      dataTransfer: { files: [new File(['a'], 'a.pdf')] },
+    });
+    expect(other).not.toHaveBeenCalled();
+  });
+
   it('says what went wrong with a file that is too large and does not send it', async () => {
     const other = vi.fn(() => answer(receipt));
     server(() => answer(files({ items: [], max_bytes: 3 })), other);

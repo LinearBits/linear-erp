@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useId, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import {
   DownloadIcon,
   FileTextIcon,
@@ -23,6 +23,7 @@ import {
   ATTACHMENT_ACCEPT,
   attachmentsKey,
   listAttachments,
+  newUploadId,
   openAttachment,
   readAttachment,
   removeAttachment,
@@ -32,11 +33,18 @@ import {
 } from '@erp-platform/api/attachments';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { fileSizeLabel } from '../kit/fileSize';
+import { matchTerms } from '../kit/termSearch';
+import { SearchField } from './HubParts';
 import { LoadFailed } from './CommerceBlocks';
 import { ErpFormError } from './ErpFormError';
 
 const messageOf = (error: unknown, fallback: string): string =>
   error instanceof Error && error.message ? error.message : fallback;
+
+interface Upload {
+  readonly file: File;
+  readonly uploadId: string;
+}
 
 /**
  * The files kept with one record: what is there, adding one, opening or saving
@@ -74,6 +82,9 @@ export function AttachmentsPanel({
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [query, setQuery] = useState('');
+  const [retry, setRetry] = useState<{ key: string; uploads: Upload[] } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,31 +105,51 @@ export function AttachmentsPanel({
     onChanged?.();
   };
 
-  const pick = async (event: ChangeEvent<HTMLInputElement>) => {
-    const picked = [...(event.target.files ?? [])];
-    event.target.value = '';
-    if (picked.length === 0 || !data) return;
+  const matches = matchTerms(query);
+  const visible =
+    data?.items.filter((file) => matches(file.file_name, file.uploaded_by ?? '')) ?? [];
+  const canAdd = !!data?.can_add && !data.refused;
+  const upload = async (picked: readonly Upload[]) => {
+    if (picked.length === 0 || !data || !canAdd || adding) return;
     setError(null);
     setAdding(true);
     const failed: string[] = [];
-    for (const file of picked) {
+    const missed: Upload[] = [];
+    for (const item of picked) {
+      const { file, uploadId } = item;
+      if (!file.size) {
+        failed.push(`${file.name}: the file is empty.`);
+        continue;
+      }
       if (file.size > data.max_bytes) {
         failed.push(`${file.name}: a file can be up to ${fileSizeLabel(data.max_bytes)}.`);
         continue;
       }
       try {
-        await addAttachment(entity, recordId, file, { kind });
+        await addAttachment(entity, recordId, file, { kind, uploadId });
       } catch (err) {
+        missed.push(item);
         failed.push(`${file.name}: ${messageOf(err, 'it could not be added.')}`);
       }
     }
     setAdding(false);
+    setRetry(missed.length ? { key, uploads: missed } : null);
     const kept = picked.length - failed.length;
     if (kept > 0) {
+      setQuery('');
       toast.push(kept === 1 ? 'File added' : `${kept} files added`, 'success');
       onChanged?.();
     }
     if (failed.length > 0) setError(failed.join(' '));
+  };
+
+  const pick = (files: FileList | null) =>
+    void upload(Array.from(files ?? [], (file) => ({ file, uploadId: newUploadId() })));
+  const dragOver = (event: DragEvent<HTMLElement>) => {
+    if (!event.dataTransfer.types.includes('Files')) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = canAdd && !adding ? 'copy' : 'none';
+    setDragging(canAdd && !adding);
   };
 
   const run = async (file: Attachment, work: () => Promise<void>) => {
@@ -134,7 +165,24 @@ export function AttachmentsPanel({
   };
 
   return (
-    <section aria-labelledby={headingId} aria-busy={files.loading} className={className}>
+    <section
+      aria-labelledby={headingId}
+      aria-busy={files.loading || adding}
+      className={cn(
+        className,
+        dragging && 'rounded-[var(--radius)] bg-surface-200 ring-2 ring-accent',
+      )}
+      onDragOver={dragOver}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
+      }}
+      onDrop={(event) => {
+        if (!event.dataTransfer.files.length) return;
+        event.preventDefault();
+        setDragging(false);
+        pick(event.dataTransfer.files);
+      }}
+    >
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
         <h3
           id={headingId}
@@ -144,7 +192,7 @@ export function AttachmentsPanel({
           {title}
           {data && data.items.length > 0 ? ` (${data.items.length})` : ''}
         </h3>
-        {data?.can_add && (
+        {canAdd && (
           <>
             <Btn
               ref={addButton}
@@ -153,7 +201,7 @@ export function AttachmentsPanel({
               loading={adding}
               onClick={() => input.current?.click()}
             >
-              {adding ? 'Adding…' : addLabel}
+              {adding ? 'Adding…' : dragging ? 'Drop files here' : addLabel}
             </Btn>
             <input
               ref={input}
@@ -163,12 +211,40 @@ export function AttachmentsPanel({
               aria-label={addLabel}
               tabIndex={-1}
               className="sr-only"
-              onChange={(event) => void pick(event)}
+              onChange={(event) => {
+                pick(event.target.files);
+                event.target.value = '';
+              }}
             />
           </>
         )}
       </div>
       {error && <ErpFormError className="mb-2">{error}</ErpFormError>}
+      {canAdd && retry?.key === key && (
+        <div className="mb-2 flex flex-wrap gap-2">
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={adding}
+            onClick={() => void upload(retry.uploads)}
+          >
+            Retry failed uploads ({retry.uploads.length})
+          </Btn>
+          <Btn size="xs" variant="ghost" disabled={adding} onClick={() => setRetry(null)}>
+            Dismiss
+          </Btn>
+        </div>
+      )}
+      {data && !data.refused && (data.items.length > 1 || query) && (
+        <SearchField
+          label="Find files"
+          placeholder="File name or uploader"
+          value={query}
+          onChange={setQuery}
+          onClear={() => setQuery('')}
+          className="mb-2"
+        />
+      )}
       {files.error && !data ? (
         <LoadFailed what="the files" error={files.error} onRetry={files.reload} />
       ) : !data ? (
@@ -181,7 +257,12 @@ export function AttachmentsPanel({
         <p className={cn(chromeText.xs, 'text-ink3')}>{emptyText}</p>
       ) : (
         <ul className="m-0 list-none divide-y divide-edge rounded-[var(--radius)] border border-edge p-0">
-          {data.items.map((file) => (
+          {visible.length === 0 && data.items.length > 0 && (
+            <li role="status" className={cn(chromeText.sm, 'px-2.5 py-2 text-ink3')}>
+              No files match this search.
+            </li>
+          )}
+          {visible.map((file) => (
             <FileRow
               key={file.id}
               file={file}
