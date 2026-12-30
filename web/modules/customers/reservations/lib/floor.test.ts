@@ -143,6 +143,8 @@ describe('floor plan', () => {
     expect(timeInputValue(at(9, 5))).toBe('09:05');
     expect(atDayTime('2026-11-28', '19:30')).toEqual(at(19, 30));
     expect(atDayTime('2026-11-28', '7pm')).toBeNull();
+    expect(atDayTime('2026-11-28', '24:00')).toBeNull();
+    expect(atDayTime('2026-11-28', '19:60')).toBeNull();
   });
 
   it("reads and writes the time picker on the company's clock", () => {
@@ -194,6 +196,8 @@ describe('live floor and waitlist', () => {
           reservation_time: after(-40),
         },
         { id: 'd', status: 'scheduled', party_size: 2, reservation_time: after(-40) },
+        { id: 'future', status: 'pending', party_size: 3, reservation_time: after(60) },
+        { id: 'invalid', status: 'pending', party_size: 3, reservation_time: 'invalid' },
       ],
       now,
     );

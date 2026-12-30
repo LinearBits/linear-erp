@@ -143,6 +143,34 @@ function renderFloor(query = '') {
 }
 
 describe('FloorPage', () => {
+  it('finds available tables that fit the party and can restore all layouts', () => {
+    renderFloor();
+    const seats = screen.getByRole('spinbutton', { name: 'Seats needed' });
+    const floor = within(screen.getByRole('region', { name: 'Floor' }));
+    fireEvent.change(seats, { target: { value: '4' } });
+    expect(floor.getAllByRole('article')).toHaveLength(1);
+    expect(floor.getByRole('article', { name: /Terrace/ })).toBeTruthy();
+    fireEvent.change(seats, { target: { value: '5' } });
+    expect(floor.getByText('No free table fits a party of 5.')).toBeTruthy();
+    fireEvent.click(floor.getByRole('button', { name: 'Clear party size' }));
+    expect(floor.getAllByRole('article')).toHaveLength(2);
+  });
+
+  it('filters day bookings and offers a report only for matching bookings', () => {
+    renderFloor();
+    const day = within(screen.getByRole('region', { name: /^Booked this day/ }));
+    const filter = day.getByRole('combobox', { name: 'Booking filter' });
+    fireEvent.change(filter, { target: { value: 'confirmed' } });
+    expect(day.getByText('Ada')).toBeTruthy();
+    expect(day.queryByText('Grace')).toBeNull();
+    const download = day.getByRole('button', { name: /Download bookings/ });
+    expect(download).toHaveProperty('disabled', false);
+    fireEvent.change(filter, { target: { value: 'unassigned' } });
+    expect(download).toHaveProperty('disabled', true);
+    fireEvent.click(day.getByRole('button', { name: 'Clear filters' }));
+    expect(day.getByText('Grace')).toBeTruthy();
+  });
+
   it('lists deposits held for guests who are not coming, whatever day is shown', () => {
     renderFloor();
     expect(screen.queryByRole('region', { name: /^Deposits to return or keep/ })).toBeNull();

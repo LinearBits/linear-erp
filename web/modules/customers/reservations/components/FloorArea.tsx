@@ -24,6 +24,8 @@ export function FloorArea({
   onRetry,
   layouts,
   shown,
+  party,
+  onClearParty,
   at,
   isToday,
   refs,
@@ -44,6 +46,8 @@ export function FloorArea({
   readonly layouts: readonly LayoutOccupancy[];
   /** The layouts shown (inactive ones may be hidden). */
   readonly shown: readonly LayoutOccupancy[];
+  readonly party: number;
+  readonly onClearParty: () => void;
   readonly at: Date;
   /** The floor shows today, not another day. */
   readonly isToday: boolean;
@@ -100,6 +104,17 @@ export function FloorArea({
             {newLayoutHref && <NewButton noun="table layout" to={newLayoutHref} shortcut={false} />}
           </EmptyStatePresentational>
         </FirstVisitOrArchived>
+      ) : shown.length === 0 && party > 0 ? (
+        <EmptyState
+          icon={<LayoutGridIcon />}
+          title={`No free table fits a party of ${party}.`}
+          hint="Choose another time or change the number of seats."
+          action={
+            <Btn variant="ghost" onClick={onClearParty}>
+              Clear party size
+            </Btn>
+          }
+        />
       ) : shown.length === 0 ? (
         <EmptyState
           icon={<LayoutGridIcon />}
