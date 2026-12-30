@@ -23,6 +23,7 @@ const FMT_FULL = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  second: '2-digit',
 });
 
 function TimelineRangePicker({
@@ -32,9 +33,21 @@ function TimelineRangePicker({
   data: readonly TimelineBucket[];
   onSelectRange: (start: number, end: number) => void;
 }) {
-  const options = data.map(({ timestamp }) => ({
+  const [startChoice, setStartChoice] = useState<number | null>(null);
+  const [endChoice, setEndChoice] = useState<number | null>(null);
+  const nearestTime = (choice: number | null, fallback: number) => {
+    if (choice === null) return fallback;
+    return data.reduce(
+      (nearest, { timestamp }) =>
+        Math.abs(timestamp - choice) < Math.abs(nearest - choice) ? timestamp : nearest,
+      fallback,
+    );
+  };
+  const start = nearestTime(startChoice, data[0]!.timestamp);
+  const end = nearestTime(endChoice, data[data.length - 1]!.timestamp);
+  const options = data.map(({ timestamp }, index) => ({
     value: String(timestamp),
-    label: FMT_FULL.format(new Date(timestamp)),
+    label: `${index + 1} · ${FMT_FULL.format(new Date(timestamp))}`,
   }));
   return (
     <details className="mt-2 text-xs text-ink2">
@@ -42,13 +55,9 @@ function TimelineRangePicker({
         Choose timeline range
       </summary>
       <form
-        key={options.map(({ value }) => value).join(',')}
         className="mt-2 flex flex-wrap items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const fields = new FormData(event.currentTarget);
-          const start = Number(fields.get('start'));
-          const end = Number(fields.get('end'));
           onSelectRange(Math.min(start, end), Math.max(start, end));
         }}
       >
@@ -56,13 +65,15 @@ function TimelineRangePicker({
           name="start"
           label="First interval"
           options={options}
-          defaultValue={options[0]?.value}
+          value={String(start)}
+          onChange={(event) => setStartChoice(Number(event.target.value))}
         />
         <Select
           name="end"
           label="Last interval"
           options={options}
-          defaultValue={options.at(-1)?.value}
+          value={String(end)}
+          onChange={(event) => setEndChoice(Number(event.target.value))}
         />
         <Btn type="submit" variant="quiet" size="sm">
           Apply range
