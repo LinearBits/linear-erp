@@ -16,6 +16,8 @@ import {
   XIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { erpPathInCompany } from '@erp/erpPaths';
+import { useErpSession } from '@erp/hooks/useErpSession';
 import {
   nounInSentence,
   type ErpEntityField,
@@ -166,6 +168,11 @@ export function EntityTableToolbar({
   const narrow = useIsNarrowViewport();
   const current = searchFor(query);
   const viewHref = useHref({ search: listLinkSearch(current, filterFields) });
+  const session = useErpSession();
+  const selection = session.status === 'ready' ? session.selection : undefined;
+  const listHref = selection?.companyId
+    ? erpPathInCompany(viewHref, selection.tenantId, selection.companyId)
+    : viewHref;
   const sortFields = shownFields.filter((field) => isSortable(surface.entity, field.key));
   const sortOptions = sortFields.flatMap(({ key, label }) => [
     { value: key, label: `${label} · Ascending` },
@@ -415,7 +422,7 @@ export function EntityTableToolbar({
             />
             <CopyButton
               label="Copy list link"
-              value={new URL(viewHref, window.location.href).href}
+              value={new URL(listHref, window.location.href).href}
               className="size-8 pointer-coarse:size-11"
             />
             {mode === 'table' && (

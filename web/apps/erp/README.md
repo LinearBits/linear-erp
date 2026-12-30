@@ -355,6 +355,9 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   that start folded) and resets the screen's layout. `Shift D`, `Shift W`, `Shift K`, and
   `Shift F` flip density, width, summary tiles, and focus mode; they match the physical key, so
   they work on any keyboard layout, and they never fire while typing or behind an open sheet.
+  **Navigate** jumps to a section heading, copies the screen address, or opens it in a new tab.
+  Screen links open the current company and omit transient query parameters. Use **Copy list link**
+  to include the current filters and layout.
 - **Layout kit.** `components/PageKit.tsx` is what a screen composes instead of hand-rolled flex and
   grid classes: `ErpSection` (titled, foldable, with `count`, `description`, `actions`, `padded`, an
   anchor `domId` that opens the section when the URL hash targets it, `landmark` for a screen's main

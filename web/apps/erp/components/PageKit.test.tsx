@@ -4,7 +4,9 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { LayoutGridIcon, ListIcon } from 'lucide-react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ModuleScreenScope } from '@linearbits/sdk/ui';
+import { connectErpWorkspace, resetErpSession } from '@erp-platform/api/session';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { updateErpPrefs, DEFAULT_ERP_PREFS } from '@erp/hooks/useErpPrefs';
@@ -39,6 +41,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetErpSession();
+  vi.restoreAllMocks();
   resetPrefs();
   resetAccountCloudStorageForTests();
   resetAccountSessionForTests();
@@ -159,6 +163,40 @@ describe('ErpPage view options', () => {
         .querySelector('.erp-page__body [data-slot="page-container"]')
         ?.getAttribute('data-size'),
     ).toBe('default');
+  });
+
+  it('jumps to a section and scopes the screen link to the open company', () => {
+    connectErpWorkspace({ tenantId: 'shop', companyId: 'north' }, 'user');
+    render(
+      <MemoryRouter initialEntries={['/erp/catalog?new=1']}>
+        <ModuleScreenScope
+          screen={{
+            moduleId: 'catalog',
+            moduleTitle: 'Catalog',
+            category: 'Operations',
+            icon: ListIcon,
+            hue: 'sky',
+            path: '/erp/catalog',
+            modulePath: '/erp/catalog',
+          }}
+        >
+          <ErpPage title="Catalog">
+            <ErpPanel title="Products">Items</ErpPanel>
+            <h2 hidden>Hidden heading</h2>
+          </ErpPage>
+        </ModuleScreenScope>
+      </MemoryRouter>,
+    );
+    const heading = screen.getByRole('button', { name: 'Products' });
+    fireEvent.click(screen.getByRole('button', { name: 'View options' }));
+    const menu = screen.getByRole('group', { name: 'View options' });
+    expect(within(menu).getByRole('link', { name: 'Open in new tab' }).getAttribute('href')).toBe(
+      '/erp/catalog?tenant=shop&company=north',
+    );
+    expect(within(menu).queryByText('Hidden heading')).toBeNull();
+    fireEvent.click(within(menu).getByRole('button', { name: 'Products' }));
+    expect(document.activeElement).toBe(heading);
+    expect(screen.queryByRole('group', { name: 'View options' })).toBeNull();
   });
 });
 
