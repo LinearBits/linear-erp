@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   const answers: Record<string, unknown> = {};
   const failing = new Set<string>();
   const denied = new Set<string>();
+  const enabledModules = new Set<string>();
   const resource = (key: string | null) => {
     const name =
       key === null
@@ -38,7 +39,7 @@ const mocks = vi.hoisted(() => {
       hasMore: false,
     }),
   );
-  return { answers, failing, denied, resource, call, reads, list };
+  return { answers, failing, denied, resource, call, reads, list, enabledModules };
 });
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -64,7 +65,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => undefined,
-  useErpBootstrap: () => ({ data: { enabledModules: new Set<string>() } }),
+  useErpBootstrap: () => ({ data: { enabledModules: mocks.enabledModules } }),
   useErpSession: () => ({ status: 'idle', selection: { tenantId: '', companyId: '' } }),
   useErpCompanyId: () => undefined,
 }));
@@ -87,6 +88,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 
 import BankReconciliationPage from './BankReconciliationPage';
 import BillingHistoryPage from './BillingHistoryPage';
+import CostCenterDefaultsPage from './CostCenterDefaultsPage';
 import ChartOfAccountsTreePage from './ChartOfAccountsTreePage';
 import CurrencyPage from './CurrencyPage';
 import ExpenseBoardPage from './ExpenseBoardPage';
@@ -224,6 +226,7 @@ afterEach(() => {
   for (const key of Object.keys(mocks.answers)) delete mocks.answers[key];
   mocks.failing.clear();
   mocks.denied.clear();
+  mocks.enabledModules.clear();
   mocks.reads.clear();
   mocks.list.mockReset();
   mocks.call.next = async () => ({});
@@ -824,6 +827,34 @@ describe('Currencies', () => {
   it('says when the rates were read', () => {
     renderAt(<CurrencyPage />);
     expect(screen.getByText(/Updated/)).toBeTruthy();
+  });
+});
+
+describe('Cost center defaults', () => {
+  it('finds assigned centers and filters unassigned tills without submitting a change', () => {
+    mocks.enabledModules.add('pos');
+    mocks.answers['entity:CostCenter:finance-picker'] = page([
+      { id: 'c1', name: 'North', status: 'active' },
+    ]);
+    mocks.answers['fn:getCostCenterDefaults:all'] = {
+      defaults: [{ source_type: 'register', source_id: 't1', cost_center_id: 'c1' }],
+    };
+    mocks.answers['entity:Register:cost-center-defaults'] = page([
+      { id: 't1', name: 'Desk' },
+      { id: 't2', name: 'Counter' },
+    ]);
+    renderAt(<CostCenterDefaultsPage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find assignments' }), {
+      target: { value: 'north' },
+    });
+    expect(screen.getByLabelText('Cost center of Desk')).toBeTruthy();
+    expect(screen.queryByLabelText('Cost center of Counter')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Assignment status'), {
+      target: { value: 'unassigned' },
+    });
+    expect(screen.queryByLabelText('Cost center of Desk')).toBeNull();
+    expect(screen.getByLabelText('Cost center of Counter')).toBeTruthy();
   });
 });
 

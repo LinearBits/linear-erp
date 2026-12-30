@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { costCenterRefs, type CostCenterRef } from '../lib/costCenterOptions';
 
@@ -15,9 +15,12 @@ export function useCostCenters(wanted = true): {
   readonly labelOf: (id: string) => string;
   /** The list was read: no centers then means the company has none. */
   readonly known: boolean;
+  readonly ready: boolean;
+  readonly error: string | null;
+  readonly reload: () => void;
 } {
   const can = useErpCan();
-  const read = useErpResource<EntityPage>(
+  const read = useReviewResource<EntityPage>(
     wanted && can('costcenter:view') ? 'entity:CostCenter:finance-picker' : null,
     (signal) =>
       listEntities('CostCenter', {
@@ -34,6 +37,9 @@ export function useCostCenters(wanted = true): {
       centers,
       labelOf: (id) => names.get(id) ?? (id ? 'Unknown cost center' : ''),
       known: read.data !== undefined,
+      ready: Boolean(read.data && !read.loading && !read.error && !read.lastError),
+      error: read.error ?? read.lastError ?? null,
+      reload: read.reload,
     };
-  }, [read.data]);
+  }, [read.data, read.loading, read.error, read.lastError, read.reload]);
 }
