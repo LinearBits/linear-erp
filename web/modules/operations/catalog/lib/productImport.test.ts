@@ -7,6 +7,7 @@ import type { ErpEntityField } from '@erp/kit/entity';
 import {
   autoMapProductHeaders,
   buildProductImportItems,
+  duplicateImportTargets,
   locationStockColumnOf,
   parseCsvTable,
   parseXlsxTable,
@@ -17,6 +18,17 @@ import {
 } from './productImport';
 
 describe('productImport CSV & XLSX parsing', () => {
+  it('rejects broken CSV quotes, extra values, and duplicate destination mappings', () => {
+    expect(() => parseCsvTable('name,sku\n"broken,SKU')).toThrow(/quote/i);
+    expect(() => parseCsvTable('name,sku\nMug,M1,4')).toThrow(/more columns/i);
+    const headers = ['name', 'title', 'stock:Main', 'Stock:main'];
+    expect(duplicateImportTargets(headers, ['name', 'name', '', ''])).toEqual([
+      'title',
+      'Stock:main',
+    ]);
+    expect(unreadableCells(['stock:Main'], [['oops'], ['-2'], ['0']], [''])).toHaveLength(2);
+  });
+
   it('reads a classification code, and its list from the column name', () => {
     const items = (csv: string) => {
       const { headers, rows } = parseCsvTable(csv);

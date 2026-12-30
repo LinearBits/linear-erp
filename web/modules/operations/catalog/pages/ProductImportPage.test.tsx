@@ -39,6 +39,65 @@ afterEach(() => {
 });
 
 describe('ProductImportPage', () => {
+  it('blocks competing mappings, resets them and clears stale previews when the mode changes', async () => {
+    paste('name,sku\nMug,M1');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Map column sku' }), {
+      target: { value: 'name' },
+    });
+    expect(importButton()).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset mapping' }));
+    expect(importButton()).toHaveProperty('disabled', false);
+    mocks.call.mockResolvedValueOnce({
+      dry_run: true,
+      total: 1,
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      failed: 0,
+      rows: [{ row: 1, name: 'Mug', sku: 'M1', action: 'create' }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview import' }));
+    await screen.findByRole('table', { name: 'Product import results' });
+    fireEvent.change(screen.getByRole('combobox', { name: /When a SKU/ }), {
+      target: { value: 'create_only' },
+    });
+    expect(screen.queryByRole('table', { name: 'Product import results' })).toBeNull();
+  });
+
+  it('filters results by status and SKU and disables downloads when nothing matches', async () => {
+    paste('name,sku\nMug,M1\nCup,C2');
+    mocks.call.mockResolvedValueOnce({
+      dry_run: true,
+      total: 2,
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      failed: 1,
+      rows: [
+        { row: 1, name: 'Mug', sku: 'M1', action: 'create' },
+        { row: 2, name: 'Cup', sku: 'C2', action: 'error', error: 'Check the price' },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview import' }));
+    await screen.findByText('Check the price');
+    fireEvent.click(screen.getByRole('button', { name: /Error rows/ }));
+    expect(screen.queryByText('M1')).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Find a product or SKU' });
+    fireEvent.change(search, { target: { value: 'M1' } });
+    expect(screen.getByText('No matching rows')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download results/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+  });
+
+  it('cannot submit the previous valid rows after pasting an unfinished quoted value', () => {
+    paste('name,sku\nMug,M1');
+    fireEvent.change(csv(), { target: { value: 'name,sku\n"unfinished' } });
+    expect(screen.getByText(/quote/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).toBeNull();
+  });
+
   it('leaves only the rows that failed, with their columns still mapped', async () => {
     paste('Title X,sku,price\nMug,MUG,3\nCup,CUP,-4\nPlate,PLT,5');
     fireEvent.change(screen.getByRole('combobox', { name: 'Map column Title X' }), {

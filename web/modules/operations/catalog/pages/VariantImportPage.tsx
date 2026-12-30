@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BarcodeIcon, CheckCircle2Icon, ShieldCheckIcon, TagIcon, UploadIcon } from 'lucide-react';
 import {
@@ -14,6 +14,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { readCsvFile } from '@erp/kit/csvBytes';
 import { countOf, formatCount, formatList } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -23,6 +24,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpColumns, ErpGrid, ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { UpdatedAt } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { labelCode } from '../lib/labels';
@@ -42,6 +44,7 @@ import {
 import { IMPORT_TIMEOUT_MS } from '../lib/productImportRun';
 import { Barcode } from '../components/Barcode';
 import { isPlainClick } from '../components/links';
+import { VariantImportPreview } from './VariantImportPreview';
 
 interface BarcodeValidationResult {
   readonly valid?: boolean;
@@ -120,6 +123,8 @@ export default function VariantImportPage() {
   const [imported, setImported] = useState({ csv: '', productId: '' });
   const importing = useRef(false);
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
   const [checkingBarcodes, setCheckingBarcodes] = useState(false);
   const [conflicts, setConflicts] = useState<readonly string[] | null>(null);
   const [lastResult, setLastResult] = useState<VariantImportResult | null>(null);
@@ -143,6 +148,25 @@ export default function VariantImportPage() {
     body: 'The CSV and parent product you entered are not kept.',
   });
   const labelsPath = `${erpModulePath('catalog', 'labels')}${productId ? `?ids=${encodeURIComponent(productId)}` : ''}`;
+  const locked = busy || checkingBarcodes || reading;
+  const updateCsv = (next: string) => {
+    setCsv(next);
+    setConflicts(null);
+    setLastResult(null);
+  };
+  const upload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    event.target.value = '';
+    setReading(true);
+    try {
+      updateCsv(await readCsvFile(file));
+    } catch {
+      toast.push('Could not read this file. Choose a CSV file or paste the rows.', 'error');
+    } finally {
+      setReading(false);
+    }
+  };
 
   const handleValidateBarcodes = async () => {
     const codes = barcodesOf(parsedRows);
@@ -156,6 +180,10 @@ export default function VariantImportPage() {
         codes,
       });
       const found = (res.duplicates ?? res.conflicts ?? []).map(describeBarcodeHit);
+      if (res.valid === false && found.length === 0) {
+        toast.push('Barcode validation failed. Check the codes and try again.', 'error');
+        return;
+      }
       setConflicts(found);
       if (found.length === 0) {
         toast.push(
@@ -175,7 +203,15 @@ export default function VariantImportPage() {
   };
 
   const handleImport = async () => {
-    if (importing.current || !dirty || parsedRows.length === 0 || needsParent) return;
+    if (
+      importing.current ||
+      locked ||
+      !dirty ||
+      parsedRows.length === 0 ||
+      needsParent ||
+      conflicts?.length
+    )
+      return;
     importing.current = true;
     setBusy(true);
     setLastResult(null);
@@ -235,10 +271,7 @@ export default function VariantImportPage() {
           landmark
           bodyClassName="flex flex-col gap-[var(--erp-gap,0.75rem)]"
         >
-          <fieldset
-            disabled={busy || checkingBarcodes}
-            className="grid min-w-0 gap-[var(--erp-gap,0.75rem)]"
-          >
+          <fieldset disabled={locked} className="grid min-w-0 gap-[var(--erp-gap,0.75rem)]">
             <Field
               label="Parent product"
               hint="Used for rows without a product_name or product_id."
@@ -256,6 +289,38 @@ export default function VariantImportPage() {
                 label="Parent product"
               />
             </Field>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".csv,text/csv"
+                aria-label="Upload variant CSV"
+                className="sr-only"
+                onChange={(event) => void upload(event)}
+              />
+              <Btn variant="quiet" loading={reading} onClick={() => fileInput.current?.click()}>
+                Choose CSV file
+              </Btn>
+              <ReportCsvButton
+                title="Variant template"
+                label="Download template"
+                fileName="linear-erp-variants-template.csv"
+                csvOnly
+                header={[
+                  'name',
+                  'sku',
+                  'barcode',
+                  'price',
+                  'cost_price',
+                  'scale_number',
+                  'Size',
+                  'Color',
+                ]}
+                rows={() => [
+                  ['Small / Black', 'TEE-S-BLK', '88001001', 29, 12, '', 'Small', 'Black'],
+                ]}
+              />
+            </div>
             <Field
               label="Variants CSV"
               hint="Columns: name, sku, barcode, price, cost_price, scale_number. Any other column, such as Size or Color, is saved as an attribute of the variant. A blank price or cost_price uses the product's. Add product_name or product_id to import for several products."
@@ -267,11 +332,7 @@ export default function VariantImportPage() {
                 autoComplete="off"
                 placeholder={SAMPLE_CSV}
                 value={csv}
-                onChange={(e) => {
-                  setCsv(e.target.value);
-                  setConflicts(null);
-                  setLastResult(null);
-                }}
+                onChange={(e) => updateCsv(e.target.value)}
                 className="font-mono text-xs"
               />
             </Field>
@@ -336,7 +397,7 @@ export default function VariantImportPage() {
             <Btn
               variant="quiet"
               loading={checkingBarcodes}
-              disabled={busy || parsedRows.length === 0}
+              disabled={locked || parsedRows.length === 0}
               icon={<ShieldCheckIcon className="size-3.5" />}
               onClick={() => void handleValidateBarcodes()}
             >
@@ -346,7 +407,11 @@ export default function VariantImportPage() {
               variant="primary"
               loading={busy}
               disabled={
-                busy || checkingBarcodes || !dirty || parsedRows.length === 0 || needsParent
+                locked ||
+                !dirty ||
+                parsedRows.length === 0 ||
+                needsParent ||
+                Boolean(conflicts?.length)
               }
               icon={<UploadIcon className="size-3.5" />}
               onClick={() => void handleImport()}
@@ -356,7 +421,12 @@ export default function VariantImportPage() {
           </div>
         </ErpSection>
 
-        <LatestVariants />
+        <div className="min-w-0 space-y-4">
+          {parsedRows.length > 0 && (
+            <VariantImportPreview rows={parsedRows} productId={productId} />
+          )}
+          <LatestVariants />
+        </div>
       </ErpColumns>
     </ErpPage>
   );

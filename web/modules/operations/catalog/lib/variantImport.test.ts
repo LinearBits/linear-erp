@@ -93,6 +93,8 @@ describe('variant CSV import', () => {
   });
 
   it.each([
+    ['name,scale_number\nSmall,0', 'positive whole'],
+    ['name,scale_number\nSmall,0.5', 'positive whole'],
     ['name,price\nRed,wrong', 'price'],
     ['name,cost_price\nBlue,-2', 'cost_price'],
     ['name,price\nGreen,1e999', 'price'],
@@ -106,6 +108,10 @@ describe('variant CSV import', () => {
     ['name\n"unterminated', 'quote'],
   ])('rejects malformed or ambiguous input before writing', (input, problem) => {
     expect(() => parseVariantCsv(input)).toThrow(new RegExp(problem, 'i'));
+  });
+
+  it('checks the server row limit before submission', () => {
+    expect(() => parseVariantCsv('name\n' + 'Small\n'.repeat(1001))).toThrow(/1,000/);
   });
 
   it('reads a variant field as text, keeping numeric barcodes', () => {
