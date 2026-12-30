@@ -205,17 +205,19 @@ export function useFinanceOverview(span: TrendSpan) {
     points,
     ...trendTotals,
     refreshing: reads.some((read) => read.loading),
-    readTimes: [
-      ...(canReports ? [metrics.updatedAt] : []),
-      ...(canInvoices
-        ? [salesInvoiceMetrics, purchaseInvoiceMetrics, payables, receivables].map(
-            (read) => read.updatedAt,
-          )
-        : []),
-      ...(canJournals
-        ? [sheet, kpiWindow, cashFlow, trend, journals].map((read) => read.updatedAt)
-        : []),
-    ],
+    readTimes: reads.some((read) => read.error || read.lastError || read.loading)
+      ? [null]
+      : [
+          ...(canReports ? [metrics.updatedAt] : []),
+          ...(canInvoices
+            ? [salesInvoiceMetrics, purchaseInvoiceMetrics, payables, receivables].map(
+                (read) => read.updatedAt,
+              )
+            : []),
+          ...(canJournals
+            ? [sheet, kpiWindow, cashFlow, trend, journals].map((read) => read.updatedAt)
+            : []),
+        ],
     reload,
   };
 }

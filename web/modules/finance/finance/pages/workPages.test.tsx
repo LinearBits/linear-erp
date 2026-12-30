@@ -242,6 +242,104 @@ describe('Finance overview', () => {
     'fn:getCashFlow:': { net_cash_change: -300 },
   };
 
+  it('retains offsetting trend periods and links each period to its profit and loss statement', () => {
+    seed();
+    mocks.answers['fn:getProfitLoss:trend:'] = [
+      {
+        key: 'a',
+        label: 'Oct',
+        from: '2026-10-01',
+        to: '2026-10-31',
+        revenue: 100,
+        expenses: 10,
+        net: 90,
+      },
+      {
+        key: 'b',
+        label: 'Nov',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        revenue: -100,
+        expenses: -10,
+        net: -90,
+      },
+    ];
+    render(
+      <MemoryRouter>
+        <FinanceDashboardPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Nothing posted in these months')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show period details' }));
+    const table = screen.getByRole('table', { name: /Revenue, costs, and net profit/ });
+    const link = within(table).getAllByRole('link')[0]!;
+    expect(link.getAttribute('href')).toBe(
+      '/erp/finance/profit-loss?from=2026-10-01&to=2026-10-31',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Hide period details' }));
+    expect(within(table).queryByRole('link')).toBeNull();
+  });
+
+  it('sorts recent postings by amount and filters by journal or description', () => {
+    seed();
+    mocks.answers['entity:JournalEntry:finance-recent'] = page([
+      { id: 'j1', journal_number: 'JE-001', description: 'Rent', total_debit: 100 },
+      { id: 'j2', journal_number: 'JE-002', description: 'Shipping', total_debit: 20 },
+    ]);
+    render(
+      <MemoryRouter>
+        <FinanceDashboardPage />
+      </MemoryRouter>,
+    );
+    const table = screen.getByRole('table', { name: 'Latest posted journals' });
+    fireEvent.click(within(table).getByRole('button', { name: /Amount/ }));
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('JE-002');
+    const search = screen.getByRole('searchbox', { name: 'Search latest postings' });
+    fireEvent.change(search, { target: { value: 'rent' } });
+    expect(within(table).queryByText('JE-002')).toBeNull();
+    fireEvent.change(search, { target: { value: 'JE-002' } });
+    expect(within(table).getByText('Shipping')).toBeTruthy();
+  });
+
+  it('expands bills due in the next week and opens their records without payment access', () => {
+    mocks.denied.add('payment:create');
+    mocks.answers['fn:getOpenItems:payable'] = {
+      as_of: '2026-11-30',
+      items: Array.from({ length: 7 }, (_, i) => ({
+        id: `bill-${i}`,
+        number: `B-${i}`,
+        kind: 'invoice',
+        party_name: 'Paper Co',
+        amount: 10,
+        due_date: '2026-12-02',
+      })),
+    };
+    renderAt(<FinanceDashboardPage />);
+    expect(screen.queryByRole('link', { name: /^B-6/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 7 bills' }));
+    expect(screen.getByRole('link', { name: /^B-6/ }).getAttribute('href')).toBe(
+      '/erp/finance/bills?record=bill-6',
+    );
+    expect(screen.queryByRole('link', { name: /^Pay B-/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show first 6 bills' }));
+    expect(screen.queryByRole('link', { name: /^B-6/ })).toBeNull();
+  });
+
+  it('does not report zero supplier bills when only the sales metrics loaded', () => {
+    mocks.answers['fn:getInvoiceMetrics:sales'] = {
+      total_amount: 900,
+      open_count: 1,
+      paid_count: 2,
+    };
+    mocks.answers['fn:getInvoiceMetrics:purchase'] = {};
+    mocks.failing.add('fn:getInvoiceMetrics:purchase');
+    renderAt(<FinanceDashboardPage />);
+    expect(screen.getByText('Could not refresh invoice totals')).toBeTruthy();
+    const bills = screen.getByRole('link', { name: /Supplier bills/i });
+    expect(bills.textContent).toContain('—');
+    expect(bills.textContent).not.toContain('0 paid');
+  });
+
   it('shows the figures, the latest postings, and when they were read', () => {
     renderAt(<FinanceDashboardPage />);
     expect(screen.getByRole('table', { name: 'Latest posted journals' }).textContent).toContain(

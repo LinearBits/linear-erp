@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpenTextIcon,
   CalendarCheck2Icon,
@@ -11,18 +12,20 @@ import {
   WalletIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatPercent } from '@erp/kit/format';
-import type { DataTableColumn } from '@erp/components/DataTable';
-import { HubLink } from '@erp/components/HubParts';
+import { DataTable, type DataTableColumn, type SortValue } from '@erp/components/DataTable';
+import { HubLink, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
+import { useListCursor } from '@erp/components/pageKeys';
+import { sortRowsBy } from '@erp/kit/sort';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import type { OpenItem } from '../lib/aging';
-import { financePath, recordPaymentPath } from '../lib/links';
+import { financePath, journalPath, recordPath, recordPaymentPath } from '../lib/links';
 import { num } from '../lib/statements';
 
 /** `getInvoiceMetrics`: scoped SQL aggregates for sales/purchase invoices. */
@@ -103,11 +106,13 @@ function InvoiceTotalCard({
     >
       <span className={cn(chromeText.xs, 'block text-ink3')}>{label}</span>
       <span className={cn(chromeText.sm, 'mt-0.5 block font-semibold tabular-nums text-ink')}>
-        {money(num(metrics?.total_amount))}
+        {metrics?.total_amount === undefined ? '—' : money(num(metrics.total_amount))}
       </span>
-      <span className={cn(chromeText.tight, 'block text-ink3')}>
-        {formatCount(num(metrics?.paid_count))} paid · {formatCount(num(metrics?.open_count))} open
-      </span>
+      {metrics?.paid_count !== undefined && metrics.open_count !== undefined && (
+        <span className={cn(chromeText.tight, 'block text-ink3')}>
+          {formatCount(metrics.paid_count)} paid · {formatCount(metrics.open_count)} open
+        </span>
+      )}
     </Link>
   );
 }
@@ -150,38 +155,57 @@ export function BillsDueList({
   readonly money: (value: number) => string;
   readonly canPay: boolean;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? bills : bills.slice(0, 6);
   return (
-    <ul className="m-0 flex list-none flex-col p-0">
-      {bills.map((bill) => (
-        <li
-          key={bill.id}
-          className="flex items-center gap-2 border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-1.5 last:border-0"
-        >
-          <span className="min-w-0 flex-1">
-            <span className={cn(chromeText.sm, 'block truncate text-ink')}>
-              {bill.party_name || 'Supplier'}
+    <>
+      <ul className="m-0 flex list-none flex-col p-0">
+        {visible.map((bill) => (
+          <li
+            key={bill.id}
+            className="flex items-center gap-2 border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-1.5 last:border-0"
+          >
+            <span className="min-w-0 flex-1">
+              <span className={cn(chromeText.sm, 'block truncate text-ink')}>
+                {bill.party_name || 'Supplier'}
+              </span>
+              <Link
+                to={recordPath('finance', 'bills', bill.id)}
+                className={cn(chromeText.tight, focusRing, 'block text-ink3 hover:underline')}
+              >
+                {bill.number || 'Bill'} · due {dayMediumLabel(bill.due_date.slice(0, 10))}
+              </Link>
             </span>
-            <span className={cn(chromeText.tight, 'block text-ink3')}>
-              {bill.number || 'Bill'} · due {dayMediumLabel(bill.due_date.slice(0, 10))}
-            </span>
-          </span>
-          <span className={cn(chromeText.sm, 'erp-num text-ink')}>{money(bill.amount)}</span>
-          {canPay && (
-            <Link
-              to={recordPaymentPath('payable', bill)}
-              className={cn(
-                focusRing,
-                chromeText.xs,
-                'rounded font-medium text-[var(--eh-ink)] hover:underline',
-              )}
-              aria-label={`Pay ${bill.number || 'bill'} to ${bill.party_name || 'the supplier'}`}
-            >
-              Pay
-            </Link>
-          )}
-        </li>
-      ))}
-    </ul>
+            <span className={cn(chromeText.sm, 'erp-num text-ink')}>{money(bill.amount)}</span>
+            {canPay && (
+              <Link
+                to={recordPaymentPath('payable', bill)}
+                className={cn(
+                  focusRing,
+                  chromeText.xs,
+                  'rounded font-medium text-[var(--eh-ink)] hover:underline',
+                )}
+                aria-label={`Pay ${bill.number || 'bill'} to ${bill.party_name || 'the supplier'}`}
+              >
+                Pay
+              </Link>
+            )}
+          </li>
+        ))}
+      </ul>
+      {bills.length > 6 && (
+        <div className="px-3 py-2">
+          <Btn
+            variant="quiet"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? 'Show first 6 bills' : `Show all ${formatCount(bills.length)} bills`}
+          </Btn>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -193,6 +217,7 @@ export function latestJournalColumns(
     {
       key: 'journal_number',
       header: 'Journal',
+      sortable: true,
       render: (r) => (
         <span className="font-mono text-ink">{String(r['journal_number'] ?? '—')}</span>
       ),
@@ -200,20 +225,94 @@ export function latestJournalColumns(
     {
       key: 'journal_date',
       header: 'Date',
+      sortable: true,
       render: (r) => dayMediumLabel(String(r['journal_date'] ?? '').slice(0, 10)) || '—',
     },
     {
       key: 'description',
       header: 'Description',
+      sortable: true,
       render: (r) => <span className="text-ink2">{String(r['description'] ?? '') || '—'}</span>,
     },
     {
       key: 'total_debit',
       header: 'Amount',
+      sortable: true,
       align: 'right',
       render: (r) => money(num(r['total_debit'])),
     },
   ];
+}
+
+export function LatestPostings({
+  journals,
+  loading,
+  money,
+}: {
+  readonly journals: readonly ErpRecord[];
+  readonly loading: boolean;
+  readonly money: (value: number) => string;
+}) {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<SortValue>();
+  const term = query.trim().toLowerCase();
+  const rows = useMemo(() => {
+    const filtered = journals.filter(
+      (row) =>
+        !term ||
+        [row['journal_number'], row['description']].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(term),
+        ),
+    );
+    return sortRowsBy(filtered, sort, {
+      journal_number: (row) => String(row['journal_number'] ?? ''),
+      journal_date: (row) => String(row['journal_date'] ?? ''),
+      description: (row) => String(row['description'] ?? ''),
+      total_debit: (row) => num(row['total_debit']),
+    });
+  }, [journals, sort, term]);
+  const open = (row: ErpRecord) => {
+    if (typeof row.id === 'string') void navigate(journalPath(row.id));
+  };
+  const cursor = useListCursor(rows, (row) => String(row.id), { enabled: !loading, onOpen: open });
+  return (
+    <>
+      {journals.length > 1 && (
+        <div className="px-3 py-2">
+          <SearchField
+            label="Search latest postings"
+            placeholder="Journal or description"
+            value={query}
+            onChange={setQuery}
+            onClear={() => setQuery('')}
+          />
+        </div>
+      )}
+      <DataTable
+        label="Latest posted journals"
+        columns={latestJournalColumns(money)}
+        rows={rows}
+        rowKey={(r, i) => (typeof r.id === 'string' ? r.id : String(i))}
+        loading={loading}
+        sort={sort}
+        onSort={setSort}
+        activeKey={cursor.activeKey}
+        onRowActivate={open}
+        empty={
+          term
+            ? noMatchesEmpty({ query, onClear: () => setQuery(''), title: 'No matching postings' })
+            : {
+                icon: <BookOpenTextIcon />,
+                title: 'No journals posted yet',
+                hint: 'Sales, invoices, payments, and expenses post their journals here.',
+              }
+        }
+      />
+    </>
+  );
 }
 
 const SHORTCUTS: readonly {
@@ -239,7 +338,7 @@ const SHORTCUTS: readonly {
   },
   {
     path: 'journal-entry',
-    permission: 'journalentry:view',
+    permission: 'journalentry:create',
     icon: NotebookPenIcon,
     title: 'New journal',
     hint: 'Debit and credit lines, checked as you type',

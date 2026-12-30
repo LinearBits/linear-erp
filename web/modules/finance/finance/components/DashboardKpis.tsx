@@ -40,18 +40,24 @@ export function HeadlineKpis({
       <StatTile
         icon={CoinsIcon}
         label="Cash position"
-        value={bs ? money(num(bs.assets?.current?.cash)) : '—'}
+        value={bs?.assets?.current?.cash === undefined ? '—' : money(num(bs.assets.current.cash))}
         hint="Cash and bank today"
         to={o.canJournals ? financePath('balance-sheet') : undefined}
       />
       <StatTile
         icon={HandCoinsIcon}
         label="Receivables"
-        value={ar ? money(ar.outstanding) : m ? money(num(m.unpaidAmount)) : '—'}
+        value={
+          ar
+            ? money(ar.outstanding)
+            : m?.unpaidAmount !== undefined
+              ? money(num(m.unpaidAmount))
+              : '—'
+        }
         hint={
           ar
             ? `${countOf(ar.documents, 'open invoice')} · net of credits`
-            : m
+            : m?.unpaidCount !== undefined
               ? countOf(num(m.unpaidCount), 'open invoice')
               : undefined
         }
@@ -77,7 +83,11 @@ export function HeadlineKpis({
       <StatTile
         icon={TrendingUpIcon}
         label="Profit this year"
-        value={bs ? money(num(bs.equity?.current_year_profit)) : '—'}
+        value={
+          bs?.equity?.current_year_profit === undefined
+            ? '—'
+            : money(num(bs.equity.current_year_profit))
+        }
         tone={bs && num(bs.equity?.current_year_profit) < 0 ? 'bad' : 'neutral'}
         hint="Since the fiscal year began"
         spark={o.points.length > 1 ? o.points.map((p) => p.net) : undefined}
@@ -93,7 +103,11 @@ export function HeadlineKpis({
       <StatTile
         icon={PercentIcon}
         label="Collection rate"
-        value={m ? formatPercent(Math.round(num(m.collectionRate)), 0) : '—'}
+        value={
+          m?.collectionRate === undefined
+            ? '—'
+            : formatPercent(Math.round(num(m.collectionRate)), 0)
+        }
         hint="Of everything invoiced"
         tone={m && num(m.collectionRate) < 70 && num(m.totalInvoiced) > 0 ? 'warn' : 'neutral'}
       />
