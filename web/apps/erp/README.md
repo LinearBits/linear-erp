@@ -108,6 +108,10 @@ module, screen and pin counts. Use the shared `EntityTablePage` for record lists
 `?view=review` layout pairs the filtered queue with the selected record, keeping row actions
 and permissions in the owning module. Approval screens start in Review and keep their list view.
 
+On Home, press `/` to find a screen. Choose a category to narrow the directory and search.
+Press Enter to open the first result or pin a screen directly from its result. Escape clears
+the search and category.
+
 ### Record details
 
 In a record sheet or review queue, search by field name or displayed value. Pin a field

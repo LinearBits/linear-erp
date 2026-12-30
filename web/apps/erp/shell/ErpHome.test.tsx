@@ -163,6 +163,25 @@ describe('ErpHome', () => {
     expect(screen.getByRole('link', { name: /Docs library/ })).toBeTruthy();
   });
 
+  it('scopes search to a category and pins a result without leaving Home', () => {
+    renderHome();
+    const search = screen.getByRole('searchbox', { name: 'Find a module or screen' });
+    const category = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Module category' });
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(category, { target: { value: 'Automation' } });
+    fireEvent.change(search, { target: { value: 'docs library' } });
+    expect(screen.getByText('No modules or screens match.')).toBeTruthy();
+    fireEvent.change(category, { target: { value: 'Workspace' } });
+    const pin = screen.getByRole('button', { name: 'Pin Docs library to the sidebar' });
+    fireEvent.click(pin);
+    expect(pin.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    expect(category.value).toBe('');
+    expect(screen.getByRole('region', { name: 'Pinned' }).textContent).toContain('Docs library');
+    updateErpPrefs((prefs) => ({ ...prefs, pinned: {} }));
+  });
+
   it('shows valid ERP shortcuts and omits unavailable saved paths', () => {
     updateErpPrefs((p) =>
       withRecent(

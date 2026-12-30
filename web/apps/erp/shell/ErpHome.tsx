@@ -9,6 +9,7 @@ import {
   LayoutGridIcon,
   ListIcon,
   PinIcon,
+  PinOffIcon,
   SearchIcon,
   ServerCogIcon,
   XIcon,
@@ -18,11 +19,13 @@ import {
   chromeText,
   cn,
   focusRing,
+  Select,
   Skeleton,
   TextInput,
   type SegmentedBarItem,
 } from '@linearbits/sdk/ui';
 import { platformAdminUrl } from '@/lib/adminUrl';
+import { safeLocal } from '@/lib/persistence/safeStorage';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
@@ -32,7 +35,14 @@ import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { useWorkspaceCreation } from './erpRuntime';
 import { ErpPage } from '@erp/components/ErpPage';
-import { erpPrefsScopeKey, useErpPrefs, type ErpScreenRef } from '@erp/hooks/useErpPrefs';
+import {
+  erpPrefsScopeKey,
+  updateErpPrefs,
+  useErpPrefs,
+  withPinToggled,
+  type ErpScreenRef,
+} from '@erp/hooks/useErpPrefs';
+import { useSlashFocus } from '@erp/components/pageKeys';
 import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
@@ -65,27 +75,6 @@ export function activeAreasLabel(modules: readonly ErpModuleMenu[]): string {
 const ERP_HOME_VIEW_KEY = 'lb:erp-home-view';
 const ERP_HOME_BANNER_KEY = 'lb:erp-home-personal-banner';
 
-function readHomeView(): 'compact' | 'cards' {
-  try {
-    return typeof window !== 'undefined' &&
-      window.localStorage.getItem(ERP_HOME_VIEW_KEY) === 'cards'
-      ? 'cards'
-      : 'compact';
-  } catch {
-    return 'compact';
-  }
-}
-
-function readHomeBannerOpen(): boolean {
-  try {
-    return (
-      typeof window === 'undefined' || window.localStorage.getItem(ERP_HOME_BANNER_KEY) !== '0'
-    );
-  } catch {
-    return true;
-  }
-}
-
 /** Where a workspace owner turns modules on, once the settings module provides it. */
 function moduleSettingsPath(): string | null {
   const settings = ERP_MENU.find((m) => m.id === 'settings');
@@ -103,24 +92,24 @@ export function ErpHome() {
   const can = useErpCan();
   const viewerAccess = useErpViewerAccess();
   const [moduleQuery, setModuleQuery] = useState('');
-  const [moduleView, setModuleView] = useState<'compact' | 'cards'>(readHomeView);
-  const [bannerOpen, setBannerOpen] = useState<boolean>(readHomeBannerOpen);
+  const [category, setCategory] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLUListElement>(null);
+  useSlashFocus(searchRef);
+  const [moduleView, setModuleView] = useState<'compact' | 'cards'>(() =>
+    safeLocal.getItem(ERP_HOME_VIEW_KEY) === 'cards' ? 'cards' : 'compact',
+  );
+  const [bannerOpen, setBannerOpen] = useState(
+    () => safeLocal.getItem(ERP_HOME_BANNER_KEY) !== '0',
+  );
   const setHomeView = (next: 'compact' | 'cards') => {
     setModuleView(next);
-    try {
-      window.localStorage.setItem(ERP_HOME_VIEW_KEY, next);
-    } catch {
-      // Ignore storage errors
-    }
+    safeLocal.setItem(ERP_HOME_VIEW_KEY, next);
   };
   const toggleBanner = () => {
     const next = !bannerOpen;
     setBannerOpen(next);
-    try {
-      window.localStorage.setItem(ERP_HOME_BANNER_KEY, next ? '1' : '0');
-    } catch {
-      // Ignore storage errors
-    }
+    safeLocal.setItem(ERP_HOME_BANNER_KEY, next ? '1' : '0');
   };
   const prefs = useErpPrefs();
   const chrome = useErpChrome();
@@ -176,8 +165,16 @@ export function ErpHome() {
     .filter((screen) => !pinnedPaths.has(screen.path) && canReturnTo(screen))
     .slice(0, 6);
   const query = moduleQuery.trim();
-  const matches = query ? searchScreens(on, can, enabled, query, viewerAccess.canViewPage) : [];
   const groupedOn = groupErpModules(on);
+  const selectedGroup = groupedOn.find((group) => group.category === category);
+  const matches = query
+    ? searchScreens(selectedGroup?.modules ?? on, can, enabled, query, viewerAccess.canViewPage)
+    : [];
+  const clearSearch = () => {
+    setModuleQuery('');
+    setCategory('');
+    searchRef.current?.focus();
+  };
   const categorySegments: readonly SegmentedBarItem[] = groupedOn.slice(0, 6).map((group, idx) => ({
     label: group.category,
     value: group.modules.length,
@@ -327,6 +324,7 @@ export function ErpHome() {
                 className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink3"
               />
               <TextInput
+                ref={searchRef}
                 id="erp-module-search"
                 name="module-search"
                 type="search"
@@ -335,14 +333,33 @@ export function ErpHome() {
                 className="border-border-control bg-field pl-8 hover:border-border-control-hover"
                 value={moduleQuery}
                 onChange={(event) => setModuleQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    clearSearch();
+                  }
+                  if (event.key === 'Enter' && matches.length > 0) {
+                    event.preventDefault();
+                    resultsRef.current?.querySelector('a')?.click();
+                  }
+                }}
               />
             </div>
-            {query && (
-              <Btn
-                variant="quiet"
-                icon={<XIcon className="size-3.5" />}
-                onClick={() => setModuleQuery('')}
-              >
+            {groupedOn.length > 1 && (
+              <Select
+                aria-label="Module category"
+                className="w-auto max-w-full"
+                value={selectedGroup?.category ?? ''}
+                onChange={(event) => setCategory(event.target.value)}
+                options={[
+                  { label: 'All categories', value: '' },
+                  ...groupedOn.map(({ category }) => ({ label: category, value: category })),
+                ]}
+              />
+            )}
+            {(query || selectedGroup) && (
+              <Btn variant="quiet" icon={<XIcon className="size-3.5" />} onClick={clearSearch}>
                 Clear
               </Btn>
             )}
@@ -395,12 +412,22 @@ export function ErpHome() {
                 ? `${formatCount(matches.length)} ${matches.length === 1 ? 'match' : 'matches'}`
                 : 'No modules or screens match.'}
             </p>
-            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+            <ul
+              ref={resultsRef}
+              className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2"
+            >
               {matches.map(({ href, to, label, module, hue }) => (
-                <li key={to} data-erp-hue={hue}>
+                <li
+                  key={to}
+                  data-erp-hue={hue}
+                  className="erp-card flex min-w-0 items-center gap-1 border border-border-default bg-surface-100 pe-1 transition-colors hover:border-border-control-hover"
+                >
                   <ErpScreenLink
                     href={href}
-                    className="erp-card flex h-full min-w-0 items-center gap-2.5 border border-border-default bg-surface-100 px-3 py-2.5 transition-colors hover:border-border-control-hover"
+                    className={cn(
+                      focusRing,
+                      'flex h-full min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5',
+                    )}
                   >
                     <span aria-hidden="true" className="erp-chip size-8">
                       <module.icon className="size-4" />
@@ -418,13 +445,35 @@ export function ErpHome() {
                       className="size-4 shrink-0 text-ink3 rtl:-scale-x-100"
                     />
                   </ErpScreenLink>
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    aria-label={`Pin ${label} to the sidebar`}
+                    aria-pressed={pinnedPaths.has(to)}
+                    title={pinnedPaths.has(to) ? 'Unpin from the sidebar' : 'Pin to the sidebar'}
+                    className={cn(
+                      focusRing,
+                      'grid size-8 shrink-0 place-items-center rounded text-ink3 hover:bg-surface-200 aria-pressed:text-accent-text pointer-coarse:size-11',
+                    )}
+                    onClick={() =>
+                      updateErpPrefs((p) =>
+                        withPinToggled(p, scopeKey, { path: to, label, moduleId: module.id }),
+                      )
+                    }
+                  >
+                    {pinnedPaths.has(to) ? (
+                      <PinOffIcon className="size-4" aria-hidden="true" />
+                    ) : (
+                      <PinIcon className="size-4" aria-hidden="true" />
+                    )}
+                  </button>
                 </li>
               ))}
             </ul>
           </section>
         )}
         {!query &&
-          groupedOn.map((group) => (
+          (selectedGroup ? [selectedGroup] : groupedOn).map((group) => (
             <section
               key={group.category}
               data-erp-hue={hueForCategory(group.category)}
@@ -459,7 +508,7 @@ export function ErpHome() {
               </div>
             </section>
           ))}
-        {!query && off.length > 0 && (
+        {!query && !selectedGroup && off.length > 0 && (
           <details className="erp-home-off group/off">
             <summary
               className={cn(
