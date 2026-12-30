@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"strings"
 	"time"
 
@@ -131,13 +132,15 @@ func samePaymentRequest(stored, sent map[string]any) bool {
 	if !dateValueProvided(sent["paid_at"]) {
 		return true
 	}
-	// PostgreSQL rounds timestamp text to microseconds. pgx truncates binary time values.
 	paidAt := parseJournalDate(sent["paid_at"])
 	switch sent["paid_at"].(type) {
 	case time.Time, *time.Time:
 		paidAt = paidAt.Truncate(time.Microsecond)
 	default:
-		paidAt = paidAt.Round(time.Microsecond)
+		// PostgreSQL parses the fraction as seconds before rounding to the nearest even microsecond.
+		fraction := float64(paidAt.Nanosecond()) / float64(time.Second)
+		micros := math.RoundToEven(fraction * 1e6)
+		paidAt = paidAt.Truncate(time.Second).Add(time.Duration(micros) * time.Microsecond)
 	}
 	return paidAt.Equal(parseJournalDate(stored["paid_at"]))
 }

@@ -25,6 +25,12 @@ func TestFlowsFinanceMoney(t *testing.T) {
 	f := moneyFlow{booksFlow: booksFlow{newFinanceFlow(t)}}
 	f.session = f.drawer()
 	t.Run("a payment and its reversal are booked once", func(t *testing.T) { f.in(t).paymentReplay() })
+	t.Run("timestamp ties replay the same payment", func(t *testing.T) {
+		f := f.in(t)
+		for _, nanos := range []time.Duration{125500, 126500, 123456500, 123457500} {
+			f.replayReceipt(time.Now().UTC().Truncate(time.Second).Add(nanos))
+		}
+	})
 	t.Run("a payment that is taken back", func(t *testing.T) { f.in(t).voidedPayment() })
 	t.Run("credit that is paid back", func(t *testing.T) { f.in(t).refunds() })
 	t.Run("a deposit on an order", func(t *testing.T) { f.in(t).deposits() })
@@ -105,8 +111,8 @@ func (f moneyFlow) paid(party string, id any, amount float64, fields map[string]
 	return f.made("Payment", row)
 }
 
-func (f moneyFlow) paymentReplay() {
-	paidAt := time.Now().UTC().Truncate(time.Microsecond).Add(789 * time.Nanosecond)
+func (f moneyFlow) replayReceipt(paidAt time.Time) any {
+	f.t.Helper()
 	row := map[string]any{
 		"payment_type": "receipt", "customer_id": f.client(nil), "amount": 25,
 		"payment_method": "bank_transfer", "payment_account_id": f.accounts["1010"],
@@ -116,6 +122,11 @@ func (f moneyFlow) paymentReplay() {
 	if retry := f.made("Payment", row); retry != first {
 		f.t.Fatalf("replaying a receipt returned %v, want %v", retry, first)
 	}
+	return first
+}
+
+func (f moneyFlow) paymentReplay() {
+	first := f.replayReceipt(time.Now().UTC().Truncate(time.Microsecond).Add(789 * time.Nanosecond))
 	void := map[string]any{"payment_id": first, "reason": "It bounced"}
 	f.must("void the payment", f.do(f.first, "voidPaymentAccounting", void), http.StatusOK)
 	f.must("refuse a second void", f.do(f.first, "voidPaymentAccounting", void), http.StatusUnprocessableEntity)
