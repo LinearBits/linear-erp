@@ -5,7 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { formatDate, formatDateTime } from '@erp/kit/format';
-import { erpRequest } from '@erp-platform/api/client';
+import { callErpFunction, erpRequest } from '@erp-platform/api/client';
 import {
   fetchTenantBillingOverview,
   openBillingPortal,
@@ -233,6 +233,74 @@ describe('PreferencesPage', () => {
 });
 
 describe('MyProfilePage', () => {
+  it('copies the email and stages clearing an emergency contact without changing other fields', async () => {
+    const previous = ANSWERS['settings:my-employee'];
+    ANSWERS['settings:my-employee'] = {
+      ...(previous as object),
+      emergencyContactName: 'Mona',
+      emergencyContactPhone: '123456',
+    };
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      renderPage(<MyProfilePage />);
+      await act(async () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Copy account email' })),
+      );
+      expect(copy).toHaveBeenCalledWith('ana@example.com');
+      fireEvent.click(screen.getByRole('button', { name: 'Clear emergency contact' }));
+      expect(screen.getByText('No emergency contact entered.')).toBeTruthy();
+      const form = screen.getByRole('form', { name: 'Your contact details' });
+      await act(async () => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+      expect(callErpFunction).toHaveBeenCalledTimes(1);
+      expect(callErpFunction).toHaveBeenCalledWith('updateMyEmployeeProfile', {
+        emergency_contact_name: '',
+        emergency_contact_phone: '',
+      });
+    } finally {
+      copy.mockRestore();
+      ANSWERS['settings:my-employee'] = previous;
+    }
+  });
+
+  it('keeps an edited phone when HR refreshes the record and blocks a stale save', () => {
+    const previous = ANSWERS['settings:my-employee'];
+    const page = () => (
+      <MemoryRouter>
+        <MyProfilePage />
+      </MemoryRouter>
+    );
+    try {
+      const view = render(page());
+      const phone = screen.getByLabelText('Phone');
+      fireEvent.change(phone, { target: { value: '123456' } });
+      ANSWERS['settings:my-employee'] = { ...(previous as object), phone: '999999' };
+      view.rerender(page());
+      expect(phone).toHaveProperty('value', '123456');
+      expect(screen.getByText(/Your saved contact details changed/)).toBeTruthy();
+      fireEvent.submit(screen.getByRole('form', { name: 'Your contact details' }));
+      expect(callErpFunction).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+      expect(phone).toHaveProperty('value', '999999');
+      expect(leaving()).toBe(false);
+    } finally {
+      ANSWERS['settings:my-employee'] = previous;
+    }
+  });
+
+  it('allows an uploaded photo path and refuses a protocol-relative URL', () => {
+    renderPage(<MyProfilePage />);
+    const photo = screen.getByLabelText('Photo URL');
+    fireEvent.change(photo, { target: { value: '/uploads/avatar.png' } });
+    expect(photo.getAttribute('aria-invalid')).not.toBe('true');
+    fireEvent.change(photo, { target: { value: '//other.example/image.png' } });
+    expect(photo.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.submit(screen.getByRole('form', { name: 'Your contact details' }));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
   it('shows the account with kit-formatted dates and the contact form', () => {
     renderPage(<MyProfilePage />);
     const summary = screen.getByLabelText('Account summary');
