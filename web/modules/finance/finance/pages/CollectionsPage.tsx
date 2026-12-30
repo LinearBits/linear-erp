@@ -10,7 +10,7 @@ import {
   UsersIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayLongLabel, dayMediumLabel, localDayOf } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -21,8 +21,9 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpStack } from '@erp/components/PageKit';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Sheet } from '@erp/components/Sheet';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -65,12 +66,44 @@ export default function CollectionsPage() {
   const mayWrite = can('invoice:edit');
   const [open, setOpen] = useState<string | null>(null);
   const [writing, setWriting] = useState<'notice' | 'contact' | null>(null);
+  const [query, setQuery] = useState('');
+  const [stage, setStage] = useState('');
+  const [followUp, setFollowUp] = useState('');
   const resource = useErpResource('entity:Invoice:collections', (signal) =>
     callErpFunction<CollectionsWorklist>('getCollectionsWorklist', {}, signal),
   );
   const worklist = resource.data;
   const summary = worklist?.summary;
   const openAccount = worklist?.accounts.find((account) => account.party_id === open);
+  const term = query.trim().toLowerCase();
+  const visible = (worklist?.accounts ?? []).filter((account) => {
+    if (stage && account.stage !== stage) return false;
+    if (followUp === 'limit' && !account.over_credit_limit) return false;
+    if (followUp === 'untouched' && (account.last_notice || account.last_contact)) return false;
+    if (followUp === 'missed') {
+      const promise = account.last_contact;
+      if (
+        promise?.outcome !== 'promised' ||
+        !promise.promised_date ||
+        promise.promised_date >= (worklist?.as_of ?? '')
+      )
+        return false;
+    }
+    return (
+      !term ||
+      [
+        nameOf(account),
+        account.email,
+        account.phone,
+        ...account.invoices.map((doc) => doc.number),
+      ].some((value) => value.toLowerCase().includes(term))
+    );
+  });
+  const clearFilters = () => {
+    setQuery('');
+    setStage('');
+    setFollowUp('');
+  };
 
   const columns: readonly DataTableColumn<CollectionAccount>[] = [
     {
@@ -302,18 +335,113 @@ export default function CollectionsPage() {
         )}
         {worklist && (
           <ErpPanel title="Worklist" collapsible={false}>
+            {worklist.accounts.length > 0 && (
+              <ErpToolbar
+                label="Find overdue accounts"
+                start={
+                  <>
+                    <SearchField
+                      label="Search collections"
+                      placeholder="Customer, invoice or contact"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      className="w-56 max-w-full"
+                      slashFocus
+                    />
+                    <select
+                      aria-label="Collection stage"
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      value={stage}
+                      onChange={(event) => setStage(event.target.value)}
+                    >
+                      <option value="">All stages</option>
+                      {stages.map(({ stage: key }) => (
+                        <option key={key} value={key}>
+                          {stageCopy(key).label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Follow-up needed"
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      value={followUp}
+                      onChange={(event) => setFollowUp(event.target.value)}
+                    >
+                      <option value="">All accounts</option>
+                      <option value="untouched">No contact yet</option>
+                      <option value="limit">Over credit limit</option>
+                      <option value="missed">Past promised date</option>
+                    </select>
+                    {(term || stage || followUp) && (
+                      <span role="status" className={cn(chromeText.sm, 'text-ink3')}>
+                        {formatCount(visible.length)} of {formatCount(worklist.accounts.length)}{' '}
+                        shown
+                      </span>
+                    )}
+                  </>
+                }
+                end={
+                  can('reports:export') && (
+                    <ReportCsvButton
+                      title="Collections"
+                      label="Download worklist"
+                      csvOnly
+                      disabled={!visible.length || resource.loading || Boolean(resource.lastError)}
+                      header={[
+                        'As of',
+                        'Customer',
+                        'Stage',
+                        'Oldest due',
+                        'Days overdue',
+                        'Overdue invoices',
+                        'Overdue',
+                        'Outstanding',
+                        'Currency',
+                      ]}
+                      rows={() =>
+                        visible.map((account) => [
+                          worklist.as_of,
+                          nameOf(account),
+                          stageCopy(account.stage).label,
+                          account.oldest_due,
+                          account.days_overdue,
+                          account.overdue_docs,
+                          account.overdue,
+                          account.outstanding,
+                          currency,
+                        ])
+                      }
+                    />
+                  )
+                }
+              />
+            )}
             <DataTable
               label="Customers with invoices past due"
               columns={columns}
-              rows={worklist.accounts}
+              rows={visible}
               rowKey={accountKey}
               onRowActivate={(account) => setOpen(account.party_id)}
               activeKey={open ?? undefined}
-              empty={{
-                icon: <CircleCheckIcon />,
-                title: 'Nobody to chase',
-                hint: 'No customer has an invoice past its due day.',
-              }}
+              empty={
+                worklist.accounts.length
+                  ? {
+                      icon: <UsersIcon />,
+                      title: 'No matching accounts',
+                      hint: 'Try a different customer, invoice or follow-up.',
+                      action: (
+                        <Btn variant="quiet" onClick={clearFilters}>
+                          Clear filters
+                        </Btn>
+                      ),
+                    }
+                  : {
+                      icon: <CircleCheckIcon />,
+                      title: 'Nobody to chase',
+                      hint: 'No customer has an invoice past its due day.',
+                    }
+              }
             />
             <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
               {worklist.truncated ? 'Showing the heaviest accounts only. ' : ''}
