@@ -198,6 +198,9 @@ export function applyMergeChoices(
   const localNodes = new Map(local.nodes.map((n) => [n.id, n]));
   const mergedNodes: LabelNodeShape[] = [];
   const seenNodes = new Set<string>();
+  const localCopies = new Set<LabelNodeShape>();
+  const copiedNodes = new Map<string, string>();
+  const copiedProducts = new Map<string, string>();
 
   for (const n of remote.nodes) {
     seenNodes.add(n.id);
@@ -208,23 +211,30 @@ export function applyMergeChoices(
     }
     const choice = choices[`node:${n.id}`] ?? 'remote';
     if (choice === 'local') {
+      localCopies.add(l);
       mergedNodes.push(l);
     } else if (choice === 'both') {
       mergedNodes.push(n);
       const copyId = makeId();
-      mergedNodes.push({
+      copiedNodes.set(l.id, copyId);
+      const copy = {
         ...l,
         id: copyId,
         position: { x: l.position.x + 24, y: l.position.y + 24 },
         data: { ...l.data, name: `${nodeLabel(l)} (mine)` },
-      });
+      };
+      localCopies.add(copy);
+      mergedNodes.push(copy);
     } else {
       mergedNodes.push(n);
     }
   }
   for (const l of local.nodes) {
     if (seenNodes.has(l.id)) continue;
-    if ((choices[`node:${l.id}`] ?? 'local') !== 'remote') mergedNodes.push(l);
+    if ((choices[`node:${l.id}`] ?? 'local') !== 'remote') {
+      localCopies.add(l);
+      mergedNodes.push(l);
+    }
   }
 
   const mergedProducts: Record<string, Product> = {};
@@ -251,6 +261,7 @@ export function applyMergeChoices(
       mergedProducts[id] = r;
       mergedOrder.push(id);
       const copyId = makeId();
+      copiedProducts.set(id, copyId);
       mergedProducts[copyId] = { ...l, id: copyId, name: `${productLabel(l)} (mine)` };
       mergedOrder.push(copyId);
     } else {
@@ -268,19 +279,29 @@ export function applyMergeChoices(
     }
   }
 
-  const nowIso = new Date().toISOString();
+  const nodes = mergedNodes.map((node) => {
+    const { productId, generatedFrom } = node.data;
+    const mine = localCopies.has(node);
+    const product = mine && productId ? (copiedProducts.get(productId) ?? productId) : productId;
+    const source =
+      mine && generatedFrom ? (copiedNodes.get(generatedFrom) ?? generatedFrom) : generatedFrom;
+    const bound = product && mergedProducts[product] ? product : null;
+    const parent = source && mergedNodes.some((item) => item.id === source) ? source : undefined;
+    if (bound === productId && parent === generatedFrom) return node;
+    return { ...node, data: { ...node.data, productId: bound, generatedFrom: parent } };
+  });
+  const latest = Math.max(Date.parse(local.meta.updatedAt), Date.parse(remote.meta.updatedAt));
+  const updatedAt = new Date(
+    Number.isFinite(latest) ? Math.max(Date.now(), latest + 1) : Date.now(),
+  ).toISOString();
   const baseMeta = useLocalSettings ? local.meta : remote.meta;
-  const updatedAt =
-    nowIso > local.meta.updatedAt && nowIso > remote.meta.updatedAt
-      ? nowIso
-      : `${local.meta.updatedAt > remote.meta.updatedAt ? local.meta.updatedAt : remote.meta.updatedAt}`;
 
   return {
     ...remote,
     meta: { ...baseMeta, id: remote.meta.id, updatedAt },
     settings: useLocalSettings ? local.settings : remote.settings,
     sheet: useLocalSettings ? local.sheet : remote.sheet,
-    nodes: mergedNodes,
+    nodes,
     products: mergedProducts,
     productOrder: mergedOrder,
   };

@@ -125,6 +125,10 @@ monthly costs by 12. The table footer and export cover the visible plans.
 In Knowledge, jump to an article heading or search within the article. Use Enter and Shift+Enter
 to move between matching text blocks. Copy the article link to open it in the same company.
 
+When PriceTag Studio detects a conflict, **Compare & merge** lets you search changes and
+show just the items changed in both copies. **Reset choices** restores the initial selections.
+When keeping both labels and products, each label stays linked to its own product copy.
+
 ### Record details
 
 In a record sheet or review queue, search by field name or displayed value. Pin a field

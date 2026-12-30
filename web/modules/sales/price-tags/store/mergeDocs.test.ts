@@ -63,6 +63,40 @@ describe('price-tags object-level merge', () => {
     ]);
   });
 
+  it('keeps copied labels bound to their own product and source design', () => {
+    const base = emptyDoc();
+    const label = makeNode('n1', 'Label');
+    const local: ProjectDoc = {
+      ...base,
+      nodes: [
+        makeNode('n1', 'Local'),
+        { ...label, id: 'n2', data: { ...label.data, generatedFrom: 'n1', productId: 'p1' } },
+      ],
+      products: { p1: makeProduct('p1', 'Tea', 450) },
+      productOrder: ['p1'],
+    };
+    const remote: ProjectDoc = {
+      ...local,
+      nodes: [label, local.nodes[1]!],
+      products: { p1: makeProduct('p1', 'Tea', 500) },
+    };
+    let id = 0;
+    const merged = applyMergeChoices(
+      local,
+      remote,
+      {
+        'node:n1': 'both',
+        'node:n2': 'both',
+        'product:p1': 'both',
+      },
+      () => `copy-${++id}`,
+    );
+    expect(merged.nodes[2]?.data.productId).toBe('p1');
+    expect(merged.nodes[3]?.data).toMatchObject({ productId: 'copy-3', generatedFrom: 'copy-1' });
+    expect(merged.products['copy-3']?.price).toBe(450);
+    expect(merged.meta.updatedAt > base.meta.updatedAt).toBe(true);
+  });
+
   it('merges with local, remote, and keep-both choices', () => {
     const base = emptyDoc();
     const local: ProjectDoc = {
