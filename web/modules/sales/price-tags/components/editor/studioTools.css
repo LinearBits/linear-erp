@@ -50,6 +50,34 @@
   cursor: grab;
 }
 
+.erp-price-tags .command-palette__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pt-s-3);
+  padding: var(--pt-s-2) var(--pt-s-4);
+  color: var(--pt-muted);
+  font-size: var(--pt-text-sm);
+}
+
+.erp-price-tags .command-palette__filters select {
+  padding: var(--pt-s-1);
+  border-radius: var(--pt-radius-sm);
+  border: 1px solid var(--pt-line);
+  background: var(--pt-surface);
+  color: var(--pt-ink);
+}
+
+.erp-price-tags .command-palette__filters label {
+  display: inline-flex;
+  gap: var(--pt-s-1);
+  align-items: center;
+}
+
+.erp-price-tags .command-palette__filters span {
+  margin-inline-start: auto;
+}
+
 .erp-price-tags .command-palette__search:active {
   cursor: grabbing;
 }

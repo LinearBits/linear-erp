@@ -70,7 +70,28 @@ function openStudio() {
 }
 
 describe('studio regions', () => {
+  it('filters the quick actions by section, availability and keyboard shortcut', async () => {
+    broken.canvas = false;
+    broken.inspector = false;
+    openStudio();
+    fireEvent.keyDown(document.body, { code: 'KeyK', key: 'k', ctrlKey: true });
+    const input = await screen.findByLabelText('Search actions');
+    fireEvent.change(screen.getByLabelText('Action section'), { target: { value: 'Selection' } });
+    expect(screen.queryByText('Export campaign')).toBeNull();
+    expect(screen.getByText('Copy style')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Available only'));
+    expect(screen.queryByText('Copy style')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Action section'), { target: { value: '' } });
+    fireEvent.change(input, { target: { value: 'mod+shift+f' } });
+    expect(screen.getByText('Find and replace')).toBeTruthy();
+    expect(screen.getByRole('listbox').textContent).toContain('Find and replace');
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(screen.getByLabelText('Search actions')).toBeTruthy();
+  });
+
   it('keeps the toolbar and panels working when the canvas or the properties panel breaks', () => {
+    broken.canvas = true;
+    broken.inspector = true;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     openStudio();
     expect(screen.getByText('This canvas can’t be shown.')).toBeTruthy();

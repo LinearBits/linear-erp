@@ -125,6 +125,8 @@ export function CommandPalette({
   const editingDesign = useProjectStore((state) => state.editingLabelId !== null);
   const hasProducts = useProjectStore((state) => state.productOrder.length > 0);
   const [query, setQuery] = useState('');
+  const [section, setSection] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -151,17 +153,21 @@ export function CommandPalette({
     return designDisplayName(node.data, product);
   });
 
-  // The palette is modal, so the selection it acts on cannot change while open.
-  const selection = useMemo(() => (open ? editingSelection() : null), [open]);
+  const current = useProjectStore((state) => state);
+  const { nodes, editingLabelId, selectedElementIds } =
+    typeof window === 'undefined' ? useProjectStore.getState() : current;
+  const selection = useMemo(
+    () => (open ? editingSelection({ nodes, editingLabelId, selectedElementIds }) : null),
+    [open, nodes, editingLabelId, selectedElementIds],
+  );
   const designs = useMemo<DesignSelection>(() => {
-    const { nodes, editingLabelId } = useProjectStore.getState();
     const shown = open ? nodes : [];
     return {
       count: shown.length,
       selected: shown.filter((node) => node.selected).map((node) => node.id),
       editing: shown.some((node) => node.id === editingLabelId) ? editingLabelId : null,
     };
-  }, [open]);
+  }, [open, nodes, editingLabelId]);
   const canvasPreferences = useCanvasPreferences();
   // Phones hide the minimap, so its toggle would do nothing there.
   const phoneLayout = useMemo(
@@ -200,11 +206,25 @@ export function CommandPalette({
 
   const searching = query.trim().length > 0;
   const filtered = useMemo(() => {
-    if (searching) return rankCommands(commands, query);
-    return SECTION_ORDER.flatMap((section) =>
-      commands.filter((command) => command.section === section),
+    const visible = commands.filter(
+      (command) =>
+        (!section || command.section === section) && (!availableOnly || !command.blocked),
     );
-  }, [commands, query, searching]);
+    if (searching) {
+      const shortcut = query.trim().toLowerCase().replaceAll(' ', '');
+      const matches = visible.filter(
+        (command) =>
+          command.shortcut &&
+          [command.shortcut, formatShortcut(command.shortcut, PLATFORM)].some(
+            (key) => key.toLowerCase() === shortcut,
+          ),
+      );
+      return matches.length ? matches : rankCommands(visible, query);
+    }
+    return SECTION_ORDER.flatMap((section) =>
+      visible.filter((command) => command.section === section),
+    );
+  }, [commands, query, searching, section, availableOnly]);
 
   // Before paint, so a reopened palette never shows or appends to the last query.
   useLayoutEffect(() => {
@@ -214,7 +234,8 @@ export function CommandPalette({
     setActiveIndex(0);
   }, [open]);
 
-  useEffect(() => setActiveIndex(0), [query]);
+  useEffect(() => setActiveIndex(0), [query, section, availableOnly]);
+  if (activeIndex >= filtered.length && activeIndex !== 0) setActiveIndex(0);
 
   useEffect(() => {
     if (!keyboardMoved.current) return;
@@ -279,6 +300,7 @@ export function CommandPalette({
             spellCheck={false}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
               if (event.key === 'ArrowDown') {
                 event.preventDefault();
                 move(1);
@@ -296,12 +318,33 @@ export function CommandPalette({
               } else if (event.key === 'Enter' && active) {
                 event.preventDefault();
                 run(active);
-              } else if (event.key === 'Tab') {
-                event.preventDefault();
               }
             }}
           />
           <kbd>{formatShortcut('mod+k', PLATFORM)}</kbd>
+        </div>
+        <div className="command-palette__filters">
+          <select
+            aria-label="Action section"
+            value={section}
+            onChange={(event) => setSection(event.target.value)}
+          >
+            <option value="">All sections</option>
+            {SECTION_ORDER.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input
+              type="checkbox"
+              checked={availableOnly}
+              onChange={(event) => setAvailableOnly(event.target.checked)}
+            />
+            Available only
+          </label>
+          <span aria-live="polite">{filtered.length} actions</span>
         </div>
         <div
           ref={listRef}
@@ -355,8 +398,10 @@ export function CommandPalette({
               <span className="empty-state__icon" aria-hidden="true">
                 <SearchXIcon size={18} />
               </span>
-              <strong>No actions match “{query.trim()}”</strong>
-              <span>Try “export”, “print” or “templates”.</span>
+              <strong>
+                {searching ? `No actions match “${query.trim()}”` : 'No actions in this section'}
+              </strong>
+              <span>Try another search or change the filters.</span>
             </div>
           ) : null}
         </div>
