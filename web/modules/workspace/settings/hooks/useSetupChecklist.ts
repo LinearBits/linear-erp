@@ -1,6 +1,7 @@
 import { callErpFunction, erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { groupApps } from '../lib/apps';
 import { oldestRead } from '@erp/kit/format';
@@ -21,7 +22,7 @@ function useSetupCount(
   enabled: boolean,
   filter?: Readonly<Record<string, unknown>>,
 ) {
-  return useErpResource(
+  return useReviewResource(
     enabled ? `entity:${entity}:setup:${JSON.stringify(filter ?? {})}` : null,
     async (signal) =>
       (await listEntities(entity, { size: 1, fields: ['id'], filter, signal })).total,
@@ -57,8 +58,8 @@ export function useSetupChecklist() {
   const canAccounts = has(['accounting']) && can('account:view');
   const canApps = has([]) && can('plugins:view');
   const canProducts = has(['catalog']) && can('product:view') && can('product:create');
-  const canStock = has(['inventory']) && can('stockmovement:view') && can('stocklevel:edit');
-  const canOpening = has(['accounting']) && can('journalentry:create');
+  const canStock = has(['inventory']) && can('stockadjustment:view') && can('stocklevel:edit');
+  const canOpening = has(['accounting']) && can('journalentry:view') && can('journalentry:create');
   const canCustomers = has(['customers']) && can('customers:view') && can('customers:create');
   const salesOn = has(['sales']);
   const posOn = salesOn && has(['pos']);
@@ -70,7 +71,10 @@ export function useSetupChecklist() {
   const apps = useAppCatalogue(canApps);
   const posting = usePostingAccounts(canAccounts);
   const products = useSetupCount('Product', canProducts, { is_active: true });
-  const stock = useSetupCount('StockMovement', canStock);
+  const stock = useSetupCount('StockAdjustment', canStock, {
+    adjustment_type: 'opening',
+    status: 'posted',
+  });
   // A draft is not in the books yet.
   const opening = useSetupCount('OpeningBalance', canOpening, { status: 'posted' });
   const customers = useSetupCount('Customer', canCustomers && canInvoice);
@@ -81,34 +85,40 @@ export function useSetupChecklist() {
     invoice_type: 'sales',
     status: { $in: ['sent', 'partially_paid', 'paid', 'overdue'] },
   });
-  const people = useErpResource(canTeam ? 'access:people:setup' : null, async (signal) => {
-    const result = await callErpFunction<{ readonly total?: number | undefined } | null>(
-      'getUsers',
-      { company_id: company?.id, page: 1, size: 1 },
-      signal,
-    );
-    if (typeof result?.total !== 'number')
-      throw new Error('The company member count could not be read.');
-    return result.total;
-  });
-  const invites = useErpResource(
+  const people = useReviewResource(
+    canTeam ? `access:people:setup:${company?.id}` : null,
+    async (signal) => {
+      const result = await callErpFunction<{ readonly total?: number | undefined } | null>(
+        'getUsers',
+        { company_id: company?.id, page: 1, size: 1 },
+        signal,
+      );
+      if (typeof result?.total !== 'number')
+        throw new Error('The company member count could not be read.');
+      return result.total;
+    },
+  );
+  const invites = useReviewResource(
     canInvites && company ? `access:invitations:${company.id}:setup` : null,
     (signal) => pendingInvites(company?.id ?? '', signal),
   );
   const hasRecords = (count: number | undefined) => (count === undefined ? null : count > 0);
+  const current = <T>(read: ErpResource<T>) =>
+    read.lastError || read.error ? undefined : read.data;
+  const catalogue = current(apps);
+  const accounts = current(posting);
+  const profile = current(record);
 
   const facts: SetupFacts = {
-    profile: record.data ? isCompanyProfileComplete(record.data) : null,
-    apps: apps.data ? groupApps(apps.data).switchable.some((a) => a.enabled) : null,
-    product: hasRecords(products.data),
-    stock: hasRecords(stock.data),
-    opening: hasRecords(opening.data),
-    customer: hasRecords(customers.data),
-    accounts: posting.data
-      ? posting.data.length > 0 && missingPostingAccounts(posting.data) === 0
-      : null,
-    sale: anySale([...(posOn ? [sales.data ?? null] : []), invoices.data ?? null]),
-    team: hasTeam(people.data ?? null, invites.data ?? null),
+    profile: profile ? isCompanyProfileComplete(profile) : null,
+    apps: catalogue ? groupApps(catalogue).switchable.some((a) => a.enabled) : null,
+    product: hasRecords(current(products)),
+    stock: hasRecords(current(stock)),
+    opening: hasRecords(current(opening)),
+    customer: hasRecords(current(customers)),
+    accounts: accounts ? accounts.length > 0 && missingPostingAccounts(accounts) === 0 : null,
+    sale: anySale([...(posOn ? [current(sales) ?? null] : []), current(invoices) ?? null]),
+    team: hasTeam(current(people) ?? null, current(invites) ?? null),
   };
   const available = {
     profile: canProfile,
@@ -123,6 +133,17 @@ export function useSetupChecklist() {
   };
   const items = resolveChecklist(facts, (step) => available[step.id]);
   const progress = checklistProgress(items);
+  const byStep = {
+    profile: [record],
+    apps: [apps],
+    accounts: [posting],
+    product: [products],
+    stock: [stock],
+    opening: [opening],
+    customer: [customers],
+    sale: [sales, invoices],
+    team: [people, invites],
+  };
   const reads = [
     ...(canProfile ? [record] : []),
     ...(canApps ? [apps] : []),
@@ -148,8 +169,17 @@ export function useSetupChecklist() {
     error:
       bootstrap.error ??
       reads.find((read) => read.error && !isRefused(read.errorStatus))?.error ??
+      reads.find((read) => read.lastError && !isRefused(read.lastErrorStatus))?.lastError ??
       null,
     updatedAt: oldestRead(...readTimes(reads)),
+    retryStep: (step: keyof typeof byStep) => {
+      for (const read of byStep[step]) read.reload();
+    },
+    canRetry: (step: keyof typeof byStep) =>
+      byStep[step].some(
+        (read) =>
+          (read.error || read.lastError) && !isRefused(read.errorStatus ?? read.lastErrorStatus),
+      ),
     reload: () => {
       bootstrap.reload();
       for (const read of reads) read.reload();
