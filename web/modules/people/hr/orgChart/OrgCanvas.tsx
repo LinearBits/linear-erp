@@ -24,6 +24,8 @@ const FIT_OPTIONS = { padding: 0.15, maxZoom: 1 } as const;
 export function OrgCanvas({
   forest,
   selectedId,
+  reports,
+  unresolvedManager,
   focusTick,
   query,
   showMap,
@@ -33,6 +35,8 @@ export function OrgCanvas({
 }: {
   readonly forest: readonly OrgNode[];
   readonly selectedId: string | null;
+  readonly reports: ReadonlyMap<string, number>;
+  readonly unresolvedManager: boolean;
   readonly focusTick: number;
   readonly query: string;
   /** Shows the overview map in the corner (wide screens only). */
@@ -66,6 +70,7 @@ export function OrgCanvas({
           ariaLabel: `${orgNodeLabel(placed.node)}${placed.node.person?.title ? `, ${placed.node.person.title}` : ''}`,
           data: {
             node: placed.node,
+            reports: reports.get(placed.id) ?? 0,
             onPath: path.has(placed.id),
             match,
             dimmed: needle !== '' && !match,
@@ -73,7 +78,7 @@ export function OrgCanvas({
           },
         };
       }),
-    [layout, selectedId, path, needle, byId],
+    [layout, selectedId, path, needle, byId, reports],
   );
   const edges = useMemo<Edge[]>(
     () =>
@@ -152,7 +157,12 @@ export function OrgCanvas({
         <Panel position="top-right">
           <SelectedCard
             node={selected}
-            byId={byId}
+            reports={reports.get(selected.id) ?? 0}
+            manager={
+              !unresolvedManager && selected.person?.managerId
+                ? byId.get(selected.person.managerId)
+                : undefined
+            }
             departmentName={departmentName}
             onSelect={(id) => onSelect(id, true)}
           />

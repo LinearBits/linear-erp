@@ -10,23 +10,23 @@ import type { Person } from '../lib/people';
 /** The card pinned over the canvas for the selected person or department. */
 export function SelectedCard({
   node,
-  byId,
+  reports,
+  manager,
   departmentName,
   onSelect,
 }: {
   readonly node: OrgNode;
-  readonly byId: ReadonlyMap<string, Person>;
+  readonly reports: number;
+  readonly manager: Person | undefined;
   readonly departmentName: (id: string) => string;
   readonly onSelect: (id: string) => void;
 }) {
   const person = node.person;
-  const manager = person?.managerId ? byId.get(person.managerId) : undefined;
   const record = person
     ? recordLink('employees', person.id)
     : node.department?.id
       ? recordLink('departments', node.department.id)
       : null;
-  const reports = node.children.filter((c) => c.kind === 'person').length;
   return (
     <section
       aria-label={`Selected: ${orgNodeLabel(node)}`}
@@ -75,7 +75,7 @@ export function SelectedCard({
                   {manager.name}
                 </button>
               ) : (
-                <span className="text-ink">—</span>
+                <span className="text-ink">{person.managerId ? 'Unresolved' : '—'}</span>
               )}
             </dd>
           </>

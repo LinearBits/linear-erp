@@ -44,7 +44,11 @@ const checklists: ChecklistItem[] = [
   { id: 'k2', employeeId: 'e2', title: 'Sign contract', done: false },
 ];
 
-const state = vi.hoisted(() => ({ failing: null as string | null, mayApprove: true }));
+const state = vi.hoisted(() => ({
+  failing: null as string | null,
+  mayApprove: true,
+  mayViewDepartments: true,
+}));
 const reads = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -69,7 +73,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
   useErpCan: () => (permission: string) =>
-    permission !== 'leave_requests:approve' || state.mayApprove,
+    (permission !== 'leave_requests:approve' || state.mayApprove) &&
+    (permission !== 'department:view' || state.mayViewDepartments),
   useErpSession: () => ({ status: 'ready', selection: { companyId: 'c1' } }),
   useErpCompanyId: () => 'c1',
   useErpCurrency: () => 'USD',
@@ -95,9 +100,25 @@ vi.mock('@/styles/ensureWorkspaceCss', () => ({
 }));
 const canvas = vi.hoisted(() => ({ broken: false }));
 vi.mock('../orgChart/OrgCanvas', () => ({
-  OrgCanvas: ({ forest }: { readonly forest: readonly unknown[] }) => {
+  OrgCanvas: ({
+    forest,
+    selectedId,
+    reports,
+    unresolvedManager,
+  }: {
+    readonly forest: readonly unknown[];
+    readonly selectedId: string | null;
+    readonly reports: ReadonlyMap<string, number>;
+    readonly unresolvedManager: boolean;
+  }) => {
     if (canvas.broken) throw new Error('canvas exploded');
-    return <p>{`Canvas with ${forest.length} roots`}</p>;
+    return (
+      <>
+        <p>{`Canvas with ${forest.length} roots`}</p>
+        {selectedId && <p>{`Selected ${selectedId} with ${reports.get(selectedId)} reports`}</p>}
+        {unresolvedManager && <p>Unresolved manager</p>}
+      </>
+    );
   },
 }));
 vi.mock('@/lib/telemetry/crashReporter', () => ({ reportCrash: () => undefined }));
@@ -138,6 +159,7 @@ afterEach(() => {
   reads.clear();
   state.failing = null;
   state.mayApprove = true;
+  state.mayViewDepartments = true;
   canvas.broken = false;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
@@ -171,6 +193,65 @@ describe('PeopleHubPage', () => {
 });
 
 describe('OrgChartPage', () => {
+  it('shows reporting lines when department access is missing or the department query fails', async () => {
+    state.mayViewDepartments = false;
+    const page = show(<OrgChartPage />, '/?view=departments');
+    expect(await screen.findByText('Canvas with 1 roots')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Departments' })).toBeNull();
+    page.unmount();
+    state.mayViewDepartments = true;
+    state.failing = 'entity:Department:hr-all';
+    show(<OrgChartPage />);
+    expect(await screen.findByText('Canvas with 1 roots')).toBeTruthy();
+    expect(screen.getByText(/Could not load departments/)).toBeTruthy();
+  });
+
+  it('isolates a branch and lets a search jump outside it', async () => {
+    show(<OrgChartPage />, '/?view=departments&focus=dept:d1');
+    expect(await screen.findByText('Canvas with 2 roots')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show only this branch' }));
+    expect(address()).toContain('branch=dept%3Ad1');
+    expect(screen.getByText('Engineering · 2 people')).toBeTruthy();
+    expect(screen.getByText('Canvas with 1 roots')).toBeTruthy();
+    const search = screen.getByRole('combobox');
+    fireEvent.change(search, { target: { value: 'Cy Diaz' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(address()).toContain('focus=e3');
+    expect(address()).not.toContain('branch=');
+    expect(screen.getByText('Canvas with 2 roots')).toBeTruthy();
+  });
+
+  it('keeps the employee and actual report count when switching arrangements', async () => {
+    show(<OrgChartPage />, '/?focus=e1');
+    expect(await screen.findByText('Selected e1 with 2 reports')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Departments' }));
+    expect(address()).toContain('focus=e1');
+    expect(screen.getByText('Selected e1 with 2 reports')).toBeTruthy();
+  });
+
+  it('isolates unresolved managers and excludes broken links from the reporting count', async () => {
+    reads.set('entity:Employee:hr-staff', {
+      rows: [
+        ...people,
+        person('e4', 'Dan', { managerId: 'missing' }),
+        person('e5', 'Eve', { managerId: 'e5' }),
+      ],
+      total: 5,
+      truncated: false,
+    });
+    show(<OrgChartPage />);
+    expect(await screen.findByText('Canvas with 3 roots')).toBeTruthy();
+    expect(screen.getByText('2 with a manager set')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2 unresolved managers' }));
+    expect(screen.getByText('Canvas with 2 roots')).toBeTruthy();
+    const search = screen.getByRole('combobox');
+    fireEvent.change(search, { target: { value: 'Eve' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(screen.getByText('Unresolved manager')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show whole chart' }));
+    expect(screen.getByText('Canvas with 3 roots')).toBeTruthy();
+  });
+
   it('draws the chart and keeps the arrangement in the address', async () => {
     show(<OrgChartPage />);
     expect(await screen.findByText('Canvas with 1 roots')).toBeTruthy();

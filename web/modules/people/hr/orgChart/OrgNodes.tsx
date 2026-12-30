@@ -9,6 +9,7 @@ import { ORG_LAYOUT, type OrgNode } from '../lib/orgChart';
 
 interface OrgNodeData extends Record<string, unknown> {
   readonly node: OrgNode;
+  readonly reports: number;
   /** On the line from the top of the chart to the selected node. */
   readonly onPath: boolean;
   /** Matches the search. */
@@ -75,7 +76,7 @@ function frame(selected: boolean, data: OrgNodeData) {
 
 const PersonNode = memo(function PersonNode({ data, selected }: NodeProps<OrgFlowNode>) {
   const person = data.node.person;
-  const reports = data.node.children.length;
+  const reports = data.reports;
   const status = person?.status ?? 'active';
   return (
     <div className={frame(selected, data)} style={SIZE}>

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ReactFlowProvider } from '@xyflow/react';
 import { NetworkIcon, UsersIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
 import { ensureReactFlowCssLoaded } from '@/shell/erpHostSeam';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -15,11 +15,13 @@ import { ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useDepartments, usePatchParams, useStaff } from '../hooks/hooks';
 import {
   departmentForest,
   flattenForest,
+  orgNodeLabel,
   reportingForest,
   searchOrg,
   type OrgMode,
@@ -35,15 +37,18 @@ const MODES: readonly { readonly value: OrgMode; readonly label: string }[] = [
 
 /** `/erp/hr/org-chart`: who reports to whom, or each department and its staff. Read-only. */
 export default function OrgChartPage() {
-  const canAdd = useErpCan()('employees:create');
+  const can = useErpCan();
+  const canAdd = can('employees:create');
+  const canViewDepartments = can('department:view');
   const staff = useStaff();
   const departments = useDepartments();
   const [params, patch] = usePatchParams();
-  const mode: OrgMode = params.get('view') === 'departments' ? 'departments' : 'reporting';
-  const selectedId = params.get('focus');
+  const mode: OrgMode =
+    canViewDepartments && params.get('view') === 'departments' ? 'departments' : 'reporting';
+  const focusId = params.get('focus');
   const { queryClient } = useAppRuntime();
   const [query, setQuery] = useState('');
-  const [focusTick, setFocusTick] = useState(selectedId ? 1 : 0);
+  const [focusTick, setFocusTick] = useState(focusId ? 1 : 0);
   const [showMap, setShowMap] = useScreenPref<boolean>('overviewMap', true);
 
   const cssQuery = useQuery(
@@ -65,37 +70,68 @@ export default function OrgChartPage() {
     () => new Map((departments.data ?? []).map((d) => [d.id, d.name])),
     [departments.data],
   );
+  const reporting = useMemo(() => reportingForest(people), [people]);
+  const reports = useMemo(
+    () => new Map(flattenForest(reporting).map((node) => [node.id, node.children.length])),
+    [reporting],
+  );
+  const gaps = useMemo(() => reporting.filter((root) => root.person?.managerId), [reporting]);
   const forest = useMemo(
-    () =>
-      mode === 'departments'
-        ? departmentForest(people, departments.data ?? [])
-        : reportingForest(people),
-    [mode, people, departments.data],
+    () => (mode === 'departments' ? departmentForest(people, departments.data ?? []) : reporting),
+    [mode, people, departments.data, reporting],
   );
   const flat = useMemo(() => flattenForest(forest), [forest]);
   const results = useMemo(() => searchOrg(flat, query), [flat, query]);
-  const withManager = useMemo(
-    () => people.filter((p) => p.managerId && byId.has(p.managerId)).length,
-    [people, byId],
+  const branch = flat.find((node) => node.id === params.get('branch'));
+  const showingGaps =
+    !branch && mode === 'reporting' && params.get('gaps') === '1' && gaps.length > 0;
+  const visible = useMemo(
+    () => (branch ? [branch] : showingGaps ? gaps : forest),
+    [branch, showingGaps, gaps, forest],
   );
+  const visibleNodes = useMemo(() => flattenForest(visible), [visible]);
+  const selected = visibleNodes.find((node) => node.id === focusId);
+  const scoped = Boolean(branch || showingGaps);
 
   const select = (id: string | null, focus = false) => {
-    patch({ focus: id });
+    const outside = id && !visibleNodes.some((node) => node.id === id);
+    patch(outside ? { focus: id, branch: null, gaps: null } : { focus: id });
     if (id && focus) setFocusTick((t) => t + 1);
   };
-  const setMode = (value: OrgMode) =>
-    patch({ view: value === 'reporting' ? null : value, focus: null }, { push: true });
+  const setMode = (value: OrgMode) => {
+    setQuery('');
+    const focus = selected?.person?.id ?? null;
+    patch(
+      { view: value === 'reporting' ? null : value, focus, branch: null, gaps: null },
+      { push: true },
+    );
+    if (focus) setFocusTick((t) => t + 1);
+  };
+  const setScope = (branchId: string | null, reviewGaps = false) => {
+    setQuery('');
+    patch(
+      {
+        branch: branchId,
+        gaps: reviewGaps ? '1' : null,
+        focus: reviewGaps ? null : (selected?.id ?? null),
+      },
+      { push: true },
+    );
+  };
   const pick = (node: OrgNode) => {
     select(node.id, true);
     setQuery('');
   };
   const reload = () => {
     staff.reload();
-    departments.reload();
+    if (canViewDepartments) departments.reload();
   };
 
-  const loading = !staff.data || !departments.data || !cssReady;
-  const failed = (staff.error && !staff.data) || (departments.error && !departments.data);
+  const loading = !staff.data || (mode === 'departments' && !departments.data) || !cssReady;
+  const staffError = staff.lastError ?? staff.error;
+  const departmentError = canViewDepartments ? (departments.lastError ?? departments.error) : null;
+  const failed =
+    (staffError && !staff.data) || (mode === 'departments' && departmentError && !departments.data);
 
   return (
     <ErpPage
@@ -125,7 +161,19 @@ export default function OrgChartPage() {
               onQuery={setQuery}
               onPick={pick}
             />
-            <Segments label="Arrange by" options={MODES} value={mode} onChange={setMode} />
+            {canViewDepartments && (
+              <Segments label="Arrange by" options={MODES} value={mode} onChange={setMode} />
+            )}
+            {scoped && (
+              <Btn variant="quiet" onClick={() => setScope(null)}>
+                Show whole chart
+              </Btn>
+            )}
+            {selected && selected.children.length > 0 && selected !== branch && (
+              <Btn variant="quiet" onClick={() => setScope(selected.id)}>
+                Show only this branch
+              </Btn>
+            )}
           </>
         }
         end={
@@ -136,10 +184,18 @@ export default function OrgChartPage() {
                 aria-live="polite"
               >
                 <Chip tone="accent" icon={null}>
-                  {countOf(people.length, 'person', 'people')}
+                  {branch && `${orgNodeLabel(branch)} · `}
+                  {showingGaps &&
+                    `${countOf(gaps.length, 'unresolved manager', 'unresolved managers')} · `}
+                  {countOf(visibleNodes.filter((node) => node.person).length, 'person', 'people')}
                 </Chip>
-                {mode === 'reporting' && (
-                  <span>{`${formatCount(withManager)} with a manager set`}</span>
+                {mode === 'reporting' && !scoped && (
+                  <span>{`${formatCount(people.length - reporting.length)} with a manager set`}</span>
+                )}
+                {mode === 'reporting' && gaps.length > 0 && !showingGaps && (
+                  <Btn variant="quiet" onClick={() => setScope(null, true)}>
+                    {countOf(gaps.length, 'unresolved manager', 'unresolved managers')}
+                  </Btn>
                 )}
                 {staff.data.truncated && (
                   <Chip tone="warn" icon={null}>
@@ -157,12 +213,20 @@ export default function OrgChartPage() {
           </>
         }
       />
+      {!failed && (staffError || departmentError) && (
+        <RefreshFailed
+          quiet
+          what={staffError ? 'staff' : 'departments'}
+          error={staffError ?? departmentError}
+          onRetry={reload}
+        />
+      )}
       <div className="relative min-h-[24rem] flex-1">
         {failed ? (
           <div className="p-[var(--hpad,1rem)]">
             <LoadFailed
               title="Could not load the org chart."
-              error={staff.error ?? departments.error}
+              error={!staff.data ? staffError : departmentError}
               onRetry={reload}
             />
           </div>
@@ -201,10 +265,12 @@ export default function OrgChartPage() {
             resetKeys={[mode]}
             fallbackClassName="p-[var(--hpad,1rem)]"
           >
-            <ReactFlowProvider key={mode}>
+            <ReactFlowProvider key={JSON.stringify([mode, branch?.id, showingGaps])}>
               <OrgCanvas
-                forest={forest}
-                selectedId={selectedId}
+                forest={visible}
+                selectedId={selected?.id ?? null}
+                reports={reports}
+                unresolvedManager={gaps.some((root) => root.id === selected?.id)}
                 focusTick={focusTick}
                 query={query}
                 showMap={showMap}
