@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Meter, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { isoDayOf } from '@erp/kit/days';
@@ -8,7 +8,7 @@ import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/forma
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpGrid, ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
-import { Monogram, SeeAll } from '@erp/components/CommerceBlocks';
+import { LoadFailed, Monogram, SeeAll } from '@erp/components/CommerceBlocks';
 import { profileLink } from '../../lib/links';
 import {
   summarizeChecklist,
@@ -115,7 +115,10 @@ export function ProfileOverview({
   record,
   department,
   people,
+  staffIncomplete,
   checklist,
+  checklistError,
+  retryChecklist,
   currency,
   showBenefits,
   showEmpty,
@@ -124,15 +127,19 @@ export function ProfileOverview({
   readonly record: ErpRecord;
   readonly department: DepartmentRow | undefined;
   readonly people: readonly Person[];
+  readonly staffIncomplete: boolean;
   readonly checklist: readonly ChecklistItem[] | undefined;
+  readonly checklistError: string | null | undefined;
+  readonly retryChecklist: () => void;
   readonly currency: string | undefined;
   readonly showBenefits: boolean;
   /** Lists blank fields with a dash instead of leaving them out. */
   readonly showEmpty: boolean;
 }) {
+  const [showReports, setShowReports] = useState(false);
   const managerId = text(record['manager_id']);
   const managerName = people.find((p) => p.id === managerId)?.name ?? 'Manager';
-  const reports = people.filter((p) => p.managerId === id);
+  const reports = people.filter((p) => p.managerId === id && p.id !== id);
   const onboarding = summarizeChecklist(checklist ?? []);
   const type = text(record['employment_type']);
   const notes = text(record['notes']);
@@ -205,7 +212,9 @@ export function ProfileOverview({
       <SideBlock title="Reporting line">
         <div>
           <p className={cn(chromeText.xs, 'mb-1 text-ink3')}>Reports to</p>
-          {managerId ? (
+          {managerId === id ? (
+            <p className={cn(chromeText.sm, 'text-warn')}>Invalid manager assignment</p>
+          ) : managerId ? (
             <PersonLink id={managerId} name={managerName} />
           ) : (
             <p className={cn(chromeText.sm, 'text-ink3')}>Nobody (top of the chart)</p>
@@ -213,20 +222,31 @@ export function ProfileOverview({
         </div>
         <div>
           <p className={cn(chromeText.xs, 'mb-1 text-ink3')}>
-            {`Direct reports · ${formatCount(reports.length)}`}
+            {`Direct reports · ${staffIncomplete ? '≥' : ''}${formatCount(reports.length)}`}
           </p>
           {reports.length === 0 ? (
-            <p className={cn(chromeText.sm, 'text-ink3')}>None</p>
+            <p className={cn(chromeText.sm, 'text-ink3')}>
+              {staffIncomplete ? 'Staff list incomplete' : 'None'}
+            </p>
           ) : (
             <ul className="flex flex-col">
-              {reports.slice(0, REPORTS_SHOWN).map((p) => (
+              {(showReports ? reports : reports.slice(0, REPORTS_SHOWN)).map((p) => (
                 <li key={p.id}>
                   <PersonLink id={p.id} name={p.name} {...(p.title ? { detail: p.title } : {})} />
                 </li>
               ))}
               {reports.length > REPORTS_SHOWN && (
                 <li className={cn(chromeText.xs, 'pt-1 text-ink3')}>
-                  {`and ${formatCount(reports.length - REPORTS_SHOWN)} more on the org chart`}
+                  <Btn
+                    size="xs"
+                    variant="quiet"
+                    aria-expanded={showReports}
+                    onClick={() => setShowReports(!showReports)}
+                  >
+                    {showReports
+                      ? 'Show fewer reports'
+                      : `Show ${countOf(reports.length - REPORTS_SHOWN, 'more report', 'more reports')}`}
+                  </Btn>
                 </li>
               )}
             </ul>
@@ -241,8 +261,13 @@ export function ProfileOverview({
           </SeeAll>
         }
       >
+        {checklistError && (
+          <LoadFailed quiet what="the checklist" error={checklistError} onRetry={retryChecklist} />
+        )}
         {!checklist ? (
-          <Skeleton className="h-8 w-full" />
+          checklistError ? null : (
+            <Skeleton className="h-8 w-full" />
+          )
         ) : onboarding.total === 0 ? (
           <p className={cn(chromeText.sm, 'text-ink3')}>No onboarding checklist.</p>
         ) : (

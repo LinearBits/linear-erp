@@ -106,7 +106,15 @@ vi.mock('@erp/components/ErpRegistry', () => ({
   useBackendModuleOn: () => (id: string) => state.modules.has(id),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
-  RefPicker: ({ name }: { readonly name: string }) => <input name={name} />,
+  RefPicker: ({
+    name,
+    label,
+    onChange,
+  }: {
+    readonly name: string;
+    readonly label: string;
+    readonly onChange: (id: string) => void;
+  }) => <input name={name} aria-label={label} onChange={(event) => onChange(event.target.value)} />,
 }));
 vi.mock('@erp/components/ErpPage', async () => {
   const kit =
@@ -409,6 +417,70 @@ describe('AttendancePage keys', () => {
 });
 
 describe('EmployeeProfilePage', () => {
+  it('switches employees without losing the current tab or selected period', () => {
+    reads.set('entity:Employee:hr-profile:e2', {
+      id: 'e2',
+      full_name: 'Bo Chen',
+      employment_status: 'active',
+    });
+    show(<EmployeeProfilePage />, '/?id=e1&tab=leave&year=2024');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Switch employee' }), {
+      target: { value: 'e2' },
+    });
+    expect(address()).toContain('id=e2');
+    expect(screen.getByRole('main', { name: 'Bo Chen' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Requests 2024/ })).toBeTruthy();
+    expect(asked.has('entity:LeaveBalance:hr-profile:e2:2024')).toBe(true);
+  });
+
+  it('falls back to the current year for invalid leave periods', () => {
+    show(<EmployeeProfilePage />, '/?id=e1&tab=leave&year=Infinity');
+    expect(screen.getByRole('heading', { name: new RegExp(`^Requests ${year}`) })).toBeTruthy();
+    expect(asked.has('entity:LeaveBalance:hr-profile:e1:Infinity')).toBe(false);
+  });
+
+  it('expands and collapses the reporting list and excludes an invalid self-report', () => {
+    const reports = Array.from({ length: 9 }, (_, index) => ({
+      ...staff[0],
+      id: `r${index}`,
+      name: `Report ${index}`,
+      managerId: 'e1',
+    }));
+    reads.set('entity:Employee:hr-staff', {
+      rows: [...reports, { ...staff[0], managerId: 'e1' }],
+      total: 10,
+      truncated: false,
+    });
+    show(<EmployeeProfilePage />, '/?id=e1');
+    expect(screen.getByText('Direct reports · 9')).toBeTruthy();
+    expect(screen.queryByText('Report 8')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more report' }));
+    expect(screen.getByText('Report 8')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show fewer reports' }));
+    expect(screen.queryByText('Report 8')).toBeNull();
+  });
+
+  it('filters clock records and counts two late shifts on the same day once', () => {
+    reads.set('entity:Attendance:hr-month', {
+      rows: [
+        clocked,
+        { ...clocked, id: 'a2', status: 'late' },
+        { ...clocked, id: 'a3', status: 'late' },
+      ],
+      total: 3,
+      truncated: false,
+    });
+    show(<EmployeeProfilePage />, '/?id=e1&tab=attendance');
+    expect(screen.getByText('1 late')).toBeTruthy();
+    const select = screen.getByRole('combobox', { name: 'Clock record status' });
+    fireEvent.change(select, { target: { value: 'late' } });
+    expect(
+      within(screen.getByRole('table', { name: 'Clock records' })).getAllByText('Late'),
+    ).toHaveLength(2);
+    fireEvent.change(select, { target: { value: 'absent' } });
+    expect(screen.getByText('No matching clock records')).toBeTruthy();
+  });
+
   it('opens on the overview and keeps the tab in the address', () => {
     show(<EmployeeProfilePage />, '/?id=e1');
     expect(screen.getByRole('region', { name: 'Employee' }).textContent).toContain('Ada Lovelace');
@@ -423,6 +495,7 @@ describe('EmployeeProfilePage', () => {
     state.refused = 'entity:Task:hr-profile';
     show(<EmployeeProfilePage />, '/?id=e1');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
+    expect(screen.getByText(/Could not load the checklist/)).toBeTruthy();
   });
 
   it('counts a day clocked in two shifts as one day in the month', () => {
@@ -486,6 +559,7 @@ describe('EmployeeProfilePage', () => {
   it('offers a retry when the employee could not load', () => {
     state.failing = 'entity:Employee:hr-profile';
     show(<EmployeeProfilePage />, '/?id=e1');
+    expect(screen.queryByRole('link', { name: 'Edit details' })).toBeNull();
     expect(screen.getByRole('alert').textContent).toContain('Could not load this employee.');
   });
 });
