@@ -21,6 +21,10 @@ func slowDecision(t *testing.T, items int) ([]byte, map[string]any) {
 
 func TestZen_EvaluationStopsWaitingAtTheDeadline(t *testing.T) {
 	doc, input := slowDecision(t, 6000)
+	prev := zenEvaluateTimeout
+	t.Cleanup(func() { zenEvaluateTimeout = prev })
+	// Measure the full evaluation before setting the shorter deadline under test.
+	zenEvaluateTimeout = time.Minute
 	start := time.Now()
 	if _, err := NewZen().Evaluate(doc, input); err != nil {
 		t.Fatalf("baseline Evaluate: %v", err)
@@ -30,9 +34,7 @@ func TestZen_EvaluationStopsWaitingAtTheDeadline(t *testing.T) {
 		t.Skipf("decision too fast on this machine (%v) to test the deadline", baseline)
 	}
 
-	prev := zenEvaluateTimeout
 	zenEvaluateTimeout = baseline / 10
-	t.Cleanup(func() { zenEvaluateTimeout = prev })
 
 	start = time.Now()
 	_, err := NewZen().Evaluate(doc, input)
