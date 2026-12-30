@@ -1,5 +1,8 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { num, str } from '@erp/kit/supplyStock';
+import { validDraftQuantity } from './lineDraft';
+
+export const MAX_REQUEST_LINES = 200;
 
 /** One line of a purchase request, in the product's own unit. */
 export interface RequestLine {
@@ -53,11 +56,16 @@ export function linesToOrder(
   for (const line of lines) {
     const choice = choices.get(line.index);
     if (line.orderId || choice?.skip) continue;
-    const supplier = choice?.supplier ?? usualSupplier(line.productId);
+    const supplier = (choice?.supplier ?? usualSupplier(line.productId)).trim();
     if (!supplier) return { lines: [], error: `Choose a supplier for ${line.description}.` };
     const quantity = choice?.quantity === undefined ? line.quantity : Number(choice.quantity);
     if (!(quantity > 0) || !Number.isFinite(quantity))
       return { lines: [], error: `Enter a quantity above zero for ${line.description}.` };
+    if (!validDraftQuantity(String(quantity)))
+      return {
+        lines: [],
+        error: `Enter up to 9,999,999,999.9999 with at most four decimal places for ${line.description}.`,
+      };
     out.push({ line: line.index, supplier_id: supplier, quantity });
   }
   return { lines: out };

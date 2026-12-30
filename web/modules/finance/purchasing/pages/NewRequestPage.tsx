@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBasketIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
-import { addDays, localIsoDay, monthEnd } from '@erp/kit/days';
+import { addDays, dayLongLabel, isIsoDay, localIsoDay, monthEnd } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -15,6 +15,7 @@ import { PurchaseTemplateBar } from '../components/PurchaseTemplateBar';
 import { useDraftLines, validDraftQuantity } from '../components/useDraftLines';
 import { createRecordOnce } from '../lib/createPurchaseDraft';
 import { errorText } from '../lib/format';
+import { MAX_REQUEST_LINES } from '../lib/purchaseRequest';
 import { REQUEST_STARTS } from '../lib/purchaseTemplateList';
 import { REQUEST_FIELDS } from '../lib/purchaseTemplates';
 import { refreshPurchasing } from '../lib/refresh';
@@ -31,7 +32,8 @@ export default function NewRequestPage() {
   const { lines } = draft;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ready = draft.ready === lines.length;
+  const tooMany = lines.length > MAX_REQUEST_LINES;
+  const ready = !tooMany && draft.ready === lines.length && (!neededBy || isIsoDay(neededBy));
   const today = localIsoDay();
   const invalidQuantity = lines.some((line) => !validDraftQuantity(line.quantity));
   useUnsavedChanges(
@@ -109,6 +111,17 @@ export default function NewRequestPage() {
                 </Btn>
               </div>
             )}
+            {draft.canUndoMerge && (
+              <Btn
+                type="button"
+                variant="quiet"
+                size="sm"
+                className="self-start"
+                onClick={draft.undoMerge}
+              >
+                Undo combine
+              </Btn>
+            )}
             <ErpSection title="Details" padded>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="For warehouse">
@@ -135,6 +148,7 @@ export default function NewRequestPage() {
                     className="mt-1 flex flex-wrap gap-1"
                   >
                     {[
+                      { label: 'Today', day: today },
                       { label: 'Tomorrow', day: addDays(today, 1) },
                       { label: 'In 7 days', day: addDays(today, 7) },
                       { label: 'Month end', day: monthEnd(today) },
@@ -152,11 +166,19 @@ export default function NewRequestPage() {
                       </Btn>
                     ))}
                   </div>
-                  {neededBy && neededBy < today && (
+                  {neededBy && !isIsoDay(neededBy) ? (
+                    <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+                      Choose a valid date.
+                    </p>
+                  ) : neededBy && neededBy < today ? (
                     <p role="status" className={cn(chromeText.sm, 'text-warn')}>
                       This date has already passed.
                     </p>
-                  )}
+                  ) : neededBy ? (
+                    <p role="status" className={cn(chromeText.sm, 'text-ink2')}>
+                      {neededBy === today ? 'Needed today' : `Needed by ${dayLongLabel(neededBy)}`}
+                    </p>
+                  ) : null}
                 </div>
               </div>
               <Field label="Notes for the buyer" className="mt-3">
@@ -175,9 +197,11 @@ export default function NewRequestPage() {
                 {busy ? 'Sending…' : 'Send request'}
               </Btn>
               <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
-                {invalidQuantity
-                  ? 'Enter quantities from 0.0001 to 9,999,999,999.9999 with up to four decimal places.'
-                  : `${draft.ready} of ${countOf(lines.length, 'line')} ready`}
+                {tooMany
+                  ? `A request has at most ${MAX_REQUEST_LINES} lines. Remove or combine ${countOf(lines.length - MAX_REQUEST_LINES, 'line')}.`
+                  : invalidQuantity
+                    ? 'Enter quantities from 0.0001 to 9,999,999,999.9999 with up to four decimal places.'
+                    : `${draft.ready} of ${countOf(lines.length, 'line')} ready${lines.length >= MAX_REQUEST_LINES - 10 ? ` · ${MAX_REQUEST_LINES} maximum` : ''}`}
               </span>
             </div>
           </ErpStack>

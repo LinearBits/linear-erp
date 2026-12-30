@@ -48,11 +48,12 @@ export function useSupplierPrices(
     { keepPrevious: `supplier-prices:${supplier}:${currency}` },
   );
   // While a changed quantity is being priced, the line keeps its last price.
+  const error = read.error ?? read.lastError ?? null;
   const priceAt = (index: number): SupplierPrice | null => {
     const item = asked[index];
-    if (!item) return null;
+    if (!item || error) return null;
     return read.data?.get(JSON.stringify(item)) ?? read.data?.get(itemKey(item)) ?? null;
   };
-  const pending = items.length > 0 && (read.previous === true || (read.loading && !read.data));
-  return { priceAt, pending, error: read.error };
+  const pending = items.length > 0 && (read.previous === true || read.loading);
+  return { priceAt, pending, error };
 }

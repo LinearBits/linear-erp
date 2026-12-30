@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClipboardPlusIcon, ListChecksIcon, ShoppingBasketIcon } from 'lucide-react';
 import {
   Btn,
@@ -49,6 +49,11 @@ interface Ordered {
   readonly orders: readonly { readonly id: string; readonly order_number: string }[];
 }
 
+interface SubmittedOrder {
+  readonly orders: Ordered['orders'];
+  readonly indexes: readonly number[];
+}
+
 const orderPath = (id: string) =>
   `${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(id)}`;
 
@@ -79,10 +84,17 @@ function Missing({ title, hint }: { readonly title: string; readonly hint: strin
 }
 
 function RequestScreen({ id }: { readonly id: string }) {
+  const can = useErpCan();
+  const [submitted, setSubmitted] = useState<SubmittedOrder | null>(null);
   const request = useErpResource(`entity:PurchaseRequest:record:${id}`, (signal) =>
     getEntity('PurchaseRequest', id, signal),
   );
   const row = request.data;
+  const lines = row ? requestLines(row) : [];
+  const awaitingRefresh = submitted?.indexes.some((index) => !lines[index]?.orderId) ?? false;
+  useEffect(() => {
+    if (submitted && !awaitingRefresh) setSubmitted(null);
+  }, [submitted, awaitingRefresh]);
   if (!row) {
     return (
       <ErpPage
@@ -129,6 +141,35 @@ function RequestScreen({ id }: { readonly id: string }) {
     >
       <ErpStack>
         <BackLink to={REQUESTS}>Purchase requests</BackLink>
+        {request.lastError && (
+          <LoadFailed
+            title="Could not refresh the request."
+            error={request.lastError}
+            onRetry={request.reload}
+          />
+        )}
+        {submitted && awaitingRefresh && (
+          <div
+            role="status"
+            className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-ink2')}
+          >
+            <span>
+              {countOf(submitted.orders.length, 'draft order')} saved. Waiting for the updated
+              request.
+            </span>
+            {can('purchaseorder:view') &&
+              submitted.orders.map((order) => (
+                <PanelLink key={order.id} to={orderPath(order.id)}>
+                  {order.order_number || 'Open order'}
+                </PanelLink>
+              ))}
+            {!request.loading && !request.lastError && (
+              <Btn size="xs" variant="quiet" onClick={request.reload}>
+                Refresh request
+              </Btn>
+            )}
+          </div>
+        )}
         <RecordAutomationBar
           entity="PurchaseRequest"
           recordId={id}
@@ -158,9 +199,12 @@ function RequestScreen({ id }: { readonly id: string }) {
         <RequestLines
           key={str(row['updated_at'])}
           id={id}
-          lines={requestLines(row)}
-          open={row['status'] === 'submitted'}
-          onOrdered={request.reload}
+          lines={lines}
+          open={row['status'] === 'submitted' && !awaitingRefresh}
+          onOrdered={(result) => {
+            setSubmitted(result);
+            request.reload();
+          }}
         />
       </ErpStack>
     </ErpPage>
@@ -177,19 +221,20 @@ function RequestLines({
   readonly id: string;
   readonly lines: readonly RequestLine[];
   readonly open: boolean;
-  readonly onOrdered: () => void;
+  readonly onOrdered: (result: SubmittedOrder) => void;
 }) {
   const toast = useToast();
   const can = useErpCan();
   const waiting = lines.filter((line) => !line.orderId);
   const buying = open && waiting.length > 0 && can('purchaseorder:create');
   const [choices, setChoices] = useState<ReadonlyMap<number, LineChoice>>(new Map());
+  const [bulkSupplier, setBulkSupplier] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableCellElement>(null);
   useFocusRescue(footerRef, { fallback: headRef });
-  useUnsavedChanges(choices.size > 0);
+  useUnsavedChanges(buying && choices.size > 0);
   const productIds = [...new Set(waiting.map((line) => line.productId))].sort();
   const usual = useErpResource(
     buying ? `entity:Product:request-suppliers:${productIds.join(',')}` : null,
@@ -201,12 +246,17 @@ function RequestLines({
   const usualSupplier = (productId: string) => usual.data?.get(productId) ?? '';
   const order = linesToOrder(lines, choices, usualSupplier);
   const suppliers = new Set(order.lines.map((line) => line.supplier_id)).size;
-  const choose = (index: number, patch: LineChoice) => {
-    setChoices((current) => new Map(current).set(index, { ...current.get(index), ...patch }));
+  const selected = waiting.filter((line) => !choices.get(line.index)?.skip);
+  const chooseLines = (target: readonly RequestLine[], patch: LineChoice) => {
+    setChoices((current) => {
+      const next = new Map(current);
+      for (const line of target) next.set(line.index, { ...current.get(line.index), ...patch });
+      return next;
+    });
     setError(null);
   };
   const submit = async () => {
-    if (busy) return;
+    if (busy || !buying || selected.length === 0) return;
     if (order.error) {
       setError(order.error);
       return;
@@ -220,7 +270,7 @@ function RequestLines({
       });
       setChoices(new Map());
       refreshPurchasing();
-      onOrdered();
+      onOrdered({ orders: result.orders, indexes: order.lines.map((line) => line.line) });
       const [first] = result.orders;
       toast.push(
         result.orders.length === 1 && first
@@ -245,6 +295,43 @@ function RequestLines({
           : undefined
       }
     >
+      {buying && (
+        <fieldset disabled={busy} className={cn(PAD, 'flex min-w-0 flex-wrap items-center gap-2')}>
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={selected.length === waiting.length}
+            onClick={() => chooseLines(waiting, { skip: false })}
+          >
+            Select all waiting
+          </Btn>
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={!selected.length}
+            onClick={() => chooseLines(waiting, { skip: true })}
+          >
+            Clear selection
+          </Btn>
+          <div className="min-w-48 flex-1">
+            <RefPicker
+              entity="Vendor"
+              name="bulk-supplier"
+              label="Supplier for selected lines"
+              filter={{ status: 'active' }}
+              value={bulkSupplier}
+              onChange={setBulkSupplier}
+            />
+          </div>
+          <Btn
+            size="xs"
+            disabled={!bulkSupplier || !selected.length}
+            onClick={() => chooseLines(selected, { supplier: bulkSupplier })}
+          >
+            Apply to selected
+          </Btn>
+        </fieldset>
+      )}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <caption className="sr-only">Requested items</caption>
@@ -297,7 +384,7 @@ function RequestLines({
                         className="size-4 accent-[var(--accent)]"
                         checked={on}
                         disabled={busy || line.orderId !== ''}
-                        onChange={(e) => choose(line.index, { skip: !e.target.checked })}
+                        onChange={(e) => chooseLines([line], { skip: !e.target.checked })}
                       />
                     </td>
                   )}
@@ -316,14 +403,15 @@ function RequestLines({
                         {!line.orderId && (
                           <input
                             type="number"
-                            min={0}
-                            step="any"
+                            min={0.0001}
+                            max={9999999999.9999}
+                            step={0.0001}
                             inputMode="decimal"
                             aria-label={`Quantity of ${label}`}
                             className={cn(INPUT_CLS, 'w-24 text-end tabular-nums')}
                             value={choice?.quantity ?? String(line.quantity)}
                             disabled={!on || busy}
-                            onChange={(e) => choose(line.index, { quantity: e.target.value })}
+                            onChange={(e) => chooseLines([line], { quantity: e.target.value })}
                           />
                         )}
                       </td>
@@ -336,7 +424,7 @@ function RequestLines({
                               label={`Supplier of ${label}`}
                               filter={{ status: 'active' }}
                               value={choice?.supplier ?? usualSupplier(line.productId)}
-                              onChange={(supplier) => choose(line.index, { supplier })}
+                              onChange={(supplier) => chooseLines([line], { supplier })}
                             />
                           </fieldset>
                         )}
@@ -382,7 +470,9 @@ function RequestLines({
               size="sm"
               className="min-h-8"
               loading={busy}
-              disabled={!usual.data || (!order.error && order.lines.length === 0)}
+              disabled={
+                selected.length === 0 || (usual.loading && !usual.data && Boolean(order.error))
+              }
               icon={<ClipboardPlusIcon className="size-3.5" />}
               onClick={() => void submit()}
             >
@@ -393,7 +483,7 @@ function RequestLines({
       </div>
       {buying && usual.error && !usual.data && (
         <div className={PAD}>
-          <ErpFormError>{usual.error}</ErpFormError>
+          <ErpFormError>{usual.error} Choose suppliers manually or try again.</ErpFormError>
           <Btn size="xs" onClick={usual.reload}>
             Try again
           </Btn>

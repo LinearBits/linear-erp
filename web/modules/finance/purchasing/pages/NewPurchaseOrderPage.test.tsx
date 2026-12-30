@@ -13,6 +13,17 @@ const api = vi.hoisted(() => ({
   callErpFunction: vi.fn(async (): Promise<unknown> => ({ prices: [] })),
 }));
 const session = vi.hoisted(() => ({ can: (_permission: string) => false }));
+const customProblems = vi.hoisted(() => vi.fn<() => string[]>(() => []));
+vi.mock('@erp/hooks/useCustomFieldDraft', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@erp/hooks/useCustomFieldDraft')>();
+  return {
+    ...actual,
+    useCustomFieldDraft: (entity: string) => ({
+      ...actual.useCustomFieldDraft(entity),
+      problems: customProblems,
+    }),
+  };
+});
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpBootstrap: () => ({ data: undefined }),
@@ -41,7 +52,147 @@ afterEach(() => {
   localStorage.clear();
   resetTemplateLibrariesForTests();
   session.can = () => false;
+  customProblems.mockReset();
   vi.clearAllMocks();
+  api.callErpFunction.mockImplementation(async () => ({ prices: [] }));
+});
+
+it('prevents a save with missing required custom fields', async () => {
+  api.getEntity.mockResolvedValue({ id: 'required-fields', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  customProblems.mockReturnValue(['Fill in Cost code.']);
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'required-fields' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'custom-product' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /Unit price/ }), {
+    target: { value: '5' },
+  });
+  await waitFor(() => expect(screen.getByText('1 of 1')).toBeTruthy());
+  expect(screen.getByText('Fill in Cost code.')).toBeTruthy();
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.submit(save.closest('form')!);
+  expect(api.createEntity).not.toHaveBeenCalled();
+});
+
+it('duplicates an order line and focuses the first unfinished field after a variant change', async () => {
+  api.getEntity.mockResolvedValue({ id: 'copies', currency: 'USD' });
+  api.listEntities.mockResolvedValue({
+    items: [
+      { id: 'red', name: 'Red', product_id: 'shirt-copy' },
+      { id: 'blue', name: 'Blue', product_id: 'shirt-copy' },
+    ],
+    total: 2,
+  });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'copies' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'shirt-copy' },
+  });
+  const variant = await screen.findByRole('combobox', { name: 'Variant' });
+  fireEvent.change(variant, { target: { value: 'red' } });
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '4' },
+  });
+  fireEvent.change(screen.getByRole('spinbutton', { name: /Unit price/ }), {
+    target: { value: '5' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
+  expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })[1]).toHaveProperty('value', '4');
+  expect(screen.getAllByRole('combobox', { name: 'Variant' })[1]).toHaveProperty('value', 'red');
+  const prices = screen.getAllByRole('spinbutton', { name: /Unit price/ });
+  expect(prices[1]).toHaveProperty('value', '5');
+  fireEvent.change(variant, { target: { value: 'blue' } });
+  expect(prices[0]).toHaveProperty('value', '');
+  expect(prices[1]).toHaveProperty('value', '5');
+  fireEvent.click(screen.getByRole('button', { name: 'Review first unfinished line' }));
+  expect(document.activeElement).toBe(prices[0]);
+});
+
+it('restores only listed prices and submits a complete order once', async () => {
+  api.getEntity.mockResolvedValue({ id: 'priced', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.callErpFunction.mockResolvedValue({
+    prices: [{ unit_price: 4, currency: 'USD', min_quantity: 0 }, null],
+  });
+  api.createEntity.mockResolvedValue({ id: 'order', order_number: 'PO-4' });
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'priced' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'listed' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Add line' }));
+  fireEvent.change(screen.getAllByRole('textbox', { name: 'Product' })[1]!, {
+    target: { value: 'manual' },
+  });
+  const prices = screen.getAllByRole('spinbutton', { name: /Unit price/ });
+  await waitFor(() => expect(prices[0]).toHaveProperty('value', '4'));
+  for (const price of prices) fireEvent.change(price, { target: { value: '7' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Use all supplier prices' }));
+  expect(prices[0]).toHaveProperty('value', '4');
+  expect(prices[1]).toHaveProperty('value', '7');
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  await waitFor(() => expect(save).toHaveProperty('disabled', false));
+  await act(async () => {
+    fireEvent.submit(save.closest('form')!);
+    fireEvent.submit(save.closest('form')!);
+  });
+  expect(api.createEntity).toHaveBeenCalledTimes(1);
+});
+
+it('blocks an old quoted price after repricing fails, but accepts a manual price', async () => {
+  api.getEntity.mockResolvedValue({ id: 'bad-price', currency: 'USD' });
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  api.callErpFunction.mockImplementation((async (
+    name: string,
+    args: { items: { quantity: number }[] },
+  ) => {
+    if (name !== 'getSupplierPrices') return { items: [] };
+    if (args.items[0]?.quantity === 10) throw new Error('No price list');
+    return { prices: [{ unit_price: 4, currency: 'USD', min_quantity: 0 }] };
+  }) as never);
+  render(
+    <MemoryRouter>
+      <NewPurchaseOrderPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Supplier' }), {
+    target: { value: 'bad-price' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'quoted' },
+  });
+  const price = screen.getByRole('spinbutton', { name: /Unit price/ });
+  await waitFor(() => expect(price).toHaveProperty('value', '4'));
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity' }), {
+    target: { value: '10' },
+  });
+  expect(await screen.findByText(/price list could not be read/)).toBeTruthy();
+  expect(price).toHaveProperty('value', '');
+  const save = screen.getByRole('button', { name: 'Save draft purchase order' });
+  expect(save).toHaveProperty('disabled', true);
+  fireEvent.change(price, { target: { value: '3' } });
+  expect(save).toHaveProperty('disabled', false);
 });
 
 it.each([false, true])(
