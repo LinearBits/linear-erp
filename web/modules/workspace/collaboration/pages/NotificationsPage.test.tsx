@@ -45,8 +45,10 @@ const state: {
 };
 const reloadInbox = vi.fn();
 const announce = vi.fn();
-const updateEntity = vi.fn(() => Promise.resolve({}));
-const listEntities = vi.fn(() => Promise.reject(new Error('The server is away.')));
+const updateEntity = vi.fn((..._args: unknown[]) => Promise.resolve({}));
+const listEntities = vi.fn<
+  () => Promise<{ items: { id: string }[]; total: number; hasMore: boolean }>
+>(() => Promise.reject(new Error('The server is away.')));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
@@ -75,7 +77,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: (...args: unknown[]) => listEntities(...(args as [])),
-  updateEntity: (...args: unknown[]) => updateEntity(...(args as [])),
+  updateEntity: (...args: unknown[]) => updateEntity(...args),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
@@ -102,6 +104,7 @@ vi.mock('@erp/components/ErpPage', () => ({
 }));
 
 import NotificationsPage from './NotificationsPage';
+import { markAllNotificationsRead } from '../lib/notifications';
 
 afterEach(() => {
   cleanup();
@@ -112,7 +115,7 @@ afterEach(() => {
   reloadInbox.mockClear();
   announce.mockClear();
   updateEntity.mockClear();
-  listEntities.mockClear();
+  listEntities.mockReset();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -130,6 +133,37 @@ function renderAt(url: string) {
 }
 
 describe('NotificationsPage', () => {
+  it('limits bulk marking to the unread results in a filtered inbox', async () => {
+    renderAt('/erp/collaboration/notifications?show=all&q=approval&priority=high');
+    expect(screen.queryByRole('button', { name: 'Mark all read' })).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Mark 2 on this page read' }));
+    });
+    expect(updateEntity.mock.calls.map((args) => args[1])).toEqual(['n1', 'n2']);
+    expect(listEntities).not.toHaveBeenCalled();
+  });
+
+  it('resets pagination when the priority or order changes', () => {
+    state.total = 100;
+    renderAt('/erp/collaboration/notifications');
+    for (const name of ['High', 'Oldest first']) {
+      fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByText('1–2 of 100')).toBeTruthy();
+    }
+  });
+
+  it('refuses a partial mark-all when more pages remain beyond the limit', async () => {
+    let page = 0;
+    listEntities.mockImplementation(async () => ({
+      items: Array.from({ length: 100 }, () => ({ id: String(page++) })),
+      total: 1001,
+      hasMore: true,
+    }));
+    await expect(markAllNotificationsRead()).rejects.toThrow('mark a page at a time');
+    expect(updateEntity).not.toHaveBeenCalled();
+  });
+
   it('lists the unread notifications by day with when they arrived', () => {
     renderAt('/erp/collaboration/notifications');
     expect(screen.getAllByRole('heading', { name: /^(Today|Yesterday)/ }).length).toBeGreaterThan(
