@@ -46,6 +46,7 @@ import {
   DEFAULT_AUDIT_PERIOD,
   isAuditPeriod,
   isAuditView,
+  recordTypeLabel,
   type AuditPeriod,
   type AuditView,
 } from '../lib/auditLog';
@@ -93,13 +94,19 @@ export default function AuditLogPage() {
   const [live, setLive] = useState(false);
   const showKpis = useErpPrefsSlice((p) => p.showKpis);
   const wide = useWideScreen();
-  const query: AuditQuery = { view, period, q, page };
+  const user = text(params.get('user'));
+  const entity = text(params.get('entity'));
+  const item = entity ? text(params.get('item')) : '';
+  const filters = { user, entity, item, q };
+  const query: AuditQuery = { view, period, page, ...filters };
+  const scopeKey = JSON.stringify([user, entity, item]);
 
-  const list = useErpResource(`reports:audit:list:${view}:${period}:${page}:${q}`, (signal) =>
-    loadAuditPage(query, new Date(), signal),
+  const list = useErpResource(
+    `reports:audit:list:${view}:${period}:${page}:${scopeKey}:${q}`,
+    (signal) => loadAuditPage(query, new Date(), signal),
   );
-  const counts = useErpResource(`reports:audit:counts:${period}`, (signal) =>
-    loadAuditCounts(period, new Date(), signal),
+  const counts = useErpResource(`reports:audit:counts:${period}:${scopeKey}:${q}`, (signal) =>
+    loadAuditCounts(period, new Date(), signal, filters),
   );
 
   /** A new filter starts again from the newest page. */
@@ -108,11 +115,11 @@ export default function AuditLogPage() {
     const id = text(row['id']);
     if (id) update({ record: id });
   };
-  const clearSearch = () => refilter({ q: null, view: null });
+  const clearSearch = () => refilter({ q: null, view: null, user: null, entity: null, item: null });
 
   const columns = auditColumns(exactTimes, new Date());
 
-  const filterKey = `${view}:${period}:${q}`;
+  const filterKey = `${view}:${period}:${scopeKey}:${q}`;
   const total = list.data?.total ?? 0;
   const items = list.data?.items ?? [];
   const [seenTotal, setSeenTotal] = useState({ of: filterKey, total: 0 });
@@ -126,21 +133,35 @@ export default function AuditLogPage() {
     (page - 1) * AUDIT_PAGE_SIZE + (list.data ? items.length : AUDIT_PAGE_SIZE),
   );
   const hasNext = page * AUDIT_PAGE_SIZE < pagedTotal;
+  useEffect(() => {
+    if (!list.data || list.loading) return;
+    const lastPage = Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE));
+    if (page > lastPage) update({ page: lastPage === 1 ? null : String(lastPage) });
+  }, [list.data, list.loading, page, total, update]);
   const pagerRef = useRef<HTMLElement>(null);
   const armPager = useFocusRescue(pagerRef);
   const turnPage = (next: number) => {
     update({ page: next <= 1 ? null : String(next) }, { push: true });
     armPager();
   };
-  const narrowed = Boolean(q) || view !== 'all';
+  const narrowed = Boolean(q || user || entity) || view !== 'all';
   const periodLabel = AUDIT_PERIODS.find((p) => p.value === period)?.label ?? '';
   const viewLabel = view === 'all' ? '' : (AUDIT_VIEWS.find((v) => v.value === view)?.label ?? '');
-  const scope = [periodLabel, viewLabel, q && `“${q}”`].filter(Boolean).join(' · ');
+  const scope = [
+    periodLabel,
+    viewLabel,
+    q && `“${q}”`,
+    user && `User ${user}`,
+    entity && recordTypeLabel(entity),
+    item,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const noMatches = noMatchesEmpty({
     query: q,
     onClear: clearSearch,
     title: q ? undefined : 'No entries match',
-    hint: 'Clear the search or pick another view.',
+    hint: 'Clear the filters or pick another view.',
   });
   const cursor = useListCursor(items, rowKeyOf, { onOpen: openEntry });
 
@@ -289,6 +310,31 @@ export default function AuditLogPage() {
         end={<ErpSwitch checked={exactTimes} onChange={setExactTimes} label="Exact times" />}
       />
 
+      {(user || entity) && (
+        <ErpToolbar
+          label="Related activity"
+          print="params"
+          start={
+            <>
+              {user && (
+                <Btn variant="quiet" onClick={() => refilter({ user: null })}>
+                  Remove user filter
+                </Btn>
+              )}
+              {entity && (
+                <Btn variant="quiet" onClick={() => refilter({ entity: null, item: null })}>
+                  Remove record type filter
+                </Btn>
+              )}
+              {item && (
+                <Btn variant="quiet" onClick={() => refilter({ item: null })}>
+                  Show all {recordTypeLabel(entity).toLowerCase()} activity
+                </Btn>
+              )}
+            </>
+          }
+        />
+      )}
       {exportNote && <Notice data-print="hide">{exportNote}</Notice>}
 
       {list.data && list.lastError && (
@@ -303,7 +349,7 @@ export default function AuditLogPage() {
           count={list.data ? total : undefined}
           collapsible={false}
           landmark
-          resetKeys={[view, period, q, page]}
+          resetKeys={[filterKey, page]}
         >
           {timelineBuckets.length > 0 && (
             <div className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2.5">

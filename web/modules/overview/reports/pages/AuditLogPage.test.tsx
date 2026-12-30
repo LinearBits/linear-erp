@@ -7,6 +7,8 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const entry = {
   id: 'e1',
+  user_id: 'u1',
+  entity_id: 'inv7',
   action: 'update',
   entity_type: 'Invoice',
   entity_name: 'INV-7',
@@ -58,6 +60,8 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       return loaded({ items: state.items ?? [entry], total: state.total ?? 1 });
     if (key?.startsWith('reports:audit:counts'))
       return loaded({ all: 1, update: 1, failed: 0, serious: 0 });
+    if (key?.endsWith(':legacy') && key.startsWith('reports:audit:entry'))
+      return loaded({ ...entry, user_id: null, user_email: 'ada@example.test' });
     if (key?.startsWith('reports:audit:entry')) return loaded(entry);
     return loaded(undefined);
   },
@@ -160,6 +164,39 @@ function renderAt(search: string) {
 }
 
 describe('AuditLogPage', () => {
+  it('follows a user, type or specific record from an entry and clears unrelated filters', () => {
+    setWide(true);
+    state.total = 100;
+    renderAt('?period=30d&record=e1&page=2&q=old&view=update');
+    const query = () => screen.getByLabelText('Query').textContent;
+    const follow = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+    follow('Same record');
+    expect(query()).toBe('?period=30d&entity=Invoice&item=inv7');
+    follow('Show all invoice activity');
+    expect(query()).toBe('?period=30d&entity=Invoice');
+    follow('Remove record type filter');
+    expect(query()).toBe('?period=30d');
+    fireEvent.click(screen.getByText('INV-7'));
+    follow('Same user');
+    expect(query()).toBe('?period=30d&user=u1');
+    fireEvent.click(screen.getByText('INV-7'));
+    follow('Same record type');
+    expect(query()).toBe('?period=30d&entity=Invoice');
+  });
+
+  it('offers a search for older entries that only carry an email', () => {
+    setWide(true);
+    renderAt('?record=legacy');
+    fireEvent.click(screen.getByRole('button', { name: 'Search by email' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?q=ada%40example.test');
+  });
+
+  it('recovers the last available page when a link points past the end', () => {
+    state.total = 51;
+    renderAt('?page=9');
+    expect(screen.getByLabelText('Query').textContent).toBe('?page=2');
+  });
+
   it('opens ?record= beside the log on wide screens, and hiding it closes the entry', () => {
     setWide(true);
     renderAt('?record=e1');
@@ -253,7 +290,7 @@ describe('AuditLogPage', () => {
     renderAt('?view=failed');
     const entries = screen.getByRole('region', { name: /^Entries/ });
     expect(within(entries).getByText('No entries match')).toBeTruthy();
-    expect(within(entries).getByText('Clear the search or pick another view.')).toBeTruthy();
+    expect(within(entries).getByText('Clear the filters or pick another view.')).toBeTruthy();
     fireEvent.click(within(entries).getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByLabelText('Query').textContent).not.toContain('view=');
     expect(document.activeElement).toBe(
