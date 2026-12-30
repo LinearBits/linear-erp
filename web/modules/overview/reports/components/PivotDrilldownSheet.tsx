@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRightIcon, SearchIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount, formatMoney, countOf } from '@erp/kit/format';
+import { formatMoney, formatQuantity, countOf } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
+import type { PivotMeasure } from '../lib/pivot';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Sheet } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -23,6 +25,7 @@ export interface PivotDrilldownSelection {
 
 function recordLabel(row: Row): string {
   for (const key of [
+    'sale_number',
     'invoice_number',
     'order_number',
     'number',
@@ -38,18 +41,15 @@ function recordLabel(row: Row): string {
   return typeof row['id'] === 'string' ? row['id'].slice(0, 8) : 'Record';
 }
 
-function recordAmount(row: Row, entity: PivotEntity): { value: number; currency?: string } | null {
-  const field = entity.measures[0]?.field;
+function recordAmount(row: Row, field: string | undefined): number | null {
   if (!field) return null;
   const raw = row[field];
   const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : NaN;
-  if (!Number.isFinite(n)) return null;
-  const currency = typeof row['currency'] === 'string' ? row['currency'] : undefined;
-  return { value: n, ...(currency ? { currency } : {}) };
+  return Number.isFinite(n) ? n : null;
 }
 
 /**
- * In-place drill-down sheet opened by clicking any non-zero cell in `PivotGrid`
+ * In-place drill-down sheet opened by clicking a populated cell in `PivotGrid`
  * (ported from archived linear-erp `PivotDrilldownDialog`). Shows the exact
  * records behind that (row × column) intersection with search, CSV export, and
  * direct links to each record.
@@ -58,24 +58,56 @@ export function PivotDrilldownSheet({
   selection,
   entity,
   currency,
+  measure,
   onClose,
 }: {
   readonly selection: PivotDrilldownSelection | null;
   readonly entity: PivotEntity;
   readonly currency: string | undefined;
+  readonly measure: PivotMeasure;
   readonly onClose: () => void;
 }) {
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('original');
   const records = selection?.records ?? [];
+  const metric = entity.measures.find((m) => m.field === measure.field);
+  const field = metric?.field;
+  const codeOf = (row: Row) =>
+    String(row[entity.currencyField ?? 'currency'] ?? currency ?? '')
+      .trim()
+      .toUpperCase();
   const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return records;
-    return records.filter((row) =>
-      `${recordLabel(row)} ${String(row['status'] ?? '')} ${String(row['id'] ?? '')}`
-        .toLocaleLowerCase()
-        .includes(needle),
+    const matches = matchTerms(query);
+    const rows = records.filter((row) =>
+      matches(
+        recordLabel(row),
+        String(row['status'] ?? ''),
+        String(row['id'] ?? ''),
+        String(row[entity.dateField] ?? ''),
+      ),
     );
-  }, [records, query]);
+    if (sort === 'name') rows.sort((a, b) => recordLabel(a).localeCompare(recordLabel(b)));
+    if (sort === 'date')
+      rows.sort((a, b) =>
+        String(b[entity.dateField] ?? '').localeCompare(String(a[entity.dateField] ?? '')),
+      );
+    if (sort === 'value')
+      rows.sort((a, b) => (recordAmount(b, field) ?? 0) - (recordAmount(a, field) ?? 0));
+    return rows;
+  }, [records, query, sort, field, entity.dateField]);
+  const totals = new Map<string, { count: number; sum: number }>();
+  for (const row of filtered) {
+    const key = metric?.money ? codeOf(row) : '';
+    const group = totals.get(key) ?? { count: 0, sum: 0 };
+    group.count++;
+    group.sum += recordAmount(row, field) ?? 0;
+    totals.set(key, group);
+  }
+  const format = (value: number, code: string) =>
+    metric?.money ? formatMoney(value, code) : formatQuantity(value);
+  const subtotals = [...totals].map(([code, group]) =>
+    format(measure.aggregate === 'avg' ? group.sum / group.count : group.sum, code),
+  );
 
   const title = selection
     ? selection.colLabel
@@ -91,6 +123,7 @@ export function PivotDrilldownSheet({
       open={selection !== null}
       onClose={() => {
         setQuery('');
+        setSort('original');
         onClose();
       }}
       title={title}
@@ -117,23 +150,50 @@ export function PivotDrilldownSheet({
                 className={cn(INPUT_CLS, 'ps-8')}
               />
             </div>
+            <select
+              aria-label="Sort drill-down records"
+              className={cn(INPUT_CLS, 'w-auto')}
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              <option value="original">Original order</option>
+              <option value="name">Record name</option>
+              <option value="date">Newest first</option>
+              {metric && (!metric.money || totals.size <= 1) && (
+                <option value="value">Highest {metric.label.toLowerCase()}</option>
+              )}
+            </select>
             <ReportCsvButton
               title={`Drilldown ${entity.label} ${title}`}
-              header={['Record', 'Status', 'Date', 'Amount']}
+              header={[
+                'Record',
+                'Status',
+                entity.dateLabel,
+                ...(metric ? [metric.label] : []),
+                ...(metric?.money ? ['Currency'] : []),
+              ]}
               rows={() =>
                 filtered.map((row) => {
-                  const amt = recordAmount(row, entity);
+                  const amt = recordAmount(row, field);
                   return [
                     recordLabel(row),
                     String(row['status'] ?? ''),
                     String(row[entity.dateField] ?? row['created_at'] ?? ''),
-                    amt ? String(amt.value) : '',
+                    ...(metric ? [amt ?? ''] : []),
+                    ...(metric?.money ? [codeOf(row)] : []),
                   ];
                 })
               }
               disabled={filtered.length === 0}
             />
           </div>
+          {filtered.length > 0 && (
+            <p className={cn(chromeText.sm, 'text-ink2')} aria-live="polite">
+              {countOf(filtered.length, 'record')} shown
+              {metric &&
+                ` · ${measure.aggregate === 'avg' ? 'Average' : 'Total'} shown ${subtotals.join(' · ')}`}
+            </p>
+          )}
 
           {filtered.length === 0 ? (
             <p role="status" className={cn(chromeText.sm, 'py-6 text-center text-ink3')}>
@@ -171,7 +231,7 @@ export function PivotDrilldownSheet({
                     >
                       {entity.dateLabel}
                     </th>
-                    {entity.measures[0] && (
+                    {metric && (
                       <th
                         scope="col"
                         className={cn(
@@ -179,7 +239,7 @@ export function PivotDrilldownSheet({
                           'px-3 py-2 text-end font-semibold text-ink3 uppercase',
                         )}
                       >
-                        {entity.measures[0].label}
+                        {metric.label}
                       </th>
                     )}
                   </tr>
@@ -189,7 +249,7 @@ export function PivotDrilldownSheet({
                     const id = typeof row['id'] === 'string' ? row['id'] : null;
                     const label = recordLabel(row);
                     const dateVal = row[entity.dateField] ?? row['created_at'];
-                    const amt = recordAmount(row, entity);
+                    const amt = recordAmount(row, field);
                     return (
                       <tr key={id ?? idx} className="border-b border-edge/60 hover:bg-panel2/40">
                         <td className={cn(chromeText.sm, 'px-3 py-2 font-medium text-ink')}>
@@ -220,18 +280,14 @@ export function PivotDrilldownSheet({
                             '—'
                           )}
                         </td>
-                        {entity.measures[0] && (
+                        {metric && (
                           <td
                             className={cn(
                               chromeText.sm,
                               'px-3 py-2 text-end text-ink tabular-nums',
                             )}
                           >
-                            {amt
-                              ? entity.measures[0].money
-                                ? formatMoney(amt.value, amt.currency ?? currency)
-                                : formatCount(amt.value)
-                              : '—'}
+                            {amt === null ? '—' : format(amt, codeOf(row))}
                           </td>
                         )}
                       </tr>

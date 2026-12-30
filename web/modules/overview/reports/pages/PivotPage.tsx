@@ -19,7 +19,7 @@ import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { loadPivotRecords, PIVOT_MAX_PAGES, PIVOT_PAGE_SIZE } from '../lib/data';
@@ -94,21 +94,22 @@ export default function PivotPage() {
   const view: PivotView = isPivotView(rawView) ? rawView : 'table';
   const today = localIsoDay();
   const [saved, updateSaved] = useSavedPivots();
-  const [drilldown, setDrilldown] = useState<PivotDrilldownSelection | null>(null);
+  const [drilldown, setDrilldown] = useState<{
+    table: ReturnType<typeof buildPivot>;
+    selection: PivotDrilldownSelection;
+  } | null>(null);
 
-  const resource = useErpResource(
+  const resource = useReviewResource(
     entity ? `reports:pivot:${entity.id}:${period}:${today}` : null,
     (signal) =>
       entity
         ? loadPivotRecords(entity, period, today, signal)
         : Promise.reject(new Error('No entity')),
   );
+  const items = resource.data?.items;
   const counted = useMemo(
-    () =>
-      resource.data && entity
-        ? countedRecords(resource.data.items, entity, [rowDim, colDim])
-        : null,
-    [resource.data, entity, rowDim, colDim],
+    () => (items && entity ? countedRecords(items, entity, [rowDim, colDim]) : null),
+    [items, entity, rowDim, colDim],
   );
   const table = useMemo(
     () => (counted && rowDim ? buildPivot(counted.records, rowDim, colDim, measure) : null),
@@ -283,12 +284,15 @@ export default function PivotPage() {
                   );
                   const val = c !== null ? (table.cells[r]?.[c] ?? 0) : (table.rowTotals[r] ?? 0);
                   setDrilldown({
-                    rowKey: rowHeader.key,
-                    rowLabel: rowHeader.label,
-                    colKey: colHeader?.key ?? null,
-                    colLabel: colHeader?.label ?? null,
-                    valueText: format(val),
-                    records: matching,
+                    table,
+                    selection: {
+                      rowKey: rowHeader.key,
+                      rowLabel: rowHeader.label,
+                      colKey: colHeader?.key ?? null,
+                      colLabel: colHeader?.label ?? null,
+                      valueText: format(val),
+                      records: matching,
+                    },
                   });
                 }}
               />
@@ -423,7 +427,8 @@ export default function PivotPage() {
       </ErpStack>
       {entity && (
         <PivotDrilldownSheet
-          selection={drilldown}
+          selection={drilldown && drilldown.table === table ? drilldown.selection : null}
+          measure={measure}
           entity={entity}
           currency={moneyCurrency}
           onClose={() => setDrilldown(null)}

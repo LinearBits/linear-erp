@@ -93,7 +93,7 @@ export function PivotGrid({
                 {colDim &&
                   (table.cells[r] ?? []).map((value, c) => (
                     <td key={table.cols[c]?.key ?? c} className={NUM_CELL} style={shade(value)}>
-                      {value === 0 ? (
+                      {!table.cellCounts[r]?.[c] ? (
                         <span className="text-ink3">·</span>
                       ) : onDrillCell ? (
                         <button
@@ -119,7 +119,7 @@ export function PivotGrid({
                       share={maxRow > 0 ? Math.abs(total) / maxRow : 0}
                       className="hidden h-1.5 w-16 sm:block"
                     />
-                    {total !== 0 && onDrillCell ? (
+                    {onDrillCell ? (
                       <button
                         tabIndex={0}
                         type="button"
