@@ -36,6 +36,7 @@ import {
   isOverdue,
   limitsFromBucketOrder,
   openItemDueDay,
+  openItemsIncomplete,
   openItemsSummary,
   partyAging,
   readOpenItems,
@@ -217,8 +218,13 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
     }
   };
 
+  const incomplete = openItemsIncomplete(openItems.data, items, decimals);
   const fresh =
-    !openItems.loading && !openItems.error && !openItems.lastError && Boolean(openItems.data);
+    !incomplete &&
+    !openItems.loading &&
+    !openItems.error &&
+    !openItems.lastError &&
+    Boolean(openItems.data);
   const canPay = !history && fresh && can('payment:create');
   const canApply = !history && fresh && can('payment:edit');
 
@@ -306,6 +312,13 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
               Show current balances
             </Btn>
           </div>
+        )}
+        {incomplete && (
+          <LoadFailed
+            quiet
+            title="Open items do not match the reported balance. Refresh before recording payments or downloading."
+            onRetry={openItems.reload}
+          />
         )}
         {(!openItemsError || openItems.data) && (
           <OpenItemsKpis
@@ -404,7 +417,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                     disabled={
                       !fresh ||
                       visibleCount === 0 ||
-                      (openItems.data?.total ?? 0) > items.length ||
+                      Boolean(aging.data?.incomplete) ||
                       Boolean(aging.error || aging.lastError || aging.loading)
                     }
                   />

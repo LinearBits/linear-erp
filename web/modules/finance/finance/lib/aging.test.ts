@@ -8,6 +8,7 @@ import {
   filterOpenItems,
   isOverdue,
   limitsFromBucketOrder,
+  openItemsIncomplete,
   openItemsSummary,
   partyAging,
   readOpenItems,
@@ -114,6 +115,35 @@ describe('aging', () => {
     expect(totals.total).toBe(530);
     expect(totals.overdue).toBe(230);
     expect(totals.buckets).toEqual([300, -50, 200, 0, 80]);
+  });
+
+  it('keeps offsets across aging buckets only in the aging report', () => {
+    const items = [
+      item({ due_date: '2026-10-01', amount: 100 }),
+      item({ kind: 'payment', date: AS_OF, amount: -100 }),
+    ];
+    expect(partyAging(items, AS_OF, [30, 60])).toHaveLength(0);
+    expect(partyAging(items, AS_OF, [30, 60], 2, 'buckets')).toMatchObject([
+      { total: 0, buckets: [-100, 0, 100, 0], oldestDays: 58 },
+    ]);
+    expect(
+      partyAging(
+        [items[0]!, item({ due_date: '2026-10-01', amount: -100, date: '2026-10-01' })],
+        AS_OF,
+        [30, 60],
+        2,
+        'buckets',
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('checks the monetary total against the returned items at company precision', () => {
+    const items = [item({ amount: 100.1 }), item({ amount: 250.2 })];
+    expect(openItemsIncomplete({ items, total: 350.3 }, items, 2)).toBe(false);
+    expect(openItemsIncomplete({ items, total: 350.31 }, items, 2)).toBe(true);
+    expect(openItemsIncomplete({ items, total: 350.3 }, items.slice(1), 2)).toBe(true);
+    const duplicates = [items[0]!, items[0]!];
+    expect(openItemsIncomplete({ items: duplicates, total: 200.2 }, duplicates, 2)).toBe(true);
   });
 
   it('summarizes a side', () => {
