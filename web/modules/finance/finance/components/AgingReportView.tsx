@@ -31,6 +31,7 @@ import { useScreenPref } from '@erp/hooks/useScreenPref';
 import {
   agingTotals,
   bucketLabels,
+  halfMinorUnit,
   limitsFromBucketOrder,
   partyAging,
   readOpenItems,
@@ -90,6 +91,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   const navigate = useNavigate();
   const currency = useErpCurrency();
   const decimals = currencyMinorUnits(currency);
+  const settled = halfMinorUnit(decimals);
   const money = (value: number) => formatMoney(value, currency);
   const [params, setParam] = useUrlParams();
   const [pastDueOnly, setPastDueOnly] = useScreenPref<boolean>('pastDueOnly', false);
@@ -111,17 +113,17 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   );
   const labels = bucketLabels(limits);
   const rows = useMemo(
-    () => partyAging(readOpenItems(openItems.data), asOf, limits),
-    [openItems.data, asOf, limits],
+    () => partyAging(readOpenItems(openItems.data), asOf, limits, decimals),
+    [openItems.data, asOf, limits, decimals],
   );
   const shown = useMemo(
     () =>
       sortRowsBy(
-        pastDueOnly ? rows.filter((row) => row.overdue > 0.005) : rows,
+        pastDueOnly ? rows.filter((row) => row.overdue >= settled) : rows,
         sort,
         partySortValue,
       ),
-    [rows, pastDueOnly, sort],
+    [rows, pastDueOnly, sort, settled],
   );
   const totals = useMemo(() => agingTotals(rows, labels.length), [rows, labels.length]);
   const shownTotals = useMemo(
@@ -141,7 +143,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   const positive = columnTotals.map((v) => Math.max(0, v));
   const positiveTotal = positive.reduce((sum, v) => sum + v, 0);
 
-  const columns = partyAgingColumns({ party: copy.party, labels, money });
+  const columns = partyAgingColumns({ party: copy.party, labels, money, decimals });
 
   const loading = (report.loading && !report.data) || (openItems.loading && !openItems.data);
   const error = report.error ?? openItems.error;
@@ -245,7 +247,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
               icon={AlertTriangleIcon}
               label="Past due"
               value={money(overdue)}
-              tone={overdue > 0.005 ? 'bad' : 'neutral'}
+              tone={overdue >= settled ? 'bad' : 'neutral'}
               hint={
                 outstanding > 0
                   ? `${formatPercent((overdue / outstanding) * 100, 0)} of the total`
@@ -256,7 +258,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
               icon={CalendarDaysIcon}
               label={`Over ${limits[limits.length - 1] ?? 90} days`}
               value={money(oldest)}
-              tone={oldest > 0.005 ? 'bad' : 'neutral'}
+              tone={oldest >= settled ? 'bad' : 'neutral'}
             />
             <StatTile icon={UsersIcon} label={`${copy.party}s`} value={formatCount(rows.length)} />
           </KpiRow>

@@ -7,7 +7,9 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import {
   daysPastDue,
+  halfMinorUnit,
   isOverdue,
+  openItemDueDay,
   openItemTypeLabel,
   type OpenItem,
   type OpenItemSide,
@@ -27,10 +29,12 @@ export function partySortValue(row: PartyAging, key: string): string | number | 
 
 function DueCell({ item, asOf }: { readonly item: OpenItem; readonly asOf: string }) {
   if (item.kind !== 'invoice' || item.amount <= 0) return <span className="text-ink3">—</span>;
+  const due = openItemDueDay(item);
+  if (!due) return <span className="text-ink3">No due date</span>;
   const days = daysPastDue(item, asOf);
   return (
     <span className="flex flex-col leading-tight">
-      <span>{dayMediumLabel(item.due_date.slice(0, 10)) || '—'}</span>
+      <span>{dayMediumLabel(due)}</span>
       <span className={cn(chromeText.tight, days > 0 ? 'font-medium text-bad' : 'text-ink3')}>
         {days > 0
           ? `${countOf(days, 'day')} late`
@@ -51,11 +55,13 @@ export function partyAgingColumns({
   labels,
   money,
   detail = false,
+  decimals = 2,
 }: {
   readonly party: string;
   readonly labels: readonly string[];
   readonly money: Money;
   readonly detail?: boolean | undefined;
+  readonly decimals?: number;
 }): DataTableColumn<PartyAging>[] {
   return [
     {
@@ -82,7 +88,7 @@ export function partyAgingColumns({
       sortable: true,
       render: (row) => {
         const value = row.buckets[i] ?? 0;
-        if (Math.abs(value) < 0.005) return <span className="text-ink3">—</span>;
+        if (Math.abs(value) < halfMinorUnit(decimals)) return <span className="text-ink3">—</span>;
         return (
           <span className={cn(i >= 2 && value > 0 && 'text-bad', value < 0 && 'text-good')}>
             {money(value)}
@@ -245,8 +251,8 @@ export function openItemsCsv({
             openItemTypeLabel(i),
             i.number,
             i.date.slice(0, 10),
-            i.kind === 'invoice' && i.amount > 0 ? i.due_date.slice(0, 10) : '',
-            Math.max(0, daysPastDue(i, asOf)),
+            openItemDueDay(i) ?? '',
+            isOverdue(i, asOf) ? daysPastDue(i, asOf) : 0,
             i.amount.toFixed(decimals),
           ]),
       };

@@ -73,6 +73,7 @@ import ApAgingPage from './ApAgingPage';
 import ArAgingPage from './ArAgingPage';
 import PayablesPage from './PayablesPage';
 import ReceivablesPage from './ReceivablesPage';
+import { openItemsCsv } from '../components/openItemsColumns';
 
 const ITEMS = [
   {
@@ -161,6 +162,70 @@ afterEach(() => {
 });
 
 describe('Accounts receivable and payable', () => {
+  it('filters credits and payments independently and shows the matching balance', () => {
+    const credit = { ...ITEMS[0], id: 'cn', type: 'credit_note', number: 'CN-1', amount: -20 };
+    const payment = {
+      ...credit,
+      id: 'p',
+      kind: 'payment',
+      type: 'receipt',
+      number: 'P-1',
+      amount: -15,
+    };
+    renderAt(<ReceivablesPage />, '/?view=items&party=c1&sort=due', [...ITEMS, credit, payment]);
+    fireEvent.click(screen.getByRole('button', { name: 'Credit notes' }));
+    expect(screen.getByText('Credit note CN-1')).toBeTruthy();
+    expect(screen.queryByText('Unapplied payment P-1')).toBeNull();
+    expect(screen.getByText(/Net balance -\$20\.00/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Unapplied payments' }));
+    expect(screen.getByText('Unapplied payment P-1')).toBeTruthy();
+    expect(screen.queryByText('Credit note CN-1')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Invoice INV-2')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Location' }).textContent).toBe(
+      '?view=items&sort=due',
+    );
+  });
+
+  it('finds bills missing due dates and leaves their due date and lateness out of the export', () => {
+    const bill = {
+      ...ITEMS[0],
+      id: 'bill',
+      type: 'purchase',
+      number: 'B-1',
+      due_date: '0001-01-01',
+    };
+    const credit = {
+      ...bill,
+      id: 'credit',
+      type: 'purchase_credit_note',
+      number: 'CN-1',
+      amount: -5,
+    };
+    const items = [bill, credit, ...ITEMS];
+    renderAt(<PayablesPage />, '/?view=items&sort=due', items);
+    const table = screen.getByRole('table', { name: 'Accounts payable open items' });
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Invoice INV-1');
+    fireEvent.click(screen.getByRole('button', { name: 'No due date' }));
+    expect(within(table).getByText('Bill B-1')).toBeTruthy();
+    expect(within(table).getByText('No due date')).toBeTruthy();
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    const csv = openItemsCsv({
+      view: 'items',
+      party: 'Supplier',
+      labels: [],
+      parties: [],
+      items,
+      asOf: '2026-11-30',
+    });
+    expect(csv.rows().map((row) => row.slice(4, 6))).toEqual([
+      ['', 0],
+      ['', 0],
+      ['2026-10-15', 46],
+      ['2099-12-20', 0],
+    ]);
+  });
+
   it('says what stays on account of a foreign payment in its own currency', async () => {
     const payment = {
       ...ITEMS[0],

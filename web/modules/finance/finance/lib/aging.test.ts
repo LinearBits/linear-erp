@@ -67,6 +67,22 @@ describe('aging', () => {
     expect(isOverdue(item({ amount: -10, date: '2026-01-01' }), AS_OF)).toBe(false);
   });
 
+  it('ages undated balances without reporting them as late', () => {
+    const undated = item({ due_date: '0001-01-01', date: '2026-11-18' });
+    const [row] = partyAging([undated], AS_OF, [30]);
+    expect(row?.buckets).toEqual([0, 100, 0]);
+    expect(row?.oldestDays).toBe(0);
+    expect(openItemsSummary([undated], AS_OF).overdueCount).toBe(0);
+  });
+
+  it('honors the company minor unit when deciding which balances remain open', () => {
+    const small = [item({ amount: 0.001 })];
+    expect(partyAging(small, AS_OF, [30], 3)).toHaveLength(1);
+    expect(openItemsSummary(small, AS_OF, 3).parties).toBe(1);
+    expect(partyAging(small, AS_OF, [30], 2)).toHaveLength(0);
+    expect(openItemsSummary(small, AS_OF, 2).parties).toBe(0);
+  });
+
   it('groups per party, nets credits, and drops settled parties', () => {
     const items = [
       item({ party_id: 'c1', party_name: 'Acme', due_date: '2026-12-10', amount: 300 }),

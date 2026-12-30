@@ -33,6 +33,7 @@ import {
   isDueWithin,
   isOverdue,
   limitsFromBucketOrder,
+  openItemDueDay,
   openItemsSummary,
   partyAging,
   readOpenItems,
@@ -46,6 +47,7 @@ import { financePath, openItemPath, recordPaymentPath } from '../lib/links';
 import { LEDGER_CACHES } from '../lib/ledgerCaches';
 import { OpenItemsKpis } from './OpenItemsKpis';
 import { OPEN_ITEMS_COPY } from './openItemsCopy';
+import { useUrlParams } from './useUrlParams';
 import {
   openItemColumns,
   openItemsCsv,
@@ -74,9 +76,12 @@ const DUE_FILTERS = [
   { value: '', label: 'Any due date' },
   { value: 'overdue', label: 'Overdue' },
   { value: 'soon', label: 'Due in 7 days' },
+  { value: 'undated', label: 'No due date' },
 ] as const;
 type DueFilter = (typeof DUE_FILTERS)[number]['value'];
 const DUE_FILTER_VALUES = DUE_FILTERS.map((filter) => filter.value);
+const KIND_VALUES = ['', 'documents', 'credits', 'payments'] as const;
+type KindFilter = (typeof KIND_VALUES)[number];
 
 function itemSortValue(item: OpenItem, key: string): string | number | undefined {
   switch (key) {
@@ -85,7 +90,7 @@ function itemSortValue(item: OpenItem, key: string): string | number | undefined
     case 'date':
       return item.date.slice(0, 10);
     case 'due':
-      return item.kind === 'invoice' && item.amount > 0 ? item.due_date.slice(0, 10) : '';
+      return openItemDueDay(item) ?? '';
     case 'amount':
       return item.amount;
     default:
@@ -104,17 +109,19 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
   const navigate = useNavigate();
   const can = useErpCan();
   const currency = useErpCurrency();
+  const decimals = currencyMinorUnits(currency);
   const money = (value: number) => formatMoney(value, currency);
-  const [viewParam, setView] = useQueryParam<View>('view', 'party', { allowed: VIEW_VALUES });
+  const [, setParams] = useUrlParams();
+  const [viewParam] = useQueryParam<View>('view', 'party', { allowed: VIEW_VALUES });
   const [partyId, setParty] = useQueryParam('party', '');
   const [query, setQuery] = useQueryText('q');
   const [bucketParam, setBucket] = useQueryParam('bucket', '');
   const [sort, setSort] = useQueryParam('sort', '');
   const [due, setDue] = useQueryParam<DueFilter>('due', '', { allowed: DUE_FILTER_VALUES });
+  const [kind, setKind] = useQueryParam<KindFilter>('kind', '', { allowed: KIND_VALUES });
   const view: View = viewParam === 'items' || partyId ? 'items' : 'party';
   const openPartyItems = (row: PartyAging) => {
-    setParty(row.partyId, { push: true });
-    setView('items', { push: true });
+    setParams({ party: row.partyId, view: 'items' }, { push: true });
   };
   const deferredQuery = useDeferredValue(query);
   const [applying, setApplying] = useState<string | null>(null);
@@ -133,19 +140,26 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
     [aging.data?.bucket_order],
   );
   const labels = bucketLabels(limits);
-  const summary = useMemo(() => openItemsSummary(items, asOf), [items, asOf]);
+  const summary = useMemo(() => openItemsSummary(items, asOf, decimals), [items, asOf, decimals]);
   const bucket =
     /^\d+$/.test(bucketParam) && Number(bucketParam) < labels.length ? Number(bucketParam) : null;
 
   const filteredItems = useMemo(() => {
     const byAge = filterOpenItems(items, { partyId, bucket, query: deferredQuery, limits, asOf });
-    if (due === 'overdue') return byAge.filter((item) => isOverdue(item, asOf));
-    if (due === 'soon') return byAge.filter((item) => isDueWithin(item, asOf, 7));
-    return byAge;
-  }, [items, partyId, bucket, deferredQuery, limits, asOf, due]);
+    return byAge.filter((item) => {
+      if (kind === 'documents' && !(item.kind === 'invoice' && item.amount > 0)) return false;
+      if (kind === 'credits' && !(item.kind === 'invoice' && item.amount < 0)) return false;
+      if (kind === 'payments' && item.kind !== 'payment') return false;
+      if (due === 'overdue') return isOverdue(item, asOf);
+      if (due === 'soon') return isDueWithin(item, asOf, 7);
+      if (due === 'undated')
+        return item.kind === 'invoice' && item.amount > 0 && !openItemDueDay(item);
+      return true;
+    });
+  }, [items, partyId, bucket, deferredQuery, limits, asOf, due, kind]);
   const parties = useMemo(
-    () => partyAging(filteredItems, asOf, limits),
-    [filteredItems, asOf, limits],
+    () => partyAging(filteredItems, asOf, limits, decimals),
+    [filteredItems, asOf, limits, decimals],
   );
   const shownParties = useMemo(() => sortRowsBy(parties, sort, partySortValue), [parties, sort]);
   const shownItems = useMemo(
@@ -195,7 +209,13 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
   const canPay = can('payment:create');
   const canApply = can('payment:edit');
 
-  const partyColumns = partyAgingColumns({ party: copy.party, labels, money, detail: true });
+  const partyColumns = partyAgingColumns({
+    party: copy.party,
+    labels,
+    money,
+    decimals,
+    detail: true,
+  });
   const itemColumns = openItemColumns({
     side,
     party: copy.party,
@@ -216,15 +236,15 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
     parties: shownParties,
     items: shownItems,
     asOf,
-    decimals: currencyMinorUnits(currency),
+    decimals,
   });
-  const filtered = query.trim() !== '' || bucket !== null || due !== '';
-  const clearFilters = () => {
-    setQuery('');
-    setBucket(null);
-    setDue(null);
-    setParty(null);
-  };
+  const filtered = Boolean(query.trim() || bucket !== null || due || kind || partyId);
+  const clearFilters = () => setParams({ q: '', bucket: '', due: '', kind: '', party: '' });
+  const visibleCount = view === 'party' ? shownParties.length : shownItems.length;
+  const visibleBalance =
+    view === 'party'
+      ? shownParties.reduce((total, row) => total + row.total, 0)
+      : shownItems.reduce((total, item) => total + item.amount, 0);
 
   const recordPayment = canPay && (
     <ButtonLink
@@ -304,10 +324,9 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                     label="Show"
                     options={VIEWS}
                     value={view}
-                    onChange={(next) => {
-                      setView(next, { push: true });
-                      setParty(null, { push: true });
-                    }}
+                    onChange={(next) =>
+                      setParams({ view: next === 'party' ? '' : next, party: '' }, { push: true })
+                    }
                   />
                   <Segments<string>
                     label="Aging column"
@@ -334,6 +353,17 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                     value={due}
                     onChange={(next) => setDue(next, { push: true })}
                   />
+                  <Segments<KindFilter>
+                    label="Document type"
+                    options={[
+                      { value: '', label: 'All types' },
+                      { value: 'documents', label: copy.documents },
+                      { value: 'credits', label: 'Credit notes' },
+                      { value: 'payments', label: 'Unapplied payments' },
+                    ]}
+                    value={kind}
+                    onChange={(next) => setKind(next, { push: true })}
+                  />
                   <SearchField
                     className="w-full sm:w-56"
                     label={`Search ${copy.party.toLowerCase()} or number`}
@@ -350,15 +380,23 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                     title={`${copy.title} ${view === 'party' ? 'by party' : 'open items'}`}
                     header={csv.header}
                     rows={csv.rows}
-                    disabled={
-                      loading ||
-                      (view === 'party' ? shownParties.length === 0 : shownItems.length === 0)
-                    }
+                    disabled={loading || visibleCount === 0}
                   />
                   {recordPayment}
                 </>
               }
             />
+            {filtered && visibleCount > 0 && (
+              <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
+                <span aria-live="polite">
+                  {countOf(visibleCount, view === 'party' ? copy.party.toLowerCase() : 'item')} ·
+                  Net balance {money(visibleBalance)}
+                </span>
+                <Btn size="xs" variant="quiet" onClick={clearFilters} data-print="hide">
+                  Clear filters
+                </Btn>
+              </div>
+            )}
             {partyId && (
               <p className={cn(chromeText.xs, 'm-0 flex items-center gap-2 text-ink3')}>
                 Showing {partyName || 'one party'}
@@ -429,7 +467,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                   activeKey={itemCursor.activeKey}
                   onRowActivate={(item) => void navigate(openItemPath(item))}
                   empty={
-                    filtered || partyId
+                    filtered
                       ? noMatchesEmpty({
                           title: query.trim()
                             ? `No open item matches “${query.trim()}”`
