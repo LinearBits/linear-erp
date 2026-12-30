@@ -12,6 +12,7 @@ interface Resource {
   error: string | null;
   loading: boolean;
   updatedAt?: number | null;
+  lastError?: string | null;
 }
 
 const IDLE: Resource = { data: undefined, error: null, loading: false };
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => ({
   payments: { data: undefined, error: null, loading: false } as Resource,
   unpaid: { data: undefined, error: null, loading: false } as Resource,
   reloadRun: vi.fn(),
+  reloadRegister: vi.fn(),
   toast: vi.fn(),
 }));
 
@@ -46,13 +48,15 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
               ? { ...state.payments, errorStatus: null, reload: vi.fn() }
               : key === 'payroll:bank-file:run-1:'
                 ? { ...state.unpaid, errorStatus: null, reload: vi.fn() }
-                : {
-                    data: undefined,
-                    error: null,
-                    errorStatus: null,
-                    loading: false,
-                    reload: vi.fn(),
-                  },
+                : key === 'payroll:register:run:run-1'
+                  ? { ...IDLE, reload: state.reloadRegister }
+                  : {
+                      data: undefined,
+                      error: null,
+                      errorStatus: null,
+                      loading: false,
+                      reload: vi.fn(),
+                    },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: vi.fn(),
@@ -152,6 +156,7 @@ afterEach(() => {
   state.payments = IDLE;
   state.unpaid = IDLE;
   state.reloadRun.mockReset();
+  state.reloadRegister.mockReset();
   state.toast.mockReset();
   vi.mocked(callErpFunction).mockReset();
 });
@@ -197,6 +202,44 @@ describe('PayrollRunDetailPage', () => {
     expect(rows[1]?.textContent).toContain('Bo Chen');
     expect(table.querySelector('tfoot')?.textContent).toContain('$1,650.00');
     expect(screen.getByTestId('page-actions').textContent).toContain('Updated');
+    expect(screen.getByText('Live payslips match the run totals.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(state.reloadRegister).toHaveBeenCalledTimes(1);
+  });
+
+  it('filters by status or a net discrepancy while checking the full run separately', () => {
+    loaded();
+    state.slips = {
+      ...state.slips,
+      data: {
+        items: [{ ...SLIPS[0], net_pay: 671, status: 'paid' }, SLIPS[1]],
+        total: 2,
+        truncated: false,
+      },
+    };
+    render(page('?id=run-1'));
+    const table = screen.getByRole('table', { name: 'Payslips in this run' });
+    expect(screen.getByText(/Payslips differ from run totals.*net \+\$1\.00/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Payslip status'), { target: { value: 'draft' } });
+    expect(table.querySelector('tfoot')?.textContent).toContain('$980.00');
+    fireEvent.change(screen.getByLabelText('Payslip status'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'Net differences (1)' }));
+    expect(bodyRows(table)).toHaveLength(1);
+    expect(table.textContent).toContain('Bo Chen');
+    expect(table.textContent).toContain('$1.00 above expected');
+    expect(table.querySelector('tfoot')?.textContent).toContain('$671.00');
+  });
+
+  it('does not compare a partial set or offer steps on a failed refresh', () => {
+    loaded();
+    state.slips = { ...state.slips, data: { items: SLIPS.slice(0, 1), total: 2, truncated: true } };
+    const view = render(page('?id=run-1'));
+    expect(screen.queryByText(/run totals/i)).toBeNull();
+    expect(screen.getByText('Total of 1 shown')).toBeTruthy();
+    state.run = { ...state.run, lastError: 'Offline' };
+    view.rerender(page('?id=run-1'));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByText(/last one read is shown.*Offline/)).toBeTruthy();
   });
 
   it('keeps the link to the runs list off paper', () => {

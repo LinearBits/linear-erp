@@ -64,6 +64,22 @@ describe('BankFileSection', () => {
     expect(document.activeElement).toBe(screen.getByRole('group', { name: 'Bank file' }));
   });
 
+  it('withdraws the bank export if the latest read fails', () => {
+    render(
+      <MemoryRouter>
+        <BankFileSection
+          runName="PR-0001"
+          prepared
+          onPrepare={vi.fn()}
+          bank={{ ...bank(FILE), lastError: 'Offline' }}
+          money={money}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('button', { name: /Download Bank file/ })).toBeNull();
+    expect(screen.getByText('Could not load the bank file.')).toBeTruthy();
+  });
+
   it('names who has no account and totals the transfers', () => {
     render(section(true, FILE));
     expect(screen.getByRole('alert').textContent).toBe(

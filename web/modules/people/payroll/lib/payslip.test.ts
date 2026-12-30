@@ -4,6 +4,8 @@ import { sortRowsBy } from '@erp/kit/sort';
 import {
   bankFileRows,
   payDetailRows,
+  payslipDifference,
+  runDifferences,
   payslipRows,
   payslipSections,
   payslipStatusOption,
@@ -176,6 +178,34 @@ describe('payDetailRows', () => {
       label: 'Base salary',
       value: '£0',
     });
+  });
+});
+
+describe('payroll comparison', () => {
+  it('compares gross less deductions and tax in the actual currency minor units', () => {
+    const slip = { gross_pay: '1.125', total_deductions: 0.101, tax_amount: 0.2, net_pay: 0.824 };
+    expect(payslipDifference(slip, 'KWD')).toBe(0);
+    expect(payslipDifference({ ...slip, net_pay: 0.823 }, 'KWD')).toBe(-0.001);
+    expect(payslipDifference({ ...slip, tax_amount: null }, 'KWD')).toBeNull();
+    expect(
+      payslipDifference(
+        { gross_pay: 0.3, total_deductions: 0.1, tax_amount: 0.2, net_pay: 0 },
+        'USD',
+      ),
+    ).toBe(0);
+    expect(
+      payslipDifference(
+        { gross_pay: 500, total_deductions: 50, tax_amount: 20, net_pay: 430 },
+        'JPY',
+      ),
+    ).toBe(0);
+    expect(
+      runDifferences(
+        { total_gross: 1.125, total_deductions: 0.101, total_tax: 0.2, total_net: 0.825 },
+        [slip],
+        'KWD',
+      ),
+    ).toEqual({ gross: 0, deductions: 0, tax: 0, net: -0.001 });
   });
 });
 

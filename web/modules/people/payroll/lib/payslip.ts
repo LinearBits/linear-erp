@@ -4,7 +4,7 @@ import {
   type StatementRow as PayslipRow,
 } from '@erp/kit/payslipStatement';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
-import { formatPercent } from '@erp/kit/format';
+import { currencyMinorUnits, formatPercent } from '@erp/kit/format';
 import { num, text } from './values';
 
 /**
@@ -182,6 +182,55 @@ const SLIP_FIGURES = {
 } as const;
 
 type SlipFigure = keyof typeof SLIP_FIGURES;
+const FIGURES = Object.keys(SLIP_FIGURES) as SlipFigure[];
+const RUN_FIGURES: Readonly<Record<SlipFigure, string>> = {
+  gross: 'total_gross',
+  deductions: 'total_deductions',
+  tax: 'total_tax',
+  net: 'total_net',
+};
+
+function minor(value: unknown, scale: number): number | null {
+  if (typeof value !== 'number' && !(typeof value === 'string' && value.trim())) return null;
+  const rounded = Math.round(Number(value) * scale);
+  return Number.isSafeInteger(rounded) ? rounded : null;
+}
+
+/** All four amounts are rounded separately by payroll before the net is calculated. */
+export function payslipDifference(slip: ErpRecord, currency: string | undefined): number | null {
+  const scale = 10 ** currencyMinorUnits(currency);
+  const gross = minor(slip['gross_pay'], scale);
+  const tax = minor(slip['tax_amount'], scale);
+  const deductions = minor(slip['total_deductions'], scale);
+  const net = minor(slip['net_pay'], scale);
+  if (gross === null || tax === null || deductions === null || net === null) return null;
+  const difference = net - (gross - deductions - tax);
+  return Number.isSafeInteger(difference) ? difference / scale : null;
+}
+
+/** Compare the run to its complete, live payslips. Missing fields are unknown, not zero. */
+export function runDifferences(
+  run: ErpRecord,
+  slips: readonly ErpRecord[],
+  currency: string | undefined,
+): Readonly<Record<SlipFigure, number>> | null {
+  const scale = 10 ** currencyMinorUnits(currency);
+  const differences: Record<SlipFigure, number> = { gross: 0, deductions: 0, tax: 0, net: 0 };
+  for (const key of FIGURES) {
+    const expected = minor(run[RUN_FIGURES[key]], scale);
+    if (expected === null) return null;
+    let total = 0;
+    for (const slip of slips) {
+      const amount = minor(slip[SLIP_FIGURES[key]], scale);
+      if (amount === null) return null;
+      total += amount;
+      if (!Number.isSafeInteger(total)) return null;
+    }
+    if (!Number.isSafeInteger(total - expected)) return null;
+    differences[key] = (total - expected) / scale;
+  }
+  return differences;
+}
 
 /** What each sortable column of a run's payslips sorts by, for `sortRowsBy`. */
 export const RUN_PAYSLIP_SORT: Readonly<Record<string, (slip: ErpRecord) => string | number>> = {
@@ -193,12 +242,16 @@ export const RUN_PAYSLIP_SORT: Readonly<Record<string, (slip: ErpRecord) => stri
 };
 
 /** The gross, deductions, tax, and net of `slips` added up. */
-export function sumRunPayslips(slips: readonly ErpRecord[]): Readonly<Record<SlipFigure, number>> {
+export function sumRunPayslips(
+  slips: readonly ErpRecord[],
+  currency?: string,
+): Readonly<Record<SlipFigure, number>> {
+  const scale = 10 ** currencyMinorUnits(currency);
   const totals: Record<SlipFigure, number> = { gross: 0, deductions: 0, tax: 0, net: 0 };
   for (const slip of slips) {
-    for (const key of Object.keys(SLIP_FIGURES) as SlipFigure[])
-      totals[key] += num(slip[SLIP_FIGURES[key]]);
+    for (const key of FIGURES) totals[key] += minor(slip[SLIP_FIGURES[key]], scale) ?? 0;
   }
+  for (const key of FIGURES) totals[key] /= scale;
   return totals;
 }
 

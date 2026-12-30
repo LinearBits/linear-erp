@@ -35,6 +35,7 @@ export function PayRunSheet({
   runName,
   paymentId,
   unpaid,
+  current = true,
   money,
   onClose,
   onPaid,
@@ -45,6 +46,7 @@ export function PayRunSheet({
   readonly paymentId: string;
   /** The run's bank file: everyone not paid yet, and their bank account. */
   readonly unpaid: ErpResource<BankFile>;
+  readonly current?: boolean;
   readonly money: (value: number) => string;
   readonly onClose: () => void;
   /** After the payment is recorded, before the sheet closes. */
@@ -73,6 +75,8 @@ export function PayRunSheet({
   }, [failedTries]);
 
   const chosen = people.filter((p) => !skipped.has(p.payslipId));
+  const unpaidError = unpaid.lastError ?? unpaid.error;
+  const blocked = !current || !unpaid.data || unpaid.loading || Boolean(unpaidError);
   const total = chosen.reduce((sum, p) => sum + p.amount, 0);
   const { guard, prompt } = useUnsavedChanges(skipped.size > 0 || payment.changed, {
     body: 'The payment you started has not been recorded.',
@@ -89,9 +93,9 @@ export function PayRunSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (paying) return;
+    if (paying || blocked) return;
     setError(null);
-    const nobody = people.length > 0 && chosen.length === 0;
+    const nobody = chosen.length === 0;
     setInvalid(nobody ? 'people' : null);
     if (nobody || !payment.check()) {
       setFailedTries((n) => n + 1);
@@ -126,13 +130,7 @@ export function PayRunSheet({
           <Btn variant="quiet" disabled={paying} onClick={close}>
             Cancel
           </Btn>
-          <Btn
-            type="submit"
-            form={FORM_ID}
-            variant="primary"
-            loading={paying}
-            disabled={!unpaid.data}
-          >
+          <Btn type="submit" form={FORM_ID} variant="primary" loading={paying} disabled={blocked}>
             {paying ? 'Recording…' : `Pay ${money(total)}`}
           </Btn>
         </>
@@ -146,11 +144,11 @@ export function PayRunSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        {unpaid.error && !unpaid.data ? (
+        {unpaidError ? (
           <LoadFailed
             bare
             title="Could not load who is still to be paid."
-            error={unpaid.error}
+            error={unpaidError}
             onRetry={unpaid.reload}
           />
         ) : !unpaid.data ? (
