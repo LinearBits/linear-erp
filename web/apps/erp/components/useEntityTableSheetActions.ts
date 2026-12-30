@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '@linearbits/sdk/ui';
 import {
@@ -63,6 +63,7 @@ export function useEntityTableSheetActions({
   const [createKey] = useState(createRetryKey);
   const [reason, setReason] = useState('');
   const [actionValue, setActionValue] = useState<string | boolean>('');
+  const actionRunning = useRef(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ErpRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -183,6 +184,8 @@ export function useEntityTableSheetActions({
   };
 
   const runAction = async (record: ErpRecord, action: ErpEntityAction, input: ErpActionInput) => {
+    if (actionRunning.current) return;
+    actionRunning.current = true;
     const inSheet = sheet.kind === 'action';
     setBusyAction(`${String(record.id)}:${action.id}`);
     try {
@@ -209,15 +212,17 @@ export function useEntityTableSheetActions({
         );
       else toast.push(message, 'error');
     } finally {
+      actionRunning.current = false;
       setBusyAction(null);
     }
   };
 
-  const startAction = (record: ErpRecord, action: ErpEntityAction) => {
+  const startAction = (record: ErpRecord, action: ErpEntityAction, preview = false) => {
+    if (actionRunning.current) return;
     // Also for an action that opens no form: the server may still ask for a reason.
     setReason('');
     setActionValue(action.input ? inputValueOf(action.input, undefined, true) : '');
-    if (action.confirm || action.reason || action.input) {
+    if (preview || action.confirm || action.reason || action.input) {
       setSheet({
         kind: 'action',
         record,

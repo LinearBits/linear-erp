@@ -103,6 +103,29 @@ describe('useEntityTableSheetActions actions', () => {
   const order = { id: 'o1', name: 'Order 1' };
   const cancel = { id: 'cancel', label: 'Cancel order', reason: true } as const;
 
+  it('previews immediate actions and submits at most once while a request is pending', async () => {
+    const result = setup();
+    let finish!: () => void;
+    const run = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const action = { id: 'approve', label: 'Approve', run };
+    act(() => result.current.startAction(order, action, true));
+    expect(result.current.sheet).toMatchObject({ kind: 'action', action });
+    expect(run).not.toHaveBeenCalled();
+    await act(async () => {
+      const first = result.current.runAction(order, action, {});
+      await result.current.runAction(order, action, {});
+      expect(run).toHaveBeenCalledTimes(1);
+      finish();
+      await first;
+    });
+    expect(result.current.sheet.kind).toBe('closed');
+  });
+
   it('asks before Back drops a typed reason, and starts the next action without it', () => {
     const result = setup();
     act(() => result.current.startAction(order, cancel as never));
