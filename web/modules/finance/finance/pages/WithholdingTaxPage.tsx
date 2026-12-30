@@ -7,18 +7,18 @@ import {
   ReceiptTextIcon,
   SigmaIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
@@ -61,15 +61,50 @@ export default function WithholdingTaxPage() {
   const [side, setSide] = useQueryParam<WithholdingSide>('side', 'supplier', {
     allowed: ['supplier', 'customer'],
   });
-  const [open, setOpen] = useState<WithholdingRow | null>(null);
-  const report = useErpResource<WithholdingReport>(
+  const [selection, setOpen] = useState<{ row: WithholdingRow; scope: string } | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
+  const scope = [side, from, to].join(':');
+  const report = useReviewResource<WithholdingReport>(
     period.problem ? null : `fn:getWithholdingReport:${side}:${from}:${to}`,
     (signal) =>
       callErpFunction('getWithholdingReport', { side, ...statementPayload(from, to) }, signal),
   );
   const data = report.data;
   const fromSuppliers = side === 'supplier';
+  const ready = Boolean(data && !report.loading && !report.error && !report.lastError);
   const canRecord = can('payment:edit');
+  const open =
+    ready && selection?.scope === scope && (fromSuppliers || canRecord)
+      ? data?.rows.find(
+          (row) =>
+            row.payment_id === selection.row.payment_id &&
+            !row.voided &&
+            row.certificate_number === selection.row.certificate_number,
+        )
+      : undefined;
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || filter);
+  const visible = (data?.rows ?? []).filter((row) => {
+    const status = row.voided ? 'voided' : missesCertificate(row) ? 'missing' : 'issued';
+    return (
+      (!filter || filter === status) &&
+      (!term ||
+        [
+          row.payment_number,
+          row.party_name,
+          row.party_tax_id,
+          row.document_number,
+          row.certificate_number,
+          row.type_code,
+          row.type_name,
+        ].some((value) => value?.toLowerCase().includes(term)))
+    );
+  });
+  const decimals = currencyMinorUnits(currency);
+  const scale = 10 ** decimals;
+  const filteredTotal =
+    visible.reduce((sum, row) => sum + Math.round(row.withheld * scale), 0) / scale;
 
   const columns = useMemo<DataTableColumn<WithholdingRow>[]>(
     () => [
@@ -133,8 +168,14 @@ export default function WithholdingTaxPage() {
             );
           }
           if (fromSuppliers) {
+            if (!row.certificate_number) return <span className="text-ink3">Missing</span>;
             return (
-              <Btn size="xs" variant="quiet" onClick={() => setOpen(row)}>
+              <Btn
+                size="xs"
+                variant="quiet"
+                disabled={!ready}
+                onClick={() => setOpen({ row, scope })}
+              >
                 {row.certificate_number}
               </Btn>
             );
@@ -144,7 +185,8 @@ export default function WithholdingTaxPage() {
               <Btn
                 size="xs"
                 variant={row.certificate_number ? 'quiet' : 'primary'}
-                onClick={() => setOpen(row)}
+                disabled={!ready}
+                onClick={() => setOpen({ row, scope })}
               >
                 {row.certificate_number || 'Record'}
               </Btn>
@@ -154,7 +196,7 @@ export default function WithholdingTaxPage() {
         },
       },
     ],
-    [canRecord, currency, fromSuppliers],
+    [canRecord, currency, fromSuppliers, ready, scope],
   );
 
   return (
@@ -168,10 +210,8 @@ export default function WithholdingTaxPage() {
           <ReportCsvButton
             title={`Withholding tax ${side} ${from} ${to}`}
             header={WITHHOLDING_CSV_HEADER}
-            rows={() =>
-              (data?.rows ?? []).map((row) => withholdingCsvRow(row, currencyMinorUnits(currency)))
-            }
-            disabled={!data || data.rows.length === 0}
+            rows={() => visible.map((row) => withholdingCsvRow(row, decimals))}
+            disabled={!ready || visible.length === 0}
           />
           <ButtonLink
             size="sm"
@@ -208,7 +248,12 @@ export default function WithholdingTaxPage() {
               label="Who deducted the tax"
               options={SIDES}
               value={side}
-              onChange={setSide}
+              onChange={(next) => {
+                setSide(next);
+                setOpen(null);
+                setFilter('');
+                setQuery('');
+              }}
             />
           }
         />
@@ -255,7 +300,7 @@ export default function WithholdingTaxPage() {
         ) : (
           <ErpSection
             title="Payments"
-            count={data?.rows.length}
+            count={data ? visible.length : undefined}
             description={
               fromSuppliers
                 ? 'Open a certificate to print it for the supplier.'
@@ -266,19 +311,69 @@ export default function WithholdingTaxPage() {
             landmark
             resetKeys={[side, from, to]}
           >
+            {data && data.rows.length > 0 && (
+              <ErpToolbar
+                label="Withholding filters"
+                start={
+                  <>
+                    <SearchField
+                      label="Find payments"
+                      placeholder="Party, payment, invoice or certificate"
+                      value={query}
+                      onChange={setQuery}
+                    />
+                    <select
+                      aria-label="Certificate status"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="">All payments</option>
+                      <option value="missing">
+                        {fromSuppliers ? 'Missing certificate' : 'Awaiting certificate'}
+                      </option>
+                      <option value="issued">
+                        {fromSuppliers ? 'Certificate issued' : 'Received'}
+                      </option>
+                      <option value="voided">Voids and reversals</option>
+                    </select>
+                    {filtered && (
+                      <Btn
+                        variant="quiet"
+                        onClick={() => {
+                          setQuery('');
+                          setFilter('');
+                        }}
+                      >
+                        Clear filters
+                      </Btn>
+                    )}
+                  </>
+                }
+                end={
+                  filtered && (
+                    <span className={cn(chromeText.sm, 'text-ink2')} role="status">
+                      {countOf(visible.length, 'payment')} · {money(filteredTotal)} deducted
+                    </span>
+                  )
+                }
+              />
+            )}
             <DataTable
               label="Payments with withholding tax"
               columns={columns}
-              rows={data?.rows ?? []}
+              rows={visible}
               rowKey={(row) => `${row.payment_id}:${row.reversal ? 'void' : 'paid'}`}
               loading={report.loading}
               failed={report.error !== null}
               empty={{
                 icon: <ReceiptTextIcon />,
-                title: 'No tax deducted in this period',
-                hint: fromSuppliers
-                  ? 'Add the rate under Rates, then choose it on the supplier or when you record their payment.'
-                  : 'Add the rate under Rates, then choose it on the customer or when you record their payment.',
+                title: filtered ? 'No matching payments' : 'No tax deducted in this period',
+                hint: filtered
+                  ? 'Try a different search or certificate status.'
+                  : fromSuppliers
+                    ? 'Add the rate under Rates, then choose it on the supplier or when you record their payment.'
+                    : 'Add the rate under Rates, then choose it on the customer or when you record their payment.',
               }}
             />
           </ErpSection>
