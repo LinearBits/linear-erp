@@ -104,6 +104,22 @@ describe('tax coverage', () => {
     expect(quoteTax(RULES, 'empty', '', 100).tax).toBe(0);
   });
 
+  it('backs tax out of a gross amount at the combined rate and splits it across rules', () => {
+    const quote = quoteTax(RULES, 'eg', '', 250.8, 2, true);
+    expect(quote).toMatchObject({ net: 200, tax: 50.8, gross: 250.8, rate: 25.4 });
+    expect(quote.lines.map((l) => l.tax)).toEqual([28, 22.8]);
+    expect(quoteTax(RULES, 'eg', 'exempt', 123, 0, true)).toMatchObject({
+      gross: 123,
+      net: 123,
+      tax: 0,
+    });
+    expect(quoteTax(RULES, 'eg', '', 1.26, 3, true)).toMatchObject({
+      gross: 1.26,
+      net: 1.005,
+      tax: 0.255,
+    });
+  });
+
   it('rounds a quote to the currency’s decimals, half away from zero', () => {
     const yen = quoteTax(RULES, 'eg', '', 1005, 0);
     expect(yen).toMatchObject({ tax: 255, gross: 1260 });

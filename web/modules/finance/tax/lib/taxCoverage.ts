@@ -223,7 +223,7 @@ function allocateMinor(total: number, exact: readonly number[]): number[] {
   const order = exact
     .map((v, i) => ({ i, frac: v - Math.floor(v) }))
     .sort((a, b) => (left >= 0 ? b.frac - a.frac : a.frac - b.frac) || a.i - b.i);
-  for (let k = 0; left !== 0 && order.length > 0; k += 1) {
+  for (let k = 0; left !== 0 && k < order.length; k += 1) {
     const at = order[k % order.length]!.i;
     out[at] = (out[at] ?? 0) + Math.sign(left);
     left -= Math.sign(left);
@@ -232,7 +232,7 @@ function allocateMinor(total: number, exact: readonly number[]): number[] {
 }
 
 /**
- * The tax on a net amount in a zone for a tax category, rule by rule, rounded
+ * The tax on an amount in a zone for a tax category, rule by rule, rounded
  * to the currency's `decimals` (2 for most; none for JPY, 3 for KWD). The tax
  * is rounded once on the combined rate, as the server levies it, and the
  * rules' lines split that figure so they add up to it.
@@ -241,21 +241,25 @@ export function quoteTax(
   rules: readonly TaxRuleRow[],
   zoneId: string,
   category: string,
-  net: number,
+  amount: number,
   decimals = 2,
+  included = false,
 ): TaxQuote {
   const applied = rulesFor(rules, zoneId, category);
   const { total, shares } = combinedRate(applied);
-  const tax = roundMoney(net * (total / 100), decimals);
+  const base = included ? 100 + total : 100;
+  const tax = roundMoney(amount * (total / base), decimals);
   const scale = 10 ** decimals;
   const minor = allocateMinor(
     Math.round(tax * scale),
-    applied.map((_, i) => net * ((shares[i] ?? 0) / 100) * scale),
+    applied.map((_, i) => amount * ((shares[i] ?? 0) / base) * scale),
   );
   const lines = applied.map((rule, i) => ({
     rule,
     rate: shares[i] ?? 0,
     tax: (minor[i] ?? 0) / scale,
   }));
-  return { net, tax, gross: roundMoney(net + tax, decimals), rate: total, lines };
+  const net = included ? roundMoney(amount - tax, decimals) : amount;
+  const gross = roundMoney(included ? amount : amount + tax, decimals);
+  return { net, tax, gross, rate: total, lines };
 }
