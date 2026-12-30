@@ -70,14 +70,14 @@ export const purchaseColumns = (money: Money): readonly Column[] => [
   reference('invoice_number', 'Receipt'),
   day('sale_date', 'Date'),
   status(SALE_STATUSES),
-  amount('total', 'Total', money),
+  amount('total', 'Total', money, true),
 ];
 
 export const orderColumns = (money: Money): readonly Column[] => [
   documentLink('order_number', 'Order', 'order'),
   day('order_date', 'Date'),
   status(ORDER_STATUSES),
-  amount('total', 'Total', money),
+  amount('total', 'Total', money, true),
 ];
 
 export const invoiceColumns = (money: Money): readonly Column[] => [

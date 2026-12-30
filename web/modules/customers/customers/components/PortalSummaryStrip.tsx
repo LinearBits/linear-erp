@@ -1,4 +1,5 @@
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { Btn } from '@linearbits/sdk/ui';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -27,6 +28,7 @@ export function PortalSummaryStrip({
   loyaltyOn,
   loyalty,
   currency,
+  onShowUnpaid,
 }: {
   readonly loading: boolean;
   readonly busy: boolean;
@@ -37,6 +39,7 @@ export function PortalSummaryStrip({
   readonly loyalty: ErpResource<LoyaltyBalance | null>;
   /** The company currency the figures are in. */
   readonly currency: string | undefined;
+  readonly onShowUnpaid?: (() => void) | undefined;
 }) {
   if (loading) return <KpiStripSkeleton count={loyaltyOn ? 5 : 4} />;
   const loyaltyFailed = loyalty.error !== null && loyalty.data === undefined;
@@ -69,6 +72,15 @@ export function PortalSummaryStrip({
               : undefined
         }
         tone={known.balance && moneyAboveZero(summary.openBalance) ? 'warn' : 'neutral'}
+        footer={
+          onShowUnpaid &&
+          known.balance &&
+          moneyAboveZero(summary.openBalance) && (
+            <Btn variant="quiet" size="xs" onClick={onShowUnpaid}>
+              View unpaid invoices
+            </Btn>
+          )
+        }
       />
       {loyaltyOn && (
         <StatTile

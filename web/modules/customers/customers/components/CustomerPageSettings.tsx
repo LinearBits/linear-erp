@@ -56,8 +56,10 @@ export function CustomerPageSettings({ onChanged }: { readonly onChanged: () => 
       ) : (
         <PageForm
           saved={saved}
-          onSaved={() => {
-            page.reload();
+          onSaved={async (next) => {
+            if (next?.link)
+              await page.mutateOptimistic(next, async () => undefined, { revalidate: false });
+            else page.reload();
             onChanged();
           }}
         />
@@ -66,7 +68,13 @@ export function CustomerPageSettings({ onChanged }: { readonly onChanged: () => 
   );
 }
 
-function PageForm({ saved, onSaved }: { readonly saved: Settings; readonly onSaved: () => void }) {
+function PageForm({
+  saved,
+  onSaved,
+}: {
+  readonly saved: Settings;
+  readonly onSaved: (next: Settings) => Promise<void>;
+}) {
   const can = useErpCan();
   const toast = useToast();
   const canEdit = can('customers:configure');
@@ -82,13 +90,17 @@ function PageForm({ saved, onSaved }: { readonly saved: Settings; readonly onSav
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy || !dirty) return;
+    if (!canEdit || busy || !dirty) return;
     setBusy(true);
     setError(null);
     try {
-      await saveCustomerPage({ open, message });
-      setChanges({});
-      onSaved();
+      const next = await saveCustomerPage({ open, message });
+      await onSaved(next);
+      setChanges((current) =>
+        current.message !== undefined && current.message !== changes.message
+          ? { message: current.message }
+          : {},
+      );
       toast.push(open ? 'Your customer page is open.' : 'Customer page saved.', 'success');
     } catch (err) {
       setError(errorText(err, 'The customer page was not saved.'));
@@ -97,11 +109,11 @@ function PageForm({ saved, onSaved }: { readonly saved: Settings; readonly onSav
     }
   };
   const replace = async () => {
+    if (!canEdit || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await replaceCustomerPageLink();
-      onSaved();
+      await onSaved(await replaceCustomerPageLink());
       toast.push('The page has a new address. The old one no longer works.', 'success');
     } catch (err) {
       setError(errorText(err, 'The address was not changed.'));
@@ -148,6 +160,7 @@ function PageForm({ saved, onSaved }: { readonly saved: Settings; readonly onSav
               size="xs"
               variant="quiet"
               icon={<RefreshCcwIcon aria-hidden="true" className="size-3" />}
+              disabled={busy}
               onClick={() => setReplacing(true)}
             >
               New address
