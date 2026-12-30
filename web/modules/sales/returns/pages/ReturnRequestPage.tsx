@@ -12,7 +12,7 @@ import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton, useToast } from '
 import { erpModulePath } from '@erp/erpPaths';
 import { isoDayOf } from '@erp/kit/days';
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { formatMoney } from '@erp/kit/format';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -37,6 +37,7 @@ import {
   endedBefore,
   requestItem,
   resultLinks,
+  returnQuantity,
   sourceLink,
   type RequestItem,
   type ReturnSource,
@@ -483,7 +484,7 @@ function Goods({
         <p className={cn(chromeText.sm, 'min-w-0 break-words font-medium text-ink')}>{item.name}</p>
         <p className={cn(chromeText.xs, 'shrink-0 text-ink2 tabular-nums')}>
           {[
-            `${formatQuantity(item.quantity)} to return`,
+            `${returnQuantity(item.quantity)} to return`,
             item.unitPrice > 0 ? `sold at ${formatMoney(item.unitPrice, currency)}` : '',
           ]
             .filter(Boolean)
@@ -502,7 +503,7 @@ function Goods({
           {item.received.map((part, index) => (
             <li key={index} className={cn(chromeText.xs, 'text-ink2')}>
               {[
-                `${formatQuantity(part.quantity)} ${conditionLabel(part.condition).toLowerCase()}`,
+                `${returnQuantity(part.quantity)} ${conditionLabel(part.condition).toLowerCase()}`,
                 dispositionLabel(part.disposition),
                 linePicksText({ ...part }),
               ]

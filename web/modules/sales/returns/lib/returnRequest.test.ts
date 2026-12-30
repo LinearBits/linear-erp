@@ -49,6 +49,12 @@ const settle: SettleDraft = {
 };
 
 describe('return requests', () => {
+  it('shows the actual four-decimal return limit in validation', () => {
+    const lines = [{ ...source[0]!, returnable: 0.0051 }];
+    const { errors } = askedLines(lines, { 0: { quantity: '0.0052', condition: 'opened' } });
+    expect(errors[0]).toContain('0.0051');
+  });
+
   it('asks only for what is left to return', () => {
     const { asked, errors } = askedLines(source, {
       0: { quantity: '2', condition: 'damaged' },

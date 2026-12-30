@@ -14,20 +14,22 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
-import { ErpSection, ErpStack } from '@erp/components/PageKit';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { requestPath } from '../lib/actions';
 import { RETURN_REASON_OPTIONS } from '../lib/formChoices';
 import {
   askedLines,
+  matchesSourceLine,
+  returnQuantity,
   type AskDraft,
   type ReturnSource,
   type SourceLine,
@@ -48,7 +50,7 @@ export default function NewReturnRequestPage() {
   const [kind, setKind] = useState<PickedSource['kind']>(sale ? 'sale' : 'invoice');
   const picked: PickedSource = { kind, id: kind === 'sale' ? sale : invoice };
   const source = useErpResource(
-    picked.id ? `fn:getRmaSource:new:${picked.kind}:${picked.id}` : null,
+    picked.id ? `entity:RmaRequest:source:new:${picked.kind}:${picked.id}` : null,
     (signal) => callErpFunction<ReturnSource>('getRmaSource', sourcePayload(picked), signal),
   );
   const pick = (next: PickedSource) => {
@@ -84,7 +86,9 @@ export default function NewReturnRequestPage() {
         {picked.id && !source.data && !source.error && (
           <Skeleton className="h-48" ariaLabel="Loading what can come back" />
         )}
-        {source.data && <RequestForm key={picked.id} source={source.data} picked={picked} />}
+        {source.data && (
+          <RequestForm key={`${picked.kind}:${picked.id}`} source={source.data} picked={picked} />
+        )}
       </ErpStack>
     </ErpPage>
   );
@@ -103,6 +107,8 @@ function RequestForm({
   // A save whose answer was lost is found again under the same id.
   const [id] = useState(() => crypto.randomUUID());
   const [drafts, setDrafts] = useState<Readonly<Record<number, AskDraft>>>({});
+  const [search, setSearch] = useState('');
+  const [requestedOnly, setRequestedOnly] = useState(false);
   const [reason, setReason] = useState('');
   const reasonsId = useId();
   const [priority, setPriority] = useState('normal');
@@ -111,12 +117,40 @@ function RequestForm({
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'submit' | null>(null);
   const [saved, setSaved] = useState(false);
-  const dirty = Object.keys(drafts).length > 0 || reason.trim() !== '' || details.trim() !== '';
+  const dirty =
+    Object.keys(drafts).length > 0 ||
+    priority !== 'normal' ||
+    reason.trim() !== '' ||
+    details.trim() !== '';
   const { prompt } = useUnsavedChanges(dirty && !saved && busy === null, {
     body: 'This RMA request has not been saved.',
   });
   const lines = source.lines.filter((line) => line.product_id && line.returnable > 0);
   const { asked, errors } = askedLines(lines, drafts);
+  const visible = lines.filter(
+    (line) =>
+      matchesSourceLine(line, search) &&
+      (!requestedOnly || Boolean(drafts[line.line]?.quantity.trim()) || Boolean(errors[line.line])),
+  );
+  const blank = visible.filter((line) => !drafts[line.line]?.quantity.trim());
+  const requested = asked.reduce((sum, line) => sum + line.quantity, 0);
+  const clearFilters = () => {
+    setSearch('');
+    setRequestedOnly(false);
+  };
+  const fillBlanks = () => {
+    setDrafts((current) => {
+      const next = { ...current };
+      for (const line of blank) {
+        next[line.line] = {
+          ...(current[line.line] ?? NOTHING),
+          quantity: String(line.returnable),
+        };
+      }
+      return next;
+    });
+    setServerError(null);
+  };
   const shown = attempt > 0;
 
   useEffect(() => {
@@ -137,6 +171,7 @@ function RequestForm({
   const save = async (submit: boolean) => {
     if (busy) return;
     if (Object.keys(errors).length > 0 || asked.length === 0 || !reason.trim()) {
+      clearFilters();
       setAttempt((n) => n + 1);
       return;
     }
@@ -201,8 +236,36 @@ function RequestForm({
         padded
         collapsible={false}
       >
+        {lines.length > 1 && (
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Find goods"
+              placeholder="Item, SKU, serial or batch"
+              value={search}
+              onChange={setSearch}
+              onClear={() => setSearch('')}
+              autoComplete="off"
+              className="min-w-40 flex-1"
+            />
+            <ErpSwitch label="Requested only" checked={requestedOnly} onChange={setRequestedOnly} />
+            <Btn size="sm" disabled={!blank.length || busy !== null} onClick={fillBlanks}>
+              Fill {countOf(blank.length, 'blank quantity', 'blank quantities')}
+            </Btn>
+          </div>
+        )}
+        <p role="status" className={cn(chromeText.sm, 'mb-2 text-ink2 tabular-nums')}>
+          {countOf(asked.length, 'line')} requested · {returnQuantity(requested)} units
+        </p>
+        {visible.length === 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span>No matching goods.</span>
+            <Btn variant="quiet" size="sm" onClick={clearFilters}>
+              Show all goods
+            </Btn>
+          </div>
+        )}
         <ul aria-label="Goods on it" className="m-0 flex list-none flex-col gap-2 p-0">
-          {lines.map((line) => {
+          {visible.map((line) => {
             const draft = drafts[line.line] ?? NOTHING;
             return (
               <li
@@ -216,7 +279,7 @@ function RequestForm({
                   <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
                     {[
                       line.sku,
-                      `${formatQuantity(line.sold)} sold at ${formatMoney(line.unit_price, source.currency)}`,
+                      `${returnQuantity(line.sold)} sold at ${formatMoney(line.unit_price, source.currency)}`,
                     ]
                       .filter(Boolean)
                       .join(' · ')}
@@ -225,7 +288,7 @@ function RequestForm({
                 <Field
                   dense
                   label="Comes back"
-                  hint={`Up to ${formatQuantity(line.returnable)}`}
+                  hint={`Up to ${returnQuantity(line.returnable)}`}
                   error={shown ? errors[line.line] : undefined}
                 >
                   <TextInput

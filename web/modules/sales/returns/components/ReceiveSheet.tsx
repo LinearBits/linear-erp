@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
-import { formatQuantity } from '@erp/kit/format';
-import { resolvePicks } from '@erp/kit/trackingPicks';
+import { NO_PICKS, resolvePicks } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { TrackingPicker } from '@erp/components/SellableTracking';
@@ -11,6 +10,7 @@ import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   addedPart,
   checkReceive,
+  returnQuantity,
   startReceive,
   unitsOf,
   type PartDraft,
@@ -46,8 +46,9 @@ export function ReceiveSheet({
   const toast = useToast();
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const [draft, setDraft] = useState<ReceiveDraft>(() => startReceive(items));
-  const [touched, setTouched] = useState(false);
+  const [initial] = useState<ReceiveDraft>(() => startReceive(items));
+  const [draft, setDraft] = useState(initial);
+  const touched = draft !== initial;
   const [attempt, setAttempt] = useState(0);
   const [serverError, setServerError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,6 @@ export function ReceiveSheet({
 
   const setParts = (itemId: string, parts: readonly PartDraft[]) => {
     setDraft((now) => ({ ...now, [itemId]: parts }));
-    setTouched(true);
     setServerError(null);
   };
 
@@ -82,7 +82,7 @@ export function ReceiveSheet({
       await callErpFunction('receiveRmaRequest', { id, lines: check.lines });
       toast.push(
         check.arrived > 0
-          ? `${formatQuantity(check.arrived)} recorded as arrived`
+          ? `${returnQuantity(check.arrived)} recorded as arrived`
           : 'Nothing is recorded as arrived any more',
         'success',
       );
@@ -128,9 +128,29 @@ export function ReceiveSheet({
           <p className={cn(chromeText.sm, 'text-ink2')}>
             Stock and money move when the request is settled, so this can still be corrected.
           </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span role="status" className={cn(chromeText.sm, 'text-ink2 tabular-nums')}>
+              {returnQuantity(check.arrived)} of{' '}
+              {returnQuantity(items.reduce((sum, item) => sum + item.quantity, 0))} units received
+            </span>
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={!touched || busy}
+              onClick={() => {
+                setDraft(initial);
+                setAttempt(0);
+                setServerError(null);
+              }}
+            >
+              Reset changes
+            </Btn>
+          </div>
           <ul aria-label="Items" className="m-0 flex list-none flex-col gap-2 p-0">
             {items.map((item) => {
               const parts = draft[item.id] ?? [];
+              const remaining = check.remaining[item.id] ?? 0;
+              const first = parts[0];
               return (
                 <li key={item.id} className="rounded-[var(--radius)] border border-edge p-2.5">
                   <div className="flex items-baseline justify-between gap-2">
@@ -138,7 +158,8 @@ export function ReceiveSheet({
                       {item.name}
                     </p>
                     <p className={cn(chromeText.xs, 'shrink-0 text-ink3 tabular-nums')}>
-                      {`${formatQuantity(item.quantity)} approved`}
+                      {returnQuantity(item.quantity)} approved
+                      {remaining > 0 && ` · ${returnQuantity(remaining)} outstanding`}
                     </p>
                   </div>
                   {shown && check.itemErrors[item.id] && (
@@ -169,16 +190,42 @@ export function ReceiveSheet({
                       }
                     />
                   ))}
-                  <Btn
-                    size="xs"
-                    variant="quiet"
-                    className="mt-2"
-                    icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-                    aria-label={`Add a part of ${item.name} in another condition`}
-                    onClick={() => setParts(item.id, [...parts, addedPart(item, parts)])}
-                  >
-                    Some came in another condition
-                  </Btn>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {first && parts.length === 1 && remaining > 0 && (
+                      <Btn
+                        size="xs"
+                        variant="quiet"
+                        disabled={busy}
+                        onClick={() =>
+                          setParts(item.id, [{ ...first, quantity: String(item.quantity) }])
+                        }
+                      >
+                        Receive all
+                      </Btn>
+                    )}
+                    {first && remaining < item.quantity && (
+                      <Btn
+                        size="xs"
+                        variant="quiet"
+                        disabled={busy}
+                        onClick={() =>
+                          setParts(item.id, [{ ...first, quantity: '', picks: NO_PICKS }])
+                        }
+                      >
+                        None arrived
+                      </Btn>
+                    )}
+                    <Btn
+                      size="xs"
+                      variant="quiet"
+                      disabled={busy || remaining <= 0}
+                      icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
+                      aria-label={`Add a part of ${item.name} in another condition`}
+                      onClick={() => setParts(item.id, [...parts, addedPart(item, parts)])}
+                    >
+                      Some came in another condition
+                    </Btn>
+                  </div>
                 </li>
               );
             })}

@@ -1,6 +1,6 @@
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpFieldOption, ErpRecord } from '@erp/kit/entity';
-import { formatQuantity } from '@erp/kit/format';
+import { formatDecimal } from '@erp/kit/format';
 import {
   NO_PICKS,
   picksError,
@@ -78,6 +78,23 @@ const num = (value: unknown): number => {
 };
 const round = (value: number) => Math.round(value * 1e4) / 1e4;
 
+export function returnQuantity(value: number): string {
+  const rounded = round(value);
+  const digits = String(rounded).split('.')[1]?.length ?? 0;
+  return formatDecimal(rounded, digits);
+}
+
+export function matchesSourceLine(line: SourceLine, search: string): boolean {
+  const query = search.trim().toLowerCase();
+  if (!query) return true;
+  return [
+    line.name,
+    line.sku ?? '',
+    ...(line.serial_numbers ?? []),
+    ...(line.batches ?? []).map((batch) => batch.batch_number),
+  ].some((value) => value.toLowerCase().includes(query));
+}
+
 export function requestItem(row: ErpRecord): RequestItem {
   const received = Array.isArray(row['received']) ? (row['received'] as ReceivedPart[]) : [];
   return {
@@ -130,7 +147,7 @@ export function askedLines(
     const quantity = quantityOf(draft.quantity);
     if (quantity === null) errors[line.line] = BAD_QUANTITY;
     else if (quantity > line.returnable)
-      errors[line.line] = `Only ${formatQuantity(line.returnable)} can still come back.`;
+      errors[line.line] = `Only ${returnQuantity(line.returnable)} can still come back.`;
     else if (quantity > 0) asked.push({ line: line.line, quantity, condition: draft.condition });
   }
   return { asked, errors };
@@ -211,6 +228,7 @@ export interface PartError {
 export interface ReceiveCheck {
   readonly lines: readonly { item_id: string; parts: readonly Record<string, unknown>[] }[];
   readonly arrived: number;
+  readonly remaining: Readonly<Record<string, number>>;
   /** By `<item id>:<part key>`. */
   readonly errors: Readonly<Record<string, PartError>>;
   /** By item id. */
@@ -225,6 +243,7 @@ export function checkReceive(
 ): ReceiveCheck {
   const errors: Record<string, PartError> = {};
   const itemErrors: Record<string, string> = {};
+  const remaining: Record<string, number> = {};
   let arrived = 0;
   const lines = items.map((item) => {
     const units = unitsOf(item.sourceLine === null ? undefined : source?.[item.sourceLine]);
@@ -254,13 +273,15 @@ export function checkReceive(
         },
       ];
     });
-    if (round(total) > item.quantity)
+    const balance = round(item.quantity - total);
+    remaining[item.id] = balance;
+    if (balance < 0)
       itemErrors[item.id] =
-        `${formatQuantity(item.quantity)} was approved, and this adds up to ${formatQuantity(round(total))}.`;
+        `${returnQuantity(item.quantity)} was approved, and this adds up to ${returnQuantity(total)}.`;
     arrived = round(arrived + total);
     return { item_id: item.id, parts };
   });
-  return { lines, arrived, errors, itemErrors };
+  return { lines, arrived, remaining, errors, itemErrors };
 }
 
 /** The return policy's own words for an outcome this page names otherwise. */
