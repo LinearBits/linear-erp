@@ -143,6 +143,55 @@ function renderFloor(query = '') {
 }
 
 describe('FloorPage', () => {
+  it('blocks waitlist seating on stale and partial reads until the floor is complete', () => {
+    const original = fixtures['entity:Reservation:floor'];
+    const page = {
+      items: [
+        {
+          id: 'w1',
+          name: 'Ada',
+          status: 'pending',
+          party_size: 2,
+          reservation_time: new Date().toISOString(),
+        },
+      ],
+      total: 1,
+      truncated: false,
+    };
+    const floor = (
+      <MemoryRouter initialEntries={['/erp/reservations']}>
+        <FloorPage />
+      </MemoryRouter>
+    );
+    try {
+      fixtures['entity:Reservation:floor'] = page;
+      failing.bookingsStale = true;
+      const { rerender } = render(floor);
+      const seat = () =>
+        within(screen.getByRole('region', { name: /^Waitlist/ })).getByRole('button', {
+          name: 'Seat',
+        });
+      expect(seat()).toHaveProperty('disabled', true);
+      failing.bookingsStale = false;
+      fixtures['entity:Reservation:floor'] = { ...page, total: 700, truncated: true };
+      rerender(
+        <MemoryRouter initialEntries={['/erp/reservations']}>
+          <FloorPage />
+        </MemoryRouter>,
+      );
+      expect(seat()).toHaveProperty('disabled', true);
+      fixtures['entity:Reservation:floor'] = page;
+      rerender(
+        <MemoryRouter initialEntries={['/erp/reservations']}>
+          <FloorPage />
+        </MemoryRouter>,
+      );
+      expect(seat()).toHaveProperty('disabled', false);
+    } finally {
+      fixtures['entity:Reservation:floor'] = original;
+    }
+  });
+
   it('finds available tables that fit the party and can restore all layouts', () => {
     renderFloor();
     const seats = screen.getByRole('spinbutton', { name: 'Seats needed' });

@@ -190,6 +190,17 @@ export default function FloorPage() {
   const layoutsFailed = Boolean(layouts.error) && !layouts.data;
   const failed = layoutsFailed || (Boolean(bookings.error) && !bookings.data);
   const failure = layoutsFailed ? layouts.error : bookings.error;
+  const partialLayouts =
+    layouts.data && (layouts.data.hasMore || layouts.data.total > layouts.data.items.length);
+  const seatBlocked = !can('tablelayouts:view')
+    ? 'You need access to table layouts to seat a party.'
+    : layouts.loading || bookings.loading
+      ? 'Checking table availability…'
+      : staleError || layouts.error || bookings.error
+        ? 'Refresh the floor before seating a party.'
+        : bookings.data?.truncated || partialLayouts || !layouts.data || !bookings.data
+          ? 'Table availability is incomplete. Check the full reservations list before seating.'
+          : undefined;
   const reload = () => {
     layouts.reload();
     bookings.reload();
@@ -337,7 +348,12 @@ export default function FloorPage() {
           inspector={
             <>
               {live && !failed && (
-                <WaitlistPanel waiting={waiting} occupancy={occupancy} onOpen={setOpenId} />
+                <WaitlistPanel
+                  waiting={waiting}
+                  occupancy={occupancy}
+                  seatBlocked={seatBlocked}
+                  onOpen={setOpenId}
+                />
               )}
               {!failed && <DepositsWaiting onChanged={bookings.reload} />}
               <DayBookings
