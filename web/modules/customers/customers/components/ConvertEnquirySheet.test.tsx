@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
   likely: [] as unknown,
+  error: null as string | null,
   denied: new Set<string>(),
 }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -16,7 +17,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => ({
     data: key ? mocks.likely : undefined,
-    error: null,
+    error: mocks.error,
     errorStatus: null,
     loading: false,
     reload: vi.fn(),
@@ -35,6 +36,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.likely = [];
+  mocks.error = null;
   mocks.denied.clear();
 });
 
@@ -56,6 +58,33 @@ const show = (record = {}) =>
 const go = () => act(async () => fireEvent.click(screen.getByRole('button', { name: 'Continue' })));
 
 describe('An enquiry becomes a customer', () => {
+  it('requires an explicit choice when the duplicate lookup fails', () => {
+    mocks.error = 'Offline';
+    show();
+    expect(screen.getByText(/Could not check for existing customers/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('radio', { name: /Add Mona/ }));
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', false);
+  });
+
+  it('starts a quotation for a known customer without a no-op switch', async () => {
+    mocks.call.mockResolvedValue({ customer_id: 'c1', quotation_id: 'q1' });
+    show({ customer_id: 'c1' });
+    expect(screen.queryByRole('switch')).toBeNull();
+    await go();
+    expect(mocks.call).toHaveBeenCalledWith('convertEnquiry', {
+      enquiry_id: 'e1',
+      customer_id: 'c1',
+      quotation: true,
+    });
+  });
+
+  it('does not create an unnamed customer', () => {
+    show({ person_name: '' });
+    expect(screen.queryByRole('radio', { name: /new customer/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Continue' })).toHaveProperty('disabled', true);
+  });
+
   it('adds a new customer with a quotation and opens it to add the lines', async () => {
     mocks.call.mockResolvedValue({ customer_id: 'c9', customer_added: true, quotation_id: 'q9' });
     show();

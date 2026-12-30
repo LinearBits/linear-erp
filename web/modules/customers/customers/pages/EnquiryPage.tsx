@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRightCircleIcon, MessageCircleQuestionIcon, PencilIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { isoDayOf, localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
 import { fetchEntitiesById, getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -13,8 +14,11 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
+import { QuickActionSheet } from '@erp/components/QuickActionSheet';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { ConvertEnquirySheet } from '../components/ConvertEnquirySheet';
+import { NextStepSheet } from '../components/NextStepSheet';
 import { DateText } from '../components/ListParts';
 import { enquiriesSurface } from '../surfaces/enquiriesSurface';
 import { num, text } from '../lib/customer360';
@@ -57,6 +61,8 @@ function EnquiryScreen({ id }: { readonly id: string }) {
   const can = useErpCan();
   const currency = useErpCurrency();
   const [converting, setConverting] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [changingStage, setChangingStage] = useState(false);
   const enquiry = useErpResource(`entity:CustomerEnquiry:record:${id}`, (signal) =>
     getEntity('CustomerEnquiry', id, signal),
   );
@@ -84,12 +90,14 @@ function EnquiryScreen({ id }: { readonly id: string }) {
     );
   }
   const status = text(row['status']);
+  const canEdit = can('customerenquiry:edit');
+  const open = ['new', 'contacted', 'quoted'].includes(status);
+  const today = localIsoDay();
+  const due = isoDayOf(row['next_step_on']) ?? '';
   const customerId = text(row['customer_id']);
   const quotationId = text(row['quotation_id']);
   const mayConvert =
-    can('customerenquiry:edit') &&
-    status !== 'lost' &&
-    (!customerId || (!quotationId && can('quotations:create')));
+    canEdit && status !== 'lost' && (!customerId || (!quotationId && can('quotations:create')));
   const phone = text(row['phone']);
   const email = text(row['email']);
   const terms: readonly (readonly [string, ReactNode])[] = [
@@ -111,11 +119,28 @@ function EnquiryScreen({ id }: { readonly id: string }) {
     ],
     ['Who answers', owner.data],
     ['Next step', text(row['next_step'])],
-    ['Do it on', row['next_step_on'] != null && <DateText value={row['next_step_on']} />],
-    ['Customer', customerId && <Link to={profilePath(customerId)}>Open the customer</Link>],
+    [
+      'Do it on',
+      due && (
+        <>
+          <DateText value={due} />
+          {open && due <= today && (
+            <Chip icon={null} tone={due < today ? 'bad' : 'warn'}>
+              {due < today ? 'Overdue' : 'Today'}
+            </Chip>
+          )}
+        </>
+      ),
+    ],
+    [
+      'Customer',
+      customerId && can('customers:view') && (
+        <Link to={profilePath(customerId)}>Open the customer</Link>
+      ),
+    ],
     [
       'Quotation',
-      quotationId && (
+      quotationId && can('quotations:view') && (
         <Link to={`${erpModulePath('sales', 'quotation')}?id=${encodeURIComponent(quotationId)}`}>
           {text(row['quotation_number']) || 'Open the quotation'}
         </Link>
@@ -123,6 +148,7 @@ function EnquiryScreen({ id }: { readonly id: string }) {
     ],
     ['Why it was lost', text(row['lost_reason'])],
     ['Asked', <Timestamp key="asked" value={row['created_at']} />],
+    ['Closed', row['closed_at'] != null && <Timestamp value={row['closed_at']} />],
     ['Notes', text(row['notes'])],
   ];
 
@@ -134,13 +160,28 @@ function EnquiryScreen({ id }: { readonly id: string }) {
       title={text(row['title']) || 'Enquiry'}
       actions={
         <>
+          <RefreshButton
+            loading={enquiry.loading}
+            onClick={enquiry.reload}
+            updatedAt={enquiry.updatedAt}
+          />
           <ButtonLink
             variant="quiet"
             to={`${LIST}?record=${encodeURIComponent(id)}`}
             icon={<PencilIcon className="size-3.5" />}
           >
-            {can('customerenquiry:edit') ? 'Edit or close' : 'Details'}
+            {canEdit && open ? 'Edit enquiry' : 'Details'}
           </ButtonLink>
+          {canEdit && (
+            <Btn variant="quiet" onClick={() => setChangingStage(true)}>
+              {open ? 'Close enquiry' : 'Reopen enquiry'}
+            </Btn>
+          )}
+          {canEdit && open && (
+            <Btn variant="quiet" onClick={() => setScheduling(true)}>
+              {due ? 'Reschedule follow-up' : 'Plan follow-up'}
+            </Btn>
+          )}
           {mayConvert && (
             <Btn
               variant="primary"
@@ -187,6 +228,34 @@ function EnquiryScreen({ id }: { readonly id: string }) {
         </ErpSection>
       </ErpStack>
       {converting && <ConvertEnquirySheet record={row} onClose={() => setConverting(false)} />}
+      {scheduling && canEdit && open && (
+        <NextStepSheet
+          scheduling
+          item={{
+            kind: 'enquiry',
+            id,
+            name: text(row['person_name']) || text(row['organisation']),
+            about: text(row['title']),
+            due_on: due,
+            todo: text(row['next_step']),
+          }}
+          today={today}
+          onClose={() => setScheduling(false)}
+        />
+      )}
+      {changingStage && canEdit && (
+        <QuickActionSheet
+          record={row}
+          entity={enquiriesSurface.entity}
+          resource={enquiriesSurface.resource}
+          title={text(row['title']) || 'Enquiry'}
+          fields={[]}
+          refLabels={new Map()}
+          actions={enquiriesSurface.actions ?? []}
+          onDone={enquiry.reload}
+          onClose={() => setChangingStage(false)}
+        />
+      )}
     </ErpPage>
   );
 }
