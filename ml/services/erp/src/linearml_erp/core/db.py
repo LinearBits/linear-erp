@@ -47,7 +47,9 @@ def _build_engine_cached() -> Engine:
     if s.url.startswith("postgresql"):
         connect_args = {
             "connect_timeout": s.connect_timeout,
-            "options": f"-c statement_timeout={s.statement_timeout_ms} -c search_path={ml_schema},public",
+            "options": (
+                f"-c statement_timeout={s.statement_timeout_ms} -c search_path={ml_schema},public"
+            ),
         }
     return create_engine(
         s.url,

@@ -20,12 +20,12 @@ WITH adj AS (
     GROUP BY sa.product_id
 )
 SELECT sci.id::text                                                                  AS count_id,
-       COALESCE(sci.expected_quantity, 0)                                            AS expected_qty,
+       COALESCE(sci.expected_quantity, 0) AS expected_qty,
        COALESCE(sci.counted_quantity, 0)                                             AS counted_qty,
-       (COALESCE(sci.expected_quantity, 0) - COALESCE(sci.counted_quantity, 0))      AS variance_qty,
+       (COALESCE(sci.expected_quantity, 0) - COALESCE(sci.counted_quantity, 0)) AS variance_qty,
        (COALESCE(sci.expected_quantity, 0) - COALESCE(sci.counted_quantity, 0))
-         * COALESCE(p.cost_price, 0)                                                 AS variance_value,
-       COALESCE(adj.adjustment_count, 0)                                             AS adjustment_count
+         * COALESCE(p.cost_price, 0) AS variance_value,
+       COALESCE(adj.adjustment_count, 0) AS adjustment_count
 FROM stock_count_items sci
 JOIN stock_counts sc
   ON sc.id = sci.stock_count_id

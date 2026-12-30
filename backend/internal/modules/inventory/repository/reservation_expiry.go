@@ -77,16 +77,20 @@ WHERE tenant_id = $1::uuid AND company_id = $2
   AND (product_id, COALESCE(product_variant_id, ''), warehouse_id) IN (SELECT * FROM unnest($4::text[], $5::text[], $6::text[]))
 RETURNING to_jsonb(stock_reservations)`
 
-// releaseReservedStockSQL mirrors a release: never frees more than is
-// reserved, and available never exceeds on-hand.
-const releaseReservedStockSQL = `
-UPDATE stock_levels
-SET quantity_available = LEAST(quantity_on_hand, quantity_available + LEAST(quantity_reserved, $6::numeric)),
-    quantity_reserved  = quantity_reserved - LEAST(quantity_reserved, $6::numeric),
+// releaseReservedStockBatchSQL mirrors a release across all expired holds in
+// one round-trip: never frees more than is reserved, and available never
+// exceeds on-hand.
+const releaseReservedStockBatchSQL = `
+UPDATE stock_levels sl
+SET quantity_available = LEAST(sl.quantity_on_hand, sl.quantity_available + LEAST(sl.quantity_reserved, u.qty)),
+    quantity_reserved  = sl.quantity_reserved - LEAST(sl.quantity_reserved, u.qty),
     updated_at = $7
-WHERE tenant_id = $1::uuid AND company_id = $2 AND product_id = $3
-  AND product_variant_id IS NOT DISTINCT FROM NULLIF($4, '') AND warehouse_id = $5
-  AND deleted_at IS NULL`
+FROM unnest($3::text[], $4::text[], $5::text[], $6::numeric[]) AS u(product_id, product_variant_id, warehouse_id, qty)
+WHERE sl.tenant_id = $1::uuid AND sl.company_id = $2
+  AND sl.product_id = u.product_id
+  AND sl.product_variant_id IS NOT DISTINCT FROM NULLIF(u.product_variant_id, '')
+  AND sl.warehouse_id = u.warehouse_id
+  AND sl.deleted_at IS NULL`
 
 // RunOnce expires every hold that is past due and returns how many it released.
 func (j *ReservationExpiryJob) RunOnce(ctx context.Context) (int, error) {
@@ -196,12 +200,24 @@ func (j *ReservationExpiryJob) expireScope(ctx context.Context, tenantID, compan
 				return err
 			}
 		}
-		for key, qty := range totals {
-			if qty <= 0 {
-				continue
+		if len(totals) > 0 {
+			relProducts := make([]string, 0, len(totals))
+			relVariants := make([]string, 0, len(totals))
+			relWarehouses := make([]string, 0, len(totals))
+			relQtys := make([]float64, 0, len(totals))
+			for key, qty := range totals {
+				if qty <= 0 {
+					continue
+				}
+				relProducts = append(relProducts, key[0])
+				relVariants = append(relVariants, key[1])
+				relWarehouses = append(relWarehouses, key[2])
+				relQtys = append(relQtys, qty)
 			}
-			if _, err := tx.Exec(ctx, releaseReservedStockSQL, tenantID, companyID, key[0], key[1], key[2], qty, now); err != nil {
-				return err
+			if len(relProducts) > 0 {
+				if _, err := tx.Exec(ctx, releaseReservedStockBatchSQL, tenantID, companyID, relProducts, relVariants, relWarehouses, relQtys, now); err != nil {
+					return err
+				}
 			}
 		}
 		return nil

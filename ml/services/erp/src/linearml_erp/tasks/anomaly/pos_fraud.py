@@ -12,15 +12,16 @@ from linearml_erp.core.task_types import AnomalyTask
 SQL = """
 SELECT cs.id::text                                                                   AS session_id,
        count(a.id) FILTER (WHERE a.event_type = 'void')                              AS void_count,
-       count(a.id) FILTER (WHERE a.event_type = 'refund')                            AS refund_count,
-       count(a.id) FILTER (WHERE a.event_type = 'no_sale')                           AS no_sale_count,
-       COALESCE(sum(NULLIF(a.meta->>'discount_amount', '')::double precision), 0)    AS discount_amount,
+       count(a.id) FILTER (WHERE a.event_type = 'refund') AS refund_count,
+       count(a.id) FILTER (WHERE a.event_type = 'no_sale') AS no_sale_count,
+       COALESCE(sum(NULLIF(a.meta->>'discount_amount', '')::double precision), 0)
+           AS discount_amount,
        CASE WHEN COALESCE(cs.total_transactions, 0) > 0
             THEN COALESCE(cs.total_sales, 0) / cs.total_transactions
             ELSE COALESCE(avg(NULLIF(a.meta->>'amount', '')::double precision), 0)
-       END                                                                           AS avg_transaction,
-       COALESCE(cs.total_transactions, count(a.id))                                  AS transactions,
-       COALESCE(cs.variance, 0)                                                      AS cash_variance
+       END AS avg_transaction,
+       COALESCE(cs.total_transactions, count(a.id)) AS transactions,
+       COALESCE(cs.variance, 0) AS cash_variance
 FROM cashier_sessions cs
 LEFT JOIN pos_audit_log a
        ON a.tenant_id = cs.tenant_id

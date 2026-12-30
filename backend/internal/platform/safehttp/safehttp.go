@@ -32,6 +32,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/LinearBits/linear-bits/shared/netguard"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -197,19 +198,21 @@ func NewClient(timeout time.Duration) *http.Client {
 		ExpectContinueTimeout: 1 * time.Second,
 	}
 
-	return &http.Client{
+	client := egress.NewClient(egress.Options{
+		Name:      "safehttp",
 		Timeout:   timeout,
 		Transport: transport,
-		// Every redirect target is re-dialed through safeDialer (which validates
-		// the resolved IP), so a redirect to an internal host is refused at
-		// connect time. This policy only caps the chain length.
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= maxRedirects {
-				return fmt.Errorf("safehttp: stopped after %d redirects", maxRedirects)
-			}
-			return nil
-		},
+	})
+	// Every redirect target is re-dialed through safeDialer (which validates
+	// the resolved IP), so a redirect to an internal host is refused at
+	// connect time. This policy only caps the chain length.
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("safehttp: stopped after %d redirects", maxRedirects)
+		}
+		return nil
 	}
+	return client
 }
 
 // Default is a shared, ready-to-use safe client with DefaultTimeout. Callers

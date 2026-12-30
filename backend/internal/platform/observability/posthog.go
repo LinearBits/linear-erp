@@ -12,6 +12,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/LinearBits/linear-bits/shared/safe"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -22,7 +23,7 @@ var posthogActive atomic.Bool
 const defaultPostHogHost = "https://us.i.posthog.com"
 
 // posthogClient bounds each capture independently of the caller's context.
-var posthogClient = &http.Client{Timeout: 5 * time.Second}
+var posthogClient = egress.NewClient(egress.Options{Name: "posthog", Timeout: 5 * time.Second})
 
 type posthogConfig struct {
 	key  string

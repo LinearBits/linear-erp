@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"github.com/LinearBits/linear-erp/internal/modules/ai/types"
@@ -98,9 +99,10 @@ const (
 // NewService returns the AI service. Every provider call runs under the
 // calling tenant's monthly AI budget kept in quota.
 func NewService(cfg config.Config, quota QuotaStore, opts ...Option) types.Service {
-	httpClient := &http.Client{
+	httpClient := egress.NewClient(egress.Options{
+		Name:    "erp_ai",
 		Timeout: time.Duration(cfg.AITimeoutSeconds) * time.Second,
-	}
+	})
 	svc := &defaultService{
 		erp:    ERPAccess{}.WithDefaults(),
 		now:    time.Now,

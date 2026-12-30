@@ -20,20 +20,30 @@ WITH daily_sales AS (
       AND sm.deleted_at IS NULL
     GROUP BY sm.product_id
 )
-SELECT b.id::text                                                                        AS batch_id,
-       p.category_id::text                                                               AS category,
-       (b.expiry_date::date - now()::date)                                               AS days_to_expiry,
-       COALESCE(NULLIF(b.raw_payload->>'current_markdown_pct', '')::double precision, 0) AS current_markdown,
+SELECT b.id::text AS batch_id,
+       p.category_id::text AS category,
+       (b.expiry_date::date - now()::date) AS days_to_expiry,
+       COALESCE(NULLIF(b.raw_payload->>'current_markdown_pct', '')::double precision, 0)
+           AS current_markdown,
        COALESCE(b.quantity, 0)                                                           AS on_hand,
-       COALESCE(d.avg_daily_sales, 0)                                                    AS avg_daily_sales,
-       CASE WHEN COALESCE(NULLIF(b.raw_payload->>'initial_quantity', '')::double precision, b.quantity, 0) > 0
+       COALESCE(d.avg_daily_sales, 0) AS avg_daily_sales,
+       CASE WHEN COALESCE(
+                NULLIF(b.raw_payload->>'initial_quantity', '')::double precision,
+                b.quantity,
+                0
+            ) > 0
             THEN GREATEST(
                    0,
-                   (COALESCE(NULLIF(b.raw_payload->>'initial_quantity', '')::double precision, b.quantity)
-                    - COALESCE(b.quantity, 0))
-                   / COALESCE(NULLIF(b.raw_payload->>'initial_quantity', '')::double precision, b.quantity)
+                   (COALESCE(
+                        NULLIF(b.raw_payload->>'initial_quantity', '')::double precision,
+                        b.quantity
+                    ) - COALESCE(b.quantity, 0))
+                   / COALESCE(
+                       NULLIF(b.raw_payload->>'initial_quantity', '')::double precision,
+                       b.quantity
+                   )
                  )
-            ELSE 0 END                                                                   AS sell_through_rate
+            ELSE 0 END AS sell_through_rate
 FROM batches b
 JOIN products p
   ON p.id = b.product_id

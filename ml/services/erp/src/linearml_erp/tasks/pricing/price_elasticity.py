@@ -15,7 +15,8 @@ SELECT si.product_id::text                                      AS product_id,
        COALESCE(ph.new_price, ph.price, si.unit_price)          AS price,
        COALESCE(ph.old_price, ph.price, si.unit_price)          AS competitor_price,
        CASE WHEN COALESCE(ph.old_price, 0) > 0
-            THEN GREATEST(0, (ph.old_price - COALESCE(ph.new_price, ph.price, ph.old_price)) / ph.old_price)
+            THEN GREATEST(0, (ph.old_price
+                - COALESCE(ph.new_price, ph.price, ph.old_price)) / ph.old_price)
             ELSE 0 END                                          AS discount_pct,
        EXTRACT(DOW FROM si.created_at)                          AS day_of_week,
        sum(si.quantity)                                         AS units_sold

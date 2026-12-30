@@ -67,6 +67,15 @@ linters:
           deny:
             - pkg: github.com/LinearBits/linear-erp/internal/platform/authcore
               desc: use plugincaps.AuthorizationPort via DI instead of platformauth
+        no-stdlib-log:
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/cmd/**"
+            - "!**/internal/platform/logging/logging_core.go"
+          deny:
+            - pkg: log$
+              desc: use log/slog with github.com/LinearBits/linear-erp/internal/platform/logging
   exclusions:
     generated: lax
     presets:
@@ -81,9 +90,6 @@ linters:
       - linters:
           - depguard
         path: cmd/
-      - linters:
-          - depguard
-        path-except: internal/modules/(dashboard|tax|invitations|sales|inventory|purchasing|billing|catalog|customers|apikeys|pos_session|export|promotions|giftcards|loyalty|system|observability|pos|returns|ai|hr|manufacturing|templates|finance|workflow)/
       - path: _test\.go
         linters:
           - bodyclose

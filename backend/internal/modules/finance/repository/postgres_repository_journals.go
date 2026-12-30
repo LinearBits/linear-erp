@@ -232,14 +232,25 @@ func (r *PostgresRepository) PostDraftJournal(
 		if tag.RowsAffected() != 1 {
 			return apperr.Conflict("only a draft journal can be posted")
 		}
-		for i := range entries {
-			stampLineJournalNumber(&entries[i], journal)
-			raw, err := json.Marshal(&entries[i])
-			if err != nil {
-				return fmt.Errorf("marshal transaction ledger %d: %w", i, err)
+		if len(entries) > 0 {
+			batch := &pgx.Batch{}
+			for i := range entries {
+				stampLineJournalNumber(&entries[i], journal)
+				raw, err := json.Marshal(&entries[i])
+				if err != nil {
+					return fmt.Errorf("marshal transaction ledger %d: %w", i, err)
+				}
+				batch.Queue(insertTransactionLedgerSQL, transactionLedgerInsertArgs(journal, &entries[i], raw)...)
 			}
-			if _, err := tx.Exec(ctx, insertTransactionLedgerSQL, transactionLedgerInsertArgs(journal, &entries[i], raw)...); err != nil {
-				return fmt.Errorf("write journal line: %w", err)
+			br := tx.SendBatch(ctx, batch)
+			for i := range entries {
+				if _, err := br.Exec(); err != nil {
+					_ = br.Close()
+					return fmt.Errorf("write journal line %d: %w", i, err)
+				}
+			}
+			if err := br.Close(); err != nil {
+				return fmt.Errorf("close journal line batch: %w", err)
 			}
 		}
 		return nil

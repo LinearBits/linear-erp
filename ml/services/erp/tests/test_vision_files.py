@@ -69,7 +69,7 @@ def test_infer_image_paths_accepts_relative_paths_within_infer_dir(tmp_path: Pat
     "bad_path",
     [
         "/etc/passwd",
-        "/tmp/outside.png",
+        "/tmp/outside.png",  # noqa: S108 - literal path-traversal rejection fixture
         "../outside.png",
         "sub/../../outside.png",
         "..\\outside.png",

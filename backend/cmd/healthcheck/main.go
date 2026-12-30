@@ -7,6 +7,8 @@ import (
 	"os"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
+
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 )
 
@@ -19,7 +21,7 @@ func main() {
 		}
 	}
 
-	client := &http.Client{Timeout: 3 * time.Second}
+	client := egress.NewClient(egress.Options{Name: "erp_healthcheck", Timeout: 3 * time.Second})
 	url := fmt.Sprintf("http://localhost:%s/healthz", port)
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil) // #nosec G704
 	if err != nil {

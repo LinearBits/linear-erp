@@ -14,8 +14,9 @@ from linearml_erp.core.task_types import TimeSeriesForecastTask
 # Net daily cash = inflows (receipts / sale payments) - outflows (disbursements).
 # Schema note: payments.direction ('in' or 'out') is required and signs every
 # kind of payment, refunds and reversals included. A pending, failed or cancelled
-# payment moved no money; a refunded one did, and its refund is a payment too. The payment time is paid_at (fallback created_at). Today is
-# left out: a partial day would end every series on a skewed last input.
+# payment moved no money; a refunded one did, and its refund is a payment too.
+# The payment time is paid_at (fallback created_at). Today is left out: a partial
+# day would end every series on a skewed last input.
 # Amounts are summed in the company's currency, at the rate recorded on the payment
 # when it was posted. The column defaults to 1, so 1 on a payment in another
 # currency means none was recorded: the company's own rate table answers then. A
@@ -35,8 +36,10 @@ WITH flows AS (
                      AND r.company_id = p.company_id
                      AND r.deleted_at IS NULL
                      AND NOT r.archived
-                     AND ((r.from_currency = upper(btrim(p.currency)) AND r.to_currency = c.currency)
-                       OR (r.from_currency = c.currency AND r.to_currency = upper(btrim(p.currency))))
+                     AND ((r.from_currency = upper(btrim(p.currency))
+                           AND r.to_currency = c.currency)
+                       OR (r.from_currency = c.currency
+                           AND r.to_currency = upper(btrim(p.currency))))
                      AND r.effective_date <= COALESCE(p.paid_at, p.created_at)::date
                      AND r.effective_date
                            >= COALESCE(p.paid_at, p.created_at)::date - c.fx_rate_max_age_days
@@ -64,7 +67,8 @@ ORDER BY 1, 2
 
 NO_RATE = (
     "Cash flow cannot be forecast: some payments are not in the company's currency and have "
-    "no exchange rate. Add a recent rate dated on or before each payment under Finance > Exchange Rates."
+    "no exchange rate. Add a recent rate dated on or before each payment under "
+    "Finance > Exchange Rates."
 )
 
 log = get_logger(__name__)

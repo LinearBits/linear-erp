@@ -13,7 +13,11 @@ SQL = """
 WITH att AS (
     SELECT a.employee_id,
            avg(EXTRACT(EPOCH FROM (a.clock_out - a.clock_in)) / 3600.0)
-               FILTER (WHERE a.clock_in IS NOT NULL AND a.clock_out IS NOT NULL AND a.clock_out >= a.clock_in)
+               FILTER (
+                   WHERE a.clock_in IS NOT NULL
+                     AND a.clock_out IS NOT NULL
+                     AND a.clock_out >= a.clock_in
+               )
                AS avg_hours,
            count(*) FILTER (WHERE a.status = 'absent') AS absence_days
     FROM attendance a
@@ -41,7 +45,8 @@ SELECT e.id::text                                                         AS emp
        COALESCE(a.avg_hours, 0)                                           AS avg_hours,
        COALESCE(a.absence_days, 0)                                        AS absence_days,
        COALESCE(pr.avg_rating, 3)                                         AS satisfaction,
-       (now()::date - COALESCE(pr.last_review_date, e.hire_date, e.created_at::date)) AS last_promo_days,
+       (now()::date - COALESCE(pr.last_review_date, e.hire_date, e.created_at::date))
+           AS last_promo_days,
        (e.termination_date IS NOT NULL
         OR e.employment_status IN ('terminated', 'resigned', 'inactive'))::int AS attrited
 FROM employees e

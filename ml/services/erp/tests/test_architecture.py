@@ -148,5 +148,6 @@ if __name__ == "__main__":
     test_zero_circular_imports()
     test_file_size_ratchet()
     print(
-        f"linearml_erp architecture check passed (0 violations, 0 cycles, {len(LEGACY_FILE_LINE_CEILINGS)} legacy >600 LOC ratchets)."
+        "linearml_erp architecture check passed "
+        f"(0 violations, 0 cycles, {len(LEGACY_FILE_LINE_CEILINGS)} legacy >600 LOC ratchets)."
     )

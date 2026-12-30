@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
+
 	"github.com/LinearBits/linear-erp/internal/pkg/redact"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
@@ -58,11 +60,13 @@ type Client struct {
 	cb     *resilience.CircuitBreaker
 }
 
-// NewClient returns a client that sends through egress; nil is a plain HTTP
-// client with a timeout.
+var defaultSMSHTTPClient = egress.NewClient(egress.Options{Name: "twilio_sms", Timeout: sendTimeout})
+
+// NewClient returns a client that sends through egress; nil uses a shared
+// pooled egress client with a timeout.
 func NewClient(egress Doer) *Client {
 	if egress == nil {
-		egress = plainDoer{client: &http.Client{Timeout: sendTimeout}}
+		egress = plainDoer{client: defaultSMSHTTPClient}
 	}
 	return &Client{egress: egress, cb: resilience.NewCircuitBreaker(resilience.CircuitBreakerConfig{Name: "twilio_sms"})}
 }

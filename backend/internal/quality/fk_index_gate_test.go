@@ -12,7 +12,7 @@ import (
 )
 
 var (
-	createIndexRe = regexp.MustCompile(`(?is)CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?(\S+)\s+ON\s+(?:ONLY\s+)?(\S+)\s*(?:USING\s+\w+\s*)?\(([^;]*?)\)\s*(?:WHERE\s+[^;]*?)?;`)
+	createIndexRe = regexp.MustCompile(`(?is)CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(\S+)\s+ON\s+(?:ONLY\s+)?(\S+)\s*(?:USING\s+\w+\s*)?\(([^;]*?)\)\s*(?:WHERE\s+[^;]*?)?;`)
 	dropIndexRe   = regexp.MustCompile(`(?is)DROP\s+INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:\w+\.)?"?([a-zA-Z0-9_]+)"?\b`)
 	createTableRe = regexp.MustCompile(`(?is)CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(\S+)\s*\((.*?)\n\);`)
 	alterFKRe     = regexp.MustCompile(`(?is)ALTER\s+TABLE\s+(?:ONLY\s+)?(\S+)\s+ADD\s+(?:CONSTRAINT\s+\S+\s+)?FOREIGN\s+KEY\s*\(([^)]+)\)\s+REFERENCES`)

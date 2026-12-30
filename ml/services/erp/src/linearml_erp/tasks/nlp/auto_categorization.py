@@ -15,7 +15,8 @@ N_CATEGORIES = 8
 
 SQL = """
 SELECT e.id::text AS expense_id,
-       COALESCE(e.description, '') || ' ' || COALESCE(e.raw_payload->>'vendor_name', '') AS description,
+       COALESCE(e.description, '') || ' ' || COALESCE(e.raw_payload->>'vendor_name', '')
+           AS description,
        (dense_rank() OVER (ORDER BY COALESCE(e.category, 'uncategorized')) - 1)::int AS category
 FROM expenses e
 WHERE (CAST(:tenant_id AS uuid) IS NULL OR e.tenant_id = CAST(:tenant_id AS uuid))
