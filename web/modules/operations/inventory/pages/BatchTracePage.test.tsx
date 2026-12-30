@@ -7,6 +7,11 @@ import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 const callErpFunction = vi.fn();
 const listEntities = vi.fn();
 const fetchEntitiesById = vi.fn();
+const denied = new Set<string>();
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => (permission: string) => !denied.has(permission),
+}));
 vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   callErpFunction: (...args: unknown[]) => callErpFunction(...args),
@@ -75,6 +80,7 @@ const trace = {
 };
 
 beforeEach(() => {
+  denied.clear();
   resetErpResourcesForTests();
   callErpFunction.mockReset().mockResolvedValue(trace);
   listEntities.mockReset().mockImplementation((entity: string) =>
@@ -170,5 +176,100 @@ describe('BatchTracePage', () => {
     callErpFunction.mockRejectedValueOnce(new Error('Down'));
     show('/erp/inventory/batch-trace?id=b1');
     expect(await screen.findByText('Could not trace the batch')).toBeTruthy();
+  });
+
+  it('requires a choice even with one match on a page and lets the operator page through lots', async () => {
+    listEntities.mockImplementation((entity: string, options: { page: number }) =>
+      Promise.resolve(
+        entity === 'Product'
+          ? { items: [{ id: 'p1', name: 'Milk', sku: 'M-1' }] }
+          : {
+              items: [{ ...trace.batch, id: options.page === 1 ? 'b2' : 'b1' }],
+              total: 51,
+              hasMore: options.page === 1,
+            },
+      ),
+    );
+    show('/erp/inventory/batch-trace?batch=L-1');
+    expect(await screen.findByText(/Milk · M-1 · 5 on hand/)).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Next/i }));
+    await waitFor(() =>
+      expect(listEntities).toHaveBeenCalledWith(
+        'Batch',
+        expect.objectContaining({ page: 2, size: 50 }),
+      ),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /Milk · M-1/ }));
+    expect(await screen.findByText(/Held: Recalled/)).toBeTruthy();
+    expect(callErpFunction).toHaveBeenCalledWith(
+      'getBatchTrace',
+      { batch_id: 'b1' },
+      expect.anything(),
+    );
+  });
+
+  it('shows only outbound customer shipments and recalculates units after filtering', async () => {
+    callErpFunction.mockResolvedValue({
+      ...trace,
+      movements: [
+        ...trace.movements,
+        move({
+          movement_id: 'm4',
+          reference_type: 'void_reversal',
+          reference_id: 's1',
+          reference_number: 'VOID-1',
+          quantity: 2,
+          supplier_name: '',
+        }),
+      ],
+    });
+    show('/erp/inventory/batch-trace?id=b1&show=sent');
+    const table = await screen.findByRole('table', { name: 'Movements of this batch' });
+    expect(within(table).queryByText('VOID-1')).toBeNull();
+    expect(screen.getByText(/3 units sent in 2 shown movements/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search movements' }), {
+      target: { value: 'Amal' },
+    });
+    expect(screen.getByText(/2 units sent in 1 shown movement/)).toBeTruthy();
+  });
+
+  it('copies an exact batch link and refreshes restricted traces without product or edit links', async () => {
+    denied.add('product:view');
+    denied.add('batch:edit');
+    show('/erp/inventory/batch-trace?id=b1&show=sent');
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      fireEvent.click(await screen.findByRole('button', { name: 'Copy batch trace link' }));
+      await waitFor(() =>
+        expect(copy).toHaveBeenCalledWith(
+          `${window.location.origin}/erp/inventory/batch-trace?id=b1`,
+        ),
+      );
+    } finally {
+      copy.mockRestore();
+    }
+    expect(listEntities).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'p1' })).toBeNull();
+    expect(screen.queryByText(/Hold it or change/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => expect(callErpFunction).toHaveBeenCalledTimes(2));
+  });
+
+  it('keeps history available when the product lookup fails and warns for missing documents', async () => {
+    listEntities.mockRejectedValue(new Error('Forbidden'));
+    fetchEntitiesById.mockResolvedValue([]);
+    show('/erp/inventory/batch-trace?id=b1');
+    expect(await screen.findByText('S-1')).toBeTruthy();
+    expect(screen.getByText(/Customer names could not be read/)).toBeTruthy();
+  });
+
+  it('rejects a mismatched batch on refresh and hides old customer data', async () => {
+    show('/erp/inventory/batch-trace?id=b1');
+    expect(await screen.findByText('Amal')).toBeTruthy();
+    callErpFunction.mockResolvedValue({ ...trace, batch: { ...trace.batch, id: 'b2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText('Could not trace the batch')).toBeTruthy();
+    expect(screen.queryByText('Amal')).toBeNull();
   });
 });
