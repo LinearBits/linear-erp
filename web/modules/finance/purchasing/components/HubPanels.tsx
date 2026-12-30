@@ -51,11 +51,20 @@ export function QuotesToAward({
   const toast = useToast();
   const [award, setAward] = useState<ErpRecord | null>(null);
   const [busy, setBusy] = useState(false);
+  const awarding = useRef(false);
   const listRef = useRef<HTMLDivElement>(null);
   const supplierOf = (quote: ErpRecord) => str(quote['supplier_name']) || 'Supplier';
 
   const confirmAward = async () => {
-    if (!award) return;
+    if (
+      !award ||
+      !canAward ||
+      error ||
+      awarding.current ||
+      !groups.some((group) => group.quotes.includes(award))
+    )
+      return;
+    awarding.current = true;
     setBusy(true);
     try {
       const result = await callErpFunction<{ order_number?: string }>('awardRfq', {
@@ -71,6 +80,7 @@ export function QuotesToAward({
       toast.push(errorText(err, 'The RFQ was not awarded.'), 'error');
       refreshPurchasing();
     } finally {
+      awarding.current = false;
       setBusy(false);
       setAward(null);
     }
@@ -198,7 +208,12 @@ export function QuotesToAward({
         )}
       </div>
       <ConfirmDialog
-        open={award !== null}
+        open={
+          award !== null &&
+          canAward &&
+          !error &&
+          groups.some((group) => group.quotes.includes(award))
+        }
         title={award ? `Award to ${supplierOf(award)}?` : 'Award'}
         body={
           award

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MailIcon, PackageOpenIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, useToast } from '@linearbits/sdk/ui';
@@ -39,25 +39,31 @@ export function OrderCard({
 }) {
   const toast = useToast();
   const [sending, setSending] = useState(false);
+  const inFlight = useRef(false);
+  const [sent, setSent] = useState(false);
   const id = String(order.id);
   const status = str(order['status']);
   const late = isLate(order, context.today);
   const supplierId = str(order['supplier_id']);
   const expected = isoDayOf(order['expected_at']);
   const outcome = context.approveOutcome(id);
-  const canEmail = context.canEmail && status === 'approved';
+  const canEmail = context.canEmail && status === 'approved' && !sent;
   const canReceive = context.canReceive && AWAITING_GOODS.has(status);
   const email = async () => {
+    if (!canEmail || inFlight.current) return;
+    inFlight.current = true;
     setSending(true);
     try {
       const result = await callErpFunction<{ to?: string }>('emailPurchaseOrder', {
         purchase_order_id: id,
       });
       toast.push(`Order emailed${result?.to ? ` to ${result.to}` : ''}`, 'success');
+      setSent(true);
       refreshPurchasing();
     } catch (err) {
       toast.push(errorText(err, 'The order was not emailed.'), 'error');
     } finally {
+      inFlight.current = false;
       setSending(false);
     }
   };

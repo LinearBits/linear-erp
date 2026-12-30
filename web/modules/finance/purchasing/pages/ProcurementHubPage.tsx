@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ClipboardListIcon,
   FilePlus2Icon,
@@ -18,6 +18,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LoadFailed as LoadNotice } from '@erp/components/CommerceBlocks';
 import { ErpColumns, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
@@ -75,6 +76,8 @@ export default function ProcurementHubPage() {
   const can = useErpCan();
   const currency = useErpCurrency();
   const toast = useToast();
+  const moving = useRef(false);
+  const [movingOrder, setMovingOrder] = useState<string | null>(null);
   const enabled = useErpBootstrap().data?.enabledModules;
   const today = localIsoDay();
   const monthStart = `${today.slice(0, 7)}-01T00:00:00Z`;
@@ -167,6 +170,8 @@ export default function ProcurementHubPage() {
   );
 
   const openOrders = useMemo(() => orders.data?.items ?? [], [orders.data?.items]);
+  const ordersError = orders.error ?? orders.lastError ?? null;
+  const boardStale = !orders.data || orders.loading || Boolean(ordersError);
   const approvableIds = useMemo(
     () =>
       openOrders
@@ -224,18 +229,32 @@ export default function ProcurementHubPage() {
     () => spendBySupplier(sampleOrders, 5, currency ? { currency, company: currency } : undefined),
     [sampleOrders, currency],
   );
+  const previewError = approveOutcomes.error ?? approveOutcomes.lastError ?? null;
+  const approvalsReady = !approveOutcomes.loading && !previewError;
   const orderContext = useMemo(
     () => ({
+      today,
+      currency,
+      canReceive: canReceive && !boardStale,
+      canEmail: canEmail && !boardStale && !movingOrder,
+      canSeeSuppliers,
+      supplierName: (supplierId: string) =>
+        canSeeSuppliers ? suppliers.data?.get(supplierId) : undefined,
+      approveOutcome: (orderId: string) =>
+        approvalsReady ? approveOutcomes.data?.outcomes?.[orderId] : undefined,
+    }),
+    [
       today,
       currency,
       canReceive,
       canEmail,
       canSeeSuppliers,
-      supplierName: (supplierId: string) =>
-        canSeeSuppliers ? suppliers.data?.get(supplierId) : undefined,
-      approveOutcome: (orderId: string) => approveOutcomes.data?.outcomes?.[orderId],
-    }),
-    [today, currency, canReceive, canEmail, canSeeSuppliers, suppliers.data, approveOutcomes.data],
+      suppliers.data,
+      approveOutcomes.data,
+      boardStale,
+      approvalsReady,
+      movingOrder,
+    ],
   );
 
   // Exact counts per stage from the server; the board's sample may be cut short.
@@ -255,20 +274,39 @@ export default function ProcurementHubPage() {
     [openOrders, today],
   );
   const late = lateCount.data ?? sampleLate;
+  const partial = Boolean(
+    orders.data && (orders.data.hasMore || orders.data.total > openOrders.length),
+  );
+  const sampleCounts = partial && (!stageCounts.data || lateCount.data === undefined);
 
+  const canMove = (order: ErpRecord, to: string) => {
+    const step = stepForMove(str(order['status']), to);
+    if (!step || boardStale || movingOrder || !can(stepPermission(step))) return false;
+    if (step !== 'approve') return true;
+    const outcome = orderContext.approveOutcome(String(order.id));
+    return outcome === 'approve' || outcome === 'submit';
+  };
   const move = async (order: ErpRecord, to: string) => {
     const step = stepForMove(str(order['status']), to);
-    if (!step) return;
-    const result = await callErpFunction<{ message?: string }>('approvePurchaseOrder', {
-      purchase_order_id: order.id,
-      action: step,
-    }).catch((err: unknown) => {
+    if (!step || moving.current || !canMove(order, to)) return;
+    moving.current = true;
+    setMovingOrder(String(order.id));
+    try {
+      const result = await callErpFunction<{ message?: string }>('approvePurchaseOrder', {
+        purchase_order_id: order.id,
+        action: step,
+      });
+      toast.push(result?.message ?? 'Purchase order updated', 'success');
+      for (const warning of budgetWarnings(result)) toast.push(warning, 'warn');
+      refreshPurchasing();
+    } catch (err) {
       toast.push(errorText(err, 'The order did not move.'), 'error');
-      throw err;
-    });
-    toast.push(result?.message ?? 'Purchase order updated', 'success');
-    for (const warning of budgetWarnings(result)) toast.push(warning, 'warn');
-    refreshPurchasing();
+    } finally {
+      orders.reload();
+      approveOutcomes.reload();
+      moving.current = false;
+      setMovingOrder(null);
+    }
   };
 
   const canCreateOrder = can('purchaseorder:create');
@@ -278,6 +316,8 @@ export default function ProcurementHubPage() {
 
   const reloadAll = () => {
     refreshPurchasing();
+    orders.reload();
+    approveOutcomes.reload();
     metrics.reload();
     receipts.reload();
     receivedThisMonth.reload();
@@ -288,10 +328,10 @@ export default function ProcurementHubPage() {
       groups={quoteGroups}
       rfqs={canSeeRfq ? rfqs.data : undefined}
       loaded={Boolean(quotes.data)}
-      error={quotes.error}
+      error={quotes.error ?? quotes.lastError ?? null}
       onRetry={quotes.reload}
       currency={currency}
-      canAward={can('rfq:edit') && can('purchaseorder:create')}
+      canAward={!quotes.loading && can('rfq:edit') && can('purchaseorder:create')}
       canSeeRfqs={canSeeRfq}
     />
   );
@@ -300,7 +340,7 @@ export default function ProcurementHubPage() {
       top={top}
       supplierName={(supplierId) => suppliers.data?.get(supplierId)}
       loaded={Boolean(recentOrders.data)}
-      error={recentOrders.error}
+      error={recentOrders.error ?? recentOrders.lastError ?? null}
       onRetry={recentOrders.reload}
       sampleNote={
         (recentOrders.data?.total ?? 0) > sampleOrders.length
@@ -313,7 +353,7 @@ export default function ProcurementHubPage() {
   const deliveriesPanel = canSeeReceipts && (
     <LatestDeliveries
       receipts={receipts.data?.items}
-      error={receipts.error}
+      error={receipts.error ?? receipts.lastError ?? null}
       onRetry={receipts.reload}
       currency={currency}
       canReceive={canReceive}
@@ -381,7 +421,7 @@ export default function ProcurementHubPage() {
                     },
                   ]
                 : []),
-              ...(canSeeRfq
+              ...(canSeeRfq && can('rfq:create')
                 ? [
                     {
                       id: 'new-rfq',
@@ -416,7 +456,7 @@ export default function ProcurementHubPage() {
         />
         <HubKpis
           metrics={metrics.data}
-          error={metrics.error}
+          error={metrics.error ?? metrics.lastError ?? null}
           loading={metrics.loading}
           onRetry={metrics.reload}
           currency={currency}
@@ -438,25 +478,31 @@ export default function ProcurementHubPage() {
             received: canSeeReceipts ? receivedThisMonth.data : null,
           }}
         />
+        {sampleCounts && (
+          <p role="status" className="text-ink2">
+            Some stage or late counts use only the latest {countOf(openOrders.length, 'open order')}
+            .
+          </p>
+        )}
 
+        {previewError && (
+          <LoadNotice
+            quiet
+            what="purchase order approval outcomes"
+            error={previewError}
+            onRetry={approveOutcomes.reload}
+          />
+        )}
         <OpenOrders
           orders={openOrders}
           total={orders.data?.total ?? 0}
+          partial={partial}
+          refreshing={orders.loading}
           loaded={Boolean(orders.data)}
-          error={orders.error}
+          error={ordersError}
           onRetry={orders.reload}
           context={orderContext}
-          canMove={(o, to) => {
-            const step = stepForMove(str(o['status']), to);
-            // An order waiting on its approval request is decided in Approvals.
-            if (
-              step === 'approve' &&
-              approveOutcomes.data?.outcomes?.[String(o.id)] === 'pending'
-            ) {
-              return false;
-            }
-            return step !== null && can(stepPermission(step));
-          }}
+          canMove={canMove}
           onMove={move}
           emptyAction={
             canCreateOrder ? (
