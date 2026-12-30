@@ -12,6 +12,7 @@ import {
   cn,
   ConfirmDialog,
   EmptyState,
+  INPUT_CLS,
   Skeleton,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -29,7 +30,7 @@ import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { focusLost } from '@erp/components/focusRescue';
-import { LoadFailed as LoadFailedPanel, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed as LoadFailedPanel, NoMatches, SearchField } from '@erp/components/HubParts';
 import {
   ErpSection,
   ErpStack,
@@ -57,7 +58,7 @@ import { CommissionSimulator } from '../components/CommissionSimulator';
 import { LeaderboardTable, RANKED_LIMIT, RankedLeaderboard } from '../components/Leaderboard';
 import { PayOutInspector } from '../components/PayOutInspector';
 import { PayOutSheet } from '../components/PayOutSheet';
-import { payOutOf } from '../lib/payOut';
+import { payableEntry, payOutOf } from '../lib/payOut';
 
 type Span = '30' | '90' | '365';
 const SPANS: readonly { value: Span; label: string }[] = [
@@ -146,6 +147,8 @@ export default function CommissionsHubPage() {
   const [approvingAll, setApprovingAll] = useState(false);
   const [boardView, setBoardView] = useViewMode<BoardView>(BOARD_MODES, 'ranked', 'leaderboard');
   const [showPayout, setShowPayout] = useScreenPref<boolean>('leaderboard:payout', true);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
   const today = localIsoDay();
   const from = addDays(today, -(Number(span) - 1));
   const windowLabel = dayRangeLabel(from, today);
@@ -158,13 +161,29 @@ export default function CommissionsHubPage() {
   );
   const rows = useMemo(() => leaderboard(entries.data?.rows ?? []), [entries.data]);
   const totals = useMemo(() => payoutTotals(rows, entries.data?.rows ?? []), [rows, entries.data]);
-  const owedRows = useMemo(() => leaderboard(owed.data?.items ?? []), [owed.data]);
+  const owedEntries = useMemo(() => (owed.data?.items ?? []).filter(payableEntry), [owed.data]);
+  const incomplete = Boolean(owed.data && owed.data.items.length < owed.data.total);
+  const owedRows = useMemo(() => leaderboard(owedEntries), [owedEntries]);
   const owedTotal = totalPayoutDue(owedRows);
   const people = useMemo(
     () => [...rows, ...owedRows].map((row) => ({ employee_id: row.employeeId })),
     [rows, owedRows],
   );
   const names = useRefLabels(EMPLOYEE_REF, people);
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const matching = status
+      ? new Set(
+          (entries.data?.rows ?? [])
+            .filter((entry) => String(entry['status']).toLowerCase() === status)
+            .map((entry) => String(entry['employee_id'])),
+        )
+      : null;
+    return rows.filter((row) => {
+      if (matching && !matching.has(row.employeeId)) return false;
+      return !query || (names.get(row.employeeId) ?? row.employeeId).toLowerCase().includes(query);
+    });
+  }, [rows, names, entries.data, search, status]);
   const entriesPath = erpModulePath('commissions', 'entries');
   const mayEdit = can('commission_entries:edit');
   const pendingCount = totals.counts.pending;
@@ -183,10 +202,10 @@ export default function CommissionsHubPage() {
 
   const viewer = useErpViewer();
   const [payingOut, setPayingOut] = useState<string | null>(null);
-  const payOut = payingOut ? payOutOf(owed.data?.items ?? [], payingOut) : null;
+  const payOut = payingOut ? payOutOf(owedEntries, payingOut) : null;
   // Nobody pays their own commission.
   const mayPayOut = (employeeId: string) =>
-    payOutOf(owed.data?.items ?? [], employeeId).net > 0 &&
+    payOutOf(owedEntries, employeeId).net > 0 &&
     !isViewersRecord(
       { employee_id: employeeId },
       { ...viewer, now: new Date() },
@@ -273,7 +292,8 @@ export default function CommissionsHubPage() {
         {entries.data ? (
           <CommissionKpis
             totals={totals}
-            owed={owed}
+            owed={{ ...owed, data: owed.data ? { total: owedEntries.length } : undefined }}
+            incomplete={incomplete}
             owedTotal={owedTotal}
             busy={entries.loading}
             money={money}
@@ -292,6 +312,7 @@ export default function CommissionsHubPage() {
           inspector={
             <PayOutInspector
               owed={owed}
+              incomplete={incomplete}
               rows={owedRows}
               names={names}
               money={money}
@@ -307,10 +328,10 @@ export default function CommissionsHubPage() {
             icon={TrophyIcon}
             landmark
             domId={LEADERBOARD_ID}
-            resetKeys={[span, boardView, showPayout]}
-            count={entries.data ? rows.length : undefined}
+            resetKeys={[span, boardView, showPayout, search, status]}
+            count={entries.data ? visible.length : undefined}
             description={
-              boardView === 'ranked' && rows.length > RANKED_LIMIT
+              boardView === 'ranked' && visible.length > RANKED_LIMIT
                 ? `The top ${formatCount(RANKED_LIMIT)} by net commission; the table lists everyone.`
                 : undefined
             }
@@ -328,11 +349,36 @@ export default function CommissionsHubPage() {
                   label="Leaderboard view"
                   sticky={boardView === 'table'}
                   start={
-                    <ErpSwitch
-                      label="Payout status"
-                      checked={showPayout}
-                      onChange={setShowPayout}
-                    />
+                    <>
+                      {rows.length > 0 && (
+                        <SearchField
+                          label="Find an employee"
+                          value={search}
+                          onChange={setSearch}
+                          onClear={() => setSearch('')}
+                          className="w-full sm:w-44"
+                          slashFocus
+                        />
+                      )}
+                      {rows.length > 0 && (
+                        <select
+                          aria-label="Employees with entries"
+                          className={cn(INPUT_CLS, 'erp-select w-auto')}
+                          value={status}
+                          onChange={(event) => setStatus(event.target.value)}
+                        >
+                          <option value="">All employees</option>
+                          <option value="pending">With pending entries</option>
+                          <option value="approved">With approved entries</option>
+                          <option value="paid">With paid entries</option>
+                        </select>
+                      )}
+                      <ErpSwitch
+                        label="Payout status"
+                        checked={showPayout}
+                        onChange={setShowPayout}
+                      />
+                    </>
                   }
                   end={
                     <>
@@ -345,9 +391,9 @@ export default function CommissionsHubPage() {
                       <ReportCsvButton
                         title={`Commissions ${from} to ${today}`}
                         fileName={`commissions-${from}-to-${today}.csv`}
-                        disabled={rows.length === 0}
+                        disabled={visible.length === 0}
                         header={LEADERBOARD_CSV_HEADER}
-                        rows={() => leaderboardCsvRows(rows, (id) => names.get(id) ?? id)}
+                        rows={() => leaderboardCsvRows(visible, (id) => names.get(id) ?? id)}
                       />
                     </>
                   }
@@ -375,10 +421,32 @@ export default function CommissionsHubPage() {
                       </ButtonLink>
                     }
                   />
+                ) : visible.length === 0 ? (
+                  <NoMatches
+                    bare
+                    icon={<TrophyIcon />}
+                    title="No matching employees"
+                    hint="Try a different name or entry status."
+                    clearLabel="Clear filters"
+                    onClear={() => {
+                      setSearch('');
+                      setStatus('');
+                    }}
+                  />
                 ) : boardView === 'table' ? (
-                  <LeaderboardTable rows={rows} names={names} money={money} payout={showPayout} />
+                  <LeaderboardTable
+                    rows={visible}
+                    names={names}
+                    money={money}
+                    payout={showPayout}
+                  />
                 ) : (
-                  <RankedLeaderboard rows={rows} names={names} money={money} payout={showPayout} />
+                  <RankedLeaderboard
+                    rows={visible}
+                    names={names}
+                    money={money}
+                    payout={showPayout}
+                  />
                 )}
                 {entries.data?.capped && (
                   <p className={cn(chromeText.xs, 'px-1.5 text-ink3')}>

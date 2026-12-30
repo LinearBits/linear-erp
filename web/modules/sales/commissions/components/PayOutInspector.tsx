@@ -13,6 +13,7 @@ export function PayOutInspector({
   names,
   money,
   mayEdit,
+  incomplete = false,
   withPayroll,
   mayPay,
   onPayOut,
@@ -22,6 +23,7 @@ export function PayOutInspector({
   readonly names: ReadonlyMap<string, string>;
   readonly money: (value: number) => string;
   readonly mayEdit: boolean;
+  readonly incomplete?: boolean | undefined;
   /** The company pays commission with payroll, so nothing is marked paid here. */
   readonly withPayroll: boolean;
   readonly mayPay: (employeeId: string) => boolean;
@@ -48,6 +50,12 @@ export function PayOutInspector({
           onRetry={owed.reload}
         />
       )}
+      {incomplete && (
+        <p role="alert" className={cn(chromeText.sm, 'p-1.5 text-warn')}>
+          Only part of the approved history is available. Open Approved entries to review the full
+          list.
+        </p>
+      )}
       {!owed.data ? (
         <Skeleton className="m-1.5 h-24" />
       ) : rows.length === 0 ? (
@@ -66,7 +74,7 @@ export function PayOutInspector({
           rows={rows}
           names={names}
           money={money}
-          mayPay={(id) => mayEdit && !withPayroll && mayPay(id)}
+          mayPay={(id) => mayEdit && !incomplete && !withPayroll && mayPay(id)}
           onPayOut={onPayOut}
         />
       )}
@@ -77,7 +85,7 @@ export function PayOutInspector({
           how commission is paid.
         </p>
       )}
-      {mayEdit && !withPayroll && rows.length > 0 && (
+      {mayEdit && !incomplete && !withPayroll && rows.length > 0 && (
         <p className={cn(chromeText.xs, 'px-1.5 pt-1.5 text-ink3')}>
           Pay out records all of somebody’s approved commission as paid, less adjustments that take
           some back. To pay single entries, open the approved list.

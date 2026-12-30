@@ -9,18 +9,16 @@ export interface PayOut {
 
 const amountOf = (entry: ErpRecord) => Number(entry['commission_amount']) || 0;
 
+export const payableEntry = (entry: ErpRecord) =>
+  entry['status'] === 'approved' && !entry['payroll_item_id'];
+
 /**
  * What one employee can be paid now: their approved entries that no payslip
  * pays, and what those come to. What comes off goes first with the largest
  * commissions, so a payout longer than one request still covers it there.
  */
 export function payOutOf(entries: readonly ErpRecord[], employeeId: string): PayOut {
-  const own = entries.filter(
-    (entry) =>
-      entry['employee_id'] === employeeId &&
-      entry['status'] === 'approved' &&
-      !entry['payroll_item_id'],
-  );
+  const own = entries.filter((entry) => entry['employee_id'] === employeeId && payableEntry(entry));
   const off = own.filter((entry) => amountOf(entry) < 0);
   const earned = own
     .filter((entry) => amountOf(entry) >= 0)
