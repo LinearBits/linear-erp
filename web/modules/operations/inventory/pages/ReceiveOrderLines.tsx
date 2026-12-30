@@ -18,6 +18,8 @@ import { packLabel, unitsIn, useItemUnits, type ItemUnit } from '@erp/kit/itemUn
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { isIsoDay } from '@erp/kit/days';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -31,7 +33,6 @@ import {
   buildReceiveOrderPayload,
   companyReceiptDay,
   dueEntry,
-  EMPTY_ENTRY,
   entryQuantity,
   openLines,
   receivingValue,
@@ -54,6 +55,7 @@ function inPacks(quantity: number, pack: ItemUnit | null): string {
 export interface ReceiveResult {
   readonly receipt_id?: string;
   readonly receipt_number?: string;
+  readonly bill_id?: string;
   readonly purchase_order_status?: string;
   readonly total?: number;
   readonly already_received?: boolean;
@@ -65,11 +67,15 @@ export function OrderLines({
   order,
   onDone,
   onDirtyChange,
+  onSavingChange,
+  orderReady = true,
 }: {
   readonly order: ErpRecord;
   readonly onDone: (result: ReceiveResult) => void;
   /** Whether anything was entered, so the page can ask before dropping it. */
   readonly onDirtyChange: (dirty: boolean) => void;
+  readonly onSavingChange?: (saving: boolean) => void;
+  readonly orderReady?: boolean;
 }) {
   const toast = useToast();
   const orderId = String(order.id);
@@ -86,6 +92,7 @@ export function OrderLines({
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const attempt = useRef(crypto.randomUUID());
+  const sending = useRef(false);
   const formRef = useRef<HTMLElement>(null);
   const idBase = useId();
   const dirty =
@@ -99,7 +106,7 @@ export function OrderLines({
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
 
-  const items = useErpResource(`entity:PurchaseOrderItem:of:${orderId}`, async (signal) => {
+  const items = useReviewResource(`entity:PurchaseOrderItem:of:${orderId}`, async (signal) => {
     const rows: ErpRecord[] = [];
     for (let page = 1; ; page += 1) {
       const result = await listEntities('PurchaseOrderItem', {
@@ -124,7 +131,9 @@ export function OrderLines({
         signal,
       });
       rows.push(...result.items);
-      if (!result.hasMore || result.items.length === 0) return rows;
+      if (result.items.length === 0 && result.hasMore)
+        throw new Error('The order lines are incomplete. Reload the order before receiving.');
+      if (!result.hasMore) return rows;
     }
   });
   const lines = useMemo(() => openLines(items.data ?? [], order), [items.data, order]);
@@ -168,6 +177,23 @@ export function OrderLines({
   const effective = new Map(lines.map((l) => [l.lineId, entryOf(l)]));
   const value = receivingValue(lines, effective, trackingOf);
   const open = lines.filter((l) => l.remaining > 0);
+  const readError = items.lastError || items.error;
+  const snapshot = JSON.stringify([ordered, currency, lines]);
+  const [baseline, setBaseline] = useState(snapshot);
+  const changed = snapshot !== baseline;
+  if (!dirty && !saving && changed) setBaseline(snapshot);
+  const ready = orderReady && !items.loading && !readError && !changed && Boolean(tracking);
+  const counted = open.filter((line) => entryQuantity(entryOf(line), trackingOf(line)) > 0);
+  const over = counted.filter(
+    (line) => entryQuantity(entryOf(line), trackingOf(line)) > line.remaining,
+  );
+  const resetDraft = () => {
+    setEntries(new Map());
+    setWarehouseId(ordered);
+    setBaseline(snapshot);
+    setError(null);
+    setProblem(null);
+  };
 
   const setEntry = (line: OpenLine, patch: Partial<LineEntry>) => {
     setEntries((prev) => new Map(prev).set(line.lineId, { ...entryOf(line), ...patch }));
@@ -182,13 +208,17 @@ export function OrderLines({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || sending.current || !orderReady || items.loading || readError || changed) return;
     if (!tracking) {
       setError(
         trackingFailed
           ? TRACKING_UNKNOWN
           : 'Still checking which items track serial numbers or batches.',
       );
+      return;
+    }
+    if (!isIsoDay(date) || date > today) {
+      setError('Choose a valid receipt date on or before today.');
       return;
     }
     const built = buildReceiveOrderPayload({
@@ -208,7 +238,9 @@ export function OrderLines({
       if (built.field) setFailedTries((n) => n + 1);
       return;
     }
+    sending.current = true;
     setSaving(true);
+    onSavingChange?.(true);
     setError(null);
     setProblem(null);
     try {
@@ -217,6 +249,7 @@ export function OrderLines({
       refreshStock();
       for (const prefix of ['entity:PurchaseOrder', 'entity:GoodsReceipt:'])
         invalidateErpResources(prefix);
+      if (result?.bill_id) invalidateErpResources('entity:Invoice:');
       toast.push(
         result?.already_received ? 'This delivery was already received' : 'Goods received',
         result?.already_received ? 'info' : 'success',
@@ -228,21 +261,19 @@ export function OrderLines({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The goods were not received.');
     } finally {
+      sending.current = false;
       setSaving(false);
+      onSavingChange?.(false);
     }
   };
 
-  if (items.error && !items.data) {
+  if (readError && !items.data) {
     return (
-      <LoadFailed
-        title="Could not load the order lines"
-        error={items.error}
-        onRetry={items.reload}
-      />
+      <LoadFailed title="Could not load the order lines" error={readError} onRetry={items.reload} />
     );
   }
   if (!items.data) return <Skeleton className="h-48" ariaLabel="Loading the order lines" />;
-  if (open.length === 0) {
+  if (open.length === 0 && !readError) {
     return (
       <EmptyState
         icon={<PackageCheckIcon />}
@@ -255,194 +286,252 @@ export function OrderLines({
   return (
     <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
       {error && <ErpFormError>{error}</ErpFormError>}
+      {readError && (
+        <LoadFailed
+          title="Could not refresh the order lines"
+          error={readError}
+          onRetry={items.reload}
+        />
+      )}
+      {changed && !saving && (
+        <ErpFormError>
+          The order changed while you were counting. Review its latest lines before receiving.
+          <Btn type="button" variant="quiet" onClick={resetDraft}>
+            Reset counts
+          </Btn>
+        </ErpFormError>
+      )}
       {trackingFailed}
       {!tracking && !trackingFailed && <p role="status">Checking serial and batch requirements…</p>}
-      <ErpSection title="Into" padded collapsible={false}>
-        <ErpGrid min="12rem" fit>
-          <Field
-            label="Warehouse"
-            hint={
-              ordered
-                ? 'The one this order is for. Change it if the goods went elsewhere.'
-                : 'Leave blank to use the company’s receiving warehouse.'
-            }
-          >
-            <RefPicker
-              entity="Warehouse"
-              name="warehouse_id"
-              value={warehouseId}
-              onChange={setWarehouseId}
-            />
-          </Field>
-          <Field label="Received on">
-            <TextInput
-              type="date"
-              value={date}
-              max={today}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </Field>
-          <Field label="Note">
-            <TextInput
-              value={notes}
-              placeholder="Delivery note, driver…"
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </Field>
-        </ErpGrid>
-      </ErpSection>
-
-      <ErpSection
-        title="What arrived"
-        count={open.length}
-        collapsible={false}
-        actions={
-          <span className={cn(chromeText.xs, 'flex gap-2')}>
-            <button
-              tabIndex={0}
-              type="button"
-              className={cn(focusRing, 'text-[var(--eh-ink,var(--accent))] hover:underline')}
-              onClick={() => resetEntries(new Map())}
-            >
-              All that is due
-            </button>
-            <button
-              tabIndex={0}
-              type="button"
-              className={cn(focusRing, 'text-ink3 hover:text-ink hover:underline')}
-              onClick={() =>
-                resetEntries(
-                  new Map(open.map((l) => [l.lineId, { ...EMPTY_ENTRY, quantity: '0' }])),
-                )
+      <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        <ErpSection title="Into" padded collapsible={false}>
+          <ErpGrid min="12rem" fit>
+            <Field
+              label="Warehouse"
+              hint={
+                ordered
+                  ? 'The one this order is for. Change it if the goods went elsewhere.'
+                  : 'Leave blank to use the company’s receiving warehouse.'
               }
             >
-              Clear
-            </button>
-          </span>
-        }
-      >
-        <ul className="divide-y divide-edge" aria-label="Order lines due">
-          {open.map((line) => {
-            const tracked = trackingOf(line);
-            const entry = entryOf(line);
-            const label = labelOf(line);
-            const quantityProblem = problemAt('quantity', line.lineId);
-            const quantityProblemId = `${idBase}-${line.lineId}-quantity`;
-            return (
-              <li
-                key={line.lineId}
-                className="flex flex-col gap-2 px-[var(--erp-panel-pad,0.75rem)] py-[var(--erp-cell-y,0.6rem)]"
+              <RefPicker
+                entity="Warehouse"
+                name="warehouse_id"
+                value={warehouseId}
+                onChange={setWarehouseId}
+              />
+            </Field>
+            <Field label="Received on">
+              <TextInput
+                type="date"
+                value={date}
+                max={today}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </Field>
+            <Field label="Note">
+              <TextInput
+                value={notes}
+                placeholder="Delivery note, driver…"
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </Field>
+          </ErpGrid>
+        </ErpSection>
+
+        <ErpSection
+          title="What arrived"
+          count={open.length}
+          collapsible={false}
+          actions={
+            <span className={cn(chromeText.xs, 'flex gap-2')}>
+              <button
+                tabIndex={0}
+                type="button"
+                className={cn(focusRing, 'text-[var(--eh-ink,var(--accent))] hover:underline')}
+                onClick={() =>
+                  resetEntries(
+                    new Map(
+                      open.map((line) => {
+                        const current = entryOf(line);
+                        return [
+                          line.lineId,
+                          {
+                            ...dueEntry(line),
+                            serials: current.serials,
+                            batch: current.batch,
+                            expiry: current.expiry,
+                          },
+                        ];
+                      }),
+                    ),
+                  )
+                }
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 flex-1">
-                    <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
-                      {label}
+                All that is due
+              </button>
+              <button
+                tabIndex={0}
+                type="button"
+                className={cn(focusRing, 'text-ink3 hover:text-ink hover:underline')}
+                onClick={() =>
+                  resetEntries(
+                    new Map(
+                      open.map((l) => [l.lineId, { ...entryOf(l), quantity: '0', serials: '' }]),
+                    ),
+                  )
+                }
+              >
+                Clear
+              </button>
+            </span>
+          }
+        >
+          <ul className="divide-y divide-edge" aria-label="Order lines due">
+            {open.map((line) => {
+              const tracked = trackingOf(line);
+              const entry = entryOf(line);
+              const remaining = line.remaining - entryQuantity(entry, tracked);
+              const label = labelOf(line);
+              const quantityProblem = problemAt('quantity', line.lineId);
+              const quantityProblemId = `${idBase}-${line.lineId}-quantity`;
+              return (
+                <li
+                  key={line.lineId}
+                  className="flex flex-col gap-2 px-[var(--erp-panel-pad,0.75rem)] py-[var(--erp-cell-y,0.6rem)]"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 flex-1">
+                      <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
+                        {label}
+                      </span>
+                      <span className={cn(chromeText.xs, 'text-ink3')}>
+                        {`Ordered ${formatQuantity(line.ordered)}${inPacks(line.ordered, line.pack)} · received ${formatQuantity(line.received)} · `}
+                        <span className="font-medium text-ink2">{`${formatQuantity(line.remaining)} due${inPacks(line.remaining, line.pack)}`}</span>
+                        {line.unitPrice > 0 &&
+                          ` · ${
+                            line.pack
+                              ? `${formatMoney(line.unitPrice * line.pack.units, currency)} a ${packLabel(line.pack)}`
+                              : `${formatMoney(line.unitPrice, currency)} each`
+                          }`}
+                      </span>
+                      <BinNote bin={binOf(line.productId, line.variantId)} className="block" />
+                      {Number.isFinite(remaining) && (
+                        <span
+                          className={cn(
+                            chromeText.xs,
+                            'block',
+                            remaining < 0 ? 'text-warn' : 'text-ink3',
+                          )}
+                        >
+                          {remaining < 0
+                            ? `${formatQuantity(-remaining)} over the order`
+                            : `${formatQuantity(remaining)} remaining after receipt`}
+                        </span>
+                      )}
                     </span>
-                    <span className={cn(chromeText.xs, 'text-ink3')}>
-                      {`Ordered ${formatQuantity(line.ordered)}${inPacks(line.ordered, line.pack)} · received ${formatQuantity(line.received)} · `}
-                      <span className="font-medium text-ink2">{`${formatQuantity(line.remaining)} due${inPacks(line.remaining, line.pack)}`}</span>
-                      {line.unitPrice > 0 &&
-                        ` · ${
-                          line.pack
-                            ? `${formatMoney(line.unitPrice * line.pack.units, currency)} a ${packLabel(line.pack)}`
-                            : `${formatMoney(line.unitPrice, currency)} each`
-                        }`}
-                    </span>
-                    <BinNote bin={binOf(line.productId, line.variantId)} className="block" />
-                  </span>
-                  {tracked.serial && (
-                    <Chip tone="accent" icon={null}>
-                      Serials
-                    </Chip>
-                  )}
-                  {tracked.batch && (
-                    <Chip tone="accent" icon={null}>
-                      Batch
-                    </Chip>
-                  )}
-                  {!tracked.serial && (
-                    <label className="flex items-center gap-1.5">
-                      <span className={cn(chromeText.xs, 'text-ink3')}>Received</span>
-                      <TextInput
-                        type="number"
-                        min={0}
-                        step="any"
-                        inputMode="decimal"
-                        aria-label={`${label}: quantity received`}
-                        aria-invalid={quantityProblem ? true : undefined}
-                        aria-describedby={quantityProblem ? quantityProblemId : undefined}
-                        className="w-24 text-end"
-                        value={entry.quantity}
-                        onChange={(e) => setEntry(line, { quantity: e.target.value })}
+                    {tracked.serial && (
+                      <Chip tone="accent" icon={null}>
+                        Serials
+                      </Chip>
+                    )}
+                    {tracked.batch && (
+                      <Chip tone="accent" icon={null}>
+                        Batch
+                      </Chip>
+                    )}
+                    {!tracked.serial && (
+                      <label className="flex items-center gap-1.5">
+                        <span className={cn(chromeText.xs, 'text-ink3')}>Received</span>
+                        <TextInput
+                          type="number"
+                          min={0}
+                          step="any"
+                          inputMode="decimal"
+                          aria-label={`${label}: quantity received`}
+                          aria-invalid={quantityProblem ? true : undefined}
+                          aria-describedby={quantityProblem ? quantityProblemId : undefined}
+                          className="w-24 text-end"
+                          value={entry.quantity}
+                          onChange={(e) => setEntry(line, { quantity: e.target.value })}
+                        />
+                      </label>
+                    )}
+                    {!tracked.serial && (
+                      <UnitSelect
+                        label={`${label}: unit received`}
+                        className="w-auto max-w-40"
+                        value={entry.pack?.name ?? ''}
+                        units={unitsOf(line)}
+                        own={itemUnits.ownUnitOf(line.productId, line.variantId)}
+                        onChange={(name) =>
+                          setEntry(line, {
+                            pack: unitsOf(line).find((unit) => unit.name === name) ?? null,
+                          })
+                        }
                       />
-                    </label>
-                  )}
-                  {!tracked.serial && (
-                    <UnitSelect
-                      label={`${label}: unit received`}
-                      className="w-auto max-w-40"
-                      value={entry.pack?.name ?? ''}
-                      units={unitsOf(line)}
-                      own={itemUnits.ownUnitOf(line.productId, line.variantId)}
-                      onChange={(name) =>
-                        setEntry(line, {
-                          pack: unitsOf(line).find((unit) => unit.name === name) ?? null,
-                        })
-                      }
-                    />
-                  )}
-                </div>
-                {!tracked.serial && (
-                  <UnitsNote
-                    className="mt-0 text-end"
-                    count={Number(entry.quantity)}
-                    unit={entry.pack ?? null}
-                    own={itemUnits.ownUnitOf(line.productId, line.variantId)}
-                  />
-                )}
-                {quantityProblem && (
-                  <p id={quantityProblemId} role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                    {quantityProblem}
-                  </p>
-                )}
-                {tracked.serial && (
-                  <div>
-                    <SerialEntry
-                      value={entry.serials}
-                      error={problemAt('serials', line.lineId)}
-                      onChange={(serials) => setEntry(line, { serials })}
-                    />
-                    <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                      {`${formatQuantity(entryQuantity(entry, tracked))} of ${formatQuantity(line.remaining)} due`}
-                    </p>
+                    )}
                   </div>
-                )}
-                {tracked.batch && entryQuantity(entry, tracked) > 0 && (
-                  <BatchInput
-                    productId={line.productId}
-                    incoming
-                    value={entry.batch}
-                    expiry={entry.expiry}
-                    error={problemAt('batch', line.lineId)}
-                    onChange={(batch) => setEntry(line, { batch })}
-                    onExpiryChange={(expiry) => setEntry(line, { expiry })}
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </ErpSection>
+                  {!tracked.serial && (
+                    <UnitsNote
+                      className="mt-0 text-end"
+                      count={Number(entry.quantity)}
+                      unit={entry.pack ?? null}
+                      own={itemUnits.ownUnitOf(line.productId, line.variantId)}
+                    />
+                  )}
+                  {quantityProblem && (
+                    <p
+                      id={quantityProblemId}
+                      role="alert"
+                      className={cn(chromeText.xs, 'text-bad')}
+                    >
+                      {quantityProblem}
+                    </p>
+                  )}
+                  {tracked.serial && (
+                    <div>
+                      <SerialEntry
+                        value={entry.serials}
+                        error={problemAt('serials', line.lineId)}
+                        onChange={(serials) => setEntry(line, { serials })}
+                      />
+                      <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
+                        {`${formatQuantity(entryQuantity(entry, tracked))} of ${formatQuantity(line.remaining)} due`}
+                      </p>
+                    </div>
+                  )}
+                  {tracked.batch && entryQuantity(entry, tracked) > 0 && (
+                    <BatchInput
+                      productId={line.productId}
+                      incoming
+                      value={entry.batch}
+                      expiry={entry.expiry}
+                      error={problemAt('batch', line.lineId)}
+                      onChange={(batch) => setEntry(line, { batch })}
+                      onExpiryChange={(expiry) => setEntry(line, { expiry })}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </ErpSection>
+      </fieldset>
 
       <ErpToolbar
         label="Receipt value"
         end={
           <>
+            <span role="status" className={cn(chromeText.sm, 'text-ink2')}>
+              {counted.length} of {open.length} lines selected
+              {over.length > 0 && ` · ${over.length} over the order`}
+            </span>
             <span className={cn(chromeText.sm, 'self-center text-ink2')}>
               Estimated value before tax{' '}
               <span className="erp-num font-semibold text-ink">{formatMoney(value, currency)}</span>
             </span>
-            <Btn variant="primary" type="submit" loading={saving} disabled={!tracking}>
+            <Btn variant="primary" type="submit" loading={saving} disabled={!ready || saving}>
               {saving ? 'Receiving…' : 'Receive goods'}
             </Btn>
           </>
