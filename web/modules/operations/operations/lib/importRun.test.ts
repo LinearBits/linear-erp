@@ -114,6 +114,21 @@ describe('uploading a file', () => {
     );
   });
 
+  it('rejects oversized rows before creating any import', async () => {
+    const plan = { records: [{ full_name: 'x'.repeat(620000) }], lines: [9], issues: [] };
+    await expect(
+      checkFile({ ...upload, plan }, () => undefined, new AbortController().signal),
+    ).rejects.toThrow('Line 9');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('rejects a check response for a different run', async () => {
+    answer = (name) => run(name === 'checkImport' ? { id: 'wrong-id' } : {});
+    await expect(checkFile(upload, () => undefined, new AbortController().signal)).rejects.toThrow(
+      'different import',
+    );
+  });
+
   it('keeps each call within the rows and the size the server takes', () => {
     const rows = Array.from({ length: 5 }, (_, i) => ({ line: i + 2, data: { name: 'محمد' } }));
     expect(uploadBatches(rows, 2).map((b) => b.length)).toEqual([2, 2, 1]);

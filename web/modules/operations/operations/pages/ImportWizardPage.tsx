@@ -69,15 +69,21 @@ export default function ImportWizardPage() {
   const target = useMemo(() => picked && withOwnFields(picked, own), [picked, own]);
 
   const [fileStep, setFileStep] = useState<Exclude<ImportStep, 'done'>>('file');
-  const step: ImportStep = runId ? 'done' : fileStep;
+  const session = useErpSession();
+  const memoryScope = session.status === 'ready' ? session.selection.tenantId : '';
+  const owner = JSON.stringify([
+    memoryScope,
+    session.status === 'ready' ? session.selection.companyId : '',
+    targetId,
+  ]);
+  const [loadedFor, setLoadedFor] = useState('');
+  const step: ImportStep = runId ? 'done' : loadedFor === owner ? fileStep : 'file';
   const [fileName, setFileName] = useState('');
   const [table, setTable] = useState<CsvTable | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<ColumnMapping>({});
   /** Fields whose column came from the last import's choices. */
   const [recalled, setRecalled] = useState<readonly string[]>([]);
-  const session = useErpSession();
-  const memoryScope = session.status === 'ready' ? session.selection.tenantId : '';
   const [choice, setChoice] = useState<Choice>(SKIP);
   const [check, setCheck] = useState<FileCheck | null>(null);
   const [starting, setStarting] = useState(false);
@@ -101,18 +107,25 @@ export default function ImportWizardPage() {
 
   const readId = useRef(0);
   const checking = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setLoadedFor('');
+    setTable(null);
+    setCheck(null);
+    setFileError(null);
+  }, [owner]);
   useEffect(
     () => () => {
       readId.current++;
       checking.current?.abort();
     },
-    [targetId, memoryScope],
+    [owner],
   );
 
   const reset = () => {
     readId.current++;
     checking.current?.abort();
     setFileStep('file');
+    setLoadedFor('');
     setFileName('');
     setTable(null);
     setFileError(null);
@@ -152,6 +165,10 @@ export default function ImportWizardPage() {
         return;
       }
       setFileName(file.name);
+      setLoadedFor(owner);
+      setChoice(SKIP);
+      setCheck(null);
+      setStartError(null);
       setTable(parsed);
       const recall = applyRememberedMapping(
         loadRememberedMapping(memoryScope, target.id),
@@ -173,11 +190,13 @@ export default function ImportWizardPage() {
   );
   const missing = target ? unmappedRequired(target.fields, mapping) : [];
 
-  const match = target ? settleMatch(choice, target, mapping) : SKIP;
   const canUpdate = target !== null && can(`${target.resource}:edit`);
+  const match = target
+    ? settleMatch(choice.onMatch === 'update' && !canUpdate ? SKIP : choice, target, mapping)
+    : SKIP;
 
   const checkRows = async () => {
-    if (!target || !plan) return;
+    if (!target || !plan || missing.length || loadedFor !== owner) return;
     checking.current?.abort();
     const controller = new AbortController();
     checking.current = controller;
@@ -200,15 +219,28 @@ export default function ImportWizardPage() {
   };
 
   const start = async () => {
-    if (check?.state !== 'ready') return;
+    if (
+      check?.state !== 'ready' ||
+      starting ||
+      loadedFor !== owner ||
+      check.run.entity !== target?.entity ||
+      (check.run.on_match === 'update' && !canUpdate)
+    )
+      return;
+    const id = readId.current;
     setStarting(true);
     setStartError(null);
     try {
       await moveImport('startImport', check.run.id);
       invalidateErpResources('entity:ImportHistory:');
-      setRunId(check.run.id);
+      if (readId.current === id) {
+        setLoadedFor('');
+        setTable(null);
+        setCheck(null);
+        setRunId(check.run.id);
+      }
     } catch (err) {
-      setStartError(errorText(err, 'The import could not start.'));
+      if (readId.current === id) setStartError(errorText(err, 'The import could not start.'));
     } finally {
       setStarting(false);
     }
@@ -227,6 +259,7 @@ export default function ImportWizardPage() {
         <Btn
           variant="ghost"
           icon={<ArrowLeftIcon className="size-3.5 rtl:-scale-x-100" />}
+          disabled={starting}
           onClick={() => guard(() => choose(null))}
         >
           All imports
@@ -285,15 +318,19 @@ export default function ImportWizardPage() {
           </ErpSection>
         )}
 
-        {step === 'map' && table && (
+        {step === 'map' && table && plan && (
           <ColumnMapper
             target={target}
             table={table}
+            plan={plan}
             fileName={fileName}
             mapping={mapping}
             recalled={recalled}
             missing={missing}
-            onMappingChange={setMapping}
+            onMappingChange={(change) => {
+              setMapping(change);
+              setRecalled([]);
+            }}
             onForget={() => {
               forgetRememberedMapping(memoryScope, target.id);
               setMapping(autoMap(table.headers, target.fields));
@@ -326,6 +363,7 @@ export default function ImportWizardPage() {
             startError={startError}
             onBack={() => {
               checking.current?.abort();
+              setCheck(null);
               setFileStep('map');
             }}
             onRetry={() => void checkRows()}

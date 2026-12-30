@@ -90,6 +90,62 @@ async function uploadCustomers(container: HTMLElement) {
 }
 
 describe('ImportWizardPage', () => {
+  it('previews another source line and identifies local problems before sending any rows', async () => {
+    const { container } = renderWizard();
+    const file = new File(
+      ['Name,Email,Email\nAmira,amira@example.com,other@example.com\n\nOmar,bad,omar@example.com'],
+      'customers.csv',
+    );
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    const sample = await screen.findByLabelText('Sample row');
+    fireEvent.change(sample, { target: { value: '1' } });
+    expect(screen.getByText('Omar')).toBeTruthy();
+    expect(screen.getByText(/Line 4 · Email "bad"/)).toBeTruthy();
+    expect(screen.getByText(/1 row passes local checks/)).toBeTruthy();
+    const email = screen.getByLabelText('Column for Email');
+    expect(screen.getAllByRole('option', { name: 'Email (column 3)' }).length).toBeGreaterThan(0);
+    fireEvent.change(email, { target: { value: '2' } });
+    expect(screen.getByText('omar@example.com')).toBeTruthy();
+    expect(screen.getByText(/2 rows pass local checks/)).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('prevents assigning a mapped source column to a second field', async () => {
+    const { container } = renderWizard();
+    await uploadCustomers(container);
+    const email = screen.getByLabelText('Column for Email');
+    expect(email.querySelector<HTMLOptionElement>('option[value="0"]')?.disabled).toBe(true);
+    fireEvent.change(email, { target: { value: '0' } });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Check the rows' }).disabled).toBe(
+      true,
+    );
+  });
+
+  it('discards a loaded file on browser navigation to another import target', async () => {
+    const Back = () => {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => void navigate(-1)}>
+          Previous target
+        </button>
+      );
+    };
+    const { container } = render(
+      <MemoryRouter
+        initialEntries={[
+          '/erp/operations/import-wizard?target=vendors',
+          '/erp/operations/import-wizard?target=customers',
+        ]}
+      >
+        <Back />
+        <ImportWizardPage />
+      </MemoryRouter>,
+    );
+    await uploadCustomers(container);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous target' }));
+    expect(screen.getByRole('region', { name: 'Upload a CSV file' })).toBeTruthy();
+    expect(screen.queryByText('Amira Hassan')).toBeNull();
+  });
   it('offers every import the viewer may run and lands on the file step after a pick', () => {
     renderWizard('/erp/operations/import-wizard');
     expect(screen.getByRole('list', { name: 'What to import' })).toBeTruthy();

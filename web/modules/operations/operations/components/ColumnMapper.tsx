@@ -1,17 +1,20 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { HistoryIcon } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
-import { formatCount, formatList } from '@erp/kit/format';
+import { countOf, formatCount, formatList } from '@erp/kit/format';
 import { ErpSection, ErpToolbar } from '@erp/components/PageKit';
 import type { CsvTable } from '../lib/csvParse';
 import type { ImportField, ImportTarget } from '../lib/importCatalog';
-import { mappedColumn, type ColumnMapping } from '../lib/importPlan';
+import { mappedColumn, type ColumnMapping, type ImportPlan } from '../lib/importPlan';
 
 const CELL = 'px-[var(--erp-cell-x,0.75rem)] py-[var(--erp-cell-y,0.375rem)]';
 
 /** `mapping` with `key` taking file column `column`, or left empty when it is negative. */
 function withColumn(mapping: ColumnMapping, key: string, column: number): ColumnMapping {
   const next: Record<string, number> = { ...mapping };
+  for (const [field, index] of Object.entries(next)) {
+    if (index === column && field !== key) delete next[field];
+  }
   if (column < 0) delete next[key];
   else next[key] = column;
   return next;
@@ -24,6 +27,7 @@ function withColumn(mapping: ColumnMapping, key: string, column: number): Column
 export function ColumnMapper({
   target,
   table,
+  plan,
   fileName,
   mapping,
   recalled,
@@ -36,6 +40,7 @@ export function ColumnMapper({
 }: {
   readonly target: ImportTarget;
   readonly table: CsvTable;
+  readonly plan: ImportPlan;
   readonly fileName: string;
   readonly mapping: ColumnMapping;
   readonly recalled: readonly string[];
@@ -48,6 +53,9 @@ export function ColumnMapper({
   readonly children?: ReactNode;
 }) {
   const missingId = useId();
+  const [sampleRow, setSampleRow] = useState(0);
+  const used = new Map(Object.entries(mapping).map(([key, index]) => [index, key]));
+  const duplicates = new Set(table.headers.filter((name, i) => table.headers.indexOf(name) !== i));
   return (
     <ErpSection
       id="match-columns"
@@ -85,14 +93,29 @@ export function ColumnMapper({
                 Column in the file
               </th>
               <th scope="col" className={cn(chromeText.xs, CELL, 'font-medium text-ink3')}>
-                First row
+                {table.rows.length > 1 ? (
+                  <select
+                    aria-label="Sample row"
+                    value={sampleRow}
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    onChange={(event) => setSampleRow(Number(event.target.value))}
+                  >
+                    {table.lines.map((line, index) => (
+                      <option value={index} key={line}>
+                        Line {formatCount(line)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  'First row'
+                )}
               </th>
             </tr>
           </thead>
           <tbody>
             {target.fields.map((field) => {
               const column = mappedColumn(mapping, field.key);
-              const sample = column === null ? '' : (table.rows[0]?.[column] ?? '');
+              const sample = column === null ? '' : (table.rows[sampleRow]?.[column] ?? '');
               const absent = field.required && column === null;
               return (
                 <tr key={field.key} className="border-t border-edge">
@@ -120,8 +143,12 @@ export function ColumnMapper({
                     >
                       <option value={-1}>— Leave empty —</option>
                       {table.headers.map((header, i) => (
-                        <option key={`${header}-${i}`} value={i}>
-                          {header}
+                        <option
+                          key={`${header}-${i}`}
+                          value={i}
+                          disabled={used.has(i) && used.get(i) !== field.key}
+                        >
+                          {duplicates.has(header) ? `${header} (column ${i + 1})` : header}
                         </option>
                       ))}
                     </select>
@@ -137,6 +164,27 @@ export function ColumnMapper({
       </div>
       {children && (
         <div className="border-t border-edge px-[var(--erp-cell-x,0.75rem)] py-3">{children}</div>
+      )}
+      {missing.length === 0 && (
+        <div className={cn(chromeText.sm, 'border-t border-edge px-3 py-2 text-ink2')}>
+          <p role="status">
+            {countOf(plan.records.length, 'row')} {plan.records.length === 1 ? 'passes' : 'pass'}{' '}
+            local checks · {formatCount(plan.issues.length)} with problems ·{' '}
+            {countOf(table.headers.length - used.size, 'unmapped column')}
+          </p>
+          {plan.issues.length > 0 && (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-warn">Show file problems</summary>
+              <ul className="max-h-48 overflow-auto">
+                {plan.issues.map((issue) => (
+                  <li key={issue.line} className="py-1">
+                    Line {formatCount(issue.line)} · {issue.message}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
       )}
       <ErpToolbar
         label="Next step"
