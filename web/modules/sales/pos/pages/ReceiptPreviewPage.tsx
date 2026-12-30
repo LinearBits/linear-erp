@@ -1,23 +1,31 @@
-import { lazy, Suspense, useRef, useState } from 'react';
-import { LayoutTemplateIcon, PencilIcon, PrinterIcon, ReceiptTextIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { lazy, Suspense, useState } from 'react';
+import { LayoutTemplateIcon, PencilIcon, ReceiptTextIcon } from 'lucide-react';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpSection, SplitView } from '@erp/components/PageKit';
-import { LoadFailed } from '@erp/components/HubParts';
+import { ErpGrid, SplitView } from '@erp/components/PageKit';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { PAPER, ReceiptPreviewFrame } from '../components/ReceiptPreviewFrame';
+import { loadPages } from '../lib/loadPages';
 import { Segments } from '@erp/components/Segments';
 
 const ReceiptStarterSheet = lazy(() =>
   import('../components/ReceiptStarterSheet').then((m) => ({ default: m.ReceiptStarterSheet })),
 );
 
-const PAPER: Readonly<Record<string, string>> = { '80': '80 mm', '58': '58 mm', A4: 'A4' };
 const LANGUAGES: readonly ('en' | 'ar')[] = ['en', 'ar'];
 
 /**
@@ -29,35 +37,35 @@ export default function ReceiptPreviewPage() {
   const can = useErpCan();
   const [language, setLanguage] = useQueryParam<'en' | 'ar'>('lang', 'en', { allowed: LANGUAGES });
   const [templateId, setTemplate] = useQueryParam('template', '');
-  const frame = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(480);
+  const [query, setQuery] = useQueryText('q');
+  const [paper, setPaper] = useQueryParam('paper', '');
+  const [compare, setCompare] = useQueryParam('compare', '');
   const [choosing, setChoosing] = useState(false);
   const canCreate = can('receipt_templates:create');
-  const templates = useErpResource('entity:ReceiptTemplate:pos-preview', (signal) =>
-    listEntities('ReceiptTemplate', {
-      sort: 'name',
-      size: 100,
-      fields: ['id', 'name', 'paper_size', 'is_default', 'is_active'],
+  const templates = useErpResource('entity:ReceiptTemplate:pos-preview', async (signal) => {
+    const result = await loadPages(
+      'ReceiptTemplate',
+      {
+        sort: 'name',
+        fields: ['id', 'name', 'paper_size', 'is_default', 'is_active', 'updated_at'],
+      },
       signal,
-    }),
-  );
+    );
+    return { items: result.rows, total: result.total };
+  });
   const rows = templates.data?.items ?? [];
-  const chosen =
-    rows.find((t) => t.id === templateId) ?? rows.find((t) => t['is_default'] === true) ?? rows[0];
-  const id = typeof chosen?.id === 'string' ? chosen.id : '';
-  const preview = useErpResource(
-    id ? `pos:template-preview:${id}:${language}` : null,
-    async (signal) => {
-      const res = await callErpFunction<Record<string, unknown> | null>(
-        'previewReceiptTemplate',
-        { template_id: id, language: language === 'ar' ? 'ar' : '' },
-        signal,
-      );
-      const html = typeof res?.['html'] === 'string' ? res['html'] : '';
-      if (!html) throw new Error('The server returned no preview.');
-      return html;
-    },
+  const term = query.trim().toLowerCase();
+  const visible = rows.filter(
+    (row) =>
+      (!paper || String(row['paper_size'] ?? '').toUpperCase() === paper) &&
+      (!term || pickRecordLabel(row).toLowerCase().includes(term)),
   );
+  const chosen = templateId
+    ? rows.find((t) => t.id === templateId)
+    : (rows.find((t) => t['is_default'] === true && t['is_active'] !== false) ??
+      rows.find((t) => t['is_active'] !== false) ??
+      rows[0]);
+  const id = typeof chosen?.id === 'string' ? chosen.id : '';
 
   return (
     <ErpPage
@@ -77,6 +85,15 @@ export default function ReceiptPreviewPage() {
               { value: 'ar', label: 'Arabic' },
             ]}
           />
+          {id && (
+            <Btn
+              variant="quiet"
+              aria-pressed={compare === '1'}
+              onClick={() => setCompare(compare === '1' ? null : '1')}
+            >
+              Compare languages
+            </Btn>
+          )}
           {id && can('receipt_templates:update') && (
             <ButtonLink
               to={`${erpModulePath('pos', 'receipt-templates')}?record=${encodeURIComponent(id)}`}
@@ -139,102 +156,109 @@ export default function ReceiptPreviewPage() {
               }
             />
           ) : (
-            <ul aria-label="Receipt templates" className="flex flex-col p-1.5">
-              {rows.map((t) => (
-                <li key={String(t.id)}>
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    aria-pressed={t.id === id}
-                    onClick={() => setTemplate(String(t.id))}
-                    className={cn(
-                      focusRing,
-                      chromeText.sm,
-                      'flex min-h-8 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-panel2',
-                      t.id === id && 'bg-[var(--eh-soft)] text-[var(--eh-ink)]',
-                    )}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{pickRecordLabel(t)}</span>
-                    <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>
-                      {[
-                        PAPER[String(t['paper_size'] ?? '')] ?? '',
-                        t['is_default'] === true ? 'Default' : '',
-                        t['is_active'] === false ? 'Off' : '',
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="flex flex-col gap-2 p-1.5">
+              <SearchField
+                label="Search templates"
+                placeholder="Template name"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                slashFocus
+              />
+              <select
+                aria-label="Paper size"
+                className={INPUT_CLS}
+                value={paper}
+                onChange={(event) => setPaper(event.target.value)}
+              >
+                <option value="">All paper sizes</option>
+                {Object.entries(PAPER).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {visible.length === 0 && (
+                <NoMatches
+                  query={query}
+                  onClear={() => {
+                    setPaper(null);
+                    setQuery('');
+                  }}
+                />
+              )}
+              <ul aria-label="Receipt templates" className="flex flex-col">
+                {visible.map((t) => (
+                  <li key={String(t.id)}>
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      aria-pressed={t.id === id}
+                      onClick={() => setTemplate(String(t.id))}
+                      className={cn(
+                        focusRing,
+                        chromeText.sm,
+                        'flex min-h-8 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-start hover:bg-panel2',
+                        t.id === id && 'bg-[var(--eh-soft)] text-[var(--eh-ink)]',
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{pickRecordLabel(t)}</span>
+                      <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>
+                        {[
+                          PAPER[String(t['paper_size'] ?? '').toUpperCase()] ?? '',
+                          t['is_default'] === true ? 'Default' : '',
+                          t['is_active'] === false ? 'Off' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {templates.data && templates.data.total > rows.length && (
+                <p
+                  className={cn(chromeText.xs, 'text-warn')}
+                >{`Showing the first ${rows.length} of ${templates.data.total} templates.`}</p>
+              )}
+            </div>
           )
         }
       >
-        <ErpSection
-          id="preview"
-          title={chosen ? pickRecordLabel(chosen) : 'Preview'}
-          description={
-            chosen
-              ? [
-                  PAPER[String(chosen['paper_size'] ?? '')],
-                  language === 'ar' ? 'Arabic' : 'English',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')
-              : undefined
-          }
-          collapsible={false}
-          landmark
-          padded
-          resetKeys={[id, language]}
-          actions={
-            preview.data && (
-              <Btn
-                size="xs"
-                variant="ghost"
-                icon={<PrinterIcon className="size-3" />}
-                onClick={() => frame.current?.contentWindow?.print()}
-              >
-                Test print
-              </Btn>
-            )
-          }
-        >
-          {!id ? (
-            <EmptyState
-              className="py-8"
-              icon={<ReceiptTextIcon />}
-              title={templates.loading ? 'Loading the templates' : 'Choose a template'}
-              hint="Its sample receipt prints here as checkout would print it."
-            />
-          ) : preview.error ? (
-            <LoadFailed
-              bare
-              title="Could not load the preview."
-              error={preview.error}
-              onRetry={preview.reload}
-            />
-          ) : !preview.data ? (
-            <Skeleton className="h-96 w-full" ariaLabel="Loading the preview" />
-          ) : (
-            // The server's sample receipt; no scripts run inside it.
-            <iframe
-              ref={frame}
-              title="Receipt preview"
-              sandbox="allow-same-origin allow-modals"
-              srcDoc={preview.data}
-              onLoad={() => {
-                const doc = frame.current?.contentDocument;
-                if (doc) {
-                  setHeight(Math.min(1600, Math.max(240, doc.documentElement.scrollHeight + 8)));
-                }
-              }}
-              style={{ height }}
-              className="mx-auto block w-full max-w-md rounded-[var(--radius)] border border-edge bg-panel"
-            />
-          )}
-        </ErpSection>
+        {!id || !chosen ? (
+          <EmptyState
+            className="py-8"
+            icon={<ReceiptTextIcon />}
+            title={
+              templates.loading
+                ? 'Loading the templates'
+                : templateId
+                  ? 'Template unavailable'
+                  : 'Choose a template'
+            }
+            hint="Its sample receipt prints here as checkout would print it."
+            action={
+              templateId &&
+              !templates.loading && (
+                <Btn variant="quiet" onClick={() => setTemplate(null)}>
+                  Choose the default
+                </Btn>
+              )
+            }
+          />
+        ) : (
+          <ErpGrid min="18rem" align="start">
+            <ReceiptPreviewFrame key={`${id}:${language}`} template={chosen} language={language} />
+            {compare === '1' && (
+              <ReceiptPreviewFrame
+                key={`${id}:comparison:${language}`}
+                template={chosen}
+                language={language === 'en' ? 'ar' : 'en'}
+                comparison
+              />
+            )}
+          </ErpGrid>
+        )}
       </SplitView>
       {choosing && (
         <Suspense fallback={null}>

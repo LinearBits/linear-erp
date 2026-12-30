@@ -4,7 +4,8 @@ import { Navigate, useHref } from 'react-router-dom';
 import { Notice } from '@linearbits/sdk/ui';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { SearchField } from '@erp/components/HubParts';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack } from '@erp/components/PageKit';
@@ -20,9 +21,18 @@ export default function CustomerDisplayPage() {
   const can = useErpCan();
   const [registerId] = useQueryParam('register', '');
   const registers = useRegisters();
-  const [blocked, setBlocked] = useState(false);
+  const [blocked, setBlocked] = useState('');
+  const [query, setQuery] = useQueryText('q');
   const screen = useHref(ERP_PATHS.posCustomerScreen);
   const rows = registers.data?.items ?? [];
+  const term = query.trim().toLowerCase();
+  const matches = rows.filter((register) =>
+    [register['name'], register['register_number']].some((value) =>
+      String(value ?? '')
+        .toLowerCase()
+        .includes(term),
+    ),
+  );
 
   if (registerId) {
     return (
@@ -39,7 +49,7 @@ export default function CustomerDisplayPage() {
       `customer-display-${id}`,
       'popup,width=1024,height=768',
     );
-    setBlocked(opened === null);
+    setBlocked(opened === null ? id : '');
   };
 
   return (
@@ -65,13 +75,33 @@ export default function CustomerDisplayPage() {
             badgeTone="warning"
             title="The browser blocked the new window"
             description="Allow pop-ups for this site, then choose the register again."
+            actions={
+              <ButtonLink
+                to={`${ERP_PATHS.posCustomerScreen}?register=${encodeURIComponent(blocked)}`}
+              >
+                Open in this tab
+              </ButtonLink>
+            }
           />
         )}
         <PickList
           id="pick-register"
           title="Which register does the shopper face?"
           what="the registers"
-          options={rows.map((register) => ({
+          actions={
+            rows.length > 1 && (
+              <SearchField
+                label="Search registers"
+                placeholder="Name or register number"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                slashFocus
+                className="w-52 max-w-full"
+              />
+            )
+          }
+          options={matches.map((register) => ({
             id: String(register.id ?? ''),
             label: String(register['name'] ?? register['register_number'] ?? 'Register'),
           }))}
@@ -79,16 +109,24 @@ export default function CustomerDisplayPage() {
           error={registers.error}
           onRetry={registers.reload}
           onPick={openFor}
-          empty={{
-            icon: <MonitorSmartphoneIcon />,
-            title: 'No active registers',
-            hint: 'A display follows the till ringing up on one register.',
-            action: can('registers:create') ? (
-              <ButtonLink to={erpModulePath('pos', 'registers')} size="xs" variant="primary">
-                Add a register
-              </ButtonLink>
-            ) : undefined,
-          }}
+          empty={
+            term && rows.length
+              ? {
+                  icon: <MonitorSmartphoneIcon />,
+                  title: 'No matching registers',
+                  hint: 'Check the register name or number.',
+                }
+              : {
+                  icon: <MonitorSmartphoneIcon />,
+                  title: 'No active registers',
+                  hint: 'A display follows the till ringing up on one register.',
+                  action: can('registers:create') ? (
+                    <ButtonLink to={erpModulePath('pos', 'registers')} size="xs" variant="primary">
+                      Add a register
+                    </ButtonLink>
+                  ) : undefined,
+                }
+          }
         />
       </ErpStack>
     </ErpPage>

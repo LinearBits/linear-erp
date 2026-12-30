@@ -624,7 +624,28 @@ describe('Customer display', () => {
     show(<CustomerDisplayPage />);
     pick();
     expect(screen.getByText('The browser blocked the new window')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open in this tab' }).getAttribute('href')).toBe(
+      '/erp/pos/customer-screen?register=reg-1',
+    );
     opened.mockRestore();
+  });
+
+  it('finds a register by its number before opening its display', () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: {
+        items: [
+          { id: 'r1', name: 'Front till', register_number: 'A-1' },
+          { id: 'r2', name: 'Back till', register_number: 'B-2' },
+        ],
+        total: 2,
+      },
+    });
+    show(<CustomerDisplayPage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search registers' }), {
+      target: { value: 'b-2' },
+    });
+    expect(screen.queryByRole('button', { name: 'Front till' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back till' })).toBeTruthy();
   });
 });
 
@@ -1113,6 +1134,50 @@ describe('Tips report', () => {
 });
 
 describe('Receipt preview', () => {
+  it('chooses the active template and compares both languages with print disabled until load', () => {
+    state.reads.set('entity:ReceiptTemplate:pos-preview', {
+      data: {
+        items: [
+          { id: 'off', name: 'Old template', is_default: true, is_active: false, paper_size: '80' },
+          { id: 'current', name: 'Counter', is_active: true, paper_size: 'A4' },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('pos:template-preview:current:en', { data: '<p>English</p>' });
+    state.reads.set('pos:template-preview:current:ar', { data: '<p>Arabic</p>' });
+    show(<ReceiptPreviewPage />);
+    expect(screen.getByRole('button', { name: /Counter/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+    const frame = screen.getByTitle('Receipt preview');
+    expect(frame.getAttribute('srcdoc')).toContain('English');
+    expect(frame.getAttribute('sandbox')).toBe('allow-same-origin allow-modals');
+    expect(screen.getByRole('button', { name: 'Test print' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare languages' }));
+    expect(screen.getByTitle('Receipt preview in Arabic').getAttribute('srcdoc')).toContain(
+      'Arabic',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Paper size' }), {
+      target: { value: '80' },
+    });
+    expect(screen.queryByRole('button', { name: /Counter/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Old template/ })).toBeTruthy();
+  });
+
+  it('does not print a different template when a bookmarked template is missing', () => {
+    state.reads.set('entity:ReceiptTemplate:pos-preview', {
+      data: { items: [{ id: 'tpl-1', name: 'Counter' }], total: 1 },
+    });
+    show(<ReceiptPreviewPage />, '/?template=missing');
+    expect(screen.getByText('Template unavailable')).toBeTruthy();
+    expect(screen.queryByTitle('Receipt preview')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the default' }));
+    expect(screen.getByRole('button', { name: /Counter/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
   it('lists the templates and previews the default', () => {
     state.reads.set('entity:ReceiptTemplate:pos-preview', {
       data: {
