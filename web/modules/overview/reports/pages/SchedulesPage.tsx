@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   CalendarClockIcon,
+  CopyIcon,
   HistoryIcon,
   LayoutTemplateIcon,
   PencilIcon,
@@ -14,6 +15,7 @@ import {
   Chip,
   cn,
   EmptyStatePresentational,
+  INPUT_CLS,
   Notice,
   Skeleton,
   useToast,
@@ -22,7 +24,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -34,6 +36,7 @@ import {
   newDraft,
   onItsWay,
   reportLabel,
+  runOutcome,
   whenLabel,
   type ReportChoice,
   type Schedule,
@@ -62,6 +65,7 @@ function ScheduleRow({
   onActive,
   onSend,
   onEdit,
+  onDuplicate,
   onHistory,
   onDelete,
 }: {
@@ -73,6 +77,7 @@ function ScheduleRow({
   readonly onActive: (active: boolean) => void;
   readonly onSend: () => void;
   readonly onEdit: () => void;
+  readonly onDuplicate?: (() => void) | undefined;
   readonly onHistory: () => void;
   readonly onDelete: () => void;
 }) {
@@ -142,6 +147,18 @@ function ScheduleRow({
             >
               Change
             </Btn>
+            {onDuplicate && (
+              <Btn
+                size="xs"
+                variant="quiet"
+                disabled={busy}
+                icon={<CopyIcon aria-hidden="true" className="size-3" />}
+                aria-label={`Duplicate ${name}`}
+                onClick={onDuplicate}
+              >
+                Duplicate
+              </Btn>
+            )}
           </>
         )}
         <Btn
@@ -192,8 +209,26 @@ export default function SchedulesPage() {
   const [history, setHistory] = useState<Schedule | null>(null);
   const [asked, setAsked] = useState<Asked | null>(null);
   const [busy, setBusy] = useState(false);
+  const acting = useRef(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('');
   const linked = params.get(NEW);
   const canAdd = canEdit && (data?.reports.length ?? 0) > 0;
+  const term = query.trim().toLowerCase();
+  const visible = (data?.schedules ?? []).filter((schedule) => {
+    if (filter === 'active' && !schedule.active) return false;
+    if (filter === 'paused' && schedule.active) return false;
+    if (filter === 'failed' && (!schedule.last_run || runOutcome(schedule.last_run).tone !== 'bad'))
+      return false;
+    return (
+      !term ||
+      [
+        schedule.name,
+        reportLabel(schedule, data?.reports ?? NO_REPORTS),
+        ...schedule.recipients,
+      ].some((text) => text.toLowerCase().includes(term))
+    );
+  });
 
   const sending = data?.schedules.some((s) => onItsWay(s.last_run, Date.now())) === true;
   useEffect(() => {
@@ -212,6 +247,8 @@ export default function SchedulesPage() {
   }, [linked, data, canAdd, update]);
 
   const act = async (work: () => Promise<unknown>, done: string, failed: string) => {
+    if (acting.current) return;
+    acting.current = true;
     setBusy(true);
     try {
       await work();
@@ -220,6 +257,7 @@ export default function SchedulesPage() {
     } catch (err) {
       toast.push(said(err, failed), 'error');
     } finally {
+      acting.current = false;
       setBusy(false);
       reload();
     }
@@ -333,28 +371,75 @@ export default function SchedulesPage() {
             <ErpSection
               title="Schedules"
               description={`${countOf(data.schedules.filter((s) => s.active).length, 'schedule')} on`}
-              count={data.schedules.length}
+              count={visible.length}
+              actions={
+                <>
+                  <SearchField
+                    label="Search schedules"
+                    placeholder="Name, report or recipient"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-56 max-w-full"
+                    slashFocus
+                  />
+                  <select
+                    aria-label="Schedule status"
+                    className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                    value={filter}
+                    onChange={(event) => setFilter(event.target.value)}
+                  >
+                    <option value="">All schedules</option>
+                    <option value="active">On</option>
+                    <option value="paused">Paused</option>
+                    <option value="failed">Last delivery failed</option>
+                  </select>
+                </>
+              }
               landmark
             >
-              <ul className="m-0 list-none divide-y divide-edge/60 p-0">
-                {data.schedules.map((schedule) => (
-                  <ScheduleRow
-                    key={schedule.id}
-                    schedule={schedule}
-                    reports={data.reports}
-                    canEdit={canEdit}
-                    emailReady={data.email_ready}
-                    busy={busy}
-                    onActive={(active) => setActive(schedule, active)}
-                    onSend={() =>
-                      setAsked({ what: 'send', schedule, requestId: crypto.randomUUID() })
-                    }
-                    onEdit={() => setEditing(draftFrom(schedule))}
-                    onHistory={() => setHistory(schedule)}
-                    onDelete={() => setAsked({ what: 'delete', schedule })}
-                  />
-                ))}
-              </ul>
+              {visible.length === 0 ? (
+                <NoMatches
+                  title="No matching schedules"
+                  onClear={() => {
+                    setQuery('');
+                    setFilter('');
+                  }}
+                />
+              ) : (
+                <ul className="m-0 list-none divide-y divide-edge/60 p-0">
+                  {visible.map((schedule) => (
+                    <ScheduleRow
+                      key={schedule.id}
+                      schedule={schedule}
+                      reports={data.reports}
+                      canEdit={canEdit}
+                      emailReady={data.email_ready}
+                      busy={busy}
+                      onActive={(active) => setActive(schedule, active)}
+                      onSend={() =>
+                        setAsked({ what: 'send', schedule, requestId: crypto.randomUUID() })
+                      }
+                      onEdit={() => setEditing(draftFrom(schedule))}
+                      onDuplicate={
+                        data.reports.some((report) => report.id === schedule.report)
+                          ? () =>
+                              setEditing({
+                                ...draftFrom(schedule),
+                                id: crypto.randomUUID(),
+                                isNew: true,
+                                name: schedule.name ? `Copy of ${schedule.name}`.slice(0, 80) : '',
+                                recipients: '',
+                                active: false,
+                              })
+                          : undefined
+                      }
+                      onHistory={() => setHistory(schedule)}
+                      onDelete={() => setAsked({ what: 'delete', schedule })}
+                    />
+                  ))}
+                </ul>
+              )}
             </ErpSection>
           )}
         </ErpStack>
