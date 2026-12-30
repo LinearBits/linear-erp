@@ -11,7 +11,7 @@ import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import type { CheckState, CloseCheck } from '../lib/periodClose';
 
-const STATE_ICON: Readonly<
+export const CHECK_STATES: Readonly<
   Record<CheckState, { icon: LucideIcon; className: string; label: string }>
 > = {
   ok: { icon: CheckCircle2Icon, className: 'text-good', label: 'Done' },
@@ -34,7 +34,7 @@ export function CloseChecklist({
   return (
     <ol className="m-0 flex list-none flex-col p-0">
       {checks.map((check) => {
-        const meta = STATE_ICON[check.state];
+        const meta = CHECK_STATES[check.state];
         const Icon = meta.icon;
         const verb = check.state === 'ok' ? 'View' : 'Review';
         return (

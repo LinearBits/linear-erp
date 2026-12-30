@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { erpModulePath } from '@erp/erpPaths';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { collectPages } from '@erp/kit/collectPages';
 import { formatMoney } from '@erp/kit/format';
@@ -44,7 +44,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
   const end = period?.end ?? '';
 
   const canJournals = can('journalentry:view');
-  const journals = useErpResource<EntityPage>(
+  const journals = useReviewResource<EntityPage>(
     period && canJournals ? `entity:JournalEntry:unposted:${start}:${end}` : null,
     (signal) =>
       listEntities('JournalEntry', {
@@ -55,16 +55,16 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         signal,
       }),
   );
-  const schedules = useErpResource<JournalSchedules>(
+  const schedules = useReviewResource<JournalSchedules>(
     canJournals ? 'fn:getJournalSchedules:' : null,
     (signal) => callErpFunction<JournalSchedules>('getJournalSchedules', {}, signal),
   );
-  const saleJournals = useErpResource<PendingSaleJournals>(
+  const saleJournals = useReviewResource<PendingSaleJournals>(
     canJournals ? 'fn:listPendingSaleJournals:' : null,
     (signal) =>
       callErpFunction<PendingSaleJournals>('listPendingSaleJournals', { limit: 50 }, signal),
   );
-  const expenses = useErpResource<OpenExpenses>(
+  const expenses = useReviewResource<OpenExpenses>(
     period && can('expense:view') ? `entity:Expense:close:${start}:${end}` : null,
     async (signal) => {
       const [pending, approved] = await Promise.all([
@@ -74,7 +74,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
       return { pending, approved };
     },
   );
-  const supplierCredits = useErpResource<EntityPage>(
+  const supplierCredits = useReviewResource<EntityPage>(
     can('invoice:view') ? 'entity:Invoice:finance-close-supplier-credits' : null,
     (signal) =>
       listEntities('Invoice', {
@@ -88,7 +88,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     'getTrialBalance',
     period && canJournals ? { to: end } : null,
   );
-  const subledger = useErpResource<SubledgerReconciliation>(
+  const subledger = useReviewResource<SubledgerReconciliation>(
     period && can('report:view') ? `fn:getSubledgerReconciliation:${end}` : null,
     (signal) =>
       callErpFunction<SubledgerReconciliation>(
@@ -97,7 +97,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         signal,
       ),
   );
-  const depreciation = useErpResource<EntityPage>(
+  const depreciation = useReviewResource<EntityPage>(
     assetsOn && can('depreciationschedule:view')
       ? 'entity:DepreciationSchedule:finance-close-active'
       : null,
@@ -109,7 +109,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         signal,
       }),
   );
-  const lastDepreciation = useErpResource<EntityPage>(
+  const lastDepreciation = useReviewResource<EntityPage>(
     assetsOn && can('depreciationentries:view')
       ? 'entity:DepreciationEntry:finance-close-latest'
       : null,
@@ -121,7 +121,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
         signal,
       }),
   );
-  const signOffs = useErpResource<EntityPage>(
+  const signOffs = useReviewResource<EntityPage>(
     canJournals ? 'entity:BankSignOff:finance-close' : null,
     (signal) =>
       listEntities('BankSignOff', {
@@ -134,7 +134,7 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
   );
 
   const canTax = can('taxreport:view');
-  const filedReturns = useErpResource<readonly TaxDueReturn[]>(
+  const filedReturns = useReviewResource<readonly TaxDueReturn[]>(
     period && canTax ? 'entity:TaxReport:close-tax-due' : null,
     async (signal) => {
       const result = await collectPages((page, size) =>
@@ -228,10 +228,24 @@ export function useCloseChecks(period: FiscalPeriodRow | null | undefined, today
     filedReturns.reload();
   };
 
+  const reads = [
+    journals,
+    schedules,
+    saleJournals,
+    expenses,
+    supplierCredits,
+    trial,
+    subledger,
+    depreciation,
+    lastDepreciation,
+    signOffs,
+    filedReturns,
+  ];
   return {
     checks,
     journals,
-    loading: journals.loading || trial.loading,
+    loading: reads.some((read) => read.loading),
+    failed: reads.some((read) => read.error || read.lastError),
     readTimes: [
       ...(canJournals ? [schedules.updatedAt, saleJournals.updatedAt, signOffs.updatedAt] : []),
       ...(period && canJournals ? [journals.updatedAt, trial.updatedAt] : []),

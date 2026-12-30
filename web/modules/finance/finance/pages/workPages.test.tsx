@@ -333,6 +333,19 @@ describe('Period close', () => {
     );
   });
 
+  it('filters the close checklist without claiming that missing matches are complete', () => {
+    renderAt(<PeriodClosePage />);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find checks' }), {
+      target: { value: 'trial balance' },
+    });
+    expect(screen.getByText('Trial balance')).toBeTruthy();
+    expect(screen.queryByText('Unposted journals')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Check status'), { target: { value: 'bad' } });
+    expect(screen.getByText('No matching checks')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear check filters' }));
+    expect(screen.getByText('Unposted journals')).toBeTruthy();
+  });
+
   it('never substitutes another period for an unavailable deep link', () => {
     renderAt(<PeriodClosePage />, '/?period=removed');
     expect(screen.getByText('The requested period is unavailable')).toBeTruthy();
@@ -382,6 +395,14 @@ describe('Period close', () => {
     fireEvent.change(screen.getByLabelText('Choose fiscal period'), { target: { value: 'p1' } });
     expect(location()).toContain('period=p1');
     expect(screen.getByRole('heading', { name: 'Month 2' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    expect(location()).toContain('period=p0');
+    expect(screen.getByRole('button', { name: 'Previous period' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next period' }));
+    expect(location()).toContain('period=p1');
     expect(screen.getByRole('button', { name: 'Lock period' })).toBeTruthy();
   });
 
