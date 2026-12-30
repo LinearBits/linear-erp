@@ -13,11 +13,14 @@ import {
 import { countOf, formatCount } from '@erp/kit/format';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { rescueFocus } from '@erp/components/focusRescue';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpSection, ViewToggle } from '@erp/components/PageKit';
 import { ATTRIBUTE_TEMPLATES } from '../lib/attributeTemplates';
 import {
   MAX_COMBINATIONS,
   parseValueList,
+  previewVariantName,
+  previewVariantSku,
   type Combination,
   type OptionSet,
 } from '../lib/variantMatrix';
@@ -30,6 +33,7 @@ const COMBO_VIEW_OPTIONS = [
 ] as const;
 
 export interface Failure {
+  readonly key: string;
   readonly name: string;
   readonly message: string;
 }
@@ -131,12 +135,15 @@ export function CombinationsSection({
   existing,
   excluded,
   onToggle,
+  onSelectMatches,
   productName,
   skuBase,
   busy,
   progress,
   canCreate,
   onCreate,
+  retryCount,
+  onRetry,
   failures,
 }: {
   /** Every combination of the picked values, possibly more than one run allows. */
@@ -149,16 +156,20 @@ export function CombinationsSection({
   readonly existing: ReadonlySet<string>;
   readonly excluded: ReadonlySet<string>;
   readonly onToggle: (key: string) => void;
+  readonly onSelectMatches: (keys: readonly string[], selected: boolean) => void;
   readonly productName: string;
   readonly skuBase: { readonly sku: string; readonly name: string } | null;
   readonly busy: boolean;
-  readonly progress: number;
+  readonly progress: { readonly processed: number; readonly total: number };
   /** The product is loaded, the price is valid, and the viewer may create variants. */
   readonly canCreate: boolean;
   readonly onCreate: () => void;
+  readonly retryCount: number;
+  readonly onRetry: () => void;
   readonly failures: readonly Failure[];
 }) {
   const [view, setView] = useViewMode(COMBO_VIEWS, 'matrix', 'combos');
+  const [search, setSearch] = useState('');
   const failuresRef = useRef<HTMLUListElement>(null);
   useEffect(() => {
     if (failures.length > 0) rescueFocus(failuresRef);
@@ -166,7 +177,17 @@ export function CombinationsSection({
   const tooMany = total > MAX_COMBINATIONS;
   const [rows, cols] = active;
   const twoD = active.length === 2 && !tooMany;
-  const matrix = twoD && view === 'matrix' && rows && cols ? { rows, cols } : null;
+  const term = search.trim().toLowerCase();
+  const visible = term
+    ? combos.filter((combo) =>
+        [
+          previewVariantName(productName, combo.attributes),
+          skuBase ? previewVariantSku(skuBase, combo.attributes) : '',
+        ].some((value) => value.toLowerCase().includes(term)),
+      )
+    : combos;
+  const selectable = visible.filter((combo) => !existing.has(combo.key)).map((combo) => combo.key);
+  const matrix = twoD && !term && view === 'matrix' && rows && cols ? { rows, cols } : null;
   return (
     <ErpSection
       id="combinations"
@@ -178,7 +199,7 @@ export function CombinationsSection({
           : undefined
       }
       actions={
-        twoD ? (
+        twoD && !term ? (
           <ViewToggle
             label="Show combinations as"
             options={COMBO_VIEW_OPTIONS}
@@ -191,6 +212,32 @@ export function CombinationsSection({
       className="min-w-0"
       resetKeys={[view, total]}
     >
+      {combos.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+          <SearchField
+            label="Search combinations"
+            placeholder="Name or SKU"
+            value={search}
+            onChange={setSearch}
+            onClear={() => setSearch('')}
+            className="w-48 max-w-full"
+          />
+          <Btn
+            variant="quiet"
+            disabled={!selectable.some((key) => excluded.has(key))}
+            onClick={() => onSelectMatches(selectable, true)}
+          >
+            Select visible
+          </Btn>
+          <Btn
+            variant="quiet"
+            disabled={!selectable.some((key) => !excluded.has(key))}
+            onClick={() => onSelectMatches(selectable, false)}
+          >
+            Deselect visible
+          </Btn>
+        </div>
+      )}
       {tooMany ? (
         <EmptyState
           title={`${formatCount(total)} combinations is too many at once`}
@@ -202,6 +249,8 @@ export function CombinationsSection({
           title="Pick some values"
           hint="Each value you pick under an option multiplies the variants: 3 sizes × 2 colors make 6."
         />
+      ) : visible.length === 0 ? (
+        <EmptyState title="No matching combinations" hint="Try a different name or SKU." />
       ) : matrix ? (
         <div className="p-2">
           <MatrixGrid
@@ -215,7 +264,7 @@ export function CombinationsSection({
         </div>
       ) : (
         <CombinationList
-          combos={combos}
+          combos={visible}
           existing={existing}
           excluded={excluded}
           onToggle={onToggle}
@@ -227,27 +276,34 @@ export function CombinationsSection({
         <div className="flex flex-col gap-2 border-t border-edge px-3 py-2.5">
           {busy && (
             <Meter
-              value={progress}
-              max={Math.max(1, toCreateCount)}
+              value={progress.processed}
+              max={progress.total}
               tone="accent"
               height={4}
-              label={`Created ${formatCount(progress)} of ${formatCount(toCreateCount)}`}
+              label={`Processed ${formatCount(progress.processed)} of ${formatCount(progress.total)}`}
             />
           )}
           <div className="flex flex-wrap items-center gap-2">
             <span role="status" className={cn(chromeText.xs, 'flex-1 text-ink3')}>
               {busy
-                ? `Creating ${formatCount(progress)} of ${formatCount(toCreateCount)}…`
+                ? `Processed ${formatCount(progress.processed)} of ${formatCount(progress.total)}…`
                 : 'Names and SKUs are given by the server; a taken SKU gets -2, -3…'}
             </span>
+            {retryCount > 0 && retryCount < toCreateCount && (
+              <Btn variant="quiet" disabled={!canCreate || busy} onClick={onRetry}>
+                {`Retry ${countOf(retryCount, 'failed variant')}`}
+              </Btn>
+            )}
             <Btn
               variant="primary"
               loading={busy}
-              disabled={toCreateCount === 0 || !canCreate}
+              disabled={toCreateCount === 0 || !canCreate || busy}
               icon={<Wand2Icon className="size-3.5" />}
               onClick={onCreate}
             >
-              {`Create ${countOf(toCreateCount, 'variant')}`}
+              {retryCount > 0 && retryCount === toCreateCount
+                ? `Retry ${countOf(retryCount, 'failed variant')}`
+                : `Create ${countOf(toCreateCount, 'variant')}`}
             </Btn>
           </div>
         </div>
@@ -260,7 +316,7 @@ export function CombinationsSection({
           aria-label="Not created"
         >
           {failures.map((f) => (
-            <li key={f.name} className={cn(chromeText.xs, 'py-0.5 text-bad')}>
+            <li key={f.key} className={cn(chromeText.xs, 'py-0.5 text-bad')}>
               {`${f.name}: ${f.message}`}
             </li>
           ))}

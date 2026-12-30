@@ -1,5 +1,34 @@
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { collectPages } from '@erp/kit/collectPages';
+
+export async function readExistingVariants(productId: string, signal: AbortSignal) {
+  let total: number | undefined;
+  let changed = false;
+  let hasMore = false;
+  const result = await collectPages(
+    async (page, size) => {
+      const response = await listEntities('ProductVariant', {
+        page,
+        size,
+        sort: 'id',
+        filter: { product_id: productId },
+        fields: ['id', 'attributes'],
+        signal,
+      });
+      total ??= response.total;
+      if (total !== response.total || response.page !== page) changed = true;
+      hasMore = response.hasMore;
+      return response;
+    },
+    { maxPages: Infinity },
+  );
+  const ids = new Set(result.items.map((item) => item.id));
+  return {
+    ...result,
+    truncated: result.truncated || changed || hasMore || ids.size !== total || ids.has(undefined),
+  };
+}
 
 export function useVariantGeneratorData(productId: string) {
   const product = useErpResource(
@@ -16,13 +45,7 @@ export function useVariantGeneratorData(productId: string) {
   );
   const variants = useErpResource(
     productId ? `entity:ProductVariant:catalog-generate:${productId}` : null,
-    (signal) =>
-      listEntities('ProductVariant', {
-        size: 500,
-        filter: { product_id: productId },
-        fields: ['id', 'name', 'attributes'],
-        signal,
-      }),
+    (signal) => readExistingVariants(productId, signal),
   );
   const attributes = useErpResource('entity:ProductAttribute:catalog-generate', (signal) =>
     listEntities('ProductAttribute', {

@@ -24,6 +24,7 @@ import {
   MAX_COMBINATIONS,
   previewVariantName,
   repeatedOptionName,
+  type Combination,
   type OptionSet,
 } from '../lib/variantMatrix';
 import { isPlainClick } from '../components/links';
@@ -65,10 +66,12 @@ function VariantGenerator() {
   const [extra, setExtra] = useState<Readonly<Record<string, readonly string[]>>>({});
   const [runOptions, setRunOptions] = useState<readonly VariantOption[]>([]);
   const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [createdKeys, setCreatedKeys] = useState<ReadonlySet<string>>(new Set());
   const [pricing, setPricing] = useState<Pricing>('same');
   const [amount, setAmount] = useState('');
   const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const generating = useRef(false);
+  const [progress, setProgress] = useState({ processed: 0, total: 0 });
   const [failures, setFailures] = useState<readonly Failure[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [typing, setTyping] = useState<ReadonlySet<string>>(new Set());
@@ -110,14 +113,28 @@ function VariantGenerator() {
     };
   }, [options, picked]);
   const existing = useMemo(
-    () => existingCombinationKeys(variants.data?.items ?? []),
-    [variants.data],
+    () => new Set([...existingCombinationKeys(variants.data?.items ?? []), ...createdKeys]),
+    [variants.data, createdKeys],
   );
   const fresh = useMemo(() => combos.filter((c) => !existing.has(c.key)), [combos, existing]);
   const toCreate = useMemo(() => fresh.filter((c) => !excluded.has(c.key)), [fresh, excluded]);
   const p = product.data;
   const priceAmount = Number(amount);
   const pricingValid = amountError(pricing, amount) === undefined;
+  const canCreate = Boolean(
+    p &&
+    !product.loading &&
+    !product.error &&
+    !product.lastError &&
+    variants.data &&
+    !variants.data.truncated &&
+    !variants.loading &&
+    !variants.error &&
+    !variants.lastError &&
+    pricingValid &&
+    can('productvariant:create'),
+  );
+  const retry = toCreate.filter((combo) => failures.some((failure) => failure.key === combo.key));
   const dirty =
     Object.values(picked).some((values) => values.length > 0) ||
     runOptions.length > 0 ||
@@ -163,6 +180,16 @@ function VariantGenerator() {
       return next;
     });
 
+  const selectMatches = (keys: readonly string[], selected: boolean) =>
+    setExcluded((current) => {
+      const next = new Set(current);
+      for (const key of keys) {
+        if (selected) next.delete(key);
+        else next.add(key);
+      }
+      return next;
+    });
+
   const addRunOption = (name: string, values: readonly string[]) => {
     const clean = name.trim();
     if (!clean || values.length === 0) return false;
@@ -201,15 +228,16 @@ function VariantGenerator() {
     }));
   };
 
-  const generate = async () => {
-    if (!p || toCreate.length === 0 || !pricingValid) return;
+  const generate = async (batch: readonly Combination[]) => {
+    if (!p || !canCreate || batch.length === 0 || generating.current) return;
+    generating.current = true;
     setBusy(true);
     setError(null);
     setFailures([]);
-    setProgress(0);
-    let created = 0;
+    setProgress({ processed: 0, total: batch.length });
+    const saved: string[] = [];
     const failed: Failure[] = [];
-    for (const [index, combo] of toCreate.entries()) {
+    for (const [index, combo] of batch.entries()) {
       try {
         await createEntity('ProductVariant', {
           product_id: productId,
@@ -219,16 +247,18 @@ function VariantGenerator() {
           ...(pricing === 'fixed' ? { price: priceAmount } : {}),
           is_active: true,
         });
-        created += 1;
+        saved.push(combo.key);
       } catch (err) {
         failed.push({
+          key: combo.key,
           name: previewVariantName(str(p['name']), combo.attributes),
           message: err instanceof Error && err.message ? err.message : 'Not created',
         });
       }
-      setProgress(index + 1);
+      setProgress({ processed: index + 1, total: batch.length });
     }
     const type = str(p['product_type']);
+    const created = saved.length;
     if (created > 0 && (type === '' || type === 'standard')) {
       try {
         await updateEntity(
@@ -247,9 +277,10 @@ function VariantGenerator() {
     }
     invalidateErpResources('entity:ProductVariant:');
     invalidateErpResources('entity:Product:');
+    generating.current = false;
     setBusy(false);
     setFailures(failed);
-    setExcluded(new Set());
+    setCreatedKeys((previous) => new Set([...previous, ...saved]));
     if (created > 0) {
       toast.push(
         `Created ${countOf(created, 'variant')}${failed.length ? `; ${formatCount(failed.length)} failed` : ''}`,
@@ -257,10 +288,12 @@ function VariantGenerator() {
       );
     }
     if (!mounted.current) return;
-    if (failed.length === 0 && created > 0) {
+    if (failed.length === 0 && created > 0 && batch.length === toCreate.length) {
       void navigate(productPath);
-    } else if (created === 0) {
-      setError('No variant was created. The reasons are listed below.');
+    } else {
+      variants.reload();
+      product.reload();
+      if (created === 0) setError('No variant was created. The reasons are listed below.');
     }
   };
 
@@ -313,10 +346,10 @@ function VariantGenerator() {
     >
       {prompt}
       <ErpStack>
-        {product.error && !p && (
+        {(product.error || product.lastError) && (
           <LoadFailed
             title="Could not load the product."
-            error={product.error}
+            error={product.error || product.lastError || ''}
             onRetry={product.reload}
           />
         )}
@@ -343,10 +376,14 @@ function VariantGenerator() {
           product.data === undefined &&
           !product.error && <Skeleton className="h-16" ariaLabel="Loading the product" />
         )}
-        {variants.error && (
+        {(variants.error || variants.lastError || variants.data?.truncated) && (
           <LoadFailed
             title="Could not check the product's variants."
-            error={variants.error}
+            error={
+              variants.error ||
+              variants.lastError ||
+              'The variant list was incomplete. Check it again before creating variants.'
+            }
             onRetry={variants.reload}
           />
         )}
@@ -355,52 +392,55 @@ function VariantGenerator() {
           <ErpFormError>{`Two attributes are called ${repeated}. Pick values from only one of them.`}</ErpFormError>
         )}
 
-        <ErpColumns template="minmax(0, 26rem) minmax(0, 1fr)">
-          <ErpStack className="min-w-0">
-            <OptionsSection
-              options={options}
-              picked={picked}
-              loaded={Boolean(attributes.data)}
-              error={attributes.error}
-              onRetry={attributes.reload}
-              canViewAttributes={can('productattribute:view')}
-              onToggleValue={(option, value) => toggleValue(option.key, value)}
-              onSetPicked={(option, values) => setPickedFor(option.key, values)}
-              onAddValues={addValuesTo}
-              onRemove={removeRunOption}
-              onTyping={onTyping}
+        <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+          <ErpColumns template="minmax(0, 26rem) minmax(0, 1fr)">
+            <ErpStack className="min-w-0">
+              <OptionsSection
+                options={options}
+                picked={picked}
+                loaded={Boolean(attributes.data)}
+                error={attributes.error}
+                onRetry={attributes.reload}
+                canViewAttributes={can('productattribute:view')}
+                onToggleValue={(option, value) => toggleValue(option.key, value)}
+                onSetPicked={(option, values) => setPickedFor(option.key, values)}
+                onAddValues={addValuesTo}
+                onRemove={removeRunOption}
+                onTyping={onTyping}
+              />
+
+              <AddOptionSection onAdd={addRunOption} onTyping={onTyping} />
+
+              <PricingSection
+                pricing={pricing}
+                amount={amount}
+                onPricing={setPricing}
+                onAmount={setAmount}
+              />
+            </ErpStack>
+
+            <CombinationsSection
+              total={total}
+              combos={combos}
+              freshCount={fresh.length}
+              toCreateCount={toCreate.length}
+              active={active}
+              existing={existing}
+              excluded={excluded}
+              onToggle={toggleCombo}
+              onSelectMatches={selectMatches}
+              productName={productName}
+              skuBase={p ? { sku: str(p['sku']), name: str(p['name']) } : null}
+              busy={busy}
+              progress={progress}
+              canCreate={canCreate}
+              onCreate={() => void generate(toCreate)}
+              retryCount={retry.length}
+              onRetry={() => void generate(retry)}
+              failures={failures}
             />
-
-            <AddOptionSection onAdd={addRunOption} onTyping={onTyping} />
-
-            <PricingSection
-              pricing={pricing}
-              amount={amount}
-              onPricing={setPricing}
-              onAmount={setAmount}
-            />
-          </ErpStack>
-
-          <CombinationsSection
-            total={total}
-            combos={combos}
-            freshCount={fresh.length}
-            toCreateCount={toCreate.length}
-            active={active}
-            existing={existing}
-            excluded={excluded}
-            onToggle={toggleCombo}
-            productName={productName}
-            skuBase={p ? { sku: str(p['sku']), name: str(p['name']) } : null}
-            busy={busy}
-            progress={progress}
-            canCreate={
-              Boolean(p) && Boolean(variants.data) && pricingValid && can('productvariant:create')
-            }
-            onCreate={() => void generate()}
-            failures={failures}
-          />
-        </ErpColumns>
+          </ErpColumns>
+        </fieldset>
       </ErpStack>
     </ErpPage>
   );
