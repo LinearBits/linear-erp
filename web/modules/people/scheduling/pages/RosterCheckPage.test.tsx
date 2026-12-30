@@ -165,17 +165,15 @@ beforeEach(() => {
   state.keys.length = 0;
   state.mayAssign = true;
   state.call.mockReset().mockResolvedValue(cover);
-  state.get
-    .mockReset()
-    .mockResolvedValue({
-      id: 'early',
-      employee_id: 'e1',
-      schedule_id: 's1',
-      role: 'Cashier',
-      shift_start: cover.shift_start,
-      shift_end: cover.shift_end,
-      updated_at: '2026-06-01T10:00:00Z',
-    });
+  state.get.mockReset().mockResolvedValue({
+    id: 'early',
+    employee_id: 'e1',
+    schedule_id: 's1',
+    role: 'Cashier',
+    shift_start: cover.shift_start,
+    shift_end: cover.shift_end,
+    updated_at: '2026-06-01T10:00:00Z',
+  });
   state.update.mockReset().mockResolvedValue({ id: 'early' });
   state.invalidate.mockReset();
   state.toast.mockReset();
