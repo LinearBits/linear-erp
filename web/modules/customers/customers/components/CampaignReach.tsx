@@ -2,7 +2,7 @@ import { UsersIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
-import type { useErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -17,7 +17,7 @@ export function CampaignReach({
 }: {
   readonly segmentId: string;
   readonly missing: string;
-  readonly preview: ReturnType<typeof useErpResource<CampaignPreview>>;
+  readonly preview: ErpResource<CampaignPreview>;
 }) {
   const can = useErpCan();
   const reach = preview.data;
@@ -55,11 +55,19 @@ export function CampaignReach({
       }
     >
       <div className={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}>
+        {(preview.error || preview.lastError) && (
+          <LoadFailed
+            title="Could not refresh the audience."
+            error={preview.lastError ?? preview.error}
+            onRetry={preview.reload}
+          />
+        )}
         {segmentId && (
           <p className="m-0">
             <strong className="text-ink">{countOf(reach.will_get, 'person', 'people')}</strong>
             {` of ${countOf(reach.members, 'member')} of the segment.`}
             {reach.mail_ready &&
+              reach.per_day > 0 &&
               reach.will_get > reach.per_day &&
               ` You send up to ${formatCount(reach.per_day)} a day, so it takes ${countOf(Math.ceil(reach.will_get / reach.per_day), 'day')}.`}
           </p>

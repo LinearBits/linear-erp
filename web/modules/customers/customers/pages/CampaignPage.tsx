@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookmarkPlusIcon,
@@ -14,7 +14,9 @@ import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatPercent } from '@erp/kit/format';
 import type { ErpRecord } from '@erp/kit/entity';
 import { getEntity } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources, type ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -43,11 +45,13 @@ import {
   fetchPreview,
   fetchProgress,
   moveCampaign,
+  PERSON_STATUSES,
   previewKey,
   progressKey,
   sendCampaignTest,
   shareOf,
   type CampaignProgress,
+  type PersonStatus,
 } from '../lib/campaigns';
 import { text } from '../lib/customer360';
 
@@ -62,10 +66,11 @@ const STATUS = campaignsSurface.fields.find((f) => f.key === 'status')?.options 
 export default function CampaignPage() {
   const [idParam] = useQueryParam('id', '');
   const id = idParam.trim();
-  const campaign = useErpResource(id ? `entity:CustomerCampaign:record:${id}` : null, (signal) =>
+  const campaign = useReviewResource(id ? `entity:CustomerCampaign:record:${id}` : null, (signal) =>
     getEntity('CustomerCampaign', id, signal),
   );
-  if (campaign.data) return <CampaignScreen key={id} id={id} row={campaign.data} />;
+  if (campaign.data)
+    return <CampaignScreen key={id} id={id} row={campaign.data} campaign={campaign} />;
   return (
     <ErpPage size="default" icon={MegaphoneIcon} eyebrow="Customers" title="Email campaign">
       {!id || campaign.errorStatus === 404 ? (
@@ -88,19 +93,32 @@ export default function CampaignPage() {
   );
 }
 
-function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRecord }) {
+function CampaignScreen({
+  id,
+  row,
+  campaign,
+}: {
+  readonly id: string;
+  readonly row: ErpRecord;
+  readonly campaign: ErpResource<ErpRecord>;
+}) {
   const toast = useToast();
   const navigate = useNavigate();
   const can = useErpCan();
   const [busy, setBusy] = useState('');
+  const running = useRef(false);
+  const [recipientFilter, setRecipientFilter] = useState<{ status: string; revision: number }>({
+    status: '',
+    revision: 0,
+  });
   const [asking, setAsking] = useState<'startCampaign' | 'stopCampaign' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const draft = text(row['status']) === 'draft';
   const segmentId = text(row['segment_id']);
-  const preview = useErpResource(draft ? previewKey(segmentId) : null, (signal) =>
+  const preview = useReviewResource(draft ? previewKey(segmentId) : null, (signal) =>
     fetchPreview(segmentId, signal),
   );
-  const progress = useErpResource(draft ? null : progressKey(id), (signal) =>
+  const progress = useReviewResource(draft ? null : progressKey(id), (signal) =>
     fetchProgress(id, signal),
   );
   const status = progress.data?.status ?? text(row['status']);
@@ -108,9 +126,12 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
   const sending = status === 'sending';
   useEffect(() => {
     if (!sending) return undefined;
-    const timer = setInterval(reload, REFRESH_MS);
+    const timer = setInterval(() => {
+      reload();
+      invalidateErpResources(`customers:campaign-people:${id}:`);
+    }, REFRESH_MS);
     return () => clearInterval(timer);
-  }, [sending, reload]);
+  }, [sending, reload, id]);
 
   const mayEdit = can('customercampaign:edit');
   const maySend = can('customercampaign:publish');
@@ -122,10 +143,34 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     variables: CAMPAIGN_VARIABLES,
   });
   const missing = missingPart(row);
-  const ready = preview.data?.mail_ready === true && !missing;
+  const current = !campaign.loading && !campaign.error && !campaign.lastError;
+  const ready =
+    current &&
+    draft &&
+    !preview.loading &&
+    !preview.error &&
+    !preview.lastError &&
+    preview.data?.mail_ready === true &&
+    !missing;
   const willGet = preview.data?.will_get ?? 0;
+  const mayStart = maySend && ready && willGet > 0;
+  const mayStop =
+    maySend && current && sending && !progress.loading && !progress.error && !progress.lastError;
+  useEffect(() => {
+    if ((asking === 'startCampaign' && !mayStart) || (asking === 'stopCampaign' && !mayStop))
+      setAsking(null);
+  }, [asking, mayStart, mayStop]);
+  const refresh = () => {
+    campaign.reload();
+    if (draft) preview.reload();
+    else progress.reload();
+    invalidateErpResources(`customers:campaign-people:${id}:`);
+    invalidateErpResources(`customers:campaign-mail:${id}:`);
+  };
 
   const run = async (name: string, work: () => Promise<string>) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(name);
     setError(null);
     try {
@@ -134,17 +179,20 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     } catch (err) {
       setError(errorText(err, 'That did not work. Try again.'));
     } finally {
+      running.current = false;
       setBusy('');
       setAsking(null);
     }
   };
-  const move = (step: 'startCampaign' | 'stopCampaign') =>
-    run(step, async () => {
+  const move = (step: 'startCampaign' | 'stopCampaign') => {
+    if (step === 'startCampaign' ? !mayStart : !mayStop) return;
+    return run(step, async () => {
       const now = await moveCampaign(step, id);
       return step === 'startCampaign'
         ? `The campaign goes to ${countOf(now.people.waiting ?? 0, 'person', 'people')}`
         : 'The campaign was stopped';
     });
+  };
 
   return (
     <ErpPage
@@ -154,7 +202,12 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
       title={text(row['name']) || 'Campaign'}
       actions={
         <>
-          {text(row['message']) && can('customercampaign:create') && (
+          <RefreshButton
+            loading={campaign.loading || preview.loading || progress.loading}
+            updatedAt={[campaign.updatedAt, draft ? preview.updatedAt : progress.updatedAt]}
+            onClick={refresh}
+          />
+          {current && text(row['message']) && can('customercampaign:create') && (
             <Btn
               variant="quiet"
               icon={<BookmarkPlusIcon className="size-3.5" />}
@@ -168,7 +221,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
               Save as template
             </Btn>
           )}
-          {draft && mayEdit && (
+          {draft && mayEdit && current && (
             <ButtonLink
               variant="quiet"
               to={`${LIST}?record=${encodeURIComponent(id)}`}
@@ -195,7 +248,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
           {draft && maySend && (
             <Btn
               variant="primary"
-              disabled={!ready || willGet === 0 || busy !== ''}
+              disabled={!mayStart || busy !== ''}
               icon={<SendIcon className="size-3.5" />}
               onClick={() => setAsking('startCampaign')}
             >
@@ -205,7 +258,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
           {!draft && can('customercampaign:create') && (
             <Btn
               loading={busy === 'copy'}
-              disabled={busy !== ''}
+              disabled={!current || busy !== ''}
               icon={<CopyPlusIcon className="size-3.5" />}
               onClick={() =>
                 void run('copy', async () => {
@@ -221,7 +274,11 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
             </Btn>
           )}
           {sending && maySend && (
-            <Btn variant="danger" disabled={busy !== ''} onClick={() => setAsking('stopCampaign')}>
+            <Btn
+              variant="danger"
+              disabled={!mayStop || busy !== ''}
+              onClick={() => setAsking('stopCampaign')}
+            >
               Stop it
             </Btn>
           )}
@@ -230,6 +287,13 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
     >
       <ErpStack>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {(campaign.lastError || campaign.error) && (
+          <LoadFailed
+            title="Could not refresh this campaign."
+            error={campaign.lastError ?? campaign.error}
+            onRetry={campaign.reload}
+          />
+        )}
         <RecordAutomationBar
           entity="CustomerCampaign"
           recordId={id}
@@ -239,7 +303,14 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
         {draft ? (
           <CampaignReach segmentId={segmentId} missing={missing} preview={preview} />
         ) : (
-          <Progress progress={progress} />
+          <Progress
+            progress={progress}
+            onShow={
+              can('customers:view')
+                ? (status) => setRecipientFilter((old) => ({ status, revision: old.revision + 1 }))
+                : undefined
+            }
+          />
         )}
         <CampaignMail
           id={id}
@@ -254,11 +325,16 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
           <CampaignLinks links={progress.data.links} sent={progress.data.people.sent ?? 0} />
         )}
         {!draft && can('customers:view') && (
-          <CampaignPeople campaignId={id} counted={progress.data?.counted === true} />
+          <CampaignPeople
+            key={recipientFilter.revision}
+            initialStatus={recipientFilter.status}
+            campaignId={id}
+            counted={progress.data?.counted === true}
+          />
         )}
       </ErpStack>
       <ConfirmDialog
-        open={asking === 'startCampaign'}
+        open={asking === 'startCampaign' && mayStart}
         title={`Send it to ${countOf(willGet, 'person', 'people')}?`}
         body="Each of them gets one email. The segment is worked out again first, so the number can change a little. You can stop it, but not take back what already left."
         confirmLabel="Send it"
@@ -267,7 +343,7 @@ function CampaignScreen({ id, row }: { readonly id: string; readonly row: ErpRec
         onClose={() => setAsking(null)}
       />
       <ConfirmDialog
-        open={asking === 'stopCampaign'}
+        open={asking === 'stopCampaign' && mayStop}
         title="Stop this campaign?"
         body="Nobody else gets it. It cannot be started again, but you can use its words in a new one."
         confirmLabel="Stop it"
@@ -293,8 +369,10 @@ function missingPart(row: ErpRecord): string {
 
 function Progress({
   progress,
+  onShow,
 }: {
-  readonly progress: ReturnType<typeof useErpResource<CampaignProgress>>;
+  readonly progress: ErpResource<CampaignProgress>;
+  readonly onShow: ((status: PersonStatus) => void) | undefined;
 }) {
   const { data } = progress;
   if (!data)
@@ -311,6 +389,13 @@ function Progress({
   const sent = people.sent ?? 0;
   return (
     <>
+      {(progress.lastError || progress.error) && (
+        <LoadFailed
+          title="Could not refresh delivery progress."
+          error={progress.lastError ?? progress.error}
+          onRetry={progress.reload}
+        />
+      )}
       {data.waiting_for && (
         <p
           role="status"
@@ -354,6 +439,17 @@ function Progress({
           </>
         )}
       </KpiStrip>
+      {onShow && (
+        <div className="flex flex-wrap gap-2">
+          {PERSON_STATUSES.filter(({ value }) => (people[value] ?? 0) > 0).map(
+            ({ value, label }) => (
+              <Btn key={value} variant="quiet" size="sm" onClick={() => onShow(value)}>
+                {label} · {formatCount(people[value] ?? 0)}
+              </Btn>
+            ),
+          )}
+        </div>
+      )}
     </>
   );
 }

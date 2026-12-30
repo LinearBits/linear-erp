@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { UsersIcon } from 'lucide-react';
-import { Chip, chromeText, cn, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, Pager } from '@linearbits/sdk/ui';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { matchTerms } from '@erp/kit/termSearch';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
 import {
@@ -68,20 +69,33 @@ const READ_COLUMNS: readonly DataTableColumn<CampaignPerson>[] = [
  */
 export function CampaignPeople({
   campaignId,
+  initialStatus = '',
   counted = false,
 }: {
   readonly campaignId: string;
+  readonly initialStatus?: string;
   readonly counted?: boolean;
 }) {
   const navigate = useNavigate();
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(initialStatus);
+  const [query, setQuery] = useState('');
   const [chosenRead, setRead] = useState('');
   const [page, setPage] = useState(0);
   const read = counted ? chosenRead : '';
-  const people = useErpResource(peopleKey(campaignId, status, read, page), (signal) =>
+  const people = useReviewResource(peopleKey(campaignId, status, read, page), (signal) =>
     fetchPeople(campaignId, status, read, page * PAGE, PAGE, signal),
   );
   const total = people.data?.total ?? 0;
+  const matches = matchTerms(query);
+  const visible = (people.data?.people ?? []).filter((person) =>
+    matches(person.customer.full_name ?? '', person.customer.email ?? '', person.reason ?? ''),
+  );
+  const clear = () => {
+    setQuery('');
+    setStatus('');
+    setRead('');
+    setPage(0);
+  };
   const columns = useMemo(
     () => (counted ? [...COLUMNS, ...READ_COLUMNS] : [...COLUMNS]),
     [counted],
@@ -94,6 +108,12 @@ export function CampaignPeople({
       bodyClassName="p-2"
       actions={
         <>
+          <SearchField
+            label="Search people on this page"
+            placeholder="Name, email or reason"
+            value={query}
+            onChange={setQuery}
+          />
           <select
             aria-label="Show"
             className={cn(INPUT_CLS, 'erp-select w-auto')}
@@ -128,27 +148,36 @@ export function CampaignPeople({
               ))}
             </select>
           )}
+          {(query || status || read) && (
+            <Btn size="sm" variant="quiet" onClick={clear}>
+              Clear people filters
+            </Btn>
+          )}
         </>
       }
     >
-      {people.error && !people.data ? (
+      {(people.error || people.lastError) && (
         <LoadFailed
-          title="Could not load the people."
-          error={people.error}
+          title={people.data ? 'Could not refresh the people.' : 'Could not load the people.'}
+          error={people.lastError ?? people.error}
           onRetry={people.reload}
           bare
         />
-      ) : (
+      )}
+      {(!people.error || people.data) && (
         <>
           <DataTable
             label="People of the campaign"
             columns={columns}
-            rows={people.data?.people ?? []}
+            rows={visible}
             rowKey={(p) => p.customer.id}
             loading={people.loading && !people.data}
             failed={people.error !== null}
             onRowActivate={(p) => void navigate(profilePath(p.customer.id))}
-            empty={{ icon: <UsersIcon />, title: 'Nobody here' }}
+            empty={{
+              icon: <UsersIcon />,
+              title: query.trim() ? 'No matching people on this page' : 'Nobody here',
+            }}
           />
           {total > PAGE && (
             <Pager
