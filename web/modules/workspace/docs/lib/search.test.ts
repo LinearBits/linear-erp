@@ -33,6 +33,15 @@ const index = buildSearchIndex([
 ]);
 
 describe('searchIndex', () => {
+  it('matches a phrase within a single field and can skip body text', () => {
+    expect(searchIndex(index, 'railway healthchecks', { exact: true })).toEqual([]);
+    expect(searchIndex(index, 'apache age', { exact: true })).toHaveLength(1);
+    expect(searchIndex(index, 'apache age', { headingsOnly: true })).toEqual([]);
+    expect(
+      searchIndex(index, 'backend documentation', { headingsOnly: true, exact: true }),
+    ).toHaveLength(1);
+  });
+
   it('requires every term and opens the matching section', () => {
     const hits = searchIndex(index, 'railway healthchecks');
     expect(hits.map((hit) => [hit.key, hit.anchor])).toEqual([['erp/intro', 'deploy']]);
