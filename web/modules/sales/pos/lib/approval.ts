@@ -337,7 +337,10 @@ export function tillRequestFrom(row: ErpRecord, now: number): TillRequest | null
   const resourceId = String(binding['resource_id'] ?? '');
   if (!id || !action || !resourceId) return null;
   const boundAmount = 'amount' in binding ? finite(binding['amount']) : null;
-  const submitted = Date.parse(String(meta['submitted_at'] ?? row['created_at'] ?? ''));
+  const requestedAt = Date.parse(String(meta['submitted_at'] ?? ''));
+  const submitted = Number.isNaN(requestedAt)
+    ? Date.parse(String(row['created_at'] ?? ''))
+    : requestedAt;
   const submittedAt = Number.isNaN(submitted) ? null : submitted;
   return {
     id,
@@ -351,7 +354,7 @@ export function tillRequestFrom(row: ErpRecord, now: number): TillRequest | null
     reason: String(meta['reason'] ?? '').trim(),
     rule: String(meta['rule_title'] ?? '').trim(),
     submittedAt,
-    stale: submittedAt !== null && now - submittedAt > REMOTE_TTL_MS,
+    stale: submittedAt === null || now - submittedAt >= REMOTE_TTL_MS,
   };
 }
 

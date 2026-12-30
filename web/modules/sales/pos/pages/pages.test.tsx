@@ -25,6 +25,7 @@ interface Read {
 }
 
 const state = vi.hoisted(() => ({
+  denied: new Set<string>(),
   reads: new Map<string, Read>(),
   loaders: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
   reload: vi.fn(),
@@ -61,7 +62,7 @@ vi.mock('@erp-platform/api/client', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => !state.denied.has(permission),
   useErpCurrency: () => 'USD',
   useErpCompany: () => ({ name: 'Corner shop', timezone: 'UTC' }),
   useErpRole: () => 'manager',
@@ -134,6 +135,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   state.reads.clear();
+  state.denied.clear();
   state.loaders.clear();
   vi.mocked(listEntities).mockClear();
   state.reload.mockClear();
@@ -280,6 +282,87 @@ describe('Live tills', () => {
 });
 
 describe('Till approvals', () => {
+  it('keeps requests readable without offering a decision to a viewer', () => {
+    state.denied.add('pos:approve');
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'apr-1',
+            created_at: new Date(NOW).toISOString(),
+            raw_payload: {
+              binding: { action: 'apply_discount', resource_id: 'till-1', amount: 5 },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    expect(screen.getByText(/Your role can see these/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Approve|Turn down/ })).toBeNull();
+  });
+
+  it('finds a request by register and type, prioritizes amount and keeps selection in the URL', () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: ['Omar', 'Mira'].map((cashier, i) => ({
+          id: `apr-${i}`,
+          created_at: new Date(NOW - (2 - i) * 60_000).toISOString(),
+          raw_payload: {
+            binding: {
+              action: i ? 'cash_out' : 'apply_discount',
+              resource_id: `till-${i}`,
+              amount: i + 5,
+            },
+            metadata: { cashier_name: cashier, register_name: `Register ${i}` },
+          },
+        })),
+        total: 2,
+      },
+    });
+    show(<TillApprovalsPage />);
+    const requests = screen.getByRole('list', { name: 'Till requests' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Request priority' }), {
+      target: { value: 'amount' },
+    });
+    expect(within(requests).getAllByRole('button')[0]?.textContent).toContain('Mira');
+    fireEvent.click(within(requests).getByRole('button', { name: /Omar/ }));
+    expect(search()).toContain('record=apr-0');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search requests' }), {
+      target: { value: 'Register 1' },
+    });
+    expect(within(requests).queryByText('Omar')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Request type' }), {
+      target: { value: 'apply_discount' },
+    });
+    expect(screen.getByText('No matches for “Register 1”')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();
+  });
+
+  it('does not allow another decision while a saved request remains in the snapshot', async () => {
+    state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
+      data: {
+        items: [
+          {
+            id: 'apr-1',
+            created_at: new Date(NOW).toISOString(),
+            raw_payload: {
+              binding: { action: 'apply_discount', resource_id: 'till-1', amount: 5 },
+            },
+          },
+        ],
+        total: 1,
+      },
+    });
+    show(<TillApprovalsPage />);
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Approve' })));
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByText(/Decision saved/)).toBeTruthy();
+    expect(state.call).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps each till’s draft and approval amount tied to its selected request', async () => {
     state.reads.set('entity:ApprovalWorkflow:pos-till-approvals', {
       data: {
@@ -348,7 +431,7 @@ describe('Till approvals', () => {
       updatedAt: NOW,
     });
     show(<TillApprovalsPage />);
-    expect(screen.getByText('A discount needs a manager')).toBeTruthy();
+    expect(screen.getByText('A discount needs a manager', { selector: 'p' })).toBeTruthy();
     expect(screen.getByText('Your rule asks for this: Discounts by hand')).toBeTruthy();
     expect(screen.getByText(/1 waiting · the oldest for 3 minutes/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Approve' })).toBeTruthy();

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -119,6 +119,46 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Till staff', () => {
+  it('filters explicit register assignments and till-only accounts, then resets both', () => {
+    show('/?filter=till_only');
+    const table = screen.getByRole('table', { name: 'Till staff' });
+    expect(within(table).getByText('Sara Mansour')).toBeTruthy();
+    expect(within(table).queryByText('Karim Adel')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Assigned place' }), {
+      target: { value: 'reg-2' },
+    });
+    expect(screen.getByText('No one matches this filter')).toBeTruthy();
+    press('Clear filters');
+    expect(within(table).getByText('Karim Adel')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Assigned place' }), {
+      target: { value: 'reg-1' },
+    });
+    expect(within(table).queryByText('Karim Adel')).toBeNull();
+  });
+
+  it('sorts staff using the name header and lists only staff with a PIN', () => {
+    show('/?filter=pin_set');
+    const table = screen.getByRole('table', { name: 'Till staff' });
+    expect(within(table).queryByText('Sara Mansour')).toBeNull();
+    fireEvent.click(within(table).getByRole('button', { name: /Name/ }));
+    expect(within(table).getAllByRole('row')[1]?.textContent).toContain('Karim Adel');
+  });
+
+  it('updates expired lockouts while the staff page stays open', () => {
+    vi.useFakeTimers();
+    try {
+      state.staff = [{ ...KARIM, pin_locked_until: new Date(Date.now() + 1000).toISOString() }];
+      show('/?filter=locked');
+      expect(screen.getByText(/Locked until/)).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1001));
+      expect(screen.getByText('No one matches this filter')).toBeTruthy();
+      press('Clear filters');
+      expect(screen.getByText('Set')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('lists who can open the till, their PIN and where they work', () => {
     show();
     const table = screen.getByRole('table', { name: 'Till staff' });

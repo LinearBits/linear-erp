@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ExternalLinkIcon, UsersIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyStatePresentational } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyStatePresentational, INPUT_CLS } from '@linearbits/sdk/ui';
 import { showingOf } from '@erp/kit/format';
+import { sortRowsBy } from '@erp/kit/sort';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -18,6 +19,7 @@ import { AddPosStaffSheet } from '../components/AddPosStaffSheet';
 import { PinState, TillPersonSheet } from '../components/TillPersonSheet';
 import { useTillPlaces } from '../components/TillStaffFields';
 import { fetchPosUsers } from '../lib/posRegisterApi';
+import { sortValues } from '../lib/tableSort';
 import { tillRoleName, tillStaffMember, type TillStaffMember } from '../lib/tillStaff';
 
 const matches = (member: TillStaffMember, q: string) =>
@@ -29,10 +31,20 @@ const matches = (member: TillStaffMember, q: string) =>
     ...member.accountRoles,
   ].some((text) => text.toLowerCase().includes(q));
 
+const SORT_BY = {
+  name: (m: TillStaffMember) => m.name,
+  role: (m: TillStaffMember) => tillRoleName(m.role),
+  pin: (m: TillStaffMember) => (m.lockedUntil ? 0 : m.hasPin ? 2 : 1),
+  badge: (m: TillStaffMember) => m.badgeId,
+  last: (m: TillStaffMember) => Date.parse(m.lastSignIn),
+};
+const SORTS = sortValues(Object.keys(SORT_BY));
+
 function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillStaffMember>[] {
   return [
     {
       key: 'name',
+      sortable: true,
       header: 'Name',
       render: (m) => (
         <span className="font-medium text-ink">
@@ -43,6 +55,7 @@ function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillS
     },
     {
       key: 'role',
+      sortable: true,
       header: 'Role at the till',
       render: (m) => (
         <span className="inline-flex flex-wrap items-center gap-1">
@@ -60,6 +73,7 @@ function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillS
     },
     {
       key: 'pin',
+      sortable: true,
       header: 'PIN',
       render: (m) => (
         <Chip tone={m.lockedUntil || !m.hasPin ? 'warn' : 'good'} icon={null}>
@@ -67,7 +81,7 @@ function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillS
         </Chip>
       ),
     },
-    { key: 'badge', header: 'Badge', render: (m) => m.badgeId || '—' },
+    { key: 'badge', header: 'Badge', sortable: true, render: (m) => m.badgeId || '—' },
     {
       key: 'places',
       header: 'Works at',
@@ -81,6 +95,7 @@ function columns(placeNames: ReadonlyMap<string, string>): DataTableColumn<TillS
     },
     {
       key: 'last',
+      sortable: true,
       header: 'Last at the till',
       render: (m) => (m.lastSignIn ? <Timestamp value={m.lastSignIn} show="relative" /> : '—'),
     },
@@ -96,31 +111,67 @@ export default function TillStaffPage() {
   const [draft, setDraft, applied] = useQueryText('q');
   const [personId, setPersonId] = useQueryParam('person', '');
   const [adding, setAdding] = useState(false);
+  const [place, setPlace] = useQueryParam('place', '');
+  const [sort, setSort] = useQueryParam('sort', '', { allowed: SORTS });
+  const [now, setNow] = useState(() => Date.now());
   const [staffFilter, setStaffFilter] = useQueryParam<
-    'all' | 'missing_pin' | 'locked' | 'badge' | 'managers'
+    'all' | 'pin_set' | 'missing_pin' | 'locked' | 'badge' | 'managers' | 'till_only'
   >('filter', 'all', {
-    allowed: ['all', 'missing_pin', 'locked', 'badge', 'managers'] as const,
+    allowed: ['all', 'pin_set', 'missing_pin', 'locked', 'badge', 'managers', 'till_only'] as const,
   });
   const { registers, locations } = useTillPlaces();
   const q = applied.trim().toLowerCase();
   const members = useMemo(
-    () => (staff.data ?? []).map((row) => tillStaffMember(row)),
-    [staff.data],
+    () => (staff.data ?? []).map((row) => tillStaffMember(row, now)),
+    [staff.data, now],
   );
+  useEffect(() => {
+    const expires = members.reduce(
+      (first, member) =>
+        member.lockedUntil ? Math.min(first, Date.parse(member.lockedUntil)) : first,
+      Infinity,
+    );
+    if (!Number.isFinite(expires)) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(1, Math.min(expires - Date.now(), 2_147_483_647)),
+    );
+    return () => window.clearTimeout(timer);
+  }, [members]);
   const missingPinCount = members.filter((m) => !m.hasPin).length;
   const lockedCount = members.filter((m) => Boolean(m.lockedUntil)).length;
   const badgeCount = members.filter((m) => Boolean(m.badgeId)).length;
   const managerCount = members.filter((m) => m.tier !== 'cashier').length;
+  const tillOnlyCount = members.filter((m) => m.tillOnly).length;
+  const clearFilters = () => {
+    setDraft('');
+    setStaffFilter('all', { resets: ['place', 'sort'] });
+  };
   const rows = useMemo(
     () =>
-      members.filter((m) => {
-        if (staffFilter === 'missing_pin' && m.hasPin) return false;
-        if (staffFilter === 'locked' && !m.lockedUntil) return false;
-        if (staffFilter === 'badge' && !m.badgeId) return false;
-        if (staffFilter === 'managers' && m.tier === 'cashier') return false;
-        return !q || matches(m, q);
-      }),
-    [members, q, staffFilter],
+      sortRowsBy(
+        members.filter((m) => {
+          if (place === 'everywhere' && (m.registerIds.length || m.warehouseIds.length))
+            return false;
+          if (
+            place &&
+            place !== 'everywhere' &&
+            !m.registerIds.includes(place) &&
+            !m.warehouseIds.includes(place)
+          )
+            return false;
+          if (staffFilter === 'pin_set' && !m.hasPin) return false;
+          if (staffFilter === 'till_only' && !m.tillOnly) return false;
+          if (staffFilter === 'missing_pin' && m.hasPin) return false;
+          if (staffFilter === 'locked' && !m.lockedUntil) return false;
+          if (staffFilter === 'badge' && !m.badgeId) return false;
+          if (staffFilter === 'managers' && m.tier === 'cashier') return false;
+          return !q || matches(m, q);
+        }),
+        sort,
+        SORT_BY,
+      ),
+    [members, q, staffFilter, place, sort],
   );
   const person = members.find((m) => m.employeeId === personId);
   // The staff profile links here for anybody, whether or not they have a PIN yet.
@@ -132,7 +183,6 @@ export default function TillStaffPage() {
   const cursor = useListCursor(rows, (m) => m.employeeId, {
     onOpen: (m) => setPersonId(m.employeeId),
   });
-  const withoutPin = members.filter((m) => !m.hasPin).length;
   const firstVisit = staff.data !== undefined && members.length === 0 && !staff.error;
   const addStaff = <NewButton label="Add till staff" onClick={() => setAdding(true)} />;
 
@@ -179,6 +229,8 @@ export default function TillStaffPage() {
                 label: 'PIN set',
                 value: members.length - missingPinCount,
                 tone: members.length - missingPinCount > 0 ? 'good' : 'neutral',
+                active: staffFilter === 'pin_set',
+                onClick: () => setStaffFilter('pin_set'),
               },
               {
                 id: 'missing',
@@ -221,10 +273,12 @@ export default function TillStaffPage() {
             onChange={setStaffFilter}
             options={[
               { value: 'all', label: 'All', count: members.length },
+              { value: 'pin_set', label: 'PIN set', count: members.length - missingPinCount },
               { value: 'missing_pin', label: 'Missing PIN', count: missingPinCount, tone: 'warn' },
               { value: 'locked', label: 'Locked', count: lockedCount, tone: 'bad' },
               { value: 'badge', label: 'Has badge', count: badgeCount, tone: 'accent' },
               { value: 'managers', label: 'Managers', count: managerCount },
+              { value: 'till_only', label: 'Till only', count: tillOnlyCount },
             ]}
           />
         )}
@@ -232,14 +286,43 @@ export default function TillStaffPage() {
           label="Find till staff"
           sticky
           start={
-            <SearchField
-              value={draft}
-              onChange={setDraft}
-              label="Search till staff"
-              placeholder="Search by name, badge or role"
-              className="max-w-sm min-w-[12rem] flex-1"
-              slashFocus
-            />
+            <>
+              <SearchField
+                value={draft}
+                onChange={setDraft}
+                label="Search till staff"
+                placeholder="Name, employee number, badge or role"
+                className="max-w-sm min-w-[12rem] flex-1"
+                slashFocus
+              />
+              <select
+                aria-label="Assigned place"
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                value={place}
+                onChange={(event) => setPlace(event.target.value)}
+              >
+                <option value="">All assignments</option>
+                <option value="everywhere">Everywhere</option>
+                {registers.length > 0 && (
+                  <optgroup label="Registers">
+                    {registers.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                {locations.length > 0 && (
+                  <optgroup label="Locations">
+                    {locations.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+            </>
           }
           end={
             <>
@@ -247,11 +330,16 @@ export default function TillStaffPage() {
                 {staff.data &&
                   [
                     showingOf(rows.length, members.length, 'person', 'people'),
-                    withoutPin > 0 && `${withoutPin} without a PIN`,
+                    missingPinCount > 0 && `${missingPinCount} without a PIN`,
                   ]
                     .filter(Boolean)
                     .join(' · ')}
               </p>
+              {rows.length > 0 && (q || place || staffFilter !== 'all' || sort) && (
+                <Btn variant="quiet" onClick={clearFilters}>
+                  Clear filters
+                </Btn>
+              )}
               {!firstVisit && addStaff}
             </>
           }
@@ -282,11 +370,10 @@ export default function TillStaffPage() {
             failed={Boolean(staff.error)}
             onRowActivate={(m) => setPersonId(m.employeeId)}
             activeKey={cursor.activeKey}
+            sort={sort || undefined}
+            onSort={(next) => setSort(next ?? null)}
             empty={noMatchesEmpty({
-              onClear: () => {
-                setDraft('');
-                setStaffFilter('all');
-              },
+              onClear: clearFilters,
               ...(q
                 ? {
                     title: 'No one matches that search',
@@ -296,7 +383,8 @@ export default function TillStaffPage() {
                     title: 'No one matches this filter',
                     hint: 'Clear it to see everyone who can open the till.',
                   }),
-              clearLabel: staffFilter === 'all' ? 'Clear the search' : 'Clear filters',
+              clearLabel:
+                staffFilter === 'all' && !place && !sort ? 'Clear the search' : 'Clear filters',
             })}
           />
         )}

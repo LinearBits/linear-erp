@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2Icon,
   ClockIcon,
@@ -14,6 +13,7 @@ import {
   cn,
   EmptyState,
   Field,
+  INPUT_CLS,
   RADIUS_SHELL,
   Skeleton,
   TextInput,
@@ -24,6 +24,7 @@ import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
@@ -33,7 +34,7 @@ import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Monogram } from '@erp/components/CommerceBlocks';
 import { focusLanding } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
 import {
   approvalRefusal,
@@ -58,9 +59,16 @@ interface DecisionDraft {
   readonly reason: string;
   readonly busy: 'approve' | 'reject' | null;
   readonly error: string | null;
+  readonly saved: boolean;
 }
 
-const initialDraft: DecisionDraft = { rejecting: false, reason: '', busy: null, error: null };
+const initialDraft: DecisionDraft = {
+  rejecting: false,
+  reason: '',
+  busy: null,
+  error: null,
+  saved: false,
+};
 
 function RequestCard({
   request,
@@ -84,10 +92,14 @@ function RequestCard({
   readonly onDecided: () => void;
 }) {
   const toast = useToast();
-  const { rejecting, reason, busy, error } = draft;
+  const { rejecting, reason, busy, error, saved } = draft;
 
   const decide = async (decision: 'approve' | 'reject') => {
-    if (busy || request.stale || !mayDecide) return;
+    if (busy || saved || request.stale || !mayDecide || request.submittedAt === null) return;
+    if (timeLeft(request.submittedAt, Date.now()) === '0:00') {
+      updateDraft({ error: 'This request expired. The cashier can ask again.' });
+      return;
+    }
     updateDraft({ busy: decision, error: null });
     try {
       await callErpFunction(
@@ -98,6 +110,7 @@ function RequestCard({
         decision === 'approve' ? 'Approved: the till finishes it now' : 'Turned down',
         'success',
       );
+      updateDraft({ saved: true });
       onDecided();
     } catch (err) {
       updateDraft({ error: approvalRefusal(err, 'The decision was not saved.') });
@@ -139,28 +152,33 @@ function RequestCard({
       )}
       <p className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3 tabular-nums')}>
         <ClockIcon aria-hidden="true" className="size-3" />
-        {request.stale ? (
+        {saved ? (
+          'Decision saved. Checking for updates…'
+        ) : request.submittedAt === null ? (
+          'Request time unavailable. Ask the cashier to send it again.'
+        ) : request.stale ? (
           'Expired: the cashier can ask again'
-        ) : request.submittedAt !== null ? (
+        ) : (
           <>
             <Timestamp value={request.submittedAt} show="relative" />
             {` · ${timeLeft(request.submittedAt, now)} left`}
           </>
-        ) : null}
+        )}
       </p>
       {error && <ErpFormError>{error}</ErpFormError>}
-      {mayDecide && !request.stale && (
+      {mayDecide && !request.stale && !saved && (
         <>
           {rejecting && (
             <Field label="Why not? The cashier sees this." dense>
               <TextInput
                 placeholder="The discount is over the limit for this item."
                 value={reason}
+                disabled={busy !== null}
                 maxLength={200}
                 autoFocus
                 onChange={(e) => updateDraft({ reason: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter' && busy === null) {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing && busy === null) {
                     e.preventDefault();
                     void decide('reject');
                   }
@@ -264,15 +282,38 @@ export default function TillApprovalsPage() {
   );
   const waiting = list.filter((r) => !r.stale);
   const [showExpired, setShowExpired] = useScreenPref<boolean>('show-expired', true);
-  const shown = showExpired ? list : waiting;
+  const [query, setQuery] = useQueryText('q');
+  const [action, setAction] = useQueryParam('action', '');
+  const [priority, setPriority] = useQueryParam<string>('priority', '', {
+    allowed: ['', 'newest', 'amount'],
+  });
+  const term = query.trim().toLowerCase();
+  const actions = new Map(list.map((request) => [request.action, request.title]));
+  const shown = (showExpired ? list : waiting).filter(
+    (request) =>
+      (!action || request.action === action) &&
+      (!term ||
+        [request.cashier, request.register, request.title, request.reason, request.rule].some(
+          (value) => value.toLowerCase().includes(term),
+        )),
+  );
+  if (priority) {
+    shown.sort(
+      (a, b) =>
+        Number(a.stale) - Number(b.stale) ||
+        (priority === 'newest'
+          ? (b.submittedAt ?? 0) - (a.submittedAt ?? 0)
+          : (b.shownAmount ?? -1) - (a.shownAmount ?? -1)),
+    );
+  }
+  const clearFilters = () => {
+    setQuery('');
+    setAction(null, { resets: ['priority'] });
+  };
   const [layout, setLayout] = useViewMode(['review', 'cards'] as const, 'review', 'approvalLayout');
   // A notification links to its request; the list's first otherwise.
-  const [params] = useSearchParams();
-  const [selected, setSelected] = useState<string | null>(() => params.get('record'));
+  const [selected, setSelected] = useQueryParam('record', '');
   const selectedId = shown.find((request) => request.id === selected)?.id ?? shown[0]?.id ?? null;
-  useEffect(() => {
-    if (requests.data && selectedId !== selected) setSelected(selectedId);
-  }, [requests.data, selectedId, selected]);
   const [drafts, setDrafts] = useState<ReadonlyMap<string, DecisionDraft>>(new Map());
   useEffect(() => {
     setDrafts((current) => {
@@ -350,6 +391,9 @@ export default function TillApprovalsPage() {
               {!mayDecide && requests.data && waiting.length > 0
                 ? ' · Your role can see these but not decide them.'
                 : ''}
+              {requests.data && requests.data.total > requests.data.items.length && (
+                <span className="block text-warn">{`Only the newest ${countOf(requests.data.items.length, 'request')} are shown.`}</span>
+              )}
               {requestsError && requests.data ? (
                 <span className="block text-warn">
                   {`Could not check for new requests (${requestsError}). Trying again every few seconds.`}
@@ -359,6 +403,37 @@ export default function TillApprovalsPage() {
           }
           end={
             <>
+              <SearchField
+                label="Search requests"
+                placeholder="Cashier, till or reason"
+                value={query}
+                onChange={setQuery}
+                className="w-48 max-w-full"
+                slashFocus
+              />
+              <select
+                aria-label="Request type"
+                value={action}
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                onChange={(event) => setAction(event.target.value)}
+              >
+                <option value="">All types</option>
+                {[...actions].map(([key, title]) => (
+                  <option key={key} value={key}>
+                    {title}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Request priority"
+                value={priority}
+                className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                onChange={(event) => setPriority(event.target.value)}
+              >
+                <option value="">Oldest first</option>
+                <option value="newest">Newest first</option>
+                <option value="amount">Highest amount first</option>
+              </select>
               <ErpSwitch
                 checked={showExpired}
                 onChange={setShowExpired}
@@ -396,6 +471,8 @@ export default function TillApprovalsPage() {
               </li>
             ))}
           </ErpGrid>
+        ) : shown.length === 0 && (term || action) ? (
+          <NoMatches query={query} onClear={clearFilters} />
         ) : shown.length === 0 ? (
           <EmptyState
             icon={
