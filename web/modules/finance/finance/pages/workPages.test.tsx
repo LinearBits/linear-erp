@@ -828,6 +828,24 @@ describe('Currencies', () => {
 });
 
 describe('Chart of accounts', () => {
+  it('filters account types and prevents a partial chart export', () => {
+    seed();
+    const key = 'entity:Account:finance-all';
+    mocks.answers[key] = { ...(mocks.answers[key] as object), truncated: true };
+    render(
+      <MemoryRouter>
+        <ChartOfAccountsTreePage />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole('button', { name: /Download Chart of accounts .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    fireEvent.change(screen.getByLabelText('Account type'), { target: { value: 'asset' } });
+    expect(screen.getByRole('treegrid', { name: 'Chart of accounts' }).textContent).toContain(
+      'Cash',
+    );
+  });
+
   it('shows the tree, and no matches with a way back for a search', () => {
     renderAt(<ChartOfAccountsTreePage />);
     expect(screen.getByRole('treegrid', { name: 'Chart of accounts' }).textContent).toContain(

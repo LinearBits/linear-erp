@@ -137,6 +137,31 @@ describe('chart of accounts tree', () => {
     ]);
   });
 
+  it('keeps offsetting child balances visible at three-decimal currency precision', () => {
+    const groups = buildAccountTree(
+      [
+        { id: 'root', account_type: 'asset' },
+        { id: 'a', account_type: 'asset', parent_id: 'root' },
+        { id: 'b', account_type: 'asset', parent_id: 'root' },
+      ],
+      new Map([
+        ['a', 0.001],
+        ['b', -0.001],
+      ]),
+    );
+    const visible = visibleRows(groups, { collapsed: new Set(), decimals: 3, hideZero: true });
+    expect(visible.filter((r) => r.kind === 'account')).toHaveLength(3);
+    const negative = visibleRows(groups, {
+      collapsed: new Set(['root']),
+      decimals: 3,
+      side: 'negative',
+    });
+    expect(negative.flatMap((r) => (r.kind === 'account' ? [r.node.id] : []))).toEqual([
+      'root',
+      'b',
+    ]);
+  });
+
   it('lists the branches collapse-all folds and signs balances by normal side', () => {
     expect(branchIds(buildAccountTree(ACCOUNTS, BALANCES))).toEqual(['cash']);
     expect(normalBalance('asset', 50)).toBe(50);

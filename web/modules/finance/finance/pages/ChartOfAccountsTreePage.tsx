@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useRef, useState } from 'react';
 import {
   BookOpenTextIcon,
   ChevronsDownUpIcon,
@@ -19,6 +19,7 @@ import {
   cn,
   EmptyStatePresentational,
   Field,
+  INPUT_CLS,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -42,7 +43,6 @@ import {
   branchIds,
   buildAccountTree,
   visibleRows,
-  type AccountNode,
   type AccountTypeGroup,
 } from '../lib/accountTree';
 import { balanceFromTrialBalance, normalSide } from '../lib/ledger';
@@ -75,6 +75,7 @@ export default function ChartOfAccountsTreePage() {
   const toast = useToast();
   const currency = useErpCurrency();
   const decimals = currencyMinorUnits(currency);
+  const seedPending = useRef(false);
   const [seeding, setSeeding] = useState(false);
   const money = (value: number) => formatMoney(value, currency);
   const today = localIsoDay();
@@ -84,6 +85,10 @@ export default function ChartOfAccountsTreePage() {
   const deferredQuery = useDeferredValue(query);
   const [inactive, setInactive] = useQueryParam('inactive', '');
   const [zero, setZero] = useQueryParam('zero', '');
+  const [accountType, setAccountType] = useQueryParam('type', '');
+  const [side, setSide] = useQueryParam<string>('side', '', {
+    allowed: ['', 'positive', 'negative'],
+  });
   const hideInactive = inactive === 'hide';
   const hideZero = zero === 'hide';
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
@@ -104,12 +109,42 @@ export default function ChartOfAccountsTreePage() {
     }
     return buildAccountTree(accounts.data?.items ?? [], balances);
   }, [accounts.data, trial.data]);
-  const rows = useMemo(
-    () => visibleRows(groups, { collapsed, query: deferredQuery, hideInactive, hideZero }),
-    [groups, collapsed, deferredQuery, hideInactive, hideZero],
+  const balancesKnown =
+    trial.data !== undefined && !trial.error && !trial.lastError && !trial.loading;
+  const filteredGroups = useMemo(
+    () => groups.filter((group) => !accountType || group.type === accountType),
+    [groups, accountType],
   );
-  const branches = useMemo(() => branchIds(groups), [groups]);
-  const balancesKnown = trial.data !== undefined;
+  const rows = useMemo(
+    () =>
+      visibleRows(filteredGroups, {
+        collapsed,
+        query: deferredQuery,
+        hideInactive,
+        hideZero: hideZero && balancesKnown,
+        side: balancesKnown ? side : '',
+        decimals,
+      }),
+    [
+      filteredGroups,
+      collapsed,
+      deferredQuery,
+      hideInactive,
+      hideZero,
+      balancesKnown,
+      side,
+      decimals,
+    ],
+  );
+  const branches = useMemo(() => branchIds(filteredGroups), [filteredGroups]);
+  const canToggle = !deferredQuery.trim() && !side;
+  const incomplete = Boolean(
+    accounts.data?.truncated ||
+    accounts.loading ||
+    accounts.error ||
+    accounts.lastError ||
+    (can('journalentry:view') && !balancesKnown),
+  );
   const accountCount = accounts.data?.items.length ?? 0;
   const firstVisit = accounts.data !== undefined && accountCount === 0;
   const mayCreate = can('account:create');
@@ -120,6 +155,9 @@ export default function ChartOfAccountsTreePage() {
     setQuery('');
     setInactive(null);
     setZero(null);
+    setSide(null);
+    setAccountType(null);
+    setCollapsed(new Set());
   };
 
   const toggle = (key: string) =>
@@ -131,21 +169,30 @@ export default function ChartOfAccountsTreePage() {
     });
 
   const csvRows = () => {
-    const out: (string | number)[][] = [];
-    const walk = (node: AccountNode, depth: number, group: AccountTypeGroup) => {
-      out.push([
-        group.label,
-        node.code,
-        `${'  '.repeat(depth)}${node.name}`,
-        SUBTYPE_LABELS.get(node.subtype) ?? humanize(node.subtype),
-        node.active ? 'Yes' : 'No',
-        node.balance.toFixed(decimals),
-        node.total.toFixed(decimals),
-      ]);
-      node.children.forEach((child) => walk(child, depth + 1, group));
-    };
-    for (const group of groups) group.roots.forEach((root) => walk(root, 0, group));
-    return out;
+    const matching = visibleRows(filteredGroups, {
+      collapsed: new Set(),
+      query: deferredQuery,
+      hideInactive,
+      hideZero: hideZero && balancesKnown,
+      side: balancesKnown ? side : '',
+      decimals,
+    });
+    const labels = new Map(groups.map((group) => [group.type, group.label]));
+    return matching.flatMap((row) => {
+      if (row.kind === 'group') return [];
+      const { node, depth } = row;
+      return [
+        [
+          labels.get(node.type) ?? node.type,
+          node.code,
+          `${'  '.repeat(depth)}${node.name}`,
+          subtypeLabel(node.subtype),
+          node.active ? 'Yes' : 'No',
+          balancesKnown ? node.balance.toFixed(decimals) : '',
+          balancesKnown ? node.total.toFixed(decimals) : '',
+        ],
+      ];
+    });
   };
 
   return (
@@ -168,16 +215,21 @@ export default function ChartOfAccountsTreePage() {
               'With sub-accounts',
             ]}
             rows={csvRows}
-            disabled={accountCount === 0}
+            disabled={incomplete || rows.length === 0 || deferredQuery !== query}
           />
           {mayCreate && (
             <Btn
               size="sm"
               variant="ghost"
               loading={seeding}
+              disabled={
+                seeding || accounts.loading || Boolean(accounts.error || accounts.lastError)
+              }
               icon={<SparklesIcon className="size-3.5" />}
               onClick={() =>
                 void (async () => {
+                  if (seedPending.current) return;
+                  seedPending.current = true;
                   setSeeding(true);
                   try {
                     await callErpFunction('seedChartOfAccounts', {});
@@ -191,6 +243,7 @@ export default function ChartOfAccountsTreePage() {
                       'error',
                     );
                   } finally {
+                    seedPending.current = false;
                     setSeeding(false);
                   }
                 })()
@@ -231,7 +284,7 @@ export default function ChartOfAccountsTreePage() {
                   key={group.type}
                   icon={TYPE_ICONS[group.type] ?? BookOpenTextIcon}
                   label={group.label}
-                  value={balancesKnown ? money(group.total) : '—'}
+                  value={balancesKnown && !accounts.data?.truncated ? money(group.total) : '—'}
                   hint={countOf(group.count, 'account')}
                 />
               ))}
@@ -251,7 +304,7 @@ export default function ChartOfAccountsTreePage() {
             title="Accounts"
             count={accounts.data ? accountCount : undefined}
             landmark
-            resetKeys={[asOf, query, hideInactive, hideZero]}
+            resetKeys={[asOf, query, hideInactive, hideZero, accountType, side]}
             actions={
               <>
                 {trial.data && !trial.data.is_balanced && <Chip tone="bad">Out of balance</Chip>}
@@ -260,9 +313,11 @@ export default function ChartOfAccountsTreePage() {
                   variant="quiet"
                   icon={<ChevronsDownUpIcon className="size-3" />}
                   onClick={() =>
-                    setCollapsed(new Set([...branches, ...groups.map((g) => `type:${g.type}`)]))
+                    setCollapsed(
+                      new Set([...branches, ...filteredGroups.map((g) => `type:${g.type}`)]),
+                    )
                   }
-                  disabled={query !== ''}
+                  disabled={!canToggle}
                 >
                   Collapse all
                 </Btn>
@@ -271,7 +326,7 @@ export default function ChartOfAccountsTreePage() {
                   variant="quiet"
                   icon={<ChevronsUpDownIcon className="size-3" />}
                   onClick={() => setCollapsed(new Set())}
-                  disabled={query !== ''}
+                  disabled={!canToggle}
                 >
                   Expand all
                 </Btn>
@@ -292,6 +347,30 @@ export default function ChartOfAccountsTreePage() {
                       className="w-full sm:w-64"
                       slashFocus
                     />
+                    <select
+                      aria-label="Account type"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={accountType}
+                      onChange={(e) => setAccountType(e.target.value || null)}
+                    >
+                      <option value="">All types</option>
+                      {groups.map((group) => (
+                        <option key={group.type} value={group.type}>
+                          {group.label}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Balance sign"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={side}
+                      disabled={!balancesKnown}
+                      onChange={(e) => setSide(e.target.value || null)}
+                    >
+                      <option value="">All balances</option>
+                      <option value="positive">Positive balances</option>
+                      <option value="negative">Negative balances</option>
+                    </select>
                     <Field label="Balances as of" dense className="w-40">
                       <TextInput
                         type="date"
@@ -311,7 +390,8 @@ export default function ChartOfAccountsTreePage() {
                         label="Hide inactive"
                       />
                       <ErpSwitch
-                        checked={hideZero}
+                        checked={hideZero && balancesKnown}
+                        disabled={!balancesKnown}
                         onChange={(on) => setZero(on ? 'hide' : null)}
                         label="Hide zero balances"
                       />
@@ -353,7 +433,7 @@ export default function ChartOfAccountsTreePage() {
                 rows={rows}
                 asOf={asOf}
                 balancesKnown={balancesKnown}
-                canToggle={query === ''}
+                canToggle={canToggle}
                 subtypeLabel={subtypeLabel}
                 money={money}
                 onToggle={toggle}
@@ -362,7 +442,7 @@ export default function ChartOfAccountsTreePage() {
             <p className={cn(chromeText.xs, 'border-t border-edge px-3 py-1.5 text-ink3')}>
               Balances are everything posted through {dayMediumLabel(asOf)}, on each account’s
               normal side.
-              {trial.error && ' The balances did not load.'}
+              {!balancesKnown && ' Balances unavailable.'}
             </p>
           </ErpSection>
         )}
