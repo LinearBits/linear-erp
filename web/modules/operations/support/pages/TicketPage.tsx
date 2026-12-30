@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpCircleIcon,
@@ -15,6 +15,7 @@ import {
   cn,
   EmptyState,
   focusRing,
+  INPUT_CLS,
   Skeleton,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -22,7 +23,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import { humanize, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount } from '@erp/kit/format';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -33,7 +35,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, SplitView } from '@erp/components/PageKit';
@@ -60,6 +62,7 @@ import {
 import {
   buildThread,
   COMMENT_FIELDS,
+  filterThread,
   firstReplyAt,
   isSending,
   threadStats,
@@ -102,15 +105,24 @@ const STEP_TARGET = { escalate: 'pending', resolve: 'resolved', close: 'closed' 
  */
 export default function TicketPage() {
   const [id] = useQueryParam('id', '');
+  return <TicketConversation key={id} id={id} />;
+}
+
+function TicketConversation({ id }: { readonly id: string }) {
   const can = useErpCan();
   const toast = useToast();
   const [showNotes, setShowNotes] = useScreenPref<boolean>('showNotes', true);
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState('');
+  const messages = useRef<HTMLOListElement>(null);
+  const resending = useRef(false);
 
-  const ticket = useErpResource(id ? `entity:Ticket:support-thread:${id}` : null, (signal) =>
+  const ticket = useReviewResource(id ? `entity:Ticket:support-thread:${id}` : null, (signal) =>
     getEntity('Ticket', id, signal),
   );
-  const comments = useErpResource(
-    id ? `entity:TicketComment:support-thread:${id}` : null,
+  const canReadComments = can('ticketcomments:view');
+  const comments = useReviewResource(
+    id && canReadComments ? `entity:TicketComment:support-thread:${id}` : null,
     (signal) =>
       listEntities('TicketComment', {
         size: COMMENT_LIMIT,
@@ -128,19 +140,20 @@ export default function TicketPage() {
     () => (record ? buildThread(record, commentRows) : []),
     [record, commentRows],
   );
-  const shownThread = useMemo(
-    () => (showNotes ? thread : thread.filter((entry) => entry.kind !== 'note')),
-    [thread, showNotes],
-  );
   const stats = useMemo(() => threadStats(thread), [thread]);
   const now = useNow();
 
   const open = record && textOf(record, 'status').toLowerCase() !== 'closed';
   const mayReply = can('ticketcomments:create');
-  const target = useErpResource(
+  const target = useReviewResource(
     open && mayReply ? `fn:getTicketReplyTarget:${id}` : null,
     (signal) => callErpFunction<ReplyTarget>('getTicketReplyTarget', { ticket_id: id }, signal),
   );
+  const ticketError = ticket.lastError ?? ticket.error;
+  const commentsError = comments.lastError ?? comments.error;
+  const targetError = target.lastError ?? target.error;
+  const recipient = targetError ? null : target.loading ? undefined : target.data;
+  const canResend = open && mayReply && recipient?.emails && !ticketError && !commentsError;
 
   // A reply leaves a moment after it is posted: look again until it has.
   const reloadComments = comments.reload;
@@ -153,7 +166,8 @@ export default function TicketPage() {
 
   const [sendingId, setSendingId] = useState('');
   const sendAgain = async (commentId: string) => {
-    if (sendingId) return;
+    if (sendingId || resending.current || !canResend) return;
+    resending.current = true;
     setSendingId(commentId);
     try {
       await callErpFunction('resendTicketReply', { id: commentId });
@@ -161,6 +175,7 @@ export default function TicketPage() {
     } catch (err) {
       toast.push(errorText(err, 'The reply could not be sent.'), 'error');
     } finally {
+      resending.current = false;
       setSendingId('');
       comments.reload();
     }
@@ -171,7 +186,7 @@ export default function TicketPage() {
     comments.reload();
     target.reload();
   };
-  usePageKeys({ r: { run: refresh, label: 'Refresh ticket' } }, Boolean(id));
+  usePageKeys({ u: { run: refresh, label: 'Refresh ticket' } }, Boolean(id));
 
   const runStep = async (target: ErpRecord, move: SupportMove, reason: string) => {
     await callErpFunction(KIND.fns[move.step], supportStepPayload(target, reason));
@@ -220,12 +235,21 @@ export default function TicketPage() {
   const number = textOf(record, 'ticket_number');
   const customerId = textOf(record, 'customer_id');
   const customer = customerId ? (refs.get(customerId) ?? 'Customer') : '';
+  const visible = showNotes ? thread : thread.filter((entry) => entry.kind !== 'note');
+  const shownThread = filterThread(visible, query, scope, authors, customer);
+  const jumpToLatest = () => {
+    const last = messages.current?.lastElementChild;
+    if (last instanceof HTMLElement) {
+      last.focus({ preventScroll: true });
+      last.scrollIntoView({ block: 'nearest' });
+    }
+  };
   const assigneeId = textOf(record, 'assigned_to_id');
   const openedAt = textOf(record, 'opened_at') || textOf(record, 'created_at');
   const category = textOf(record, 'category');
   const resolvedAt = textOf(record, 'resolved_at');
   const resolutionText = textOf(record, 'resolution');
-  const mayStep = can('tickets:edit');
+  const mayStep = can('tickets:edit') && !ticketError;
   const mayComment = mayReply && status !== 'closed';
   const moves = (['escalate', 'resolve', 'close'] as const)
     .map((step) => supportMove(status, STEP_TARGET[step]))
@@ -279,17 +303,19 @@ export default function TicketPage() {
           )}
         </dl>
       </ErpSection>
-      <p
-        className={cn(
-          chromeText.xs,
-          'flex items-center gap-1.5 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2',
-        )}
-      >
-        <MessagesSquareIcon aria-hidden="true" className="size-3.5 text-ink3" />
-        <Link to={commentsLink} className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}>
-          Every comment on this ticket
-        </Link>
-      </p>
+      {canReadComments && (
+        <p
+          className={cn(
+            chromeText.xs,
+            'flex items-center gap-1.5 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2',
+          )}
+        >
+          <MessagesSquareIcon aria-hidden="true" className="size-3.5 text-ink3" />
+          <Link to={commentsLink} className={cn(focusRing, 'text-[var(--eh-ink)] hover:underline')}>
+            Every comment on this ticket
+          </Link>
+        </p>
+      )}
     </div>
   );
 
@@ -367,7 +393,7 @@ export default function TicketPage() {
                 >
                   {`${PRIORITY_LABEL[priority]} priority`}
                 </Chip>
-                {customerId && (
+                {customerId && can('customers:view') && (
                   <Link
                     to={`${erpModulePath('customers', 'profile')}?id=${encodeURIComponent(customerId)}`}
                     className={cn(chromeText.sm, focusRing, 'text-[var(--eh-ink)] hover:underline')}
@@ -385,21 +411,72 @@ export default function TicketPage() {
                 <ErpSwitch
                   label="Show internal notes"
                   checked={showNotes}
-                  onChange={setShowNotes}
+                  onChange={(value) => {
+                    setShowNotes(value);
+                    if (!value && scope === 'note') setScope('');
+                  }}
                 />
               </>
             }
           />
 
-          {comments.error && (
+          {ticketError && (
+            <LoadFailed
+              title="The ticket could not refresh"
+              error={ticketError}
+              onRetry={ticket.reload}
+            />
+          )}
+          {commentsError && (
             <LoadFailed
               title="The replies could not load"
-              error={comments.error}
+              error={commentsError}
               onRetry={comments.reload}
             />
           )}
-          <PanelBoundary what="the conversation" resetKeys={[id, showNotes]}>
+          {canReadComments && comments.data && (
+            <ErpToolbar
+              label="Find messages"
+              start={
+                <>
+                  <SearchField
+                    label="Search conversation"
+                    value={query}
+                    placeholder="Message, author or address"
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-full max-w-xs"
+                    slashFocus
+                  />
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    aria-label="Message type"
+                    value={scope}
+                    onChange={(event) => setScope(event.target.value)}
+                  >
+                    <option value="">All messages</option>
+                    <option value="reply">Replies</option>
+                    {showNotes && <option value="note">Internal notes</option>}
+                    <option value="undelivered">Undelivered replies</option>
+                  </select>
+                  <span className={cn(chromeText.xs, 'text-ink3')}>
+                    {shownThread.length} of {visible.length} shown
+                  </span>
+                  <Btn
+                    size="sm"
+                    variant="quiet"
+                    disabled={!shownThread.length}
+                    onClick={jumpToLatest}
+                  >
+                    Latest shown
+                  </Btn>
+                </>
+              }
+            />
+          )}
+          <PanelBoundary what="the conversation" resetKeys={[id, showNotes, query, scope]}>
             <ol
+              ref={messages}
               aria-label="Messages"
               aria-busy={comments.loading || undefined}
               className="flex flex-col gap-[var(--erp-gap,0.5rem)]"
@@ -410,11 +487,29 @@ export default function TicketPage() {
                   entry={entry}
                   author={entry.authorId ? (authors.get(entry.authorId) ?? '') : ''}
                   customer={customer}
-                  onSend={mayReply ? (commentId) => void sendAgain(commentId) : undefined}
+                  onSend={canResend ? (commentId) => void sendAgain(commentId) : undefined}
+                  recipient={recipient?.to}
                   sending={sendingId === entry.id}
                 />
               ))}
             </ol>
+            {!shownThread.length && (
+              <EmptyState
+                icon={<MessagesSquareIcon />}
+                title="No matching messages"
+                action={
+                  <Btn
+                    variant="quiet"
+                    onClick={() => {
+                      setQuery('');
+                      setScope('');
+                    }}
+                  >
+                    Clear filters
+                  </Btn>
+                }
+              />
+            )}
           </PanelBoundary>
           {comments.loading && !comments.data && (
             <div className="flex flex-col gap-[var(--erp-gap,0.5rem)] ps-6 sm:ps-16">
@@ -440,11 +535,19 @@ export default function TicketPage() {
             </div>
           )}
 
+          {mayComment && targetError && (
+            <LoadFailed
+              title="The email address could not load"
+              error={targetError}
+              onRetry={target.reload}
+            />
+          )}
           {mayComment ? (
             <ReplyForm
               key={id}
               ticketId={id}
-              target={target.error ? null : target.data}
+              target={recipient}
+              blocked={Boolean(ticketError)}
               about={{
                 customer: customerId ? (refs.get(customerId) ?? '') : '',
                 ticket: number,

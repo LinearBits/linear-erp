@@ -32,7 +32,7 @@ function whoGetsIt(internal: boolean, target: ReplyTarget | null | undefined): s
   if (internal) return 'Only your team sees a note. It is never emailed.';
   if (target === undefined) return 'Looking up the customer’s email address…';
   if (target === null)
-    return 'The customer’s email address could not be read. The reply shows whether it was sent.';
+    return 'The customer’s email address could not be read. Refresh before sending a reply.';
   if (target.emails) return `Emailed to ${target.to}`;
   return `Saved on the ticket only. ${target.reason ?? ''}`.trim();
 }
@@ -48,37 +48,45 @@ export function ReplyForm({
   ticketId,
   target,
   about,
+  blocked = false,
 }: {
   readonly ticketId: string;
   /** Undefined while it loads, null when it could not be read. */
   readonly target: ReplyTarget | null | undefined;
   readonly about?: TicketFacts | undefined;
+  readonly blocked?: boolean;
 }) {
   const toast = useToast();
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const sendHintId = useId();
   const whoId = useId();
-  const [body, setBody] = useState('');
+  const submitting = useRef(false);
+  const [drafts, setDrafts] = useState({ reply: '', note: '' });
   const [internal, setInternal] = useState(false);
+  const kind = internal ? 'note' : 'reply';
+  const body = drafts[kind];
+  const setBody = (value: string) => setDrafts((current) => ({ ...current, [kind]: value }));
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { facts, currency } = useTemplateFacts({ ...about });
-  useUnsavedChanges(body.trim() !== '');
+  useUnsavedChanges(Boolean(drafts.reply.trim() || drafts.note.trim()));
   usePageKeys({ r: { run: () => boxRef.current?.focus(), label: 'Write a reply' } });
 
   const send = async (event?: FormEvent) => {
     event?.preventDefault();
-    if (!body.trim() || sending) return;
+    if (!body.trim() || sending || submitting.current || blocked || (!internal && !target)) return;
     const blanks = internal ? null : blankProblem(body);
     if (blanks) {
       setError(blanks);
       return;
     }
+    submitting.current = true;
     setSending(true);
     setError(null);
     try {
       await createEntity('TicketComment', { ticket_id: ticketId, body: body.trim(), internal });
       invalidateErpResources('entity:TicketComment:');
+      if (!internal) invalidateErpResources('entity:Ticket:');
       setBody('');
       toast.push(
         internal ? 'Note added' : target?.emails ? 'Reply on its way' : 'Reply saved on the ticket',
@@ -87,12 +95,20 @@ export function ReplyForm({
     } catch (err) {
       setError(errorText(err, 'Could not post it.'));
     } finally {
+      submitting.current = false;
       setSending(false);
     }
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) void send();
+    if (
+      event.key === 'Enter' &&
+      (event.metaKey || event.ctrlKey) &&
+      !event.nativeEvent.isComposing
+    ) {
+      event.preventDefault();
+      void send();
+    }
   };
 
   return (
@@ -112,6 +128,7 @@ export function ReplyForm({
           aria-keyshortcuts="r"
           aria-describedby={`${whoId} ${sendHintId}`}
           rows={4}
+          disabled={sending}
           maxLength={REPLY_LIMIT}
           placeholder={
             internal ? 'What the team should know' : 'Write the answer the customer gets'
@@ -135,10 +152,15 @@ export function ReplyForm({
         saveCategory={internal ? INTERNAL_REPLIES : 'first'}
         disabled={sending}
         onUse={(next, template) => {
-          setBody(next['body'] ?? '');
           setError(null);
-          // Only this way round: a note must never turn into an email by itself.
-          if (template?.category === INTERNAL_REPLIES) setInternal(true);
+          const value = next['body'] ?? '';
+          if (!internal && template?.category === INTERNAL_REPLIES) {
+            setDrafts((current) => ({
+              ...current,
+              note: [current.note, value].filter(Boolean).join('\n\n'),
+            }));
+            setInternal(true);
+          } else setBody(value);
           // Once the sheet has given its focus back.
           requestAnimationFrame(() => boxRef.current?.focus());
         }}
@@ -162,13 +184,21 @@ export function ReplyForm({
         <ErpSwitch
           label="Internal note"
           checked={internal}
-          onChange={setInternal}
+          onChange={(value) => {
+            setInternal(value);
+            setError(null);
+          }}
           disabled={sending}
           className="gap-2"
         />
         <span id={sendHintId} className={cn(chromeText.xs, 'text-ink3')}>
           ⌘ or Ctrl + Enter sends
         </span>
+        {drafts[internal ? 'reply' : 'note'].trim() && (
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            {internal ? 'Reply draft kept' : 'Note draft kept'}
+          </span>
+        )}
         <Btn
           type="submit"
           variant="primary"
@@ -181,7 +211,7 @@ export function ReplyForm({
             )
           }
           loading={sending}
-          disabled={!body.trim()}
+          disabled={blocked || !body.trim() || (!internal && !target)}
         >
           {sending
             ? 'Posting…'

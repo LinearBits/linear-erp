@@ -49,10 +49,12 @@ function DeliveryLine({
   delivery,
   onSend,
   sending,
+  recipient,
 }: {
   readonly delivery: ReplyDelivery;
   readonly onSend?: (() => void) | undefined;
   readonly sending: boolean;
+  readonly recipient?: string | undefined;
 }) {
   const meta = DELIVERY[delivery.state];
   const Icon = meta.icon;
@@ -73,6 +75,7 @@ function DeliveryLine({
       {stuck && onSend && (
         <Btn size="sm" variant="ghost" loading={sending} onClick={onSend}>
           {delivery.state === 'failed' ? 'Send again' : 'Email it now'}
+          {recipient && recipient !== delivery.to && ` to ${recipient}`}
         </Btn>
       )}
     </div>
@@ -85,6 +88,7 @@ export function Bubble({
   author,
   customer,
   onSend,
+  recipient,
   sending = false,
 }: {
   readonly entry: ThreadEntry;
@@ -92,11 +96,13 @@ export function Bubble({
   readonly customer: string;
   /** Emails this reply again; left out for a viewer who may not reply. */
   readonly onSend?: ((id: string) => void) | undefined;
+  readonly recipient?: string | undefined;
   readonly sending?: boolean | undefined;
 }) {
   const who = entry.kind === 'request' ? customer || 'Customer' : author || 'Staff';
   return (
     <li
+      tabIndex={-1}
       className={cn(
         'flex gap-2.5',
         entry.kind === 'request' ? 'pe-6 sm:pe-16' : 'ps-6 sm:ps-16',
@@ -140,6 +146,7 @@ export function Bubble({
         {entry.delivery && (
           <DeliveryLine
             delivery={entry.delivery}
+            recipient={recipient}
             onSend={onSend && !entry.archived ? () => onSend(entry.id) : undefined}
             sending={sending}
           />
