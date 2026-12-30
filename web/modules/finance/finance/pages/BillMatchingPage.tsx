@@ -6,16 +6,24 @@ import {
   ScaleIcon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { dayLongLabel } from '@erp/kit/days';
-import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatCount,
+  formatDecimal,
+  formatMoney,
+} from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
+import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -53,6 +61,9 @@ const billName = (match: BillMatch) =>
  */
 export default function BillMatchingPage() {
   const companyCurrency = useErpCurrency();
+  const can = useErpCan();
+  const [query, setQuery] = useState('');
+  const [verdict, setVerdict] = useState('');
   const [price, setPrice] = useScreenPref<PriceTolerance>('priceTolerance', '0', {
     allowed: PRICE_TOLERANCES,
   });
@@ -60,12 +71,37 @@ export default function BillMatchingPage() {
     allowed: QUANTITY_TOLERANCES,
   });
   const [open, setOpen] = useState<string | null>(null);
-  const resource = useErpResource(`entity:Invoice:bill-matching:${price}:${quantity}`, (signal) =>
-    fetchBillMatching({ price_percent: Number(price), quantity_percent: Number(quantity) }, signal),
+  const resource = useReviewResource(
+    `entity:Invoice:bill-matching:${price}:${quantity}`,
+    (signal) =>
+      fetchBillMatching(
+        { price_percent: Number(price), quantity_percent: Number(quantity) },
+        signal,
+      ),
   );
   const matching = resource.data;
   const summary = matching?.summary;
-  const openBill = matching?.bills.find((match) => match.bill_id === open);
+  const refreshError = resource.lastError ?? resource.error;
+  const matches = matchTerms(query);
+  const visible = (matching?.bills ?? []).filter(
+    (match) =>
+      (!verdict || (verdict === 'exceptions' ? isException(match) : match.verdict === verdict)) &&
+      matches(
+        match.supplier_name,
+        match.number,
+        match.supplier_ref,
+        match.receipt_number,
+        match.purchase_order_number,
+      ),
+  );
+  const openBill = visible.find((match) => match.bill_id === open);
+  const unitPrice = (match: BillMatch, value: number) => {
+    const currency = match.currency || companyCurrency;
+    const digits = currencyMinorUnits(currency);
+    return Number(value.toFixed(digits)) === value
+      ? formatMoney(value, currency)
+      : `${currency} ${formatDecimal(value, 4)}`;
+  };
   const moneyOf = (match: BillMatch) => (value: number) =>
     formatMoney(value, match.currency || companyCurrency);
 
@@ -179,20 +215,20 @@ export default function BillMatchingPage() {
       header: 'Ordered',
       align: 'right',
       render: (line) => (
-        <span className="erp-num">{line.ordered ? formatQuantity(line.ordered) : '—'}</span>
+        <span className="erp-num">{line.ordered ? formatDecimal(line.ordered, 4) : '—'}</span>
       ),
     },
     {
       key: 'received',
       header: 'Received',
       align: 'right',
-      render: (line) => <span className="erp-num">{formatQuantity(line.received)}</span>,
+      render: (line) => <span className="erp-num">{formatDecimal(line.received, 4)}</span>,
     },
     {
       key: 'billed',
       header: 'Billed',
       align: 'right',
-      render: (line) => <span className="erp-num">{formatQuantity(line.billed)}</span>,
+      render: (line) => <span className="erp-num">{formatDecimal(line.billed, 4)}</span>,
     },
     {
       key: 'ordered_price',
@@ -200,7 +236,7 @@ export default function BillMatchingPage() {
       align: 'right',
       render: (line) => (
         <span className="erp-num">
-          {openBill && comparable && line.received ? moneyOf(openBill)(line.ordered_price) : '—'}
+          {openBill && comparable && line.received ? unitPrice(openBill, line.ordered_price) : '—'}
         </span>
       ),
     },
@@ -210,7 +246,7 @@ export default function BillMatchingPage() {
       align: 'right',
       render: (line) => (
         <span className="erp-num">
-          {openBill && line.billed ? moneyOf(openBill)(line.billed_price) : '—'}
+          {openBill && line.billed ? unitPrice(openBill, line.billed_price) : '—'}
         </span>
       ),
     },
@@ -227,9 +263,55 @@ export default function BillMatchingPage() {
           <ButtonLink size="sm" variant="quiet" to={financePath('bills')}>
             Supplier bills
           </ButtonLink>
-          <ButtonLink size="sm" variant="quiet" to={financePath('read-bill')}>
-            Read a bill
-          </ButtonLink>
+          {can('invoice:create') && (
+            <ButtonLink size="sm" variant="quiet" to={financePath('read-bill')}>
+              Read a bill
+            </ButtonLink>
+          )}
+          <ReportCsvButton
+            title={`Bill matching ${matching?.as_of ?? ''}`}
+            accessibleLabel="Download visible bills as CSV"
+            disabled={!visible.length}
+            header={[
+              'Supplier',
+              'Bill',
+              'Supplier reference',
+              'Date',
+              'Status',
+              'Receipt',
+              'Purchase order',
+              'Verdict',
+              'Currency',
+              'Billed before tax',
+              'Expected before tax',
+              'Difference before tax',
+              'Price tolerance (%)',
+              'Quantity tolerance (%)',
+            ]}
+            rows={() =>
+              visible.map((match) => {
+                const currency = match.currency || companyCurrency;
+                const digits = currencyMinorUnits(currency);
+                const compared = isCompared(match);
+                return [
+                  match.supplier_name,
+                  match.number,
+                  match.supplier_ref,
+                  match.date,
+                  match.status,
+                  match.receipt_number,
+                  match.purchase_order_number,
+                  verdictCopy(match.verdict).label,
+                  currency,
+                  match.billed.toFixed(digits),
+                  compared ? match.expected.toFixed(digits) : '',
+                  compared ? match.variance.toFixed(digits) : '',
+                  price,
+                  quantity,
+                ];
+              })
+            }
+          />
           <RefreshButton loading={resource.loading} onClick={resource.reload} />
         </>
       }
@@ -267,9 +349,9 @@ export default function BillMatchingPage() {
             onRetry={resource.reload}
           />
         )}
-        {resource.error !== null && matching && (
+        {refreshError && matching && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-warn')}>
-            Could not refresh ({resource.error}). These are the figures from before.
+            Could not refresh ({refreshError}). These are the figures from before.
           </p>
         )}
         {(matching || resource.loading) && (
@@ -316,18 +398,60 @@ export default function BillMatchingPage() {
         )}
         {matching && (
           <ErpPanel title="Open supplier bills" collapsible={false}>
+            <ErpToolbar
+              label="Filter supplier bills"
+              start={
+                <>
+                  <SearchField
+                    label="Search bills"
+                    placeholder="Supplier, bill, receipt or order"
+                    value={query}
+                    onChange={setQuery}
+                    onClear={() => setQuery('')}
+                    className="w-full max-w-xs"
+                    slashFocus
+                  />
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    aria-label="Matching result"
+                    value={verdict}
+                    onChange={(event) => setVerdict(event.target.value)}
+                  >
+                    <option value="">All results</option>
+                    <option value="exceptions">Exceptions only</option>
+                    <option value="no_receipt">Missing receipt</option>
+                    <option value="matched">Matched</option>
+                  </select>
+                  <span className={cn(chromeText.sm, 'text-ink3')}>
+                    {formatCount(visible.length)} of {formatCount(matching.bills.length)} loaded
+                  </span>
+                </>
+              }
+            />
             <DataTable
               label="Open supplier bills, exceptions first"
               columns={columns}
-              rows={matching.bills}
+              rows={visible}
               rowKey={billKey}
               onRowActivate={(match) => setOpen(match.bill_id)}
               activeKey={open ?? undefined}
-              empty={{
-                icon: <CircleCheckIcon />,
-                title: 'No open supplier bills',
-                hint: 'Every bill is paid or cancelled.',
-              }}
+              empty={
+                matching.bills.length
+                  ? noMatchesEmpty({
+                      title: 'No matching bills',
+                      hint: 'Try another reference or matching result.',
+                      clearLabel: 'Clear filters',
+                      onClear: () => {
+                        setQuery('');
+                        setVerdict('');
+                      },
+                    })
+                  : {
+                      icon: <CircleCheckIcon />,
+                      title: 'No open supplier bills',
+                      hint: 'Every bill is paid or cancelled.',
+                    }
+              }
             />
             <p className={cn(chromeText.sm, 'mt-2 mb-0 text-ink3')}>
               {matching.truncated ? 'Showing the bills that most need a look. ' : ''}

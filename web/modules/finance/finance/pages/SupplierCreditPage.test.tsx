@@ -15,7 +15,16 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   callErpFunction: (name: string, args: Record<string, unknown>) => call(name, args),
 }));
-vi.mock('@erp/components/RefPicker', () => ({ RefPicker: () => <input aria-label="bill" /> }));
+const permissions = vi.hoisted(() => ({ create: true }));
+vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
+  useErpCan: () => (permission: string) => permission === 'invoice:create' && permissions.create,
+}));
+vi.mock('@erp/components/RefPicker', () => ({
+  RefPicker: ({ onChange }: { onChange: (id: string) => void }) => (
+    <input aria-label="bill" onChange={(event) => onChange(event.target.value)} />
+  ),
+}));
 
 const PREVIEW = {
   bill_id: 'b-1',
@@ -52,10 +61,62 @@ const type = (label: string | RegExp, value: string) =>
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => {
+  permissions.create = true;
   call.mockReset();
   invalidateErpResources('');
 });
 afterEach(cleanup);
+
+it('credits a share of remaining lines, shows excess and clears just the amounts', async () => {
+  call.mockResolvedValue({ ...PREVIEW, balance_due: 20 });
+  open();
+  await screen.findByText(/waiting to be issued/);
+  type(/^Reason/, 'Rebate');
+  press('Credit 50% of remaining');
+  expect(screen.getByLabelText('Credit before tax, Rent')).toHaveProperty('value', '30.00');
+  expect(screen.getByLabelText('Credit before tax, Books')).toHaveProperty('value', '25.00');
+  expect(
+    screen.getByText(
+      /With tax, about \$59\.20 · Estimated bill balance \$0\.00 · Excess credit \$39\.20/,
+    ),
+  ).toBeTruthy();
+  press('Clear amounts');
+  expect(screen.getByLabelText('Credit before tax, Rent')).toHaveProperty('value', '');
+  expect(screen.getByLabelText(/^Reason/)).toHaveProperty('value', 'Rebate');
+  expect(screen.queryByText(/Estimated bill balance/)).toBeNull();
+});
+
+it('rejects sub-cent values and blocks submission when creation permission is revoked', async () => {
+  call.mockResolvedValue(PREVIEW);
+  const { rerender } = open();
+  await screen.findByText(/waiting to be issued/);
+  type(/^Reason/, 'Rebate');
+  type('Credit before tax, Rent', '0.004');
+  press('Record credit note');
+  expect(await screen.findByText('Use $0.01 increments.')).toBeTruthy();
+  permissions.create = false;
+  rerender(
+    <MemoryRouter initialEntries={['/erp/finance/supplier-credit?bill=b-1']}>
+      <SupplierCreditPage />
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole('button', { name: 'Save as draft' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: 'Record credit note' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  expect(call.mock.calls.filter(([name]) => name === 'createSupplierCreditNote')).toHaveLength(0);
+});
+
+it('guards a reference-only edit before switching bills', async () => {
+  call.mockResolvedValue(PREVIEW);
+  open();
+  await screen.findByText(/waiting to be issued/);
+  type(/Supplier’s credit note number/, 'CN-1');
+  type('bill', 'b-2');
+  expect(await screen.findByText('The credit note has not been saved.')).toBeTruthy();
+  expect(call).not.toHaveBeenCalledWith('previewSupplierCreditNote', { bill_id: 'b-2' });
+});
 
 it('records a credit once, with what is left of each line as the limit', async () => {
   let failed = false;
@@ -94,6 +155,7 @@ it('records a credit once, with what is left of each line as the limit', async (
   expect(await screen.findByText('The connection was lost.')).toBeTruthy();
   press('Record credit note');
   expect(await screen.findByText(/\$55\.60 came off BILL-000007/)).toBeTruthy();
+  expect(screen.getByText(/Remaining balance on BILL-000007 is \$108\.40/)).toBeTruthy();
 
   const sent = call.mock.calls.filter(([name]) => name === 'createSupplierCreditNote');
   expect(sent).toHaveLength(2);
