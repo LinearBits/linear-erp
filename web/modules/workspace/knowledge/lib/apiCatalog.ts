@@ -77,6 +77,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['POST', '/api/v1/functions/{fn}'],
   ['GET', '/api/v1/giftcards/balance/{code}'],
   ['POST', '/api/v1/giftcards/breakage'],
+  ['POST', '/api/v1/giftcards/breakage/reviewed'],
   ['POST', '/api/v1/giftcards/issue'],
   ['POST', '/api/v1/giftcards/load/{code}'],
   ['GET', '/api/v1/giftcards/outstanding'],
