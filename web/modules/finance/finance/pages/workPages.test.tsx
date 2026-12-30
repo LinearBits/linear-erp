@@ -714,6 +714,24 @@ describe('Tax compliance', () => {
     await expect(load?.(signal)).rejects.toThrow('Only part of the filing history loaded');
   });
 
+  it('extends the calendar and combines date search with the filing status', () => {
+    renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=to-generate');
+    const table = screen.getByRole('table', { name: 'Tax filing calendar' });
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(6);
+    fireEvent.change(screen.getByLabelText('Filing history range'), {
+      target: { value: 'two-years' },
+    });
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(24);
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find filing periods' }), {
+      target: { value: 'missing' },
+    });
+    expect(screen.getByText('No matching filing periods')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all periods' }));
+    expect(location()).toContain('history=two-years');
+    expect(location()).not.toContain('q=');
+    expect(within(table).getAllByRole('link', { name: 'Generate' })).toHaveLength(24);
+  });
+
   it('filters the filing calendar through a shareable URL and keeps frequency when clearing it', () => {
     renderAt(<TaxCompliancePage />, '/?frequency=monthly&status=draft');
     expect(screen.getByText('No periods match this status')).toBeTruthy();

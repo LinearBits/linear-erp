@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   BadgeCheckIcon,
   BanknoteIcon,
@@ -9,25 +9,26 @@ import {
   SendIcon,
   SigmaIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { Btn, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ScheduleReportLink } from '@erp/components/ScheduleReportLink';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { financePath } from '../lib/links';
+import { companyDay } from '../lib/periods';
 import { num } from '../lib/statements';
 import {
   FILING_FREQUENCIES,
@@ -44,7 +45,14 @@ import {
   type TaxReturn,
   type TaxReturnType,
 } from '../lib/taxFiling';
-import { TAX_DUE_FIELDS, taxDueRows, taxDueTotals, type TaxDueReturn } from '../lib/taxDue';
+import {
+  TAX_DUE_FIELDS,
+  TAX_DUE_LABELS,
+  taxDue,
+  taxDueRows,
+  taxDueTotals,
+  type TaxDueReturn,
+} from '../lib/taxDue';
 import type { WithholdingReport } from '../lib/withholding';
 import { filingColumns } from '../components/filingColumns';
 import { TaxDueSection } from '../components/TaxDueSection';
@@ -78,12 +86,16 @@ export default function TaxCompliancePage() {
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const [params, set] = useUrlParams();
-  const today = localIsoDay();
+  const today = companyDay(useErpCompany()?.timezone);
   const type = taxReturnType(params.get('type'));
   const withholding = type === 'withholding';
+  const saving = useRef(false);
   const [busy, setBusy] = useState<string | null>(null);
   const status = STATES.find((state) => state === params.get('status')) ?? 'all';
 
+  const search = params.get('q') ?? '';
+  const term = search.trim().toLowerCase();
+  const extended = params.get('history') === 'two-years';
   const setting = useReviewResource<string | null>(
     can('systemsetting:view') ? 'entity:SystemSetting:tax-filing-frequency' : null,
     async (signal) => {
@@ -103,8 +115,13 @@ export default function TaxCompliancePage() {
     rawFrequency === 'monthly' || rawFrequency === 'quarterly' ? rawFrequency : savedFrequency;
 
   const periods = useMemo(
-    () => filingPeriods(frequency, today, PAST_PERIODS[frequency]),
-    [frequency, today],
+    () =>
+      filingPeriods(
+        frequency,
+        today,
+        extended ? (frequency === 'monthly' ? 24 : 8) : PAST_PERIODS[frequency],
+      ),
+    [frequency, today, extended],
   );
   const yearStart = `${today.slice(0, 4)}-01-01`;
   const oldestPeriod = periods[periods.length - 1]?.start ?? yearStart;
@@ -157,7 +174,14 @@ export default function TaxCompliancePage() {
     () => filingSummary(rows, returns.data ?? [], type, today),
     [rows, returns.data, type, today],
   );
-  const visible = status === 'all' ? rows : rows.filter((row) => row.state === status);
+  const matches = rows.filter(
+    (row) =>
+      !term ||
+      [row.label, row.start, row.end, row.taxReturn?.report_code].some((text) =>
+        text?.toLowerCase().includes(term),
+      ),
+  );
+  const visible = status === 'all' ? matches : matches.filter((row) => row.state === status);
   const open = periods[0];
   const summaryOf = useReviewResource<TaxSummary>(
     open && !withholding ? `fn:getTaxSummary:${open.start}:${today}` : null,
@@ -177,7 +201,8 @@ export default function TaxCompliancePage() {
 
   const move = async (row: FilingRow, fn: 'submitTaxReport' | 'approveTaxReport') => {
     const id = row.taxReturn?.id;
-    if (!id || !canFile || busy || !ready) return;
+    if (!id || !canFile || busy || saving.current || !ready) return;
+    saving.current = true;
     setBusy(id);
     try {
       await callErpFunction(fn, { id });
@@ -192,13 +217,16 @@ export default function TaxCompliancePage() {
         'error',
       );
     } finally {
+      saving.current = false;
       setBusy(null);
     }
   };
 
   const canGenerate = can('taxreport:create');
   const canFile = can('taxreport:edit');
-  const ready = !!returns.data && !returns.error && !returns.loading;
+  const filingError = returns.error || returns.lastError;
+  const dueError = filed.error || filed.lastError;
+  const ready = !!returns.data && !filingError && !returns.loading;
   const generatePath = (row: FilingRow) =>
     financePath('generate-tax-return', { type, start: row.start, end: row.end });
 
@@ -259,6 +287,7 @@ export default function TaxCompliancePage() {
               <Segments<TaxReturnType>
                 label="Tax"
                 options={TAX_RETURN_TYPES}
+                disabled={busy !== null}
                 value={type}
                 onChange={(next) =>
                   set({ type: next === 'vat_return' ? '' : next }, { push: true })
@@ -267,6 +296,7 @@ export default function TaxCompliancePage() {
               <Segments<FilingFrequency>
                 label="Filing frequency"
                 options={FILING_FREQUENCIES}
+                disabled={busy !== null}
                 value={frequency}
                 onChange={(next) =>
                   set({ frequency: next === savedFrequency ? '' : next }, { push: true })
@@ -291,19 +321,19 @@ export default function TaxCompliancePage() {
             onRetry={setting.reload}
           />
         )}
-        {returns.error && returns.data && (
+        {filingError && returns.data && (
           <RefreshFailed
             quiet
             what="the latest tax returns"
-            error={returns.error}
+            error={filingError}
             onRetry={returns.reload}
           />
         )}
-        {filed.error && filed.data && (
+        {dueError && filed.data && (
           <RefreshFailed
             quiet
             what="the tax still to pay"
-            error={filed.error}
+            error={dueError}
             onRetry={filed.reload}
           />
         )}
@@ -317,7 +347,7 @@ export default function TaxCompliancePage() {
         )}
         {returns.loading && !returns.data ? (
           <KpiStripSkeleton count={6} />
-        ) : returns.error && !returns.data ? null : (
+        ) : filingError && !returns.data ? null : (
           <KpiRow label="Tax compliance summary" busy={returns.loading || accruing.loading}>
             <StatTile
               icon={SigmaIcon}
@@ -374,26 +404,26 @@ export default function TaxCompliancePage() {
           </KpiRow>
         )}
 
-        {filed.error && !filed.data ? (
+        {dueError && !filed.data ? (
           <LoadFailed
             title="Could not load the tax still to pay"
-            error={filed.error}
+            error={dueError}
             onRetry={filed.reload}
           />
         ) : (
           <TaxDueSection
             rows={dueRows}
             loading={filed.loading}
-            failed={filed.error !== null}
+            failed={Boolean(dueError)}
             money={money}
-            canPay={canFile && can('payment:create') && !!filed.data && !filed.loading}
+            canPay={canFile && can('payment:create') && !!filed.data && !filed.loading && !dueError}
           />
         )}
 
-        {returns.error && !returns.data ? (
+        {filingError && !returns.data ? (
           <LoadFailed
             title="Could not load the tax returns"
-            error={returns.error}
+            error={filingError}
             onRetry={returns.reload}
           />
         ) : (
@@ -403,7 +433,72 @@ export default function TaxCompliancePage() {
             description={`${frequency === 'monthly' ? 'Monthly' : 'Quarterly'} periods, the one in progress first.`}
             landmark
             resetKeys={[type, frequency]}
+            actions={
+              <ReportCsvButton
+                title={type + ' ' + frequency + ' filing calendar'}
+                header={[
+                  'Tax',
+                  'Period',
+                  'From',
+                  'To',
+                  'Return',
+                  'Filing status',
+                  'Net tax',
+                  'Currency',
+                  'Due date',
+                  'Payment status',
+                  'Outstanding',
+                ]}
+                disabled={!ready || !visible.length || busy !== null}
+                rows={() =>
+                  visible.map((row) => {
+                    const report = row.taxReturn;
+                    const due = report && taxDue(report, today);
+                    return [
+                      type,
+                      row.label,
+                      row.start,
+                      row.end,
+                      report?.report_code ?? '',
+                      FILING_STATE_LABELS[row.state],
+                      String(report?.net_tax ?? ''),
+                      currency ?? '',
+                      report?.due_date?.slice(0, 10) ?? '',
+                      due ? TAX_DUE_LABELS[due.state] : '',
+                      due ? String(due.refund ? -due.outstanding : due.outstanding) : '',
+                    ];
+                  })
+                }
+              />
+            }
           >
+            <ErpToolbar
+              label="Filing history"
+              print="params"
+              start={
+                <>
+                  <SearchField
+                    label="Find filing periods"
+                    placeholder="Period, date or return number"
+                    value={search}
+                    onChange={(q) => set({ q })}
+                  />
+                  <select
+                    aria-label="Filing history range"
+                    value={extended ? 'two-years' : ''}
+                    disabled={busy !== null}
+                    className={cn(INPUT_CLS, 'w-auto')}
+                    onChange={(e) => set({ history: e.target.value }, { push: true })}
+                  >
+                    <option value="">
+                      Last {PAST_PERIODS[frequency]}{' '}
+                      {frequency === 'monthly' ? 'months' : 'quarters'}
+                    </option>
+                    <option value="two-years">Last two years</option>
+                  </select>
+                </>
+              }
+            />
             <ErpToolbar
               label="Filter filing periods"
               print="params"
@@ -414,12 +509,16 @@ export default function TaxCompliancePage() {
                   disabled={busy !== null || !returns.data}
                   onChange={(next) => set({ status: next === 'all' ? '' : next }, { push: true })}
                   options={[
-                    { value: 'all', label: 'All', count: returns.data ? rows.length : undefined },
+                    {
+                      value: 'all',
+                      label: 'All',
+                      count: returns.data ? matches.length : undefined,
+                    },
                     ...STATES.map((state) => ({
                       value: state,
                       label: state === 'draft' ? 'Draft' : FILING_STATE_LABELS[state],
                       count: returns.data
-                        ? rows.filter((row) => row.state === state).length
+                        ? matches.filter((row) => row.state === state).length
                         : undefined,
                     })),
                   ]}
@@ -432,19 +531,24 @@ export default function TaxCompliancePage() {
               rows={visible}
               rowKey={(row) => row.key}
               loading={returns.loading}
-              failed={returns.error !== null}
+              failed={Boolean(filingError)}
               empty={{
                 icon: <FileSpreadsheetIcon />,
-                title: status === 'all' ? 'No filing periods' : 'No periods match this status',
-                hint:
-                  status === 'all'
+                title: term
+                  ? 'No matching filing periods'
+                  : status === 'all'
+                    ? 'No filing periods'
+                    : 'No periods match this status',
+                hint: term
+                  ? 'Try a different period or return number.'
+                  : status === 'all'
                     ? 'Periods appear for the filing frequency picked above.'
                     : 'Try another status or filing frequency.',
-                action: status !== 'all' && (
+                action: (term || status !== 'all') && (
                   <Btn
                     size="sm"
                     variant="quiet"
-                    onClick={() => set({ status: '' }, { push: true })}
+                    onClick={() => set({ status: '', q: '' }, { push: true })}
                   >
                     Show all periods
                   </Btn>
