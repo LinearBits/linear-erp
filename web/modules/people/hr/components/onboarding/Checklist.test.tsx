@@ -58,13 +58,14 @@ const person: Person = {
   email: '',
 };
 
-function Host() {
+function Host({ readOnly = false }: { readonly readOnly?: boolean }) {
   const [items, setItems] = useState(store.items);
   return (
     <MemoryRouter>
       <Checklist
         entry={{ person, department: 'Engineering', items, progress: summarizeChecklist(items) }}
         companyId="c1"
+        readOnly={readOnly}
         onChanged={() => setItems(store.items)}
       />
     </MemoryRouter>
@@ -91,6 +92,16 @@ function holdSaves(): () => Promise<void> {
 }
 
 describe('Checklist', () => {
+  it('disables edits on stale checklists while retaining the progress and steps', () => {
+    store.items = [{ id: 't1', employeeId: 'e1', title: 'Contract', done: false }];
+    render(<Host readOnly />);
+    expect(screen.getByText('Contract')).toBeTruthy();
+    expect(screen.getByText('0 of 1 done')).toBeTruthy();
+    expect(screen.getByRole('checkbox').hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(screen.getByText(/Refresh the roster and checklist/)).toBeTruthy();
+  });
+
   it('filters by words and open steps, then renames without allowing duplicate titles', async () => {
     store.items = [
       { id: 'k1', employeeId: 'e1', title: 'Set up work email', done: true },

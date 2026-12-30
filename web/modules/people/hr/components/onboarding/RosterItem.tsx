@@ -9,6 +9,8 @@ export type RosterLayout = 'list' | 'grid';
 /** One person on the onboarding roster: a row in the list, or a card in the grid. */
 export function RosterItem({
   entry,
+  hasChecklistData,
+  hasDepartmentData,
   active,
   cursor,
   today,
@@ -17,6 +19,8 @@ export function RosterItem({
   onPick,
 }: {
   readonly entry: RosterEntry;
+  readonly hasChecklistData: boolean;
+  readonly hasDepartmentData: boolean;
   readonly active: boolean;
   /** `useListCursor`'s row props: marked and scrolled into view under the keyboard cursor (`j` / `k`). */
   readonly cursor: {
@@ -32,7 +36,7 @@ export function RosterItem({
   const { done, total, percent } = entry.progress;
   const complete = total > 0 && done === total;
   const hire = entry.person.hireDate;
-  const isNew = hire !== null && hire >= newSince;
+  const isNew = hire !== null && hire >= newSince && hire <= today;
   const grid = layout === 'grid';
   return (
     <li className="min-w-0">
@@ -64,10 +68,12 @@ export function RosterItem({
               {entry.person.name}
             </span>
             <span className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 text-ink3')}>
-              <span className="truncate">{entry.department || 'No department'}</span>
+              {hasDepartmentData && (
+                <span className="truncate">{entry.department || 'No department'}</span>
+              )}
               {hire && (
                 <span className={cn('shrink-0', isNew && 'font-medium text-good')}>
-                  {`· ${hire > today ? 'starts' : 'hired'} ${dayRangeLabel(hire, hire)}`}
+                  {`${hasDepartmentData ? '· ' : ''}${hire > today ? 'starts' : 'hired'} ${dayRangeLabel(hire, hire)}`}
                 </span>
               )}
             </span>
@@ -79,7 +85,9 @@ export function RosterItem({
             grid ? 'w-full' : 'w-full sm:w-52 sm:flex-none',
           )}
         >
-          {total > 0 ? (
+          {!hasChecklistData ? (
+            <span className={cn(chromeText.xs, 'ms-auto text-ink3')}>Progress unavailable</span>
+          ) : total > 0 ? (
             <>
               <Meter
                 as="span"

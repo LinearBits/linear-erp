@@ -118,14 +118,15 @@ describe('people records', () => {
       { id: 't3', employeeId: 'b', title: 'Contract', done: true },
     ];
     const roster = onboardingRoster(people, departments, items);
-    expect(onboardingTotals(roster, '2026-11-01')).toEqual({
+    expect(onboardingTotals(roster, '2026-11-01', '2026-11-30')).toEqual({
       newHires: 1,
       inProgress: 1,
       finished: 1,
       without: 1,
       openItems: 1,
     });
-    expect(onboardingTotals([], '2026-11-01')).toEqual({
+    expect(onboardingTotals(roster, '2026-11-01', '2026-11-14').newHires).toBe(0);
+    expect(onboardingTotals([], '2026-11-01', '2026-11-30')).toEqual({
       newHires: 0,
       inProgress: 0,
       finished: 0,

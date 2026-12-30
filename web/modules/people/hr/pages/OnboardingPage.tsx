@@ -6,7 +6,7 @@ import {
   UserRoundIcon,
   UsersIcon,
 } from 'lucide-react';
-import { Chip, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, Chip, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, localIsoDay } from '@erp/kit/days';
 import { formatCount, showingOf } from '@erp/kit/format';
@@ -79,6 +79,11 @@ export default function OnboardingPage() {
   const departments = useDepartments();
   const [params, patch] = usePatchParams();
   const [search, setSearch] = useQueryText('q');
+  const [hire, setHire] = useQueryParam<string>('hire', '', {
+    allowed: ['', 'recent', 'upcoming'],
+  });
+  const [sort, setSort] = useQueryParam<string>('sort', '', { allowed: ['', 'open'] });
+  const department = departments.data ? (params.get('department') ?? '') : '';
   const [filter, setFilter] = useQueryParam<RosterFilter>('show', 'all', {
     allowed: FILTER_VALUES,
   });
@@ -96,8 +101,29 @@ export default function OnboardingPage() {
     () => onboardingRoster(people, departments.data ?? [], checklists.data ?? []),
     [people, departments.data, checklists.data],
   );
-  const visible = useMemo(() => filterRoster(roster, needle, filter), [roster, needle, filter]);
-  const totals = useMemo(() => onboardingTotals(roster, newSince), [roster, newSince]);
+  const visible = useMemo(() => {
+    const matches = filterRoster(roster, needle, checklists.data ? filter : 'all').filter(
+      ({ person }) => {
+        if (department && person.departmentId !== department) return false;
+        if (hire === 'recent')
+          return person.hireDate && person.hireDate >= newSince && person.hireDate <= today;
+        if (hire === 'upcoming') return person.hireDate && person.hireDate > today;
+        return true;
+      },
+    );
+    if (sort === 'open' && checklists.data) {
+      matches.sort(
+        (a, b) => b.progress.total - b.progress.done - (a.progress.total - a.progress.done),
+      );
+    }
+    return matches;
+  }, [roster, needle, filter, department, hire, newSince, today, sort, checklists.data]);
+  const totals = useMemo(
+    () => onboardingTotals(roster, newSince, today),
+    [roster, newSince, today],
+  );
+  const checklistError = checklists.lastError ?? checklists.error;
+  const departmentError = departments.lastError ?? departments.error;
   const selectedId = params.get('employee');
   const selected = roster.find((entry) => entry.person.id === selectedId) ?? null;
 
@@ -110,7 +136,7 @@ export default function OnboardingPage() {
   });
   const clearFilters = () => {
     setSearch('');
-    setFilter(null);
+    patch({ q: null, show: null, hire: null, department: null, sort: null });
   };
 
   const reload = () => {
@@ -124,6 +150,8 @@ export default function OnboardingPage() {
     <RosterItem
       key={entry.person.id}
       entry={entry}
+      hasChecklistData={Boolean(checklists.data)}
+      hasDepartmentData={Boolean(departments.data)}
       active={entry.person.id === selectedId}
       cursor={rowProps(entry.person.id)}
       today={today}
@@ -139,12 +167,13 @@ export default function OnboardingPage() {
         key={selected.person.id}
         entry={selected}
         companyId={companyId}
+        readOnly={Boolean(checklistError || staff.lastError)}
         onChanged={checklists.reload}
       />
-    ) : checklists.error ? (
+    ) : checklistError ? (
       <LoadFailed
         title="Could not load the checklist."
-        error={checklists.error}
+        error={checklistError}
         onRetry={checklists.reload}
         bare
         quiet
@@ -159,7 +188,7 @@ export default function OnboardingPage() {
     <EmptyState
       className="py-12"
       icon={<UserRoundIcon />}
-      title="Pick someone"
+      title={selectedId && staff.data ? 'Employee unavailable' : 'Pick someone'}
       hint="Choose a person from the staff list to see and work through their checklist."
     />
   );
@@ -173,9 +202,9 @@ export default function OnboardingPage() {
       description="Everyone on staff, newest hires first, with their onboarding checklist. Pick a person to tick off or add steps."
       actions={
         <RefreshButton
-          loading={staff.loading || checklists.loading}
+          loading={staff.loading || departments.loading || checklists.loading}
           onClick={reload}
-          updatedAt={[staff.updatedAt, checklists.updatedAt]}
+          updatedAt={[staff.updatedAt, departments.updatedAt, checklists.updatedAt]}
         />
       }
     >
@@ -227,16 +256,24 @@ export default function OnboardingPage() {
                       hint="Across everyone"
                     />
                   </>
-                ) : checklists.error ? null : (
+                ) : checklistError ? null : (
                   [0, 1, 2, 3].map((n) => <StatTileSkeleton key={n} />)
                 )}
               </KpiRow>
             )}
-            {checklists.error && (
+            {departmentError && (
+              <InlineLoadFailed
+                quiet
+                what="departments"
+                error={departmentError}
+                onRetry={departments.reload}
+              />
+            )}
+            {checklistError && (
               <InlineLoadFailed
                 quiet={checklists.data !== undefined}
                 what="the checklists"
-                error={checklists.error}
+                error={checklistError}
                 onRetry={checklists.reload}
               />
             )}
@@ -264,12 +301,55 @@ export default function OnboardingPage() {
                         className="w-full sm:w-64"
                         slashFocus
                       />
-                      <Segments
-                        label="Show"
-                        options={FILTERS}
-                        value={filter}
-                        onChange={(value) => setFilter(value, { push: true })}
-                      />
+                      {checklists.data && (
+                        <Segments
+                          label="Show"
+                          options={FILTERS}
+                          value={filter}
+                          onChange={(value) => setFilter(value, { push: true })}
+                        />
+                      )}
+                      <select
+                        aria-label="Hire date"
+                        className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                        value={hire}
+                        onChange={(event) => setHire(event.target.value)}
+                      >
+                        <option value="">All hire dates</option>
+                        <option value="recent">Hired in the last {NEW_HIRE_DAYS} days</option>
+                        <option value="upcoming">Upcoming starts</option>
+                      </select>
+                      {departments.data && (
+                        <select
+                          aria-label="Department"
+                          className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                          value={department}
+                          onChange={(event) => patch({ department: event.target.value || null })}
+                        >
+                          <option value="">All departments</option>
+                          {departments.data.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {checklists.data && (
+                        <select
+                          aria-label="Staff order"
+                          className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                          value={sort}
+                          onChange={(event) => setSort(event.target.value)}
+                        >
+                          <option value="">Newest hires first</option>
+                          <option value="open">Most open steps first</option>
+                        </select>
+                      )}
+                      {(search || filter !== 'all' || hire || department || sort) && (
+                        <Btn variant="quiet" onClick={clearFilters}>
+                          Reset roster
+                        </Btn>
+                      )}
                     </>
                   }
                   end={
@@ -283,7 +363,7 @@ export default function OnboardingPage() {
                 />
                 <ErpSection
                   title="Staff"
-                  description="Newest hires first. Pick someone to open their checklist."
+                  description="Pick someone to open their checklist."
                   count={staff.data ? visible.length : undefined}
                   landmark
                 >

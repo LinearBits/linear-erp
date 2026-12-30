@@ -198,6 +198,8 @@ export async function loadChecklists(
       },
       STAFF_CAP * 4,
     );
+    if (page.truncated)
+      throw new Error('Only part of the onboarding checklist data loaded. Refresh to try again.');
     items.push(...mapRows(page.rows, toChecklistItem));
   }
   return items;

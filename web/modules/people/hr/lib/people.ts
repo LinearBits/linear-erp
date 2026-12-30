@@ -258,7 +258,7 @@ export function onboardingRoster(
 }
 
 export interface OnboardingTotals {
-  /** Hired on or after the cut-off day. */
+  /** Hired between the cut-off day and today. */
   readonly newHires: number;
   /** Checklists with steps left. */
   readonly inProgress: number;
@@ -274,6 +274,7 @@ export interface OnboardingTotals {
 export function onboardingTotals(
   roster: readonly RosterEntry[],
   hiredSince: string,
+  today: string,
 ): OnboardingTotals {
   let newHires = 0;
   let inProgress = 0;
@@ -281,7 +282,7 @@ export function onboardingTotals(
   let without = 0;
   let openItems = 0;
   for (const { person, progress } of roster) {
-    if (person.hireDate && person.hireDate >= hiredSince) newHires += 1;
+    if (person.hireDate && person.hireDate >= hiredSince && person.hireDate <= today) newHires += 1;
     if (progress.total === 0) without += 1;
     else if (progress.done < progress.total) inProgress += 1;
     else finished += 1;
