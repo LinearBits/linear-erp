@@ -132,6 +132,26 @@ describe('BudgetingHubPage', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('searches listed budgets by year and status, orders the results and enables export only for matches', () => {
+    renderPage();
+    const query = screen.getByLabelText('Search listed budgets');
+    const order = screen.getByLabelText('Order budgets');
+    fireEvent.change(order, { target: { value: 'name' } });
+    const names = () =>
+      screen.getAllByRole('link', { name: /Operating 202/ }).map((link) => link.textContent);
+    expect(names()[0]).toContain('2025');
+    fireEvent.change(order, { target: { value: 'year' } });
+    expect(names()[0]).toContain('2026');
+    fireEvent.change(query, { target: { value: '2025 closed' } });
+    expect(names()).toHaveLength(1);
+    expect(names()[0]).toContain('2025');
+    fireEvent.change(query, { target: { value: 'no such budget' } });
+    expect(screen.getByText('No listed budgets match this search.')).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Export listed budgets' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it('offers a way back when hiding closed budgets leaves none', () => {
     state.budgets.data = { items: [CLOSED], total: 1 };
     renderPage();
