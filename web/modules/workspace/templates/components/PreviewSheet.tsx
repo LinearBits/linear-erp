@@ -16,9 +16,13 @@ const LINK = cn(chromeText.sm, focusRing, 'font-medium text-[var(--eh-ink)] unde
 export function PreviewSheet({
   target,
   onClose,
+  allowCopy = true,
+  showStandardLink = true,
 }: {
   readonly target: PreviewTarget | null;
   readonly onClose: () => void;
+  readonly allowCopy?: boolean;
+  readonly showStandardLink?: boolean;
 }) {
   const key = target ? previewKey(target) : null;
   const preview = useReviewResource(key, (signal) =>
@@ -33,7 +37,7 @@ export function PreviewSheet({
       subtitle="Rendered with sample data"
       footer={
         <span className="flex flex-wrap items-center gap-3">
-          {target && (
+          {target && (target.templateId || allowCopy) && (
             <Link
               to={
                 target.starter
@@ -47,15 +51,17 @@ export function PreviewSheet({
           )}
           {target?.templateId && (
             <>
-              <Link to={customizePath(target.kind, target.templateId)} className={LINK}>
-                Customize a copy
-              </Link>
+              {allowCopy && (
+                <Link to={customizePath(target.kind, target.templateId)} className={LINK}>
+                  Customize a copy
+                </Link>
+              )}
               <Link to={templateRecordPath(target.templateId)} className={LINK}>
                 Open the template
               </Link>
             </>
           )}
-          {target && !target.templateId && !target.starter && (
+          {showStandardLink && target && !target.templateId && !target.starter && (
             <Link to={erpModulePath('templates', 'standard')} className={LINK}>
               View the standard markup
             </Link>
