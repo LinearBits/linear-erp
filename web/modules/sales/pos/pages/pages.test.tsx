@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { listEntities } from '@erp-platform/api/client';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
 import CustomerDisplayPage from './CustomerDisplayPage';
 import DevicesPage from './DevicesPage';
 import EndOfDayPage from './EndOfDayPage';
@@ -36,7 +36,11 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
-    if (key?.startsWith('entity:Sale:ledger') || key?.startsWith('entity:TipEntry:report:'))
+    if (
+      key?.startsWith('entity:Sale:ledger') ||
+      key?.startsWith('entity:TipEntry:report:') ||
+      key === 'entity:CashierSession:live'
+    )
       state.loaders.set(key, load);
     const hit =
       key === null
@@ -214,6 +218,49 @@ describe('Open tills', () => {
 });
 
 describe('Live tills', () => {
+  it('reads open shifts beyond the first 100', async () => {
+    show(<LiveTillsPage />);
+    const first = Array.from({ length: 100 }, (_, i) => ({ id: String(i), register_id: `r-${i}` }));
+    vi.mocked(listEntities)
+      .mockResolvedValueOnce({ items: first, total: 101 })
+      .mockResolvedValueOnce({ items: [SESSION], total: 101 });
+    const load = state.loaders.get('entity:CashierSession:live');
+    expect(await load?.(new AbortController().signal)).toEqual({
+      items: [...first, SESSION],
+      total: 101,
+    });
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'CashierSession',
+      expect.objectContaining({
+        filter: { status: 'open' },
+        size: 100,
+        page: 2,
+      }),
+    );
+  });
+
+  it('keeps unmatched registers visible as unknown when the session list is incomplete', () => {
+    state.reads.set('entity:Register:live', {
+      data: {
+        items: [
+          { id: 'reg-1', name: 'Front till' },
+          { id: 'reg-2', name: 'Back till', current_balance: 5 },
+        ],
+        total: 2,
+      },
+    });
+    state.reads.set('entity:CashierSession:live', { data: { items: [SESSION], total: 1001 } });
+    show(<LiveTillsPage />);
+    const board = screen.getByRole('list', { name: 'Registers' });
+    expect(within(board).getByText('Unknown')).toBeTruthy();
+    expect(within(board).queryByText('Closed')).toBeNull();
+    expect(within(board).queryByText(/Drawer left with/)).toBeNull();
+    expect(screen.getByText('At least 1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Closed registers' }));
+    expect(within(board).getByText('Back till')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Closed registers' }));
+  });
+
   it('finds quiet terminals and sorts open shifts by sales', () => {
     state.reads.set('entity:Register:live', {
       data: {
@@ -962,6 +1009,25 @@ describe('Tips report', () => {
     voided: false,
   });
 
+  it.each([
+    ['amount', ['A', 'B', 'C', 'D']],
+    ['-amount', ['B', 'A', 'D', 'C']],
+  ])('groups mixed currencies and sorts amounts within each group for %s', (sort, expected) => {
+    const rows = [
+      { ...tip('t1', 10, 'paid'), currency: 'EGP', payment_method: 'A' },
+      { ...tip('t2', 100, 'paid'), currency: 'EGP', payment_method: 'B' },
+      { ...tip('t3', 5, 'paid'), currency: '', payment_method: 'C' },
+      { ...tip('t4', 30, 'paid'), payment_method: 'D' },
+    ];
+    state.reads.set('entity:TipEntry:report:', { data: { rows, capped: false, total: 4 } });
+    show(<TipsReportPage />, `/?sort=${sort}`);
+    const table = screen.getByRole('table', { name: 'Tip entries' });
+    expect(
+      [...table.querySelectorAll('tbody tr')].map((row) => row.children[2]?.textContent),
+    ).toEqual(expected);
+    expect(screen.getByText('Amounts sorted within each currency')).toBeTruthy();
+  });
+
   it('uses a historical company window and drills into an employee without opening the tip', async () => {
     state.reads.set('entity:TipEntry:report:', {
       data: { rows: [tip('t1', 5, 'paid')], capped: false, total: 1 },
@@ -1072,6 +1138,28 @@ describe('Receipt preview', () => {
 });
 
 describe('Device pairing', () => {
+  it('removes the pairing QR and copy action when the server no longer knows the link', async () => {
+    state.reads.set('entity:Register:pos-active', {
+      data: { items: [{ id: 'reg-1', name: 'Front till' }], total: 1 },
+    });
+    vi.mocked(erpRequest)
+      .mockResolvedValueOnce({
+        link_id: 'link-1',
+        pairing_token: 'a'.repeat(64),
+        expires_in_seconds: 120,
+      })
+      .mockResolvedValueOnce({ status: 'unknown' });
+    show(<DevicesPage />);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Pair a terminal' })[0]!);
+    fireEvent.click(screen.getByRole('radio', { name: 'QR code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Generate QR code' }));
+    expect(await screen.findByRole('img', { name: 'Terminal pairing QR code' })).toBeTruthy();
+    expect(await screen.findByText(/This credential is no longer available/)).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Terminal pairing QR code' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy pairing link' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Generate new' })).toBeTruthy();
+  });
+
   it('shares the reusable terminal address without any current workspace or pairing parameters', async () => {
     const share = vi.fn(async () => undefined);
     vi.stubGlobal('navigator', { ...navigator, share });

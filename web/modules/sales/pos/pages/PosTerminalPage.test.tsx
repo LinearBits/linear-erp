@@ -65,6 +65,21 @@ vi.mock('../components/GiftCardSale', () => ({
   useOnline: () => true,
 }));
 
+vi.mock('../components/QrCodeScannerSheet', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../components/QrCodeScannerSheet')>()),
+  isCameraScannerSupported: () => true,
+  QrCodeScannerSheet: ({ onDetected }: { onDetected: (raw: string) => void }) => (
+    <>
+      <button type="button" onClick={() => onDetected('1234567890123')}>
+        Scan product
+      </button>
+      <button type="button" onClick={() => onDetected('1234 5678')}>
+        Scan code
+      </button>
+    </>
+  ),
+}));
+
 vi.mock('../lib/posCatalogReads', () => ({
   CATALOG_REFRESH_MS: 1_800_000,
   downloadPosCatalog: vi.fn(async () => undefined),
@@ -176,6 +191,30 @@ describe('PosTerminalPage', () => {
     expect(await screen.findByDisplayValue(token)).toBeTruthy();
     expect(window.location.search).toBe('?lang=en');
     expect(window.location.hash).toBe('');
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('clears a pairing link even when this device is already paired', async () => {
+    verifyTerminal.mockResolvedValueOnce({ registerId: 'reg-1', registerName: 'Front till' });
+    fetchTerminalCashiers.mockResolvedValueOnce([]);
+    window.history.replaceState(null, '', '/erp/pos/pair?lang=en&token=secret#pair=code');
+    render(<PosTerminalPage />);
+    expect(await screen.findByText('Nobody can sell here yet')).toBeTruthy();
+    expect(window.location.search).toBe('?lang=en');
+    expect(window.location.hash).toBe('');
+    expect(claimPairingCode).not.toHaveBeenCalled();
+  });
+
+  it('validates camera scans before offering a confirmation', async () => {
+    verifyTerminal.mockResolvedValueOnce(null);
+    render(<PosTerminalPage />);
+    const scan = await screen.findByRole('button', { name: 'Scan QR code' });
+    fireEvent.click(scan);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan product' }));
+    expect(screen.getByText(/Use an 8-digit pairing code/)).toBeTruthy();
+    fireEvent.click(scan);
+    fireEvent.click(screen.getByRole('button', { name: 'Scan code' }));
+    expect(screen.getByDisplayValue('12345678')).toBeTruthy();
     expect(claimPairingCode).not.toHaveBeenCalled();
   });
 

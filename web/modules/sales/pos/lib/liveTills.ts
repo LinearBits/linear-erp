@@ -15,13 +15,15 @@ export interface TillCard {
   readonly location: string;
   /** Drawer cash as the register last recorded it. */
   readonly drawer: number | null;
-  readonly session: ErpRecord | null;
+  /** Undefined when the open-session read is incomplete, null when confirmed closed. */
+  readonly session: ErpRecord | null | undefined;
 }
 
 /** Each active register with its open session; sessions on registers not listed still show. */
 export function tillBoard(
   registers: readonly ErpRecord[],
   openSessions: readonly ErpRecord[],
+  sessionsComplete = true,
 ): readonly TillCard[] {
   const byRegister = new Map<string, ErpRecord>();
   for (const session of openSessions) {
@@ -47,7 +49,7 @@ export function tillBoard(
         !Number.isFinite(drawer)
           ? null
           : drawer,
-      session: byRegister.get(id) ?? null,
+      session: byRegister.get(id) ?? (sessionsComplete ? null : undefined),
     };
   });
   const listed = new Set(cards.map((c) => c.registerId));
@@ -64,7 +66,7 @@ export function tillBoard(
   // Open tills first, then by name.
   return cards.sort(
     (a, b) =>
-      Number(b.session !== null) - Number(a.session !== null) ||
+      Number(Boolean(b.session)) - Number(Boolean(a.session)) ||
       a.registerName.localeCompare(b.registerName),
   );
 }

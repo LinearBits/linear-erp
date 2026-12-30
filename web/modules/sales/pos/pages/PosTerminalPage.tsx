@@ -64,6 +64,22 @@ export default function PosTerminalPage() {
   const full = useFullScreen();
 
   const [booting, setBooting] = useState(true);
+  const [initialCode, setInitialCode] = useState('');
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    const code =
+      fragment.get('pair') ?? url.searchParams.get('code') ?? url.searchParams.get('token');
+    if (code === null) return;
+    setInitialCode(code);
+    url.searchParams.delete('token');
+    url.searchParams.delete('code');
+    if (fragment.has('pair')) {
+      fragment.delete('pair');
+      url.hash = fragment.toString();
+    }
+    window.history.replaceState(window.history.state, '', url);
+  }, []);
   /** The pairing could not be checked: nothing says this till is unpaired. */
   const [bootError, setBootError] = useState<string | null>(null);
   /** The pairing and staff come from this device: the server has not answered yet. */
@@ -187,6 +203,7 @@ export default function PosTerminalPage() {
       setTerminal(null);
       void lastTill().then((till) => till && forgetTill(till));
     }
+    if (verified || offlineTill) setInitialCode('');
     setBooting(false);
   }, [bootQuery.data, loadRoster]);
 
@@ -268,6 +285,7 @@ export default function PosTerminalPage() {
   };
 
   const paired = (next: PairedTerminal) => {
+    setInitialCode('');
     setTerminal(next);
     toast.push(`Paired with ${next.registerName || 'the register'}.`, 'success');
     void loadRoster(next);
@@ -419,7 +437,7 @@ export default function PosTerminalPage() {
           </Btn>
         </section>
       ) : !terminal ? (
-        <TerminalPairing onPaired={paired} />
+        <TerminalPairing initialCode={initialCode} onPaired={paired} />
       ) : !activeCashier ? (
         <TerminalLock
           register={register || 'This register'}

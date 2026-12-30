@@ -30,17 +30,6 @@ import {
   readQrImage,
 } from './QrCodeScannerSheet';
 
-function codeFromLink(): string {
-  if (typeof window === 'undefined') return '';
-  const params = new URLSearchParams(window.location.search);
-  return (
-    new URLSearchParams(window.location.hash.slice(1)).get('pair') ??
-    params.get('code') ??
-    params.get('token') ??
-    ''
-  );
-}
-
 function AdminDirectBind({ onBound }: { readonly onBound: (terminal: PairedTerminal) => void }) {
   const registers = useRegisters();
   const rows = registers.data?.items ?? [];
@@ -122,14 +111,16 @@ function AdminDirectBind({ onBound }: { readonly onBound: (terminal: PairedTermi
  * scan, NFC tap, or direct admin sign-in bind.
  */
 export function TerminalPairing({
+  initialCode,
   onPaired,
 }: {
+  readonly initialCode: string;
   readonly onPaired: (terminal: PairedTerminal) => void;
 }) {
   const can = useErpCan();
   const canAdminBind = can('pos:manage');
   const [tab, setTab] = useState<'code' | 'admin'>('code');
-  const [code, setCode] = useState(codeFromLink);
+  const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [scanningQr, setScanningQr] = useState(false);
@@ -143,31 +134,22 @@ export function TerminalPairing({
   const blocked = busy || reading || listeningNfc;
 
   useEffect(() => () => nfcAbortRef.current?.abort(), []);
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const fragment = new URLSearchParams(url.hash.slice(1));
-    if (!fragment.has('pair') && !url.searchParams.has('token') && !url.searchParams.has('code'))
+  const acceptScan = (raw: string) => {
+    const token = parsePairingInput(raw);
+    if (!/^(?:\d{8}|[a-f0-9]{64})$/i.test(token)) {
+      setProblem('Use an 8-digit pairing code or a one-time QR link from Device pairing.');
       return;
-    url.searchParams.delete('token');
-    url.searchParams.delete('code');
-    if (fragment.has('pair')) {
-      fragment.delete('pair');
-      url.hash = fragment.toString();
     }
-    window.history.replaceState(window.history.state, '', url);
-  }, []);
+    setProblem(null);
+    setCode(token);
+  };
 
   async function readInput(file?: File) {
     setReading(true);
     setProblem(null);
     try {
       const raw = file ? await readQrImage(file) : await navigator.clipboard.readText();
-      const token = parsePairingInput(raw);
-      if (!/^(?:\d{8}|[a-f0-9]{64})$/i.test(token)) {
-        setProblem('Use an 8-digit pairing code or a one-time QR link from Device pairing.');
-        return;
-      }
-      setCode(token);
+      acceptScan(raw);
     } catch {
       setProblem(
         file
@@ -404,8 +386,7 @@ export function TerminalPairing({
           onClose={() => setScanningQr(false)}
           onDetected={(raw) => {
             setScanningQr(false);
-            setCode(raw);
-            void submitToken(raw);
+            acceptScan(raw);
           }}
         />
       )}

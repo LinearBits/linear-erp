@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { ErpApiError } from '@erp-platform/api/http';
 import { currentSelection } from '@erp-platform/api/session';
 import { companyDetails } from './offlineReceipt';
@@ -11,7 +11,7 @@ const RETRY_MS = 15_000;
 function useRetries(on: boolean, attempt: (isActive: () => boolean) => Promise<void>): void {
   const run = useEffectEvent(attempt);
   const inFlight = useRef<{ pending: boolean } | null>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!on) return undefined;
     const tick = () => {
       if (inFlight.current) {

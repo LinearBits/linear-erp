@@ -64,7 +64,7 @@ export function TillTile({
           )}
         >
           <ToneDot tone={session ? 'good' : 'neutral'} />
-          {session ? 'Open' : 'Closed'}
+          {session ? 'Open' : session === null ? 'Closed' : 'Unknown'}
         </span>
       </div>
       {session ? (
@@ -135,7 +135,11 @@ export function TillTile({
         </>
       ) : (
         <p className={cn(chromeText.xs, 'text-ink3')}>
-          {card.drawer !== null ? `Drawer left with ${money(card.drawer)}` : 'No shift open'}
+          {session === undefined
+            ? 'Shift status unavailable'
+            : card.drawer !== null
+              ? `Drawer left with ${money(card.drawer)}`
+              : 'No shift open'}
         </p>
       )}
     </li>

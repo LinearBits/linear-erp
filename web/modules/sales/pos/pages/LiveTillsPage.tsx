@@ -85,28 +85,31 @@ export default function LiveTillsPage() {
       signal,
     }),
   );
-  const sessions = useErpResource('entity:CashierSession:live', (signal) =>
-    listEntities('CashierSession', {
-      filter: { status: 'open' },
-      sort: '-opened_at',
-      size: 100,
-      fields: [
-        'id',
-        'session_number',
-        'register_id',
-        'register_name',
-        'cashier_id',
-        'cashier_name',
-        'opened_at',
-        'opening_balance',
-        'total_sales',
-        'total_transactions',
-        'last_heartbeat',
-        'device_id',
-      ],
+  const sessions = useErpResource('entity:CashierSession:live', async (signal) => {
+    const result = await loadPages(
+      'CashierSession',
+      {
+        filter: { status: 'open' },
+        sort: '-opened_at',
+        fields: [
+          'id',
+          'session_number',
+          'register_id',
+          'register_name',
+          'cashier_id',
+          'cashier_name',
+          'opened_at',
+          'opening_balance',
+          'total_sales',
+          'total_transactions',
+          'last_heartbeat',
+          'device_id',
+        ],
+      },
       signal,
-    }),
-  );
+    );
+    return { items: result.rows, total: result.total };
+  });
   const sales = useErpResource(
     salesAllowed && span ? `entity:Sale:live:${span.from}` : null,
     (signal) =>
@@ -148,9 +151,12 @@ export default function LiveTillsPage() {
     return () => window.clearInterval(timer);
   }, [live, refreshAll]);
 
+  const sessionsComplete = Boolean(
+    sessions.data && sessions.data.total <= sessions.data.items.length,
+  );
   const board = useMemo(
-    () => tillBoard(registers.data?.items ?? [], sessions.data?.items ?? []),
-    [registers.data, sessions.data],
+    () => tillBoard(registers.data?.items ?? [], sessions.data?.items ?? [], sessionsComplete),
+    [registers.data, sessions.data, sessionsComplete],
   );
   const carts = useDisplaySubscriber(board.map((c) => c.registerId));
   const [selectedCurrency, setSelectedCurrency] = useQueryParam('currency', '');
@@ -177,11 +183,11 @@ export default function LiveTillsPage() {
   const summary = useMemo(() => summarizeSales(rows, code), [rows, code]);
   const hours = useMemo(() => tradingHours(takingsByHour(rows, zone, code)), [rows, zone, code]);
   const cashiers = useMemo(() => takingsByCashier(rows, code), [rows, code]);
-  const open = board.filter((c) => c.session !== null).length;
+  const open = board.filter((c) => c.session).length;
   const [showClosed, setShowClosed] = useScreenPref<boolean>('show-closed', true);
   const visibleBoard = sortRowsBy(
     board.filter((card) => {
-      if (!showClosed && !card.session) return false;
+      if (!showClosed && card.session === null) return false;
       if (attention === '1') {
         const health = heartbeat(card.session?.['last_heartbeat'], now);
         if (health !== 'quiet' && health !== 'silent') return false;
@@ -278,7 +284,13 @@ export default function LiveTillsPage() {
           <KpiStrip label="Today at the tills" busy={refreshing}>
             <StatTile
               label="Open tills"
-              value={boardFailed ? '—' : `${formatCount(open)} of ${formatCount(board.length)}`}
+              value={
+                boardFailed || !sessions.data
+                  ? '—'
+                  : sessionsComplete
+                    ? `${formatCount(open)} of ${formatCount(board.length)}`
+                    : `At least ${formatCount(open)}`
+              }
               icon={StoreIcon}
               tone={open > 0 ? 'good' : 'neutral'}
               to={erpModulePath('pos', 'tills')}
@@ -351,10 +363,14 @@ export default function LiveTillsPage() {
             </div>
           }
         >
-          {((registers.data && registers.data.total > registers.data.items.length) ||
-            (sessions.data && sessions.data.total > sessions.data.items.length)) && (
+          {registers.data && registers.data.total > registers.data.items.length && (
             <p role="status" className={cn(chromeText.sm, 'text-warn')}>
-              Only the first 100 registers or open shifts are included.
+              {`Only the first ${formatCount(registers.data.items.length)} registers are included.`}
+            </p>
+          )}
+          {sessions.data && !sessionsComplete && (
+            <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+              {`Showing ${formatCount(sessions.data.items.length)} of ${formatCount(sessions.data.total)} open shifts. Unmatched registers have an unknown status.`}
             </p>
           )}
           {loading ? (

@@ -136,15 +136,13 @@ export default function TipsReportPage() {
     () => (lead ? tipsByEmployee(earned, lead.currency, currency) : []),
     [earned, lead, currency],
   );
-  const shown = useMemo(
-    () =>
-      sortRowsBy(
-        paid === 'all' ? earned : earned.filter((t) => statusOf(t).value === paid),
-        sort,
-        SORT_BY,
-      ),
-    [earned, paid, sort],
-  );
+  const shown = useMemo(() => {
+    const filtered = paid === 'all' ? earned : earned.filter((t) => statusOf(t).value === paid);
+    const ordered = sortRowsBy(filtered, sort, SORT_BY);
+    if (sort !== 'amount' && sort !== '-amount') return ordered;
+    // Stable sorting keeps the requested amount order within each currency.
+    return sortRowsBy(ordered, 'currency', (row) => tipCurrency(row, currency));
+  }, [earned, paid, sort, currency]);
   const filtered = paid !== 'all' || Boolean(employeeId || method || code);
   const clearFilters = () => {
     setPaid(null, { resets: ['employee', 'method', 'currency'] });
@@ -448,6 +446,11 @@ export default function TipsReportPage() {
             <ErpSection
               id="tip-entries"
               title="Tip entries"
+              description={
+                summary.currencies.length > 1 && (sort === 'amount' || sort === '-amount')
+                  ? 'Amounts sorted within each currency'
+                  : undefined
+              }
               icon={CoinsIcon}
               count={tips.data ? shown.length : undefined}
               landmark
