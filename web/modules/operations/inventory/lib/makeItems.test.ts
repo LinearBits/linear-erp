@@ -60,6 +60,9 @@ describe('what is wrong with a draft', () => {
   const tea = plan([part('Tea', 2, 10)]);
 
   it('asks for a quantity the parts are enough for', () => {
+    expect(makeProblem(plan([part('Tea', 1, 100)]), draft({ quantity: '6' }))?.field).toBe(
+      'quantity',
+    );
     expect(makeProblem(tea, draft())).toBeNull();
     for (const quantity of ['', '0', '-1', 'x', '0.00001'])
       expect(makeProblem(tea, draft({ quantity }))?.field).toBe('quantity');

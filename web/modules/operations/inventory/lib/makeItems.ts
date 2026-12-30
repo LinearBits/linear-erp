@@ -153,6 +153,8 @@ export function makeProblem(plan: MakePlan, draft: MakeDraft): MakeProblem | nul
       message: `Not enough ${missing.part.name}: ${formatQuantity(missing.short)} more needed.`,
       field: 'quantity',
     };
+  if (quantity > plan.can_make)
+    return { message: `The current limit is ${formatQuantity(plan.can_make)}.`, field: 'quantity' };
   if (plan.tracks_serials) {
     if (new Set(draft.serials).size !== draft.serials.length)
       return { message: 'A serial number is listed twice.', field: 'serials' };

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpStack } from '@erp/components/PageKit';
@@ -87,6 +88,7 @@ function PartsNeeded({
 function MakeForm({
   item,
   plan,
+  ready,
   warehouseId,
   currency,
   formId,
@@ -96,6 +98,7 @@ function MakeForm({
 }: {
   readonly item: MakeableItem;
   readonly plan: MakePlan;
+  readonly ready: boolean;
   readonly warehouseId: string;
   readonly currency: string | undefined;
   readonly formId: string;
@@ -133,7 +136,7 @@ function MakeForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving.current) return;
+    if (saving.current || !ready) return;
     const found = makeProblem(plan, { quantity, serials, batch, partSerials });
     setProblem(found);
     if (found) {
@@ -197,6 +200,21 @@ function MakeForm({
           onChange={(e) => change(() => setQuantity(e.target.value))}
         />
       </Field>
+      <Btn
+        type="button"
+        variant="quiet"
+        className="self-start"
+        disabled={!ready || plan.can_make <= 0}
+        onClick={() =>
+          change(() => {
+            setQuantity(String(plan.can_make));
+            setPartSerials({});
+            setSerialText('');
+          })
+        }
+      >
+        Use maximum ({formatQuantity(plan.can_make)})
+      </Btn>
       <PartsNeeded needs={needs} currency={currency} />
       {cost !== null && count > 0 && (
         <p className={cn(chromeText.sm, 'text-ink2')} aria-live="polite">
@@ -267,10 +285,12 @@ export function MakeItemsSheet({
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const { guard, prompt } = useUnsavedChanges(dirty);
-  const plan = useErpResource(
+  const plan = useReviewResource(
     `entity:StockLevel:make-plan:${warehouseId}:${partKey(item)}`,
     (signal) => readMakePlan(item, warehouseId, signal),
   );
+  const planError = plan.lastError ?? plan.error;
+  const ready = !plan.loading && !planError && Boolean(plan.data);
   return (
     <>
       <Sheet
@@ -282,20 +302,18 @@ export function MakeItemsSheet({
             <Btn variant="quiet" onClick={() => guard(onClose)} disabled={saving}>
               Cancel
             </Btn>
-            <Btn
-              variant="primary"
-              type="submit"
-              form={formId}
-              loading={saving}
-              disabled={!plan.data}
-            >
+            <Btn variant="primary" type="submit" form={formId} loading={saving} disabled={!ready}>
               Make
             </Btn>
           </>
         }
       >
+        {planError && (
+          <LoadFailed what="its parts" error={planError} onRetry={plan.reload} retryLabel="Retry" />
+        )}
         {plan.data ? (
           <MakeForm
+            ready={ready}
             item={item}
             plan={plan.data}
             warehouseId={warehouseId}
@@ -305,16 +323,9 @@ export function MakeItemsSheet({
             onDirty={setDirty}
             onMade={onMade}
           />
-        ) : plan.error ? (
-          <LoadFailed
-            what="its parts"
-            error={plan.error}
-            onRetry={plan.reload}
-            retryLabel="Retry"
-          />
-        ) : (
+        ) : !planError ? (
           <Skeleton className="h-40" ariaLabel="Loading its parts" />
-        )}
+        ) : null}
       </Sheet>
       {prompt}
     </>
