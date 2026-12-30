@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { MessageSquareTextIcon } from 'lucide-react';
 import {
   Btn,
@@ -10,7 +10,11 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCompanyId } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { CopyButton } from '@erp/components/CopyButton';
+import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -38,7 +42,8 @@ import {
 
 /** `/erp/settings/texts`: the Twilio account the company texts its customers through. */
 export default function TextMessagesPage() {
-  const texts = useErpResource(COMPANY_TEXT_KEY, loadCompanyText);
+  const texts = useReviewResource(COMPANY_TEXT_KEY, loadCompanyText);
+  const companyId = useErpCompanyId();
   return (
     <ErpPage
       size="small"
@@ -48,10 +53,7 @@ export default function TextMessagesPage() {
       description="Text customers about their bookings and online orders, through a Twilio account of your own."
     >
       {texts.data ? (
-        <TextScreen
-          key={`${texts.data.account?.checked_at ?? 'none'}:${texts.data.account?.per_day}:${texts.data.account?.order_texts}`}
-          texts={texts.data}
-        />
+        <TextScreen key={companyId} account={texts.data.account} resource={texts} />
       ) : texts.error ? (
         <LoadFailed
           title="Could not load the text message settings."
@@ -65,18 +67,35 @@ export default function TextMessagesPage() {
   );
 }
 
-function UsedNow({ account }: { readonly account: CompanyTextAccount | null }) {
+function UsedNow({
+  account,
+  resource,
+  busy,
+}: {
+  readonly account: CompanyTextAccount | null;
+  readonly resource: ErpResource<CompanyText>;
+  readonly busy: boolean;
+}) {
+  const readError = resource.lastError || resource.error;
+  const remaining = account ? Math.max(0, account.per_day - account.sent_today) : 0;
   return (
     <ErpSection
       title="What is used now"
       className={SETTINGS_COLUMN}
       padded
       actions={
-        account && (
-          <Chip tone={account.problem ? 'bad' : 'good'} icon={null}>
-            {account.problem ? 'Not working' : 'Working'}
-          </Chip>
-        )
+        <>
+          {account && (
+            <Chip tone={account.problem ? 'bad' : 'good'} icon={null}>
+              {account.problem ? 'Not working' : 'Working'}
+            </Chip>
+          )}
+          <RefreshButton
+            loading={resource.loading}
+            disabled={busy || resource.loading}
+            onClick={resource.reload}
+          />
+        </>
       }
     >
       <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
@@ -85,6 +104,7 @@ function UsedNow({ account }: { readonly account: CompanyTextAccount | null }) {
             Texts leave from <strong className="text-ink">{account.sender}</strong> through your
             Twilio account. Tested <Timestamp value={account.checked_at} />. Sent today:{' '}
             {account.sent_today} of {account.per_day}.
+            {remaining > 0 ? ` ${remaining} remaining today.` : ' Daily limit reached.'}
             {account.stopped > 0 &&
               ` Numbers that asked you to stop, and get no texts: ${account.stopped}.`}
           </>
@@ -96,6 +116,15 @@ function UsedNow({ account }: { readonly account: CompanyTextAccount | null }) {
         <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
           {account.problem} Texts wait and are tried again for a while. Correct it below.
         </p>
+      )}
+      {readError && (
+        <LoadFailed
+          bare
+          quiet
+          title="Could not refresh text message settings"
+          error={readError}
+          onRetry={resource.reload}
+        />
       )}
     </ErpSection>
   );
@@ -120,13 +149,16 @@ function Replies({ account }: { readonly account: CompanyTextAccount }) {
             hint="In Twilio, open Phone Numbers, choose your number, and under Messaging paste this where it says “A message comes in”, as a Webhook with HTTP POST. With a Messaging Service, paste it under Integration, “Send a webhook”."
           >
             {(id) => (
-              <TextInput
-                id={id}
-                readOnly
-                value={account.reply_url}
-                spellCheck={false}
-                onFocus={(e) => e.target.select()}
-              />
+              <div className="flex min-w-0 items-center gap-2">
+                <TextInput
+                  id={id}
+                  readOnly
+                  value={account.reply_url}
+                  spellCheck={false}
+                  onFocus={(e) => e.target.select()}
+                />
+                <CopyButton value={account.reply_url} label="Copy reply webhook" />
+              </div>
             )}
           </SettingRow>
         ) : (
@@ -140,43 +172,78 @@ function Replies({ account }: { readonly account: CompanyTextAccount }) {
   );
 }
 
-function TextScreen({ texts }: { readonly texts: CompanyText }) {
+const accountKey = (account: CompanyTextAccount | null) =>
+  JSON.stringify([textDraft(account), account?.checked_at]);
+
+function TextScreen({
+  account,
+  resource,
+}: {
+  readonly account: CompanyTextAccount | null;
+  readonly resource: ErpResource<CompanyText>;
+}) {
   const toast = useToast();
-  const { account } = texts;
+  const [baseline, setBaseline] = useState(account);
   const [draft, setDraft] = useState<CompanyTextDraft>(() => textDraft(account));
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [wrong, setWrong] = useState<ReturnType<typeof textProblem>>(null);
-  const kept = textDraft(account);
+  const kept = textDraft(baseline);
   const dirty = (Object.keys(kept) as (keyof CompanyTextDraft)[]).some((k) => kept[k] !== draft[k]);
+  const changed = accountKey(baseline) !== accountKey(account);
+  const readError = resource.lastError || resource.error;
+  const blocked = Boolean(resource.loading || resource.previous || readError || changed);
+  if (blocked && removing && !busy) setRemoving(false);
+  const reset = (next: CompanyTextAccount | null) => {
+    setBaseline(next);
+    setDraft(textDraft(next));
+    setWrong(null);
+    setError(null);
+    setRemoving(false);
+  };
+  if (changed && !dirty && !busy) reset(account);
   const { prompt } = useUnsavedChanges(dirty && !busy);
   const set = (patch: Partial<CompanyTextDraft>) => {
     setWrong(null);
-    setDraft((d) => ({ ...d, ...patch }));
+    setError(null);
+    setDraft((d) => {
+      const next = { ...d, ...patch };
+      return next.account_sid.trim() === d.account_sid.trim() ? next : { ...next, auth_token: '' };
+    });
   };
   const errorOf = (field: keyof CompanyTextDraft) =>
     wrong?.field === field ? wrong.text : undefined;
-  const tests = needsTest(draft, account) || draft.test_to.trim() !== '';
+  const tests = needsTest(draft, baseline) || draft.test_to.trim() !== '';
 
-  const run = async (work: () => Promise<unknown>, done: string) => {
+  const run = async (work: () => Promise<CompanyText>, done: string) => {
+    if (blocked || writing.current) return;
+    writing.current = true;
     setBusy(true);
     setError(null);
     try {
-      await work();
+      const next = await work();
+      reset(next.account);
       toast.push(done, 'success');
     } catch (err) {
       setError(errorText(err, 'That did not work. Try again.'));
     } finally {
+      writing.current = false;
       setBusy(false);
       setRemoving(false);
     }
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
-    const problem = textProblem(draft, account);
+    if (busy || blocked) return;
+    const problem = textProblem(draft, baseline);
     setWrong(problem);
+    if (problem) {
+      const input = form.current?.elements.namedItem(problem.field);
+      if (input instanceof HTMLElement) input.focus();
+    }
     if (!problem)
       void run(
         () => saveCompanyText(draft),
@@ -186,111 +253,133 @@ function TextScreen({ texts }: { readonly texts: CompanyText }) {
 
   return (
     <ErpStack>
-      <UsedNow account={account} />
+      <UsedNow account={account} resource={resource} busy={busy} />
       <ErpSection
         title="Your Twilio account"
         description="You find these in your Twilio console. Saving sends a test text to your own phone first; nothing changes if it does not go through."
         className={SETTINGS_COLUMN}
       >
-        <form onSubmit={submit} noValidate>
+        <form ref={form} onSubmit={submit} noValidate>
           {error && <ErpFormError className="m-3">{error}</ErpFormError>}
-          <SettingRows>
-            <SettingRow label="Account SID" error={errorOf('account_sid')}>
-              {(id) => (
-                <TextInput
-                  id={id}
-                  value={draft.account_sid}
-                  placeholder="AC…"
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => set({ account_sid: e.target.value })}
-                />
-              )}
-            </SettingRow>
-            <SettingRow
-              label="Auth Token"
-              error={errorOf('auth_token')}
-              hint={
-                account && !needsToken(draft, account)
-                  ? 'Leave empty to keep the one you saved.'
-                  : 'It is stored encrypted and never shown again.'
-              }
-            >
-              {(id) => (
-                <TextInput
-                  id={id}
-                  type="password"
-                  value={draft.auth_token}
-                  autoComplete="new-password"
-                  onChange={(e) => set({ auth_token: e.target.value })}
-                />
-              )}
-            </SettingRow>
-            <SettingRow
-              label="Send from"
-              error={errorOf('sender')}
-              hint="Your Twilio phone number with its country code. A Messaging Service SID (starts with MG) or a sender name of up to 11 letters and digits also works."
-            >
-              {(id) => (
-                <TextInput
-                  id={id}
-                  value={draft.sender}
-                  placeholder="+15550103000"
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => set({ sender: e.target.value })}
-                />
-              )}
-            </SettingRow>
-            <SettingRow
-              label="Texts a day"
-              error={errorOf('per_day')}
-              hint="A limit you set for yourself, so a mistake cannot run up your Twilio bill. Texts over it wait for the next day."
-            >
-              {(id) => (
-                <TextInput
-                  placeholder="200"
-                  id={id}
-                  inputMode="numeric"
-                  value={draft.per_day}
-                  onChange={(e) => set({ per_day: e.target.value })}
-                />
-              )}
-            </SettingRow>
-            <SettingRow
-              label="Your mobile number"
-              error={errorOf('test_to')}
-              hint={
-                needsTest(draft, account)
-                  ? 'The test text goes here. It is not stored.'
-                  : 'Fill it in to send a test text again. It is not stored.'
-              }
-            >
-              {(id) => (
-                <TextInput
-                  placeholder="+1 555 010 0142"
-                  id={id}
-                  type="tel"
-                  value={draft.test_to}
-                  autoComplete="off"
-                  onChange={(e) => set({ test_to: e.target.value })}
-                />
-              )}
-            </SettingRow>
-            <ErpSwitch
-              className="settings-row"
-              label="Text guests about online orders"
-              hint="A guest who ordered online gets a text when you accept the order, when it is ready and when you decline it, with a link to follow it."
-              checked={draft.order_texts}
-              onChange={(on) => set({ order_texts: on })}
-            />
-          </SettingRows>
+          {changed && dirty && (
+            <ErpFormError className="m-3">
+              The saved settings changed. Discard your edits to load the current settings.
+            </ErpFormError>
+          )}
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+            <SettingRows>
+              <SettingRow label="Account SID" error={errorOf('account_sid')}>
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    name="account_sid"
+                    value={draft.account_sid}
+                    placeholder="AC…"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => set({ account_sid: e.target.value })}
+                  />
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Auth Token"
+                error={errorOf('auth_token')}
+                hint={
+                  baseline && !needsToken(draft, baseline)
+                    ? 'Leave empty to keep the one you saved.'
+                    : 'It is stored encrypted and never shown again.'
+                }
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    name="auth_token"
+                    type="password"
+                    value={draft.auth_token}
+                    autoComplete="new-password"
+                    onChange={(e) => set({ auth_token: e.target.value })}
+                  />
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Send from"
+                error={errorOf('sender')}
+                hint="Your Twilio phone number with its country code. A Messaging Service SID (starts with MG) or a sender name of up to 11 letters and digits also works."
+              >
+                {(id) => (
+                  <TextInput
+                    id={id}
+                    name="sender"
+                    value={draft.sender}
+                    placeholder="+15550103000"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => set({ sender: e.target.value })}
+                  />
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Texts a day"
+                error={errorOf('per_day')}
+                hint="A limit you set for yourself, so a mistake cannot run up your Twilio bill. Texts over it wait for the next day."
+              >
+                {(id) => (
+                  <TextInput
+                    placeholder="200"
+                    id={id}
+                    name="per_day"
+                    inputMode="numeric"
+                    value={draft.per_day}
+                    onChange={(e) => set({ per_day: e.target.value })}
+                  />
+                )}
+              </SettingRow>
+              <SettingRow
+                label="Your mobile number"
+                error={errorOf('test_to')}
+                hint={
+                  needsTest(draft, baseline)
+                    ? 'The test text goes here. It is not stored.'
+                    : 'Fill it in to send a test text again. It is not stored.'
+                }
+              >
+                {(id) => (
+                  <TextInput
+                    placeholder="+1 555 010 0142"
+                    id={id}
+                    name="test_to"
+                    type="tel"
+                    value={draft.test_to}
+                    autoComplete="off"
+                    onChange={(e) => set({ test_to: e.target.value })}
+                  />
+                )}
+              </SettingRow>
+              <ErpSwitch
+                className="settings-row"
+                label="Text guests about online orders"
+                hint="A guest who ordered online gets a text when you accept the order, when it is ready and when you decline it, with a link to follow it."
+                checked={draft.order_texts}
+                onChange={(on) => set({ order_texts: on })}
+              />
+            </SettingRows>
+          </fieldset>
           <FormCardFooter dirty={dirty}>
-            <Btn type="submit" variant="primary" loading={busy}>
+            <Btn type="submit" variant="primary" loading={busy} disabled={blocked}>
               {tests || !account ? 'Test and save' : 'Save'}
             </Btn>
+            {dirty && (
+              <Btn variant="quiet" type="button" disabled={busy} onClick={() => reset(account)}>
+                Discard edits
+              </Btn>
+            )}
             {account && (
-              <Btn variant="quiet" disabled={busy} onClick={() => setRemoving(true)}>
+              <Btn
+                type="button"
+                variant="quiet"
+                disabled={busy || blocked}
+                onClick={() => setRemoving(true)}
+              >
                 Stop texting
               </Btn>
             )}
@@ -316,7 +405,7 @@ function TextScreen({ texts }: { readonly texts: CompanyText }) {
       </ErpSection>
       {prompt}
       <ConfirmDialog
-        open={removing}
+        open={removing && !blocked}
         title="Stop texting customers?"
         body="No text is sent until you connect an account again. Texts that are waiting are not sent. Customers with an email address still get email."
         confirmLabel="Stop texting"

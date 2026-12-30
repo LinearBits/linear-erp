@@ -44,12 +44,18 @@ export const textDraft = (account: CompanyTextAccount | null): CompanyTextDraft 
   test_to: '',
 });
 
-const compact = (sender: string) => sender.trim().replace(/[\s()-]/g, '');
+const senderNumber = /^\+[1-9]\d{7,14}$/;
+
+function normalizedSender(sender: string) {
+  const trimmed = sender.trim();
+  const number = trimmed.replace(/[ ()-]/g, '');
+  return senderNumber.test(number) ? number : trimmed;
+}
 
 const validSender = (sender: string) =>
-  /^\+[1-9]\d{7,14}$/.test(compact(sender)) ||
-  /^MG[0-9a-fA-F]{32}$/.test(sender.trim()) ||
-  (/^[A-Za-z0-9 ]{2,11}$/.test(sender.trim()) && /[A-Za-z]/.test(sender));
+  senderNumber.test(sender) ||
+  /^MG[0-9a-fA-F]{32}$/.test(sender) ||
+  (/^[A-Za-z0-9 ]{2,11}$/.test(sender) && /[A-Za-z]/.test(sender));
 
 /** The stored token stays only while it goes to the same Twilio account. */
 export const needsToken = (draft: CompanyTextDraft, account: CompanyTextAccount | null) =>
@@ -59,7 +65,7 @@ export const needsToken = (draft: CompanyTextDraft, account: CompanyTextAccount 
 export const needsTest = (draft: CompanyTextDraft, account: CompanyTextAccount | null) =>
   needsToken(draft, account) ||
   draft.auth_token.trim() !== '' ||
-  (account !== null && compact(account.sender) !== compact(draft.sender));
+  (account !== null && normalizedSender(account.sender) !== normalizedSender(draft.sender));
 
 export function textProblem(
   draft: CompanyTextDraft,
@@ -72,16 +78,21 @@ export function textProblem(
     };
   if (needsToken(draft, account) && !draft.auth_token.trim())
     return { field: 'auth_token', text: 'Enter the Auth Token of this account.' };
-  if (!validSender(draft.sender))
+  const token = draft.auth_token.trim();
+  if (token && (token.length < 16 || token.length > 128 || /[ \t\r\n]/.test(token)))
+    return { field: 'auth_token', text: 'Enter the Auth Token from your Twilio console.' };
+  if (!validSender(normalizedSender(draft.sender)))
     return {
       field: 'sender',
-      text: 'Enter your Twilio number with its country code, such as +15550103000.',
+      text: 'Enter your Twilio number with its country code, a Messaging Service SID or a sender name.',
     };
   const perDay = Number(draft.per_day);
-  if (!Number.isInteger(perDay) || perDay < 1 || perDay > MAX_PER_DAY)
+  if (!/^\d+$/.test(draft.per_day.trim()) || perDay < 1 || perDay > MAX_PER_DAY)
     return { field: 'per_day', text: 'Enter a number from 1 to 10,000.' };
   if (needsTest(draft, account) && !draft.test_to.trim())
     return { field: 'test_to', text: 'Enter your own mobile number for the test text.' };
+  if (/[^0-9+().\s-]/.test(draft.test_to) || (draft.test_to.trim() && !/\d/.test(draft.test_to)))
+    return { field: 'test_to', text: 'Enter a mobile number with its country code.' };
   return null;
 }
 
