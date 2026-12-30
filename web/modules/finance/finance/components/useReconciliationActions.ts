@@ -23,13 +23,11 @@ const refresh = () => MATCH_INVALIDATES.forEach((prefix) => invalidateErpResourc
 export function useReconciliationActions({
   accountId,
   decimals,
-  data,
   range,
   onWiden,
 }: {
   readonly accountId: string;
   readonly decimals: number;
-  readonly data: BankReconciliation | undefined;
   readonly range: { readonly from: string; readonly to: string } | null;
   /** Widens the period so an imported statement's dates are all on screen. */
   readonly onWiden: (from: string, to: string) => void;
@@ -106,10 +104,10 @@ export function useReconciliationActions({
     refresh();
   };
 
-  const acceptAll = async () => {
+  const acceptSuggestions = async (suggestions: NonNullable<BankReconciliation['suggestions']>) => {
     setAccepting(true);
     await eachLine(
-      data?.suggestions ?? [],
+      suggestions,
       (s) =>
         callErpFunction('matchBankStatementLine', {
           statement_line_id: s.statement_line_id,
@@ -183,7 +181,7 @@ export function useReconciliationActions({
     unmatch,
     remove,
     refresh,
-    acceptAll,
+    acceptSuggestions,
     postByRule,
     onFile,
     importPreview,

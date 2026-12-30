@@ -11,6 +11,22 @@ import type {
 
 const dayOf = (value: string) => value.slice(0, 10);
 
+export function matchesStatementSearch(
+  line: BankStatementLine,
+  query: string,
+  decimals: number,
+): boolean {
+  const term = query.trim().toLowerCase();
+  if (!term) return true;
+  return [
+    line.description,
+    line.reference,
+    dayOf(line.statement_date),
+    line.amount.toFixed(decimals),
+    ...(line.matches ?? []).map((match) => match.journal_number),
+  ].some((part) => part.toLowerCase().includes(term));
+}
+
 const daysApart = (a: string, b: string) =>
   Math.abs(Date.parse(dayOf(a)) - Date.parse(dayOf(b))) / 86_400_000;
 
