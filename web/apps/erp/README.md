@@ -119,6 +119,9 @@ In Timesheets → Weekly grid, step through the selected pay period. **Fill blan
 skips weekends, logged days, and days with typed hours. Pending hours stay with the selected
 sheet when you switch sheets. The logged total uses the same counted entries as payroll.
 
+In Benefits, search plan names, providers, or codes. The annual projection multiplies current
+monthly costs by 12. The table footer and export cover the visible plans.
+
 ### Record details
 
 In a record sheet or review queue, search by field name or displayed value. Pin a field

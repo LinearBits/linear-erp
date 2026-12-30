@@ -135,6 +135,31 @@ function planOrder(): string[] {
 }
 
 describe('BenefitsHubPage', () => {
+  it('projects only matching plans and keeps the visible cost total separate from the hub', () => {
+    loadPlans();
+    renderHub();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find benefit plans' }), {
+      target: { value: 'p2 dental' },
+    });
+    expect(planOrder()).toEqual(['Dental']);
+    fireEvent.click(screen.getByRole('switch', { name: 'Annual projection' }));
+    const table = screen.getByRole('table', { name: 'Annual projection by plan' });
+    const total = within(table).getByText('Visible plans').closest('tr')!;
+    expect(total.textContent).toContain('$480.00');
+    expect(
+      screen.getByRole('button', { name: 'Download Annual projection by plan as CSV' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Monthly cost')).toBeTruthy();
+  });
+
+  it('flags enrollments missing a loaded plan in the cost breakdown', () => {
+    loadPlans();
+    answers[PLANS] = { items: [plan('p1', 'Medical', 50, 150)], total: 3, truncated: true };
+    renderHub();
+    expect(screen.getByText(/2 enrollments could not be matched/)).toBeTruthy();
+    expect(screen.getByText('Visible plans')).toBeTruthy();
+  });
+
   it('shows the cost table and no alert when both reads succeed', () => {
     renderHub();
     expect(screen.queryAllByRole('alert')).toHaveLength(0);

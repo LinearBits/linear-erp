@@ -1,13 +1,15 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheckIcon } from 'lucide-react';
 import { announce, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
+import { matchTerms } from '@erp/kit/termSearch';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { noMatchesEmpty } from '@erp/components/HubParts';
+import { noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -53,17 +55,27 @@ export function PlanCostTable({
 }) {
   const navigate = useNavigate();
   const switchRef = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState('');
+  const [annual, setAnnual] = useScreenPref<boolean>('annual-projection', false);
   const [showUnenrolled, setShowUnenrolled] = useScreenPref<boolean>('unenrolled-plans', true);
   const [sort, setSort] = useScreenPref<string>('plan-cost-sort', DEFAULT_PLAN_COST_SORT, {
     allowed: PLAN_COST_SORTS,
   });
-  const money = (value: number) => formatMoney(value, currency);
+  const factor = annual ? 12 : 1;
+  const period = annual ? 'year' : 'month';
+  const money = (value: number) => formatMoney(value * factor, currency);
 
   const rows = useMemo(() => {
     if (!canEnrollments) return [];
-    const shown = showUnenrolled ? summary.plans : summary.plans.filter((row) => row.enrolled > 0);
+    const matches = matchTerms(query);
+    const shown = summary.plans.filter(
+      ({ plan, enrolled }) =>
+        (showUnenrolled || enrolled > 0) &&
+        matches(plan.name, plan.code, plan.provider, humanize(plan.type)),
+    );
     return sortRowsBy(shown, sort, PLAN_COST_READERS);
-  }, [canEnrollments, showUnenrolled, summary.plans, sort]);
+  }, [canEnrollments, showUnenrolled, summary.plans, sort, query]);
+  const searching = query.trim().length > 0;
   const hiddenAll = !showUnenrolled && rows.length === 0 && summary.plans.length > 0;
   const canHide = !showUnenrolled || summary.plans.some((row) => row.enrolled === 0);
   const openPlan = (row: PlanCost) => void navigate(planLink(row.plan.id));
@@ -127,7 +139,7 @@ export function PlanCostTable({
     },
     {
       key: 'total',
-      header: 'Total / month',
+      header: `Total / ${period}`,
       align: 'right',
       sortable: true,
       render: (row) => <span className="font-medium text-ink">{money(row.totalMonthly)}</span>,
@@ -141,38 +153,90 @@ export function PlanCostTable({
     },
   ];
 
-  const totals: readonly (readonly [string, string])[] = [
-    ['enrolled', formatCount(summary.activeEnrollments)],
-    ['employee', money(summary.employeeMonthly)],
-    ['employer', money(summary.employerMonthly)],
-    ['total', money(summary.totalMonthly)],
-    [
-      'per',
-      summary.activeEnrollments > 0 ? money(summary.totalMonthly / summary.activeEnrollments) : '—',
-    ],
+  const enrolled = rows.reduce((sum, row) => sum + row.enrolled, 0);
+  const employee = rows.reduce((sum, row) => sum + row.employeeMonthly, 0);
+  const employer = rows.reduce((sum, row) => sum + row.employerMonthly, 0);
+  const total = employee + employer;
+  const totals = [
+    formatCount(enrolled),
+    money(employee),
+    money(employer),
+    money(total),
+    enrolled > 0 ? money(total / enrolled) : '—',
   ];
+  const incomplete = !searching && summary.activeEnrollments !== enrolled;
+  const label = annual ? 'Annual projection by plan' : 'Monthly cost by plan';
 
   return (
     <ErpSection
-      title="Monthly cost by plan"
+      title={label}
       icon={ShieldCheckIcon}
       landmark
       count={ready && canEnrollments ? rows.length : undefined}
       resetKeys={[rows]}
-      description="Amounts are monthly. Payroll charges each enrollment’s own costs, prorated to the days of a pay period it covers."
+      description={
+        annual
+          ? 'Annual projection uses current monthly costs × 12, assuming coverage stays the same.'
+          : 'Amounts are monthly. Payroll charges each enrollment’s own costs, prorated to the days of a pay period it covers.'
+      }
       actions={
-        canEnrollments && canHide ? (
-          <ErpSwitch
-            ref={switchRef}
-            label="Unenrolled plans"
-            checked={showUnenrolled}
-            onChange={toggleUnenrolled}
-          />
+        canEnrollments && ready ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchField
+              label="Find benefit plans"
+              placeholder="Plan, code or provider"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery('')}
+              className="max-w-56"
+            />
+            <ErpSwitch label="Annual projection" checked={annual} onChange={setAnnual} />
+            {canHide && (
+              <ErpSwitch
+                ref={switchRef}
+                label="Unenrolled plans"
+                checked={showUnenrolled}
+                onChange={toggleUnenrolled}
+              />
+            )}
+            <ReportCsvButton
+              title={label}
+              disabled={!rows.length}
+              header={[
+                'Plan',
+                'Code',
+                'Provider',
+                'Enrolled',
+                'Currency',
+                'Employees pay',
+                'Company pays',
+                `Total / ${period}`,
+              ]}
+              rows={() =>
+                rows.map(({ plan, enrolled, employeeMonthly, employerMonthly, totalMonthly }) => [
+                  plan.name,
+                  plan.code,
+                  plan.provider,
+                  enrolled,
+                  currency,
+                  employeeMonthly * factor,
+                  employerMonthly * factor,
+                  totalMonthly * factor,
+                ])
+              }
+            />
+          </div>
         ) : undefined
       }
     >
+      {canEnrollments && ready && incomplete && (
+        <p role="status" className={cn(chromeText.sm, 'px-3 py-2 text-warn')}>
+          {countOf(summary.activeEnrollments - enrolled, 'enrollment')} could not be matched to a
+          loaded plan.
+        </p>
+      )}
       <DataTable
-        label="Monthly cost by plan"
+        label={label}
         columns={columns}
         rows={rows}
         rowKey={(row) => row.plan.id}
@@ -189,33 +253,39 @@ export function PlanCostTable({
                 title: 'Enrollments are not visible to you',
                 hint: 'Costs come from enrollments, which your role cannot read.',
               }
-            : hiddenAll
+            : searching
               ? noMatchesEmpty({
-                  icon: <ShieldCheckIcon />,
-                  title: 'No plan has active enrollments',
-                  hint: 'Turn on “Unenrolled plans” to list every plan.',
-                  clearLabel: 'Show unenrolled plans',
-                  onClear: () => toggleUnenrolled(true),
-                  focusAfterClear: switchRef,
+                  title: 'No matching plans',
+                  hint: 'Try another plan, code or provider.',
+                  onClear: () => setQuery(''),
                 })
-              : {
-                  icon: <ShieldCheckIcon />,
-                  title: 'No plans yet',
-                  hint: 'Add a benefit plan and activate it to start enrolling employees.',
-                  action: canCreatePlan ? (
-                    <ButtonLink to={`${plansPath}?new=1`} variant="primary">
-                      New plan
-                    </ButtonLink>
-                  ) : undefined,
-                }
+              : hiddenAll
+                ? noMatchesEmpty({
+                    icon: <ShieldCheckIcon />,
+                    title: 'No plan has active enrollments',
+                    hint: 'Turn on “Unenrolled plans” to list every plan.',
+                    clearLabel: 'Show unenrolled plans',
+                    onClear: () => toggleUnenrolled(true),
+                    focusAfterClear: switchRef,
+                  })
+                : {
+                    icon: <ShieldCheckIcon />,
+                    title: 'No plans yet',
+                    hint: 'Add a benefit plan and activate it to start enrolling employees.',
+                    action: canCreatePlan ? (
+                      <ButtonLink to={`${plansPath}?new=1`} variant="primary">
+                        New plan
+                      </ButtonLink>
+                    ) : undefined,
+                  }
         }
         footer={
           <tr>
             <th scope="row" className="text-start" colSpan={2}>
-              All plans
+              {searching || incomplete ? 'Visible plans' : 'All plans'}
             </th>
-            {totals.map(([key, value]) => (
-              <td key={key} className="erp-num">
+            {totals.map((value, index) => (
+              <td key={index} className="erp-num">
                 {value}
               </td>
             ))}
