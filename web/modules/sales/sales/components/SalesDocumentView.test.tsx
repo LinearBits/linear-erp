@@ -23,6 +23,8 @@ const { reload, doc, invoke, printElement, updateEntity, denied, linkedReads, qr
   }),
 );
 
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: invoke,
   fetchEntitiesById: vi.fn(),
@@ -258,6 +260,58 @@ describe('SalesDocumentView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(document.activeElement).toBe(search);
     expect(screen.getByRole('list', { name: 'Document line items' }).textContent).toContain('Desk');
+  });
+
+  it('sorts and exports filtered lines with their original numbers and document currency', async () => {
+    doc.error = null;
+    doc.data = {
+      id: 'inv-1',
+      invoice_number: 'INV-0042',
+      invoice_type: 'sales',
+      currency: 'KWD',
+      status: 'sent',
+      total: 7.125,
+      items: [
+        { product_name: 'Cable', quantity: 1, unit_price: 1.125, subtotal: 1.125, tax_amount: 0.1 },
+        {
+          product_name: 'Lamp',
+          quantity: 2,
+          unit_price: 3,
+          subtotal: 5.5,
+          tax_amount: 0.4,
+          discount: 0.5,
+        },
+        { product_name: 'Sample', quantity: 1, unit_price: 1, subtotal: 0 },
+      ],
+    };
+    render(
+      <MemoryRouter initialEntries={['/erp/sales/invoice?id=inv-1']}>
+        <SalesDocumentView kind="invoice" />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^Line items/ }));
+    const list = within(screen.getByRole('list', { name: 'Document line items' }));
+    const filter = screen.getByRole('combobox', { name: 'Filter line items' });
+    fireEvent.change(filter, { target: { value: 'free' } });
+    expect(list.getByText('Sample')).toBeTruthy();
+    expect(list.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(filter, { target: { value: 'discounted' } });
+    expect(list.getByText('Lamp')).toBeTruthy();
+    expect(list.getAllByRole('listitem')).toHaveLength(1);
+    fireEvent.change(filter, { target: { value: 'taxed' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort line items' }), {
+      target: { value: 'amount' },
+    });
+    expect(list.getAllByRole('listitem')[0]?.textContent).toContain('Lamp');
+    expect(screen.getByText(/2 items .* before tax/).textContent).toContain(
+      formatMoney(6.625, 'KWD'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download visible line items as CSV' }));
+    const csv = await saveBlob.mock.calls[0]?.[0].text();
+    expect(csv).toContain('2,Lamp,,2,,KWD,3.000,0.500,5.500,0.400');
+    expect(csv).toContain('1,Cable,,1,,KWD,1.125,0.000,1.125,0.100');
+    expect(csv).not.toContain('Sample');
+    expect(document.querySelector('[data-paper]')?.textContent).toMatch(/Cable.*Lamp.*Sample/);
   });
 
   it('lets a salesperson supply a warehouse after automatic selection is refused', async () => {

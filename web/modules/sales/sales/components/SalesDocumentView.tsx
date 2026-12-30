@@ -440,7 +440,14 @@ function DocumentScreen({
         }
       >
         <PanelBoundary what={`the ${spec.title.toLowerCase()}`} resetKeys={[record]}>
-          <DocumentPreview key={id} record={record} total={totals.total} money={money}>
+          <DocumentPreview
+            key={id}
+            record={record}
+            title={title}
+            currency={docCurrency}
+            total={totals.total}
+            money={money}
+          >
             <DocumentPaper
               ref={paperRef}
               spec={spec}
