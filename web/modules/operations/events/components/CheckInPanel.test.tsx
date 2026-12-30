@@ -78,6 +78,50 @@ function scan(code: HTMLInputElement, value: string) {
 }
 
 describe('CheckInPanel', () => {
+  it('looks up a ticket by holder and requires a separate check-in action', () => {
+    cached.set('entity:IssuedTicket:holder:e1:Ana', { items: [issued()], total: 1 });
+    cached.set('entity:IssuedTicket:code:ABC123', { items: [issued()], total: 1 });
+    renderPanel();
+    fireEvent.click(screen.getByText('Find by holder name'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Ticket holder' }), {
+      target: { value: 'Ana' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(screen.getByRole('button', { name: /Ana Ruiz · ABC123/ }));
+    expect(screen.getByText('Ana Ruiz')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed scan as a manual lookup without automatically redeeming it', async () => {
+    listEntities.mockRejectedValue(new Error('Offline'));
+    cached.set('entity:IssuedTicket:code:ABC123', { items: [issued()], total: 1 });
+    const code = renderPanel();
+    scan(code, 'ABC123');
+    fireEvent.click(await screen.findByRole('button', { name: 'Look up ABC123 again' }));
+    expect(screen.getByText('Ana Ruiz')).toBeTruthy();
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('explains a missing code on manual lookup', () => {
+    const code = renderPanel();
+    fireEvent.click(screen.getByRole('switch', { name: 'Admit on scan' }));
+    scan(code, 'UNKNOWN');
+    expect(screen.getByText('No ticket has this code.')).toBeTruthy();
+  });
+
+  it('keeps the reason for a refusal after the next scan', async () => {
+    listEntities.mockResolvedValueOnce({ items: [issued('checked_in')], total: 1 });
+    listEntities.mockResolvedValueOnce({ items: [issued()], total: 1 });
+    const code = renderPanel();
+    scan(code, 'ABC123');
+    await screen.findByText(/^Refused Ana Ruiz/);
+    scan(code, 'ABC123');
+    await screen.findByText(/^Admitted Ana Ruiz/);
+    expect(screen.getByRole('list', { name: 'Recent at the door' }).textContent).toContain(
+      'Already checked in.',
+    );
+  });
+
   it('admits a valid code on scan and leaves the field ready for the next one', async () => {
     listEntities.mockResolvedValue({ items: [issued()], total: 1 });
     callErpFunction.mockResolvedValue(null);

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2Icon, SearchIcon, XCircleIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -9,7 +9,7 @@ import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { FieldValue, type FieldValueContext } from '@erp/components/FieldValue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { useSlashFocus } from '@erp/components/pageKeys';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -43,9 +43,11 @@ const holderOf = (ticket: ErpRecord | null | undefined) =>
 export function CheckInPanel({
   canCheckIn,
   eventId,
+  autoFocus = true,
 }: {
   readonly canCheckIn: boolean;
   readonly eventId: string;
+  readonly autoFocus?: boolean;
 }) {
   const codeRef = useRef<HTMLInputElement>(null);
   const nextId = useRef(0);
@@ -57,8 +59,31 @@ export function CheckInPanel({
   const queue = useRef<{ readonly scanned: string; readonly eventId: string }[]>([]);
   const draining = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const [failedCode, setFailedCode] = useState('');
+  const [holder, setHolder] = useState('');
+  const [holderQuery, setHolderQuery] = useState('');
   const [log, setLog] = useState<readonly DoorEntry[]>([]);
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+      queue.current = [];
+    };
+  }, []);
   useSlashFocus(codeRef);
+  const holders = useErpResource(
+    eventId && holderQuery ? `entity:IssuedTicket:holder:${eventId}:${holderQuery}` : null,
+    (signal) =>
+      listEntities('IssuedTicket', {
+        filter: { event_id: eventId },
+        q: holderQuery,
+        searchFields: ['name'],
+        size: 10,
+        fields: ['id', 'name', 'ticket_code', 'status'],
+        signal,
+      }),
+  );
   const found = useErpResource(code ? `entity:IssuedTicket:code:${code}` : null, (signal) =>
     listEntities('IssuedTicket', {
       size: 1,
@@ -88,7 +113,7 @@ export function CheckInPanel({
       record({ code: scanned, holder, admitted: true, reason: '' });
       setCode((shown) => (shown === scanned ? '' : shown));
       invalidateErpResources('entity:IssuedTicket:');
-      codeRef.current?.focus();
+      if (active.current) codeRef.current?.focus();
     } catch (err) {
       record({
         code: scanned,
@@ -116,6 +141,7 @@ export function CheckInPanel({
         filter: { ticket_code: scanned },
         fields: TICKET_READ_FIELDS,
       });
+      if (!active.current) return;
       const hit = verdictFor(page.items[0], forEvent);
       if (hit.kind === 'admit') {
         await admit(hit.ticket, scanned);
@@ -124,8 +150,10 @@ export function CheckInPanel({
       record({ code: scanned, holder: holderOf(hit.ticket), admitted: false, reason: hit.reason });
       setCode(scanned);
     } catch (err) {
+      if (!active.current) return;
       const message = errorText(err, 'Could not look the ticket up.');
       setError(message);
+      setFailedCode(scanned);
       announce(message);
     }
   };
@@ -138,6 +166,8 @@ export function CheckInPanel({
     try {
       for (let next = queue.current.shift(); next; next = queue.current.shift()) {
         setCode('');
+        setError(null);
+        setFailedCode('');
         await lookUp(next.scanned, next.eventId);
       }
     } finally {
@@ -152,6 +182,7 @@ export function CheckInPanel({
     const scanned = input.trim().toUpperCase();
     if (!scanned) return;
     setError(null);
+    setFailedCode('');
     setInput('');
     if (!auto || !canCheckIn) {
       setCode(scanned);
@@ -184,7 +215,7 @@ export function CheckInPanel({
               spellCheck={false}
               enterKeyHint="go"
               aria-keyshortcuts="/"
-              autoFocus
+              autoFocus={autoFocus}
               placeholder="Scan or type the code"
               className={cn(INPUT_CLS, 'shared-text-input font-mono')}
             />
@@ -199,7 +230,91 @@ export function CheckInPanel({
             {auto ? 'Admit' : 'Find'}
           </Btn>
         </form>
-        {error && <ErpFormError quiet>{error}</ErpFormError>}
+        {error && (
+          <>
+            <ErpFormError quiet>{error}</ErpFormError>
+            {failedCode && (
+              <Btn
+                variant="quiet"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setCode(failedCode);
+                  setFailedCode('');
+                }}
+              >
+                Look up {failedCode} again
+              </Btn>
+            )}
+          </>
+        )}
+        {eventId && (
+          <details>
+            <summary className={cn(chromeText.sm, 'cursor-pointer font-medium text-accent')}>
+              Find by holder name
+            </summary>
+            <form
+              className="mt-2 flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setHolderQuery(holder.trim());
+              }}
+            >
+              <SearchField
+                label="Ticket holder"
+                value={holder}
+                onChange={(value) => {
+                  setHolder(value);
+                  setHolderQuery('');
+                }}
+                onClear={() => {
+                  setHolder('');
+                  setHolderQuery('');
+                }}
+                className="min-w-0 flex-1"
+              />
+              <Btn type="submit" variant="ghost" disabled={holder.trim().length < 2 || busy}>
+                Search
+              </Btn>
+            </form>
+            {holderQuery &&
+              (holders.error ? (
+                <LoadFailed
+                  bare
+                  title="Could not find ticket holders"
+                  error={holders.error}
+                  onRetry={holders.reload}
+                />
+              ) : holders.loading ? (
+                <p role="status">Searching…</p>
+              ) : holders.data?.items.length ? (
+                <ul className="mt-2 flex flex-col gap-1">
+                  {holders.data.items.map((row) => (
+                    <li key={String(row.id)}>
+                      <Btn
+                        variant="quiet"
+                        disabled={busy || typeof row['ticket_code'] !== 'string'}
+                        onClick={() => {
+                          setCode(String(row['ticket_code']));
+                          setHolderQuery('');
+                          setHolder('');
+                        }}
+                      >
+                        {holderOf(row)} · {String(row['ticket_code'])} · {String(row['status'])}
+                      </Btn>
+                    </li>
+                  ))}
+                  {holders.data.total > holders.data.items.length && (
+                    <li className={cn(chromeText.xs, 'text-ink3')}>
+                      Refine the name to see other results.
+                    </li>
+                  )}
+                </ul>
+              ) : (
+                <p role="status">No matching ticket holders.</p>
+              ))}
+          </details>
+        )}
         {last && (
           <ResultNote
             tone={last.admitted ? 'good' : 'bad'}
@@ -217,6 +332,11 @@ export function CheckInPanel({
             onRetry={found.reload}
             bare
           />
+        )}
+        {code && !ticket && verdict?.kind === 'refuse' && (
+          <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+            {verdict.reason}
+          </p>
         )}
         {ticket && code && (
           <>
@@ -261,7 +381,8 @@ export function CheckInPanel({
                   {entry.admitted ? 'In' : 'Refused'}
                 </span>
                 <span className="font-mono">{entry.code}</span>
-                <span className="truncate">{entry.holder}</span>
+                <span className="min-w-0 wrap-anywhere">{entry.holder}</span>
+                {!entry.admitted && <span className="min-w-0 wrap-anywhere">{entry.reason}</span>}
               </li>
             ))}
           </ol>

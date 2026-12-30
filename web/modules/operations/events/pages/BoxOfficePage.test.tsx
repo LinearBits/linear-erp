@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -144,6 +144,74 @@ function seedEvent() {
 }
 
 describe('BoxOfficePage', () => {
+  it('drops a pending lookup when the door switches events before its result arrives', async () => {
+    seedEvent();
+    answers[EVENTS] = { items: [EVENT, { ...EVENT, id: 'e2', name: 'Spring fair' }], total: 2 };
+    let finish = () => {};
+    vi.mocked(listEntities).mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () =>
+          resolve({
+            items: [{ id: 't1', ticket_code: 'ABC123', event_id: 'e1', status: 'issued' }],
+            total: 1,
+            hasMore: false,
+          });
+      }),
+    );
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    fireEvent.change(screen.getByLabelText('Ticket code'), { target: { value: 'ABC123' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Admit' }));
+    expect(listEntities).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Event' }), { target: { value: 'e2' } });
+    await act(async () => finish());
+    expect(callErpFunction).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Admitted/)).toBeNull();
+  });
+
+  it('finds an event by code or venue, narrows by status and links to its record', () => {
+    answers[EVENTS] = {
+      items: [
+        { ...EVENT, event_code: 'WINTER-1' },
+        { ...EVENT, id: 'e2', name: 'Spring fair', venue: 'Hall B', status: 'active' },
+      ],
+      total: 2,
+    };
+    renderBoxOffice();
+    const search = screen.getByRole('searchbox', { name: 'Search events' });
+    fireEvent.change(search, { target: { value: 'winter-1' } });
+    expect(screen.queryByRole('button', { name: /Spring fair/ })).toBeNull();
+    fireEvent.change(search, { target: { value: 'Hall B' } });
+    expect(screen.queryByRole('button', { name: /Winter fair/ })).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Event status' }), {
+      target: { value: 'active' },
+    });
+    expect(screen.queryByRole('button', { name: /Winter fair/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Spring fair/ }));
+    expect(screen.getByRole('link', { name: 'Open event' }).getAttribute('href')).toBe(
+      '/erp/events/events?record=e2',
+    );
+  });
+
+  it('keeps reading the ticket counts after the server returns a smaller page', async () => {
+    seedEvent();
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    vi.mocked(listEntities).mockResolvedValueOnce({
+      items: [{ id: 'a' }],
+      total: 2,
+      hasMore: true,
+    });
+    vi.mocked(listEntities).mockResolvedValueOnce({
+      items: [{ id: 'b' }],
+      total: 2,
+      hasMore: false,
+    });
+    const result = await loads.get('entity:IssuedTicket:box-office:e1')?.(
+      new AbortController().signal,
+    );
+    expect(result).toEqual({ rows: [{ id: 'a' }, { id: 'b' }], capped: false });
+  });
+
   it('lists the open events and hands focus to the event picker after picking one', () => {
     answers[EVENTS] = { items: [EVENT], total: 1 };
     renderBoxOffice();

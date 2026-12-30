@@ -11,6 +11,7 @@ import {
   Skeleton,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatDateTime, formatPercent } from '@erp/kit/format';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
@@ -21,7 +22,7 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { ErpGrid, ErpSection, ErpStack, ErpToolbar, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile } from '@erp/components/charts/StatParts';
@@ -45,20 +46,19 @@ const EVENT_GONE = 'That event is no longer open';
 
 /** An event's tickets, a page at a time (up to 1,000), for the capacity meters. */
 async function loadTickets(eventId: string, signal: AbortSignal) {
-  const rows: ErpRecord[] = [];
-  for (let page = 1; page <= PAGES; page += 1) {
-    const batch = await listEntities('IssuedTicket', {
-      filter: { event_id: eventId },
-      sort: '-created_at',
-      page,
-      size: PAGE,
-      fields: ['id', 'status', 'ticket_type_id', 'voided'],
-      signal,
-    });
-    rows.push(...batch.items);
-    if (batch.items.length < PAGE || rows.length >= batch.total) return { rows, capped: false };
-  }
-  return { rows, capped: true };
+  const result = await collectPages(
+    (page, size) =>
+      listEntities('IssuedTicket', {
+        filter: { event_id: eventId },
+        sort: '-created_at',
+        page,
+        size,
+        fields: ['id', 'status', 'ticket_type_id', 'voided'],
+        signal,
+      }),
+    { size: PAGE, maxPages: PAGES, maxRequests: 25 },
+  );
+  return { rows: result.items, capped: result.truncated };
 }
 
 function EventCard({ row, onPick }: { readonly row: ErpRecord; readonly onPick: () => void }) {
@@ -98,7 +98,10 @@ export default function BoxOfficePage() {
   const mayEdit = can('issuedtickets:edit');
   const pickerRef = useRef<HTMLSelectElement>(null);
   const [eventParam, setEventParam] = useQueryParam('event', '');
+  const initialEvent = useRef(eventParam);
   const [dropped, setDropped] = useState(false);
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState('');
   const eventsReadable = eventsOn && can('events:view');
   const events = useErpResource(eventsReadable ? 'entity:Event:box-office' : null, (signal) =>
     listEntities('Event', {
@@ -110,6 +113,16 @@ export default function BoxOfficePage() {
     }),
   );
   const eventRows = useMemo(() => eventsByStart(events.data?.items ?? []), [events.data]);
+  const search = query.trim().toLocaleLowerCase();
+  const matches = eventRows.filter((row) => {
+    if (status && row['status'] !== status) return false;
+    return (
+      !search ||
+      [row['name'], row['event_code'], row['venue']].some(
+        (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(search),
+      )
+    );
+  });
   const event = eventRows.find((e) => e.id === eventParam) ?? null;
   // An event the open list does not hold (finished, cancelled, or not readable) is let go, so
   // the picker and the panels below never disagree about which event is picked.
@@ -156,6 +169,8 @@ export default function BoxOfficePage() {
   const placesLeft = att.byType.reduce((sum, t) => sum + t.left, 0);
   const pickEvent = (id: string) => {
     setDropped(false);
+    setQuery('');
+    setStatus('');
     setEventParam(id, { push: !eventId });
   };
   const reload = () => {
@@ -199,6 +214,9 @@ export default function BoxOfficePage() {
               onChange={(e) => pickEvent(e.target.value)}
             >
               <option value="">Every event</option>
+              {eventParam && !event && !unknownEvent && (
+                <option value={eventParam}>Selected event</option>
+              )}
               {eventRows.map((row) => (
                 <option key={String(row.id)} value={String(row.id)}>
                   {pickRecordLabel(row)}
@@ -209,15 +227,23 @@ export default function BoxOfficePage() {
           }
           end={
             event && (
-              <span className={cn(chromeText.xs, 'text-ink3')}>
-                {[
-                  eventStatusLabel(event['status']),
-                  formatDateTime(event['starts_at']),
-                  event['venue'],
-                ]
-                  .filter((v) => typeof v === 'string' && v)
-                  .join(' · ')}
-              </span>
+              <>
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  {[
+                    eventStatusLabel(event['status']),
+                    formatDateTime(event['starts_at']),
+                    event['venue'],
+                  ]
+                    .filter((v) => typeof v === 'string' && v)
+                    .join(' · ')}
+                </span>
+                <ButtonLink
+                  to={`${erpModulePath('events', 'events')}?record=${encodeURIComponent(eventId)}`}
+                  variant="quiet"
+                >
+                  Open event
+                </ButtonLink>
+              </>
             )
           }
         />
@@ -238,14 +264,56 @@ export default function BoxOfficePage() {
           <ErpSection
             id="open-events"
             title="Pick an event"
-            count={events.data ? eventRows.length : undefined}
+            count={events.data ? matches.length : undefined}
             description={
-              eventRows.length > PICKER_CARDS
-                ? `The ${formatCount(PICKER_CARDS)} soonest; the Event list above has every one.`
+              matches.length > PICKER_CARDS
+                ? `The ${formatCount(PICKER_CARDS)} soonest matches. Refine the search to see others.`
                 : 'On sale or under way, soonest first.'
             }
             padded
           >
+            {eventRows.length > 0 && (
+              <ErpToolbar
+                label="Find an event"
+                start={
+                  <>
+                    <SearchField
+                      label="Search events"
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      placeholder="Name, venue or code"
+                      className="w-56 max-w-full"
+                    />
+                    <select
+                      aria-label="Event status"
+                      className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                      value={status}
+                      onChange={(event) => setStatus(event.target.value)}
+                    >
+                      <option value="">All open events</option>
+                      {OPEN_EVENT_STATUSES.map((value) => (
+                        <option key={value} value={value}>
+                          {eventStatusLabel(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                }
+              />
+            )}
+            {events.data && events.data.total > eventRows.length && (
+              <Notice
+                compact
+                title={`Showing ${formatCount(eventRows.length)} of ${formatCount(events.data.total)} open events`}
+                description="Open the event list to search the full set."
+                actions={
+                  <ButtonLink to={erpModulePath('events', 'events')} variant="quiet">
+                    See all events
+                  </ButtonLink>
+                }
+              />
+            )}
             {eventsLoadingFirst ? (
               <ErpGrid min="16rem" fit aria-busy="true">
                 {Array.from({ length: 3 }, (_, i) => (
@@ -272,9 +340,18 @@ export default function BoxOfficePage() {
                     }
                   : {})}
               />
+            ) : matches.length === 0 ? (
+              <NoMatches
+                bare
+                title="No matching events"
+                onClear={() => {
+                  setQuery('');
+                  setStatus('');
+                }}
+              />
             ) : (
               <ErpGrid as="ul" min="16rem" fit label="Events">
-                {eventRows.slice(0, PICKER_CARDS).map((row) => (
+                {matches.slice(0, PICKER_CARDS).map((row) => (
                   <EventCard
                     key={String(row.id)}
                     row={row}
@@ -354,8 +431,8 @@ export default function BoxOfficePage() {
                   <Notice
                     badge="Partial"
                     badgeTone="warning"
-                    title="More than 1,000 tickets"
-                    description="The meters count the latest 1,000 tickets of this event."
+                    title="Ticket counts are incomplete"
+                    description={`The meters count the latest ${formatCount(tickets.data.rows.length)} tickets of this event.`}
                   />
                 )}
               </>
@@ -395,7 +472,12 @@ export default function BoxOfficePage() {
               />
             )}
             <ErpGrid min="20rem" align="start" data-print="hide">
-              <CheckInPanel canCheckIn={mayEdit && !eventGone} eventId={eventId} />
+              <CheckInPanel
+                key={eventId}
+                autoFocus={eventId === initialEvent.current}
+                canCheckIn={mayEdit && !eventGone}
+                eventId={eventId}
+              />
               <SellPanel canSell={mayEdit} eventId={eventId} openEventIds={openEventIds} />
             </ErpGrid>
           </ErpStack>
