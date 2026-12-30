@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useQueryText, useQueryParam } from '@erp/hooks/useQueryParam';
 import { BookOpenIcon, WrenchIcon } from 'lucide-react';
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink, SearchField } from '@erp/components/HubParts';
@@ -37,10 +37,13 @@ function ToolLinks({
 
 /** `/erp/dev-tools`: a door to each developer tool. */
 export default function DevToolsHubPage() {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useQueryText('q');
+  const [kind, setKind] = useQueryParam('kind', '', { allowed: ['tool', 'guide'] });
   const matches = matchTerms(query);
-  const tools = OPEN.filter((tool) => matches(tool.title, tool.description));
-  const guides = REFERENCE.filter((tool) => matches(tool.title, tool.description));
+  const tools =
+    kind === 'guide' ? [] : OPEN.filter((tool) => matches(tool.title, tool.description));
+  const guides =
+    kind === 'tool' ? [] : REFERENCE.filter((tool) => matches(tool.title, tool.description));
   return (
     <ErpPage
       size="default"
@@ -55,6 +58,17 @@ export default function DevToolsHubPage() {
           label="Search developer tools"
           placeholder="Search tools and guides"
         />
+        <select
+          aria-label="Resource type"
+          value={kind}
+          onChange={(e) =>
+            setKind(e.target.value === 'tool' || e.target.value === 'guide' ? e.target.value : null)
+          }
+        >
+          <option value="">Tools and guides</option>
+          <option value="tool">Tools</option>
+          <option value="guide">Guides</option>
+        </select>
         {tools.length === 0 && guides.length === 0 && (
           <p role="status">No matching tools or guides</p>
         )}

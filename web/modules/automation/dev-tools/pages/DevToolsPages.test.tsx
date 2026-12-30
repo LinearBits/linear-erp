@@ -68,6 +68,19 @@ describe('developer tool pages', () => {
     ).toBe('/erp/dev-tools/uuid/guide');
   });
 
+  it('opens a shared guide-only search without showing tool matches', () => {
+    render(
+      <MemoryRouter initialEntries={['/?kind=guide&q=uuid']}>
+        <DevToolsHubPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: /UUID guide/ })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Resource type'), { target: { value: 'tool' } });
+    expect(screen.getByRole('link', { name: /UUID forge/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /UUID guide/ })).toBeNull();
+  });
+
   it('searches tools and guides and restores the full list when cleared', () => {
     renderAt(<DevToolsHubPage />);
     const search = screen.getByLabelText('Search developer tools');

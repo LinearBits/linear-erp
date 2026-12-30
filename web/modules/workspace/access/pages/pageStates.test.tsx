@@ -476,6 +476,20 @@ describe('Usage', () => {
 });
 
 describe('Integrations', () => {
+  it('filters and sorts visible integration tools and offers the resulting directory for copy', () => {
+    renderAt(<IntegrationsPage />, '/?category=automation&sort=name');
+    const tools = within(screen.getByRole('list', { name: 'Tools' })).getAllByRole('link');
+    expect(tools.map((link) => link.getAttribute('href'))).toEqual([
+      '/erp/access/webhooks',
+      '/erp/workflow',
+    ]);
+    expect(screen.getByLabelText('Copy visible integration links')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Integration category'), { target: { value: 'data' } });
+    expect(
+      within(screen.getByRole('list', { name: 'Tools' })).getAllByRole('link')[0]?.textContent,
+    ).toContain('Apps');
+  });
+
   it('matches descriptions and names in either view and keeps the same destination', () => {
     renderAt(<IntegrationsPage />, '/?q=stock%20webhooks');
     const links = () => within(screen.getByRole('list', { name: 'Tools' })).getAllByRole('link');
