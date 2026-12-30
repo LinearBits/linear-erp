@@ -9,12 +9,14 @@ import {
   WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, INPUT_CLS, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { erpRequest } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpSession } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -54,45 +56,70 @@ const CHANNEL_IDS = NOTIFICATION_CHANNELS.map((c) => c.id);
  * email, and Do not disturb for emails. Saved on your account at once.
  */
 export default function NotificationPreferencesPage() {
+  const session = useErpSession();
+  return <Preferences key={session.status === 'ready' ? session.epoch : session.status} />;
+}
+
+function Preferences() {
   const toast = useToast();
-  const me = useErpResource('auth:me:notification-preferences', async (signal) =>
+  const me = useReviewResource('auth:me:notification-preferences', async (signal) =>
     unwrapData<Record<string, unknown>>(await erpRequest(ME_PATH, { signal })),
   );
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [channel, setChannel] = useQueryParam<NotificationChannel>('channel', DEFAULT_CHANNEL.id, {
     allowed: CHANNEL_IDS,
   });
-  const inFlight = useRef(0);
-  const latest = useRef(0);
+  const inFlight = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [hours, setHours] = useState(DND_HOURS);
+  const [filter, setFilter] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const error = me.lastError ?? me.error;
+  const blocked = Boolean(error || me.loading || saving);
 
+  const raw = me.data?.['notification_preferences'];
+  const loaded = Boolean(me.data);
   useEffect(() => {
     // While a save runs, a re-read must not undo the switch being saved.
-    if (inFlight.current > 0 || !me.data) return;
-    setPrefs(readPrefs(me.data['notification_preferences']));
-  }, [me.data]);
+    if (inFlight.current || !loaded) return;
+    setPrefs(readPrefs(raw));
+  }, [raw, loaded]);
 
-  /** Saves the whole object (the server stores it whole); only the newest save's result is kept. */
+  useEffect(() => {
+    const until = Date.parse(prefs?.dnd?.until ?? '');
+    if (!prefs?.dnd?.enabled || !Number.isFinite(until) || until <= now) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(2_147_483_647, until - Date.now()));
+    return () => clearTimeout(timer);
+  }, [prefs?.dnd, now]);
+
+  /** The server replaces the whole object, so only one write may be in flight. */
   const persist = async (next: NotificationPrefs, saved: string) => {
+    if (blocked || inFlight.current || !me.data) return;
     const previous = prefs;
-    const seq = ++latest.current;
-    inFlight.current += 1;
+    inFlight.current = true;
+    setSaving(true);
+    setNow(Date.now());
     setPrefs(next);
     try {
       await erpRequest(ME_PATH, { method: 'PATCH', body: { notification_preferences: next } });
       invalidateErpResources('auth:me:notification-preferences');
       toast.push(saved, 'success');
     } catch (err) {
-      if (seq === latest.current) setPrefs(previous);
+      setPrefs(previous);
       toast.push(errorText(err, 'Could not save the preference.'), 'error');
     } finally {
-      inFlight.current -= 1;
+      inFlight.current = false;
+      setSaving(false);
     }
   };
 
-  const dndOn = prefs ? dndActive(prefs.dnd) : false;
+  const dndOn = prefs ? dndActive(prefs.dnd, now) : false;
   const dndUntil = dndOn && prefs?.dnd?.until ? dndUntilLabel(prefs.dnd.until) : '';
   const activeChannel = NOTIFICATION_CHANNELS.find((c) => c.id === channel) ?? DEFAULT_CHANNEL;
   const onCount = prefs ? ALL_ROWS.filter((row) => isRowOn(prefs, channel, row)).length : 0;
+  const visible = (row: (typeof ALL_ROWS)[number]) =>
+    !filter || Boolean(prefs && isRowOn(prefs, channel, row)) === (filter === 'on');
+  const visibleCount = ALL_ROWS.filter(visible).length;
 
   return (
     <ErpPage
@@ -110,13 +137,9 @@ export default function NotificationPreferencesPage() {
         </ButtonLink>
       }
     >
-      {!prefs ? (
-        me.error ? (
-          <LoadFailed
-            title="Could not load your preferences"
-            error={me.error}
-            onRetry={me.reload}
-          />
+      {!prefs || !me.data ? (
+        error ? (
+          <LoadFailed title="Could not load your preferences" error={error} onRetry={me.reload} />
         ) : (
           <ErpStack role="status" aria-label="Loading preferences">
             <Skeleton className="h-16 w-full" />
@@ -129,10 +152,22 @@ export default function NotificationPreferencesPage() {
         )
       ) : (
         <ErpStack>
+          {error && (
+            <LoadFailed
+              title="Could not refresh your preferences"
+              error={error}
+              onRetry={me.reload}
+            />
+          )}
+          {saving && (
+            <p role="status" className={cn(chromeText.sm, 'text-ink3')}>
+              Saving preferences…
+            </p>
+          )}
           <section
             aria-label="Do not disturb"
             className={cn(
-              'flex items-center gap-3 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]',
+              'flex flex-wrap items-center gap-3 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]',
               dndOn ? 'border-warn/40 bg-warnbg' : 'border-edge bg-panel',
             )}
           >
@@ -153,16 +188,31 @@ export default function NotificationPreferencesPage() {
               hint={
                 dndUntil
                   ? `No emails until ${dndUntil}. Notifications still arrive in the app.`
-                  : `Holds back every notification email for ${DND_HOURS} hours. Notifications still arrive in the app.`
+                  : `Holds back notification emails for ${hours} ${hours === 1 ? 'hour' : 'hours'}. Notifications still arrive in the app.`
               }
               checked={dndOn}
+              disabled={blocked}
               onChange={(on) =>
                 void persist(
-                  withDnd(prefs, on),
+                  withDnd(prefs, on, Date.now(), hours),
                   on ? 'Notification emails paused' : 'Notification emails resumed',
                 )
               }
             />
+            {!dndOn && (
+              <select
+                aria-label="Pause emails for"
+                disabled={blocked}
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={hours}
+                onChange={(e) => setHours(Number(e.target.value))}
+              >
+                <option value={1}>1 hour</option>
+                <option value={4}>4 hours</option>
+                <option value={DND_HOURS}>8 hours</option>
+                <option value={24}>24 hours</option>
+              </select>
+            )}
           </section>
 
           <ErpToolbar
@@ -175,6 +225,16 @@ export default function NotificationPreferencesPage() {
                   value={channel}
                   onChange={(next) => setChannel(next, { push: true })}
                 />
+                <select
+                  aria-label="Show notification types"
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                >
+                  <option value="">All types</option>
+                  <option value="on">On only</option>
+                  <option value="off">Off only</option>
+                </select>
                 <p
                   className={cn(chromeText.xs, 'flex items-center gap-1.5 text-ink3')}
                   aria-live="polite"
@@ -188,10 +248,31 @@ export default function NotificationPreferencesPage() {
                 </p>
               </>
             }
+            end={
+              <Btn
+                variant="quiet"
+                disabled={blocked}
+                onClick={() =>
+                  void persist(
+                    withRows(prefs, channel, ALL_ROWS, onCount === 0),
+                    'Channel preferences updated',
+                  )
+                }
+              >
+                {onCount === 0 ? 'Turn on all' : 'Turn off all'} {activeChannel.label.toLowerCase()}
+              </Btn>
+            }
           />
+          {visibleCount === 0 && (
+            <Btn variant="quiet" onClick={() => setFilter('')}>
+              No matching types. Show all
+            </Btn>
+          )}
 
           <ErpGrid min="22rem" fit align="start">
             {NOTIFICATION_CATEGORIES.map((category) => {
+              const shown = category.rows.filter(visible);
+              if (shown.length === 0) return null;
               const rowsOn = category.rows.filter((row) => isRowOn(prefs, channel, row)).length;
               const allOn = rowsOn === category.rows.length;
               return (
@@ -202,21 +283,24 @@ export default function NotificationPreferencesPage() {
                   icon={CATEGORY_ICONS[category.id] ?? BellIcon}
                   description={`${formatCount(rowsOn)} of ${formatCount(category.rows.length)} on`}
                   actions={
-                    <ErpSwitch
-                      label="All"
-                      accessibleLabel={`All ${category.label.toLowerCase()} by ${activeChannel.label.toLowerCase()}`}
-                      checked={allOn}
-                      onChange={(on) =>
-                        void persist(
-                          withRows(prefs, channel, category.rows, on),
-                          'Preferences updated',
-                        )
-                      }
-                    />
+                    !filter && (
+                      <ErpSwitch
+                        label="All"
+                        accessibleLabel={`All ${category.label.toLowerCase()} by ${activeChannel.label.toLowerCase()}`}
+                        checked={allOn}
+                        disabled={blocked}
+                        onChange={(on) =>
+                          void persist(
+                            withRows(prefs, channel, category.rows, on),
+                            'Preferences updated',
+                          )
+                        }
+                      />
+                    )
                   }
                 >
                   <ul className="m-0 divide-y divide-edge p-0">
-                    {category.rows.map((row) => {
+                    {shown.map((row) => {
                       const on = isRowOn(prefs, channel, row);
                       return (
                         <li
@@ -228,6 +312,7 @@ export default function NotificationPreferencesPage() {
                             label={row.label}
                             hint={row.description}
                             checked={on}
+                            disabled={blocked}
                             onChange={() =>
                               void persist(withRows(prefs, channel, [row], !on), 'Preference saved')
                             }
