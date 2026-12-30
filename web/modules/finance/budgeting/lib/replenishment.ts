@@ -92,7 +92,8 @@ export const URGENCY: Readonly<
 };
 
 /** The item has something to order now. */
-export const needsOrder = (item: ReplenishmentItem): boolean => item.suggested_quantity > 0;
+export const needsOrder = (item: ReplenishmentItem): boolean =>
+  item.suggested_quantity > 0 && !item.held_back;
 
 /** The item needs someone's attention now: an order, or open orders hurried along. */
 export const needsAction = (item: ReplenishmentItem): boolean =>
@@ -107,7 +108,7 @@ interface PlanTotals {
   readonly covered: number;
 }
 
-export function planTotals(items: readonly ReplenishmentItem[]): PlanTotals {
+export function planTotals(items: readonly ReplenishmentItem[], decimals = 2): PlanTotals {
   let toOrder = 0;
   let overdue = 0;
   let value = 0;
@@ -122,7 +123,13 @@ export function planTotals(items: readonly ReplenishmentItem[]): PlanTotals {
     if (item.expedite) expedite += 1;
     if (item.urgency === 'covered') covered += 1;
   }
-  return { toOrder, overdue, value: Math.round(value * 100) / 100, expedite, covered };
+  return {
+    toOrder,
+    overdue,
+    value: Math.round(value * 10 ** decimals) / 10 ** decimals,
+    expedite,
+    covered,
+  };
 }
 
 /** How long the stock and open orders last, in words. */
@@ -175,7 +182,9 @@ function warehouseQuantities(items: readonly ReplenishmentItem[]): Map<string, n
 export function draftGroups(
   items: readonly ReplenishmentItem[],
   picked: ReadonlySet<string>,
+  decimals = 2,
 ): DraftGroup[] {
+  const scale = 10 ** decimals;
   const products = new Map<string, ReplenishmentItem[]>();
   for (const item of items) {
     if (!picked.has(item.model_id) || !needsOrder(item) || !item.supplier_id) continue;
@@ -212,8 +221,8 @@ export function draftGroups(
       ...group,
       value:
         Math.round(
-          group.lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0) * 100,
-        ) / 100,
+          group.lines.reduce((sum, line) => sum + line.quantity * line.unit_price, 0) * scale,
+        ) / scale,
     }))
     .sort((a, b) => b.value - a.value || a.supplierId.localeCompare(b.supplierId));
 }

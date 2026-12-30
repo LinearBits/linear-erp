@@ -79,6 +79,12 @@ const noSupplier = item({
 });
 
 describe('plan totals', () => {
+  it('uses the company precision when summing forecast costs', () => {
+    const source = item({ suggested_value: 0.001, unit_cost: 0.001, suggested_quantity: 1 });
+    expect(planTotals([source], 3).value).toBe(0.001);
+    expect(draftGroups([source], defaultPicked([source]), 3)[0]?.value).toBe(0.001);
+  });
+
   it('counts what to order, its value, what to expedite and what is covered', () => {
     expect(planTotals([item({}), covered, late, noSupplier])).toEqual({
       toOrder: 2,

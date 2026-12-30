@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   CalendarClockIcon,
   PackageCheckIcon,
@@ -7,36 +7,34 @@ import {
   TruckIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { addDays, dayLongLabel, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { callErpFunction, createEntity } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
+import { ReplenishmentDetails, PlanExport } from '../components/ReplenishmentDetails';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { budgetingPath } from '../lib/presentation';
 import {
   coverLabel,
   defaultPicked,
   draftGroups,
-  itemWarnings,
-  needsAction,
   needsOrder,
   planTotals,
   URGENCY,
-  type ProjectionRow,
   type ReplenishmentItem,
   type ReplenishmentPlan,
 } from '../lib/replenishment';
@@ -54,53 +52,6 @@ const REF_FIELDS: readonly ErpEntityField[] = [
 const PLAN_KEY = 'entity:ForecastModel:replenishment';
 const dash = <span className="text-ink3">—</span>;
 const itemKey = (item: ReplenishmentItem) => item.model_id;
-const projectionKey = (row: ProjectionRow) => row.period_start;
-
-const PROJECTION_COLUMNS: readonly DataTableColumn<ProjectionRow>[] = [
-  { key: 'label', header: 'Period', render: (r) => <span className="text-ink">{r.label}</span> },
-  {
-    key: 'opening',
-    header: 'Opens with',
-    align: 'right',
-    render: (r) => <span className="erp-num">{formatQuantity(r.opening)}</span>,
-  },
-  {
-    key: 'receipts',
-    header: 'Arriving',
-    align: 'right',
-    render: (r) =>
-      r.receipts ? <span className="erp-num">{formatQuantity(r.receipts)}</span> : dash,
-  },
-  {
-    key: 'demand',
-    header: 'Forecast demand',
-    align: 'right',
-    render: (r) => <span className="erp-num">{formatQuantity(r.demand)}</span>,
-  },
-  {
-    key: 'closing',
-    header: 'Closes with',
-    align: 'right',
-    render: (r) =>
-      r.closing < 0 ? (
-        <Chip tone="bad" icon={null} mono>
-          {`Short ${formatQuantity(-r.closing)}`}
-        </Chip>
-      ) : (
-        <span className="erp-num">{formatQuantity(r.closing)}</span>
-      ),
-  },
-];
-
-function Fact({ label, value }: { readonly label: string; readonly value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 border-b border-edge py-1.5 last:border-b-0">
-      <dt className={cn(chromeText.sm, 'text-ink3')}>{label}</dt>
-      <dd className={cn(chromeText.sm, 'erp-num m-0 text-ink')}>{value}</dd>
-    </div>
-  );
-}
-
 /**
  * What to buy, and when, to serve the published demand forecasts
  * (`planReplenishment`). Each product is projected day by day from its stock,
@@ -119,10 +70,15 @@ export default function ReplenishmentPlanPage() {
   const [showCovered, setShowCovered] = useScreenPref<boolean>('showCovered', false);
   const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [urgency, setUrgency] = useState('');
+  const [supplier, setSupplier] = useState('');
+  const [attempted, setAttempted] = useState<ReplenishmentPlan | undefined>();
+  const submitting = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const resource = useErpResource(`${PLAN_KEY}:${serviceLevel}:${cycle}`, (signal) =>
+  const resource = useReviewResource(`${PLAN_KEY}:${serviceLevel}:${cycle}`, (signal) =>
     callErpFunction<ReplenishmentPlan>(
       'planReplenishment',
       { service_level: Number(serviceLevel), cycle_days: Number(cycle) },
@@ -131,21 +87,44 @@ export default function ReplenishmentPlanPage() {
   );
   const plan = resource.data;
   const items = useMemo(() => plan?.items ?? [], [plan]);
-  const rows = useMemo(
-    () => (showCovered ? items : items.filter((item) => item.urgency !== 'covered')),
-    [items, showCovered],
-  );
-  const totals = useMemo(() => planTotals(items), [items]);
   const labels = useRefLabels(REF_FIELDS, items as unknown as readonly ErpRecord[]);
+  const decimals = currencyMinorUnits(currency);
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || urgency || supplier);
+  const rows = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          (showCovered || item.urgency !== 'covered') &&
+          (!urgency || (urgency === 'expedite' ? item.expedite : item.urgency === urgency)) &&
+          (!supplier ||
+            (supplier === 'missing' ? !item.supplier_id : item.supplier_id === supplier)) &&
+          (!term ||
+            [
+              item.product_name,
+              item.sku,
+              item.model_name,
+              labels.get(item.warehouse_id),
+              labels.get(item.supplier_id),
+            ].some((value) => value?.toLowerCase().includes(term))),
+      ),
+    [items, showCovered, urgency, supplier, term, labels],
+  );
+  const suppliers = [...new Set(items.map((item) => item.supplier_id).filter(Boolean))];
+  const totals = useMemo(() => planTotals(items, decimals), [items, decimals]);
+  const stale = resource.error || resource.lastError;
+  const ready = Boolean(
+    plan && !plan.truncated && !resource.loading && !stale && !busy && plan !== attempted,
+  );
   const picked = useMemo(() => {
     const out = defaultPicked(items);
     for (const key of unpicked) out.delete(key);
     return out;
   }, [items, unpicked]);
-  const groups = useMemo(() => draftGroups(items, picked), [items, picked]);
+  const groups = useMemo(() => draftGroups(rows, picked, decimals), [rows, picked, decimals]);
   const draftValue = groups.reduce((sum, group) => sum + group.value, 0);
   const mayDraft = can('purchaseorder:create');
-  const openItem = items.find((item) => item.model_id === open);
+  const openItem = rows.find((item) => item.model_id === open);
 
   const toggle = (key: string) =>
     setUnpicked((current) => {
@@ -167,6 +146,9 @@ export default function ReplenishmentPlanPage() {
     });
 
   const draft = async () => {
+    if (!ready || !mayDraft || !currency || !groups.length || submitting.current) return;
+    submitting.current = true;
+    setAttempted(plan);
     setBusy(true);
     setError(null);
     const today = localIsoDay();
@@ -196,7 +178,7 @@ export default function ReplenishmentPlanPage() {
       // A draft counts as on order: the plan must be read again either way.
       invalidateErpResources('entity:PurchaseOrder');
       invalidateErpResources(PLAN_KEY);
-      setUnpicked(new Set());
+      submitting.current = false;
       setBusy(false);
     }
   };
@@ -283,6 +265,14 @@ export default function ReplenishmentPlanPage() {
       description="What to buy, and when, to serve the published forecasts."
       actions={
         <>
+          <PlanExport
+            rows={rows}
+            asOf={plan?.as_of ?? ''}
+            labels={labels}
+            decimals={decimals}
+            currency={currency}
+            ready={ready}
+          />
           <ButtonLink size="sm" variant="quiet" to={budgetingPath('forecast-models')}>
             Forecast models
           </ButtonLink>
@@ -298,16 +288,25 @@ export default function ReplenishmentPlanPage() {
               <Segments
                 label="Service level"
                 value={serviceLevel}
+                disabled={busy}
                 onChange={setServiceLevel}
                 options={SERVICE_LEVELS.map((value) => ({ value, label: `${value}%` }))}
               />
               <Segments
                 label="Days one order covers"
                 value={cycle}
+                disabled={busy}
                 onChange={setCycle}
                 options={CYCLES.map((value) => ({ value, label: `${value} days` }))}
               />
-              <ErpSwitch checked={showCovered} onChange={setShowCovered} label="Covered products" />
+              <ErpSwitch
+                checked={showCovered}
+                onChange={(on) => {
+                  setShowCovered(on);
+                  if (!on && urgency === 'covered') setUrgency('');
+                }}
+                label="Covered products"
+              />
             </>
           }
           end={
@@ -317,7 +316,7 @@ export default function ReplenishmentPlanPage() {
                 // The old plan stays on screen while the new one loads, and
                 // when it fails to load: drafting from it again would order
                 // everything twice.
-                disabled={busy || resource.loading || resource.error !== null}
+                disabled={!ready || !currency}
                 onClick={() => void draft()}
               >
                 {busy
@@ -328,17 +327,78 @@ export default function ReplenishmentPlanPage() {
           }
         />
         {error && <ErpFormError>{error}</ErpFormError>}
-        {resource.error !== null && plan && (
+        {stale && plan && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-warn')}>
-            Could not re-read the plan ({resource.error}). This is the plan from before: refresh
-            before drafting from it.
+            Could not re-read the plan ({stale}). This is the plan from before: refresh before
+            drafting from it.
           </p>
         )}
-        {resource.error !== null && !plan && (
-          <LoadFailed
-            title="Could not load the plan"
-            error={resource.error}
-            onRetry={resource.reload}
+        {stale && !plan && (
+          <LoadFailed title="Could not load the plan" error={stale} onRetry={resource.reload} />
+        )}
+        {items.length > 0 && (
+          <ErpToolbar
+            label="Replenishment filters"
+            start={
+              <>
+                <SearchField
+                  label="Find products"
+                  placeholder="Product, SKU, supplier or warehouse"
+                  value={query}
+                  onChange={setQuery}
+                />
+                <select
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  aria-label="Urgency"
+                  value={urgency}
+                  onChange={(e) => {
+                    setUrgency(e.target.value);
+                    if (e.target.value === 'covered') setShowCovered(true);
+                  }}
+                >
+                  <option value="">All priorities</option>
+                  {Object.entries(URGENCY).map(([key, value]) => (
+                    <option key={key} value={key}>
+                      {value.label}
+                    </option>
+                  ))}
+                  <option value="expedite">Expedite</option>
+                </select>
+                <select
+                  className={cn(INPUT_CLS, 'w-auto')}
+                  aria-label="Filter by supplier"
+                  value={supplier}
+                  onChange={(e) => setSupplier(e.target.value)}
+                >
+                  <option value="">All suppliers</option>
+                  <option value="missing">No supplier</option>
+                  {suppliers.map((id) => (
+                    <option key={id} value={id}>
+                      {labels.get(id) ?? id}
+                    </option>
+                  ))}
+                </select>
+                {filtered && (
+                  <Btn
+                    variant="quiet"
+                    onClick={() => {
+                      setQuery('');
+                      setSupplier('');
+                      setUrgency('');
+                    }}
+                  >
+                    Clear filters
+                  </Btn>
+                )}
+              </>
+            }
+            end={
+              filtered && (
+                <span className={cn(chromeText.sm, 'text-ink3')}>
+                  Only visible selections will be drafted.
+                </span>
+              )
+            }
           />
         )}
         {(plan || resource.loading) && (
@@ -401,9 +461,15 @@ export default function ReplenishmentPlanPage() {
               : `${plan.outdated} published forecasts are left out: their product or warehouse changed since they were trained. Retrain them.`}
           </p>
         )}
+        {plan && plan === attempted && !busy && (
+          <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+            Refresh the plan before drafting again.
+          </p>
+        )}
         {plan?.truncated && (
           <p className={cn(chromeText.sm, 'm-0 text-warn')}>
-            There are more published forecasts than one plan reads; the rest are not shown.
+            There are more published forecasts than one plan reads. Drafting is unavailable until
+            the plan is complete.
           </p>
         )}
         {(plan || resource.loading) && (
@@ -413,7 +479,7 @@ export default function ReplenishmentPlanPage() {
             rows={rows}
             rowKey={itemKey}
             loading={resource.loading && !plan}
-            failed={resource.error !== null}
+            failed={Boolean(stale)}
             onRowActivate={(item) => setOpen(item.model_id)}
             activeKey={open ?? undefined}
             {...(mayDraft
@@ -439,88 +505,21 @@ export default function ReplenishmentPlanPage() {
                   }
                 : {
                     icon: <PackageCheckIcon />,
-                    title: 'Everything is covered',
-                    hint: 'Stock and open orders serve every published forecast.',
+                    title: filtered ? 'No matching products' : 'Everything is covered',
+                    hint: filtered
+                      ? 'Clear the filters to see the plan.'
+                      : 'Stock and open orders serve every published forecast.',
                   }
             }
           />
         )}
       </ErpStack>
-      <Sheet
-        open={openItem !== undefined}
+      <ReplenishmentDetails
+        openItem={openItem}
         onClose={() => setOpen(null)}
-        title={openItem?.product_name ?? ''}
-        subtitle={
-          openItem
-            ? [
-                openItem.sku,
-                openItem.warehouse_id ? labels.get(openItem.warehouse_id) : 'All warehouses',
-                `From “${openItem.model_name}”`,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : undefined
-        }
-      >
-        {openItem && (
-          <div className="flex flex-col gap-4 p-4">
-            {itemWarnings(openItem).map((warning) => (
-              <p key={warning} className={cn(chromeText.sm, 'm-0 text-warn')}>
-                {warning}
-              </p>
-            ))}
-            <dl className="m-0">
-              <Fact label="Status" value={URGENCY[openItem.urgency].label} />
-              <Fact
-                label="Order"
-                value={
-                  needsOrder(openItem)
-                    ? `${formatQuantity(openItem.suggested_quantity)} · ${money(openItem.suggested_value)}`
-                    : openItem.expedite
-                      ? 'Nothing more: expedite what is on order'
-                      : needsAction(openItem) && openItem.capped
-                        ? 'Nothing more: the maximum stock is reached'
-                        : 'Nothing yet'
-                }
-              />
-              <Fact
-                label="Order by"
-                value={openItem.order_by ? dayLongLabel(openItem.order_by) : '—'}
-              />
-              <Fact
-                label="Runs out"
-                value={openItem.stockout ? dayLongLabel(openItem.stockout) : 'Not within the plan'}
-              />
-              <Fact label="Forecast demand a day" value={formatQuantity(openItem.daily_demand)} />
-              <Fact
-                label="On hand · reserved"
-                value={`${formatQuantity(openItem.on_hand)} · ${formatQuantity(openItem.reserved)}`}
-              />
-              <Fact label="On order" value={formatQuantity(openItem.on_order)} />
-              <Fact
-                label="Lead time"
-                value={openItem.lead_time_set ? `${openItem.lead_time_days} days` : 'Not set'}
-              />
-              <Fact label="Safety stock" value={formatQuantity(openItem.safety_stock)} />
-              <Fact label="Reorder point" value={formatQuantity(openItem.reorder_point)} />
-              <Fact label="Order up to" value={formatQuantity(openItem.order_up_to)} />
-            </dl>
-            <DataTable
-              label="Projected stock per period"
-              columns={PROJECTION_COLUMNS}
-              rows={openItem.projection}
-              rowKey={projectionKey}
-              empty={{ icon: <CalendarClockIcon />, title: 'No forecast periods ahead' }}
-            />
-            <ButtonLink
-              variant="quiet"
-              to={budgetingPath('forecast', `id=${encodeURIComponent(openItem.model_id)}`)}
-            >
-              Open the forecast
-            </ButtonLink>
-          </div>
-        )}
-      </Sheet>
+        labels={labels}
+        money={money}
+      />
     </ErpPage>
   );
 }
