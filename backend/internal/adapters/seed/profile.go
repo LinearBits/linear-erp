@@ -164,6 +164,7 @@ func ResolveUsersJSONPath(seedDataDir string, profile string) (string, error) {
 // that contains a resolvable users.json for the given profile.
 func AutoDetectSeedDataDir(profile string) (string, error) {
 	hasProfile := func(dir string) bool {
+		//nolint:gosec // G703: the operator selects the local seed root; this checks its directory metadata.
 		info, err := os.Stat(dir)
 		if err != nil || !info.IsDir() {
 			return false

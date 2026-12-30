@@ -70,10 +70,10 @@ vi.mock('../components/QrCodeScannerSheet', async (importOriginal) => ({
   isCameraScannerSupported: () => true,
   QrCodeScannerSheet: ({ onDetected }: { onDetected: (raw: string) => void }) => (
     <>
-      <button type="button" onClick={() => onDetected('1234567890123')}>
+      <button type="button" tabIndex={0} onClick={() => onDetected('1234567890123')}>
         Scan product
       </button>
-      <button type="button" onClick={() => onDetected('1234 5678')}>
+      <button type="button" tabIndex={0} onClick={() => onDetected('1234 5678')}>
         Scan code
       </button>
     </>

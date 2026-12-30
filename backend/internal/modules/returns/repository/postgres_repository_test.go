@@ -3,8 +3,9 @@ package repository
 import (
 	"testing"
 
-	returnstypes "github.com/LinearBits/linear-erp/internal/modules/returns/types"
 	"github.com/stretchr/testify/require"
+
+	returnstypes "github.com/LinearBits/linear-erp/internal/modules/returns/types"
 )
 
 func TestReturnWindowKeepsCurrenciesSeparateAndCountsVoidsOnce(t *testing.T) {
