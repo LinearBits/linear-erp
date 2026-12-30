@@ -1,8 +1,10 @@
 import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
+import { collectPages } from '@erp/kit/collectPages';
+import { resourceLabel } from './permissionAreas';
 import { roleLabel, summarizePermissions } from './roles';
 import { loadBuiltInRoles } from './builtInRoles';
-import { indexGrants, type GrantIndex } from './permissionMatrix';
+import { grantActions, indexGrants, type GrantIndex } from './permissionMatrix';
 import { text } from './roleRecords';
 
 export interface RoleTemplate {
@@ -32,13 +34,19 @@ const TEMPLATE_FIELDS = [
 
 /** The workspace's active role templates, with their grants indexed. */
 export async function loadTemplates(signal: AbortSignal): Promise<RoleTemplate[]> {
-  const page = await listEntities('RoleTemplate', {
-    page: 1,
-    size: 100,
-    sort: 'name',
-    fields: TEMPLATE_FIELDS,
-    signal,
-  });
+  const page = await collectPages(
+    (page, size) =>
+      listEntities('RoleTemplate', {
+        page,
+        size,
+        sort: 'name',
+        fields: TEMPLATE_FIELDS,
+        signal,
+      }),
+    { size: 100, maxPages: 10 },
+  );
+  if (page.truncated)
+    throw new Error('The template list is incomplete. Refresh to see all templates.');
   return page.items
     .filter((row: ErpRecord) => row['is_active'] !== false)
     .map((row: ErpRecord) => ({
@@ -73,15 +81,17 @@ export function filterTemplates(
   category: string,
 ): RoleTemplate[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  return templates.filter(
-    (t) =>
-      (!category || t.category === category) &&
-      terms.every((term) =>
-        `${t.name} ${t.description} ${t.category} ${roleLabel(t.baseRole)}`
-          .toLowerCase()
-          .includes(term),
-      ),
-  );
+  return templates.filter((t) => {
+    if (category && t.category !== category) return false;
+    if (!terms.length) return true;
+    const permissions = [...t.index].map(([resource, grant]) =>
+      [resource, resourceLabel(resource), ...grantActions(grant)].join(' '),
+    );
+    const content = [t.name, t.description, t.category, roleLabel(t.baseRole), ...permissions]
+      .join(' ')
+      .toLowerCase();
+    return terms.every((term) => content.includes(term));
+  });
 }
 
 /** Each category with how many templates it holds, alphabetically. */

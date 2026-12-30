@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,26 @@ describe('the roles page', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it('applies status and type filters on the server and compares with the base role', async () => {
+    await show(
+      [{ id: 'r-1', name: 'Night shift', base_role_type: 'cashier', is_active: false }],
+      '/?status=inactive&type=custom&q=shift',
+    );
+    expect(await screen.findByText('Night shift')).toBeTruthy();
+    expect(mocks.list).toHaveBeenCalledWith(
+      'Role',
+      expect.objectContaining({
+        q: 'shift',
+        searchFields: ['name', 'role_code', 'description'],
+        filter: { is_active: false, is_system_role: false },
+      }),
+    );
+    fireEvent.click(screen.getByText('Night shift'));
+    expect(screen.getByRole('link', { name: 'Compare with base role' }).getAttribute('href')).toBe(
+      '/erp/access/matrix?roles=cashier%2Cr-1&only=diff',
+    );
   });
 
   it('shows a new shop its built-in roles and where to start its own', async () => {
