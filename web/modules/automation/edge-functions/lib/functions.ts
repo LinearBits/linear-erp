@@ -128,6 +128,7 @@ export interface InvocationRun {
   readonly durationMs: number;
   readonly ok: boolean;
   readonly preview: string;
+  readonly payload?: string;
 }
 
 export const RUN_HISTORY_LIMIT = 10;

@@ -98,9 +98,13 @@ export default function EdgeFunctionsPage() {
     body: `Your edits to ${target || 'this new function'} have not been saved and will be lost.`,
   });
 
+  const { clearResult } = runner;
   const patchDraft = useCallback(
-    (patch: Partial<FunctionDraft>) => setDraft((current) => ({ ...current, ...patch })),
-    [],
+    (patch: Partial<FunctionDraft>) => {
+      if (patch.name !== undefined || patch.body !== undefined) clearResult();
+      setDraft((current) => ({ ...current, ...patch }));
+    },
+    [clearResult],
   );
 
   const openDraft = (next: FunctionDraft) => {
@@ -111,6 +115,7 @@ export default function EdgeFunctionsPage() {
   };
 
   const cloneCurrent = () => {
+    clearResult();
     draftGeneration.current += 1;
     setDraft(cloneDraft);
     afterNextRender(() => {
@@ -121,6 +126,7 @@ export default function EdgeFunctionsPage() {
   };
 
   const applyTemplate = (template: StarterTemplate) => {
+    clearResult();
     setDraft((current) => withTemplate(current, template));
     setBrowsing(false);
     if (isReadyPayload(runner.payload)) {
@@ -281,6 +287,8 @@ export default function EdgeFunctionsPage() {
               target={target}
               payload={runner.payload}
               onPayloadChange={runner.setPayload}
+              onFormat={runner.formatPayload}
+              onClearHistory={runner.clearHistory}
               payloadError={runner.payloadError}
               payloadRef={payloadRef}
               result={runner.result}
