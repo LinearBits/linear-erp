@@ -17,13 +17,25 @@ func InitOTLPLogHandler(
 	isDevelopment bool,
 	deploymentEnvironment string,
 ) (slog.Handler, func(context.Context) error, error) {
-	if strings.TrimSpace(otlpEndpoint) == "" {
+	raw := strings.TrimSpace(otlpEndpoint)
+	if raw == "" {
 		return nil, func(context.Context) error { return nil }, nil
 	}
 
-	normalizedEndpoint, err := normalizeOTLPEndpoint(otlpEndpoint, otlpLogsPath)
-	if err != nil {
-		return nil, nil, err
+	var normalizedEndpoint otlpHTTPEndpoint
+	var err error
+	// Accept full signal URLs (e.g. VictoriaLogs .../insert/opentelemetry/v1/logs) verbatim.
+	if strings.HasSuffix(strings.TrimRight(raw, "/"), "/"+otlpLogsPath) && strings.Contains(raw, "://") {
+		normalizedEndpoint = otlpHTTPEndpoint{
+			value:    strings.TrimRight(raw, "/"),
+			isURL:    true,
+			insecure: strings.HasPrefix(strings.ToLower(raw), "http://"),
+		}
+	} else {
+		normalizedEndpoint, err = normalizeOTLPEndpoint(raw, otlpLogsPath)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	var opts []otlploghttp.Option
