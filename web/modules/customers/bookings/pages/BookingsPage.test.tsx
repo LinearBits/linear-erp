@@ -135,6 +135,41 @@ function Search() {
 const address = () => screen.getByRole('status', { name: 'Address' }).textContent ?? '';
 
 describe('BookingsPage', () => {
+  it('jumps to a chosen date while keeping week view and staff', () => {
+    renderAt('/erp/bookings?view=week&date=2026-12-01&staff=e1');
+    fireEvent.change(screen.getByLabelText('Jump to date'), { target: { value: '2027-01-23' } });
+    expect(address()).toContain('date=2027-01-23');
+    expect(address()).toContain('view=week');
+    expect(address()).toContain('staff=e1');
+    expect(screen.getByRole('list', { name: 'Week' })).toBeTruthy();
+  });
+
+  it('searches the calendar, then restores all appointments when the search clears', () => {
+    renderAt('/erp/bookings?view=week&date=2026-12-01');
+    const search = screen.getByRole('searchbox', { name: 'Search appointments' });
+    fireEvent.change(search, { target: { value: ' FITTING ' } });
+    const week = () => within(screen.getByRole('list', { name: 'Week' }));
+    expect(week().getByRole('button', { name: /Fitting/ })).toBeTruthy();
+    expect(week().queryByText('Trim')).toBeNull();
+    expect(week().queryByText('Free')).toBeNull();
+    expect(week().getAllByText('No matches')).toHaveLength(6);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(week().getByText('Trim')).toBeTruthy();
+  });
+
+  it('isolates bookings awaiting confirmation and keeps the filter in the address', () => {
+    renderAt('/erp/bookings?view=week&date=2026-12-01');
+    const statuses = within(screen.getByRole('group', { name: 'Show appointments' }));
+    fireEvent.click(statuses.getByRole('button', { name: /^To confirm/ }));
+    expect(address()).toContain('show=unconfirmed');
+    expect(screen.queryByText('Trim')).toBeNull();
+    expect(screen.getByText('Fitting')).toBeTruthy();
+    fireEvent.click(statuses.getByRole('button', { name: /^No-shows/ }));
+    expect(address()).toContain('show=no_show');
+    expect(screen.queryByText('Fitting')).toBeNull();
+    expect(screen.queryByText('Free')).toBeNull();
+  });
+
   it.each(['entity:BookingService:bookings-filter', 'entity:Employee:bookings-filter'])(
     'offers every record in the filter read as %s',
     async (key) => {

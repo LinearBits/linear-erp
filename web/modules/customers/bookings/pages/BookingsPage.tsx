@@ -8,23 +8,24 @@ import {
   Notice,
   SegmentedBarSvg,
   Skeleton,
+  TextInput,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayLongLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
+import { dayLongLabel, dayRangeLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import { formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { countOf, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
-import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { CustomerMessages } from '@erp/components/CustomerMessages';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
@@ -65,11 +66,13 @@ const WEEK_LAYOUT_OPTIONS = [
   { value: 'agenda', label: 'Agenda', icon: ListIcon },
 ] as const;
 
-const STATUS_VIEWS: readonly StatusView[] = ['all', 'open', 'done'];
+const STATUS_VIEWS: readonly StatusView[] = ['all', 'open', 'done', 'unconfirmed', 'no_show'];
 const STATUS_LABELS: Readonly<Record<StatusView, string>> = {
   all: 'All',
   open: 'Open',
   done: 'Done',
+  unconfirmed: 'To confirm',
+  no_show: 'No-shows',
 };
 
 const MAX_PAGES = 5;
@@ -113,6 +116,7 @@ export default function BookingsPage() {
 
   const [staffId, setStaff] = useQueryParam('staff', '');
   const [serviceId, setService] = useQueryParam('service', '');
+  const [query, setQuery] = useQueryText('q');
   const announceFilter = useRef(false);
   const staffFilter = useRef<HTMLSelectElement>(null);
   const setFilter = (set: typeof setStaff, value: string) => {
@@ -124,6 +128,7 @@ export default function BookingsPage() {
     setStaff(null);
     setService(null);
     setStatusView(null);
+    setQuery('');
   };
 
   const fromIso = range.from.toISOString();
@@ -187,20 +192,33 @@ export default function BookingsPage() {
   const serviceRows = services.data?.items ?? NO_RECORDS;
   const all = useMemo(() => list.data?.items ?? [], [list.data]);
   const refs = useRefLabels(APPOINTMENT_REFS, all);
-  const shown = useMemo(() => all.filter((r) => inStatusView(r, statusView)), [all, statusView]);
+  const search = query.trim().toLocaleLowerCase();
+  const matches = useMemo(() => {
+    if (!search) return all;
+    return all.filter((record) =>
+      [
+        record['name'],
+        ...APPOINTMENT_REFS.map((field) => refs.get(String(record[field.key] ?? ''))),
+      ].some((value) => typeof value === 'string' && value.toLocaleLowerCase().includes(search)),
+    );
+  }, [all, refs, search]);
+  const shown = useMemo(
+    () => matches.filter((r) => inStatusView(r, statusView)),
+    [matches, statusView],
+  );
   const byDay = useMemo(() => bucketByDay(shown, 'appointment_start'), [shown]);
-  const stats = useMemo(() => bookingStats(all), [all]);
+  const stats = useMemo(() => bookingStats(matches), [matches]);
   const open = openId ? (all.find((r) => r.id === openId) ?? null) : null;
   const loadingFirst = list.loading && !list.data;
   const failed = Boolean(list.error) && !list.data;
-  const filtered = Boolean(staffId || serviceId);
+  const filtered = Boolean(staffId || serviceId || search);
 
   useEffect(() => {
     if (!announceFilter.current || list.loading) return;
     announceFilter.current = false;
-    const noMatches = filtered && all.length === 0;
+    const noMatches = filtered && matches.length === 0;
     if (list.data && !noMatches) announce(countOf(shown.length, 'appointment'));
-  }, [staffId, serviceId, list.loading, list.data, filtered, all.length, shown.length]);
+  }, [staffId, serviceId, list.loading, list.data, filtered, matches.length, shown.length]);
 
   const statusOptions = useMemo(() => {
     const openCount = stats.confirmed + stats.unconfirmed;
@@ -209,6 +227,8 @@ export default function BookingsPage() {
       { value: 'all', label: STATUS_LABELS.all, count: count(stats.total) },
       { value: 'open', label: STATUS_LABELS.open, count: count(openCount) },
       { value: 'done', label: STATUS_LABELS.done, count: count(stats.total - openCount) },
+      { value: 'unconfirmed', label: STATUS_LABELS.unconfirmed, count: count(stats.unconfirmed) },
+      { value: 'no_show', label: STATUS_LABELS.no_show, count: count(stats.noShow) },
     ] as const;
   }, [stats, loadingFirst, failed]);
   const [weekLayout, setWeekLayout] = useViewMode<WeekLayout>(
@@ -221,6 +241,7 @@ export default function BookingsPage() {
   const showEverything = () => {
     setShowFree(true);
     setStatusView('all');
+    setQuery('');
   };
   const dayFlush = view === 'day' && !loadingFirst && !failed && all.length > 0;
 
@@ -267,6 +288,24 @@ export default function BookingsPage() {
                 onStep={(step) => setPeriod(view, shiftAnchor(anchor, view, step))}
                 onToday={() => setPeriod(view, new Date())}
                 shortcuts
+              />
+              <TextInput
+                type="date"
+                aria-label="Jump to date"
+                value={localIsoDay(anchor)}
+                onChange={(event) => {
+                  if (isIsoDay(event.target.value)) setDate(event.target.value, { push: true });
+                }}
+                className="w-40 max-w-full"
+              />
+              <SearchField
+                value={query}
+                label="Search appointments"
+                placeholder="Customer, staff or service"
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                slashFocus
+                className="w-56 max-w-full"
               />
               <RecordFilter
                 ref={staffFilter}
@@ -356,7 +395,7 @@ export default function BookingsPage() {
           landmark
           collapsible={false}
           padded={!dayFlush}
-          resetKeys={[view, range.days[0], staffId, serviceId, statusView, weekLayout]}
+          resetKeys={[view, range.days[0], staffId, serviceId, statusView, weekLayout, search]}
           actions={
             !loadingFirst && !failed && stats.total > 0 ? (
               <SegmentedBarSvg
@@ -396,10 +435,14 @@ export default function BookingsPage() {
               error={list.error}
               onRetry={list.reload}
             />
-          ) : all.length === 0 && filtered ? (
+          ) : matches.length === 0 && filtered ? (
             <NoMatches
               bare
-              hint={`Try all staff and all services, or step to another ${view}.`}
+              hint={
+                search
+                  ? 'Try another appointment, customer, staff member or service.'
+                  : `Try all staff and all services, or step to another ${view}.`
+              }
               onClear={clearFilters}
               focusAfterClear={staffFilter}
             />
@@ -429,6 +472,7 @@ export default function BookingsPage() {
             />
           ) : (
             <WeekView
+              filtered={filtered || statusView !== 'all' || list.data?.truncated === true}
               days={range.days}
               byDay={byDay}
               refs={refs}

@@ -128,6 +128,11 @@ describe('bookings calendar', () => {
     expect(inStatusView(completed, 'open')).toBe(false);
     expect(inStatusView(completed, 'done')).toBe(true);
     expect(inStatusView({ id: 'c' }, 'done')).toBe(true);
+    expect(inStatusView(scheduled, 'unconfirmed')).toBe(true);
+    expect(inStatusView({ id: 'd', status: 'draft' }, 'unconfirmed')).toBe(true);
+    expect(inStatusView({ id: 'e', status: 'confirmed' }, 'unconfirmed')).toBe(false);
+    expect(inStatusView({ id: 'f', status: 'no_show' }, 'no_show')).toBe(true);
+    expect(inStatusView(completed, 'no_show')).toBe(false);
   });
 });
 

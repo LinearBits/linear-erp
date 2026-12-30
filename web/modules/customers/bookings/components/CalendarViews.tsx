@@ -110,12 +110,14 @@ export function WeekView({
   onOpen,
   onOpenDay,
   onShowAll,
+  filtered = false,
 }: {
   readonly days: readonly string[];
   readonly byDay: ReadonlyMap<string, readonly ErpRecord[]>;
   readonly refs: ReadonlyMap<string, string>;
   readonly today: string;
   readonly layout: WeekLayout;
+  readonly filtered?: boolean;
   /** In the agenda, lists the days with nothing booked too. */
   readonly showFree: boolean;
   readonly onOpen: (record: ErpRecord) => void;
@@ -175,7 +177,7 @@ export function WeekView({
         >
           {records.length === 0 ? (
             <li className={cn(chromeText.xs, 'px-1 py-2 text-ink3', !agenda && 'sm:text-center')}>
-              Free
+              {filtered ? 'No matches' : 'Free'}
             </li>
           ) : (
             records.map((record) => (

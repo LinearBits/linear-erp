@@ -136,11 +136,14 @@ function statusOf(record: ErpRecord): string {
 }
 
 /** Which appointments the calendar lists: all, the open ones, or the settled ones. */
-export type StatusView = 'all' | 'open' | 'done';
+export type StatusView = 'all' | 'open' | 'done' | 'unconfirmed' | 'no_show';
 
 export function inStatusView(record: ErpRecord, view: StatusView): boolean {
   if (view === 'all') return true;
-  const open = OPEN_APPOINTMENT.includes(statusOf(record));
+  const status = statusOf(record);
+  if (view === 'unconfirmed') return status === 'scheduled' || status === 'draft';
+  if (view === 'no_show') return status === 'no_show';
+  const open = OPEN_APPOINTMENT.includes(status);
   return view === 'open' ? open : !open;
 }
 
