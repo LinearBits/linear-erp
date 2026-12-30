@@ -178,7 +178,11 @@ export function useEntityTableBulkAndExport({
         const Workbook = mod.Workbook ?? mod.default?.Workbook;
         if (!Workbook) throw new Error('Excel workbook engine is unavailable.');
         const workbook = new Workbook();
-        const safeSheetName = surface.title.replace(/[\\/?*[\]:]/g, ' ').trim().slice(0, 31) || 'Export';
+        const safeSheetName =
+          surface.title
+            .replace(/[\\/?*[\]:]/g, ' ')
+            .trim()
+            .slice(0, 31) || 'Export';
         const sheet = workbook.addWorksheet(safeSheetName, {
           views: [{ state: 'frozen', ySplit: 1 }],
         });

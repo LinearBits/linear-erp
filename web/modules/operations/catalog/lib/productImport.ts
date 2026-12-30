@@ -303,9 +303,16 @@ function xlsxCellText(value: unknown, numFmt?: string): string {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (typeof value === 'string') return value.trim();
   if (typeof value === 'object') {
-    const obj = value as { richText?: readonly { text?: string }[]; result?: unknown; text?: string };
+    const obj = value as {
+      richText?: readonly { text?: string }[];
+      result?: unknown;
+      text?: string;
+    };
     if (Array.isArray(obj.richText)) {
-      return obj.richText.map((part) => part.text ?? '').join('').trim();
+      return obj.richText
+        .map((part) => part.text ?? '')
+        .join('')
+        .trim();
     }
     if ('result' in obj && obj.result !== undefined) {
       return xlsxCellText(obj.result, numFmt);

@@ -1,7 +1,8 @@
 /** True in real browsers with Canvas 2D; false in SSR and happy-dom/jsdom test runners. */
 export function canUseCanvas2d(): boolean {
   if (typeof document === 'undefined' || typeof window === 'undefined') return false;
-  if (typeof navigator !== 'undefined' && /jsdom|happy-dom/i.test(navigator.userAgent)) return false;
+  if (typeof navigator !== 'undefined' && /jsdom|happy-dom/i.test(navigator.userAgent))
+    return false;
   try {
     const canvas = document.createElement('canvas');
     return typeof canvas.getContext === 'function' && canvas.getContext('2d') !== null;
