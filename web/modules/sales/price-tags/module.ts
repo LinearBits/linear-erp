@@ -13,8 +13,8 @@ import { defineModule } from '@linearbits/sdk';
  * PriceTag Studio (imported from the standalone linear-tools app): a React
  * Flow design canvas for price tags, shelf labels, promo signs, hang tags and
  * retail ads, with template galleries, a product list (CSV, photos, or the
- * ERP Catalog), and PDF/PNG/SVG/ZIP/label-printer export. Projects live in
- * this browser, so the module needs no backend.
+ * ERP Catalog), and PDF/PNG/SVG/ZIP/label-printer export. Projects save locally
+ * and sync via the host's account storage when signed in.
  */
 export default defineModule({
   id: 'price-tags',

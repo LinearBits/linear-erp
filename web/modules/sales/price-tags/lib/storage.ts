@@ -20,7 +20,7 @@ export function storageLevel(bytes: number, limitBytes: number, writable = true)
 }
 
 const STORAGE_NOTES: Record<StorageLevel, string> = {
-  ok: 'Plenty of room. Projects stay in this browser only — export a project file to back one up or move it.',
+  ok: 'Plenty of room. Export a project file to keep a backup outside this browser.',
   warn: 'Getting full. Export projects you no longer need as files, then delete them.',
   full: 'Almost full — new changes may not save. Export old projects as files and delete them, or remove large images.',
 };
