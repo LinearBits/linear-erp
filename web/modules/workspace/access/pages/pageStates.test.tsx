@@ -132,14 +132,14 @@ beforeEach(() => {
   mocks.errors = {};
   mocks.denied.clear();
   mocks.fixtures = {
-    'entity:Role:access::0': {
+    'entity:Role:access::0::': {
       items: [
         { id: 'r-1', name: 'Manager', base_role_type: 'manager', is_system_role: true },
         { id: 'r-2', name: 'Night shift', base_role_type: 'cashier', is_system_role: false },
       ],
       total: 2,
     },
-    'entity:Role:access:zz:0': { items: [], total: 0 },
+    'entity:Role:access:zz:0::': { items: [], total: 0 },
     'access:assignments:all::1': {
       rows: [assignment],
       total: 1,
@@ -293,7 +293,7 @@ describe('Roles', () => {
   it('tells a search that found nothing from an empty list, and clears it', () => {
     renderAt(<RolesPage />, '/?q=zz');
     expect(screen.getByText('No role matches that search')).toBeTruthy();
-    expect(screen.getByText('Try another role name.')).toBeTruthy();
+    expect(screen.getByText('Try another role name or clear the filters.')).toBeTruthy();
     expect(screen.queryByText('Try fewer filters or a different search.')).toBeNull();
     expect(screen.queryByText('No roles yet')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear the search' }));
