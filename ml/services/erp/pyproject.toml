@@ -37,11 +37,11 @@ tf = [
     "tensorflow>=2.18,<3",
     "scikit-learn>=1.5",
 ]
-# Specialized TF ecosystem libraries used by a few tasks/exports (recommenders
-# retrieval, decision forests, TF.js export). These lag TensorFlow/Python
-# support and are NOT resolvable alongside TF 2.18 on Python 3.12 — install them
-# manually in a dedicated Python 3.11 env for those specific tasks. Listed here
-# for discoverability only; intentionally excluded from `all`.
+# Specialized TF libraries have their own compatibility ranges. For TF.js export,
+# use a separate Python 3.12 environment with this package and its tf extra.
+# Install tensorflow==2.19.0, tensorflowjs==4.22.0, ydf==0.11.0, setuptools<81,
+# and ipython there. These versions support the converter's protobuf and
+# pkg_resources imports. The normal training environment uses the locked TF stack.
 # tf-extras = ["tensorflow-recommenders", "tensorflow-decision-forests",
 #              "tensorflow-probability", "tensorflow-hub", "keras-nlp",
 #              "keras-cv", "tensorflowjs"]
