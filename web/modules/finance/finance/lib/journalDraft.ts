@@ -1,3 +1,5 @@
+import { isIsoDay } from '@erp/kit/days';
+
 /**
  * A manual journal being written: its lines as typed, the live debit/credit
  * check, and the `entries` the server reads (`journalLinesFromEntries`: an
@@ -101,7 +103,9 @@ export function emptyLine(): JournalLineDraft {
 
 /** An amount as typed: empty is 0, anything else must be a finite number of at least 0. */
 export function parseAmount(raw: string): number | null {
-  const cleaned = raw.replace(/[\s,]/g, '');
+  const text = raw.trim();
+  if (text.includes(',') && !/^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text)) return null;
+  const cleaned = text.replace(/,/g, '');
   if (cleaned === '') return 0;
   if (!/^\d*\.?\d*$/.test(cleaned) || cleaned === '.') return null;
   const n = Number(cleaned);
@@ -195,7 +199,7 @@ export function journalTotals(lines: readonly JournalLineDraft[], decimals = 2):
     debit: debit / scale,
     credit: credit / scale,
     difference: (debit - credit) / scale,
-    balanced: debit === credit && debit > 0,
+    balanced: debit === credit && debit > 0 && Number.isSafeInteger(debit),
     lines: used,
   };
 }
@@ -206,7 +210,11 @@ interface LineProblem {
 }
 
 /** What is wrong with each non-blank line, as the server would refuse it. */
-export function lineProblems(lines: readonly JournalLineDraft[], decimals = 2): LineProblem[] {
+export function lineProblems(
+  lines: readonly JournalLineDraft[],
+  decimals = 2,
+  inactive?: ReadonlySet<string>,
+): LineProblem[] {
   const out: LineProblem[] = [];
   for (const line of lines) {
     if (isBlankLine(line)) continue;
@@ -218,6 +226,8 @@ export function lineProblems(lines: readonly JournalLineDraft[], decimals = 2): 
       out.push({ key: line.key, message: 'A line is a debit or a credit, not both.' });
     } else if (debit === 0 && credit === 0) {
       out.push({ key: line.key, message: 'Enter a debit or a credit.' });
+    } else if (!Number.isSafeInteger(minor(debit + credit, decimals))) {
+      out.push({ key: line.key, message: 'This amount is too large.' });
     } else if (minor(debit + credit, decimals) / 10 ** decimals !== debit + credit) {
       out.push({
         key: line.key,
@@ -225,6 +235,8 @@ export function lineProblems(lines: readonly JournalLineDraft[], decimals = 2): 
       });
     } else if (!line.account_id) {
       out.push({ key: line.key, message: 'Choose the account.' });
+    } else if (inactive?.has(line.account_id)) {
+      out.push({ key: line.key, message: 'Choose an active account.' });
     }
   }
   return out;
@@ -235,10 +247,17 @@ export function draftProblems(
   header: JournalHeaderDraft,
   lines: readonly JournalLineDraft[],
   decimals = 2,
+  inactive?: ReadonlySet<string>,
 ): string[] {
   const out: string[] = [];
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(header.journal_date)) out.push('Pick the journal date.');
-  if (lineProblems(lines, decimals).length > 0) out.push('Fix the lines marked below.');
+  if (!isIsoDay(header.journal_date)) out.push('Pick the journal date.');
+  if (lineProblems(lines, decimals, inactive).length > 0) out.push('Fix the lines marked below.');
+  const totals = journalTotals(lines, decimals);
+  if (
+    !Number.isSafeInteger(minor(totals.debit, decimals)) ||
+    !Number.isSafeInteger(minor(totals.credit, decimals))
+  )
+    out.push('The journal totals are too large.');
   return out;
 }
 
@@ -247,8 +266,9 @@ export function postProblems(
   header: JournalHeaderDraft,
   lines: readonly JournalLineDraft[],
   decimals = 2,
+  inactive?: ReadonlySet<string>,
 ): string[] {
-  const out = draftProblems(header, lines, decimals);
+  const out = draftProblems(header, lines, decimals, inactive);
   const totals = journalTotals(lines, decimals);
   if (totals.lines < 2) out.push('A journal needs at least two lines.');
   else if (!totals.balanced) {

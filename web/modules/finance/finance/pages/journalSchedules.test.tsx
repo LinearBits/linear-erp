@@ -120,6 +120,35 @@ describe('a journal that acts by itself', () => {
     expect(field('Description').value).toBe('Accrued expense for February 2026');
   });
 
+  it('copies a row independently, restores a removal and adds the missing credit', () => {
+    open();
+    type('Line 1 account', 'expense');
+    type('Line 1 memo', 'Rent');
+    type('Line 1 debit', '10.25');
+    click('Duplicate line 1');
+    expect(field('Line 2 account').value).toBe('expense');
+    expect(field('Line 2 memo').value).toBe('Rent');
+    expect(field('Line 2 debit').value).toBe('10.25');
+    type('Line 2 debit', '20');
+    expect(field('Line 1 debit').value).toBe('10.25');
+    click('Remove line 2');
+    click('Undo removal');
+    expect(field('Line 2 debit').value).toBe('20');
+    click('Add balancing line');
+    expect(field('Line 4 credit').value).toBe('30.25');
+    expect(field('Line 4 account').value).toBe('');
+    type('Line 4 account', 'prepaid');
+    expect(screen.getByRole('button', { name: 'Post journal' })).toHaveProperty('disabled', false);
+  });
+
+  it('allows a draft editor to save without granting posting authority', () => {
+    mocks.refused.add('journalentry:create');
+    mocks.journals['j1'] = { id: 'j1', status: 'draft', journal_date: '2026-01-31', entries: [] };
+    open('/erp/finance/journal-entry?id=j1');
+    expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Post journal' })).toBeNull();
+  });
+
   it('saves the reversal day and the repeat of a spread cost before it posts', async () => {
     open();
     spread();

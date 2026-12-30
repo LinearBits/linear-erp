@@ -32,6 +32,8 @@ describe('journal drafts', () => {
     expect(parseAmount('-3')).toBeNull();
     expect(parseAmount('abc')).toBeNull();
     expect(parseAmount('.')).toBeNull();
+    expect(parseAmount('12,34')).toBeNull();
+    expect(parseAmount('1 2')).toBeNull();
   });
 
   it('totals the non-blank lines to the minor unit', () => {
@@ -88,6 +90,22 @@ describe('journal drafts', () => {
     expect(postProblems(HEADER, [line('a', '50', ''), line('b', '50', '')])).toEqual([
       'A journal needs both debits and credits.',
     ]);
+  });
+
+  it('rejects impossible calendar days, inactive accounts and unsafe minor-unit totals', () => {
+    const balanced = [line('a', '50', ''), line('b', '', '50')];
+    expect(draftProblems({ ...HEADER, journal_date: '2026-02-30' }, balanced)).toEqual([
+      'Pick the journal date.',
+    ]);
+    expect(postProblems(HEADER, balanced, 2, new Set(['b']))).toContain(
+      'Fix the lines marked below.',
+    );
+    expect(lineProblems([line('a', '90071992547410', '')])[0]?.message).toBe(
+      'This amount is too large.',
+    );
+    expect(
+      draftProblems(HEADER, [line('a', '60000000000000', ''), line('b', '60000000000000', '')]),
+    ).toContain('The journal totals are too large.');
   });
 
   it('fills the amount that balances the journal on a line', () => {
