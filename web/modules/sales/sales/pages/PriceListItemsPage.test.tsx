@@ -50,7 +50,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({ entity, onChange }: { entity: string; onChange: (id: string) => void }) =>
     entity === 'ProductVariant' ? (
-      <button type="button" onClick={() => onChange('v1')}>
+      <button tabIndex={0} type="button" onClick={() => onChange('v1')}>
         Pick variant
       </button>
     ) : (

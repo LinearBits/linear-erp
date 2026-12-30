@@ -338,6 +338,7 @@ export default function CogsReportPage() {
                   {categories.slice(0, 8).map((c) => (
                     <li key={c.name}>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-pressed={category === c.name}
                         onClick={() => setCategory(category === c.name ? null : c.name)}
