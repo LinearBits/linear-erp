@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { AmountForm } from './TenderForms';
 import { verifyGiftCard } from '../lib/posApi';
 import { GiftCardForm, ReceiptView } from './PaymentParts';
 
@@ -92,5 +94,37 @@ describe('ReceiptView for a sale taken without a connection', () => {
     expect(status.textContent).toContain('$20.00');
     expect(screen.getByText(/OFFLINE — PENDING SYNC/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Print offline copy' })).toBeTruthy();
+  });
+});
+
+describe('cash split preview', () => {
+  afterEach(cleanup);
+  it('halves the remaining cash balance in minor units and previews the unpaid share or change before adding', () => {
+    const add = vi.fn();
+    function Cash() {
+      const [amount, setAmount] = useState('');
+      return (
+        <AmountForm
+          method="cash"
+          amount={amount}
+          reference=""
+          suggested={7.125}
+          decimals={3}
+          money={(n) => n.toFixed(3)}
+          onAmount={setAmount}
+          onReference={vi.fn()}
+          onAdd={add}
+        />
+      );
+    }
+    render(<Cash />);
+    fireEvent.click(screen.getByRole('button', { name: 'Half the remaining balance' }));
+    expect(screen.getByText('Left for another payment · 3.562')).toBeTruthy();
+    const input = screen.getByLabelText('Cash received');
+    fireEvent.change(input, { target: { value: '١٠' } });
+    expect(screen.getByText('Change to give · 2.875')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'invalid' } });
+    expect(screen.queryByText(/Change to give/)).toBeNull();
+    expect(add).not.toHaveBeenCalled();
   });
 });
