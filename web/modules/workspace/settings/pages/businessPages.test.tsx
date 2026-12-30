@@ -611,6 +611,56 @@ describe('ModuleConfigPage', () => {
     expect(moduleSettingsReads.size).toBe(0);
   });
 
+  it('finds a single setting before loading a module', () => {
+    renderAt(
+      '/erp/settings/configure?q=credit+an+invoice',
+      '/erp/settings/configure',
+      <ModuleConfigPage />,
+    );
+    const links = within(screen.getByRole('listbox')).getAllByRole('link');
+    expect(links[0]?.getAttribute('href')).toBe(`${at}?find=Credit%20an%20invoice%20up%20to`);
+    expect(moduleSettingsReads.size).toBe(0);
+  });
+
+  it('shows defaults and undoes one field without discarding other edits', () => {
+    renderAt(at, pattern, <ModuleConfigPage />);
+    const credit = screen.getByLabelText('Credit an invoice up to (days old)');
+    const footer = screen.getByLabelText('Invoice footer');
+    fireEvent.click(screen.getByRole('switch', { name: 'Show defaults' }));
+    expect(screen.getByText('Default 0 days old')).toBeTruthy();
+    fireEvent.change(credit, { target: { value: '40' } });
+    fireEvent.change(footer, { target: { value: 'Thanks' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Undo Credit an invoice up to' }));
+    expect(credit).toHaveProperty('value', '0');
+    expect(footer).toHaveProperty('value', 'Thanks');
+    expect(leaving()).toBe(true);
+  });
+
+  it('blocks duplicate submissions and switching or refreshing during a save', async () => {
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const save = vi.mocked(callErpFunction);
+    save.mockClear();
+    save.mockImplementationOnce(() => pending);
+    renderAt(at, pattern, <ModuleConfigPage />);
+    fireEvent.change(screen.getByLabelText('Credit an invoice up to (days old)'), {
+      target: { value: '40' },
+    });
+    const form = screen.getByRole('form', { name: 'Sales & CRM settings' });
+    act(() => {
+      fireEvent.submit(form);
+      fireEvent.submit(form);
+    });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tax' })).toBeNull();
+    await act(async () => finish());
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeTruthy();
+    expect(leaving()).toBe(false);
+  });
+
   it.each([
     ['reports', 'Reports is disabled'],
     ['unrecognized', 'Module settings not found'],
