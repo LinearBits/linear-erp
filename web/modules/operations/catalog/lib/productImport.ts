@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { inspectZipArchive, type ZipLimits } from '@linearbits/shared/zipInspect';
 import Papa from 'papaparse';
 import { customChoiceOf } from '@erp/kit/customFields';
 import type { ErpEntityField } from '@erp/kit/entity';
@@ -279,99 +279,108 @@ export function parseCsvTable(raw: string): {
   return { headers, rows };
 }
 
-function colRefToIndex(ref: string): number {
-  const letters = ref.replace(/\d+$/, '').toUpperCase();
-  let index = 0;
-  for (let i = 0; i < letters.length; i++) {
-    index = index * 26 + (letters.charCodeAt(i) - 64);
+const MAX_XLSX_BYTES = 10 * 1024 * 1024;
+const MAX_XLSX_ROWS = 50_000;
+const MAX_XLSX_COLS = 256;
+const XLSX_ZIP_LIMITS: ZipLimits = {
+  maxEntries: 512,
+  maxTotalBytes: 40 * 1024 * 1024,
+  maxEntryBytes: 20 * 1024 * 1024,
+  maxRatio: 200,
+  ratioFloorBytes: 4 * 1024 * 1024,
+};
+
+function xlsxCellText(value: unknown, numFmt?: string): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    if (numFmt?.includes('%')) {
+      return `${Number((value * 100).toPrecision(12))}%`;
+    }
+    return String(value);
   }
-  return Math.max(0, index - 1);
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  if (typeof value === 'string') return value.trim();
+  if (typeof value === 'object') {
+    const obj = value as { richText?: readonly { text?: string }[]; result?: unknown; text?: string };
+    if (Array.isArray(obj.richText)) {
+      return obj.richText.map((part) => part.text ?? '').join('').trim();
+    }
+    if ('result' in obj && obj.result !== undefined) {
+      return xlsxCellText(obj.result, numFmt);
+    }
+    if (typeof obj.text === 'string') return obj.text.trim();
+  }
+  return String(value).trim();
 }
 
-/** The cell styles of a workbook that show their number as a percentage. */
-async function percentStyles(zip: JSZip): Promise<ReadonlySet<number>> {
-  const xml = await zip.file('xl/styles.xml')?.async('text');
-  if (!xml) return new Set();
-  const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  // Excel's own 0% and 0.00%, then the workbook's.
-  const formats = new Set(['9', '10']);
-  for (const format of Array.from(doc.getElementsByTagName('numFmt'))) {
-    if (format.getAttribute('formatCode')?.includes('%'))
-      formats.add(format.getAttribute('numFmtId') ?? '');
-  }
-  const styles = doc.getElementsByTagName('cellXfs')[0]?.getElementsByTagName('xf') ?? [];
-  return new Set(
-    Array.from(styles).flatMap((style, index) =>
-      formats.has(style.getAttribute('numFmtId') ?? '') ? [index] : [],
-    ),
-  );
+function toArrayBuffer(input: ArrayBuffer | ArrayBufferView): ArrayBuffer {
+  if (input instanceof ArrayBuffer) return input;
+  const copy = new Uint8Array(input.byteLength);
+  copy.set(new Uint8Array(input.buffer, input.byteOffset, input.byteLength));
+  return copy.buffer;
 }
 
-/** Lightweight `.xlsx` parser for the workbook's first worksheet using JSZip. */
-export async function parseXlsxTable(buffer: ArrayBuffer): Promise<{
+/** Guarded `.xlsx` parser for the workbook's first visible worksheet using lazy ExcelJS. */
+export async function parseXlsxTable(input: ArrayBuffer | ArrayBufferView): Promise<{
   readonly headers: readonly string[];
   readonly rows: readonly (readonly string[])[];
 }> {
-  const zip = await JSZip.loadAsync(buffer);
-  const sharedStrings: string[] = [];
-  const sharedFile = zip.file('xl/sharedStrings.xml');
-  if (sharedFile) {
-    const xml = await sharedFile.async('text');
-    const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    const siNodes = doc.getElementsByTagName('si');
-    for (let i = 0; i < siNodes.length; i++) {
-      sharedStrings.push((siNodes[i]?.textContent ?? '').trim());
-    }
+  const buffer = toArrayBuffer(input);
+  if (buffer.byteLength > MAX_XLSX_BYTES) {
+    throw new Error('This .xlsx workbook exceeds the 10 MB limit — split it into smaller files.');
   }
-
-  const sheetFile =
-    zip.file('xl/worksheets/sheet1.xml') ??
-    Object.values(zip.files).find((f) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(f.name));
-  if (!sheetFile) {
+  const directory = inspectZipArchive(buffer, XLSX_ZIP_LIMITS);
+  const entryNames = new Set(directory.entries.map((entry) => entry.name));
+  if (!entryNames.has('[Content_Types].xml') || !entryNames.has('xl/workbook.xml')) {
     throw new Error('No worksheet found inside this .xlsx workbook.');
   }
 
-  const percent = await percentStyles(zip);
-  const sheetXml = await sheetFile.async('text');
-  const doc = new DOMParser().parseFromString(sheetXml, 'application/xml');
-  const rowNodes = doc.getElementsByTagName('row');
-  const matrix: string[][] = [];
+  const mod = await import('exceljs');
+  const Workbook = mod.Workbook ?? mod.default?.Workbook;
+  if (!Workbook) {
+    throw new Error('Excel workbook engine is unavailable.');
+  }
+  const workbook = new Workbook();
+  await workbook.xlsx.load(buffer);
 
-  for (let r = 0; r < rowNodes.length; r++) {
-    const rowNode = rowNodes[r]!;
-    const cells = rowNode.getElementsByTagName('c');
-    const values: string[] = [];
-    for (let c = 0; c < cells.length; c++) {
-      const cell = cells[c]!;
-      const ref = cell.getAttribute('r') ?? '';
-      const colIdx = ref ? colRefToIndex(ref) : c;
-      const type = cell.getAttribute('t') ?? '';
-      let value = '';
-      if (type === 's') {
-        const idx = Number.parseInt(cell.getElementsByTagName('v')[0]?.textContent ?? '', 10);
-        value = Number.isFinite(idx) ? (sharedStrings[idx] ?? '') : '';
-      } else if (type === 'inlineStr') {
-        value = (cell.getElementsByTagName('is')[0]?.textContent ?? '').trim();
-      } else {
-        value = (cell.getElementsByTagName('v')[0]?.textContent ?? '').trim();
-        // A cell that shows 14% holds 0.14.
-        if (
-          value &&
-          percent.has(Number(cell.getAttribute('s') ?? 0)) &&
-          !type.match(/^(?:str|b|e)$/)
-        )
-          value = `${Number((Number(value) * 100).toPrecision(12))}%`;
-      }
-      values[colIdx] = value;
-    }
-    for (let i = 0; i < values.length; i++) {
-      if (values[i] === undefined) values[i] = '';
-    }
-    if (values.some((v) => v !== '')) matrix.push(values);
+  const sheet =
+    workbook.worksheets.find((ws) => ws.state !== 'hidden' && ws.state !== 'veryHidden') ??
+    workbook.worksheets[0];
+  if (!sheet) {
+    throw new Error('No worksheet found inside this .xlsx workbook.');
   }
 
+  const matrix: string[][] = [];
+  let rowCount = 0;
+  sheet.eachRow({ includeEmpty: false }, (row) => {
+    rowCount += 1;
+    if (rowCount > MAX_XLSX_ROWS) {
+      throw new Error(`This workbook exceeds ${MAX_XLSX_ROWS.toLocaleString()} rows.`);
+    }
+    const rawValues = Array.isArray(row.values) ? row.values : [];
+    const colCount = Math.min(Math.max(rawValues.length - 1, 0), MAX_XLSX_COLS);
+    const values: string[] = [];
+    for (let c = 1; c <= colCount; c += 1) {
+      const cell = row.getCell(c);
+      values.push(xlsxCellText(cell.value, cell.numFmt));
+    }
+    while (values.length > 0 && values[values.length - 1] === '') {
+      values.pop();
+    }
+    if (values.some((v) => v !== '')) {
+      matrix.push(values);
+    }
+  });
+
   if (matrix.length === 0) return { headers: [], rows: [] };
-  return { headers: matrix[0]!, rows: matrix.slice(1) };
+  const width = matrix.reduce((max, r) => Math.max(max, r.length), 0);
+  const normalized = matrix.map((r) => {
+    if (r.length >= width) return r;
+    return [...r, ...Array<string>(width - r.length).fill('')];
+  });
+  return { headers: normalized[0]!, rows: normalized.slice(1) };
 }
 
 function parseOptionalNumber(raw: string): number | undefined {

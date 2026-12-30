@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import JSZip from 'jszip';
+import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import type { ErpEntityField } from '@erp/kit/entity';
 import {
@@ -111,41 +111,18 @@ describe('productImport CSV & XLSX parsing', () => {
     });
   });
 
-  it('parses minimal .xlsx workbooks via JSZip', async () => {
-    const zip = new JSZip();
-    zip.file(
-      'xl/sharedStrings.xml',
-      `<?xml version="1.0" encoding="UTF-8"?>
-       <sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-         <si><t>name</t></si>
-         <si><t>sku</t></si>
-         <si><t>price</t></si>
-         <si><t>Matcha Latte</t></si>
-         <si><t>TEA-001</t></si>
-       </sst>`,
-    );
-    zip.file(
-      'xl/worksheets/sheet1.xml',
-      `<?xml version="1.0" encoding="UTF-8"?>
-       <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-         <sheetData>
-           <row r="1">
-             <c r="A1" t="s"><v>0</v></c>
-             <c r="B1" t="s"><v>1</v></c>
-             <c r="C1" t="s"><v>2</v></c>
-           </row>
-           <row r="2">
-             <c r="A2" t="s"><v>3</v></c>
-             <c r="B2" t="s"><v>4</v></c>
-             <c r="C2"><v>5.25</v></c>
-           </row>
-         </sheetData>
-       </worksheet>`,
-    );
-    const buffer = await zip.generateAsync({ type: 'arraybuffer' });
+  it('parses .xlsx workbooks via guarded ExcelJS and rejects non-zip inputs', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Catalog');
+    ws.addRow(['name', 'sku', 'price']);
+    ws.addRow(['Matcha Latte', 'TEA-001', 5.25]);
+    const buffer = await wb.xlsx.writeBuffer();
     const table = await parseXlsxTable(buffer);
     expect(table.headers).toEqual(['name', 'sku', 'price']);
     expect(table.rows).toEqual([['Matcha Latte', 'TEA-001', '5.25']]);
+
+    const invalid = new TextEncoder().encode('not-a-zip').buffer;
+    await expect(parseXlsxTable(invalid)).rejects.toThrow();
   });
 
   it('reads the tax category and the tax rate, with or without its sign', () => {
@@ -176,24 +153,17 @@ describe('productImport CSV & XLSX parsing', () => {
   });
 
   it('reads a workbook cell that shows 14% as 14', async () => {
-    const zip = new JSZip();
-    zip.file(
-      'xl/styles.xml',
-      `<styleSheet><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts>
-       <cellStyleXfs><xf numFmtId="9"/></cellStyleXfs>
-       <cellXfs><xf numFmtId="0"/><xf numFmtId="9"/><xf numFmtId="164"/></cellXfs></styleSheet>`,
-    );
-    const cells = ['<v>14</v>', '<v>0.14</v>', '<v>0.055</v>', '<v>0</v>'];
-    zip.file(
-      'xl/worksheets/sheet1.xml',
-      `<worksheet><sheetData>
-         <row><c r="A1" t="inlineStr"><is><t>Name</t></is></c><c r="B1" t="inlineStr"><is><t>Tax rate</t></is></c></row>
-         ${cells.map((cell, i) => `<row><c r="A${i + 2}" t="inlineStr"><is><t>P${i}</t></is></c><c r="B${i + 2}" s="${Math.min(i, 2)}">${cell}</c></row>`).join('')}
-       </sheetData></worksheet>`,
-    );
-    const { headers, rows } = await parseXlsxTable(
-      await zip.generateAsync({ type: 'arraybuffer' }),
-    );
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('TaxRates');
+    ws.addRow(['Name', 'Tax rate']);
+    ws.addRow(['P0', 14]);
+    const r1 = ws.addRow(['P1', 0.14]);
+    r1.getCell(2).numFmt = '0%';
+    const r2 = ws.addRow(['P2', 0.055]);
+    r2.getCell(2).numFmt = '0.0%';
+    const r3 = ws.addRow(['P3', 0]);
+    r3.getCell(2).numFmt = '0%';
+    const { headers, rows } = await parseXlsxTable(await wb.xlsx.writeBuffer());
     expect(rows.map((row) => row[1])).toEqual(['14', '14%', '5.5%', '0%']);
     const items = buildProductImportItems(headers, rows, autoMapProductHeaders(headers));
     expect(items.map((item) => item.tax_rate)).toEqual([14, 14, 5.5, 0]);

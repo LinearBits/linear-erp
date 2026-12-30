@@ -16,6 +16,10 @@ describe('DownloadResultsButton', () => {
     expect(onExport).toHaveBeenLastCalledWith('csv');
 
     fireEvent.click(screen.getByRole('button', { name: 'More export formats for orders' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Excel/i }));
+    expect(onExport).toHaveBeenLastCalledWith('xlsx');
+
+    fireEvent.click(screen.getByRole('button', { name: 'More export formats for orders' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /JSON/i }));
     expect(onExport).toHaveBeenLastCalledWith('json');
 
@@ -28,7 +32,7 @@ describe('DownloadResultsButton', () => {
     const menu = screen.getByRole('menu', { name: 'Export format' });
     expect(document.activeElement?.textContent).toContain('CSV');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(document.activeElement?.textContent).toContain('JSON');
+    expect(document.activeElement?.textContent).toContain('Excel');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
     expect(document.activeElement).toBe(trigger);
