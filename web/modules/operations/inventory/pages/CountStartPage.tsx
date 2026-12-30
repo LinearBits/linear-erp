@@ -6,14 +6,26 @@ import { erpModulePath } from '@erp/erpPaths';
 import { labelFields, pickRecordLabel } from '@erp/kit/entity';
 import { createRetryKey } from '@erp/kit/retryKey';
 import { str } from '@erp/kit/supplyStock';
+import { matchTerms } from '@erp/kit/termSearch';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpColumns, ErpEmpty, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import {
+  ErpColumns,
+  ErpEmpty,
+  ErpSection,
+  ErpStack,
+  ErpSwitch,
+  ErpToolbar,
+} from '@erp/components/PageKit';
+import { NoMatches, SearchField } from '@erp/components/HubParts';
+import { RefreshButton } from '@erp/components/RefreshButton';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -26,6 +38,8 @@ interface OpenCount {
   readonly id: string;
   readonly number: string;
   readonly warehouse: string;
+  readonly warehouseId: string;
+  readonly scope: string;
   readonly type: string;
   readonly startedAt: string;
 }
@@ -38,7 +52,7 @@ async function loadOpenCounts(signal: AbortSignal): Promise<{
     size: 50,
     sort: '-created_at',
     filter: { status: 'in_progress' },
-    fields: ['id', 'count_number', 'warehouse_id', 'count_type', 'created_at'],
+    fields: ['id', 'count_number', 'warehouse_id', 'count_type', 'created_at', 'part'],
     signal,
   });
   const warehouses = await recordsById(
@@ -48,13 +62,24 @@ async function loadOpenCounts(signal: AbortSignal): Promise<{
     signal,
   );
   return {
-    more: page.hasMore === true,
+    more: page.hasMore === true || page.total > page.items.length,
     counts: page.items.map((row) => {
       const warehouse = warehouses.get(str(row['warehouse_id']));
+      const part = row['part'] as
+        | { category_name?: string; category_id?: string; bin_prefix?: string }
+        | undefined;
+      const scope = [
+        str(part?.category_name) || (part?.category_id ? 'Selected category' : ''),
+        part?.bin_prefix ? `Bins starting with ${part.bin_prefix}` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
       return {
         id: String(row.id),
         number: str(row['count_number']) || 'Stock count',
         warehouse: warehouse ? pickRecordLabel(warehouse) : '',
+        warehouseId: str(row['warehouse_id']),
+        scope: scope || 'Whole warehouse',
         type: COUNT_TYPE_LABEL[str(row['count_type'])] ?? '',
         startedAt: str(row['created_at']),
       };
@@ -69,19 +94,39 @@ async function loadOpenCounts(signal: AbortSignal): Promise<{
  */
 export default function CountStartPage() {
   const navigate = useNavigate();
+  const canStart = useErpCan()('stockcount:create');
   const [warehouse, setWarehouse] = useQueryParam('warehouse', '');
   const [rawType, setType] = useQueryParam<CountType>('type', 'full_count');
   const type: CountType = isCountType(rawType) ? rawType : 'full_count';
   const [category, setCategory] = useState('');
   const [bins, setBins] = useState('');
   const [notes, setNotes] = useState('');
+  const [search, setSearch] = useState('');
+  const [hereOnly, setHereOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const retry = useRef(createRetryKey());
   const open = useErpResource('entity:StockCount:in-progress', loadOpenCounts);
   const typeHint = useMemo(() => COUNT_TYPES.find((t) => t.value === type)?.hint ?? '', [type]);
+  const dirty = Boolean(category || bins.trim() || notes.trim());
+  const { guard, prompt } = useUnsavedChanges(dirty && !starting, {
+    body: 'The category, bins and notes for this new count have not been saved.',
+  });
+  const counts = open.data?.counts ?? [];
+  const nearby = counts.filter((count) => count.warehouseId === warehouse);
+  const matches = matchTerms(search);
+  const visible = counts.filter(
+    (count) =>
+      (!hereOnly || !warehouse || count.warehouseId === warehouse) &&
+      matches(count.number, count.warehouse, count.type, count.scope),
+  );
+  const clearFilters = () => {
+    setHereOnly(false);
+    setSearch('');
+  };
 
   const start = async () => {
+    if (!canStart || starting) return;
     if (!warehouse) {
       setError('Choose the warehouse you are counting.');
       return;
@@ -131,9 +176,49 @@ export default function CountStartPage() {
         <ErpSection
           title="Being counted"
           landmark
-          count={open.data?.counts.length}
+          count={open.data ? visible.length : undefined}
           description="Join one, or go on where you stopped"
+          actions={
+            <RefreshButton
+              loading={open.loading}
+              updatedAt={open.updatedAt}
+              onClick={open.reload}
+            />
+          }
         >
+          {open.data && open.lastError && (
+            <LoadFailed
+              quiet
+              what="the latest counts in progress"
+              error={open.lastError}
+              onRetry={open.reload}
+            />
+          )}
+          {counts.length > 0 && (
+            <ErpToolbar
+              label="Find counts in progress"
+              start={
+                <>
+                  <SearchField
+                    label="Search open counts"
+                    placeholder="Count, warehouse, category or bin"
+                    value={search}
+                    onChange={setSearch}
+                    onClear={() => setSearch('')}
+                    className="w-64 max-w-full"
+                    slashFocus
+                  />
+                  {warehouse && (
+                    <ErpSwitch
+                      label="Selected warehouse only"
+                      checked={hereOnly}
+                      onChange={setHereOnly}
+                    />
+                  )}
+                </>
+              }
+            />
+          )}
           {open.error && !open.data ? (
             <div className="p-[var(--erp-panel-pad,0.75rem)]">
               <LoadFailed
@@ -149,9 +234,11 @@ export default function CountStartPage() {
             </div>
           ) : open.data.counts.length === 0 ? (
             <ErpEmpty className="py-3" title="Nobody is counting now" />
+          ) : visible.length === 0 ? (
+            <NoMatches query={search} onClear={clearFilters} title="No matching counts" bare />
           ) : (
             <ul className="divide-y divide-edge">
-              {open.data.counts.map((count) => (
+              {visible.map((count) => (
                 <li
                   key={count.id}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-[var(--erp-panel-pad,0.75rem)] py-2"
@@ -162,12 +249,24 @@ export default function CountStartPage() {
                     </span>
                     <span className={cn(chromeText.xs, 'text-ink3')}>
                       {count.type && `${count.type} · `}
-                      Started <Timestamp value={count.startedAt} />
+                      {count.scope} · Started <Timestamp value={count.startedAt} />
                     </span>
                   </span>
                   <ButtonLink
                     to={erpModulePath('inventory', `count/${count.id}`)}
                     aria-label={`Continue counting ${count.number}`}
+                    onClick={(event) => {
+                      if (
+                        !dirty ||
+                        event.ctrlKey ||
+                        event.metaKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      event.preventDefault();
+                      guard(() => void navigate(erpModulePath('inventory', `count/${count.id}`)));
+                    }}
                   >
                     Continue counting
                   </ButtonLink>
@@ -192,6 +291,25 @@ export default function CountStartPage() {
               void start();
             }}
           >
+            {warehouse && nearby.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className={cn(chromeText.sm, 'text-warn')}>
+                  {nearby.length === 1 ? 'A count is' : `${nearby.length} counts are`} already
+                  underway in this warehouse.
+                </span>
+                <Btn
+                  type="button"
+                  variant="quiet"
+                  size="xs"
+                  onClick={() => {
+                    setSearch('');
+                    setHereOnly(true);
+                  }}
+                >
+                  Show those counts
+                </Btn>
+              </div>
+            )}
             <ErpColumns
               from="md"
               template="minmax(0, 20rem) minmax(0, 1fr)"
@@ -264,6 +382,7 @@ export default function CountStartPage() {
                   type="submit"
                   variant="primary"
                   loading={starting}
+                  disabled={!canStart}
                   icon={<PlayIcon className="size-3.5" />}
                 >
                   Start counting
@@ -273,6 +392,7 @@ export default function CountStartPage() {
           </ErpStack>
         </ErpSection>
       </ErpStack>
+      {prompt}
     </ErpPage>
   );
 }

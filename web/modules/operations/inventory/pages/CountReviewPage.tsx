@@ -29,7 +29,6 @@ import {
   formatMoney,
   formatQuantity,
 } from '@erp/kit/format';
-import { sortRowsBy } from '@erp/kit/sort';
 import { Timestamp } from '@erp/components/Timestamp';
 import { str } from '@erp/kit/supplyStock';
 import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/api/client';
@@ -42,7 +41,7 @@ import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/component
 import { DataTable } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -50,15 +49,18 @@ import { Segments } from '@erp/components/Segments';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { TextLink } from '../components/links';
 import { refreshStock } from '../lib/fields';
-import { loadReviewLines, varianceTotals, weightOf, type ReviewLine } from '../lib/countReview';
+import {
+  hasDifference,
+  loadReviewLines,
+  varianceTotals,
+  reviewRows,
+  VIEWS,
+  type View,
+} from '../lib/countReview';
 import { COUNT_STATUS, COUNT_TYPE_LABEL, reviewColumns } from './CountReviewParts';
 
-const VIEWS = [
-  { value: '', label: 'All lines' },
-  { value: 'differences', label: 'Differences' },
-] as const;
-type View = (typeof VIEWS)[number]['value'];
 const VIEW_VALUES: readonly View[] = VIEWS.map((v) => v.value);
+const BLIND_VIEWS = VIEWS.filter((v) => v.value === '' || v.value === 'uncounted');
 type Step = 'approve' | 'cancel' | 'reopen';
 const STEPS: Readonly<Record<Step, { readonly fn: string; readonly done: string }>> = {
   approve: { fn: 'approveStockCount', done: 'Count approved; the differences are posted' },
@@ -66,13 +68,6 @@ const STEPS: Readonly<Record<Step, { readonly fn: string; readonly done: string 
   reopen: { fn: 'reopenStockCount', done: 'The count can be counted on' },
 };
 const whenOf = (value: unknown) => formatDate(str(value)) || '—';
-const SORT_KEYS = {
-  name: (r: ReviewLine) => `${r.name} ${r.variant}`,
-  expected: (r: ReviewLine) => r.expected ?? 0,
-  counted: (r: ReviewLine) => r.counted ?? -1,
-  variance: (r: ReviewLine) => r.variance ?? 0,
-  value: (r: ReviewLine) => (r.variance ?? 0) * r.cost,
-};
 
 /**
  * `/erp/inventory/counts/:id`: one recorded count, line by line (expected,
@@ -83,6 +78,10 @@ const SORT_KEYS = {
  */
 export default function CountReviewPage() {
   const { id = '' } = useParams<{ id: string }>();
+  return <CountReview key={id} id={id} />;
+}
+
+function CountReview({ id }: { readonly id: string }) {
   const toast = useToast();
   const navigate = useNavigate();
   const sheetPath = erpModulePath('inventory', `count/${id}`);
@@ -93,6 +92,7 @@ export default function CountReviewPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<string | undefined>(undefined);
+  const [query, setQuery] = useState('');
   const statusRef = useRef<HTMLParagraphElement>(null);
 
   const count = useErpResource(id ? `entity:StockCount:review:${id}` : null, async (signal) => {
@@ -154,18 +154,18 @@ export default function CountReviewPage() {
   const status = str(c?.['status']);
   const counting = status === 'in_progress';
   // Until the count is finished its lines are not compared with the books.
-  const blind = counting || (counted.length > 0 && counted.every((r) => r.variance === null));
-  const differing = useMemo(() => rows.filter((r) => (r.variance ?? 0) !== 0), [rows]);
+  const blind =
+    (status !== 'completed' && status !== 'approved') ||
+    (rows.length > 0 && rows.every((row) => row.expected === null && row.variance === null));
+  const activeView = blind && view !== 'uncounted' ? '' : view;
+  const differing = useMemo(() => rows.filter(hasDifference), [rows]);
+  const clearFilters = () => {
+    setView('');
+    setQuery('');
+  };
   const shown = useMemo(
-    () =>
-      sortRowsBy(
-        [...(view === 'differences' && !blind ? differing : rows)].sort(
-          (a, b) => weightOf(b) - weightOf(a),
-        ),
-        sort,
-        SORT_KEYS,
-      ),
-    [view, blind, differing, rows, sort],
+    () => reviewRows(rows, activeView, query, sort, blind),
+    [activeView, blind, rows, sort, query],
   );
   const shownTotals = useMemo(
     () => ({
@@ -204,7 +204,15 @@ export default function CountReviewPage() {
     }
   };
 
-  const columns = useMemo(() => reviewColumns(currency), [currency]);
+  const columns = useMemo(
+    () =>
+      reviewColumns(currency).map((column) =>
+        blind && column.key !== 'name' && column.key !== 'counted'
+          ? { ...column, sortable: false }
+          : column,
+      ),
+    [currency, blind],
+  );
 
   if (count.data === null) {
     return (
@@ -223,6 +231,16 @@ export default function CountReviewPage() {
   }
 
   const awaiting = status === 'completed';
+  const mayApprove =
+    awaiting &&
+    chain.data === false &&
+    !chain.loading &&
+    !chain.error &&
+    can('stockcount:approve') &&
+    !blind &&
+    !lines.loading &&
+    !lines.error &&
+    Boolean(lines.data);
   const cancellable = ['draft', 'in_progress', 'completed'].includes(status);
 
   return (
@@ -254,7 +272,7 @@ export default function CountReviewPage() {
             <Btn
               variant="primary"
               size="sm"
-              disabled={busy}
+              disabled={busy || !mayApprove}
               icon={<CheckCircle2Icon className="size-3.5" />}
               onClick={() => setConfirm('approve')}
             >
@@ -293,10 +311,11 @@ export default function CountReviewPage() {
             </Btn>
           )}
           <RefreshButton
-            loading={count.loading || lines.loading}
+            loading={count.loading || lines.loading || chain.loading}
             onClick={() => {
               count.reload();
               lines.reload();
+              chain.reload();
             }}
             updatedAt={[count.updatedAt, lines.updatedAt]}
           />
@@ -316,6 +335,14 @@ export default function CountReviewPage() {
           Stock counts
         </Link>
         {error && <ErpFormError>{error}</ErpFormError>}
+        {awaiting && chain.error && can('stockcount:approve') && (
+          <InlineLoadFailed
+            quiet
+            what="the approval status"
+            error={chain.error}
+            onRetry={chain.reload}
+          />
+        )}
         {count.error &&
           (count.data ? (
             <InlineLoadFailed
@@ -393,7 +420,7 @@ export default function CountReviewPage() {
                     ? 'Hidden: a blind count'
                     : 'Lines that move stock'
               }
-              tone={differing.length > 0 ? 'warn' : 'good'}
+              tone={blind ? 'neutral' : differing.length > 0 ? 'warn' : 'good'}
             />
             <StatTile
               label="Found more / missing"
@@ -404,7 +431,7 @@ export default function CountReviewPage() {
               label="Value at cost"
               value={blind ? '—' : formatMoney(value, currency)}
               hint="Estimate from cost prices; approval posts at average cost"
-              tone={value < 0 ? 'bad' : 'neutral'}
+              tone={!blind && value < 0 ? 'bad' : 'neutral'}
             />
           </KpiRow>
         )}
@@ -414,20 +441,43 @@ export default function CountReviewPage() {
             Blind counts hide what the books expect from whoever cannot approve counts.
           </p>
         )}
-        {lines.data && !blind && (
+        {lines.data && (
           <ErpToolbar
             label="Count lines view"
             sticky
-            start={<Segments label="Show" options={VIEWS} value={view} onChange={setView} />}
+            start={
+              <>
+                <Segments
+                  label="Show"
+                  options={blind ? BLIND_VIEWS : VIEWS}
+                  value={activeView}
+                  onChange={setView}
+                />
+                <SearchField
+                  label="Search count lines"
+                  placeholder={blind ? 'Item, variant or SKU' : 'Item, SKU, serial or batch'}
+                  value={query}
+                  onChange={setQuery}
+                  onClear={() => setQuery('')}
+                  slashFocus
+                  className="w-56 max-w-full"
+                />
+              </>
+            }
+            end={
+              <span role="status" className={cn(chromeText.xs, 'text-ink2')}>
+                {formatCount(shown.length)} of {formatCount(rows.length)} lines
+              </span>
+            }
           />
         )}
         {!(lines.error && !lines.data) && (
           <ErpSection
             title="Lines"
             landmark
-            resetKeys={[view]}
+            resetKeys={[activeView]}
             count={lines.data ? shown.length : undefined}
-            description={blind ? undefined : 'Largest differences at cost first'}
+            description={blind || sort ? undefined : 'Largest differences at cost first'}
           >
             {!lines.data ? (
               <div className="p-[var(--erp-panel-pad,0.75rem)]">
@@ -448,7 +498,9 @@ export default function CountReviewPage() {
                         scope="row"
                         className={cn(chromeText.xs, 'text-start font-medium text-ink3')}
                       >
-                        {view === 'differences' && !blind ? 'Differences' : 'All lines'}
+                        {query.trim()
+                          ? 'Matching lines'
+                          : VIEWS.find((option) => option.value === activeView)?.label}
                       </th>
                       <td className="erp-num text-ink2">
                         {blind ? '—' : formatQuantity(shownTotals.expected)}
@@ -466,21 +518,27 @@ export default function CountReviewPage() {
                   ) : undefined
                 }
                 empty={
-                  view === 'differences'
-                    ? {
-                        title: 'Every line matches the books',
-                        hint: 'Approving it changes no stock.',
-                        ...(rows.length > 0
-                          ? {
-                              action: (
-                                <Btn variant="quiet" onClick={() => setView('')}>
-                                  Show all lines
-                                </Btn>
-                              ),
-                            }
-                          : {}),
-                      }
-                    : { title: 'No lines' }
+                  query.trim() || (activeView && activeView !== 'differences')
+                    ? noMatchesEmpty({
+                        query,
+                        onClear: clearFilters,
+                        title: 'No matching count lines',
+                      })
+                    : activeView === 'differences'
+                      ? {
+                          title: 'Every line matches the books',
+                          hint: 'Approving it changes no stock.',
+                          ...(rows.length > 0
+                            ? {
+                                action: (
+                                  <Btn variant="quiet" onClick={() => setView('')}>
+                                    Show all lines
+                                  </Btn>
+                                ),
+                              }
+                            : {}),
+                        }
+                      : { title: 'No lines' }
                 }
               />
             )}
@@ -488,7 +546,7 @@ export default function CountReviewPage() {
         )}
       </ErpStack>
       <ConfirmDialog
-        open={confirm === 'approve'}
+        open={confirm === 'approve' && mayApprove}
         title="Approve this count?"
         body={`The counted quantities replace the stock on hand: ${countOf(differing.length, 'line')} ${differing.length === 1 ? 'changes' : 'change'}. A difference above your adjustment limit is refused; a manager approves it then.`}
         confirmLabel="Approve and post"
