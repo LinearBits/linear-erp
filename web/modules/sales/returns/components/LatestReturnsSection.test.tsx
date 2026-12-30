@@ -79,6 +79,11 @@ describe('LatestReturnsSection', () => {
     }));
     renderSection(rows, { count: 30 });
     expect(screen.getByText('Showing 10 of 30 returns')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Older' }));
+    expect(within(latest()).getByText('R-10')).toBeTruthy();
+    expect(within(latest()).queryByText('R-0')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Newer' }));
+    expect(within(latest()).getByText('R-0')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Table' }));
     const table = screen.getByRole('table', { name: 'Latest returns' });
     expect(table.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-18');
@@ -114,6 +119,27 @@ describe('LatestReturnsSection', () => {
     expect(screen.getByText('Every return in this window was voided.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Show voided returns' }));
     expect(onShowVoided).toHaveBeenCalledWith(true);
+  });
+
+  it('searches the loaded window before paging and formats the receipt in its original currency', () => {
+    const rows = Array.from({ length: 16 }, (_, i) => ({
+      id: `r${i}`,
+      return_number: `R-${i}`,
+      invoice_number: `INV-${i}`,
+      customer_id: `c${i}`,
+      customer_name: i === 15 ? 'Mona' : 'Sam',
+      total: 5,
+      raw_payload: { currency: 'EUR' },
+    }));
+    renderSection(rows);
+    const search = screen.getByRole('searchbox', { name: 'Search latest returns' });
+    fireEvent.change(search, { target: { value: 'mona' } });
+    expect(within(latest()).getByText('R-15')).toBeTruthy();
+    expect(within(latest()).getByText('€5.00')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'INV-14' } });
+    expect(within(latest()).getByText('R-14')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'R-11' } });
+    expect(within(latest()).getByText('R-11')).toBeTruthy();
   });
 
   it('keeps focus in the section once the voided returns are shown', () => {

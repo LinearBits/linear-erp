@@ -1,17 +1,17 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ListIcon, RotateCcwIcon, Rows3Icon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
-import { showingOf } from '@erp/kit/format';
+import { formatMoney, showingOf } from '@erp/kit/format';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpSection, ErpSwitch, ViewToggle } from '@erp/components/PageKit';
 import { SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
-import { noMatchesEmpty } from '@erp/components/HubParts';
+import { noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { Timestamp } from '@erp/components/Timestamp';
-import { returnLinks } from '../lib/returnsHub';
+import { methodLabel, refundMethod, returnCurrency, returnLinks } from '../lib/returnsHub';
 
 type View = 'list' | 'table';
 const VIEWS: readonly View[] = ['list', 'table'];
@@ -61,6 +61,9 @@ export function LatestReturnsSection({
   onShowVoided,
   onWiden,
   resetKeys,
+  method = '',
+  onClearMethod,
+  limited = (count ?? 0) > rows.length,
 }: {
   readonly rows: readonly ErpRecord[];
   /** Returns in the window, beyond the rows read. */
@@ -73,32 +76,78 @@ export function LatestReturnsSection({
   readonly onWiden?: (() => void) | undefined;
   /** What the rows follow (the window), so a failed body retries when it changes; the view and voided toggle count too. */
   readonly resetKeys?: readonly unknown[] | undefined;
+  readonly method?: string;
+  readonly onClearMethod?: () => void;
+  readonly limited?: boolean;
 }) {
   const navigate = useNavigate();
   const [view, setView] = useViewMode<View>(VIEWS, 'list', 'latestView');
-  const shown = useMemo(
-    () => (showVoided ? rows : rows.filter((row) => row['voided'] !== true)).slice(0, SHOWN),
-    [rows, showVoided],
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const term = query.trim().toLowerCase();
+  const filtered = Boolean(term || method);
+  const matching = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          (showVoided || row['voided'] !== true) &&
+          (!method || (row['voided'] !== true && refundMethod(row) === method)) &&
+          (!term ||
+            [row['return_number'], row['customer_name'], row['invoice_number']].some((value) =>
+              String(value ?? '')
+                .toLowerCase()
+                .includes(term),
+            )),
+      ),
+    [rows, showVoided, method, term],
   );
+  useEffect(() => setPage(0), [method, term, showVoided]);
+  const start = Math.min(page * SHOWN, Math.max(0, Math.ceil(matching.length / SHOWN) - 1) * SHOWN);
+  const shown = matching.slice(start, start + SHOWN);
+  const clear = () => {
+    setQuery('');
+    onClearMethod?.();
+  };
   const hiddenOnly = rows.length > 0 && shown.length === 0;
-  const empty = hiddenOnly
+  const amountOf = (row: ErpRecord) => {
+    const code = returnCurrency(row);
+    const amount = Number(row['total']) || 0;
+    return code ? formatMoney(amount, code) : money(amount);
+  };
+  const empty = filtered
     ? noMatchesEmpty({
-        icon: <RotateCcwIcon />,
-        title: 'No standing returns in this window',
-        hint: 'Every return in this window was voided.',
-        clearLabel: 'Show voided returns',
-        onClear: () => onShowVoided(true),
+        query,
+        hint: limited
+          ? 'Search covers only the returns loaded here. Open All returns to search further.'
+          : 'Try another number or clear the filters.',
+        onClear: clear,
       })
-    : {
-        icon: <RotateCcwIcon />,
-        title: 'No returns in this window',
-        hint: 'Returns are rung up at the till against the original sale.',
-        action: onWiden && (
-          <Btn size="xs" variant="ghost" onClick={onWiden}>
-            Look further back
-          </Btn>
-        ),
-      };
+    : hiddenOnly
+      ? noMatchesEmpty({
+          icon: <RotateCcwIcon />,
+          title: limited
+            ? 'No standing returns in the loaded records'
+            : 'No standing returns in this window',
+          hint: limited
+            ? 'Every return loaded here was voided.'
+            : 'Every return in this window was voided.',
+          clearLabel: 'Show voided returns',
+          onClear: () => onShowVoided(true),
+        })
+      : {
+          icon: <RotateCcwIcon />,
+          title: limited
+            ? 'No matching returns in the loaded records'
+            : 'No returns in this window',
+          hint: limited
+            ? 'Open All returns to search beyond the latest records.'
+            : 'Returns are rung up at the till against the original sale.',
+          action: !limited && onWiden && (
+            <Btn size="xs" variant="ghost" onClick={onWiden}>
+              Look further back
+            </Btn>
+          ),
+        };
   const columns: readonly DataTableColumn<ErpRecord>[] = [
     {
       key: 'number',
@@ -129,7 +178,7 @@ export function LatestReturnsSection({
       key: 'refund',
       header: 'Refund',
       align: 'right',
-      render: (row) => <span className="erp-num">{money(Number(row['total']) || 0)}</span>,
+      render: (row) => <span className="erp-num">{amountOf(row)}</span>,
     },
   ];
 
@@ -138,11 +187,23 @@ export function LatestReturnsSection({
       title="Latest returns"
       icon={RotateCcwIcon}
       count={count}
-      resetKeys={[...(resetKeys ?? []), view, showVoided]}
+      resetKeys={[...(resetKeys ?? []), view, showVoided, method, term, start]}
       description="An invoice’s page lists the credit notes raised against it and the returns of its sale."
       landmark
       actions={
         <>
+          <SearchField
+            label="Search latest returns"
+            value={query}
+            onChange={setQuery}
+            placeholder="Return, customer or invoice"
+            className="w-48 max-w-full"
+          />
+          {method && (
+            <Btn size="xs" variant="quiet" onClick={onClearMethod}>
+              Clear {methodLabel(method)} filter
+            </Btn>
+          )}
           <ErpSwitch label="Show voided" checked={showVoided} onChange={onShowVoided} />
           <ViewToggle<View>
             label="Show latest returns as"
@@ -200,16 +261,41 @@ export function LatestReturnsSection({
               <ReturnLinks row={row} />
               {row['voided'] === true && <StatusChip option={VOIDED} />}
               <span className={cn(chromeText.sm, 'erp-num min-w-24 shrink-0 font-medium text-ink')}>
-                {money(Number(row['total']) || 0)}
+                {amountOf(row)}
               </span>
             </li>
           ))}
         </ul>
       )}
-      {!loading && showVoided && (count ?? 0) > shown.length && shown.length > 0 && (
-        <p className={cn(chromeText.xs, 'px-2 py-1.5 text-ink3 tabular-nums')}>
-          {showingOf(shown.length, count ?? 0, 'return')}
-        </p>
+      {!loading && shown.length > 0 && (matching.length > SHOWN || limited || filtered) && (
+        <div className="flex flex-wrap items-center gap-2 px-2 py-1.5">
+          <p className={cn(chromeText.xs, 'me-auto text-ink3 tabular-nums')}>
+            {start === 0 && !filtered && showVoided
+              ? showingOf(shown.length, count ?? rows.length, 'return')
+              : `${start + 1}–${start + shown.length} of ${matching.length} matching returns`}
+          </p>
+          {limited && <span className={cn(chromeText.xs, 'text-ink3')}>Latest records only</span>}
+          {matching.length > SHOWN && (
+            <>
+              <Btn
+                size="xs"
+                variant="quiet"
+                disabled={start === 0}
+                onClick={() => setPage(start / SHOWN - 1)}
+              >
+                Newer
+              </Btn>
+              <Btn
+                size="xs"
+                variant="quiet"
+                disabled={start + shown.length >= matching.length}
+                onClick={() => setPage(start / SHOWN + 1)}
+              >
+                Older
+              </Btn>
+            </>
+          )}
+        </div>
       )}
     </ErpSection>
   );

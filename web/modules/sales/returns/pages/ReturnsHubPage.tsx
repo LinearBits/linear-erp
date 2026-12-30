@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BanIcon,
   ClipboardListIcon,
@@ -9,7 +9,7 @@ import {
   ShoppingCartIcon,
   WalletIcon,
 } from 'lucide-react';
-import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -35,9 +35,10 @@ import { LoadFailed } from '@erp/components/HubParts';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import {
   methodLabel,
-  summarizeRefunds,
+  refundGroups,
+  returnCurrency,
   widerWindow,
-  windowRefunds,
+  summarizeRefunds,
   type ReturnWindowTotals,
 } from '../lib/returnsHub';
 import { LatestReturnsSection } from '../components/LatestReturnsSection';
@@ -72,6 +73,7 @@ function loadRefunds(from: string, signal: AbortSignal) {
       'voided',
       'return_date',
       'created_at',
+      'raw_payload',
     ],
     signal,
   });
@@ -97,6 +99,8 @@ export default function ReturnsHubPage() {
   const settleOn = refundsOn && companyWide && can('sales:void');
   const [span, setSpan] = useScreenPref<Span>('window', '30', { allowed: SPAN_VALUES });
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
+  const [selectedCurrency, setSelectedCurrency] = useState('');
+  const [methodFilter, setMethodFilter] = useState('');
   const today = localIsoDay();
   const from = addDays(today, -(Number(span) - 1));
   const windowLabel = dayRangeLabel(from, today);
@@ -123,17 +127,42 @@ export default function ReturnsHubPage() {
 
   // The figures total every return in the window on the server; the rows read
   // (the latest REFUND_SAMPLE) stand in until those totals arrive.
-  const summary = useMemo(
-    () => windowRefunds(summarizeRefunds(refunds.data?.items ?? []), returnMetrics.data?.window),
-    [refunds.data, returnMetrics.data],
+  const { groups, voided } = useMemo(
+    () =>
+      refundGroups(
+        refunds.data?.items ?? [],
+        returnMetrics.data?.window,
+        currency,
+        returnMetrics.data?.amounts_by_currency,
+      ),
+    [refunds.data, returnMetrics.data, currency],
   );
-  const money = (value: number) => formatMoney(value, currency);
+  const selected = groups.find((group) => group.currency === selectedCurrency) ?? groups[0];
+  const summary = selected?.summary ?? {
+    ...summarizeRefunds([]),
+    sampled: !returnMetrics.data?.window?.by_currency,
+  };
+  const activeCurrency = selected?.currency ?? currency;
+  const money = (value: number) =>
+    activeCurrency ? formatMoney(value, activeCurrency) : `${value} (currency unavailable)`;
+  const allTime = Object.entries(returnMetrics.data?.amounts_by_currency ?? {});
+  const allTimeHint = allTime.length
+    ? allTime.map(([code, amount]) => formatMoney(amount, code)).join(' · ')
+    : formatMoney(returnMetrics.data?.total_amount ?? 0, currency);
+  const method = summary.byMethod.some((row) => row.method === methodFilter) ? methodFilter : '';
+  const visibleRows =
+    groups.length > 1
+      ? (refunds.data?.items ?? []).filter((row) => returnCurrency(row) === activeCurrency)
+      : (refunds.data?.items ?? []);
+  const limited = (refunds.data?.total ?? 0) > (refunds.data?.items.length ?? 0);
+  const sampleHint = summary.sampled && limited ? ' · Latest records only' : '';
   const totals = board.data?.totals ?? {};
   const rmaFigures = rmaOn && board.data !== undefined;
-  const refundFigures = refundsOn && refunds.data !== undefined;
+  const refundFigures =
+    refundsOn && (refunds.data !== undefined || returnMetrics.data?.window !== undefined);
   const refundsFailed = Boolean(refunds.error) && !refunds.data;
   const figuresLoading =
-    (rmaOn && !board.data && !board.error) || (refundsOn && !refunds.data && !refunds.error);
+    (rmaOn && !board.data && !board.error) || (refundsOn && !refundFigures && !refunds.error);
 
   return (
     <ErpPage
@@ -145,11 +174,13 @@ export default function ReturnsHubPage() {
       actions={
         <>
           <RefreshButton
-            loading={board.loading || refunds.loading}
+            loading={
+              board.loading || refunds.loading || returnMetrics.loading || pendingRefunds.loading
+            }
             disabled={!rmaOn && !refundsOn}
             updatedAt={[
               ...(rmaOn ? [board.updatedAt] : []),
-              ...(refundsOn ? [refunds.updatedAt] : []),
+              ...(refundsOn ? [refunds.updatedAt, returnMetrics.updatedAt] : []),
             ]}
             onClick={() => {
               board.reload();
@@ -169,7 +200,26 @@ export default function ReturnsHubPage() {
           <ErpToolbar
             label="Returns view"
             start={
-              <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
+              <>
+                <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
+                {groups.length > 1 && (
+                  <select
+                    aria-label="Refund currency"
+                    className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                    value={activeCurrency}
+                    onChange={(event) => {
+                      setSelectedCurrency(event.target.value);
+                      setMethodFilter('');
+                    }}
+                  >
+                    {groups.map((group) => (
+                      <option key={group.currency} value={group.currency}>
+                        {group.currency || 'Currency unavailable'}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </>
             }
           />
         )}
@@ -243,7 +293,7 @@ export default function ReturnsHubPage() {
                 <StatTile
                   label="Refunded"
                   value={money(summary.refunded)}
-                  hint={`${countOf(summary.count, 'return')} · ${windowLabel}`}
+                  hint={`${countOf(summary.count, 'return')} · ${windowLabel}${sampleHint}`}
                   icon={CoinsIcon}
                   to={erpModulePath('returns', 'refunds')}
                 />
@@ -252,16 +302,21 @@ export default function ReturnsHubPage() {
                 <StatTile
                   label="Restocking fees"
                   value={money(summary.restockingFees)}
-                  hint={windowLabel}
+                  hint={`${windowLabel}${sampleHint}`}
                   icon={ReceiptIcon}
                 />
               )}
               {refundFigures && (
                 <StatTile
                   label="Voided returns"
-                  value={formatCount(summary.voided)}
+                  value={formatCount(voided)}
+                  hint={
+                    returnMetrics.data?.window?.voided === undefined && limited
+                      ? 'Latest records only'
+                      : undefined
+                  }
                   icon={BanIcon}
-                  tone={summary.voided > 0 ? 'warn' : 'neutral'}
+                  tone={voided > 0 ? 'warn' : 'neutral'}
                 />
               )}
               {refundsOn && (returnMetrics.data || returnMetrics.error) && (
@@ -270,11 +325,7 @@ export default function ReturnsHubPage() {
                   value={
                     returnMetrics.data ? formatCount(returnMetrics.data.total_count ?? 0) : '—'
                   }
-                  hint={
-                    returnMetrics.data
-                      ? money(returnMetrics.data.total_amount ?? 0)
-                      : 'Could not load'
-                  }
+                  hint={returnMetrics.data ? allTimeHint : 'Could not load'}
                   icon={RotateCcwIcon}
                 />
               )}
@@ -291,6 +342,7 @@ export default function ReturnsHubPage() {
             onSettled={() => {
               pendingRefunds.reload();
               refunds.reload();
+              returnMetrics.reload();
             }}
           />
         )}
@@ -324,8 +376,12 @@ export default function ReturnsHubPage() {
         {refundsOn && !refundsFailed && (
           <ErpColumns template="minmax(0, 3fr) minmax(0, 2fr)">
             <LatestReturnsSection
-              rows={refunds.data?.items ?? []}
-              count={refunds.data?.total}
+              key={`${from}:${activeCurrency}`}
+              rows={visibleRows}
+              count={groups.length > 1 ? visibleRows.length : refunds.data?.total}
+              limited={limited}
+              method={method}
+              onClearMethod={() => setMethodFilter('')}
               loading={refunds.loading && !refunds.data}
               money={money}
               showVoided={showVoided}
@@ -335,6 +391,23 @@ export default function ReturnsHubPage() {
             />
             <ErpSection
               title="Paid back as"
+              actions={
+                summary.byMethod.length > 0 && (
+                  <select
+                    className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                    aria-label="Filter latest returns by payback method"
+                    value={method}
+                    onChange={(event) => setMethodFilter(event.target.value)}
+                  >
+                    <option value="">All methods</option>
+                    {summary.byMethod.map((row) => (
+                      <option key={row.method} value={row.method}>
+                        {methodLabel(row.method)}
+                      </option>
+                    ))}
+                  </select>
+                )
+              }
               icon={WalletIcon}
               count={refunds.data ? summary.byMethod.length : undefined}
               resetKeys={[from]}
@@ -346,7 +419,11 @@ export default function ReturnsHubPage() {
                 <EmptyState
                   className="py-3"
                   icon={<WalletIcon />}
-                  title="No refunds in this window"
+                  title={
+                    summary.sampled && limited
+                      ? 'No refunds in the loaded records'
+                      : 'No refunds in this window'
+                  }
                 />
               ) : (
                 <BreakdownList
@@ -360,12 +437,11 @@ export default function ReturnsHubPage() {
                   }))}
                 />
               )}
-              {summary.sampled &&
-                (refunds.data?.total ?? 0) > (refunds.data?.items.length ?? 0) && (
-                  <p className={cn(chromeText.xs, 'mt-2 text-ink3')}>
-                    {`From the latest ${formatCount(REFUND_SAMPLE)} returns in the window.`}
-                  </p>
-                )}
+              {summary.sampled && limited && (
+                <p className={cn(chromeText.xs, 'mt-2 text-ink3')}>
+                  {`From the latest ${formatCount(refunds.data?.items.length ?? 0)} returns in the window.`}
+                </p>
+              )}
             </ErpSection>
           </ErpColumns>
         )}

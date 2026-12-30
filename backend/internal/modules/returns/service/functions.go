@@ -83,6 +83,9 @@ func RegisterFunctions(registry *functions.Registry, port ReturnsProcessPort, me
 				if window.ByMethod == nil {
 					window.ByMethod = []returnstypes.ReturnMethodTotal{}
 				}
+				if window.ByCurrency == nil {
+					window.ByCurrency = []returnstypes.ReturnCurrencyTotal{}
+				}
 				out["window"] = window
 			}
 			return out, nil
