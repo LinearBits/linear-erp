@@ -8,15 +8,23 @@ import { localIsoDay } from '@erp/kit/days';
 import type { TrialBalance } from '../lib/statements';
 
 const reload = vi.fn();
-const report: { data: TrialBalance | undefined; error: string | null } = {
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: vi.fn() }),
+}));
+const report: { data: TrialBalance | undefined; error: string | null; lastError: string | null } = {
   data: undefined,
   error: null,
+  lastError: null,
 };
 
 vi.mock('../components/useStatement', () => ({
   useStatement: () => ({
     data: report.data,
     error: report.error,
+    lastError: report.lastError,
     errorStatus: null,
     loading: false,
     reload,
@@ -72,6 +80,8 @@ afterEach(() => {
   reload.mockClear();
   report.data = undefined;
   report.error = null;
+  report.lastError = null;
+  saveBlob.mockReset();
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -88,6 +98,68 @@ function renderPage() {
 }
 
 describe('TrialBalancePage', () => {
+  it('flags a missing end date instead of showing a period with no postings', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText(/^To/), { target: { value: '' } });
+    expect(screen.getByText('Choose an end date.')).toBeTruthy();
+    expect(screen.queryByText('No postings in these dates')).toBeNull();
+  });
+
+  it('reports a stale refresh and keeps the server totals', () => {
+    report.data = BALANCED;
+    report.lastError = 'Offline';
+    renderPage();
+    expect(screen.getByText(/Offline/)).toBeTruthy();
+    expect(screen.getByRole('table').textContent).toContain('Cash');
+  });
+
+  it('filters by account and balance side, and exports only the visible amount', async () => {
+    const cash = BALANCED.rows![0]!;
+    report.data = {
+      ...BALANCED,
+      rows: [
+        cash,
+        {
+          ...cash,
+          account_id: 'a2',
+          account_name: 'Sales',
+          account_code: '4000',
+          account_type: 'revenue',
+          debit_balance: 0,
+          credit_balance: 120,
+        },
+      ],
+    };
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Balance side' }), {
+      target: { value: 'credit' },
+    });
+    const table = within(screen.getByRole('table'));
+    expect(table.queryByText('Cash')).toBeNull();
+    expect(table.getByRole('row', { name: /^Visible subtotal/ }).textContent).toContain('$120.00');
+    expect(screen.getByText('Balanced')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Download filtered trial balance as CSV' }));
+    const csv = await saveBlob.mock.calls[0]![0].text();
+    expect(csv).toContain('Sales');
+    expect(csv).toContain('Visible subtotal');
+    expect(csv).not.toContain('Cash');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search accounts' }), {
+      target: { value: '1000' },
+    });
+    expect(screen.getByText('No matching accounts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(table.getByText('Cash')).toBeTruthy();
+  });
+
+  it('opens the ledger over the exact closed date range', () => {
+    report.data = BALANCED;
+    renderPage();
+    const href = screen.getByRole('link', { name: 'Cash' }).getAttribute('href');
+    expect(href).toContain('account=a1');
+    expect(href).toContain('from=2026-01-01');
+    expect(href).toContain('to=2026-11-30');
+  });
+
   it('shows a failed first read as the page card', () => {
     report.error = 'Offline';
     renderPage();

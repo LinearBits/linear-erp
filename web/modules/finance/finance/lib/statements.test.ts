@@ -52,6 +52,29 @@ describe('statements', () => {
     expect(percentChange(10, null)).toBeNull();
   });
 
+  it('retains small account balances and comparison bases at three decimals', () => {
+    expect(percentChange(0.002, 0.001, 3)).toBe(100);
+    expect(groupAccounts([account({ balance: 0.001 })], 3)[0]?.total).toBe(0.001);
+    expect(
+      currentRatio(
+        { total_current_assets: 0.005, total_current_liabilities: 0.001 } as BalanceSheet,
+        3,
+      ),
+    ).toBe(5);
+  });
+
+  it('exports the monetary change even when a percentage is undefined', () => {
+    const lines = profitLossLines(profitLoss(), profitLoss({ total_revenue: 0 }));
+    const csv = statementCsv(lines, { current: 'Nov', previous: 'Oct', showAmountChange: true });
+    expect(csv.header).toEqual(['Line', 'Nov', 'Oct', 'Change amount']);
+    expect(csv.rows.find((row) => row[0] === 'Total revenue')).toEqual([
+      'Total revenue',
+      '1050.00',
+      '0.00',
+      '1050.00',
+    ]);
+  });
+
   it('lays out profit and loss, hiding empty optional lines', () => {
     const lines = profitLossLines(
       profitLoss(),

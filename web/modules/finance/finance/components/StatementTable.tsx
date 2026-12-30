@@ -1,10 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
 import { ArrowDownRightIcon, ArrowUpRightIcon, FileBarChartIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
-import { formatChange, formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatChange, formatMoney } from '@erp/kit/format';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpSection } from '@erp/components/PageKit';
-import type { StatementLine } from '../lib/statementLines';
+import { amountChange, type StatementLine } from '../lib/statementLines';
 
 /** A percent change, green when it is good news (a cost falling, anything else rising). */
 function ChangeText({
@@ -64,6 +64,7 @@ export function StatementTable({
   currency,
   currentHeader,
   previousHeader,
+  showAmountChange,
   loading,
   failed,
 }: {
@@ -73,6 +74,7 @@ export function StatementTable({
   readonly currentHeader: string;
   /** The comparison column's heading; omit for no comparison. */
   readonly previousHeader?: string | undefined;
+  readonly showAmountChange?: boolean | undefined;
   readonly loading: boolean;
   readonly failed: boolean;
 }) {
@@ -106,17 +108,19 @@ export function StatementTable({
             },
             {
               key: 'change',
-              header: 'Change',
+              header: showAmountChange ? 'Change amount' : 'Change',
               align: 'right',
               render: (line) =>
-                line.kind === 'heading' ? null : (
+                line.kind === 'heading' ? null : showAmountChange ? (
+                  amount(amountChange(line, currencyMinorUnits(currency)), line)
+                ) : (
                   <ChangeText change={line.change} costly={line.costly} />
                 ),
             },
           ] satisfies DataTableColumn<StatementLine>[])
         : []),
     ];
-  }, [currency, currentHeader, previousHeader]);
+  }, [currency, currentHeader, previousHeader, showAmountChange]);
 
   return (
     <ErpSection

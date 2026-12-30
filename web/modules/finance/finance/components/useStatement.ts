@@ -1,6 +1,7 @@
 import { callErpFunction } from '@erp-platform/api/client';
 import { currentSelection } from '@erp-platform/api/session';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 
 export type StatementFunction =
   | 'getProfitLoss'
@@ -26,7 +27,8 @@ export function useStatement<T>(
   fn: StatementFunction,
   window: { readonly from?: string | undefined; readonly to: string } | null,
 ): ErpResource<T> {
-  return useErpResource<T>(window ? `fn:${fn}:${window.from ?? ''}:${window.to}` : null, (signal) =>
-    callErpFunction<T>(fn, statementPayload(window?.from, window?.to ?? ''), signal),
+  return useReviewResource<T>(
+    window ? `fn:${fn}:${window.from ?? ''}:${window.to}` : null,
+    (signal) => callErpFunction<T>(fn, statementPayload(window?.from, window?.to ?? ''), signal),
   );
 }
