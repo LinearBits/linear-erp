@@ -366,7 +366,7 @@ export interface CloudProjectHost {
   /** The `updatedAt` of the account's stored copy of a project, or null without one. */
   storedAt(id: string, accountId: string): string | null;
   /** Stores a fetched project for the account. False when storage refused it. */
-  adopt(doc: ProjectDoc, accountId: string): boolean;
+  adopt(doc: ProjectDoc, accountId: string, pending: boolean): boolean;
   writeIndex(entries: ProjectSummary[], accountId: string): void;
 }
 
@@ -381,9 +381,9 @@ function resumeUploads(
   for (const id of idList(PENDING_KEY, accountId)) {
     const doc = listed(id) ? host.load(id, accountId) : null;
     const remote = remoteIndex.find((entry) => entry.id === id);
-    if (!doc || (remote && remote.updatedAt > doc.meta.updatedAt)) {
+    if (!doc) {
       setPending(accountId, id, false);
-    } else {
+    } else if (!remote || remote.updatedAt <= doc.meta.updatedAt) {
       queueUpload(accountId, doc, () => listed(id), state);
     }
   }
@@ -420,14 +420,17 @@ export function hydrateCloudProjects(
       // The cloud's list can be ahead of its document, so a newer copy held here is kept.
       const held = host.storedAt(entry.id, accountId);
       if (held !== null && doc.meta.updatedAt <= held) return null;
-      return host.adopt(doc, accountId) ? summaryOf(doc) : null;
+      const pending = idList(PENDING_KEY, accountId).includes(entry.id);
+      if (!host.adopt(doc, accountId, pending)) return null;
+      if (pending) setPending(accountId, entry.id, false);
+      return summaryOf(doc);
     });
     void Promise.all(fetches).then((fetched) => {
       if (!stillSignedIn()) return;
       // A project deleted here since its copy arrived is not listed again.
       const adopted = fetched.filter(
         (summary): summary is ProjectSummary =>
-          summary !== null && host.storedAt(summary.id, accountId) !== null,
+          summary !== null && host.storedAt(summary.id, accountId) === summary.updatedAt,
       );
       if (adopted.length === 0) return;
       const ids = new Set(adopted.map((summary) => summary.id));

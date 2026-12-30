@@ -4,6 +4,7 @@ import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTyp
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { currentAccountSession, subscribeAccountSession } from '@/lib/session/accountSession';
 import { removeKey, storageAvailable, writeJson } from '../lib/storage';
+import { duplicateName } from '../lib/names';
 import { emptyDoc, makeMeta, withSampleProducts } from './defaults';
 import { isString, record } from './persistenceElements';
 import { normalizeDoc, normalizeIndex } from './persistenceNormalize';
@@ -398,13 +399,35 @@ export function startAutosave(runtime: AppRuntime = currentAppRuntime()): Autosa
         const raw = readRaw(accountLocalKey(projectKey(id), accountId));
         return raw === null ? null : (parseVersion(raw)?.updatedAt ?? '');
       },
-      adopt(doc, accountId) {
+      adopt(doc, accountId, pending) {
         const { id } = doc.meta;
         const key = accountLocalKey(projectKey(id), accountId);
         const replaced = readRaw(key);
         // The open project's copy is kept until the user has picked between the two.
         const open = replaced !== null && !conflict && useProjectStore.getState().meta.id === id;
         if (open && !keepReplaced(id, replaced ?? '', accountId)) return false;
+        if (!open && pending && replaced !== null) {
+          const local = readStoredJson(projectKey(id), normalizeDoc, accountId);
+          if (!local) return false;
+          const listed = listProjects(accountId);
+          const name = duplicateName(
+            local.meta.name,
+            listed.map((entry) => entry.name),
+          );
+          const copy = { ...local, meta: makeMeta(name) };
+          const copyKey = accountLocalKey(projectKey(copy.meta.id), accountId);
+          if (!writeJson(copyKey, copy)) return false;
+          if (!writeJson(projectIndexKey(accountId), [summaryOf(copy), ...listed])) {
+            removeKey(copyKey);
+            return false;
+          }
+          uploadProject(
+            copy,
+            listed,
+            () => listProjects(accountId).some((entry) => entry.id === copy.meta.id),
+            runtime,
+          );
+        }
         const written = writeJson(key, doc);
         // No storage event reaches the tab that wrote, so the open project hears of it here.
         if (written) onStorage({ key, newValue: readRaw(key), storageArea: null } as StorageEvent);

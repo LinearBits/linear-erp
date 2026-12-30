@@ -128,6 +128,8 @@ to move between matching text blocks. Copy the article link to open it in the sa
 When PriceTag Studio detects a conflict, **Compare & merge** lets you search changes and
 show just the items changed in both copies. **Reset choices** restores the initial selections.
 When keeping both labels and products, each label stays linked to its own product copy.
+If a newer cloud version arrives while a closed project has a pending upload, the project
+list keeps the local edits under a separate copy. The open project uses the merge prompt.
 
 ### Record details
 

@@ -1530,6 +1530,42 @@ describe('per-account project storage', () => {
     }
   });
 
+  it('keeps an unsynced closed project beside its newer cloud version', async () => {
+    signIn('account-a');
+    const local = validDoc('Pending labels');
+    local.meta.updatedAt = '2026-01-01T00:00:00.000Z';
+    expect(saveProject(local)).toBe(true);
+    const open = validDoc('Another project');
+    expect(saveProject(open)).toBe(true);
+    useProjectStore.getState().loadDoc(open);
+    const remote = {
+      ...local,
+      meta: { ...local.meta, name: 'Edited elsewhere', updatedAt: '2026-02-01T00:00:00.000Z' },
+    };
+    stubCloud(
+      new Map<string, unknown>([
+        ['projects.index.v1', [remote.meta]],
+        [`project.${local.meta.id}`, remote],
+      ]),
+    );
+    const autosave = startAutosave();
+    try {
+      await vi.waitFor(() =>
+        expect(loadProject(local.meta.id)?.meta.name).toBe('Edited elsewhere'),
+      );
+      const copy = listProjects().find((entry) => entry.name.includes('Pending labels'));
+      expect(copy?.id).toBeTruthy();
+      expect(copy?.id).not.toBe(local.meta.id);
+      expect(loadProject(copy!.id)?.nodes).toEqual(local.nodes);
+      expect(loadInitialDoc().meta.id).toBe(open.meta.id);
+      expect(autosave.conflict()).toBeNull();
+    } finally {
+      autosave.stop();
+      resetAccountCloudStorageForTests();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("keeps this browser's copy of the open project until one of the two is chosen", async () => {
     signIn('account-a');
     const open = validDoc('Open here');
