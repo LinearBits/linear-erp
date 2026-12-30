@@ -3,6 +3,7 @@ import { callErpFunction, erpRequest, getEntity } from '@erp-platform/api/client
 import { unwrapData } from '@erp-platform/api/http';
 import { fetchTenantBillingOverview } from '@erp-platform/api/platformApi';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { readAppCatalogue } from './apps';
 import { modulesOn } from './common';
@@ -31,14 +32,14 @@ export function useModuleSettingsRows(category: string | null) {
 
 /** The open company's full row (the bootstrap's company lacks most columns). */
 export function useCompanyRecord(companyId: string | undefined) {
-  return useErpResource(companyId ? `settings:company:${companyId}` : null, (signal) =>
+  return useReviewResource(companyId ? `settings:company:${companyId}` : null, (signal) =>
     getEntity('Company', companyId ?? '', signal),
   );
 }
 
 /** The posting profile, one row per posting symbol (`getPostingAccounts`, account:view). */
 export function usePostingAccounts(enabled: boolean) {
-  return useErpResource(enabled ? 'settings:posting' : null, async (signal) =>
+  return useReviewResource(enabled ? 'settings:posting' : null, async (signal) =>
     readPostingAccounts(await callErpFunction<unknown>('getPostingAccounts', {}, signal)),
   );
 }

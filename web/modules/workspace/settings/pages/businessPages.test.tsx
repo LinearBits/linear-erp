@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpConfigurationContext } from '@erp/hooks/useErpConfiguration';
-import { callErpFunction, getEntity } from '@erp-platform/api/client';
+import { callErpFunction, getEntity, updateEntity } from '@erp-platform/api/client';
 import { readTerminalConfig } from '../lib/posSettings';
 
 const ANSWERS: Record<string, unknown> = {
@@ -163,6 +163,43 @@ function leaving(): boolean {
 }
 
 describe('FinanceSettingsPage', () => {
+  it('finds postings by account code and isolates unavailable assignments', () => {
+    const accounts = ANSWERS['settings:accounts'];
+    ANSWERS['settings:accounts'] = [
+      { id: 'a1', code: '1100', name: 'Receivables', type: 'asset', active: false },
+    ];
+    try {
+      renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
+      fireEvent.change(screen.getByLabelText('Search posting accounts'), {
+        target: { value: '1100' },
+      });
+      expect(screen.queryByLabelText('Account for Sales revenue')).toBeNull();
+      expect(screen.getByRole('option', { name: /1100.*inactive/ })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      fireEvent.click(screen.getByRole('switch', { name: 'Only unavailable' }));
+      expect(screen.getByText('Unavailable')).toBeTruthy();
+    } finally {
+      ANSWERS['settings:accounts'] = accounts;
+    }
+  });
+
+  it('previews the fiscal year and preserves a draft when another administrator changed it', async () => {
+    vi.mocked(updateEntity).mockClear();
+    vi.mocked(getEntity).mockResolvedValueOnce({ id: 'c1', currency: 'EGP', fiscal_year_start: 9 });
+    renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
+    const form = screen.getByRole('form', { name: 'Fiscal defaults' });
+    fireEvent.change(within(form).getByLabelText('Fiscal year starts in'), {
+      target: { value: '4' },
+    });
+    expect(screen.getByText(/April through March/)).toBeTruthy();
+    await act(async () => fireEvent.submit(form));
+    expect(screen.getByText(/Finance settings changed elsewhere/)).toBeTruthy();
+    expect(updateEntity).not.toHaveBeenCalled();
+    expect(leaving()).toBe(true);
+  });
+
   it('omits related records and the section tab when none of the routes is available', () => {
     renderAt(
       '/erp/settings/finance',
@@ -188,7 +225,10 @@ describe('FinanceSettingsPage', () => {
   it('keeps the account choices when only a refresh of the account list failed', () => {
     stale.add('settings:accounts');
     renderAt('/erp/settings/finance', '/erp/settings/finance', <FinanceSettingsPage />);
-    expect(screen.getByRole('combobox', { name: 'Account for Sales revenue' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'Account for Sales revenue' })).toHaveProperty(
+      'disabled',
+      true,
+    );
     expect(
       screen
         .getAllByRole('status')

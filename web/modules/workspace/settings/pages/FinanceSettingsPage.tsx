@@ -12,6 +12,7 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
@@ -86,6 +87,7 @@ export default function FinanceSettingsPage() {
   const canEditCompany = can('companies:update');
   const record = useCompanyRecord(company?.id);
   const posting = usePostingAccounts(canViewAccounts);
+  const recordError = record.lastError ?? record.error;
   const form = record.data ? readFinanceForm(record.data) : null;
   const rows = posting.data ?? [];
   const missing = missingPostingAccounts(rows);
@@ -102,14 +104,24 @@ export default function FinanceSettingsPage() {
       eyebrow="Settings"
       title="Finance settings"
       description="The accounts postings book to, the fiscal year, currencies, aging and bill terms."
-      actions={<RefreshButton loading={record.loading || posting.loading} onClick={refresh} />}
+      actions={
+        <RefreshButton
+          loading={record.loading || posting.loading}
+          onClick={refresh}
+          updatedAt={[record.updatedAt, posting.updatedAt]}
+        />
+      }
     >
       <BusinessSettingsLayout
         moduleId="finance"
         sections={SECTIONS}
         links={financeLinks(company?.id)}
       >
-        <PostingAccountsPanel canView={canViewAccounts} canEdit={can('account:edit')} />
+        <PostingAccountsPanel
+          key={company?.id}
+          canView={canViewAccounts}
+          canEdit={can('account:edit')}
+        />
         <SettingsGroup id="fiscal-defaults" title="Fiscal defaults">
           {!company ? (
             <Skeleton className="h-48" />
@@ -131,11 +143,19 @@ export default function FinanceSettingsPage() {
                   You can see the fiscal defaults. An owner or admin can change them.
                 </ReadOnlyNote>
               )}
+              {recordError && (
+                <RefreshFailed
+                  quiet
+                  what="the fiscal defaults"
+                  error={recordError}
+                  onRetry={refresh}
+                />
+              )}
               <CompanyDefaultsForm
                 key={formKey}
                 company={record.data}
                 companyId={company.id}
-                canEdit={canEditCompany}
+                canEdit={canEditCompany && !recordError && !record.loading}
                 showBudgets={has(['budgeting'])}
                 showSubscriptions={has(['subscriptions'])}
               />

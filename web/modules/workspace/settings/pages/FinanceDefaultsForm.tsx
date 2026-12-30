@@ -65,6 +65,7 @@ export function CompanyDefaultsForm({
 }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const base = typeof company['currency'] === 'string' ? company['currency'].toUpperCase() : '';
   const initial = useMemo<FinanceDraft>(() => {
     const saved = readFinanceForm(company);
@@ -94,7 +95,7 @@ export function CompanyDefaultsForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!canEdit || saving) return;
+    if (!canEdit || submitting.current) return;
     if (!aging || fx === null || (showSubscriptions && grace === null)) {
       setChecked(true);
       setError(null);
@@ -102,34 +103,47 @@ export function CompanyDefaultsForm({
       return;
     }
     holdFocus();
+    submitting.current = true;
     setSaving(true);
     setError(null);
     try {
       // Re-read the row: the settings jsonb merge must not drop keys saved elsewhere.
       const fresh = await getEntity('Company', companyId);
-      const update = buildFinanceUpdate(
-        fresh,
-        {
-          ...form,
-          agingBuckets: aging,
-          fxRateMaxAgeDays: fx,
-          subscriptionGraceDays: grace ?? initial.form.subscriptionGraceDays,
-        },
-        base,
-      );
+      const current = readFinanceForm(fresh);
+      const currencies = current.documentCurrencies.filter((code) => code !== base);
+      if (
+        String(fresh['currency'] ?? '').toUpperCase() !== base ||
+        JSON.stringify({ ...current, documentCurrencies: currencies }) !==
+          JSON.stringify(baseline.form)
+      ) {
+        setError(
+          'Finance settings changed elsewhere. Review your edits and refresh before saving.',
+        );
+        return;
+      }
+      const next = {
+        ...form,
+        agingBuckets: aging,
+        fxRateMaxAgeDays: fx,
+        subscriptionGraceDays: grace ?? initial.form.subscriptionGraceDays,
+      };
+      const update = buildFinanceUpdate(fresh, next, base);
       await updateEntity(
         'Company',
         companyId,
         update,
         typeof fresh['updated_at'] === 'string' ? fresh['updated_at'] : undefined,
       );
-      markSaved(draft);
+      const saved = { ...draft, form: next };
+      setDraft(() => saved);
+      markSaved(saved);
       invalidateErpResources(`settings:company:${companyId}`);
       invalidateErpResources('bootstrap');
       toast.push('Finance settings saved', 'success');
     } catch (err) {
       setError(errorText(err, 'Could not save the finance settings.'));
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -163,7 +177,7 @@ export function CompanyDefaultsForm({
               </SettingRow>
               <SettingRow
                 label="Fiscal year starts in"
-                hint="New fiscal periods follow it; existing ones stay."
+                hint={`New fiscal years run from ${FISCAL_MONTHS[form.fiscalYearStart - 1]} through ${FISCAL_MONTHS[(form.fiscalYearStart + 10) % 12]}. Existing periods stay the same.`}
               >
                 {(id) => (
                   <select
