@@ -1,9 +1,9 @@
-import { useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDaysIcon, CalendarPlusIcon } from 'lucide-react';
-import { chromeText, cn, Meter } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayRangeLabel } from '@erp/kit/days';
+import { dayLongLabel, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatQuantity } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { ButtonLink } from '@erp/components/ButtonLink';
@@ -11,7 +11,8 @@ import { DataTable } from '@erp/components/DataTable';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { SeeAll, StatusChip } from '@erp/components/CommerceBlocks';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { useLeaveTypeNames } from '../../hooks/hooks';
 import { employeeListLink, recordLink } from '../../lib/links';
 import { LEAVE_STATUS, optionOf } from '../../lib/statuses';
@@ -34,15 +35,18 @@ export function LeaveSection({
   const balances = useProfileBalances(employeeId, year);
   const leave = useProfileLeave(employeeId, year);
   const types = useLeaveTypeNames();
+  const [status, setStatus] = useState('');
+  const [type, setType] = useState('');
   const typeOf = (id: string) => types.data?.get(id) ?? 'Leave';
   const rows = balances.data ?? [];
-  const { taken, waiting } = useMemo(
-    () => ({
-      taken: leave.rows.filter((r) => r.status === 'approved').reduce((s, r) => s + r.days, 0),
-      waiting: leave.rows.filter((r) => r.status === 'pending').length,
-    }),
-    [leave.rows],
+  const taken = rows.reduce((total, row) => total + row.used, 0);
+  const waiting = leave.rows.filter((r) => r.status === 'pending').length;
+  const visible = leave.rows.filter(
+    (row) => (!status || row.status === status) && (!type || row.typeId === type),
   );
+  const calendar = (day: string, pending = false) =>
+    `${erpModulePath('hr', 'leave-calendar')}?employee=${encodeURIComponent(employeeId)}&date=${day}${pending ? '&show=all' : ''}`;
+  const today = localIsoDay();
 
   return (
     <ErpStack>
@@ -61,7 +65,7 @@ export function LeaveSection({
         end={
           <>
             <ButtonLink
-              to={erpModulePath('hr', 'leave-calendar')}
+              to={calendar(today.startsWith(String(year)) ? today : `${year}-01-01`)}
               icon={<CalendarDaysIcon className="size-3.5" />}
             >
               Leave calendar
@@ -129,21 +133,76 @@ export function LeaveSection({
               ))}
             </ErpStack>
           )}
-          {leave.data && (
+          {(rows.length > 0 || waiting > 0) && (
             <p className={cn(chromeText.xs, 'mt-3 border-t border-edge pt-2 text-ink3')}>
-              {`${formatQuantity(taken)} ${plural(taken, 'day')} approved this year`}
-              {waiting > 0 && ` · ${formatCount(waiting)} waiting for a decision`}
+              {rows.length > 0 && `${formatQuantity(taken)} ${plural(taken, 'day')} used this year`}
+              {waiting > 0 &&
+                `${rows.length ? ' · ' : ''}${formatCount(waiting)} waiting for a decision`}
             </p>
           )}
         </ErpSection>
         <ErpSection
           id="leave-requests"
           title={`Requests ${year}`}
-          description="Every request of the year; open one for its record."
-          count={leave.data ? leave.rows.length : undefined}
+          description="Requests overlapping this year. Days cover the full request."
+          count={leave.data ? visible.length : undefined}
+          actions={
+            leave.data && (
+              <ReportCsvButton
+                title={`Leave requests ${year}`}
+                accessibleLabel="Download leave requests as CSV"
+                header={['Type', 'Starts', 'Ends', 'Request days', 'Status']}
+                rows={() =>
+                  visible.map((row) => [
+                    typeOf(row.typeId),
+                    row.start,
+                    row.end,
+                    row.days,
+                    optionOf(LEAVE_STATUS, row.status).label,
+                  ])
+                }
+                disabled={!visible.length}
+              />
+            )
+          }
           stack="tight"
           resetKeys={[year]}
         >
+          {leave.rows.length > 0 && (
+            <ErpToolbar
+              label="Filter requests"
+              start={
+                <>
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    aria-label="Request status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">All statuses</option>
+                    {LEAVE_STATUS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select w-auto')}
+                    aria-label="Request type"
+                    value={type}
+                    onChange={(e) => setType(e.target.value)}
+                  >
+                    <option value="">All types</option>
+                    {Array.from(types.data ?? [], ([id, label]) => (
+                      <option key={id} value={id}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              }
+            />
+          )}
           {leave.error && !leave.data ? (
             <LoadFailed
               title="Could not load the leave."
@@ -151,10 +210,21 @@ export function LeaveSection({
               onRetry={leave.reload}
               bare
             />
+          ) : leave.rows.length > 0 && !visible.length ? (
+            <NoMatches
+              bare
+              title="No matching requests"
+              hint="Choose a different status or type."
+              clearLabel="Clear filters"
+              onClear={() => {
+                setStatus('');
+                setType('');
+              }}
+            />
           ) : (
             <DataTable
               label={`Leave requests ${year}`}
-              rows={leave.rows}
+              rows={visible}
               rowKey={(r) => r.id}
               loading={leave.loading && !leave.data}
               failed={Boolean(leave.error)}
@@ -173,6 +243,24 @@ export function LeaveSection({
                   key: 'status',
                   header: 'Status',
                   render: (r) => <StatusChip option={optionOf(LEAVE_STATUS, r.status)} />,
+                },
+                {
+                  key: 'week',
+                  header: 'Calendar',
+                  render: (r) => {
+                    if (r.status !== 'approved' && r.status !== 'pending') return null;
+                    const day = r.start < `${year}-01-01` ? `${year}-01-01` : r.start;
+                    return (
+                      <Link
+                        to={calendar(day, r.status === 'pending')}
+                        className={cn(focusRing, 'text-accent hover:underline')}
+                        aria-label={`View week of ${dayLongLabel(day)}`}
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        View week
+                      </Link>
+                    );
+                  },
                 },
               ]}
             />

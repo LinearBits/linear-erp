@@ -107,12 +107,12 @@ export function LeaveCalendarGrid({
                   {row.name}
                 </Link>
               </th>
-              {row.cells.map((cell) => {
+              {row.cells.map((cell, index) => {
                 const leave = cell.leave;
                 const holiday = holidays.has(cell.day);
                 const pending = leave?.status === 'pending';
-                const first = leave && (leave.start === cell.day || cell.day === range.from);
-                const last = leave && (leave.end === cell.day || cell.day === range.to);
+                const first = leave && row.cells[index - 1]?.leave?.id !== leave.id;
+                const last = leave && row.cells[index + 1]?.leave?.id !== leave.id;
                 return (
                   <td
                     key={cell.day}

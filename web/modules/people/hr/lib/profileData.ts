@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
 import { fetchEntitiesById, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { loadAttendanceBetween, loadBalances, loadChecklists, loadLeaveOverlapping } from './data';
 import { calendarWindow } from './leaveCalendar';
 
@@ -22,14 +23,14 @@ export function useProfileEmployee(id: string) {
 }
 
 export function useProfileBalances(id: string, year: number) {
-  return useErpResource(`entity:LeaveBalance:hr-profile:${id}:${year}`, (signal) =>
+  return useReviewResource(`entity:LeaveBalance:hr-profile:${id}:${year}`, (signal) =>
     loadBalances(id, year, signal),
   );
 }
 
 /** The company's leave of a year (shared by every profile), and this employee's part. */
 export function useProfileLeave(id: string, year: number) {
-  const resource = useErpResource(`entity:LeaveRequest:hr-year:${year}`, (signal) =>
+  const resource = useReviewResource(`entity:LeaveRequest:hr-year:${year}`, (signal) =>
     loadLeaveOverlapping(`${year}-01-01`, `${year}-12-31`, ALL_LEAVE, signal),
   );
   const rows = useMemo(

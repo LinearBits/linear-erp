@@ -109,6 +109,30 @@ export function offPerDay(
   );
 }
 
+export function leaveDaysExport(
+  rows: readonly CalendarRow[],
+  typeOf: (leave: LeaveRow) => string,
+  dayOff: (day: string) => boolean,
+  holidays: ReadonlyMap<string, string>,
+) {
+  return rows.flatMap((row) =>
+    row.cells.flatMap(({ day, leave }) =>
+      leave
+        ? [
+            [
+              row.name,
+              day,
+              typeOf(leave),
+              leave.status,
+              dayOff(day) ? 'No' : 'Yes',
+              holidays.get(day) ?? '',
+            ],
+          ]
+        : [],
+    ),
+  );
+}
+
 export interface HolidayRow {
   readonly date: string;
   readonly name: string;

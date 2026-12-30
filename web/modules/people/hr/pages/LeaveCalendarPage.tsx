@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { CalendarDaysIcon, PalmtreeIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
+import { matchTerms } from '@erp/kit/termSearch';
 import { dayLongLabel, dayRangeLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, monthLabel, showingOf } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
@@ -9,10 +10,12 @@ import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { RefreshButton } from '@erp/components/RefreshButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { Segments } from '@erp/components/Segments';
 import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { loadEmployeeNames, loadHolidays, loadLeaveOverlapping } from '../lib/data';
 import { useLeaveTypeNames, usePatchParams, useWeekend } from '../hooks/hooks';
 import { isWeekend } from '../lib/attendance';
@@ -21,6 +24,7 @@ import {
   calendarRows,
   calendarWindow,
   holidaysInWindow,
+  leaveDaysExport,
   offPerDay,
   shiftAnchor,
   type CalendarSpan,
@@ -50,11 +54,16 @@ export default function LeaveCalendarPage() {
   const [params, update] = usePatchParams();
   const span: CalendarSpan = params.get('span') === 'month' ? 'month' : 'week';
   const scope: Scope = params.get('show') === 'all' ? 'all' : 'approved';
+  const employee = params.get('employee') ?? '';
+  const query = params.get('q') ?? '';
+  const type = params.get('type') ?? '';
+  const filtered = Boolean(employee || query.trim() || type);
+  const clearFilters = () => update({ employee: null, q: null, type: null });
   const rawAnchor = params.get('date');
   const anchor = rawAnchor && isIsoDay(rawAnchor) ? rawAnchor : today;
   const range = useMemo(() => calendarWindow(anchor, span), [anchor, span]);
 
-  const data = useErpResource(
+  const data = useReviewResource(
     `entity:LeaveRequest:calendar:${range.from}:${range.to}:${scope}`,
     (signal) => loadWindow(range.from, range.to, scope, signal),
   );
@@ -73,25 +82,27 @@ export default function LeaveCalendarPage() {
     (day: string) => isWeekend(day, weekend) || holidayDays.has(day),
     [weekend, holidayDays],
   );
+  const nameOf = useCallback(
+    (id: string) => data.data?.names.get(id) ?? 'Former employee',
+    [data.data],
+  );
+  const requests = useMemo(() => {
+    const matches = matchTerms(query);
+    return (data.data?.leave.rows ?? []).filter(
+      (leave) =>
+        (!employee || leave.employeeId === employee) &&
+        (!type || leave.typeId === type) &&
+        matches(nameOf(leave.employeeId)),
+    );
+  }, [data.data, employee, type, query, nameOf]);
   const rows = useMemo(
-    () =>
-      data.data
-        ? calendarRows(
-            data.data.leave.rows,
-            range,
-            (id) => data.data?.names.get(id) ?? 'Former employee',
-            dayOff,
-          )
-        : [],
-    [data.data, range, dayOff],
+    () => calendarRows(requests, range, nameOf, dayOff),
+    [requests, range, nameOf, dayOff],
   );
   const perDay = useMemo(() => offPerDay(rows, range, dayOff), [rows, range, dayOff]);
   const busiest = perDay.reduce((best, n, i) => (n > (perDay[best] ?? 0) ? i : best), 0);
   const daysOff = rows.reduce((sum, row) => sum + row.daysOff, 0);
-  const pendingCount = useMemo(
-    () => (data.data?.leave.rows ?? []).filter((l) => l.status === 'pending').length,
-    [data.data],
-  );
+  const pendingCount = requests.filter((l) => l.status === 'pending').length;
   const move = (delta: number) =>
     update({ date: shiftAnchor(anchor, span, delta) }, { push: true });
   const typeOf = (leave: LeaveRow) => leaveTypes.data?.get(leave.typeId) ?? 'Leave';
@@ -109,14 +120,27 @@ export default function LeaveCalendarPage() {
       title="Leave calendar"
       description="Who is off each day. Public holidays are shaded; pending requests show striped when included."
       actions={
-        <RefreshButton
-          loading={data.loading || holidays.loading}
-          onClick={() => {
-            data.reload();
-            holidays.reload();
-          }}
-          updatedAt={[data.updatedAt, holidays.updatedAt]}
-        />
+        <>
+          {data.data && (
+            <ReportCsvButton
+              title={`Leave ${range.from} ${range.to}`}
+              accessibleLabel="Download visible leave as CSV"
+              header={['Employee', 'Date', 'Leave type', 'Status', 'Working day', 'Holiday']}
+              rows={() => leaveDaysExport(rows, typeOf, dayOff, holidayDays)}
+              disabled={
+                !rows.length || !holidays.data || Boolean(holidays.error || holidays.lastError)
+              }
+            />
+          )}
+          <RefreshButton
+            loading={data.loading || holidays.loading}
+            onClick={() => {
+              data.reload();
+              holidays.reload();
+            }}
+            updatedAt={[data.updatedAt, holidays.updatedAt]}
+          />
+        </>
       }
     >
       <ErpStack>
@@ -143,6 +167,17 @@ export default function LeaveCalendarPage() {
                 }}
                 shortcuts
               />
+              <input
+                className={cn(INPUT_CLS, 'w-auto')}
+                type="date"
+                aria-label="Go to date"
+                value={anchor}
+                onChange={(event) => {
+                  const date = event.target.value;
+                  if (isIsoDay(date))
+                    update({ date: date === today ? null : date }, { push: true });
+                }}
+              />
             </>
           }
           end={
@@ -157,6 +192,48 @@ export default function LeaveCalendarPage() {
           }
         />
 
+        {data.data && (
+          <ErpToolbar
+            label="Filter leave"
+            start={
+              <>
+                <SearchField
+                  label="Find employees"
+                  value={query}
+                  onChange={(value) => update({ q: value || null })}
+                  onClear={() => update({ q: null })}
+                  className="w-full max-w-xs"
+                  slashFocus
+                />
+                <select
+                  className={cn(INPUT_CLS, 'erp-select w-auto')}
+                  aria-label="Leave type"
+                  value={type}
+                  onChange={(event) => update({ type: event.target.value || null })}
+                >
+                  <option value="">All leave types</option>
+                  {Array.from(leaveTypes.data ?? [], ([id, label]) => (
+                    <option key={id} value={id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+                {employee && (
+                  <span className={cn(chromeText.sm, 'text-ink')}>
+                    {data.data.names.get(employee) ?? 'Selected employee'}
+                  </span>
+                )}
+              </>
+            }
+            end={
+              filtered && rows.length > 0 ? (
+                <Btn size="xs" variant="quiet" onClick={clearFilters}>
+                  Clear filters
+                </Btn>
+              ) : undefined
+            }
+          />
+        )}
         {data.data && data.lastError && (
           <RefreshFailed quiet what="leave" error={data.lastError} onRetry={data.reload} />
         )}
@@ -224,6 +301,14 @@ export default function LeaveCalendarPage() {
                     <Skeleton key={n} className="h-8 w-full" />
                   ))}
                 </ErpStack>
+              ) : filtered && !rows.length ? (
+                <NoMatches
+                  bare
+                  title="No matching leave"
+                  hint="Try another employee or leave type."
+                  onClear={clearFilters}
+                  clearLabel="Clear filters"
+                />
               ) : rows.length === 0 ? (
                 <EmptyState
                   className="py-12"

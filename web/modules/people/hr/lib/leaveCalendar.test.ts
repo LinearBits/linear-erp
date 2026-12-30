@@ -3,6 +3,7 @@ import {
   calendarRows,
   calendarWindow,
   holidaysInWindow,
+  leaveDaysExport,
   offPerDay,
   shiftAnchor,
 } from './leaveCalendar';
@@ -39,6 +40,29 @@ describe('leave calendar', () => {
     expect(rows[0]?.cells[3]?.leave?.id).toBe('c');
     expect(rows[1]?.daysOff).toBe(2);
     expect(offPerDay(rows, window)).toEqual([1, 1, 1, 1, 0, 0, 0]);
+  });
+
+  it('exports one day per visible cell, clipping requests and respecting approved precedence', () => {
+    const window = calendarWindow('2026-11-23', 'week');
+    const rows = calendarRows(
+      [
+        leave('p', 'e1', '2026-11-20', '2026-11-24', 'pending'),
+        leave('a', 'e1', '2026-11-24', '2026-11-24'),
+      ],
+      window,
+      () => 'Ada',
+    );
+    expect(
+      leaveDaysExport(
+        rows,
+        () => 'Annual',
+        (day) => day.endsWith('24'),
+        new Map([['2026-11-24', 'Founders']]),
+      ),
+    ).toEqual([
+      ['Ada', '2026-11-23', 'Annual', 'pending', 'Yes', ''],
+      ['Ada', '2026-11-24', 'Annual', 'approved', 'No', 'Founders'],
+    ]);
   });
 
   it('counts leave days as a request does, without the weekend and holidays', () => {
