@@ -95,6 +95,53 @@ const dayInputs = () =>
   ) as HTMLInputElement[];
 
 describe('WeeklyTimesheetPage', () => {
+  it('limits the grid to the pay period, skips logged days and retains the draft per sheet', () => {
+    const original = fixtures['entity:Timesheet:weekly'];
+    fixtures['entity:Timesheet:weekly'] = {
+      items: [
+        { id: 't1', status: 'draft', period_start: '2026-11-30', period_end: '2026-12-09' },
+        { id: 't2', status: 'draft', period_start: '2026-11-30', period_end: '2026-12-09' },
+      ],
+      total: 2,
+    };
+    fixtures['entity:TimesheetEntry:weekly-sheet:'] = {
+      items: [{ id: 'a', timesheet_id: 't1', work_date: '2026-12-01', hours: 4 }],
+    };
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T12:00:00Z'));
+    try {
+      renderPage('/erp/timesheets/weekly?sheet=t1');
+      fireEvent.change(dayInputs()[0]!, { target: { value: '2' } });
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours per blank workday' }), {
+        target: { value: '6.5' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Fill blank workdays' }));
+      expect(dayInputs().map((input) => input.value)).toEqual([
+        '2',
+        '',
+        '6.5',
+        '6.5',
+        '',
+        '',
+        '6.5',
+      ]);
+      expect(screen.getByText(/Logged 4 h/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+      expect(dayInputs()).toHaveLength(3);
+      expect(screen.getByRole('button', { name: 'Next week' }).getAttribute('aria-disabled')).toBe(
+        'true',
+      );
+      fireEvent.change(picker(), { target: { value: 't2' } });
+      expect(dayInputs().every((input) => input.value === '')).toBe(true);
+      fireEvent.change(picker(), { target: { value: 't1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+      expect(dayInputs()[0]?.value).toBe('2');
+    } finally {
+      vi.useRealTimers();
+      fixtures['entity:Timesheet:weekly'] = original;
+    }
+  });
+
   it('offers logging and submitting only to roles that may do them', () => {
     denied.add('timesheet_entries:create');
     denied.add('timesheets:edit');
