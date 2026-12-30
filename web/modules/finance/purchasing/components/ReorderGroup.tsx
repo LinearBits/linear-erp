@@ -15,6 +15,7 @@ import {
   isCovered,
   isPicked,
   linesTotal,
+  projectedStock,
   suggestionLabel,
   type ReorderEdits,
   type Suggestion,
@@ -51,8 +52,10 @@ export function ReorderGroup({
   error,
   busy,
   blocked,
+  frozen,
   onChoose,
   onPick,
+  onSelect,
   onQuantity,
   onCost,
   onDraft,
@@ -67,15 +70,17 @@ export function ReorderGroup({
   readonly edits: ReorderEdits;
   /** The supplier picked for items without a usual one. */
   readonly chosen: string;
-  readonly drafted: Drafted | undefined;
+  readonly drafted: readonly Drafted[] | undefined;
   /** Why drafting this group's order failed. */
   readonly error: string | null;
   /** This group's order is being drafted. */
   readonly busy: boolean;
   /** Another group's order is being drafted; one draft runs at a time. */
   readonly blocked: boolean;
+  readonly frozen: boolean;
   readonly onChoose: (supplierId: string) => void;
   readonly onPick: (key: string, on: boolean) => void;
+  readonly onSelect: (keys: readonly string[], on: boolean) => void;
   readonly onQuantity: (key: string, value: string) => void;
   readonly onCost: (key: string, value: string) => void;
   readonly onDraft: () => void;
@@ -91,7 +96,12 @@ export function ReorderGroup({
   const problem = supplierProblem(vendor);
   const supplierName = group.supplierId ? str(vendor?.['name']) || 'Supplier' : 'No usual supplier';
   const title = warehouseName ? `${supplierName}, for ${warehouseName}` : supplierName;
-  const locked = Boolean(drafted);
+  const locked = Boolean(drafted) || frozen;
+  const visible = rows.filter((s) => s.quantity > 0);
+  const selected = visible.filter((s) => isPicked(s, edits)).length;
+  const unknownCosts = lines.some(
+    (line) => line.unit_price === undefined && line.pack_price === undefined,
+  );
 
   return (
     <ErpSection
@@ -118,21 +128,53 @@ export function ReorderGroup({
           data-print="hide"
           className="border-b border-edge px-[var(--erp-panel-pad,0.75rem)] py-2"
         >
-          <Field
-            label="Order these from"
-            hint="Set a usual supplier on each product to group it next time."
-            required
-            dense
-          >
-            <RefPicker
-              entity="Vendor"
-              name="supplier_id"
-              label="Supplier"
+          <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
+            <Field
+              label="Order these from"
+              hint="Set a usual supplier on each product to group it next time."
               required
-              value={chosen}
-              onChange={onChoose}
-            />
-          </Field>
+              dense
+            >
+              <RefPicker
+                entity="Vendor"
+                name="supplier_id"
+                label="Supplier"
+                required
+                value={chosen}
+                onChange={onChoose}
+              />
+            </Field>
+          </fieldset>
+        </div>
+      )}
+      {!drafted && visible.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={locked || selected === visible.length}
+            onClick={() =>
+              onSelect(
+                visible.map((s) => s.key),
+                true,
+              )
+            }
+          >
+            Select all
+          </Btn>
+          <Btn
+            size="xs"
+            variant="quiet"
+            disabled={locked || !selected}
+            onClick={() =>
+              onSelect(
+                visible.map((s) => s.key),
+                false,
+              )
+            }
+          >
+            Clear selection
+          </Btn>
         </div>
       )}
       <div className="overflow-x-auto">
@@ -150,7 +192,10 @@ export function ReorderGroup({
                 On hand
               </th>
               <th scope="col" className={cn(HEAD, 'erp-num')}>
-                On order
+                Incoming
+              </th>
+              <th scope="col" className={cn(HEAD, 'erp-num')}>
+                Projected
               </th>
               <th scope="col" className={cn(HEAD, 'erp-num w-28')}>
                 Order
@@ -170,6 +215,7 @@ export function ReorderGroup({
               const cost = edits.costs[s.key] ?? String(s.unitCost ?? '');
               const label = suggestionLabel(s);
               const covered = isCovered(s);
+              const projected = projectedStock(s, edits);
               return (
                 <tr
                   key={s.key}
@@ -211,6 +257,11 @@ export function ReorderGroup({
                         {humanize(s.priority)}
                       </Chip>
                     )}
+                    {s.leadTimeDays && s.leadTimeDays > 0 ? (
+                      <span className={cn(chromeText.xs, 'block text-ink3')}>
+                        {countOf(s.leadTimeDays, 'day')} lead time
+                      </span>
+                    ) : null}
                   </th>
                   <td className={cn(CELL, 'erp-num')}>
                     <Chip tone={s.onHand <= 0 ? 'bad' : 'warn'} icon={null} mono>
@@ -233,6 +284,12 @@ export function ReorderGroup({
                       <span className={cn(chromeText.xs, 'block text-ink3')}>
                         covers the shortfall
                       </span>
+                    )}
+                  </td>
+                  <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
+                    {projected === null ? '—' : formatQuantity(projected)}
+                    {projected !== null && projected <= s.threshold && (
+                      <span className={cn(chromeText.xs, 'block text-warn')}>Still low</span>
                     )}
                   </td>
                   <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
@@ -301,17 +358,22 @@ export function ReorderGroup({
             )}
           >
             <PackageCheckIcon aria-hidden="true" className="size-4 text-good" />
-            {`Draft ${drafted.number || 'order'} created.`}
-            <PanelLink
-              to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(drafted.id)}`}
-            >
-              Review and submit
-            </PanelLink>
+            {drafted.map((order) => (
+              <span key={order.id} className="flex items-center gap-2">
+                {`Draft ${order.number || 'order'} created.`}
+                <PanelLink
+                  to={`${erpModulePath('purchasing', 'order')}?id=${encodeURIComponent(order.id)}`}
+                >
+                  Review and submit
+                </PanelLink>
+              </span>
+            ))}
           </p>
         ) : (
           <>
             <span className={cn(chromeText.xs, 'me-auto text-ink3 tabular-nums')}>
-              {problem || `${countOf(lines.length, 'line')} · ${formatMoney(total, currency)}`}
+              {problem ||
+                `${countOf(lines.length, 'line')} · ${unknownCosts ? 'Cost incomplete' : formatMoney(total, currency)}`}
             </span>
             <Btn
               variant="primary"
