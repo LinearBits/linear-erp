@@ -12,7 +12,7 @@ import {
   TextInput,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { formatCount } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { ErpMenu } from '@erp/components/ErpMenu';
 import {
   MAX_PIVOT_NAME,
@@ -39,14 +39,18 @@ export function SavedPivotsMenu({
   current,
   suggestedName,
   entityLabel,
+  search,
 }: {
   readonly saved: readonly SavedPivot[];
   readonly onChange: (change: (list: readonly SavedPivot[]) => readonly SavedPivot[]) => void;
   readonly current: PivotSetup;
   readonly suggestedName: string;
+  readonly search: string;
   readonly entityLabel: (entityId: string) => string;
 }) {
   const match = saved.find((p) => sameSetup(p, current));
+  const matches = matchTerms(search);
+  const visible = saved.filter((pivot) => matches(pivot.name, entityLabel(pivot.entity)));
   const [name, setName] = useState('');
   const [forgetting, setForgetting] = useState<SavedPivot | null>(null);
   const nameId = useId();
@@ -65,7 +69,7 @@ export function SavedPivotsMenu({
             <BookmarkPlusIcon aria-hidden="true" className="size-3.5" />
           )
         }
-        text={saved.length > 0 ? `Saved (${formatCount(saved.length)})` : 'Save'}
+        text="Save current pivot"
       >
         {(close) => (
           <div className="flex w-[min(20rem,80vw)] flex-col gap-2">
@@ -100,65 +104,58 @@ export function SavedPivotsMenu({
                 Yours only, for this company. The same name replaces the older one.
               </span>
             </form>
-            {saved.length === 0 ? (
-              <p className={cn(chromeText.xs, 'px-1 pb-1 text-ink3')}>
-                No saved pivots yet. Saved ones open with one click from here.
-              </p>
-            ) : (
-              <ul
-                aria-label="Saved pivots"
-                className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
-              >
-                {saved.map((pivot) => {
-                  const active = pivot.id === match?.id;
-                  return (
-                    <li key={pivot.id} className="flex items-center gap-1">
-                      <Link
-                        to={`${base}?${pivotSearch(pivot)}`}
-                        onClick={close}
-                        aria-current={active ? 'true' : undefined}
-                        className={cn(
-                          focusRing,
-                          RADIUS_CTRL,
-                          'flex min-w-0 flex-1 flex-col px-2 py-1 hover:bg-[var(--eh-soft)]',
-                          active && 'bg-[var(--eh-soft)]',
-                        )}
-                      >
-                        <span
-                          className={cn(chromeText.sm, 'flex items-center gap-1 truncate text-ink')}
-                        >
-                          {active && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
-                          <span className="truncate">{pivot.name}</span>
-                        </span>
-                        <span className={cn(chromeText.xs, 'truncate text-ink3')}>
-                          {`${entityLabel(pivot.entity)}${pivot.view === 'chart' ? ' · chart' : ''}`}
-                        </span>
-                      </Link>
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        aria-label={`Forget ${pivot.name}`}
-                        title="Forget"
-                        onClick={() => {
-                          close();
-                          setForgetting(pivot);
-                        }}
-                        className={cn(
-                          focusRing,
-                          RADIUS_CTRL,
-                          'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-bad',
-                        )}
-                      >
-                        <Trash2Icon aria-hidden="true" className="size-3.5" />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </div>
         )}
       </ErpMenu>
+      {visible.length === 0 ? (
+        <p className={cn(chromeText.xs, 'px-1 pb-1 text-ink3')}>
+          {saved.length ? 'No matching saved pivots.' : 'No saved pivots yet.'}
+        </p>
+      ) : (
+        <ul aria-label="Saved pivots" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
+          {visible.map((pivot) => {
+            const active = pivot.id === match?.id;
+            return (
+              <li key={pivot.id} className="flex items-center gap-1">
+                <Link
+                  to={`${base}?${pivotSearch(pivot)}`}
+                  aria-current={active ? 'true' : undefined}
+                  className={cn(
+                    focusRing,
+                    RADIUS_CTRL,
+                    'flex min-w-0 flex-1 flex-col px-2 py-1 hover:bg-[var(--eh-soft)]',
+                    active && 'bg-[var(--eh-soft)]',
+                  )}
+                >
+                  <span className={cn(chromeText.sm, 'flex items-center gap-1 truncate text-ink')}>
+                    {active && <CheckIcon aria-hidden="true" className="size-3 shrink-0" />}
+                    <span className="truncate">{pivot.name}</span>
+                  </span>
+                  <span className={cn(chromeText.xs, 'truncate text-ink3')}>
+                    {`${entityLabel(pivot.entity)}${pivot.view === 'chart' ? ' · chart' : ''}`}
+                  </span>
+                </Link>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  aria-label={`Forget ${pivot.name}`}
+                  title="Forget"
+                  onClick={() => {
+                    setForgetting(pivot);
+                  }}
+                  className={cn(
+                    focusRing,
+                    RADIUS_CTRL,
+                    'grid size-8 shrink-0 place-items-center text-ink3 hover:bg-panel2 hover:text-bad',
+                  )}
+                >
+                  <Trash2Icon aria-hidden="true" className="size-3.5" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <ConfirmDialog
         open={forgetting !== null}
         title={`Forget “${forgetting?.name ?? ''}”?`}

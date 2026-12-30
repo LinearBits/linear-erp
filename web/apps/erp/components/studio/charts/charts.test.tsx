@@ -32,6 +32,30 @@ describe('studio/charts components', () => {
     expect(onSelectRange).toHaveBeenCalledWith(1_700_000_000_000, 1_700_000_060_000);
   });
 
+  it('keeps keyboard focus and nearest selected intervals during live updates', () => {
+    const base = Date.UTC(2026, 11, 30, 12);
+    const buckets = (offset: number) =>
+      [0, 15000, 30000, 45000].map((delta) => ({
+        timestamp: base + offset + delta,
+        success: 1,
+      }));
+    const apply = vi.fn();
+    const ui = render(<TimelineChart data={buckets(0)} onSelectRange={apply} />);
+    fireEvent.click(screen.getByText('Choose timeline range'));
+    const start = screen.getByLabelText('First interval') as HTMLSelectElement;
+    const end = screen.getByLabelText('Last interval') as HTMLSelectElement;
+    expect(new Set(Array.from(start.options, (option) => option.text)).size).toBe(4);
+    fireEvent.change(start, { target: { value: String(base + 15000) } });
+    fireEvent.change(end, { target: { value: String(base + 30000) } });
+    end.focus();
+    ui.rerender(<TimelineChart data={buckets(3000)} onSelectRange={apply} />);
+    expect(document.activeElement).toBe(end);
+    expect(start.value).toBe(String(base + 18000));
+    expect(end.value).toBe(String(base + 33000));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply range' }));
+    expect(apply).toHaveBeenCalledWith(base + 18000, base + 33000);
+  });
+
   it('ChartHighlightActions runs toolbar actions and clears selection', () => {
     const onSelect = vi.fn();
     const onClear = vi.fn();

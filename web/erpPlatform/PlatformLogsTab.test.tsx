@@ -5,6 +5,10 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const reload = vi.fn();
+let mockAccount: string | null = 'operator-a';
+vi.mock('@/platform/session/useAccountSession', () => ({
+  useAccountSession: () => ({ accountId: mockAccount }),
+}));
 let mockRows: {
   id: string;
   created_at: string;
@@ -31,6 +35,7 @@ import { PlatformLogsTab } from './PlatformLogsTab';
 
 afterEach(() => {
   mockRows = [];
+  mockAccount = 'operator-a';
   reload.mockClear();
   cleanup();
   vi.useRealTimers();
@@ -96,5 +101,104 @@ describe('PlatformLogsTab', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Show full window' }));
     expect(screen.getByRole('button', { name: /Inspect user\.delete e4/ })).toBeTruthy();
+  });
+  it('keeps source counts and field searches within the selected tenant', () => {
+    mockRows = [
+      {
+        id: 'user-event',
+        tenant_id: 'one',
+        user_id: 'needle',
+        created_at: '2026-12-30T00:00:00Z',
+        action: 'posted',
+      },
+      {
+        id: 'system-event',
+        tenant_id: 'one',
+        created_at: '2026-12-30T01:00:00Z',
+        action: 'permission_denied',
+      },
+      {
+        id: 'other-tenant',
+        tenant_id: 'two',
+        user_id: 'needle',
+        created_at: '2026-12-30T02:00:00Z',
+        action: 'hidden',
+      },
+    ];
+    render(<PlatformLogsTab tenantId="one" />);
+    expect(screen.getByText('2 of 2 loaded events')).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('listitem')
+        .some((item) => item.getAttribute('title')?.includes('1 warn')),
+    ).toBe(true);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'needle' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search field' }), {
+      target: { value: 'actor' },
+    });
+    expect(screen.getByRole('button', { name: /Inspect posted/ })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Inspect permission_denied|Inspect hidden/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /System activity/ }));
+    expect(screen.getByText('No matching log events')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filter' }));
+    expect(screen.getByText('2 of 2 loaded events')).toBeTruthy();
+  });
+
+  it('reopens saved filters and isolates them by operator and tenant', () => {
+    const ui = render(<PlatformLogsTab tenantId="north" />);
+    fireEvent.click(screen.getByRole('button', { name: /User activity/ }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search field' }), {
+      target: { value: 'action' },
+    });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'invoice' } });
+    fireEvent.click(screen.getByRole('button', { name: '1h' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save current view' }));
+    const saved = /Action · invoice · User activity · 1h/;
+    expect(screen.getByRole('button', { name: saved })).toBeTruthy();
+    ui.rerender(<PlatformLogsTab tenantId="south" />);
+    expect(screen.queryByRole('button', { name: saved })).toBeNull();
+    mockAccount = 'operator-b';
+    ui.rerender(<PlatformLogsTab tenantId="north" />);
+    expect(screen.queryByRole('button', { name: saved })).toBeNull();
+    mockAccount = 'operator-a';
+    ui.rerender(<PlatformLogsTab tenantId="north" />);
+    fireEvent.click(screen.getByRole('button', { name: saved }));
+    expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('invoice');
+    expect(screen.getByRole('button', { name: '1h' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove saved view' }));
+    expect(screen.queryByRole('button', { name: saved })).toBeNull();
+  });
+
+  it('reports a refused browser write without claiming the filter was saved', () => {
+    render(<PlatformLogsTab tenantId="quota-check" />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'invoice' } });
+    const write = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Save current view' }));
+      expect(screen.getByRole('alert').textContent).toMatch(/could not update saved views/i);
+      expect(screen.queryByRole('button', { name: 'Remove saved view' })).toBeNull();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it('filters intervals using native keyboard-operable endpoint controls', () => {
+    mockRows = [
+      { id: 'early', created_at: '2026-12-30T00:00:00Z', action: 'first' },
+      { id: 'late', created_at: '2026-12-30T12:00:00Z', action: 'last' },
+    ];
+    render(<PlatformLogsTab />);
+    fireEvent.click(screen.getByText('Choose timeline range'));
+    const first = screen.getByLabelText('First interval') as HTMLSelectElement;
+    fireEvent.change(screen.getByLabelText('Last interval'), { target: { value: first.value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply range' }));
+    expect(screen.getByRole('button', { name: /Inspect first/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Inspect last/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show full window' }));
+    expect(screen.getByRole('button', { name: /Inspect last/ })).toBeTruthy();
   });
 });

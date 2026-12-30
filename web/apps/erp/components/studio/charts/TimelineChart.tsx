@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Select } from '@linearbits/sdk/ui';
 
 export interface TimelineBucket {
   readonly timestamp: number;
@@ -23,7 +23,65 @@ const FMT_FULL = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
+  second: '2-digit',
 });
+
+function TimelineRangePicker({
+  data,
+  onSelectRange,
+}: {
+  data: readonly TimelineBucket[];
+  onSelectRange: (start: number, end: number) => void;
+}) {
+  const [startChoice, setStartChoice] = useState<number | null>(null);
+  const [endChoice, setEndChoice] = useState<number | null>(null);
+  const nearestTime = (choice: number | null, fallback: number) => {
+    if (choice === null) return fallback;
+    return data.reduce(
+      (nearest, { timestamp }) =>
+        Math.abs(timestamp - choice) < Math.abs(nearest - choice) ? timestamp : nearest,
+      fallback,
+    );
+  };
+  const start = nearestTime(startChoice, data[0]!.timestamp);
+  const end = nearestTime(endChoice, data[data.length - 1]!.timestamp);
+  const options = data.map(({ timestamp }, index) => ({
+    value: String(timestamp),
+    label: `${index + 1} · ${FMT_FULL.format(new Date(timestamp))}`,
+  }));
+  return (
+    <details className="mt-2 text-xs text-ink2">
+      <summary className={cn(focusRing, 'w-fit cursor-pointer rounded')}>
+        Choose timeline range
+      </summary>
+      <form
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSelectRange(Math.min(start, end), Math.max(start, end));
+        }}
+      >
+        <Select
+          name="start"
+          label="First interval"
+          options={options}
+          value={String(start)}
+          onChange={(event) => setStartChoice(Number(event.target.value))}
+        />
+        <Select
+          name="end"
+          label="Last interval"
+          options={options}
+          value={String(end)}
+          onChange={(event) => setEndChoice(Number(event.target.value))}
+        />
+        <Btn type="submit" variant="quiet" size="sm">
+          Apply range
+        </Btn>
+      </form>
+    </details>
+  );
+}
 
 export function resolveTimelinePeriod(spanMs: number): '10m' | '1d' | '1w' | '1mo' {
   if (spanMs <= 10 * 60_000) return '10m';
@@ -191,6 +249,7 @@ export function TimelineChart({
         <span>{formatTick(meta.start, meta.period)}</span>
         <span>{formatTick(meta.end, meta.period)}</span>
       </div>
+      {onSelectRange && <TimelineRangePicker data={data} onSelectRange={onSelectRange} />}
     </div>
   );
 }
