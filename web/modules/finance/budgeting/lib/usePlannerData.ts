@@ -46,6 +46,7 @@ export function usePlannerData({
   extra,
   today,
   canSeeActuals,
+  decimals,
 }: {
   /** The budget id from the URL; '' picks one. */
   readonly picked: string;
@@ -56,6 +57,7 @@ export function usePlannerData({
   /** Today as `YYYY-MM-DD`. */
   readonly today: string;
   readonly canSeeActuals: boolean;
+  readonly decimals: number;
 }) {
   const currentMonth = today.slice(0, 7);
   const budgets = useErpResource<EntityPage>('entity:Budget:budgeting-planner', (signal) =>
@@ -114,8 +116,8 @@ export function usePlannerData({
   const budgetTotal = budget?.['total_amount'];
   const truncated = lines.data?.truncated ?? false;
   const complete = useMemo(
-    () => budgetLinesComplete(records, budgetId, budgetTotal, truncated),
-    [records, budgetId, budgetTotal, truncated],
+    () => budgetLinesComplete(records, budgetId, budgetTotal, truncated, decimals),
+    [records, budgetId, budgetTotal, truncated, decimals],
   );
 
   const reload = () => {

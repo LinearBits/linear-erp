@@ -96,6 +96,45 @@ afterEach(() => {
 });
 
 describe('BudgetVsActualPage', () => {
+  it('filters by budget and outstanding orders, then sorts and exports variance', () => {
+    state.report.data = {
+      rows: [
+        line('l1', 'Rent', 1000, 1100),
+        { ...line('l2', 'Travel', 1000, 100), budget_id: 'b2', budget_name: 'New office' },
+        {
+          ...line('l3', 'Desks', 300, 200),
+          budget_id: 'b2',
+          budget_name: 'New office',
+          encumbered: 80,
+          available: 20,
+        },
+        {
+          ...line('l4', 'Lights', 1000, 500),
+          budget_id: 'b2',
+          budget_name: 'New office',
+          encumbered: 40,
+          available: 460,
+        },
+      ],
+    };
+    URL.createObjectURL = vi.fn(() => 'blob:csv');
+    URL.revokeObjectURL = vi.fn();
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Budget' }), { target: { value: 'b2' } });
+    fireEvent.click(screen.getByRole('switch', { name: 'On order only' }));
+    expect(where()).toContain('budget=b2&orders=1');
+    expect(within(table()).queryByText('Operating · Rent')).toBeNull();
+    expect(within(table()).queryByText('New office · Travel')).toBeNull();
+    const sort = within(table()).getByRole('button', { name: /Budget less actual/ });
+    fireEvent.click(sort);
+    fireEvent.click(sort);
+    expect(table().querySelector('tbody tr')?.textContent).toContain('Lights');
+    fireEvent.click(screen.getByRole('button', { name: /CSV/ }));
+    const [header, rows] = state.toCsv.mock.calls[0]!;
+    expect(rows).toHaveLength(2);
+    expect(rows[0]?.[header.indexOf('Budget less actual')]).toBe('500.00');
+  });
+
   it('lists every line with a total and when the report was read', () => {
     renderPage();
     expect(within(table()).getByText('Operating · Rent')).toBeTruthy();

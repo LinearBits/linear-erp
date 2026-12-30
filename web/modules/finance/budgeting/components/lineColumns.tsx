@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import type { DataTableColumn } from '@erp/components/DataTable';
-import type { BudgetLineView } from '../lib/budgetVsActual';
+import { isRevenueLine, type BudgetLineView } from '../lib/budgetVsActual';
 import {
   accountLedgerPath,
   LINE_HEALTH,
@@ -60,6 +60,13 @@ export function budgetLineColumns(
       render: (l) => <span className="erp-num">{money(l.actual)}</span>,
     },
     {
+      key: 'variance',
+      header: 'Budget less actual',
+      align: 'right',
+      sortable: true,
+      render: (l) => <span className="erp-num">{money(l.variance)}</span>,
+    },
+    {
       key: 'encumbered',
       header: 'On order',
       align: 'right',
@@ -77,7 +84,12 @@ export function budgetLineColumns(
       align: 'right',
       sortable: true,
       render: (l) => (
-        <span className={cn('erp-num font-medium', l.available < 0 ? 'text-bad' : 'text-ink')}>
+        <span
+          className={cn(
+            'erp-num font-medium',
+            l.available < 0 && !isRevenueLine(l) ? 'text-bad' : 'text-ink',
+          )}
+        >
           {money(l.available)}
         </span>
       ),

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createEntity } from '@erp-platform/api/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -113,6 +114,41 @@ afterEach(() => {
 });
 
 describe('BudgetPlannerPage', () => {
+  it('shows one quarter and fills only its blank months after confirmation', async () => {
+    renderPage();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Months' }), { target: { value: '1' } });
+    expect(screen.getByTestId('location').textContent).toBe('?quarter=1');
+    expect(within(grid()).getAllByRole('textbox')).toHaveLength(3);
+    expect(within(grid()).queryByRole('textbox', { name: /whole year/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Fill blank months for 6100 Rent' }));
+    const confirmation = within(screen.getByRole('alertdialog'));
+    expect(confirmation.getByText(/Copy .* from .* to /)).toBeTruthy();
+    expect(createEntity).not.toHaveBeenCalled();
+    fireEvent.click(confirmation.getByRole('button', { name: 'Fill blanks' }));
+    await waitFor(() => expect(createEntity).toHaveBeenCalledTimes(2));
+    expect(createEntity).toHaveBeenCalledWith(
+      'BudgetLine',
+      expect.objectContaining({
+        amount: 100,
+        period_start: '2026-02-01',
+        account_id: 'a1',
+        budget_id: 'b1',
+      }),
+    );
+    expect(createEntity).toHaveBeenCalledWith(
+      'BudgetLine',
+      expect.objectContaining({
+        amount: 100,
+        period_start: '2026-03-01',
+        account_id: 'a1',
+        budget_id: 'b1',
+      }),
+    );
+    expect(screen.getByRole('link', { name: 'Against actual' }).getAttribute('href')).toContain(
+      'budget=b1',
+    );
+  });
+
   it('shows the plan as accounts by month, with when it was read', () => {
     renderPage();
     const cells = within(grid()).getAllByRole<HTMLInputElement>('textbox', {

@@ -126,6 +126,10 @@ describe('budget grid', () => {
       updatedAt: 't1',
     });
     expect(cellWrite(rent.cells['2026-01'], 1000, ctx(0))).toEqual({ kind: 'none' });
+    expect(cellWrite(rent.cells['2026-01'], 1000.001, ctx(0), 3)).toMatchObject({
+      kind: 'update',
+      amount: 1000.001,
+    });
     expect(cellWrite(rent.cells['2026-02'], 5, ctx(1))).toEqual({ kind: 'none' });
     expect(cellWrite(rent.cells['2026-03'], 0, ctx(2))).toEqual({ kind: 'none' });
     expect(cellWrite(rent.cells['2026-03'], 800, ctx(2))).toEqual({
@@ -215,6 +219,7 @@ describe('budgetLinesComplete', () => {
   });
 
   it('refuses a partial read that misses some of the budget lines', () => {
+    expect(budgetLinesComplete(LINES, 'b', 0.001, true, 3)).toBe(false);
     expect(budgetLinesComplete(LINES, 'b', readTotal + 500, true)).toBe(false);
     expect(budgetLinesComplete([], 'old', 12000, true)).toBe(false);
   });

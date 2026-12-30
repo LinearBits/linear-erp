@@ -54,6 +54,7 @@ const CSV_HEADER = [
   'To',
   'Budgeted',
   'Actual',
+  'Budget less actual',
   'On order',
   'Left',
   'Used %',
@@ -81,6 +82,8 @@ export default function BudgetVsActualPage() {
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
   const thisYear = new Date().getFullYear();
   const [rawYear, setRawYear] = useQueryParam('year', '');
+  const [budget, setBudget] = useQueryParam('budget', '');
+  const [orders, setOrders] = useQueryParam('orders', '');
   const year = parseYear(rawYear, thisYear);
   const [show, setShow] = useQueryParam<LineShow>('show', 'all', { allowed: LINE_SHOWS });
   const [query, setQuery] = useQueryText('q');
@@ -91,11 +94,24 @@ export default function BudgetVsActualPage() {
   const report = useErpResource<BudgetVsActualResponse>(`fn:getBudgetVsActual:${year}`, (signal) =>
     fetchBudgetVsActual(year, signal),
   );
-  const lines = useMemo(() => budgetLines(report.data), [report.data]);
+  const all = useMemo(() => budgetLines(report.data, decimals), [report.data, decimals]);
+  const budgets = useMemo(
+    () => new Map(all.map((line) => [line.budget_id, line.budget_name])),
+    [all],
+  );
+  const lines = useMemo(
+    () => (budget ? all.filter((line) => line.budget_id === budget) : all),
+    [all, budget],
+  );
   const summary = useMemo(() => budgetSummary(lines), [lines]);
   const searched = useMemo(
-    () => filterBudgetLines(lines, { health: 'all', query: shownQuery, unused: showUnused }),
-    [lines, shownQuery, showUnused],
+    () =>
+      filterBudgetLines(
+        lines,
+        { health: 'all', query: shownQuery, unused: showUnused },
+        decimals,
+      ).filter((line) => orders !== '1' || line.encumbered > 0),
+    [lines, shownQuery, showUnused, decimals, orders],
   );
   const searchedSummary = useMemo(() => budgetSummary(searched), [searched]);
   const shown = useMemo(
@@ -106,7 +122,7 @@ export default function BudgetVsActualPage() {
   const shownSummary = useMemo(() => budgetSummary(shown), [shown]);
   const columns = useMemo(() => budgetLineColumns(money), [money]);
   const note = report.data
-    ? shownLinesNote(shown.length, lines.length, {
+    ? shownLinesNote(shown.length, all.length, {
         show,
         query: shownQuery,
         unusedHidden: !showUnused,
@@ -120,6 +136,8 @@ export default function BudgetVsActualPage() {
   const { activeKey } = useListCursor(shown, (l) => l.line_id, { onOpen: openLine });
   const clearFilters = () => {
     setShow('all');
+    setBudget('');
+    setOrders('');
     setQuery('');
     setShowUnused(true);
   };
@@ -159,7 +177,10 @@ export default function BudgetVsActualPage() {
                 label="Fiscal year"
                 value={year}
                 onChange={(next) =>
-                  setRawYear(Number(next) === thisYear ? '' : next, { push: true })
+                  setRawYear(Number(next) === thisYear ? '' : next, {
+                    push: true,
+                    resets: ['budget'],
+                  })
                 }
               >
                 {yearOptions(thisYear, year).map((y) => (
@@ -168,6 +189,23 @@ export default function BudgetVsActualPage() {
                   </option>
                 ))}
               </ToolbarSelect>
+              {(budgets.size > 1 || budget) && (
+                <ToolbarSelect
+                  label="Budget"
+                  value={budget}
+                  onChange={(next) => setBudget(next, { push: true })}
+                >
+                  <option value="">All budgets</option>
+                  {budget && !budgets.has(budget) && (
+                    <option value={budget}>No approved lines for this budget</option>
+                  )}
+                  {[...budgets].map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name || id}
+                    </option>
+                  ))}
+                </ToolbarSelect>
+              )}
               <Segments<LineShow>
                 label="Show lines"
                 options={[
@@ -196,6 +234,11 @@ export default function BudgetVsActualPage() {
           end={
             <>
               <ErpSwitch label="Show unused lines" checked={showUnused} onChange={setShowUnused} />
+              <ErpSwitch
+                label="On order only"
+                checked={orders === '1'}
+                onChange={(checked) => setOrders(checked ? '1' : '')}
+              />
               <ReportCsvButton
                 title={`Budget against actual ${year}`}
                 header={CSV_HEADER}
@@ -208,6 +251,7 @@ export default function BudgetVsActualPage() {
                     isoDay(l.period_end),
                     l.budgeted.toFixed(decimals),
                     l.actual.toFixed(decimals),
+                    l.variance.toFixed(decimals),
                     l.encumbered.toFixed(decimals),
                     l.available.toFixed(decimals),
                     l.usedPct.toFixed(1),
@@ -282,7 +326,7 @@ export default function BudgetVsActualPage() {
           landmark
           count={report.data ? shown.length : undefined}
           description={note}
-          resetKeys={[year, show, shownQuery, showUnused, sort]}
+          resetKeys={[year, budget, orders, show, shownQuery, showUnused, sort]}
         >
           {report.error && !report.data ? (
             <LoadFailed
@@ -314,6 +358,9 @@ export default function BudgetVsActualPage() {
                     </th>
                     <td className="erp-num">{money(shownSummary.budgeted)}</td>
                     <td className="erp-num">{money(shownSummary.actual)}</td>
+                    <td className="erp-num">
+                      {money(shownSummary.budgeted - shownSummary.actual)}
+                    </td>
                     <td className="erp-num">{money(shownSummary.encumbered)}</td>
                     <td
                       className={
@@ -328,7 +375,7 @@ export default function BudgetVsActualPage() {
                   </tr>
                 }
                 empty={
-                  lines.length === 0
+                  all.length === 0
                     ? {
                         icon: <PiggyBankIcon />,
                         title: `No approved budget lines for ${year}`,
@@ -345,7 +392,10 @@ export default function BudgetVsActualPage() {
                         title: shownQuery.trim()
                           ? `No line matches “${shownQuery.trim()}”`
                           : 'No line matches',
-                        hint: noLinesHint(show, shownQuery, showUnused),
+                        hint:
+                          orders === '1'
+                            ? 'No matching lines have outstanding purchase orders.'
+                            : noLinesHint(show, shownQuery, showUnused),
                       })
                 }
               />

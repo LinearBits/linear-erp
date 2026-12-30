@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { announce, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
-import { countOf, formatCount, formatMoney } from '@erp/kit/format';
+import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -75,7 +75,10 @@ export default function BudgetingHubPage() {
     canCompare ? `fn:getBudgetVsActual:hub:${year}` : null,
     (signal) => fetchBudgetVsActual(year, signal),
   );
-  const lines = useMemo(() => budgetLines(report.data), [report.data]);
+  const lines = useMemo(
+    () => budgetLines(report.data, currencyMinorUnits(currency)),
+    [currency, report.data],
+  );
   const summary = useMemo(() => budgetSummary(lines), [lines]);
   const watch = useMemo(
     () =>

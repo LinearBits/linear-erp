@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildBudgetGrid, yearMonths } from '../lib/budgetGrid';
@@ -36,6 +36,16 @@ function renderGrid(saving: (accountId: string, monthKey: string) => boolean) {
 }
 
 describe('PlanGrid', () => {
+  it('uses the arrow keys to move across editable months and skip a saving cell', () => {
+    renderGrid((_, key) => key === MONTHS[1]?.key);
+    const cells = screen.getAllByRole<HTMLInputElement>('textbox');
+    cells[0]?.focus();
+    fireEvent.keyDown(cells[0]!, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(cells[2]);
+    fireEvent.keyDown(cells[2]!, { key: 'ArrowLeft' });
+    expect(document.activeElement).toBe(cells[0]);
+  });
+
   it('keeps the yearly total editable while nothing in its row saves', () => {
     expect(renderGrid(() => false).readOnly).toBe(false);
   });
