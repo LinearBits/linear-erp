@@ -8,6 +8,7 @@ import {
   registerCsvHeader,
   registerCsvRows,
   registerFields,
+  sortRegister,
   stepMonth,
   sumField,
 } from './payrollRegister';
@@ -170,6 +171,18 @@ describe('payroll register', () => {
     expect(missingNumbers(register).taxId.map((e) => e.name)).toEqual(['Omar Said']);
     expect(filterRegister(register.employees, 'si-1').map((e) => e.id)).toEqual(['e-1']);
     expect(filterRegister(register.employees, ' ')).toHaveLength(2);
+  });
+
+  it('filters employees by filing gaps and orders dynamic component amounts numerically', () => {
+    const rows = register.employees;
+    expect(filterRegister(rows, '', 'tax').map((e) => e.id)).toEqual(['e-2']);
+    expect(filterRegister(rows, 'Mona', 'insurance')).toEqual([]);
+    expect(filterRegister([{ ...rows[0]!, payslips: 2 }, rows[1]!], '', 'multiple')).toHaveLength(
+      1,
+    );
+    const fields = registerFields(register, 'full');
+    expect(sortRegister(rows, fields, 'deduction:c1').map((e) => e.id)).toEqual(['e-2', 'e-1']);
+    expect(sortRegister(rows, fields, '-net').map((e) => e.id)).toEqual(['e-1', 'e-2']);
   });
 
   it('steps whole months', () => {

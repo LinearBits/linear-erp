@@ -95,11 +95,37 @@ describe('PayrollRegisterPage', () => {
     expect(screen.queryByText('Base pay')).toBeNull();
   });
 
+  it('keeps personal-number searches local and filters employees by missing numbers', () => {
+    show('?month=2026-06');
+    const search = screen.getByRole('searchbox', { name: 'Find an employee' });
+    fireEvent.change(search, { target: { value: 'TX-1' } });
+    expect(screen.getByTestId('search').textContent).toBe('?month=2026-06');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter employees' }), {
+      target: { value: 'tax' },
+    });
+    expect(screen.getByText('No employee matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    const table = screen.getByRole('table', { name: /Full register/ });
+    fireEvent.click(within(table).getByRole('button', { name: 'Net pay' }));
+    expect(
+      within(table).getByRole('columnheader', { name: 'Net pay' }).getAttribute('aria-sort'),
+    ).toBe('ascending');
+    expect(within(table).getByText('Mona Ali')).toBeTruthy();
+  });
+
   it('opens one run, and goes back to the month', () => {
     show('?run=r-1');
     expect(state.keys).toContain('payroll:register:run:r-1');
     fireEvent.click(screen.getByRole('button', { name: 'Show a whole month' }));
     expect(screen.getByTestId('search').textContent).not.toContain('run=');
+    expect(screen.getByTestId('search').textContent).toContain('month=2026-06');
+  });
+
+  it('does not link profiles from the missing-number warning without access', () => {
+    state.denied.add('employees:view');
+    show();
+    expect(screen.queryByRole('link', { name: 'Mona Ali' })).toBeNull();
+    expect(screen.getByText(/paid without an insurance number/)).toBeTruthy();
   });
 
   it('warns when the payslips do not agree with their run', () => {

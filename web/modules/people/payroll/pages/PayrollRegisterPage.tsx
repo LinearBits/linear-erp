@@ -1,14 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FileSpreadsheetIcon, LockIcon, TablePropertiesIcon, UsersIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayRangeLabel } from '@erp/kit/days';
+import { dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatDate, formatMoney, monthLabel } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -31,6 +31,7 @@ import {
   registerCsvHeader,
   registerCsvRows,
   registerFields,
+  sortRegister,
   stepMonth,
   sumField,
   type RegisterEmployee,
@@ -64,12 +65,14 @@ export default function PayrollRegisterPage() {
 function Register() {
   const companyCurrency = useErpCurrency();
   const canOpenEmployee = useErpCan()('employees:view');
-  const now = new Date();
-  const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const thisMonth = localIsoDay().slice(0, 7);
   const [monthParam, setMonthParam] = useQueryParam('month', '');
-  const [runParam, setRunParam] = useQueryParam('run', '');
+  const [runParam] = useQueryParam('run', '');
   const [viewParam, setViewParam] = useQueryParam('view', '');
-  const [query, setQuery] = useQueryText('q');
+  const [initialQuery] = useQueryParam('q', '');
+  const [query, setQuery] = useState(initialQuery);
+  const [filter, setFilter] = useState('');
+  const [sort, setSort] = useState('name');
   const month = readMonth(monthParam, thisMonth);
   const run = runParam.trim();
   const view = readRegisterView(viewParam);
@@ -89,10 +92,11 @@ function Register() {
   const money = (value: number) => formatMoney(value, currency);
   const fields = useMemo(() => (register ? registerFields(register, view) : []), [register, view]);
   const rows = useMemo(
-    () => (register ? filterRegister(register.employees, query) : []),
-    [register, query],
+    () =>
+      register ? sortRegister(filterRegister(register.employees, query, filter), fields, sort) : [],
+    [register, query, filter, fields, sort],
   );
-  const filtering = query.trim() !== '';
+  const filtering = query.trim() !== '' || filter !== '';
   const period = run ? `Run ${register?.runs[0]?.number ?? ''}`.trim() : monthLabel(month, 'long');
   const viewLabel = REGISTER_VIEWS.find((v) => v.value === view)?.label ?? '';
   const columns = useMemo(
@@ -100,6 +104,7 @@ function Register() {
       {
         key: 'name',
         header: 'Employee',
+        sortable: true,
         render: (row) =>
           canOpenEmployee ? (
             <Link
@@ -115,6 +120,7 @@ function Register() {
       ...fields.map((f): DataTableColumn<RegisterEmployee> => ({
         key: f.key,
         header: f.label,
+        sortable: true,
         ...(f.type === 'money' ? { align: 'right' as const } : {}),
         render: (row) => {
           const value = f.value(row);
@@ -155,7 +161,11 @@ function Register() {
                   tabIndex={0}
                   className={cn(LINK, 'cursor-pointer')}
                   data-print="hide"
-                  onClick={() => setRunParam(null)}
+                  onClick={() => {
+                    setMonthParam(readMonth(register?.to.slice(0, 7) ?? '', month), {
+                      resets: ['run'],
+                    });
+                  }}
                 >
                   Show a whole month
                 </button>
@@ -177,7 +187,10 @@ function Register() {
               label="Register view"
               options={REGISTER_VIEWS}
               value={view}
-              onChange={(next) => setViewParam(next === 'full' ? null : next)}
+              onChange={(next) => {
+                setViewParam(next === 'full' ? null : next);
+                setSort('name');
+              }}
             />
           }
         />
@@ -282,19 +295,33 @@ function Register() {
                 sticky
                 print="params"
                 start={
-                  <SearchField
-                    value={query}
-                    onChange={setQuery}
-                    label="Find an employee"
-                    placeholder="Name, code or number"
-                    printLabel="Search"
-                    slashFocus
-                    className="w-full max-w-xs"
-                  />
+                  <>
+                    <SearchField
+                      value={query}
+                      onChange={setQuery}
+                      onClear={() => setQuery('')}
+                      label="Find an employee"
+                      placeholder="Name, code or number"
+                      autoComplete="off"
+                      slashFocus
+                      className="w-full max-w-xs"
+                    />
+                    <select
+                      aria-label="Filter employees"
+                      className={cn(INPUT_CLS, 'erp-select w-auto')}
+                      value={filter}
+                      onChange={(event) => setFilter(event.target.value)}
+                    >
+                      <option value="">All employees</option>
+                      <option value="tax">Missing tax number</option>
+                      <option value="insurance">Missing insurance number</option>
+                      <option value="multiple">Multiple payslips</option>
+                    </select>
+                  </>
                 }
                 end={
                   <ReportCsvButton
-                    title={`Payroll register ${run ? period : month} ${viewLabel}`}
+                    title={`Payroll register ${run ? period : month} ${viewLabel}${filtering ? ' filtered' : ''}`}
                     header={registerCsvHeader(fields)}
                     rows={() => registerCsvRows(rows, fields)}
                     disabled={rows.length === 0}
@@ -306,9 +333,12 @@ function Register() {
                   bare
                   query={query}
                   title="No employee matches"
-                  hint={`Nobody paid in ${period} matches “${query.trim()}”.`}
-                  onClear={() => setQuery('')}
-                  clearLabel="Clear the search"
+                  hint={`Nobody paid in ${period} matches these filters.`}
+                  onClear={() => {
+                    setQuery('');
+                    setFilter('');
+                  }}
+                  clearLabel="Clear filters"
                 />
               ) : (
                 <DataTable
@@ -317,6 +347,8 @@ function Register() {
                   rows={rows}
                   rowKey={(row) => row.id}
                   loading={resource.loading && !register}
+                  sort={sort}
+                  onSort={(next) => setSort(next ?? 'name')}
                   empty={{
                     icon: <FileSpreadsheetIcon />,
                     title: run ? 'This run has no payslips' : `No payslips issued for ${period}`,

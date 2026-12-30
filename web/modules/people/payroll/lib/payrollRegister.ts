@@ -1,5 +1,6 @@
 import { matchesQuery, num, text } from './values';
 import { statutoryLabel } from './statutoryCodes';
+import { sortRowsBy } from '@erp/kit/sort';
 
 /**
  * `getPayrollRegister`: what every employee was paid in a month (or by one
@@ -242,12 +243,25 @@ export function sumField(rows: readonly RegisterEmployee[], f: RegisterField): n
 export function filterRegister(
   rows: readonly RegisterEmployee[],
   query: string,
+  filter = '',
 ): readonly RegisterEmployee[] {
-  return query.trim()
-    ? rows.filter((r) =>
-        [r.name, r.number, r.taxId, r.socialSecurityNumber].some((v) => matchesQuery(v, query)),
-      )
-    : rows;
+  return rows.filter((row) => {
+    if (filter === 'multiple' && row.payslips < 2) return false;
+    if (filter === 'tax' && !row.missing.includes('tax_id')) return false;
+    if (filter === 'insurance' && !row.missing.includes('social_security_number')) return false;
+    return [row.name, row.number, row.taxId, row.socialSecurityNumber].some((v) =>
+      matchesQuery(v, query),
+    );
+  });
+}
+
+export function sortRegister(
+  rows: readonly RegisterEmployee[],
+  fields: readonly RegisterField[],
+  sort: string,
+): readonly RegisterEmployee[] {
+  const readers = Object.fromEntries(fields.map((field) => [field.key, field.value]));
+  return sortRowsBy(rows, sort, { ...readers, name: (row) => row.name });
 }
 
 /** Who was paid without a number the return asks for, by which one. */
