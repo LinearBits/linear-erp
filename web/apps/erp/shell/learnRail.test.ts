@@ -34,6 +34,14 @@ const ids = (groups: ReturnType<typeof rail>) =>
   groups.flatMap((group) => group.items.map(({ id }) => id));
 
 describe('visibleLearnRail', () => {
+  it('links directly to the Memory dashboard as the sole Memory destination', () => {
+    const items = rail().flatMap((group) => group.items);
+    const destinations = items.filter((item) => item.href.startsWith('/learn/memory'));
+    expect(destinations.map(({ id, href, chord }) => ({ id, href, chord }))).toEqual([
+      { id: 'memory-system', href: '/learn/memory', chord: 'm' },
+    ]);
+  });
+
   it('gives every row its own shortcut letter and address', () => {
     const items = rail().flatMap((group) => group.items);
     expect(new Set(items.map(({ chord }) => chord)).size).toBe(items.length);

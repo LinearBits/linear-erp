@@ -11,7 +11,6 @@ import {
   ListChecksIcon,
   NetworkIcon,
   NotebookPenIcon,
-  ScanSearchIcon,
 } from 'lucide-react';
 import type { NavItem, NavRegistry } from '@/lib/chrome/navTypes';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
@@ -36,8 +35,6 @@ interface LearnRailGroup {
 interface VisibleLearnRailGroup extends Omit<LearnRailGroup, 'items'> {
   readonly items: readonly (LearnRailItem & { readonly locked: boolean })[];
 }
-
-const CODE_TO_PATTERN = '/learn/memory/code-to-pattern';
 
 const MEMORY_ROOTS = [
   '/learn/memory',
@@ -73,7 +70,7 @@ function isPlansActive(pathname: string, search: string): boolean {
 
 function isMemoryActive(pathname: string): boolean {
   const path = cleanRailPath(pathname);
-  return !isUnder(path, CODE_TO_PATTERN) && MEMORY_ROOTS.some((root) => isUnder(path, root));
+  return MEMORY_ROOTS.some((root) => isUnder(path, root));
 }
 
 /** Tech Prep's rail: every Learn page a learner opens on purpose, once. */
@@ -183,15 +180,6 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
         navId: 'dojo',
         icon: Gamepad2Icon,
         hue: 'teal',
-      },
-      {
-        id: 'code-to-pattern',
-        chord: 'k',
-        label: 'Code to Pattern',
-        href: CODE_TO_PATTERN,
-        page: '/learn/memory',
-        icon: ScanSearchIcon,
-        hue: 'purple',
       },
       {
         id: 'scratch',
