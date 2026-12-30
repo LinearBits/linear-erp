@@ -11,6 +11,11 @@ import type { TenantApp } from '../lib/apps';
 const failing = new Set<string>();
 const refused = new Set<string>();
 let canManageApps = true;
+let seesWorkflows = false;
+vi.mock('@erp/components/automationAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp/components/automationAccess')>()),
+  useAutomationAccess: () => ({ workflows: seesWorkflows }),
+}));
 const APPS: TenantApp[] = [
   {
     id: 'loyalty',
@@ -159,6 +164,7 @@ afterEach(() => {
   refused.clear();
   inaccessibleSettingsRoutes.clear();
   canManageApps = true;
+  seesWorkflows = false;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -316,6 +322,51 @@ describe('GettingStartedPage', () => {
 });
 
 describe('AppsPage', () => {
+  it('filters beta and configurable apps using only accessible configuration links', () => {
+    inaccessibleSettingsRoutes.add('/erp/settings/configure/pos');
+    renderAt('/erp/settings/apps?kind=beta', <AppsPage />);
+    expect(screen.getByText('Loyalty')).toBeTruthy();
+    expect(screen.queryByText('Point of sale')).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'App type' }), {
+      target: { value: 'configure' },
+    });
+    expect(screen.queryByText('Point of sale')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Configure Sales' })).toBeTruthy();
+  });
+
+  it('previews workflows without posting an app change', () => {
+    seesWorkflows = true;
+    ANSWERS['workflow:dependencies:module:pos'] = {
+      workflows: [{ workflowId: 'w1', name: 'Low stock', enabled: true, inDraft: false }],
+    };
+    try {
+      renderAt('/erp/settings/apps', <AppsPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review workflows for Point of sale' }));
+      const sheet = within(screen.getByRole('dialog', { name: 'Workflows using Point of sale' }));
+      expect(sheet.getByText('Low stock')).toBeTruthy();
+      expect(sheet.getByRole('link', { name: 'Open workflow' }).getAttribute('href')).toBe(
+        '/erp/workflow/canvas/w1',
+      );
+      expect(erpRequest).not.toHaveBeenCalled();
+    } finally {
+      delete ANSWERS['workflow:dependencies:module:pos'];
+    }
+  });
+
+  it('does not deactivate an app while a workflow check is unavailable', () => {
+    seesWorkflows = true;
+    ANSWERS['workflow:dependencies:module:pos'] = {};
+    failing.add('workflow:dependencies:module:pos');
+    try {
+      renderAt('/erp/settings/apps', <AppsPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Deactivate Point of sale' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Retry workflow check' }));
+      expect(erpRequest).not.toHaveBeenCalled();
+    } finally {
+      delete ANSWERS['workflow:dependencies:module:pos'];
+    }
+  });
+
   it('groups installed and available apps and exposes actions for their lifecycle state', () => {
     renderAt('/erp/settings/apps', <AppsPage />);
     const installed = within(screen.getByRole('list', { name: 'Installed' }));
