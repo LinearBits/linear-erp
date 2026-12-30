@@ -4,6 +4,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { BusinessSettingsLayout } from '../components/BusinessSettingsLayout';
+import { ReceivingSummary } from '../components/ReceivingSummary';
 import { RulesForm } from '../components/RulesForm';
 import { SchemaSettingsForm } from '../components/SchemaSettingsForm';
 import { AppOffState, type SettingsLink } from '../components/SettingsParts';
@@ -27,6 +28,14 @@ export default function PurchasingSettingsPage() {
   const receiving = useModuleSettingsRows(enabled ? PURCHASING.category : null);
   const { formKey, refresh } = useSettingsRefresh(receiving.reload);
   const links: SettingsLink[] = [];
+  if (has(['receiving']) && can('purchaseorder:receive')) {
+    links.push({
+      to: erpModulePath('inventory', 'receive'),
+      label: 'Receive an order',
+      description: 'Apply the saved policy to an approved purchase order.',
+      icon: PackageCheckIcon,
+    });
+  }
   if (has(['purchasing', 'vendors']) && can('vendor:view')) {
     links.push({
       to: erpModulePath('purchasing', 'suppliers'),
@@ -59,10 +68,21 @@ export default function PurchasingSettingsPage() {
       eyebrow="Settings"
       title="Purchasing settings"
       description="Set the default receiving warehouse, over-receipt limits and supplier bill rules."
-      actions={enabled && <RefreshButton loading={receiving.loading} onClick={refresh} />}
+      actions={
+        enabled && (
+          <RefreshButton
+            loading={receiving.loading}
+            onClick={refresh}
+            updatedAt={receiving.updatedAt}
+          />
+        )
+      }
     >
       {enabled ? (
         <BusinessSettingsLayout moduleId="purchasing" sections={SECTIONS} links={links}>
+          {receiving.data && !receiving.lastError && !receiving.error && (
+            <ReceivingSummary settings={receiving.data} />
+          )}
           <div id="receiving-policy" tabIndex={-1} className="scroll-mt-6">
             <RulesForm key={formKey} group={PURCHASING} />
           </div>

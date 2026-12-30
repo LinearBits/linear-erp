@@ -367,7 +367,7 @@ export function SchemaSettingsForm({
         key={schema.category}
         schema={schema}
         saved={saved}
-        canWrite={settings.data?.can_write === true}
+        canWrite={settings.data?.can_write === true && !readError && !settings.loading}
         level={level}
         withSectionNavigation={withSectionNavigation}
         onDirtyChange={onDirtyChange}

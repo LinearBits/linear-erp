@@ -311,6 +311,30 @@ describe('FinanceSettingsPage', () => {
 });
 
 describe('InventorySettingsPage', () => {
+  it('shows the saved stock policy while hiding counts the role cannot read', () => {
+    permissions = new Set(['settings:view']);
+    renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
+    const summary = screen.getByLabelText('Inventory summary');
+    expect(summary.textContent).toContain('Default reorder levelOff');
+    expect(summary.textContent).toContain('Adjustment approvalBy role');
+    expect(summary.textContent).toContain('Weighed items start with 2');
+    expect(summary.textContent).not.toContain('Warehouses');
+    expect(summary.textContent).not.toContain('Low stock');
+  });
+
+  it('blocks stock and receiving edits when the saved values are stale', () => {
+    stale.add('settings:rules:');
+    renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
+    expect(screen.getByLabelText('Till cart holds stock for (minutes)')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    expect(
+      screen.getByRole('switch', { name: 'Draft a supplier bill on every receipt' }),
+    ).toHaveProperty('disabled', true);
+    expect(screen.queryByLabelText('Saved purchasing policy')).toBeNull();
+  });
+
   it('shows the stock rules, the live figures and when they were read', () => {
     renderAt('/erp/settings/inventory', '/erp/settings/inventory', <InventorySettingsPage />);
     expect(screen.getByRole('form', { name: 'Stock rules' })).toBeTruthy();
@@ -522,6 +546,31 @@ describe('PosSettingsPage', () => {
 });
 
 describe('PurchasingSettingsPage', () => {
+  it('shows the saved receipt limit and drafting rules with an order shortcut', () => {
+    const rules = ANSWERS['settings:rules:'];
+    ANSWERS['settings:rules:'] = {
+      rows: [
+        { setting_key: 'over_receipt_pct', setting_value: '8' },
+        { setting_key: 'auto_bill_on_receipt', setting_value: 'false' },
+        { setting_key: 'auto_draft_purchase_orders', setting_value: 'true' },
+      ],
+    };
+    BOOTSTRAP.data.enabledModules.add('receiving');
+    try {
+      renderAt('/erp/settings/purchasing', '/erp/settings/purchasing', <PurchasingSettingsPage />);
+      const summary = screen.getByLabelText('Saved purchasing policy');
+      expect(summary.textContent).toContain('Up to 108 units per 100 ordered');
+      expect(summary.textContent).toContain('Supplier billsManual');
+      expect(summary.textContent).toContain('ReorderingDaily drafts');
+      expect(screen.getByRole('link', { name: /Receive an order/ }).getAttribute('href')).toContain(
+        '/inventory/receive',
+      );
+    } finally {
+      ANSWERS['settings:rules:'] = rules;
+      BOOTSTRAP.data.enabledModules.delete('receiving');
+    }
+  });
+
   it('opens the receiving controls from Purchasing and saves the shared policy', async () => {
     renderAt('/erp/settings/purchasing', '/erp/settings/purchasing', <PurchasingSettingsPage />);
     const nav = screen.getByRole('navigation', { name: 'On this page' });

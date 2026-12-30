@@ -21,7 +21,7 @@ export interface ModuleSettingsResponse {
 
 /** `getModuleSettings` for one category (`settings:rules:<category>`). */
 export function useModuleSettingsRows(category: string | null) {
-  return useErpResource(category ? `settings:rules:${category}` : null, (signal) =>
+  return useReviewResource(category ? `settings:rules:${category}` : null, (signal) =>
     callErpFunction<ModuleSettingsResponse | null>(
       'getModuleSettings',
       { category: category ?? '' },

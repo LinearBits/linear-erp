@@ -6,6 +6,7 @@ import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import {
   changedRuleValues,
@@ -258,11 +259,12 @@ export function RulesForm({
     [group, settings.data],
   );
 
-  if (settings.error && settings.data === undefined) {
+  const readError = settings.lastError ?? settings.error;
+  if (readError && settings.data === undefined) {
     return (
       <LoadFailed
         title={`Could not load the ${group.title.toLowerCase()} rules`}
-        error={settings.error}
+        error={readError}
         onRetry={settings.reload}
       />
     );
@@ -271,13 +273,23 @@ export function RulesForm({
     return <ErpLoading label={`Loading ${group.title.toLowerCase()} rules…`} />;
   }
   return (
-    <RulesFormBody
-      key={group.category}
-      group={group}
-      saved={saved}
-      canWrite={settings.data?.can_write === true}
-      level={level}
-      onDirtyChange={onDirtyChange}
-    />
+    <>
+      {readError && (
+        <RefreshFailed
+          quiet
+          what={`the ${group.title.toLowerCase()} rules`}
+          error={readError}
+          onRetry={settings.reload}
+        />
+      )}
+      <RulesFormBody
+        key={group.category}
+        group={group}
+        saved={saved}
+        canWrite={settings.data?.can_write === true && !readError && !settings.loading}
+        level={level}
+        onDirtyChange={onDirtyChange}
+      />
+    </>
   );
 }
