@@ -37,7 +37,7 @@ This repository owns the Linear ERP suite:
 - Run `make backend-native` once, then `make check` (vet, architecture and short tests).
 - `backend/internal/quality` keeps two shrink-only SQL baselines under `testdata/`. One records where `backend/erp/` and `backend/internal/platform/` name a feature-suite table; route that access through the suite's module service. The other records where Go names a Linear Learn public table. Lower them; never add to them.
 - Web tests, typecheck and formatting run from the host: `npm --prefix ../linear-bits/web run test:erp -- <files>` and `npm --prefix ../linear-bits/web run typecheck`. Run the web ratchet with `node scripts/check-arch.mjs`; it fails on any new `@/` import outside the host seams (older ones are frozen in `scripts/hostImportBaseline.json`).
-- Test only against local or disposable databases, never production data.
+- Test only against local or disposable databases, never production data. For database-backed tests, prefer [the shared local test runner](docs/DEVELOPMENT.md#local-postgresql-tests). Reuse a matching running QA profile for sign-in or browser checks.
 - Commit verified progress frequently after each completed milestone (rather than leaving large uncommitted diffs across sessions or phases).
 - Preserve unrelated work. Never commit secrets, `backend/bin/`, or prepared native archives.
 

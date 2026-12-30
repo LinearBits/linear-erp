@@ -20,6 +20,14 @@ const shard = parseShard(args);
 const patterns = args.filter((arg) => !arg.startsWith('--'));
 
 const databaseURL = process.env.INTEGRATION_DATABASE_URL?.trim();
+if (!databaseURL && !process.env.OPENAPI_CONTRACT_DATABASE_URL && !process.env.CI) {
+  const runner = fileURLToPath(new URL('./with-test-db.py', import.meta.url));
+  const run = spawnSync(runner, ['--', process.execPath, ...process.argv.slice(1)], {
+    stdio: 'inherit',
+  });
+  if (run.error) console.error(run.error.message);
+  process.exit(run.status ?? 1);
+}
 if (!databaseURL) {
   console.error('Set INTEGRATION_DATABASE_URL to a migrated, disposable database.');
   process.exit(2);

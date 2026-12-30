@@ -164,7 +164,7 @@ node scripts/check-arch.mjs
 These tests are behind the `integration` build tag. They create roles and databases, change tenant data and exercise write endpoints.
 
 > [!WARNING]
-> Use a fresh, disposable database on your own machine. Keep development and production credentials out of the test shell.
+> Use disposable databases for write tests. Use a matching running QA profile for sign-in and browser checks that need its saved records.
 
 Before you start:
 
@@ -176,7 +176,18 @@ All ERP tables live inside the unified `erp` business schema configured by the c
 
 Run `make backend-lint` to run the repository's `golangci-lint` configuration. Standalone ERP execution uses `backend/cmd/migrate` and `backend/cmd/server` (`backend/erp/standalone_ports.go`).
 
-Create two disposable databases, then run from the repository root:
+Outside CI, the ERP integration runner and `make backend-test-database` use the shared PostgreSQL 18 fixture automatically when neither database URL is set. From the ERP checkout, run a focused suite directly or wrap another test command.
+
+```bash
+node scripts/integration-tests.mjs ./internal/modules/giftcards/repository
+./scripts/with-test-db.py -- go -C backend test -tags=integration ./internal/modules/giftcards/repository
+```
+
+The runner starts or reuses the cluster in `../linear-bits/.local/agent-test-db`, checks the two database identities, applies pending migrations to the integration database and holds a lock until the command exits. The OpenAPI suite owns its separate database. Subsequent commands reuse the cluster, its credentials and both databases, including after a PostgreSQL restart. The runner also exports `DATABASE_URL` and `TEST_DATABASE_URL` for commands that use them. Omit the runner for tests that need no database.
+
+To use a test pair you already maintain, set both `INTEGRATION_DATABASE_URL` and `OPENAPI_CONTRACT_DATABASE_URL` to separate disposable databases on a numeric loopback address before invoking the runner. Use the same lock directory when sharing that pair. For parallel agents needing independent state, set `LINEAR_TEST_DB_STATE` to a different private local directory and leave the URLs unset. Use the existing isolated CI lane for tests that require a pristine cluster, change server-wide roles or stop PostgreSQL. When the managed fixture is idle, you can stop it with `pg_ctl -D ../linear-bits/.local/agent-test-db/postgres-data -m fast -w stop`.
+
+For manual setup, create two disposable databases, then run from the repository root:
 
 ```bash
 createdb erp_integration_test
@@ -207,7 +218,7 @@ A test that skips because it found no database fails the run. For a change that 
 | `OPENAPI_LIVE_BASE_URL` | Live API tests. Point it at a locally running, seeded backend. |
 | `SEED_PRIVATE_DATA_DIR` | Development seed checks, for maintainers. Point it at a separate local directory that holds the development bundle. Never commit that directory or its contents. |
 
-`make backend-test-database` needs `INTEGRATION_DATABASE_URL` and `OPENAPI_CONTRACT_DATABASE_URL`. With plain `go test`, a test whose variable is missing is skipped with a message that names the variable.
+CI supplies `INTEGRATION_DATABASE_URL` and `OPENAPI_CONTRACT_DATABASE_URL` explicitly. With plain `go test`, a test whose variable is missing is skipped with a message that names the variable.
 
 ## Generated files
 
