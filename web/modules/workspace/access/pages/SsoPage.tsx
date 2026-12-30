@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { FingerprintIcon, KeySquareIcon } from 'lucide-react';
 import { chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { formatCount } from '@erp/kit/format';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -25,7 +26,11 @@ import { SsoForm } from './SsoForm';
 function WorkspaceSsoPage() {
   const can = useErpCan();
   const owner = isWorkspaceOwner(useErpRole());
-  const sso = useErpResource('access:sso', getSsoConfig);
+  const session = useErpSession();
+  const sso = useReviewResource('access:sso', getSsoConfig);
+  const [refresh, setRefresh] = useState(0);
+  const error = sso.lastError || sso.error;
+  const canEdit = owner && can('settings:configure');
   const s = sso.data;
 
   return (
@@ -36,25 +41,23 @@ function WorkspaceSsoPage() {
       title="Single sign-on"
       description="Let people sign in to the workspace directly with their company identity provider. Opening it from LinearBits keeps using your LinearBits account."
       actions={
-        <RefreshButton loading={sso.loading} onClick={sso.reload} updatedAt={sso.updatedAt} />
+        <RefreshButton
+          loading={sso.loading}
+          onClick={() => {
+            setRefresh((n) => n + 1);
+            sso.reload();
+          }}
+          updatedAt={sso.updatedAt}
+        />
       }
     >
       <ErpStack className="mx-auto w-full max-w-4xl">
-        {sso.error && !s ? (
-          <LoadFailed
-            title="Single sign-on could not load"
-            error={sso.error}
-            onRetry={sso.reload}
-          />
+        {error && !s ? (
+          <LoadFailed title="Single sign-on could not load" error={error} onRetry={sso.reload} />
         ) : (
           <>
-            {sso.data && sso.lastError && (
-              <RefreshFailed
-                quiet
-                what="single sign-on"
-                error={sso.lastError}
-                onRetry={sso.reload}
-              />
+            {sso.data && error && (
+              <RefreshFailed quiet what="single sign-on" error={error} onRetry={sso.reload} />
             )}
             {s ? (
               <KpiRow
@@ -111,9 +114,11 @@ function WorkspaceSsoPage() {
                 </div>
               ) : (
                 <SsoForm
-                  key={`${s.enabled}|${s.issuer}|${s.clientId}|${s.hasClientSecret}|${s.domainAllowlist.join(',')}|${s.trustProviderEmail}|${s.providerLabel}`}
+                  key={JSON.stringify([session.status === 'ready' ? session.epoch : null, canEdit])}
                   saved={s}
-                  canEdit={owner && can('settings:configure')}
+                  canEdit={canEdit}
+                  blocked={sso.loading || Boolean(error)}
+                  refresh={refresh}
                 />
               )}
             </SettingsSection>
@@ -126,7 +131,7 @@ function WorkspaceSsoPage() {
 
 /** LinearBits sign-in: no workspace provider applies; a saved one is kept and named. */
 function LinearBitsSsoPage() {
-  const sso = useErpResource('access:sso', getSsoConfig);
+  const sso = useReviewResource('access:sso', getSsoConfig);
   const s = sso.data;
   const saved = s && (s.enabled || s.issuer || s.clientId);
   return (
