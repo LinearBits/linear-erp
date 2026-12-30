@@ -11,8 +11,10 @@ import {
   Skeleton,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import { showingOf } from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -82,6 +84,37 @@ const COLUMNS: readonly DataTableColumn<ErpRecord>[] = [
 
 const roleKey = (role: ErpRecord, i = 0) => String(role.id ?? i);
 
+async function loadRoles(
+  signal: AbortSignal,
+  q: string,
+  type: string,
+  status: string,
+  page: number,
+) {
+  const read = (page: number, size: number) =>
+    listEntities('Role', {
+      page,
+      size,
+      q,
+      sort: 'name',
+      searchFields: ['name', 'role_code', 'description'],
+      filter: type ? { is_system_role: type === 'built-in' } : {},
+      fields: LIST_FIELDS,
+      signal,
+    });
+  if (!status) return read(page, PAGE_SIZE);
+
+  // Role exposes is_active in projections but does not index it for filtering.
+  const result = await collectPages(read, { size: 100, maxPages: 10 });
+  if (result.truncated)
+    throw new Error('The role list is incomplete. Narrow the search and retry.');
+  const matches = result.items.filter(
+    (role) => (role['is_active'] !== false) === (status === 'active'),
+  );
+  const start = (page - 1) * PAGE_SIZE;
+  return { items: matches.slice(start, start + PAGE_SIZE), total: matches.length };
+}
+
 /**
  * Access → Roles: the workspace's custom roles, with permission editing and
  * deletion, and below them the built-in roles every company can give. The
@@ -105,20 +138,7 @@ export default function RolesPage() {
 
   const roles = useReviewResource(
     `entity:Role:access:${q}:${page - 1}:${type}:${status}`,
-    (signal) =>
-      listEntities('Role', {
-        page,
-        size: PAGE_SIZE,
-        q,
-        sort: 'name',
-        searchFields: ['name', 'role_code', 'description'],
-        filter: {
-          ...(type ? { is_system_role: type === 'built-in' } : {}),
-          ...(status ? { is_active: status === 'active' } : {}),
-        },
-        fields: LIST_FIELDS,
-        signal,
-      }),
+    (signal) => loadRoles(signal, q, type, status, page),
   );
   const rows = roles.data?.items ?? [];
   const total = roles.data?.total ?? 0;
@@ -138,6 +158,17 @@ export default function RolesPage() {
     setPage(1);
   };
   const filtered = Boolean(q || type || status);
+  const matches = matchTerms(q);
+  const builtIns =
+    ready &&
+    roles.data &&
+    page === 1 &&
+    type !== 'custom' &&
+    status !== 'inactive' &&
+    !rows.some(isSystemRole)
+      ? COMPANY_ROLES.filter((role) => matches(role.label, role.value, role.hint))
+      : [];
+  const builtInsOnly = filtered && total === 0 && builtIns.length > 0;
   const firstVisit =
     roles.data !== undefined &&
     !error &&
@@ -208,12 +239,14 @@ export default function RolesPage() {
           }
           end={
             <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
-              {roles.data ? showingOf(rows.length, total, 'role') : ''}
+              {roles.data
+                ? showingOf(rows.length + builtIns.length, total + builtIns.length, 'role')
+                : ''}
             </p>
           }
         />
         {error && <LoadFailed title="Roles could not load" error={error} onRetry={roles.reload} />}
-        {(roles.data || !error) && (
+        {!builtInsOnly && (roles.data || !error) && (
           <div ref={listRef} className="erp-stacked-records">
             {firstVisit && past.checking ? (
               <Skeleton className="h-40" />
@@ -273,10 +306,10 @@ export default function RolesPage() {
           label="Role pages"
           onPageChange={setPage}
         />
-        {!filtered && page === 1 && roles.data && !rows.some(isSystemRole) && (
-          <ErpPanel title="Built-in roles" count={COMPANY_ROLES.length} padded landmark>
+        {builtIns.length > 0 && (
+          <ErpPanel title="Built-in roles" count={builtIns.length} padded landmark>
             <dl className="m-0 grid gap-x-4 gap-y-3 sm:grid-cols-2">
-              {COMPANY_ROLES.map((role) => (
+              {builtIns.map((role) => (
                 <div key={role.value} className="min-w-0">
                   <dt className={cn(chromeText.sm, 'font-medium text-ink')}>{role.label}</dt>
                   <dd className={cn(chromeText.xs, 'm-0 text-ink3')}>{role.hint}</dd>
