@@ -13,11 +13,15 @@ interface TierDraft {
   readonly key: string;
   readonly minQty: string;
   readonly price: string;
+  readonly stored?: Readonly<Record<string, unknown>>;
 }
 
 export interface ItemDraft {
   readonly key: string;
   readonly productId: string;
+  readonly variantId?: string;
+  readonly variantName?: string;
+  readonly stored?: Readonly<Record<string, unknown>>;
   readonly productName: string;
   readonly sku: string;
   readonly price: string;
@@ -65,13 +69,21 @@ export function draftItems(record: ErpRecord): readonly ItemDraft[] {
   return storedItems(record).map((item) => ({
     key: nextKey('i'),
     productId: str(item['product_id']),
+    variantId: str(item['variant_id']),
+    variantName: str(item['variant_name']),
+    stored: item,
     productName: str(item['product_name']),
     sku: str(item['sku']),
     price: str(item['price']),
     minQty: str(item['min_quantity']),
     tiers: (Array.isArray(item['tiers']) ? item['tiers'] : [])
       .filter((t): t is Record<string, unknown> => !!t && typeof t === 'object')
-      .map((t) => ({ key: nextKey('t'), minQty: str(t['min_quantity']), price: str(t['price']) })),
+      .map((t) => ({
+        key: nextKey('t'),
+        minQty: str(t['min_quantity']),
+        price: str(t['price']),
+        stored: t,
+      })),
   }));
 }
 
@@ -97,7 +109,8 @@ export function itemsPayload(rows: readonly ItemDraft[]): ItemsResult {
     if (!row.productId) {
       return { ok: false, error: `Row ${line} has no product.`, row: index, field: 'product' };
     }
-    if (seen.has(row.productId)) {
+    const productKey = JSON.stringify([row.productId, row.variantId || '']);
+    if (seen.has(productKey)) {
       return {
         ok: false,
         error: `Row ${line} repeats a product already on the list.`,
@@ -105,7 +118,7 @@ export function itemsPayload(rows: readonly ItemDraft[]): ItemsResult {
         field: 'product',
       };
     }
-    seen.add(row.productId);
+    seen.add(productKey);
     const price = Number(row.price);
     if (!row.price.trim() || !Number.isFinite(price) || price <= 0) {
       return {
@@ -129,7 +142,13 @@ export function itemsPayload(rows: readonly ItemDraft[]): ItemsResult {
     for (const tier of row.tiers) {
       const qty = Number(tier.minQty);
       const tierPrice = Number(tier.price);
-      if (!Number.isInteger(qty) || qty < 1 || !Number.isFinite(tierPrice) || tierPrice <= 0) {
+      const savedFraction =
+        Number.isFinite(qty) && qty > 0 && qty === Number(tier.stored?.['min_quantity']);
+      if (
+        (!savedFraction && (!Number.isInteger(qty) || qty < 1)) ||
+        !Number.isFinite(tierPrice) ||
+        tierPrice <= 0
+      ) {
         return {
           ok: false,
           error: `Row ${line} has a quantity break without a whole quantity or a price above zero.`,
@@ -148,14 +167,19 @@ export function itemsPayload(rows: readonly ItemDraft[]): ItemsResult {
         };
       }
       quantities.add(qty);
-      tiers.push({ min_quantity: qty, price: tierPrice });
+      tiers.push({ ...tier.stored, min_quantity: qty, price: tierPrice });
     }
     tiers.sort((a, b) => a.min_quantity - b.min_quantity);
+    const stored = { ...row.stored };
+    delete stored['min_quantity'];
+    delete stored['tiers'];
     items.push({
+      ...stored,
       product_id: row.productId,
+      ...(row.variantId ? { variant_id: row.variantId } : {}),
       ...(row.productName ? { product_name: row.productName } : {}),
       ...(row.sku ? { sku: row.sku } : {}),
-      price_type: 'absolute',
+      price_type: stored['price_type'] ?? 'absolute',
       price,
       ...(minQty > 0 ? { min_quantity: minQty } : {}),
       ...(tiers.length ? { tiers } : {}),
@@ -170,6 +194,7 @@ export function sameItems(a: readonly ItemDraft[], b: readonly ItemDraft[]): boo
     JSON.stringify(
       rows.map((row) => [
         row.productId,
+        row.variantId || '',
         row.price.trim(),
         row.minQty.trim(),
         row.tiers.map((tier) => [tier.minQty.trim(), tier.price.trim()]),
@@ -199,15 +224,16 @@ export function itemsSave(
  * list does not price the product), as the server's pricing engine reads it.
  */
 export function priceFor(row: ItemDraft, quantity: number): number | null {
+  if (!Number.isFinite(quantity) || quantity <= 0) return null;
   const base = Number(row.price);
   const minQty = Number(row.minQty);
   const reachesMin = !(Number.isFinite(minQty) && minQty > 0 && quantity < minQty);
   let best: number | null = reachesMin && Number.isFinite(base) && base > 0 ? base : null;
-  let reached = 0;
+  let reached = best !== null && minQty > 0 ? minQty : 0;
   for (const tier of row.tiers) {
     const qty = Number(tier.minQty);
     const price = Number(tier.price);
-    if (qty >= 1 && quantity >= qty && qty >= reached && price > 0) {
+    if (qty > 0 && quantity >= qty && qty > reached && Number.isFinite(price) && price > 0) {
       reached = qty;
       best = price;
     }
@@ -216,8 +242,12 @@ export function priceFor(row: ItemDraft, quantity: number): number | null {
 }
 
 /** The quantity a new break starts at: the next multiple of 10 above the row's highest break. */
-export function nextBreakQty(tiers: readonly { readonly minQty: string }[]): number {
-  const highest = Math.max(0, ...tiers.map((tier) => Number(tier.minQty) || 0));
+export function nextBreakQty(tiers: readonly { readonly minQty: string }[], minQty = ''): number {
+  const highest = Math.max(
+    0,
+    Number(minQty) || 0,
+    ...tiers.map((tier) => Number(tier.minQty) || 0),
+  );
   return (Math.floor(highest / 10) + 1) * 10;
 }
 
@@ -231,8 +261,8 @@ export function matchingItems(
   if (!needle) return indexed;
   return indexed.filter(({ row }) => {
     const known = catalog?.get(row.productId);
-    return [row.productName, row.sku, known?.name, known?.sku].some((v) =>
-      v?.toLowerCase().includes(needle),
+    return [row.productName, row.sku, row.variantName, row.variantId, known?.name, known?.sku].some(
+      (v) => v?.toLowerCase().includes(needle),
     );
   });
 }
