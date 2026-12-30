@@ -1,9 +1,9 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEntity, listEntities } from '@erp-platform/api/client';
+import { createEntity, deleteEntity, listEntities } from '@erp-platform/api/client';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { TimeTracker } from './TimeTracker';
 
@@ -28,6 +28,7 @@ vi.mock('@erp-platform/api/client', () => ({
 beforeEach(() => resetErpResourcesForTests());
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -71,5 +72,39 @@ describe('TimeTracker', () => {
     render(<TimeTracker taskId="task-9" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
     expect(await screen.findByText('Initial audit')).toBeTruthy();
+  });
+
+  it('persists pauses, excludes the paused interval and adds elapsed time to an existing entry', async () => {
+    const first = render(<TimeTracker taskId="task-pause" />);
+    await screen.findByText('Initial audit');
+    let now = Date.now();
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }));
+    now += 900_000;
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    first.unmount();
+    now += 3_600_000;
+    render(<TimeTracker taskId="task-pause" />);
+    expect(screen.getByText('00:15:00')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    now += 900_000;
+    fireEvent.click(screen.getByRole('button', { name: '+15 min' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop & add' }));
+    expect(screen.getByLabelText<HTMLInputElement>(/Hours/i).value).toBe('0.75');
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeTruthy();
+  });
+
+  it('filters entries by date and confirms removal', async () => {
+    render(<TimeTracker taskId="task-filter" />);
+    await screen.findByText('Initial audit');
+    fireEvent.change(screen.getByLabelText('Entries on'), { target: { value: '2026-12-09' } });
+    expect(screen.getByText('No entries on this date.')).toBeTruthy();
+    expect(screen.queryByText('Initial audit')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'All dates' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove time entry' }));
+    expect(deleteEntity).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(deleteEntity).toHaveBeenCalledWith('TimeLog', 'tl-1'));
   });
 });

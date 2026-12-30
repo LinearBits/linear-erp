@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { CheckCircle2Icon, CircleIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { CheckCircle2Icon, CircleIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -15,8 +15,11 @@ import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-pla
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpSwitch } from '@erp/components/PageKit';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { formatCount } from '@erp/kit/format';
 import { errorText, recordId, text } from '../lib/records';
+import { taskMovePatch } from '../lib/workBoard';
 
 /**
  * Inline subtask checklist for a parent task (ported from archived linear-erp
@@ -32,6 +35,9 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
   const [title, setTitle] = useState('');
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [openOnly, setOpenOnly] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; title: string } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ErpRecord | null>(null);
 
   const subtasks = useErpResource(`entity:Task:subtasks:${parentTaskId}`, (signal) =>
     listEntities('Task', {
@@ -46,6 +52,9 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
   const rows: readonly ErpRecord[] = subtasks.data?.items ?? [];
   const completedCount = rows.filter((r) => text(r, 'status').toLowerCase() === 'completed').length;
   const pct = rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
+  const visible = openOnly
+    ? rows.filter((row) => text(row, 'status').toLowerCase() !== 'completed')
+    : rows;
 
   const addSubtask = async (event: FormEvent) => {
     event.preventDefault();
@@ -75,11 +84,27 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
     const isDone = text(row, 'status').toLowerCase() === 'completed';
     setBusyId(id);
     try {
-      await updateEntity('Task', id, { status: isDone ? 'todo' : 'completed' });
+      await updateEntity('Task', id, taskMovePatch(isDone ? 'todo' : 'completed'));
       invalidateErpResources('entity:Task:');
       subtasks.reload();
     } catch (err) {
       toast.push(errorText(err, 'Could not update subtask.'), 'error');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const rename = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editing || !editing.title.trim() || !canEdit || busyId) return;
+    setBusyId(editing.id);
+    try {
+      await updateEntity('Task', editing.id, { title: editing.title.trim() });
+      setEditing(null);
+      invalidateErpResources('entity:Task:');
+      subtasks.reload();
+    } catch (err) {
+      toast.push(errorText(err, 'Could not rename subtask.'), 'error');
     } finally {
       setBusyId(null);
     }
@@ -91,6 +116,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
     setBusyId(id);
     try {
       await deleteEntity('Task', id);
+      setPendingDelete(null);
       invalidateErpResources('entity:Task:');
       subtasks.reload();
       toast.push('Subtask removed', 'success');
@@ -114,6 +140,14 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
             <span className="font-semibold tabular-nums">{pct}%</span>
           </div>
           <Meter value={pct} max={100} tone="good" height={4} label={`${pct}% subtasks done`} />
+          <div className="mt-2">
+            <ErpSwitch
+              label="Hide completed"
+              checked={openOnly}
+              onChange={setOpenOnly}
+              disabled={editing !== null}
+            />
+          </div>
         </div>
       )}
 
@@ -123,6 +157,7 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
             aria-label="New subtask title"
             placeholder="Add a subtask…"
             value={title}
+            maxLength={200}
             readOnly={creating}
             onChange={(e) => setTitle(e.target.value)}
             className="min-w-0 flex-1"
@@ -157,24 +192,70 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
         <LoadFailed what="the subtasks" error={subtasks.error} onRetry={subtasks.reload} />
       ) : rows.length === 0 ? (
         <p className={cn(chromeText.sm, 'py-4 text-center text-ink3')}>
-          No subtasks yet. Break this task into smaller steps above.
+          {canCreate
+            ? 'No subtasks yet. Break this task into smaller steps above.'
+            : 'No subtasks yet.'}
+        </p>
+      ) : visible.length === 0 ? (
+        <p className={cn(chromeText.sm, 'py-4 text-center text-ink3')}>
+          All loaded subtasks are complete.
         </p>
       ) : (
         <ul
           aria-label="Subtasks"
           className="divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel"
         >
-          {rows.map((row) => {
+          {visible.map((row) => {
             const id = recordId(row);
             const done = text(row, 'status').toLowerCase() === 'completed';
             const label = text(row, 'title') || 'Untitled subtask';
             const Icon = done ? CheckCircle2Icon : CircleIcon;
+            if (canEdit && editing?.id === id) {
+              return (
+                <li key={id} className="px-2.5 py-2">
+                  <form onSubmit={(event) => void rename(event)} className="flex flex-wrap gap-2">
+                    <TextInput
+                      autoFocus
+                      className="min-w-0 flex-1"
+                      aria-label="Subtask title"
+                      value={editing.title}
+                      maxLength={200}
+                      readOnly={busyId !== null}
+                      onChange={(event) => setEditing({ id, title: event.target.value })}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && !busyId) {
+                          event.stopPropagation();
+                          setEditing(null);
+                        }
+                      }}
+                    />
+                    <Btn
+                      size="xs"
+                      type="submit"
+                      loading={busyId === id}
+                      disabled={!editing.title.trim()}
+                    >
+                      Save
+                    </Btn>
+                    <Btn
+                      size="xs"
+                      type="button"
+                      variant="quiet"
+                      disabled={busyId !== null}
+                      onClick={() => setEditing(null)}
+                    >
+                      Cancel
+                    </Btn>
+                  </form>
+                </li>
+              );
+            }
             return (
               <li key={id} className="flex items-center gap-2 px-2.5 py-2">
                 <button
-                  tabIndex={!canEdit || busyId === id ? -1 : 0}
+                  tabIndex={!canEdit || busyId !== null ? -1 : 0}
                   type="button"
-                  disabled={!canEdit || busyId === id}
+                  disabled={!canEdit || busyId !== null}
                   aria-pressed={done}
                   aria-label={done ? `Mark ${label} incomplete` : `Mark ${label} complete`}
                   onClick={() => void toggleSubtask(row)}
@@ -195,13 +276,23 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
                 >
                   {label}
                 </span>
+                {canEdit && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    aria-label={`Rename subtask ${label}`}
+                    disabled={busyId !== null || editing !== null}
+                    onClick={() => setEditing({ id, title: text(row, 'title') })}
+                    icon={<PencilIcon className="size-3.5" />}
+                  />
+                )}
                 {canDelete && (
                   <button
-                    tabIndex={busyId === id ? -1 : 0}
+                    tabIndex={busyId !== null ? -1 : 0}
                     type="button"
-                    disabled={busyId === id}
+                    disabled={busyId !== null}
                     aria-label={`Remove subtask ${label}`}
-                    onClick={() => void removeSubtask(row)}
+                    onClick={() => setPendingDelete(row)}
                     className={cn(
                       focusRing,
                       'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-badbg hover:text-bad disabled:opacity-50',
@@ -215,6 +306,17 @@ export function SubtaskManager({ parentTaskId }: { readonly parentTaskId: string
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={pendingDelete !== null && canDelete}
+        title="Remove this subtask?"
+        body={pendingDelete ? text(pendingDelete, 'title') : ''}
+        confirmLabel="Remove"
+        busy={busyId !== null}
+        onConfirm={() => {
+          if (pendingDelete) void removeSubtask(pendingDelete);
+        }}
+        onClose={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

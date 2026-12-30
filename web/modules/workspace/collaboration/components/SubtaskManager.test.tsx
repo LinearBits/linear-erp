@@ -1,9 +1,9 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEntity, listEntities, updateEntity } from '@erp-platform/api/client';
+import { createEntity, deleteEntity, listEntities, updateEntity } from '@erp-platform/api/client';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
 import { SubtaskManager } from './SubtaskManager';
 
@@ -44,7 +44,10 @@ describe('SubtaskManager', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark Send to legal complete' }));
     await waitFor(() =>
-      expect(updateEntity).toHaveBeenCalledWith('Task', 's2', { status: 'completed' }),
+      expect(updateEntity).toHaveBeenCalledWith('Task', 's2', {
+        status: 'completed',
+        completed_date: expect.any(String),
+      }),
     );
 
     fireEvent.change(screen.getByLabelText('New subtask title'), {
@@ -58,5 +61,40 @@ describe('SubtaskManager', () => {
         status: 'todo',
       }),
     );
+  });
+
+  it('hides completed subtasks without changing progress and renames an open step', async () => {
+    render(<SubtaskManager parentTaskId="task-1" />);
+    await screen.findByText('Draft contract');
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide completed' }));
+    expect(screen.queryByText('Draft contract')).toBeNull();
+    expect(screen.getByText('1 of 2 completed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Rename subtask Send to legal' }));
+    fireEvent.change(screen.getByLabelText('Subtask title'), {
+      target: { value: '  Verify contract  ' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(updateEntity).toHaveBeenCalledWith('Task', 's2', { title: 'Verify contract' }),
+    );
+  });
+
+  it('clears completion time on reopening and asks for confirmation before deleting', async () => {
+    render(<SubtaskManager parentTaskId="task-1" />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark Draft contract incomplete' }));
+    await waitFor(() =>
+      expect(updateEntity).toHaveBeenCalledWith('Task', 's1', {
+        status: 'todo',
+        completed_date: null,
+      }),
+    );
+    const remove = await screen.findByRole('button', { name: 'Remove subtask Send to legal' });
+    await waitFor(() => expect(remove).toHaveProperty('disabled', false));
+    fireEvent.click(remove);
+    expect(deleteEntity).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }),
+    );
+    await waitFor(() => expect(deleteEntity).toHaveBeenCalledWith('Task', 's2'));
   });
 });
