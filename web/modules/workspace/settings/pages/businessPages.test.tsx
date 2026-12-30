@@ -52,7 +52,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null) => {
     if (key?.startsWith('settings:rules:')) moduleSettingsReads.add(key);
     if (key?.startsWith('settings:terminal:')) terminalSettingsReads.add(key);
-    const name = Object.keys(ANSWERS).find((prefix) => key?.startsWith(prefix));
+    const name =
+      Object.keys(ANSWERS).find((prefix) => key === prefix) ??
+      Object.keys(ANSWERS).find((prefix) => key?.startsWith(prefix));
     return {
       data: name ? ANSWERS[name] : undefined,
       error: name !== undefined && stale.has(name) ? 'Offline' : null,
@@ -405,6 +407,36 @@ describe('InventorySettingsPage after a reload', () => {
 });
 
 describe('PosSettingsPage', () => {
+  it('compares two registers, filters payment methods and keeps the selected register', () => {
+    ANSWERS['settings:terminal:r2'] = readTerminalConfig({
+      config: { config_name: 'Back', idle_timeout_minutes: 5 },
+    });
+    try {
+      renderAt('/erp/settings/pos', '/erp/settings/pos', <PosSettingsPage />);
+      expect(screen.getByRole('button', { name: 'Copy register link' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('switch', { name: 'Enabled methods only' }));
+      expect(screen.queryByText('Check off')).toBeNull();
+      fireEvent.change(screen.getByRole('combobox', { name: 'Compare register' }), {
+        target: { value: 'r2' },
+      });
+      expect(screen.getByRole('table', { name: 'Register differences' }).textContent).toContain(
+        'Locks after idle (minutes)Default5',
+      );
+      expect(screen.getByRole('combobox', { name: 'Register' })).toHaveProperty('value', 'r1');
+    } finally {
+      delete ANSWERS['settings:terminal:r2'];
+    }
+  });
+
+  it('withholds stale feature switches and register configuration after a failed refresh', () => {
+    stale.add('settings:pos-features');
+    stale.add('settings:terminal:');
+    renderAt('/erp/settings/pos', '/erp/settings/pos', <PosSettingsPage />);
+    expect(screen.queryByRole('switch', { name: 'Gift cards' })).toBeNull();
+    expect(screen.getByText('Could not load this register’s settings')).toBeTruthy();
+    expect(screen.queryByText('Check off')).toBeNull();
+  });
+
   it('loads a deep-linked register outside the first page and offers search on large workspaces', () => {
     const previous = ANSWERS['settings:registers'];
     try {

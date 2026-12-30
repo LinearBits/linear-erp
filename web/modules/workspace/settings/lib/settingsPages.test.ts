@@ -22,6 +22,7 @@ import {
   describeConfigValue,
   readFeatureSwitches,
   readRegisters,
+  compareTerminalSettings,
   readTerminalConfig,
 } from './posSettings';
 import { dayMediumLabel } from '@erp/kit/days';
@@ -222,6 +223,17 @@ describe('POS settings', () => {
     expect(describeConfigValue({ a: true })).toBe('1 option, 1 on');
     expect(describeConfigValue({ a: false, b: false })).toBe('2 options');
     expect(describeConfigValue({})).toBe('Defaults');
+  });
+
+  it('shows only differing register settings, including options on just one till', () => {
+    const left = readTerminalConfig({ config: { config_name: 'Till', idle_timeout_minutes: 10 } });
+    const right = readTerminalConfig({
+      config: { config_name: 'Till', idle_timeout_minutes: 10, quick_actions: ['sale'] },
+    });
+    expect(compareTerminalSettings(left, right)).toEqual([
+      { key: 'quick_actions', label: 'Quick actions', current: 'Default', other: '1 item' },
+    ]);
+    expect(compareTerminalSettings(left, left)).toEqual([]);
   });
 
   it('reads the registers a till config can be shown for', () => {
