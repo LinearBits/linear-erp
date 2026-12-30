@@ -35,6 +35,7 @@ export function NewWebhookForm({
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
+  const submitting = useRef(false);
   const eventsErrorId = useId();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -58,9 +59,15 @@ export function NewWebhookForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting.current) return;
     const address = url.trim();
     if (!/^https:\/\//i.test(address)) {
       reject('url', 'The address must start with https://.');
+      return;
+    }
+    const parsed = URL.canParse(address) ? new URL(address) : null;
+    if (!parsed || parsed.username || parsed.password || parsed.hash || /[\s\\]/.test(address)) {
+      reject('url', 'Enter a valid HTTPS endpoint without credentials or a fragment.');
       return;
     }
     const badSecret = secretProblem(secret.trim());
@@ -74,6 +81,7 @@ export function NewWebhookForm({
     }
     setInvalid(null);
     setError(null);
+    submitting.current = true;
     onBusy(true);
     try {
       const cleanName = name.trim();
@@ -88,6 +96,7 @@ export function NewWebhookForm({
     } catch (err) {
       setError(errorText(err, 'Could not add the webhook.'));
     } finally {
+      submitting.current = false;
       onBusy(false);
     }
   };

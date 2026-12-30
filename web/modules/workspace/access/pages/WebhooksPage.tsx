@@ -1,15 +1,26 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { WebhookIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyStatePresentational, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  INPUT_CLS,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
+import { matchTerms } from '@erp/kit/termSearch';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { firstControl, useFocusRescue } from '@erp/components/focusRescue';
-import { LoadFailed } from '@erp/components/HubParts';
+import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -52,6 +63,13 @@ type Pending = { readonly kind: 'pause' | 'resume' | 'delete'; readonly hook: We
  * event. The page lives in the URL; `n` adds a webhook.
  */
 export default function WebhooksPage() {
+  const companyId = useErpCompanyId();
+  const can = useErpCan();
+  if (!can('settings:configure')) return null;
+  return <CompanyWebhooks key={companyId} />;
+}
+
+function CompanyWebhooks() {
   const toast = useToast();
   const formId = useId();
   const [page, setPage] = usePageParam();
@@ -61,6 +79,10 @@ export default function WebhooksPage() {
   const [pending, setPending] = useState<Pending>(null);
   const [testing, setTesting] = useState<WebhookRow | null>(null);
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [event, setEvent] = useState('');
+  const submitting = useRef(false);
   const [allEvents, setAllEvents] = useScreenPref<boolean>('allEvents', false);
   const { guard, prompt } = useUnsavedChanges(sheetOpen && draftDirty);
   const closeSheet = () =>
@@ -69,17 +91,41 @@ export default function WebhooksPage() {
       setSheetOpen(false);
     });
 
-  const hooks = useErpResource(`access:webhooks:${page - 1}`, (signal) =>
+  const hooks = useReviewResource(`access:webhooks:${page - 1}`, (signal) =>
     callErpFunction<WebhookList | null>('listWebhooks', { page, size: PAGE_SIZE }, signal),
   );
   const rows = hooks.data?.items ?? [];
   const total = hooks.data?.total ?? rows.length;
+  const error = hooks.lastError ?? hooks.error;
+  const ready = Boolean(hooks.data && !hooks.loading && !error);
+  const validPending = pending && ready && rows.includes(pending.hook);
+  const validTesting = testing && ready && rows.includes(testing);
+  const matches = matchTerms(search);
+  const visible = rows.filter(
+    (hook) =>
+      (!status || hook.status === status) &&
+      (!event || hook.events?.includes(event)) &&
+      matches(hook.name ?? '', hook.url),
+  );
+  const events = [...new Set(rows.flatMap((hook) => hook.events ?? []))].sort();
+  const filtering = Boolean(search.trim() || status || event);
+  const resetFilters = () => {
+    setSearch('');
+    setStatus('');
+    setEvent('');
+  };
+  useEffect(() => {
+    if (pending && !validPending) setPending(null);
+    if (testing && !validTesting) setTesting(null);
+    if (ready && page > 1 && rows.length === 0) setPage(Math.max(1, Math.ceil(total / PAGE_SIZE)));
+  }, [pending, validPending, testing, validTesting, page, ready, rows.length, total, setPage]);
   const eventLimit = allEvents ? Number.POSITIVE_INFINITY : MAX_EVENT_CHIPS;
   const listRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(listRef);
 
   const act = async () => {
-    if (!pending) return;
+    if (!pending || !validPending || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
       if (pending.kind === 'delete') {
@@ -97,17 +143,19 @@ export default function WebhooksPage() {
         );
       }
       invalidateErpResources('access:webhooks');
+      invalidateErpResources(`access:webhook:${pending.hook.id}`);
       setPending(null);
     } catch (err) {
       toast.push(errorText(err, 'Could not change the webhook.'), 'error');
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   };
 
   const openSheet = () => setSheetOpen(true);
   const firstVisit =
-    hooks.data !== undefined && !hooks.error && page === 1 && rows.length === 0 && total === 0;
+    hooks.data !== undefined && !error && page === 1 && rows.length === 0 && total === 0;
 
   const columns: DataTableColumn<WebhookRow>[] = [
     {
@@ -181,6 +229,7 @@ export default function WebhooksPage() {
           <Btn
             size="xs"
             aria-label={`Send a test event to ${hostOf(hook.url)}`}
+            disabled={!ready || busy}
             onClick={() => setTesting(hook)}
           >
             Test
@@ -188,6 +237,7 @@ export default function WebhooksPage() {
           <Btn
             size="xs"
             aria-label={`${hook.status === 'active' ? 'Pause' : 'Resume'} the webhook to ${hostOf(hook.url)}`}
+            disabled={!ready || busy}
             onClick={() =>
               setPending({ kind: hook.status === 'active' ? 'pause' : 'resume', hook })
             }
@@ -198,6 +248,7 @@ export default function WebhooksPage() {
             size="xs"
             variant="danger"
             aria-label={`Delete the webhook to ${hostOf(hook.url)}`}
+            disabled={!ready || busy}
             onClick={() => setPending({ kind: 'delete', hook })}
           >
             Delete
@@ -215,7 +266,14 @@ export default function WebhooksPage() {
       title="Webhooks"
       description="Addresses this company posts its events to, as they happen."
       actions={
-        <RefreshButton loading={hooks.loading} onClick={hooks.reload} updatedAt={hooks.updatedAt} />
+        <RefreshButton
+          loading={hooks.loading}
+          onClick={() => {
+            hooks.reload();
+            invalidateErpResources('access:webhook-dead-letters');
+          }}
+          updatedAt={hooks.updatedAt}
+        />
       }
     >
       <ErpStack>
@@ -223,9 +281,44 @@ export default function WebhooksPage() {
           <ErpToolbar
             label="Webhook options"
             start={
-              <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
-                {hooks.data ? showingOf(rows.length, total, 'webhook') : ''}
-              </p>
+              <>
+                <SearchField
+                  label="Search webhooks on this page"
+                  placeholder="Name or endpoint"
+                  value={search}
+                  onChange={setSearch}
+                />
+                <select
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  aria-label="Webhook status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="">Any status</option>
+                  <option value="active">On</option>
+                  <option value="disabled">Paused</option>
+                </select>
+                <select
+                  className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                  aria-label="Webhook event"
+                  value={event}
+                  onChange={(e) => setEvent(e.target.value)}
+                >
+                  <option value="">Any event</option>
+                  {events.map((item) => (
+                    <option key={item} value={item}>
+                      {webhookEventLabel(item)}
+                    </option>
+                  ))}
+                </select>
+                <p className={cn(chromeText.xs, 'text-ink3 tabular-nums')} aria-live="polite">
+                  {hooks.data
+                    ? filtering
+                      ? `${formatCount(visible.length)} of ${formatCount(rows.length)} on this page`
+                      : showingOf(rows.length, total, 'webhook')
+                    : ''}
+                </p>
+              </>
             }
             end={
               <>
@@ -239,12 +332,8 @@ export default function WebhooksPage() {
               </>
             }
           />
-          {hooks.error && (
-            <LoadFailed
-              title="Webhooks could not load"
-              error={hooks.error}
-              onRetry={hooks.reload}
-            />
+          {error && (
+            <LoadFailed title="Webhooks could not load" error={error} onRetry={hooks.reload} />
           )}
           {(hooks.data || !hooks.error) && (
             <div ref={listRef} className="erp-stacked-records">
@@ -260,11 +349,20 @@ export default function WebhooksPage() {
                 <DataTable
                   label={LIST_LABEL}
                   columns={columns}
-                  rows={rows}
+                  rows={visible}
                   rowKey={(hook) => hook.id}
                   loading={hooks.loading}
                   failed={Boolean(hooks.error)}
-                  empty={{ icon: <WebhookIcon />, title: 'No webhooks to show here' }}
+                  empty={
+                    filtering
+                      ? noMatchesEmpty({
+                          title: 'No matching webhooks',
+                          hint: 'Change the filters or check another page.',
+                          clearLabel: 'Clear filters',
+                          onClear: resetFilters,
+                        })
+                      : { icon: <WebhookIcon />, title: 'No webhooks to show here' }
+                  }
                 />
               )}
             </div>
@@ -274,12 +372,15 @@ export default function WebhooksPage() {
             total={total}
             size={PAGE_SIZE}
             label="Webhook pages"
-            onPageChange={setPage}
+            onPageChange={(next) => {
+              resetFilters();
+              setPage(next);
+            }}
           />
         </ErpStack>
 
         <DeadLetterQueue
-          pageFailed={Boolean(hooks.error)}
+          pageFailed={Boolean(error)}
           fallback={() => (listRef.current ? firstControl(listRef.current) : null)}
         />
       </ErpStack>
@@ -315,10 +416,10 @@ export default function WebhooksPage() {
       </Sheet>
       {prompt}
 
-      <SendTestSheet hook={testing} onClose={() => setTesting(null)} />
+      <SendTestSheet hook={validTesting ? testing : null} onClose={() => setTesting(null)} />
 
       <ConfirmDialog
-        open={pending !== null}
+        open={Boolean(validPending)}
         title={
           pending?.kind === 'delete'
             ? 'Delete this webhook?'

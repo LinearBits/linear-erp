@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -109,10 +109,14 @@ beforeEach(() => {
       ],
       total: 2,
     },
-    'entity:Company:directory': [
-      { id: 'c-1', name: 'Acme', legal_name: 'Acme Ltd', city: 'Lisbon', currency: 'EUR' },
-      { id: 'c-2', name: 'Bolt', currency: 'GBP', is_active: false },
-    ],
+    'entity:Company:directory': {
+      items: [
+        { id: 'c-1', name: 'Acme', legal_name: 'Acme Ltd', city: 'Lisbon', currency: 'EUR' },
+        { id: 'c-2', name: 'Bolt', currency: 'GBP', is_active: false },
+      ],
+      total: 2,
+      truncated: false,
+    },
   };
 });
 
@@ -240,12 +244,33 @@ describe('Role templates draft', () => {
 });
 
 describe('Webhooks', () => {
+  it('narrows endpoints by name, status and event and cancels a stale pause', () => {
+    const view = renderPage(<WebhooksPage />);
+    fireEvent.change(screen.getByLabelText('Search webhooks on this page'), {
+      target: { value: 'example' },
+    });
+    fireEvent.change(screen.getByLabelText('Webhook event'), { target: { value: 'invoice.paid' } });
+    fireEvent.change(screen.getByLabelText('Webhook status'), { target: { value: 'disabled' } });
+    expect(screen.getByText('No matching webhooks')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.click(screen.getByRole('button', { name: /Pause the webhook/ }));
+    expect(screen.getByRole('alertdialog', { name: 'Pause this webhook?' })).toBeTruthy();
+    mocks.fixtures['access:webhooks:0'] = { items: [], total: 0 };
+    view.rerender(
+      <MemoryRouter>
+        <WebhooksPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('shows every event behind a switch and names each row action', () => {
     renderPage(<WebhooksPage />);
     expect(screen.getByRole('link', { name: 'Deliveries to hooks.example.com' })).toBeTruthy();
-    expect(screen.queryByText('Invoice paid')).toBeNull();
+    const table = within(screen.getByRole('table', { name: 'Webhooks' }));
+    expect(table.queryByText('Invoice paid')).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Show every event' }));
-    expect(screen.getByText('Invoice paid')).toBeTruthy();
+    expect(table.getByText('Invoice paid')).toBeTruthy();
     const retries = screen.getAllByRole('button', {
       name: /^Retry Sale made to hooks\.example\.com, /,
     });

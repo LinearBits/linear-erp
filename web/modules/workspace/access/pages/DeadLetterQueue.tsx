@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { AlertTriangleIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useFocusRescue, type FocusTarget } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpSection } from '@erp/components/PageKit';
@@ -37,7 +38,8 @@ export function DeadLetterQueue({
 }) {
   const toast = useToast();
   const [retryingLogId, setRetryingLogId] = useState<string | null>(null);
-  const deadLetters = useErpResource('access:webhook-dead-letters', (signal) =>
+  const submitting = useRef(false);
+  const deadLetters = useReviewResource('access:webhook-dead-letters', (signal) =>
     callErpFunction<{ items?: readonly DeadLetter[]; total?: number }>(
       'listDeadLetterLogs',
       { page: 1, size: 15 },
@@ -45,11 +47,14 @@ export function DeadLetterQueue({
     ),
   );
   const deadItems = deadLetters.data?.items ?? [];
-  const failed = Boolean(deadLetters.error) && !deadLetters.data;
+  const readError = deadLetters.lastError ?? deadLetters.error;
+  const blocked = Boolean(readError || deadLetters.loading);
   const listRef = useRef<HTMLUListElement>(null);
   const rescue = useFocusRescue(listRef, { fallback });
 
   const retryDeadLetter = async (logId: string) => {
+    if (blocked || submitting.current || !deadItems.some((item) => item.id === logId)) return;
+    submitting.current = true;
     setRetryingLogId(logId);
     try {
       const result = await callErpFunction<{
@@ -59,15 +64,18 @@ export function DeadLetterQueue({
       if (result?.success === false) toast.push(result.message || 'It failed again.', 'error');
       else toast.push('Delivery sent again.', 'success');
       rescue();
+      invalidateErpResources('access:webhook-deliveries:');
+      invalidateErpResources(`access:webhook-log:${logId}`);
       deadLetters.reload();
     } catch (err) {
       toast.push(errorText(err, 'Could not send it again. Try again.'), 'error');
     } finally {
+      submitting.current = false;
       setRetryingLogId(null);
     }
   };
 
-  if (deadItems.length === 0 && !failed) return null;
+  if (deadItems.length === 0 && !readError) return null;
   return (
     <ErpSection
       title="Failed deliveries"
@@ -76,12 +84,12 @@ export function DeadLetterQueue({
       description="Messages the ERP gave up sending. Fix the address that receives them, then send again."
       landmark
     >
-      {failed ? (
+      {readError ? (
         <LoadFailed
           bare
           quiet={pageFailed}
           title="Could not load the failed deliveries"
-          error={deadLetters.error}
+          error={readError}
           onRetry={deadLetters.reload}
         />
       ) : (
@@ -114,7 +122,7 @@ export function DeadLetterQueue({
                 <Btn
                   size="xs"
                   variant="quiet"
-                  disabled={retryingLogId !== null && retryingLogId !== item.id}
+                  disabled={blocked || (retryingLogId !== null && retryingLogId !== item.id)}
                   loading={retryingLogId === item.id}
                   aria-label={deadLetterRetryLabel(item)}
                   icon={<RotateCcwIcon className="size-3" />}

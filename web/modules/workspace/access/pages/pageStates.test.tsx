@@ -244,10 +244,14 @@ beforeEach(() => {
         order: 1,
       },
     ],
-    'entity:Company:directory': [
-      { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
-      { id: 'c-2', name: 'Bolt', currency: 'GBP', is_active: false },
-    ],
+    'entity:Company:directory': {
+      items: [
+        { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR', timezone: 'Europe/Lisbon' },
+        { id: 'c-2', name: 'Bolt', currency: 'GBP', timezone: 'Europe/London', is_active: false },
+      ],
+      total: 2,
+      truncated: false,
+    },
     'access:people::0': {
       items: [
         { id: 'u-1', email: 'ana@acme.io', full_name: 'Ana Lima' },
@@ -628,6 +632,36 @@ describe('Billing', () => {
 });
 
 describe('Company directory', () => {
+  it('filters by currency, time zone and opening rights across cards and table', () => {
+    renderAt(<CompanyDirectoryPage />);
+    const filter = (name: string, value: string) =>
+      fireEvent.change(screen.getByRole('combobox', { name }), { target: { value } });
+    filter('Company currency', 'GBP');
+    expect(screen.getByText('Bolt')).toBeTruthy();
+    expect(screen.queryByText('Acme')).toBeNull();
+    filter('Company time zone', 'Europe/Lisbon');
+    expect(screen.getByText('No company matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(where()).toBe('/');
+    filter('Company access', 'openable');
+    fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+    expect(screen.getByText('Acme')).toBeTruthy();
+    expect(screen.queryByText('Bolt')).toBeNull();
+    expect(queryOf().get('access')).toBe('openable');
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+  });
+
+  it('labels partial company counts and shows the reported workspace total', () => {
+    mocks.fixtures['entity:Company:directory'] = {
+      items: [{ id: 'c-1', name: 'Acme' }],
+      total: 1200,
+      truncated: true,
+    };
+    renderAt(<CompanyDirectoryPage />);
+    expect(screen.getByText(/Counts and filters cover only/)).toBeTruthy();
+    expect(screen.getByLabelText('Companies at a glance').textContent).toContain('1,200');
+  });
+
   it('keeps the search and status in the URL and clears both from the no-matches state', () => {
     renderAt(<CompanyDirectoryPage />, '/?q=zzz&status=inactive');
     expect(screen.getByText('No company matches')).toBeTruthy();

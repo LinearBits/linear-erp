@@ -1,9 +1,19 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Building2Icon, LayoutGridIcon, Table2Icon } from 'lucide-react';
-import { chromeText, cn, EmptyState, EmptyStatePresentational, Skeleton } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  EmptyStatePresentational,
+  INPUT_CLS,
+  Skeleton,
+} from '@linearbits/sdk/ui';
 import { ERP_PATHS } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -70,9 +80,16 @@ const VIEW_OPTIONS = [
   { value: 'table', label: 'Table', icon: Table2Icon },
 ] as const;
 
-async function loadCompanies(signal: AbortSignal): Promise<ErpRecord[]> {
-  const page = await listEntities('Company', { size: 200, sort: 'name', fields: FIELDS, signal });
-  return [...page.items];
+export async function loadCompanies(signal: AbortSignal) {
+  const result = await collectPages((page, size) =>
+    listEntities('Company', { page, size, sort: 'name', fields: FIELDS, signal }),
+  );
+  const unique = new Map(result.items.map((company) => [companyId(company), company]));
+  return {
+    items: [...unique.values()],
+    total: result.total,
+    truncated: result.truncated || unique.size !== result.items.length,
+  };
 }
 
 /**
@@ -89,11 +106,14 @@ export default function CompanyDirectoryPage() {
   const workspaces = useErpWorkspaces();
   const [search, setSearch] = useQueryText('q');
   const [selectedId, setSelectedId] = useQueryParam('company', '');
+  const [currency, setCurrency] = useQueryParam('currency', '');
+  const [timezone, setTimezone] = useQueryParam('timezone', '');
+  const [access, setAccess] = useQueryParam<string>('access', '', { allowed: ['', 'openable'] });
   const [filter, setFilter] = useQueryParam<CompanyStatusFilter>('status', 'all', {
     allowed: FILTER_VALUES,
   });
   const [view, setView] = useViewMode<DirectoryView>(VIEWS, 'cards');
-  const companies = useErpResource('entity:Company:directory', loadCompanies);
+  const companies = useReviewResource('entity:Company:directory', loadCompanies);
   const canCount = can('users:view');
   const members = useErpResource(canCount ? 'access:workspace-members' : null, (signal) =>
     countMembers('', signal),
@@ -105,8 +125,17 @@ export default function CompanyDirectoryPage() {
     () => new Map((bootstrap.data?.companies ?? []).map((c) => [c.id, c])),
     [bootstrap.data],
   );
-  const all = useMemo(() => companies.data ?? [], [companies.data]);
-  const visible = useMemo(() => filterCompanies(all, search, filter), [all, search, filter]);
+  const all = useMemo(() => companies.data?.items ?? [], [companies.data]);
+  const visible = useMemo(
+    () =>
+      filterCompanies(all, search, filter).filter(
+        (company) =>
+          (!currency || str(company, 'currency') === currency) &&
+          (!timezone || str(company, 'timezone') === timezone) &&
+          (!access || openable.has(companyId(company))),
+      ),
+    [all, search, filter, currency, timezone, access, openable],
+  );
   const activeCount = useMemo(() => all.filter(isActiveCompany).length, [all]);
   const currencies = useMemo(() => distinctField(all, 'currency'), [all]);
   const zones = useMemo(() => distinctField(all, 'timezone'), [all]);
@@ -121,20 +150,33 @@ export default function CompanyDirectoryPage() {
   const cursor = useListCursor(visible, keyOf, {
     onOpen: (company) => select(companyId(company)),
   });
+  const clear = () => {
+    setSearch('');
+    setFilter(null, { resets: ['q', 'currency', 'timezone', 'access'] });
+  };
   const filtered = noMatchesEmpty({
     query: search,
-    onClear: () => {
-      setSearch('');
-      setFilter(null);
-    },
+    onClear: clear,
     clearLabel: 'Show every company',
     title: 'No company matches',
-    hint: 'Clear the search or the status filter.',
+    hint: 'Clear the search or filters.',
   });
 
-  const switchTo = (id: string) => {
-    if (!tenantId) return;
-    workspaces.open({ tenantId, companyId: id });
+  const canSwitch = Boolean(
+    selected &&
+    tenantId &&
+    isActiveCompany(selected) &&
+    openable.has(companyId(selected)) &&
+    !bootstrap.loading &&
+    !bootstrap.error &&
+    !bootstrap.lastError &&
+    !companies.loading &&
+    !companies.error &&
+    !companies.lastError,
+  );
+  const switchTo = () => {
+    if (!canSwitch || !selected) return;
+    workspaces.open({ tenantId, companyId: companyId(selected) });
     void navigate(ERP_PATHS.home);
   };
 
@@ -147,10 +189,11 @@ export default function CompanyDirectoryPage() {
       description="Every company in this workspace: where it is, the currency its books are kept in, and who can open it."
       actions={
         <RefreshButton
-          loading={companies.loading}
+          loading={companies.loading || members.loading}
           onClick={() => {
             companies.reload();
             members.reload();
+            bootstrap.reload();
           }}
           updatedAt={canCount ? [companies.updatedAt, members.updatedAt] : companies.updatedAt}
         />
@@ -164,12 +207,25 @@ export default function CompanyDirectoryPage() {
         />
       ) : (
         <ErpStack>
+          {companies.lastError && (
+            <LoadFailed
+              title="Could not refresh companies"
+              error={companies.lastError}
+              onRetry={companies.reload}
+            />
+          )}
+          {companies.data?.truncated && (
+            <p role="status" className={cn(chromeText.sm, 'text-warn')}>
+              {showingOf(all.length, companies.data.total, 'company', 'companies')}. Counts and
+              filters cover only the companies loaded.
+            </p>
+          )}
           <KpiRow label="Companies at a glance" busy={companies.loading || members.loading}>
             {companies.data ? (
               <>
                 <StatTile
                   label="Companies"
-                  value={formatCount(all.length)}
+                  value={formatCount(companies.data.total)}
                   hint="In this workspace"
                 />
                 <StatTile
@@ -229,6 +285,48 @@ export default function CompanyDirectoryPage() {
                     value={filter}
                     onChange={(value) => setFilter(value, { push: true })}
                   />
+                  <select
+                    aria-label="Company currency"
+                    className={cn(INPUT_CLS, 'w-auto')}
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                  >
+                    <option value="">All currencies</option>
+                    {currencies.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Company time zone"
+                    className={cn(INPUT_CLS, 'w-auto max-w-full')}
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                  >
+                    <option value="">All time zones</option>
+                    {zones.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone}
+                      </option>
+                    ))}
+                  </select>
+                  {bootstrap.data && (
+                    <select
+                      aria-label="Company access"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={access}
+                      onChange={(e) => setAccess(e.target.value)}
+                    >
+                      <option value="">All companies</option>
+                      <option value="openable">Companies I can open</option>
+                    </select>
+                  )}
+                  {(search || currency || timezone || access || filter !== 'all') && (
+                    <Btn variant="quiet" onClick={clear}>
+                      Reset filters
+                    </Btn>
+                  )}
                 </>
               }
               end={
@@ -301,8 +399,8 @@ export default function CompanyDirectoryPage() {
             company={selected}
             current={selected.id === currentId}
             isDefault={openable.get(String(selected.id))?.isDefault === true}
-            canSwitch={openable.has(String(selected.id))}
-            onSwitch={() => switchTo(String(selected.id))}
+            canSwitch={canSwitch}
+            onSwitch={switchTo}
           />
         ) : companies.data ? (
           <EmptyState

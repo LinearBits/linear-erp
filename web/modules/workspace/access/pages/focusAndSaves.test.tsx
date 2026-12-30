@@ -142,10 +142,14 @@ beforeEach(() => {
     'access:person:u-1:companies': { companies: [] },
     'access:person:u-1:roles': [],
     'access:person:u-1:sessions': [session('s-1', 'Firefox'), session('s-2', 'Safari')],
-    'entity:Company:directory': [
-      { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
-      { id: 'c-2', name: 'Bolt', currency: 'GBP' },
-    ],
+    'entity:Company:directory': {
+      items: [
+        { id: 'c-1', name: 'Acme', city: 'Lisbon', currency: 'EUR' },
+        { id: 'c-2', name: 'Bolt', currency: 'GBP' },
+      ],
+      total: 2,
+      truncated: false,
+    },
     'access:role-templates': [
       {
         id: 't-1',

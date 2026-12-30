@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { SendIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -104,11 +104,13 @@ function SendTestForm({
   const options = testEventOptions(events);
   const groups = [...new Set(options.map((o) => o.group))];
   const [event, setEvent] = useState(() => defaultTestEvent(events));
+  const sending = useRef(false);
   const [result, setResult] = useState<TestSendResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const send = async () => {
-    if (busy || !event) return;
+    if (busy || sending.current || !event) return;
+    sending.current = true;
     onBusy(true);
     setError(null);
     try {
@@ -122,6 +124,7 @@ function SendTestForm({
       setResult(null);
       setError(errorText(err, 'Could not send the test. Try again.'));
     } finally {
+      sending.current = false;
       onBusy(false);
     }
   };
