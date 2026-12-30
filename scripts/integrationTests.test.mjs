@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createCollector, isMissingDatabaseSkip, parseShard, shardPackages } from './integrationTests.lib.mjs';
+import { createCollector, isDatabaseTestSource, isMissingDatabaseSkip, parseShard, shardPackages } from './integrationTests.lib.mjs';
 
 const packages = [
   { importPath: 'erp/http', weight: 100 },
@@ -55,4 +55,24 @@ test('the collector counts tests, not packages, and keeps the skip reason', () =
   assert.deepEqual(collector.counts, { pass: 1, fail: 1, skip: 1 });
   assert.deepEqual(collector.skips, [{ name: 'erp/a TestSkips', reason: 'a_test.go:9: DATABASE_URL is not set' }]);
   assert.deepEqual(collector.failures.map(({ name }) => name), ['erp/a TestFails', 'erp/a']);
+});
+
+test('database selection includes packages using shared Go test fixtures', () => {
+  const sources = [
+    '//go:build integration\npackage tests',
+    '// Copyright\n//go:build linux && integration\npackage tests',
+    'os.Getenv("OPENAPI_CONTRACT_DATABASE_URL")',
+    'os.LookupEnv("DATABASE_URL")',
+    'pool := testutil.OpenIntegrationPool(t, ctx)',
+    'pool := fixtures.OpenReadCommittedIntegrationPool(t, ctx)',
+    'url := testutil.RequireIntegrationDB(t)',
+    'url := testutil.IntegrationDatabaseURL()',
+    'pool := testutil.OpenIntegrationRLSBypassPool(t, ctx)',
+    'pool := testutil.OpenIntegrationRLSDBPool(t, ctx)',
+    'pool := testutil.OpenIntegrationRLSPool(t, ctx)',
+    'url := testutil.IntegrationRLSDatabaseURL()',
+    'cfg := testutil.IntegrationPoolConfigForDatabase(t, db)',
+  ];
+  for (const source of sources) assert.equal(isDatabaseTestSource(source), true, source);
+  assert.equal(isDatabaseTestSource('testutil.NewMockRepository(t)'), false);
 });

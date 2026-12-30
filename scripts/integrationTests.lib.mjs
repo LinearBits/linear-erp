@@ -1,6 +1,14 @@
 // The rules of scripts/integration-tests.mjs: which packages run in a shard and
 // which skips mean that a test found no database.
 
+export function isDatabaseTestSource(source) {
+  return (
+    /^\s*\/\/go:build[ \t]+.*\bintegration\b/m.test(source) ||
+    /(?:Getenv|LookupEnv)\(\s*"[A-Z_]*DATABASE_URL"\s*\)/.test(source) ||
+    /\.(?:Open(?:ReadCommitted)?Integration\w*Pool|RequireIntegrationDB|Integration(?:RLS)?DatabaseURL|IntegrationPoolConfigForDatabase)\s*\(/.test(source)
+  );
+}
+
 /**
  * Splits packages into `total` shards of about the same number of database test
  * files, and returns shard `index` (1-based). The heaviest package goes first

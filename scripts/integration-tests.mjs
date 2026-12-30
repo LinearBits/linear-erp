@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { createCollector, isMissingDatabaseSkip, parseShard, shardPackages } from './integrationTests.lib.mjs';
+import { createCollector, isDatabaseTestSource, isMissingDatabaseSkip, parseShard, shardPackages } from './integrationTests.lib.mjs';
 
 const backend = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'backend');
 const args = process.argv.slice(2);
@@ -61,10 +61,7 @@ function databasePackages() {
       const weight = (files ?? '')
         .split(' ')
         .filter(Boolean)
-        .filter((file) => {
-          const source = readFileSync(path.join(dir, file), 'utf8');
-          return source.startsWith('//go:build integration') || /Getenv\("[A-Z_]*DATABASE_URL"\)/.test(source);
-        }).length;
+        .filter((file) => isDatabaseTestSource(readFileSync(path.join(dir, file), 'utf8'))).length;
       return { importPath, weight };
     })
     .filter((pkg) => pkg.weight > 0);
