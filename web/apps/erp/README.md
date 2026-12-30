@@ -122,6 +122,9 @@ sheet when you switch sheets. The logged total uses the same counted entries as 
 In Benefits, search plan names, providers, or codes. The annual projection multiplies current
 monthly costs by 12. The table footer and export cover the visible plans.
 
+In Knowledge, jump to an article heading or search within the article. Use Enter and Shift+Enter
+to move between matching text blocks. Copy the article link to open it in the same company.
+
 ### Record details
 
 In a record sheet or review queue, search by field name or displayed value. Pin a field

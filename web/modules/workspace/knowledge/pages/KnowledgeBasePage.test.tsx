@@ -28,7 +28,10 @@ vi.mock('@erp/components/ErpPage', () => ({
     </section>
   ),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpSession: () => ({ status: 'ready', selection: { tenantId: 'shop', companyId: 'north' } }),
+}));
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: (...args: unknown[]) => listEntities(...args) as Promise<unknown>,
   getEntity: (...args: unknown[]) => getEntity(...args) as Promise<unknown>,
@@ -72,6 +75,8 @@ beforeEach(() => {
   getEntity.mockImplementation((_entity: string, id: string) =>
     Promise.resolve({
       ...ARTICLES.find((a) => a.id === id),
+      status: 'published',
+      is_public: true,
       content: `# ${id === 'a1' ? 'Count the cash' : 'Unlock the door'}`,
     }),
   );
@@ -79,6 +84,41 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('KnowledgeBasePage', () => {
+  it('finds matching blocks, jumps to sections and copies a company-scoped article link', async () => {
+    getEntity.mockResolvedValue({
+      ...ARTICLES[0],
+      status: 'published',
+      is_public: true,
+      content: '# Count\n\nFirst step\n\n## Close\n\n- Second step',
+    });
+    const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    renderAt();
+    const search = await screen.findByRole('searchbox', { name: 'Find in article' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Jump to article section' }), {
+      target: { value: '2' },
+    });
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Close' }));
+    fireEvent.change(search, { target: { value: 'step' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    expect(document.activeElement).toBe(screen.getByText('First step'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next match' }));
+    expect(document.activeElement).toBe(screen.getByText('Second step'));
+    fireEvent.click(screen.getByRole('button', { name: 'Copy article link' }));
+    expect(copy).toHaveBeenCalledWith(
+      `${window.location.origin}/erp/knowledge?article=a1&tenant=shop&company=north`,
+    );
+    copy.mockRestore();
+  });
+
+  it('does not show an unpublished article from a direct link', async () => {
+    getEntity.mockResolvedValue({ ...ARTICLES[0], status: 'draft', content: 'Draft text' });
+    renderAt('?article=a1');
+    expect(
+      await screen.findByText('This article is unavailable in the knowledge base.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Draft text')).toBeNull();
+  });
+
   it('lists the published articles and reads the first one', async () => {
     renderAt();
     const list = await screen.findByRole('list', { name: 'Published articles' });
