@@ -351,6 +351,35 @@ describe('Financial statements', () => {
     expect(screen.getAllByText('Operations').length).toBeGreaterThan(0);
   });
 
+  it('filters statements by issues and keeps individual reports on the selected dates', () => {
+    renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
+    fireEvent.click(screen.getByRole('button', { name: 'Needs attention' }));
+    expect(screen.getByText('Trial balance')).toBeTruthy();
+    expect(screen.queryByText('Profit and loss')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-29' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find finance reports' }), {
+      target: { value: 'assets' },
+    });
+    expect(screen.getByText('No matching reports')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find finance reports' }), {
+      target: { value: 'balance sheet' },
+    });
+    expect(screen.getByRole('link', { name: /Balance sheet/ }).getAttribute('href')).toContain(
+      'as_of=2026-11-29',
+    );
+  });
+
+  it('disables the snapshot export when a headline could not be loaded', () => {
+    mocks.failing.add('fn:getTrialBalance:');
+    renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
+    expect(
+      screen.getByRole('button', { name: /Download Financial statements .* as CSV/ }),
+    ).toHaveProperty('disabled', true);
+    const trial = screen.getByRole('link', { name: /Trial balance/ });
+    expect(within(trial).getByText('Figures unavailable')).toBeTruthy();
+  });
+
   it('the statements hub shows each report with its figure and the period for print', () => {
     renderAt(<StatementsHubPage />, '/?from=2026-11-01&to=2026-11-30');
     const list = screen.getByRole('list', { name: 'Finance reports' });

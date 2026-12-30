@@ -18,9 +18,11 @@ import type { PeriodRangeState } from './usePeriodRange';
 export function PeriodControls({
   period,
   withCompare = true,
+  print,
   end,
 }: {
   readonly period: PeriodRangeState;
+  readonly print?: 'params' | undefined;
   readonly withCompare?: boolean | undefined;
   /** Controls pinned to the end of the bar (a view toggle). */
   readonly end?: ReactNode;
@@ -29,6 +31,7 @@ export function PeriodControls({
     <ErpStack tight>
       <ErpToolbar
         label="Period controls"
+        print={print}
         align="end"
         start={
           <>

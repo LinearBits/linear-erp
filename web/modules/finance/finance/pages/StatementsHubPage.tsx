@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -14,19 +14,20 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpEmpty, ErpGrid, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { Segments } from '@erp/components/Segments';
+import { SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import type { AgingReportResponse } from '../lib/aging';
 import { financePath } from '../lib/links';
-import { PERIOD_PRESETS, rangeTitle, type PeriodPreset } from '../lib/periods';
+import { rangeTitle } from '../lib/periods';
 import {
   num,
   type BalanceSheet,
@@ -35,6 +36,7 @@ import {
   type TrialBalance,
 } from '../lib/statements';
 import { BalanceChip } from '../components/ReportParts';
+import { PeriodControls } from '../components/PeriodControls';
 import { usePeriodRange } from '../components/usePeriodRange';
 import { useStatement } from '../components/useStatement';
 
@@ -59,27 +61,31 @@ function spendingTotals(data: BudgetTotals): { budgeted: number; actual: number 
   };
 }
 
+interface Card {
+  readonly to: string;
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly description: string;
+  readonly amount?: number | undefined;
+  readonly detail?: string | undefined;
+  readonly loading?: boolean | undefined;
+  readonly failed?: boolean | undefined;
+  readonly attention?: boolean | undefined;
+  readonly badge?: ReactNode;
+}
+
 function ReportCard({
   to,
   icon: Icon,
   title,
   description,
-  value,
+  amount,
   detail,
   loading,
   failed,
   badge,
-}: {
-  readonly to: string;
-  readonly icon: LucideIcon;
-  readonly title: string;
-  readonly description: string;
-  readonly value?: string | undefined;
-  readonly detail?: string | undefined;
-  readonly loading?: boolean | undefined;
-  readonly failed?: boolean | undefined;
-  readonly badge?: ReactNode;
-}) {
+  currency,
+}: Card & { readonly currency: string | undefined }) {
   return (
     <li className="min-w-0">
       <Link
@@ -105,7 +111,7 @@ function ReportCard({
             className="mt-0.5 size-3.5 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5 group-hover:text-[var(--eh-ink,var(--accent))] motion-reduce:transition-none"
           />
         </span>
-        {(value !== undefined || loading || failed) && (
+        {(amount !== undefined || loading || failed) && (
           <span className="mt-auto flex flex-wrap items-end gap-x-2 gap-y-1">
             {loading ? (
               <Skeleton className="h-6 w-28" ariaLabel={`Loading ${title}`} />
@@ -114,7 +120,7 @@ function ReportCard({
             ) : (
               <>
                 <span className="text-[length:var(--fs-xl)] leading-tight font-semibold text-ink tabular-nums">
-                  {value}
+                  {formatMoney(amount ?? 0, currency)}
                 </span>
                 {badge}
                 {detail && <span className={cn(chromeText.xs, 'w-full text-ink3')}>{detail}</span>}
@@ -138,6 +144,8 @@ export default function StatementsHubPage() {
   const enabled = bootstrap?.enabledModules;
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
+  const [search, setSearch] = useState('');
+  const [issuesOnly, setIssuesOnly] = useState(false);
   const period = usePeriodRange('ytd', 'off');
   const range = period.problem ? null : period.range;
   const canJournals = can('journalentry:view');
@@ -153,30 +161,30 @@ export default function StatementsHubPage() {
   );
   const cf = useStatement<CashFlow>('getCashFlow', canJournals ? span : null);
   const tb = useStatement<TrialBalance>('getTrialBalance', canJournals ? span : null);
-  const ar = useErpResource<AgingReportResponse>(
+  const ar = useReviewResource<AgingReportResponse>(
     canInvoices && range ? `fn:getARAgingReport:${range.to}` : null,
     (signal) =>
       callErpFunction<AgingReportResponse>('getARAgingReport', { date_to: range?.to }, signal),
   );
-  const ap = useErpResource<AgingReportResponse>(
+  const ap = useReviewResource<AgingReportResponse>(
     canInvoices && range ? `fn:getAPAgingReport:${range.to}` : null,
     (signal) =>
       callErpFunction<AgingReportResponse>('getAPAgingReport', { date_to: range?.to }, signal),
   );
   const year = Number((range?.to ?? period.today).slice(0, 4));
-  const budget = useErpResource<BudgetTotals>(
+  const budget = useReviewResource<BudgetTotals>(
     canBudget ? `fn:getBudgetVsActual:${year}` : null,
     (signal) => callErpFunction<BudgetTotals>('getBudgetVsActual', { fiscal_year: year }, signal),
   );
 
   const pastDue = (report: AgingReportResponse | undefined) => {
-    if (!report) return 0;
+    if (!report || report.incomplete || !report.bucket_order?.length) return undefined;
     const order = report.bucket_order ?? [];
     return order.slice(1).reduce((sum, key) => sum + num(report.buckets?.[key]), 0);
   };
   const title = range ? rangeTitle(range.from, range.to) : '';
   const canTax = can('taxreport:view');
-  const anyReport = canJournals || canInvoices || canBudget || canTax;
+
   const resources = [pl, bs, cf, tb, ar, ap, budget];
   const readTimes = [
     ...(canJournals && range ? [pl, bs, cf, tb] : []),
@@ -187,6 +195,135 @@ export default function StatementsHubPage() {
     for (const r of resources) r.reload();
   };
 
+  const cards: Card[] = [];
+  const status = (read: {
+    error: unknown;
+    lastError?: unknown;
+    loading: boolean;
+    data: unknown;
+  }) => ({
+    loading: read.loading,
+    failed: Boolean(read.error || read.lastError || (!read.loading && !read.data && range)),
+  });
+  if (canJournals) {
+    cards.push(
+      {
+        to: financePath('profit-loss', query),
+        icon: TrendingUpIcon,
+        title: 'Profit and loss',
+        description: 'Revenue less cost of sales and expenses',
+        amount: pl.data ? num(pl.data.net_profit) : undefined,
+        detail: pl.data ? `Net profit on ${money(num(pl.data.total_revenue))} revenue` : undefined,
+        ...status(pl),
+        attention: !!pl.data && num(pl.data.net_profit) < 0,
+      },
+      {
+        to: financePath('balance-sheet', range ? { as_of: range.to } : {}),
+        icon: ScaleIcon,
+        title: 'Balance sheet',
+        description: 'What the company owns and owes',
+        amount: bs.data ? num(bs.data.total_assets) : undefined,
+        detail: bs.data ? `Total assets, equity ${money(num(bs.data.total_equity))}` : undefined,
+        badge: bs.data ? <BalanceChip balanced={bs.data.is_balanced} /> : null,
+        ...status(bs),
+        attention: bs.data?.is_balanced === false,
+      },
+      {
+        to: financePath('cash-flow', query),
+        icon: WavesIcon,
+        title: 'Cash flow',
+        description: 'Cash from operations, investing, financing',
+        amount: cf.data ? num(cf.data.closing_cash) : undefined,
+        detail: cf.data
+          ? `Cash at the end, ${num(cf.data.net_cash_change) >= 0 ? 'up' : 'down'} ${money(Math.abs(num(cf.data.net_cash_change)))}`
+          : undefined,
+        ...status(cf),
+        attention: !!cf.data && num(cf.data.closing_cash) < 0,
+      },
+      {
+        to: financePath('trial-balance', query),
+        icon: FileSpreadsheetIcon,
+        title: 'Trial balance',
+        description: "Every account's debits against credits",
+        amount: tb.data ? num(tb.data.total_debit) : undefined,
+        detail: tb.data ? 'Total debits in the period' : undefined,
+        badge: tb.data ? <BalanceChip balanced={tb.data.is_balanced} /> : null,
+        ...status(tb),
+        attention: tb.data?.is_balanced === false,
+      },
+    );
+  }
+  if (canInvoices) {
+    for (const [report, path, label, description] of [
+      [ar, 'ar-aging', 'Receivables aging', 'Customer balances by days past due'],
+      [ap, 'ap-aging', 'Payables aging', 'Supplier balances by days past due'],
+    ] as const) {
+      const overdue = pastDue(report.data);
+      cards.push({
+        to: financePath(path, range ? { as_of: range.to } : {}),
+        icon: HourglassIcon,
+        title: label,
+        description,
+        amount: report.data?.total_outstanding,
+        detail: overdue === undefined ? undefined : `${money(overdue)} past due`,
+        ...status(report),
+        failed: status(report).failed || Boolean(report.data?.incomplete),
+        attention: overdue !== undefined && overdue > 0,
+      });
+    }
+  }
+  if (canJournals) {
+    cards.push({
+      to: financePath('account-ledger', query),
+      icon: BookOpenTextIcon,
+      title: 'Account ledger',
+      description: "One account's postings with a running balance",
+    });
+    if ((bootstrap?.companies ?? []).length > 1) {
+      cards.push(
+        {
+          to: financePath('companies-together', query),
+          icon: Building2Icon,
+          title: 'Companies together',
+          description: 'Profit and loss and trial balance of your companies, added up',
+        },
+        {
+          to: financePath('between-companies'),
+          icon: Building2Icon,
+          title: 'Between companies',
+          description: 'What your companies sell, owe and pay for each other',
+        },
+      );
+    }
+  }
+  if (canBudget) {
+    const totals = budget.data ? spendingTotals(budget.data) : undefined;
+    cards.push({
+      to: `${erpModulePath('budgeting', 'budget-vs-actual')}?year=${year}`,
+      icon: PiggyBankIcon,
+      title: 'Budget against actual',
+      description: `Budget lines of ${year} against the ledger`,
+      amount: totals?.actual,
+      detail: totals ? `Spent of ${money(totals.budgeted)} budgeted for costs` : undefined,
+      ...status(budget),
+      attention: !!totals && totals.actual > totals.budgeted,
+    });
+  }
+  if (canTax)
+    cards.push({
+      to: financePath('tax-compliance'),
+      icon: FileSpreadsheetIcon,
+      title: 'Tax compliance',
+      description: 'Returns to generate, file, and have accepted',
+    });
+  const term = search.trim().toLowerCase();
+  const visible = cards.filter(
+    (card) =>
+      (!issuesOnly || card.attention || card.failed) &&
+      (!term || (card.title + ' ' + card.description).toLowerCase().includes(term)),
+  );
+  const figures = visible.filter((card) => card.amount !== undefined);
+
   return (
     <ErpPage
       size="large"
@@ -195,169 +332,90 @@ export default function StatementsHubPage() {
       title="Financial statements"
       description="Every finance report with its headline figure for the period. Open one for the full statement."
       actions={
-        <RefreshButton
-          loading={resources.some((r) => r.loading)}
-          onClick={reload}
-          updatedAt={readTimes}
-        />
+        <>
+          <ReportCsvButton
+            title={`Financial statements ${title}`}
+            header={['Report', 'Period', 'Amount', 'Currency', 'Details']}
+            rows={() =>
+              figures.map((card) => [
+                card.title,
+                card.title === 'Budget against actual' ? String(year) : title,
+                String(card.amount),
+                currency ?? '',
+                card.detail ?? '',
+              ])
+            }
+            disabled={
+              !range || !figures.length || visible.some((card) => card.loading || card.failed)
+            }
+          />
+          <RefreshButton
+            loading={resources.some((r) => r.loading)}
+            onClick={reload}
+            updatedAt={readTimes}
+          />
+        </>
       }
     >
       <ErpStack>
-        <ErpToolbar
-          label="Period controls"
+        <PeriodControls
+          period={period}
+          withCompare={false}
+          end={<span className={cn(chromeText.xs, 'text-ink3')}>{title}</span>}
           print="params"
-          start={
-            <>
-              <Segments<PeriodPreset | 'custom'>
-                label="Statements period"
-                options={PERIOD_PRESETS}
-                value={period.preset ?? 'custom'}
-                onChange={(value) => {
-                  if (value !== 'custom') period.setPreset(value);
-                }}
-              />
-              {title && <span className={cn(chromeText.xs, 'text-ink3')}>{title}</span>}
-            </>
-          }
         />
-
-        {!anyReport ? (
+        {cards.length > 0 && (
+          <ErpToolbar
+            label="Report filters"
+            start={
+              <>
+                <SearchField
+                  label="Find finance reports"
+                  placeholder="Report or description"
+                  value={search}
+                  onChange={setSearch}
+                />
+                <Btn
+                  variant={issuesOnly ? 'primary' : 'quiet'}
+                  aria-pressed={issuesOnly}
+                  onClick={() => setIssuesOnly(!issuesOnly)}
+                >
+                  Needs attention
+                </Btn>
+                {(term || issuesOnly) && (
+                  <Btn
+                    variant="quiet"
+                    onClick={() => {
+                      setSearch('');
+                      setIssuesOnly(false);
+                    }}
+                  >
+                    Clear filters
+                  </Btn>
+                )}
+              </>
+            }
+          />
+        )}
+        {!cards.length ? (
           <ErpEmpty
             className="py-3"
             icon={<FileBarChartIcon />}
             title="No finance report is open to you"
             hint="Reports need access to journals, invoices, budgets, or tax returns. Ask a finance administrator."
           />
+        ) : !visible.length ? (
+          <ErpEmpty
+            className="py-3"
+            icon={<FileBarChartIcon />}
+            title="No matching reports"
+            hint="Clear the filters to see all available reports."
+          />
         ) : (
           <ErpGrid as="ul" min="15rem" label="Finance reports">
-            {canJournals && (
-              <>
-                <ReportCard
-                  to={financePath('profit-loss', query)}
-                  icon={TrendingUpIcon}
-                  title="Profit and loss"
-                  description="Revenue less cost of sales and expenses"
-                  value={pl.data ? money(num(pl.data.net_profit)) : undefined}
-                  detail={
-                    pl.data
-                      ? `Net profit on ${money(num(pl.data.total_revenue))} revenue`
-                      : undefined
-                  }
-                  loading={pl.loading && !pl.data}
-                  failed={Boolean(pl.error) && !pl.data}
-                />
-                <ReportCard
-                  to={financePath('balance-sheet', range ? { as_of: range.to } : {})}
-                  icon={ScaleIcon}
-                  title="Balance sheet"
-                  description="What the company owns and owes"
-                  value={bs.data ? money(num(bs.data.total_assets)) : undefined}
-                  detail={
-                    bs.data ? `Total assets; equity ${money(num(bs.data.total_equity))}` : undefined
-                  }
-                  badge={bs.data ? <BalanceChip balanced={bs.data.is_balanced} /> : null}
-                  loading={bs.loading && !bs.data}
-                  failed={Boolean(bs.error) && !bs.data}
-                />
-                <ReportCard
-                  to={financePath('cash-flow', query)}
-                  icon={WavesIcon}
-                  title="Cash flow"
-                  description="Cash from operations, investing, financing"
-                  value={cf.data ? money(num(cf.data.closing_cash)) : undefined}
-                  detail={
-                    cf.data
-                      ? `Cash at the end; ${num(cf.data.net_cash_change) >= 0 ? 'up' : 'down'} ${money(Math.abs(num(cf.data.net_cash_change)))}`
-                      : undefined
-                  }
-                  loading={cf.loading && !cf.data}
-                  failed={Boolean(cf.error) && !cf.data}
-                />
-                <ReportCard
-                  to={financePath('trial-balance', query)}
-                  icon={FileSpreadsheetIcon}
-                  title="Trial balance"
-                  description="Every account's debits against credits"
-                  value={tb.data ? money(num(tb.data.total_debit)) : undefined}
-                  detail={tb.data ? 'Total debits in the period' : undefined}
-                  badge={tb.data ? <BalanceChip balanced={tb.data.is_balanced} /> : null}
-                  loading={tb.loading && !tb.data}
-                  failed={Boolean(tb.error) && !tb.data}
-                />
-              </>
-            )}
-            {canInvoices && (
-              <>
-                <ReportCard
-                  to={financePath('ar-aging', range ? { as_of: range.to } : {})}
-                  icon={HourglassIcon}
-                  title="Receivables aging"
-                  description="Customer balances by days past due"
-                  value={ar.data ? money(num(ar.data.total_outstanding)) : undefined}
-                  detail={ar.data ? `${money(pastDue(ar.data))} past due` : undefined}
-                  loading={ar.loading && !ar.data}
-                  failed={Boolean(ar.error) && !ar.data}
-                />
-                <ReportCard
-                  to={financePath('ap-aging', range ? { as_of: range.to } : {})}
-                  icon={HourglassIcon}
-                  title="Payables aging"
-                  description="Supplier balances by days past due"
-                  value={ap.data ? money(num(ap.data.total_outstanding)) : undefined}
-                  detail={ap.data ? `${money(pastDue(ap.data))} past due` : undefined}
-                  loading={ap.loading && !ap.data}
-                  failed={Boolean(ap.error) && !ap.data}
-                />
-              </>
-            )}
-            {canJournals && (
-              <ReportCard
-                to={financePath('account-ledger', query)}
-                icon={BookOpenTextIcon}
-                title="Account ledger"
-                description="One account's postings with a running balance"
-              />
-            )}
-            {canJournals && (bootstrap?.companies ?? []).length > 1 && (
-              <ReportCard
-                to={financePath('companies-together', query)}
-                icon={Building2Icon}
-                title="Companies together"
-                description="Profit and loss and trial balance of your companies, added up"
-              />
-            )}
-            {canJournals && (bootstrap?.companies ?? []).length > 1 && (
-              <ReportCard
-                to={financePath('between-companies')}
-                icon={Building2Icon}
-                title="Between companies"
-                description="What your companies sell, owe and pay for each other"
-              />
-            )}
-            {canBudget && (
-              <ReportCard
-                to={`${erpModulePath('budgeting', 'budget-vs-actual')}?year=${year}`}
-                icon={PiggyBankIcon}
-                title="Budget against actual"
-                description={`Budget lines of ${year} against the ledger`}
-                value={budget.data ? money(spendingTotals(budget.data).actual) : undefined}
-                detail={
-                  budget.data
-                    ? `Spent of ${money(spendingTotals(budget.data).budgeted)} budgeted for costs`
-                    : undefined
-                }
-                loading={budget.loading && !budget.data}
-                failed={Boolean(budget.error) && !budget.data}
-              />
-            )}
-            {canTax && (
-              <ReportCard
-                to={financePath('tax-compliance')}
-                icon={FileSpreadsheetIcon}
-                title="Tax compliance"
-                description="Returns to generate, file, and have accepted"
-              />
-            )}
+            {visible.map((card) => (
+              <ReportCard key={card.to} {...card} currency={currency} />
+            ))}
           </ErpGrid>
         )}
       </ErpStack>
