@@ -1,161 +1,149 @@
 // @vitest-environment happy-dom
-import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
-import { usePageShortcuts } from '@erp/components/pageKeys';
-
-const announce = vi.hoisted(() => vi.fn());
-const writes = vi.hoisted(() => ({
-  toast: vi.fn(),
-  cancel: vi.fn(),
-  replace: vi.fn(),
-  breakage: vi.fn(),
-}));
-vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import {
   announce,
-  useToast: () => ({ push: writes.toast }),
-}));
-
-const reload = vi.fn();
-const list: {
-  data: unknown;
-  error: string | null;
-  retrying: boolean;
-  pages: Record<number, unknown>;
-} = {
-  data: undefined,
-  error: null,
-  retrying: false,
-  pages: {},
-};
-const opened: { error: string | null } = { error: null };
-const FIGURES = {
-  total: 3,
-  active: 2,
-  outstanding: 20,
-  owedCards: 1,
-  expiredValue: 35,
-  expiredCards: 1,
-  recognizedValue: 0,
-  recognizedCards: 0,
-  fresh: 0,
-};
-const figures: { data: unknown; error: string | null } = {
-  data: FIGURES,
-  error: null,
-};
-const resource = (data: unknown, error: string | null = null, retrying = false) => ({
-  data,
-  error: retrying ? null : error,
-  errorStatus: null,
-  loading: retrying,
-  lastError: error,
+  CARD,
+  figures,
+  FIGURES,
+  list,
+  opened,
+  pageTree,
   reload,
-  updatedAt: data === undefined ? null : Date.now() - 120_000,
-});
-
-vi.mock('../lib/giftCardsApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../lib/giftCardsApi')>()),
-  useGiftCardFigures: () => resource(figures.data, figures.error),
-  useGiftCardPage: (_status: string, _q: string, page: number) =>
-    resource(list.pages[page] ?? list.data, list.error, list.retrying),
-  useGiftCard: (cardId: string) => resource(undefined, cardId ? opened.error : null),
-  useCardLedger: () => resource({ rows: [], cards: {} }),
-  cancelGiftCard: writes.cancel,
-  replaceGiftCard: writes.replace,
-  recognizeGiftCardBreakage: writes.breakage,
-  invalidateGiftCards: vi.fn(),
-  useOpenDrawers: () => resource({ items: [], total: 0 }),
-  useBalanceCheck: () => resource(undefined),
-}));
-vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpCan: () => () => true,
-  useErpCurrency: () => 'USD',
-}));
-vi.mock('@erp/components/RefPicker', () => ({
-  RefPicker: ({ label }: { readonly label: string }) => <input aria-label={label} />,
-}));
-vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({
-    title,
-    actions,
-    children,
-  }: {
-    readonly title: string;
-    readonly actions?: ReactNode;
-    readonly children: ReactNode;
-  }) => (
-    <section aria-label={title}>
-      {actions}
-      {children}
-    </section>
-  ),
-}));
-
-import GiftCardsPage from './GiftCardsPage';
-
-const CARD = {
-  id: 'g1',
-  card_number: 'GC-0001',
-  balance: 20,
-  initial_balance: 50,
-};
-
-afterEach(() => {
-  cleanup();
-  reload.mockClear();
-  announce.mockClear();
-  writes.toast.mockClear();
-  writes.cancel.mockReset();
-  writes.replace.mockReset();
-  writes.breakage.mockReset();
-  list.data = undefined;
-  list.error = null;
-  list.retrying = false;
-  list.pages = {};
-  opened.error = null;
-  figures.data = FIGURES;
-  figures.error = null;
-  updateErpPrefs(() => DEFAULT_ERP_PREFS);
-});
-
-function Search() {
-  const navigate = useNavigate();
-  return (
-    <>
-      <output data-testid="search">{useLocation().search}</output>
-      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
-        Go back
-      </button>
-    </>
-  );
-}
-
-function Shortcuts() {
-  const keys = usePageShortcuts().map((item) => `${item.key}: ${item.label}`);
-  return <output data-testid="shortcuts">{keys.join(' | ')}</output>;
-}
-
-function pageTree(...at: readonly string[]) {
-  return (
-    <MemoryRouter initialEntries={at.length > 0 ? [...at] : ['/']}>
-      <GiftCardsPage />
-      <Search />
-      <Shortcuts />
-    </MemoryRouter>
-  );
-}
-
-function renderPage(...at: readonly string[]) {
-  return render(pageTree(...at));
-}
-
-const search = () => screen.getByTestId('search').textContent;
+  renderPage,
+  search,
+  writes,
+} from './GiftCardsPage.fixture';
 
 describe('GiftCardsPage', () => {
+  it('invalidates a cancellation review if the card balance changes', () => {
+    list.data = { items: [{ ...CARD, balance: 0 }], total: 1 };
+    const view = renderPage('/?record=g1');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel card' }));
+    list.data = { items: [CARD], total: 1 };
+    view.rerender(pageTree('/?record=g1'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(writes.cancel).not.toHaveBeenCalled();
+  });
+
+  it('stops a pending recognition check when the displayed figures change', async () => {
+    let finish!: (data: unknown) => void;
+    writes.outstanding.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const view = renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Recognize expired balances' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Recognize \$/ }));
+    figures.data = { ...FIGURES, expiredValue: 80 };
+    view.rerender(pageTree());
+    await act(async () => finish(FIGURES));
+    expect(writes.breakage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('resets paging on issue date sort and filters the current page with separate currency totals', () => {
+    list.data = {
+      items: [
+        { ...CARD, currency: 'USD', expiry_date: '2020-01-01' },
+        { ...CARD, id: 'g2', card_number: 'GC-0002', currency: 'EUR', balance: 10 },
+      ],
+      total: 30,
+    };
+    renderPage('/?page=1');
+    fireEvent.change(screen.getByLabelText('Issue date order'), { target: { value: 'oldest' } });
+    expect(search()).toBe('?order=oldest');
+    expect(screen.getByText(/Shown balances/).textContent).toMatch(/20.*10/);
+    fireEvent.change(screen.getByLabelText('Filter this page'), { target: { value: 'expired' } });
+    expect(screen.getByText('1 of 2 cards on this page')).toBeTruthy();
+    expect(screen.getByText(/Shown balances/).textContent).not.toContain('10');
+    expect(screen.queryByText('GC-0002')).toBeNull();
+  });
+
+  it('selects neighboring cards and refreshes the exact card in the sheet', () => {
+    list.data = { items: [CARD, { ...CARD, id: 'g2', card_number: 'GC-0002' }], total: 2 };
+    renderPage('/?record=g1');
+    expect(screen.getByRole('button', { name: 'Copy card number' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next card' }));
+    expect(search()).toBe('?record=g2');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh card' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous card' }));
+    expect(search()).toBe('?record=g1');
+  });
+
+  it('closes the cancel confirmation on navigation and cannot use it for another card', () => {
+    list.data = {
+      items: [
+        { ...CARD, balance: 0 },
+        { ...CARD, id: 'g2', balance: 0 },
+      ],
+      total: 2,
+    };
+    renderPage('/?record=g2', '/?record=g1');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel card' }));
+    fireEvent.click(screen.getByText('Go back'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(writes.cancel).not.toHaveBeenCalled();
+  });
+
+  it('keeps a late replacement from opening another card or displaying its PIN after navigation', async () => {
+    list.data = { items: [CARD, { ...CARD, id: 'g2', card_number: 'GC-0002' }], total: 2 };
+    let finish!: (data: unknown) => void;
+    writes.replace.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    renderPage('/?record=g2', '/?record=g1');
+    fireEvent.click(screen.getByRole('button', { name: 'Replace card' }));
+    const sheet = screen.getByRole('dialog', { name: 'Replace GC-0001' });
+    const submit = within(sheet).getByRole('button', { name: 'Replace card' });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    expect(writes.replace).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByText('Go back'));
+    await act(async () =>
+      finish({ id: 'g3', cardNumber: 'GC-0003', pin: '4321', replacedId: 'g1' }),
+    );
+    expect(search()).toBe('?record=g2');
+    expect(screen.getByRole('dialog', { name: 'GC-0002' })).toBeTruthy();
+    expect(screen.queryByText('4321')).toBeNull();
+  });
+
+  it('blocks writes after a failed detail read even with a listed card', () => {
+    list.data = { items: [CARD], total: 1 };
+    opened.error = 'Timed out';
+    renderPage('/?record=g1');
+    expect(screen.getByRole('button', { name: 'Replace card' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+    expect(screen.getByText(/Refresh this card/)).toBeTruthy();
+  });
+
+  it('checks the current expired card count and amount before any recognition write', async () => {
+    writes.outstanding.mockResolvedValue({ ...FIGURES, expiredCards: 2 });
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Recognize expired balances' }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Recognize \$/ }));
+    });
+    expect(writes.outstanding).toHaveBeenCalledTimes(1);
+    expect(writes.breakage).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('blocks recognition when the displayed figures are stale', () => {
+    figures.error = 'Timed out';
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Recognize expired balances' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(writes.outstanding).not.toHaveBeenCalled();
+  });
+
   it('lists the cards with how many are shown and when they were read', () => {
     list.data = { items: [CARD], total: 30 };
     renderPage();
@@ -234,6 +222,7 @@ describe('GiftCardsPage', () => {
   it('recognizes expired balances as income after a plain-language confirm', async () => {
     list.data = { items: [CARD], total: 1 };
     figures.data = { ...FIGURES, canRecognizeBreakage: true };
+    writes.outstanding.mockResolvedValue(FIGURES);
     writes.breakage.mockResolvedValue({ amount: 35, cards: 1, currency: 'USD', failed: [] });
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Recognize expired balances' }));

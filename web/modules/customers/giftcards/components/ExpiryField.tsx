@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { localDayOf, localIsoDay } from '@erp/kit/days';
@@ -27,6 +27,8 @@ export function ExpiryField({
   const [editing, setEditing] = useState(false);
   const [day, setDay] = useState(current);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const [version, setVersion] = useState(card['updated_at']);
   const [invalid, setInvalid] = useState<string | undefined>();
   const status = String(card['status'] ?? '').toUpperCase();
   const expired = String(effectiveCardStatus(card)).toUpperCase() === 'EXPIRED';
@@ -38,7 +40,11 @@ export function ExpiryField({
   const before = Number(card['balance']) || 0;
 
   const save = async () => {
-    if (saving) return;
+    if (submitting.current) return;
+    if (version !== card['updated_at']) {
+      setInvalid('The card changed. Close this editor and review its latest expiry.');
+      return;
+    }
     if (day && day < localIsoDay()) {
       setInvalid(
         expired
@@ -47,9 +53,13 @@ export function ExpiryField({
       );
       return;
     }
+    submitting.current = true;
     setSaving(true);
     try {
-      const saved = await setGiftCardExpiry(cardId, day);
+      const saved =
+        typeof version === 'string'
+          ? await setGiftCardExpiry(cardId, day, version)
+          : await setGiftCardExpiry(cardId, day);
       const after = Number(saved['balance']) || 0;
       invalidateGiftCards();
       setEditing(false);
@@ -62,6 +72,7 @@ export function ExpiryField({
     } catch (err) {
       toast.push(errorText(err, 'The expiry was not saved.'), 'error');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -75,6 +86,7 @@ export function ExpiryField({
           variant="ghost"
           onClick={() => {
             setDay(current);
+            setVersion(card['updated_at']);
             setInvalid(undefined);
             setEditing(true);
           }}

@@ -9,6 +9,8 @@ import {
   canTopUp,
   cardCurrency,
   cardStatus,
+  cardsOnPage,
+  pageBalances,
   effectiveCardStatus,
   currencyDigits,
   EMPTY_FUNDING,
@@ -28,6 +30,26 @@ import {
   signedAmount,
   transactionType,
 } from './giftCards';
+
+describe('gift card review', () => {
+  it('counts only funded cards expiring today through the next seven days', () => {
+    const days = ['2026-12-29', '2026-12-30', '2027-01-06', '2027-01-07'];
+    const rows = days.map((expiry_date) => ({ status: 'ACTIVE', balance: 10, expiry_date }));
+    expect(cardsOnPage(rows, 'expiring', '2026-12-30')).toEqual(rows.slice(1, 3));
+    expect(cardsOnPage(rows, 'expired', '2026-12-30')).toEqual(rows.slice(0, 1));
+  });
+
+  it('keeps currencies separate and withholds figures for missing balances', () => {
+    const rows = [{ currency: 'KWD', balance: 1.235 }, { balance: 0.1 }, { balance: 0.2 }];
+    expect(pageBalances(rows, 'USD')).toEqual([
+      { currency: 'KWD', amount: 1.235 },
+      { currency: 'USD', amount: 0.3 },
+    ]);
+    expect(pageBalances([{}], 'USD')).toBeNull();
+    expect(canCancel({ status: 'ACTIVE', balance: null })).toBe(false);
+    expect(canCancel({ status: 'ACTIVE', balance: '' })).toBe(false);
+  });
+});
 
 describe('gift card funding', () => {
   it('takes a cash payment into an open till', () => {

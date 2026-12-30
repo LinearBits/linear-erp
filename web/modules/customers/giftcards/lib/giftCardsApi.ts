@@ -59,8 +59,14 @@ export interface GiftCardFigures {
   readonly recognizedValue: number;
   readonly recognizedCards: number;
   readonly canRecognizeBreakage?: boolean | undefined;
+  readonly currency?: string;
   /** Cards issued since `monthStart`. */
   readonly fresh: number;
+}
+
+export async function readGiftCardOutstanding(signal?: AbortSignal) {
+  const raw = await erpRequest('/api/v1/giftcards/outstanding', { signal });
+  return parseOutstanding(unwrapData<unknown>(raw));
 }
 
 /** Every card, the active ones, what is still owed, and the cards issued since `monthStart`. */
@@ -71,9 +77,7 @@ export function useGiftCardFigures(monthStart: string) {
       const [all, active, owed, fresh] = await Promise.all([
         listEntities('GiftCard', { size: 1, fields: ['id'], signal }),
         listEntities('GiftCard', { filter: { status: 'ACTIVE' }, size: 1, fields: ['id'], signal }),
-        erpRequest('/api/v1/giftcards/outstanding', { signal }).then((raw) =>
-          parseOutstanding(unwrapData<unknown>(raw)),
-        ),
+        readGiftCardOutstanding(signal),
         listEntities('GiftCard', {
           filter: { created_at: { $gte: monthStart } },
           size: 1,
@@ -92,6 +96,7 @@ export function useGiftCardFigures(monthStart: string) {
         recognizedValue: owed.recognizedValue,
         recognizedCards: owed.recognizedCards,
         canRecognizeBreakage: owed.canRecognizeBreakage,
+        ...(owed.currency ? { currency: owed.currency } : {}),
         fresh: fresh.total,
       };
     },
@@ -121,13 +126,13 @@ export async function withCustomerNames(
 }
 
 /** One page of cards (newest issued first), narrowed by status and a number or customer search. */
-export function useGiftCardPage(status: string, q: string, page: number) {
-  return useErpResource(`entity:GiftCard:cards:${status}:${q}:${page}`, async (signal) => {
+export function useGiftCardPage(status: string, q: string, page: number, sort = '-issued_date') {
+  return useErpResource(`entity:GiftCard:cards:${status}:${q}:${page}:${sort}`, async (signal) => {
     const result = await listEntities('GiftCard', {
       filter: status ? { status } : {},
       q: q || undefined,
       searchFields: ['card_number', 'customer_name'],
-      sort: '-issued_date',
+      sort,
       page: page + 1,
       size: CARDS_PAGE_SIZE,
       fields: CARD_FIELDS,
@@ -149,8 +154,8 @@ export function useGiftCard(cardId: string) {
  * A generic save to `CANCELLED`; a cancelled card cannot be redeemed, topped
  * up, or reactivated. The server refuses (409) a card that still holds money.
  */
-export async function cancelGiftCard(cardId: string): Promise<void> {
-  await updateEntity('GiftCard', cardId, { status: 'CANCELLED' });
+export async function cancelGiftCard(cardId: string, expectedUpdatedAt?: string): Promise<void> {
+  await updateEntity('GiftCard', cardId, { status: 'CANCELLED' }, expectedUpdatedAt);
 }
 
 /**
@@ -158,8 +163,12 @@ export async function cancelGiftCard(cardId: string): Promise<void> {
  * expiry makes it usable again; if its balance was taken to income, a manager
  * gets the balance back on it (the server reverses the breakage).
  */
-export async function setGiftCardExpiry(cardId: string, day: string): Promise<ErpRecord> {
-  return updateEntity('GiftCard', cardId, { expiry_date: day || null });
+export async function setGiftCardExpiry(
+  cardId: string,
+  day: string,
+  expectedUpdatedAt?: string,
+): Promise<ErpRecord> {
+  return updateEntity('GiftCard', cardId, { expiry_date: day || null }, expectedUpdatedAt);
 }
 
 /**

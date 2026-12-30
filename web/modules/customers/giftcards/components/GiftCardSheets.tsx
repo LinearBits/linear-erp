@@ -25,6 +25,7 @@ import {
   effectiveCardStatus,
   formatDay,
   keepsValueNote,
+  knownBalance,
 } from '../lib/giftCards';
 
 function CopyButton({ value, label }: { readonly value: string; readonly label: string }) {
@@ -130,6 +131,10 @@ export function CardSheet({
   onResetPin,
   onCancelCard,
   onReplaceCard,
+  onPrevious,
+  onNext,
+  onRefresh,
+  stale,
 }: {
   readonly card: ErpRecord;
   readonly currency: string | undefined;
@@ -139,6 +144,10 @@ export function CardSheet({
   readonly onResetPin: () => void;
   readonly onCancelCard: () => void;
   readonly onReplaceCard: () => void;
+  readonly onPrevious?: (() => void) | undefined;
+  readonly onNext?: (() => void) | undefined;
+  readonly onRefresh?: (() => void) | undefined;
+  readonly stale?: boolean | undefined;
 }) {
   const can = useErpCan();
   const noteId = useId();
@@ -146,7 +155,8 @@ export function CardSheet({
   const ownCurrency = cardCurrency(card, currency);
   const money = (value: number) => formatMoney(value, ownCurrency);
   const customerId = typeof card['customer_id'] === 'string' ? card['customer_id'] : '';
-  const balance = Number(card['balance']) || 0;
+  const currentBalance = knownBalance(card);
+  const balance = currentBalance ?? 0;
   const initial = Number(card['initial_balance']) || 0;
   const status = cardStatus(effectiveCardStatus(card));
   const keepsValue = mayEdit ? keepsValueNote(card, money(balance)) : null;
@@ -200,14 +210,43 @@ export function CardSheet({
       }
     >
       <ErpStack>
+        <div className="flex flex-wrap items-center gap-2">
+          {onPrevious && (
+            <Btn size="xs" variant="quiet" onClick={onPrevious} disabled={busy}>
+              Previous card
+            </Btn>
+          )}
+          {onNext && (
+            <Btn size="xs" variant="quiet" onClick={onNext} disabled={busy}>
+              Next card
+            </Btn>
+          )}
+          {onRefresh && (
+            <Btn size="xs" variant="quiet" onClick={onRefresh} disabled={busy && !stale}>
+              Refresh card
+            </Btn>
+          )}
+          {typeof card['card_number'] === 'string' && card['card_number'] && (
+            <CopyButton value={card['card_number']} label="card number" />
+          )}
+        </div>
+        {stale && (
+          <p role="alert" className={cn(chromeText.sm, 'text-ink2')}>
+            Refresh this card to verify its balance before making changes.
+          </p>
+        )}
         <div
           ref={heroRef}
           tabIndex={-1}
           className="erp-hero rounded-[var(--radius)] border p-4 outline-none"
         >
           <p className={cn(chromeText.xs, 'text-ink3')}>Balance</p>
-          <p className="text-3xl font-semibold tabular-nums text-ink">{money(balance)}</p>
-          <BalanceBar balance={balance} initial={initial} className="mt-2" />
+          <p className="text-3xl font-semibold tabular-nums text-ink">
+            {currentBalance === null ? 'Unavailable' : money(balance)}
+          </p>
+          {currentBalance !== null && (
+            <BalanceBar balance={balance} initial={initial} className="mt-2" />
+          )}
           <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>{`Issued with ${money(initial)}`}</p>
         </div>
         <dl className="m-0 grid grid-cols-2 gap-3">
@@ -228,7 +267,7 @@ export function CardSheet({
           </Row>
           <Row label="Issued">{formatDay(card['issued_date'] ?? card['created_at'])}</Row>
           <Row label="Expires">
-            <ExpiryField card={card} mayEdit={mayEdit} currency={ownCurrency} />
+            <ExpiryField card={card} mayEdit={mayEdit && !busy} currency={ownCurrency} />
           </Row>
           <Row label="Currency">{ownCurrency || '—'}</Row>
           <Row label="Issued by">{String(card['issued_by'] ?? '') || '—'}</Row>

@@ -41,8 +41,7 @@ import {
 } from '../lib/giftCardsApi';
 
 export type FundTarget =
-  | { readonly kind: 'issue' }
-  | { readonly kind: 'topup'; readonly card: ErpRecord };
+  { readonly kind: 'issue' } | { readonly kind: 'topup'; readonly card: ErpRecord };
 
 /** Issue a card or top one up: paid (cash into a till, card, bank) or a manager's goodwill. */
 export function FundSheet({
@@ -71,6 +70,7 @@ export function FundSheet({
   } | null>(null);
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   // One key for this sheet: a retry after a timeout is the same request.
   const [requestKey] = useState(() =>
     newRequestKey(target.kind === 'issue' ? 'ui-issue' : 'ui-topup'),
@@ -122,7 +122,7 @@ export function FundSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (submitting.current) return;
     const built = buildFunding(form, digits);
     if (!built.ok) {
       setError(null);
@@ -132,6 +132,7 @@ export function FundSheet({
     }
     setError(null);
     setInvalid(null);
+    submitting.current = true;
     setSaving(true);
     try {
       if (target.kind === 'issue') {
@@ -158,6 +159,7 @@ export function FundSheet({
         onClose();
       }
     } catch (err) {
+      submitting.current = false;
       setError(
         `${errorText(err, 'Nothing was added.')} Trying again with the same details never adds value twice.`,
       );
