@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   zonesError: null as string | null,
   rulesStaleError: null as string | null,
   zones: [] as Record<string, unknown>[],
+  additionalRates: [] as Record<string, unknown>[],
   can: null as ((permission: string | undefined) => boolean) | null,
 }));
 
@@ -56,6 +57,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         data: page([
           { id: 'vat', name: 'VAT', rate: 14, tax_zone_id: 'eg', is_active: true },
           { id: 'ae-vat', name: 'UAE VAT', rate: 5, tax_zone_id: 'ae', is_active: true },
+          ...mocks.additionalRates,
         ]),
       };
     }
@@ -108,6 +110,7 @@ beforeEach(() => {
   mocks.truncated = false;
   mocks.rulesStaleError = null;
   mocks.can = null;
+  mocks.additionalRates = [];
   mocks.zones = [
     { id: 'eg', name: 'Egypt', country_code: 'EG', is_default: true },
     { id: 'ae', name: 'Dubai', country_code: 'AE' },
@@ -123,6 +126,41 @@ afterEach(() => {
 });
 
 describe('TaxHubPage', () => {
+  it('filters zones without active rates while retaining valid zero rates', () => {
+    mocks.zones.push({ id: 'none', name: 'Unconfigured' });
+    mocks.zones.push({ id: 'zero', name: 'Zero rated' });
+    mocks.additionalRates.push({
+      id: 'zero-vat',
+      name: 'Exempt',
+      rate: 0,
+      tax_zone_id: 'zero',
+      is_active: true,
+    });
+    renderPage('/erp/tax?coverage=empty');
+    expect(screen.getByRole('link', { name: 'Unconfigured' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Zero rated' })).toBeNull();
+    expect(screen.getByText('1 empty')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Egypt' })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Zone coverage' }), {
+      target: { value: 'category' },
+    });
+    expect(screen.getByText('No zone matches')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();
+  });
+
+  it('compares another zone from the list and resets the calculator inputs', () => {
+    renderPage();
+    fireEvent.change(screen.getByLabelText('Net amount'), { target: { value: '280' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Compare tax in Dubai' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Compare with').value).toBe('ae');
+    expect(screen.getByLabelText<HTMLInputElement>('Net amount').value).toBe('280');
+    expect(screen.getByText('Tax at 14%')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset calculator' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Compare with').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('Net amount').value).toBe('100');
+  });
+
   it('reads every server page before quoting a rate beyond the original result window', async () => {
     renderPage();
     const rules = Array.from({ length: 501 }, (_, index) => ({ id: `rate-${index}` }));
@@ -230,6 +268,8 @@ describe('TaxHubPage', () => {
       .closest('[role="status"]') as HTMLElement;
     expect(notice.textContent).toContain('Server unavailable');
     expect(screen.getByRole('link', { name: 'Egypt' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Quote tax in Egypt' })).toBeNull();
+    expect(screen.queryByLabelText('Net amount')).toBeNull();
 
     fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
 
