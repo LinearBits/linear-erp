@@ -78,7 +78,21 @@ export interface OrderPromising {
 }
 
 export function fetchOrderPromising(signal?: AbortSignal): Promise<OrderPromising> {
-  return callErpFunction<OrderPromising>('getOrderPromising', {}, signal);
+  return callErpFunction<OrderPromising>('getOrderPromising', { limit: 200 }, signal);
+}
+
+const quantities = new Intl.NumberFormat(undefined, { maximumFractionDigits: 4 });
+
+/** Match the four decimal places of the server's stock and order quantities. */
+export function formatPromiseQuantity(value: number): string {
+  return quantities.format(value);
+}
+
+export function requestedQuantity(input: string): number | null {
+  const value = input.trim().replace(',', '.');
+  if (!/^(?:\d+(?:\.\d{0,4})?|\.\d{1,4})$/.test(value)) return null;
+  const quantity = Number(value);
+  return Number.isFinite(quantity) && quantity > 0 ? quantity : null;
 }
 
 type Tone = 'good' | 'accent' | 'warn' | 'bad' | 'muted';
@@ -125,6 +139,28 @@ export function earliestPromise(timeline: readonly PromiseDay[], quantity: numbe
   if (!(quantity > 0)) return timeline[0]?.day ?? null;
   for (const row of timeline) if (row.promisable >= quantity) return row.day;
   return null;
+}
+
+/** The last stock position on or before the requested day, including gaps between receipts. */
+export function availableBy(timeline: readonly PromiseDay[], day: string): number | null {
+  let available: number | null = null;
+  for (const row of timeline) {
+    if (row.day > day) break;
+    available = row.promisable;
+  }
+  return available;
+}
+
+export function shortProductsByOrder(products: readonly PromisedProduct[]) {
+  const byOrder = new Map<string, PromisedProduct[]>();
+  for (const product of products) {
+    for (const line of product.shortfalls) {
+      const items = byOrder.get(line.order_id) ?? [];
+      items.push(product);
+      byOrder.set(line.order_id, items);
+    }
+  }
+  return byOrder;
 }
 
 /** What supply the position leaves out, so nobody promises against it. */

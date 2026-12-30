@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  availableBy,
   earliestPromise,
+  formatPromiseQuantity,
   orderName,
   orderPath,
   productCopy,
+  requestedQuantity,
   riskCopy,
   supplyNotes,
   type PromiseDay,
@@ -58,6 +61,21 @@ describe('earliestPromise', () => {
     expect(earliestPromise(timeline, 20)).toBe('2026-12-08');
     expect(earliestPromise(timeline, 21)).toBe('2026-12-15');
     expect(earliestPromise(timeline, 76)).toBeNull();
+  });
+
+  it('uses the preceding stock position for a deadline between arrivals', () => {
+    expect(availableBy(timeline, '2026-11-30')).toBeNull();
+    expect(availableBy(timeline, '2026-12-08')).toBe(20);
+    expect(availableBy(timeline, '2026-12-12')).toBe(20);
+    expect(availableBy(timeline, '2026-12-20')).toBe(75);
+  });
+
+  it('retains four decimal places and rejects unsupported quantities', () => {
+    expect(formatPromiseQuantity(0.0001)).toBe('0.0001');
+    expect(requestedQuantity('1,2345')).toBe(1.2345);
+    expect(requestedQuantity('1.23456')).toBeNull();
+    expect(requestedQuantity('0')).toBeNull();
+    expect(requestedQuantity('1e3')).toBeNull();
   });
 
   it('answers today for nothing asked, and null without a timeline', () => {

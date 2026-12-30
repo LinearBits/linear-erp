@@ -111,8 +111,19 @@ vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
     <section aria-label={title}>{children}</section>
   ),
-  ErpPanel: ({ title, children }: { readonly title?: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPanel: ({
+    title,
+    children,
+    actions,
+  }: {
+    readonly title?: string;
+    readonly children: ReactNode;
+    readonly actions?: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {actions}
+      {children}
+    </section>
   ),
 }));
 
@@ -133,6 +144,66 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('OrderPromisingPage', () => {
+  it('filters risks independently of products and opens a short product from its order', () => {
+    show();
+    const orders = within(screen.getByLabelText('Orders at risk, the earliest delivery day first'));
+    const products = within(screen.getByLabelText('Products on open orders, those short first'));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search orders at risk' }), {
+      target: { value: 'nile' },
+    });
+    expect(orders.queryByText('Unnumbered order')).toBeNull();
+    fireEvent.click(orders.getByRole('button', { name: 'Basmati rice' }));
+    expect(screen.getByLabelText('Stock day by day')).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('switch', { name: 'Short products only' }));
+    expect(products.queryByText('Olive oil')).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search products on open orders' }), {
+      target: { value: 'R-1' },
+    });
+    expect(products.getByText('Basmati rice')).toBeTruthy();
+    expect(products.queryByText('Unnamed product')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Uncovered orders only' }));
+    expect(orders.queryByText('SO-0001')).toBeNull();
+  });
+
+  it('checks a requested day against the promise timeline and keeps fractional shortfalls visible', () => {
+    show();
+    const table = within(screen.getByLabelText('Products on open orders, those short first'));
+    fireEvent.click(table.getByText('Basmati rice'));
+    fireEvent.change(screen.getByLabelText('How many does the customer want?'), {
+      target: { value: '5.0001' },
+    });
+    const deadline = screen.getByLabelText('Requested delivery day');
+    fireEvent.change(deadline, { target: { value: '2026-12-11' } });
+    expect(screen.getByText(/Short by 0.0001/)).toBeTruthy();
+    fireEvent.change(deadline, { target: { value: '2026-12-15' } });
+    expect(screen.getByText(/requested quantity is available/)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toContain('5.0001 can be promised');
+  });
+
+  it('withholds delivery answers when an incomplete or failed refresh cannot support them', () => {
+    state.data = { ...promising, incomplete: true };
+    const page = show();
+    fireEvent.click(
+      within(screen.getByLabelText('Products on open orders, those short first')).getByText(
+        'Basmati rice',
+      ),
+    );
+    expect(screen.getByLabelText('How many does the customer want?')).toHaveProperty(
+      'disabled',
+      true,
+    );
+    state.data = promising;
+    state.error = 'Offline';
+    page.rerender(
+      <MemoryRouter>
+        <OrderPromisingPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText('Requested delivery day')).toHaveProperty('disabled', true);
+    expect(screen.getByText(/current, complete stock check/)).toBeTruthy();
+  });
+
   it('counts the open orders and what stands in their way', () => {
     show();
     const summary = within(screen.getByLabelText('Promising summary'));
@@ -168,7 +239,11 @@ describe('OrderPromisingPage', () => {
 
   it('opens a product to its days, its short orders, and answers how many can be promised when', () => {
     show();
-    fireEvent.click(screen.getByText('Basmati rice'));
+    fireEvent.click(
+      within(screen.getByLabelText('Products on open orders, those short first')).getByText(
+        'Basmati rice',
+      ),
+    );
     const days = within(screen.getByLabelText('Stock day by day'));
     expect(days.getAllByRole('row').length).toBeGreaterThanOrEqual(4);
     const short = within(screen.getByLabelText('Orders this product falls short on'));
