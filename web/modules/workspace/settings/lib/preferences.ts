@@ -18,7 +18,7 @@ export interface DisplayPreferences {
   readonly currencyDisplay: CurrencyDisplay;
 }
 
-const DEFAULT_PREFERENCES: DisplayPreferences = {
+export const DEFAULT_PREFERENCES: DisplayPreferences = {
   locale: '',
   dateStyle: 'medium',
   currencyDisplay: 'symbol',
@@ -62,7 +62,7 @@ function oneOf<T extends string>(
 }
 
 /** The stored preferences (from the account's `app_settings`); unknown values read as defaults. */
-export function readPreferences(appSettings: unknown): DisplayPreferences {
+function storedPreferences(appSettings: unknown) {
   let settings = appSettings;
   if (typeof settings === 'string') {
     try {
@@ -75,7 +75,13 @@ export function readPreferences(appSettings: unknown): DisplayPreferences {
     settings && typeof settings === 'object'
       ? (settings as Record<string, unknown>)[PREFERENCES_KEY]
       : null;
-  const prefs = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+}
+
+export function readPreferences(appSettings: unknown): DisplayPreferences {
+  const prefs = storedPreferences(appSettings);
   return {
     locale: oneOf(prefs['locale'], LOCALE_OPTIONS, DEFAULT_PREFERENCES.locale),
     dateStyle: oneOf(prefs['dateStyle'], DATE_STYLES, DEFAULT_PREFERENCES.dateStyle),
@@ -88,12 +94,16 @@ export function readPreferences(appSettings: unknown): DisplayPreferences {
 }
 
 /** The `PATCH /auth/me` body that saves `prefs`. */
-export function preferencesPatch(prefs: DisplayPreferences): {
+export function preferencesPatch(
+  prefs: DisplayPreferences,
+  appSettings?: unknown,
+): {
   app_settings: Record<string, unknown>;
 } {
   return {
     app_settings: {
       [PREFERENCES_KEY]: {
+        ...storedPreferences(appSettings),
         locale: prefs.locale,
         dateStyle: prefs.dateStyle,
         currencyDisplay: prefs.currencyDisplay,
@@ -144,7 +154,7 @@ export function previewFormats(
     time = at.toISOString().slice(11, 16);
     date = at.toISOString().slice(0, 10);
   }
-  const code = currency && /^[A-Z]{3}$/.test(currency) ? currency : undefined;
+  const code = currency && /^[A-Z]{3}$/i.test(currency) ? currency.toUpperCase() : undefined;
   let money: string;
   try {
     money = new Intl.NumberFormat(

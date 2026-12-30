@@ -147,6 +147,88 @@ function leaving(): boolean {
 }
 
 describe('PreferencesPage', () => {
+  it('previews a custom negative amount without marking preferences dirty', () => {
+    renderPage(<PreferencesPage />);
+    const preview = screen.getByLabelText('Format preview');
+    const sample = screen.getByLabelText('Preview amount');
+    fireEvent.change(sample, { target: { value: '-123.5' } });
+    expect(preview.textContent).toContain('-123.5');
+    expect(leaving()).toBe(false);
+    fireEvent.change(sample, { target: { value: '' } });
+    expect(within(preview).getAllByText('—')).toHaveLength(2);
+  });
+
+  it('resets only the screen choices and restores them on undo', () => {
+    renderPage(<PreferencesPage />);
+    const kpis = screen.getByRole('switch', { name: /Summary tiles/ });
+    fireEvent.click(kpis);
+    expect(kpis.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(screen.getByRole('button', { name: 'Reset screens' }));
+    expect(kpis.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo screen reset' }));
+    expect(kpis.getAttribute('aria-checked')).toBe('false');
+    expect(erpRequest).not.toHaveBeenCalled();
+  });
+
+  it('stages format defaults and preserves other account preferences on save', async () => {
+    const previous = ANSWERS['settings:me'];
+    ANSWERS['settings:me'] = {
+      ...(previous as object),
+      app_settings: { linearbits_erp: { locale: 'en-GB', extra: 'keep' } },
+    };
+    try {
+      renderPage(<PreferencesPage />);
+      fireEvent.click(screen.getByRole('button', { name: 'Use default formats' }));
+      expect(leaving()).toBe(true);
+      const form = screen.getByRole('form', { name: 'Language and formats' });
+      await act(async () => {
+        fireEvent.submit(form);
+        fireEvent.submit(form);
+      });
+      expect(erpRequest).toHaveBeenCalledTimes(1);
+      expect(erpRequest).toHaveBeenCalledWith('/api/v1/auth/me', {
+        method: 'PATCH',
+        body: {
+          app_settings: {
+            linearbits_erp: {
+              locale: '',
+              extra: 'keep',
+              dateStyle: 'medium',
+              currencyDisplay: 'symbol',
+            },
+          },
+        },
+      });
+    } finally {
+      ANSWERS['settings:me'] = previous;
+    }
+  });
+
+  it('blocks an unsaved format change from overwriting a newer account snapshot', () => {
+    const previous = ANSWERS['settings:me'];
+    const page = () => (
+      <MemoryRouter>
+        <PreferencesPage />
+      </MemoryRouter>
+    );
+    try {
+      const view = render(page());
+      fireEvent.click(screen.getByRole('button', { name: 'Long' }));
+      ANSWERS['settings:me'] = {
+        ...(previous as object),
+        app_settings: { linearbits_erp: { dateStyle: 'short' } },
+      };
+      view.rerender(page());
+      expect(screen.getByRole('button', { name: 'Long', pressed: true })).toBeTruthy();
+      fireEvent.submit(screen.getByRole('form', { name: 'Language and formats' }));
+      expect(erpRequest).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
+      expect(screen.getByRole('button', { name: 'Short', pressed: true })).toBeTruthy();
+    } finally {
+      ANSWERS['settings:me'] = previous;
+    }
+  });
+
   it('previews the saved formats and lays out the screen choices', () => {
     renderPage(<PreferencesPage />);
     expect(screen.getByLabelText('Format preview')).toBeTruthy();
