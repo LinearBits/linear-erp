@@ -102,8 +102,20 @@ export function payslipSections(
  */
 export function payslipSummaryRows(record: ErpRecord): PayslipRow[] {
   const totals = { gross: num(record['gross_pay']), net: num(record['net_pay']) };
+  const scale = 10 ** currencyMinorUnits(text(record['currency']));
+  const otherDeductions =
+    ((minor(record['total_deductions'], scale) ?? 0) -
+      (minor(record['benefit_deduction_pre_tax'], scale) ?? 0) -
+      (minor(record['benefit_deduction_post_tax'], scale) ?? 0)) /
+    scale;
   const lines = [
     { id: 'base', type: 'base', amount: num(record['base_salary']) },
+    {
+      id: 'earnings',
+      type: 'earning',
+      name: 'Other earnings',
+      amount: num(record['total_earnings']),
+    },
     {
       id: 'leave',
       type: 'unpaid_leave',
@@ -112,6 +124,12 @@ export function payslipSummaryRows(record: ErpRecord): PayslipRow[] {
     },
     { id: 'pre', type: 'benefit_pre_tax', amount: num(record['benefit_deduction_pre_tax']) },
     { id: 'post', type: 'benefit_post_tax', amount: num(record['benefit_deduction_post_tax']) },
+    {
+      id: 'other',
+      type: 'deduction',
+      name: 'Other deductions',
+      amount: Math.max(0, otherDeductions),
+    },
     { id: 'tax', type: 'tax', amount: num(record['tax_amount']) },
     {
       id: 'employer',

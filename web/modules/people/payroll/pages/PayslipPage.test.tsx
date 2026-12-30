@@ -199,6 +199,44 @@ describe('PayslipPage', () => {
     expect(screen.getByTestId('page-actions').textContent).toContain('Updated');
   });
 
+  it('shows a net pay breakdown and keeps the full statement for print in summary view', () => {
+    loaded();
+    render(page('?id=ps-1'));
+    const statement = screen.getByRole('article', { name: 'Payslip of Ana Ruiz' });
+    expect(within(statement).getByText(/gross − .* deductions − .* tax = .* net/)).toBeTruthy();
+    expect(within(statement).getByText('Other deductions')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Gross and net only' }));
+    expect(within(statement).queryByText('Other deductions')).toBeNull();
+    expect(screen.getByRole('button', { name: /Download Payslip .* as CSV/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
+    expect(printHtml).toHaveBeenCalledWith(expect.stringContaining('Other deductions'));
+  });
+
+  it('prevents issuing a payslip when its net does not reconcile or a refresh fails', () => {
+    loaded();
+    state.slip = { ...state.slip, data: { ...SLIP, net_pay: 981 } };
+    const view = render(page('?id=ps-1'));
+    expect(screen.getByRole('alert').textContent).toContain('by $1.00');
+    const check = () => {
+      expect(screen.getByRole('button', { name: 'Print or save as PDF' })).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(screen.getByRole('button', { name: /Download Payslip .* as CSV/ })).toHaveProperty(
+        'disabled',
+        true,
+      );
+    };
+    check();
+    loaded();
+    state.lines = { ...state.lines, error: 'Timed out' };
+    view.rerender(page('?id=ps-1'));
+    check();
+  });
+
   it('keeps the totals when the lines fail, with a compact retry', () => {
     loaded();
     state.lines = { data: undefined, error: 'Timed out', loading: false };

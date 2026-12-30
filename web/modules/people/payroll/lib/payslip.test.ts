@@ -72,6 +72,33 @@ describe('payslipRows', () => {
 });
 
 describe('payslipSummaryRows', () => {
+  it('includes other deductions without repeating benefit deductions', () => {
+    const rows = payslipSummaryRows({
+      gross_pay: 1000,
+      total_deductions: 120,
+      benefit_deduction_pre_tax: 20,
+      benefit_deduction_post_tax: 10,
+      tax_amount: 80,
+      net_pay: 800,
+    });
+    expect(rows.find((row) => row.label === 'Other deductions')?.amount).toBe(-90);
+  });
+
+  it('keeps extra earnings and avoids a rounding remainder on benefit deductions', () => {
+    const rows = payslipSummaryRows({
+      currency: 'USD',
+      gross_pay: 1000,
+      base_salary: 900,
+      total_earnings: 100,
+      total_deductions: 0.3,
+      benefit_deduction_pre_tax: 0.1,
+      benefit_deduction_post_tax: 0.2,
+      net_pay: 999.7,
+    });
+    expect(rows.find((row) => row.label === 'Other earnings')?.amount).toBe(100);
+    expect(rows.some((row) => row.label === 'Other deductions')).toBe(false);
+  });
+
   it('falls back to the payslip’s own columns, skipping zero lines', () => {
     const rows = payslipSummaryRows({
       base_salary: 1000,
