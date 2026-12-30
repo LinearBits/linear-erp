@@ -163,6 +163,71 @@ describe('the settings of an app', () => {
   });
 });
 
+describe('browsing configuration', () => {
+  const settings = [
+    { title: 'Price defaults', href: '/erp/sales/prices', description: 'Wholesale rates' },
+  ];
+  const sales = {
+    title: 'Sales',
+    id: 'sales',
+    category: 'Sales' as PlatformCategory,
+    icon: SlidersHorizontalIcon,
+    href: '/erp/settings/app/sales',
+    settings,
+    records: [
+      { title: 'Customer groups', href: '/erp/sales/groups' },
+      { title: 'Restricted', href: '/erp/sales/private' },
+    ],
+  };
+  function browse(path: string) {
+    renderAt(
+      path,
+      '/erp/settings/app/:appId?',
+      <ErpConfigurationContext.Provider
+        value={{
+          apps: [
+            sales,
+            {
+              ...sales,
+              id: 'hr',
+              title: 'HR',
+              category: 'People',
+              href: '/erp/settings/app/hr',
+              records: [],
+              settings: [],
+            },
+          ],
+          appPath: () => undefined,
+          canOpen: (href) => !href.endsWith('/private'),
+        }}
+      >
+        <AppConfigurationPage />
+      </ErpConfigurationContext.Provider>,
+    );
+  }
+  it('filters by category and links directly to setup found by description', () => {
+    browse('/erp/settings/app?category=Sales');
+    expect(screen.queryByRole('link', { name: 'HR' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Search configuration'), {
+      target: { value: 'wholesale rates' },
+    });
+    expect(screen.getByRole('link', { name: /Price defaults/ }).getAttribute('href')).toBe(
+      '/erp/sales/prices',
+    );
+  });
+  it('filters available setup records and clears filters without revealing restricted links', () => {
+    browse('/erp/settings/app/sales?kind=Setup+records');
+    expect(screen.queryByText('Price defaults')).toBeNull();
+    expect(screen.getByText('Customer groups')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search configuration'), {
+      target: { value: 'restricted' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Price defaults')).toBeTruthy();
+    expect(screen.queryByText('Restricted')).toBeNull();
+  });
+});
+
 describe('turning an app off', () => {
   const ask = () => {
     renderAt('/erp/settings/apps', '/erp/settings/apps', <AppsPage />);
