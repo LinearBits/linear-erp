@@ -7,6 +7,7 @@ import {
   EmptyState,
   LiveButton,
   NoSearchResults,
+  Select,
   Sheet,
   TextInput,
 } from '@linearbits/sdk/ui';
@@ -15,18 +16,30 @@ import { formatDateTime, formatTime } from '@erp/kit/format';
 import { CollapsibleDetailSection } from '@erp/components/studio/data/CollapsibleDetailSection';
 import { ChartHighlightActions } from '@erp/components/studio/charts/ChartHighlightActions';
 import { TimelineChart, type TimelineBucket } from '@erp/components/studio/charts/TimelineChart';
+import { useAccountSession } from '@/platform/session/useAccountSession';
+import { PlatformLogViews } from './PlatformLogViews';
+import {
+  DEFAULT_VIEW,
+  logSource,
+  matchesLogField,
+  SEARCH_FIELDS,
+  type LogField,
+  type LogSource,
+  type LogView,
+  type WindowOption,
+} from './platformLogFilters';
 import { fetchPlatformAuditLogs } from './api/platformApi';
 import { auditColumns } from './auditColumns';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformReadNotice } from './PlatformResults';
 import { ErpPanel, Segments } from './ui';
 
-type WindowOption = '15m' | '1h' | '24h' | 'all';
 const LIMIT = 200;
 type Cursor = { before: string; before_id: string };
 
 function logTone(action: string) {
-  if (/delete|fail/.test(action)) return 'bad';
+  if (/delete|fail|error/.test(action)) return 'bad';
+  if (/revoke|disable|warn|denied|suspend/.test(action)) return 'warn';
   return /create|approve/.test(action) ? 'good' : 'default';
 }
 
@@ -51,12 +64,8 @@ function bucketPlatformLogs(
     const ms = new Date(row.created_at).getTime();
     if (!Number.isFinite(ms)) continue;
     const action = String(row.action ?? '').toLowerCase();
-    const kind =
-      action.includes('delete') || action.includes('fail') || action.includes('error')
-        ? 'err'
-        : action.includes('revoke') || action.includes('disable') || action.includes('warn')
-          ? 'warn'
-          : 'ok';
+    const tone = logTone(action);
+    const kind = tone === 'bad' ? 'err' : tone === 'warn' ? 'warn' : 'ok';
     stamped.push({ ms, kind });
   }
   if (stamped.length === 0) return [];
@@ -81,8 +90,27 @@ function bucketPlatformLogs(
 }
 
 export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } = {}) {
-  const [windowOpt, setWindowOpt] = useState<WindowOption>('24h');
-  const [query, setQuery] = useState('');
+  const { accountId } = useAccountSession();
+  return (
+    <LogWorkspace
+      key={JSON.stringify([accountId, tenantId])}
+      tenantId={tenantId}
+      accountId={accountId}
+    />
+  );
+}
+
+function LogWorkspace({
+  tenantId,
+  accountId,
+}: {
+  tenantId?: string | undefined;
+  accountId: string | null;
+}) {
+  const [windowOpt, setWindowOpt] = useState<WindowOption>(DEFAULT_VIEW.window);
+  const [source, setSource] = useState<LogSource>(DEFAULT_VIEW.source);
+  const [field, setField] = useState<LogField>(DEFAULT_VIEW.field);
+  const [query, setQuery] = useState(DEFAULT_VIEW.query);
   const [live, setLive] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [cursors, setCursors] = useState<readonly Cursor[]>([]);
@@ -109,25 +137,30 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
   // the filter does not keep restarting (and postponing) the poll.
   const reloadLogs = logs.reload;
 
+  const scopedRows = useMemo(
+    () => (logs.data ?? []).filter((row) => !tenantId || row.tenant_id === tenantId),
+    [logs.data, tenantId],
+  );
+  const counts = useMemo(() => {
+    const users = scopedRows.filter((row) => logSource(row) === 'user').length;
+    return { all: scopedRows.length, user: users, system: scopedRows.length - users };
+  }, [scopedRows]);
   const baseFiltered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (logs.data ?? []).filter((row) => {
-      if (tenantId && row.tenant_id !== tenantId) return false;
-      if (!q) return true;
-      return [
-        row.action,
-        row.entity_name,
-        row.entity_id,
-        row.actor_email,
-        row.tenant_id,
-        row.user_id,
-      ].some((v) =>
-        String(v ?? '')
-          .toLowerCase()
-          .includes(q),
-      );
-    });
-  }, [logs.data, query, tenantId]);
+    const needle = query.trim().toLowerCase();
+    return scopedRows.filter(
+      (row) =>
+        (source === 'all' || logSource(row) === source) && matchesLogField(row, field, needle),
+    );
+  }, [scopedRows, field, source, query]);
+
+  function openView(view: LogView) {
+    setWindowOpt(view.window);
+    setField(view.field);
+    setSource(view.source);
+    setQuery(view.query);
+    setSelectedRange(null);
+    setCursors([]);
+  }
 
   const timelineBuckets = useMemo(() => bucketPlatformLogs(baseFiltered), [baseFiltered]);
   const bucketWidthMs =
@@ -150,7 +183,18 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
   }, [baseFiltered, selectedRange, timelineBuckets, bucketWidthMs]);
 
   return (
-    <div className="space-y-4">
+    <div className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(10rem,13rem)_minmax(0,1fr)]">
+      <PlatformLogViews
+        tenantId={tenantId}
+        accountId={accountId}
+        view={{ window: windowOpt, source, field, query }}
+        onOpen={openView}
+        onSource={(value) => {
+          setSource(value);
+          setSelectedRange(null);
+        }}
+        counts={logs.data ? counts : null}
+      />
       <ErpPanel
         title="Platform logs"
         actions={
@@ -169,14 +213,6 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                 { value: '24h', label: '24h' },
                 { value: 'all', label: 'All' },
               ]}
-            />
-            <TextInput
-              type="search"
-              aria-label="Filter log events"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter action, entity, actor…"
-              className="h-8 w-52"
             />
             <LiveButton
               live={live && !cursor}
@@ -201,6 +237,29 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
           </div>
         }
       >
+        <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2">
+          <Select
+            aria-label="Search field"
+            className="h-8 w-auto"
+            options={SEARCH_FIELDS}
+            value={field}
+            onChange={(event) => {
+              setField(event.target.value as LogField);
+              setSelectedRange(null);
+            }}
+          />
+          <TextInput
+            type="search"
+            aria-label="Filter log events"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setSelectedRange(null);
+            }}
+            placeholder={field === 'any' ? 'Filter action, entity, actor…' : 'Search this field…'}
+            className="h-8 min-w-0 flex-1 basis-36"
+          />
+        </div>
         <PlatformReadNotice read={logs} label="log events" />
         {timelineBuckets.length > 0 && (
           <div className="space-y-2 border-b border-edge px-3 py-2.5">
@@ -226,7 +285,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
           </div>
         )}
         {!logs.data ? null : filtered.length === 0 ? (
-          query.trim() || selectedRange ? (
+          query.trim() || selectedRange || source !== 'all' ? (
             <div className="p-3">
               <NoSearchResults
                 searchString={query}
@@ -238,6 +297,8 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                 }
                 onResetFilter={() => {
                   setQuery('');
+                  setField('any');
+                  setSource('all');
                   setSelectedRange(null);
                 }}
               />
@@ -269,7 +330,7 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
             {logs.data && (
               <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                {filtered.length} of {logs.data.length} loaded events
+                {filtered.length} of {scopedRows.length} loaded events
               </span>
             )}
             <div className="flex items-center gap-1">
@@ -334,6 +395,8 @@ export function PlatformLogsTab({ tenantId }: { tenantId?: string | undefined } 
                 size="sm"
                 variant="quiet"
                 onClick={() => {
+                  setField('action');
+                  setSelectedRange(null);
                   setQuery(selected.action ?? '');
                   setSelectedId(null);
                 }}

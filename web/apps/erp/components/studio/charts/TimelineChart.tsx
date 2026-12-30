@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Select } from '@linearbits/sdk/ui';
 
 export interface TimelineBucket {
   readonly timestamp: number;
@@ -24,6 +24,53 @@ const FMT_FULL = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
   minute: '2-digit',
 });
+
+function TimelineRangePicker({
+  data,
+  onSelectRange,
+}: {
+  data: readonly TimelineBucket[];
+  onSelectRange: (start: number, end: number) => void;
+}) {
+  const options = data.map(({ timestamp }) => ({
+    value: String(timestamp),
+    label: FMT_FULL.format(new Date(timestamp)),
+  }));
+  return (
+    <details className="mt-2 text-xs text-ink2">
+      <summary className={cn(focusRing, 'w-fit cursor-pointer rounded')}>
+        Choose timeline range
+      </summary>
+      <form
+        key={options.map(({ value }) => value).join(',')}
+        className="mt-2 flex flex-wrap items-end gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          const start = Number(fields.get('start'));
+          const end = Number(fields.get('end'));
+          onSelectRange(Math.min(start, end), Math.max(start, end));
+        }}
+      >
+        <Select
+          name="start"
+          label="First interval"
+          options={options}
+          defaultValue={options[0]?.value}
+        />
+        <Select
+          name="end"
+          label="Last interval"
+          options={options}
+          defaultValue={options.at(-1)?.value}
+        />
+        <Btn type="submit" variant="quiet" size="sm">
+          Apply range
+        </Btn>
+      </form>
+    </details>
+  );
+}
 
 export function resolveTimelinePeriod(spanMs: number): '10m' | '1d' | '1w' | '1mo' {
   if (spanMs <= 10 * 60_000) return '10m';
@@ -191,6 +238,7 @@ export function TimelineChart({
         <span>{formatTick(meta.start, meta.period)}</span>
         <span>{formatTick(meta.end, meta.period)}</span>
       </div>
+      {onSelectRange && <TimelineRangePicker data={data} onSelectRange={onSelectRange} />}
     </div>
   );
 }
