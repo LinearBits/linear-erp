@@ -223,14 +223,14 @@ describe('ReorderPage', () => {
     expect(mocks.callErpFunction).toHaveBeenCalledTimes(1);
     expect(mocks.callErpFunction.mock.calls[0]?.[0]).toBe('draftReorderOrders');
     expect(sent()).toMatchObject({ lines: [{ supplier_id: 's1', quantity: 24 }] });
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(screen.getByRole('button', { name: 'Draft purchase order' })).toBeTruthy();
     expect(screen.getByRole('spinbutton', { name: 'Quantity of Mug' })).toHaveProperty(
       'value',
       '18',
     );
-    expect(leaving()).toBe(false);
+    await waitFor(() => expect(leaving()).toBe(false));
   });
 
   it('keeps the suggestions under a quiet notice when a refresh fails', () => {
