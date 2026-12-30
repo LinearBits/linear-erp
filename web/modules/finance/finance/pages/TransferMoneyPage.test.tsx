@@ -245,7 +245,7 @@ describe('Record payment', () => {
   });
 
   it('keeps blank allocation amounts out of the request', async () => {
-    mocks.invoice = { currency: 'USD', balance_due: 25 };
+    mocks.refused.add('invoice:view');
     renderAt(<RecordPaymentPage />, '?mode=allocate&payment=p1&invoice=i1');
     fireEvent.submit(screen.getByLabelText(/^Amount/).closest('form') as HTMLFormElement);
     await waitFor(() =>

@@ -242,6 +242,7 @@ describe('Record payment', () => {
   it.each(['receivable', 'payable'] as const)(
     'pays the document amount in KWD from the %s worklist',
     async (side) => {
+      mocks.answers['entity:Invoice:payment:kwd-doc'] = { currency: 'KWD', balance_due: 10.125 };
       const path = recordPaymentPath(side, {
         id: 'kwd-doc',
         party_id: 'party',
@@ -374,6 +375,7 @@ describe('Record payment', () => {
   });
 
   it('sends a payment retried after a failure under the same key, and refuses nothing paid', async () => {
+    mocks.answers['entity:Invoice:payment:inv'] = { currency: 'USD', balance_due: 25 };
     renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c');
     const amount = screen.getByLabelText(/^Amount/) as HTMLInputElement;
     const form = amount.form as HTMLFormElement;
@@ -394,6 +396,7 @@ describe('Record payment', () => {
   });
 
   it('sends the same payment again after a reload that lost the answer', async () => {
+    mocks.answers['entity:Invoice:payment:inv'] = { currency: 'USD', balance_due: 25 };
     const pay = async (error?: Error) => {
       renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c&amount=25');
       const before = mocks.create.mock.calls.length;
@@ -414,6 +417,7 @@ describe('Record payment', () => {
   });
 
   it('retries an allocation under the same key', async () => {
+    mocks.answers['entity:Invoice:payment:i'] = { currency: 'USD', balance_due: 40 };
     renderAt(
       <RecordPaymentPage />,
       '/erp/finance/record-payment?mode=allocate&invoice=i&payment=p',
@@ -444,6 +448,7 @@ describe('Record payment', () => {
   it.each(['allocate', 'credit-note'])(
     'refuses a nonpositive %s allocation without applying the entire balance',
     async (mode) => {
+      mocks.answers['entity:Invoice:payment:i'] = { currency: 'USD', balance_due: 40 };
       renderAt(
         <RecordPaymentPage />,
         `/erp/finance/record-payment?mode=${mode}&invoice=i&payment=p&creditNote=cn`,

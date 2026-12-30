@@ -106,8 +106,9 @@ export default function RecordPaymentPage() {
       : mode === 'deposit'
         ? ''
         : (allocDraft['invoice_id']?.trim() ?? '');
-  const document = useReviewResource(target ? `entity:Invoice:payment:${target}` : null, (signal) =>
-    getEntity('Invoice', target, signal),
+  const document = useReviewResource(
+    target && can('invoice:view') ? `entity:Invoice:payment:${target}` : null,
+    (signal) => getEntity('Invoice', target, signal),
   );
   const paymentCurrency = target
     ? String(
@@ -124,8 +125,7 @@ export default function RecordPaymentPage() {
         ? 'invoice:edit'
         : 'payment:create',
   );
-  const blocked =
-    !canSubmit || Boolean(target && (documentError || document.loading || !document.data));
+  const blocked = !canSubmit || Boolean(target && document.loading);
   const amount = paymentAmount(
     (mode === 'record' ? draft['amount'] : allocDraft['alloc_amount']) ?? '',
     paymentCurrency,
@@ -209,7 +209,10 @@ export default function RecordPaymentPage() {
     if (amount === null) {
       setFieldError({
         key: 'amount',
-        message: 'Enter a positive amount in whole currency units or valid fractions.',
+        message:
+          Number(draft['amount']) > 0
+            ? 'Enter a positive amount in whole currency units or valid fractions.'
+            : 'Enter an amount greater than zero.',
       });
       return;
     }
@@ -342,7 +345,7 @@ export default function RecordPaymentPage() {
       setAllocDraft((current) => ({ ...current, alloc_amount: value }));
     }
   };
-  const balancePreview = target && paymentCurrency && !blocked && (
+  const balancePreview = target && paymentCurrency && !blocked && !documentError && (
     <PaymentBalancePreview
       rawBalance={document.data?.['balance_due']}
       paymentCurrency={paymentCurrency}
