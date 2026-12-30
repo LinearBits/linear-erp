@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   unpaidError: null as string | null,
   unpaidMissing: false,
   quotesOn: true,
+  mixed: false,
 }));
 
 function read<T>(data: T, updatedAt: number | null = Date.now() - 3 * 60_000) {
@@ -29,6 +30,13 @@ vi.mock('../components/useOverviewLoads', () => ({
           : undefined,
       ),
       orders: read({ ordered: 2, open: [], openTotal: 0, latest: [] }),
+      previous: read({
+        rows: [
+          { total: 200, currency: 'USD' },
+          { total: 25, currency: 'EUR' },
+        ],
+        capped: false,
+      }),
       billed: read({
         rows: [
           {
@@ -38,6 +46,18 @@ vi.mock('../components/useOverviewLoads', () => ({
             total: 500,
             invoice_date: '2026-11-30',
           },
+          ...(mocks.mixed
+            ? [
+                {
+                  id: 'i2',
+                  customer_id: 'c2',
+                  customer_name: 'Euro Shop',
+                  total: 55,
+                  currency: 'EUR',
+                  invoice_date: '2026-11-30',
+                },
+              ]
+            : []),
         ],
         total: 1,
         capped: false,
@@ -103,9 +123,23 @@ afterEach(() => {
   mocks.unpaidError = null;
   mocks.unpaidMissing = false;
   mocks.quotesOn = true;
+  mocks.mixed = false;
 });
 
 describe('SalesOverviewPage', () => {
+  it('separates current and prior amounts by selected currency', () => {
+    mocks.mixed = true;
+    renderPage();
+    expect(screen.getByRole('link', { name: /Invoiced: .*500/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Compare previous period' }));
+    expect(screen.getByText(/\$300.00 more this period/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Financial figures currency'), {
+      target: { value: 'EUR' },
+    });
+    expect(screen.getByRole('link', { name: /Invoiced: .*55/ })).toBeTruthy();
+    expect(screen.getByText(/€30.00 more this period/)).toBeTruthy();
+    expect(screen.getByText('Euro Shop')).toBeTruthy();
+  });
   it('does not report zero debt when the unpaid invoices request fails', () => {
     mocks.unpaidError = 'Offline';
     mocks.unpaidMissing = true;

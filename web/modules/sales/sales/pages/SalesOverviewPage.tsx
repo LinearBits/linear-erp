@@ -7,7 +7,7 @@ import {
   TrendingUpIcon,
   UsersIcon,
 } from 'lucide-react';
-import { EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -18,7 +18,7 @@ import { TrendChart } from '@erp/components/charts/TrendChart';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { NewButton } from '@erp/components/NewButton';
-import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { LoadFailed as SectionLoadFailed } from '@erp/components/HubParts';
 import { Segments } from '@erp/components/Segments';
@@ -26,6 +26,8 @@ import { StudioQuickActions, type StudioQuickAction } from '@erp/components/Stud
 import { KpiStripSkeleton, LoadFailed, SeeAll } from '@erp/components/CommerceBlocks';
 import {
   funnelSteps,
+  documentCurrency,
+  inCurrency,
   grainFor,
   invoicedTrend,
   latestDocuments,
@@ -65,9 +67,10 @@ const WIDE_LEFT = 'minmax(0, 3fr) minmax(0, 2fr)';
  */
 export default function SalesOverviewPage() {
   const can = useErpCan();
-  const currency = useErpCurrency();
-  const money = (value: number) => formatMoney(value, currency);
-  const compact = (value: number) => formatMoney(value, currency, true);
+  const base = useErpCurrency();
+  const [selected, setSelected] = useQueryParam('currency', '');
+  const [comparison, setComparison] = useQueryParam('compare', '');
+  const comparing = comparison === '1';
   const [span, setSpan] = useQueryParam<Span>('window', '90', { allowed: SPANS });
   const days = Number(span);
   const today = localIsoDay();
@@ -80,26 +83,46 @@ export default function SalesOverviewPage() {
     quotes,
     orders,
     billed,
+    previous,
     unpaid,
     orderMetrics,
     quoteMetrics,
     recentTillSales,
     updatedAt,
     refresh,
-  } = useOverviewLoads(from);
+  } = useOverviewLoads(from, comparing ? days : 0);
+
+  const codes = new Set(
+    [
+      ...(quotes.data?.open ?? []),
+      ...(orders.data?.open ?? []),
+      ...(billed.data?.rows ?? []),
+      ...(unpaid.data?.items ?? []),
+      ...(comparing ? (previous.data?.rows ?? []) : []),
+    ].map((row) => documentCurrency(row, base)),
+  );
+  const currency = codes.has(selected)
+    ? selected
+    : base && codes.has(base)
+      ? base
+      : ([...codes][0] ?? base);
+  const money = (value: number) => formatMoney(value, currency);
+  const compact = (value: number) => formatMoney(value, currency, true);
+  const billedRows = inCurrency(billed.data?.rows ?? [], currency ?? '', base);
+  const unpaidRows = inCurrency(unpaid.data?.items ?? [], currency ?? '', base);
+  const openQuotes = inCurrency(quotes.data?.open ?? [], currency ?? '', base);
+  const openOrders = inCurrency(orders.data?.open ?? [], currency ?? '', base);
+  const priorRows = inCurrency(previous.data?.rows ?? [], currency ?? '', base);
+  const previousTotal = sumOf(priorRows);
 
   const grain = grainFor(days);
-  const trend = useMemo(
-    () => (billed.data ? invoicedTrend(billed.data.rows, from, today, grain) : []),
-    [billed.data, from, today, grain],
-  );
-  const leaders = useMemo(() => (billed.data ? topCustomers(billed.data.rows) : []), [billed.data]);
-  const unpaidRows = useMemo(() => unpaid.data?.items ?? [], [unpaid.data]);
-  const aging = useMemo(() => overdueAging(unpaidRows, today), [unpaidRows, today]);
-  const overdueRows = useMemo(() => overdueInvoices(unpaidRows, today), [unpaidRows, today]);
+  const trend = invoicedTrend(billedRows, from, today, grain);
+  const leaders = topCustomers(billedRows);
+  const aging = overdueAging(unpaidRows, today);
+  const overdueRows = overdueInvoices(unpaidRows, today);
   const overdueTotal = aging.reduce((sum, bucket) => sum + bucket.amount, 0);
-  const outstanding = useMemo(() => sumOf(unpaidRows, 'balance_due'), [unpaidRows]);
-  const billedTotal = useMemo(() => (billed.data ? sumOf(billed.data.rows) : 0), [billed.data]);
+  const outstanding = sumOf(unpaidRows, 'balance_due');
+  const billedTotal = sumOf(billedRows);
   const stepSources = {
     quoted: quotesOn && quotes,
     won: quotesOn && quotes,
@@ -139,7 +162,8 @@ export default function SalesOverviewPage() {
   const firstLoad =
     documentLoads.length > 0 && documentLoads.every((read) => !read.data && !read.error);
   const figureCount = Number(quotesOn || ordersOn) + Number(quotesOn) + (invoicesOn ? 4 : 0);
-  const reading = quotes.loading || orders.loading || billed.loading || unpaid.loading;
+  const reading =
+    quotes.loading || orders.loading || billed.loading || unpaid.loading || previous.loading;
   const windowNote = <HeaderNote>{windowLabel}</HeaderNote>;
   const billedFailed = billed.error !== null && !billed.data;
 
@@ -158,6 +182,20 @@ export default function SalesOverviewPage() {
             onChange={(next) => setSpan(next, { push: true })}
             options={WINDOWS}
           />
+          {codes.size > 1 && (
+            <select
+              className={INPUT_CLS}
+              aria-label="Financial figures currency"
+              value={currency}
+              onChange={(event) => setSelected(event.target.value, { push: true })}
+            >
+              {[...codes].sort().map((code) => (
+                <option key={code} value={code}>
+                  {code || 'Currency unavailable'}
+                </option>
+              ))}
+            </select>
+          )}
           <RefreshButton loading={reading} onClick={refresh} updatedAt={updatedAt} />
           {can('quotations:create') && (
             <NewButton noun="document" to={erpModulePath('sales', 'compose')} />
@@ -255,19 +293,19 @@ export default function SalesOverviewPage() {
           <SalesKpis
             reads={{ quotes, orders, billed, unpaid }}
             figures={{
-              pipelineValue: sumOf(quotes.data?.open ?? []) + sumOf(orders.data?.open ?? []),
-              openQuotes: quotes.data?.openTotal ?? 0,
-              openOrders: orders.data?.openTotal ?? 0,
+              pipelineValue: sumOf(openQuotes) + sumOf(openOrders),
+              openQuotes: openQuotes.length,
+              openOrders: openOrders.length,
               sampledPipeline:
                 (quotes.data?.openTotal ?? 0) > (quotes.data?.open.length ?? 0) ||
                 (orders.data?.openTotal ?? 0) > (orders.data?.open.length ?? 0),
               billedTotal,
-              billedInvoices: billed.data?.total ?? 0,
-              billedRead: billed.data?.rows.length ?? 0,
+              billedInvoices: billedRows.length,
+              billedRead: billedRows.length,
               billedSpark: trend.length > 1 ? trend.map((p) => p.value) : undefined,
               outstanding,
-              unpaidInvoices: unpaid.data?.total ?? 0,
-              unpaidSampled: (unpaid.data?.total ?? 0) > unpaidRows.length,
+              unpaidInvoices: unpaidRows.length,
+              unpaidSampled: (unpaid.data?.total ?? 0) > (unpaid.data?.items.length ?? 0),
               overdueTotal,
               overdueCount: overdueRows.length,
               win: quotes.data ? winRate(quotes.data.won, quotes.data.lost) : null,
@@ -289,7 +327,16 @@ export default function SalesOverviewPage() {
               <ErpSection
                 title="Invoiced"
                 icon={ReceiptTextIcon}
-                actions={windowNote}
+                actions={
+                  <>
+                    {windowNote}
+                    <ErpSwitch
+                      label="Compare previous period"
+                      checked={comparing}
+                      onChange={(on) => setComparison(on ? '1' : null)}
+                    />
+                  </>
+                }
                 padded
                 landmark
                 resetKeys={[span]}
@@ -317,7 +364,11 @@ export default function SalesOverviewPage() {
                     className="py-8"
                     icon={<ReceiptTextIcon />}
                     title="Nothing invoiced in this window"
-                    hint="Create an invoice from a confirmed order, or issue a draft invoice."
+                    hint={
+                      codes.size > 1
+                        ? `No invoices in ${currency || 'the selected currency'}.`
+                        : 'Create an invoice from a confirmed order, or issue a draft invoice.'
+                    }
                     action={
                       ordersOn ? (
                         <ButtonLink to={`${erpModulePath('sales', 'orders')}?status=confirmed`}>
@@ -326,6 +377,28 @@ export default function SalesOverviewPage() {
                       ) : undefined
                     }
                   />
+                )}
+                {comparing && previous.error && (
+                  <LoadFailed
+                    what="the previous period"
+                    error={previous.error}
+                    onRetry={previous.reload}
+                    quiet
+                  />
+                )}
+                {comparing && previous.loading && !previous.data && (
+                  <Skeleton className="mt-2 h-8" />
+                )}
+                {comparing && previous.data && billed.data && (
+                  <FootNote className="mt-2">
+                    {dayRangeLabel(addDays(from, -days), addDays(from, -1))} ·{' '}
+                    {money(previousTotal)} invoiced
+                    {previous.data.capped || billed.data.capped
+                      ? ' · Comparison uses loaded invoices only'
+                      : billedTotal === previousTotal
+                        ? ' · No change'
+                        : ` · ${money(Math.abs(billedTotal - previousTotal))} ${billedTotal > previousTotal ? 'more' : 'less'} this period`}
+                  </FootNote>
                 )}
                 {billed.data?.capped && (
                   <FootNote className="mt-2">
@@ -381,7 +454,11 @@ export default function SalesOverviewPage() {
                   className="py-6"
                   icon={<UsersIcon />}
                   title="No billed customers in this window"
-                  hint="Customers appear here once their invoices are issued."
+                  hint={
+                    codes.size > 1
+                      ? `No customers billed in ${currency || 'the selected currency'}.`
+                      : 'Customers appear here once their invoices are issued.'
+                  }
                   action={
                     <ButtonLink to={`${erpModulePath('sales', 'invoices')}?status=draft`}>
                       Draft invoices
@@ -428,7 +505,7 @@ export default function SalesOverviewPage() {
           >
             <LatestDocuments
               items={latest}
-              currency={currency}
+              currency={base}
               loading={latestLoading}
               onRetry={
                 latestFailed.length > 0
@@ -455,13 +532,13 @@ export default function SalesOverviewPage() {
                 orders={orderMetrics.data ?? undefined}
                 quotes={quoteMetrics.data ?? undefined}
                 sales={tillSales}
-                money={money}
+                money={(value) => formatMoney(value, base)}
               />
             </ErpSection>
           )}
         </ErpColumns>
 
-        <CustomWidgetsSection dashboardKey="sales" currency={currency} />
+        <CustomWidgetsSection dashboardKey="sales" currency={base} />
       </ErpStack>
     </ErpPage>
   );
