@@ -1,17 +1,32 @@
 import { useMemo, useState } from 'react';
 import { BarChart3Icon, PackageSearchIcon } from 'lucide-react';
-import { EmptyState } from '@linearbits/sdk/ui';
+import { Btn, EmptyState } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn, type SortValue } from '@erp/components/DataTable';
-import { KpiRow } from '@erp/components/HubParts';
-import { ErpColumns, ErpSection } from '@erp/components/PageKit';
+import { KpiRow, SearchField } from '@erp/components/HubParts';
+import { ErpColumns, ErpSection, ErpToolbar } from '@erp/components/PageKit';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import { shareOfMax, type TopProduct } from '@erp/kit/salesAnalytics';
 import { dayRangeLabel } from '@erp/kit/days';
-import { countOf, formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatChange,
+  formatCount,
+  formatMoney,
+  formatQuantity,
+} from '@erp/kit/format';
+import { matchTerms } from '@erp/kit/termSearch';
 import { sortRowsBy } from '@erp/kit/sort';
-import type { CashierRow, ReportGranularity, SalesReportView } from '../lib/salesReport';
-import { EmptyPanel } from './ReportParts';
+import {
+  customWindowProblem,
+  salesComparison,
+  type CashierRow,
+  type ReportGranularity,
+  type SalesReportView,
+} from '../lib/salesReport';
+import { EmptyPanel, Notice } from './ReportParts';
 
 export const SALES_REPORT_PRODUCT_LIMIT = 20;
 
@@ -43,33 +58,112 @@ const CASHIER_SORT = {
   net: (c: CashierRow) => c.net,
 };
 
-export function SalesReportBody({
+function SalesComparison({
   view,
   currency,
+  onPrevious,
 }: {
   readonly view: SalesReportView;
   readonly currency: string | undefined;
+  readonly onPrevious: () => void;
 }) {
+  const previous = view.previous;
+  if (!previous) return <Notice>Comparison figures are unavailable for this period.</Notice>;
+  const rows = salesComparison(view, currencyMinorUnits(currency));
+  const canOpen = !customWindowProblem(previous.from, previous.to, view.granularity);
+  const priorLabel = canOpen ? dayRangeLabel(previous.from, previous.to) : 'Previous period';
+  const currentLabel = dayRangeLabel(view.from, view.to);
+  type Change = (typeof rows)[number];
+  const amount = (r: Change, value: number) =>
+    figure(r.count ? formatCount(value) : formatMoney(value, currency));
+  return (
+    <ErpSection
+      title="Period comparison"
+      description={`${priorLabel} compared with ${currentLabel}`}
+      actions={
+        <>
+          {canOpen && (
+            <Btn variant="quiet" onClick={onPrevious}>
+              Open previous period
+            </Btn>
+          )}
+          <ReportCsvButton
+            title={`Sales comparison ${view.from} to ${view.to}`}
+            accessibleLabel="Export sales comparison"
+            header={['Metric', priorLabel, currentLabel, 'Change', 'Change (%)']}
+            rows={() => rows.map((r) => [r.name, r.before, r.current, r.change, r.percent])}
+          />
+        </>
+      }
+    >
+      <DataTable
+        label="Sales period comparison"
+        empty={{ title: 'No comparison available' }}
+        rowKey={(r) => r.name}
+        rows={rows}
+        columns={[
+          { key: 'name', header: 'Metric', render: (r) => r.name },
+          { key: 'before', header: 'Previous', align: 'right', render: (r) => amount(r, r.before) },
+          {
+            key: 'current',
+            header: 'Current',
+            align: 'right',
+            render: (r) => amount(r, r.current),
+          },
+          { key: 'change', header: 'Change', align: 'right', render: (r) => amount(r, r.change) },
+          {
+            key: 'percent',
+            header: 'Change (%)',
+            align: 'right',
+            render: (r) => (r.percent === null ? '—' : formatChange(r.percent)),
+          },
+        ]}
+      />
+    </ErpSection>
+  );
+}
+
+export function SalesReportBody({
+  view,
+  currency,
+  compare,
+  onPrevious,
+}: {
+  readonly view: SalesReportView;
+  readonly currency: string | undefined;
+  readonly compare: boolean;
+  readonly onPrevious: () => void;
+}) {
+  const [productQuery, setProductQuery] = useState('');
+  const [cashierQuery, setCashierQuery] = useState('');
   const [productSort, setProductSort] = useState<SortValue>('-revenue');
   const [cashierSort, setCashierSort] = useState<SortValue>('-net');
-  const products = useMemo(
-    () => sortRowsBy(view.products, productSort, PRODUCT_SORT),
-    [view.products, productSort],
-  );
-  const cashiers = useMemo(
-    () => sortRowsBy(view.cashiers, cashierSort, CASHIER_SORT),
-    [view.cashiers, cashierSort],
-  );
+  const products = useMemo(() => {
+    const matches = matchTerms(productQuery);
+    return sortRowsBy(
+      view.products.filter((p) => matches(p.name)),
+      productSort,
+      PRODUCT_SORT,
+    );
+  }, [view.products, productSort, productQuery]);
+  const cashiers = useMemo(() => {
+    const matches = matchTerms(cashierQuery);
+    return sortRowsBy(
+      view.cashiers.filter((c) => matches(c.name)),
+      cashierSort,
+      CASHIER_SORT,
+    );
+  }, [view.cashiers, cashierSort, cashierQuery]);
   const cashierTotals = useMemo(() => {
     const sum = { transactions: 0, sales: 0, returns: 0, net: 0 };
-    for (const c of view.cashiers) {
+    for (const c of cashiers) {
       sum.transactions += c.transactions;
       sum.sales += c.sales;
       sum.returns += c.returns;
       sum.net += c.net;
     }
     return sum;
-  }, [view.cashiers]);
+  }, [cashiers]);
   const money = (value: number) => formatMoney(value, currency);
   const windowLabel = dayRangeLabel(view.from, view.to);
 
@@ -145,7 +239,10 @@ export function SalesReportBody({
         <StatTile
           label="Net revenue"
           value={money(view.net)}
-          hint={formatDeltaHint(view.previous?.netDeltaPct, 'Sales less returns')}
+          hint={formatDeltaHint(
+            view.previous && view.previous.net > 0 ? view.previous.netDeltaPct : null,
+            'Sales less returns',
+          )}
         />
         <StatTile
           label="Sales"
@@ -165,6 +262,7 @@ export function SalesReportBody({
         />
         <StatTile label="Average sale" value={money(view.averageSale)} hint="Per transaction" />
       </KpiRow>
+      {compare && <SalesComparison view={view} currency={currency} onPrevious={onPrevious} />}
 
       {!view.active ? (
         <EmptyPanel
@@ -290,10 +388,30 @@ export function SalesReportBody({
           <ErpSection
             title="Best sellers"
             description={`Top ${SALES_REPORT_PRODUCT_LIMIT} products by net revenue`}
-            count={view.products.length}
+            count={products.length}
             landmark
             resetKeys={reset}
           >
+            <ErpToolbar
+              label="Best seller filters"
+              print="params"
+              start={
+                <SearchField
+                  label="Find a best seller"
+                  value={productQuery}
+                  onChange={setProductQuery}
+                />
+              }
+              end={
+                <ReportCsvButton
+                  title="Best sellers"
+                  accessibleLabel="Export best sellers"
+                  header={['Product', 'Sold', 'Net revenue']}
+                  rows={() => products.map((p) => [p.name, p.quantity, p.revenue])}
+                  disabled={!products.length}
+                />
+              }
+            />
             <DataTable
               label={`Top ${SALES_REPORT_PRODUCT_LIMIT} products by net revenue`}
               columns={productColumns}
@@ -301,17 +419,42 @@ export function SalesReportBody({
               rowKey={(p, i) => p.id || `${p.name}-${i}`}
               sort={productSort}
               onSort={setProductSort}
-              empty={{ icon: <PackageSearchIcon />, title: 'No products sold' }}
+              empty={{
+                icon: <PackageSearchIcon />,
+                title: productQuery ? 'No matching products' : 'No products sold',
+              }}
             />
           </ErpSection>
 
           <ErpSection
             title="By cashier"
             description="What each cashier rang up and took back"
-            count={view.cashiers.length}
+            count={cashiers.length}
             landmark
             resetKeys={reset}
           >
+            <ErpToolbar
+              label="Cashier filters"
+              print="params"
+              start={
+                <SearchField
+                  label="Find a cashier"
+                  value={cashierQuery}
+                  onChange={setCashierQuery}
+                />
+              }
+              end={
+                <ReportCsvButton
+                  title="Cashier sales"
+                  accessibleLabel="Export cashier sales"
+                  header={['Cashier', 'Transactions', 'Sales', 'Returns', 'Net revenue']}
+                  rows={() =>
+                    cashiers.map((c) => [c.name, c.transactions, c.sales, c.returns, c.net])
+                  }
+                  disabled={!cashiers.length}
+                />
+              }
+            />
             <DataTable
               label="Sales and returns by cashier"
               columns={cashierColumns}
@@ -319,12 +462,12 @@ export function SalesReportBody({
               rowKey={(c, i) => c.id || `${c.name}-${i}`}
               sort={cashierSort}
               onSort={setCashierSort}
-              empty={{ title: 'No cashier activity' }}
+              empty={{ title: cashierQuery ? 'No matching cashiers' : 'No cashier activity' }}
               footer={
-                cashiers.length > 1 ? (
+                cashiers.length > 0 && (cashiers.length > 1 || cashierQuery) ? (
                   <tr>
                     <th scope="row" className="text-start font-medium">
-                      Total
+                      {cashierQuery ? 'Total shown' : 'Total'}
                     </th>
                     <td className="erp-num">{formatCount(cashierTotals.transactions)}</td>
                     <td className="erp-num">{money(cashierTotals.sales)}</td>

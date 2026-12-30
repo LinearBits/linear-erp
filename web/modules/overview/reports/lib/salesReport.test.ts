@@ -9,6 +9,7 @@ import {
   isReportRange,
   presetWindow,
   rangeFitsGranularity,
+  salesComparison,
   shapeSalesReport,
 } from './salesReport';
 
@@ -170,6 +171,7 @@ describe('shapeSalesReport', () => {
     );
 
     expect(view.granularity).toBe('hourly');
+    expect(view.days).toBe(1);
     expect(view.trend).toHaveLength(24);
     expect(view.locations).toEqual([
       { id: 'wh-1', name: 'Downtown Shop', sales: 0, returns: 0, net: 180, transactions: 6 },
@@ -181,5 +183,25 @@ describe('shapeSalesReport', () => {
       net: 180,
     });
     expect(view.previous?.netDeltaPct).toBe(80);
+  });
+
+  it('uses minor units for the difference and omits percentage changes from a nonpositive base', () => {
+    const view = shapeSalesReport(
+      {
+        sales: 0.3,
+        returns: 0.1,
+        net: 0.2,
+        transactions: 1,
+        previous_period: { sales: 0.1, returns: 0.2, net: -0.1, transactions: 0 },
+      },
+      { from: '2026-03-15', to: '2026-03-15' },
+    );
+    expect(salesComparison(view, 2)).toMatchObject([
+      { change: 0.3, percent: null },
+      { change: 0.2, percent: 200 },
+      { change: -0.1, percent: -50 },
+      { change: 1, percent: null },
+      { change: 0, percent: null },
+    ]);
   });
 });

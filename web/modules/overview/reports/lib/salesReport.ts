@@ -236,6 +236,33 @@ export interface SalesReportView {
   readonly active: boolean;
 }
 
+/** Changes are calculated in minor units so a CSV and the on-screen totals agree. */
+export function salesComparison(view: SalesReportView, decimals: number) {
+  const previous = view.previous;
+  if (!previous) return [];
+  const metrics = [
+    ['Net revenue', 'net'],
+    ['Sales', 'sales'],
+    ['Returns', 'returns'],
+    ['Transactions', 'transactions'],
+    ['Average sale', 'averageSale'],
+  ] as const;
+  return metrics.map(([name, key]) => {
+    const count = key === 'transactions';
+    const scale = count ? 1 : 10 ** decimals;
+    const before = Math.round(previous[key] * scale);
+    const current = Math.round(view[key] * scale);
+    return {
+      name,
+      count,
+      before: before / scale,
+      current: current / scale,
+      change: (current - before) / scale,
+      percent: before > 0 ? ((current - before) * 100) / before : null,
+    };
+  });
+}
+
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 const optionalNum = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -394,7 +421,7 @@ export function shapeSalesReport(
   return {
     from,
     to,
-    days: trend.length,
+    days: daysBetween(from, to, maxDaysForGranularity(granularity)).length,
     timezone: text(raw.timezone),
     granularity,
     sales,
