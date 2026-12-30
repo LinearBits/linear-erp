@@ -171,6 +171,21 @@ describe('PlatformLogsTab', () => {
     expect(screen.queryByRole('button', { name: saved })).toBeNull();
   });
 
+  it('reports a refused browser write without claiming the filter was saved', () => {
+    render(<PlatformLogsTab tenantId="quota-check" />);
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'invoice' } });
+    const write = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('Storage full', 'QuotaExceededError');
+    });
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Save current view' }));
+      expect(screen.getByRole('alert').textContent).toMatch(/could not update saved views/i);
+      expect(screen.queryByRole('button', { name: 'Remove saved view' })).toBeNull();
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it('filters intervals using native keyboard-operable endpoint controls', () => {
     mockRows = [
       { id: 'early', created_at: '2026-12-30T00:00:00Z', action: 'first' },

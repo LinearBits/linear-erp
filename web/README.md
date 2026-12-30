@@ -48,7 +48,7 @@ A typical module folder holds:
 
 `erpPlatform/` holds two things.
 
-- **The operator console.** The host shows it at `/admin/erp` to the platform owner and to people granted ERP platform access. It covers tenants, users, audit and roles, billing and plans, tenant modules, feature flags, templates, data tools, logs, failed events, announcements, demo requests and health. View-only access disables every control that changes something. The Logs tab can narrow loaded events by actor type, search one audit field, or inspect a time range. Operators can save those field, text, actor and time-window settings for the current tenant filter. Saved views reopen from the newest page and contain no event payload.
+- **The operator console.** The host shows it at `/admin/erp` to the platform owner and to people granted ERP platform access. It covers tenants, users, audit and roles, billing and plans, tenant modules, feature flags, templates, data tools, logs, failed events, announcements, demo requests and health. View-only access disables every control that changes something. The Logs tab can narrow loaded events by actor type, search one audit field, or inspect a time range. Operators can save those field, text, actor and time-window settings in this browser for their account and current tenant filter. Saved views reopen from the newest page and contain no event payload.
 - **The ERP API client** in `erpPlatform/api/`. `client.ts` sends requests with the LinearBits session cookie, adds the workspace and company headers, and gives each write an idempotency key. `session.ts` keeps the open workspace. `useErpResource` reads and caches data for screens.
 
 In platform collections, search for several words across fields, including names with accents.

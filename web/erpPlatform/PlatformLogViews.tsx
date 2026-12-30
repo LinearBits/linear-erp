@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { BookmarkIcon, ChevronDownIcon, LayersIcon, UserRoundIcon, CogIcon } from 'lucide-react';
 import {
   Btn,
@@ -6,8 +6,9 @@ import {
   InnerSideMenu,
   InnerSideMenuCollapsible,
   InnerSideMenuItem,
-  useScreenPref,
 } from '@linearbits/sdk/ui';
+import { accountLocalKey } from '@/lib/persistence/accountCloudStorage';
+import { readStored, writeStored } from '@/lib/persistence/studioStorage';
 import {
   DEFAULT_VIEW,
   LOG_SOURCES,
@@ -48,14 +49,44 @@ export function PlatformLogViews({
   counts: Record<LogSource, number> | null;
   tenantId?: string | undefined;
 }) {
-  const [raw, setRaw] = useScreenPref<string>('views', '[]', {
-    scope: JSON.stringify(['platform-logs', accountId, tenantId ?? null]),
-  });
+  const storageKey = accountLocalKey(
+    `erp.platform.log-views.v1:${JSON.stringify(tenantId ?? null)}`,
+    accountId,
+  );
+  const load = () => (accountId ? readStored('local', storageKey, readLogViews, () => []) : []);
+  const [saved, setSaved] = useState(load);
+  const [storageError, setStorageError] = useState('');
+  useEffect(() => {
+    if (!accountId) return;
+    const sync = (event: StorageEvent) => {
+      if (event.key === storageKey || event.key === null) {
+        setSaved(readStored('local', storageKey, readLogViews, () => []));
+        setStorageError('');
+      }
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [storageKey, accountId]);
   const menuId = useId();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const saved = readLogViews(raw);
   const current = { ...view, query: view.query.trim() };
   const isSaved = saved.some((item) => sameLogView(item, current));
+  function toggleSaved() {
+    if (!accountId) return;
+    const previous = load();
+    const others = previous.filter((item) => !sameLogView(item, current));
+    if (!isSaved && others.length >= MAX_SAVED_LOG_VIEWS) {
+      setSaved(previous);
+      return;
+    }
+    const next = isSaved ? others : [current, ...others];
+    if (!writeStored('local', storageKey, next)) {
+      setStorageError('Could not update saved views in this browser.');
+      return;
+    }
+    setSaved(next);
+    setStorageError('');
+  }
   return (
     <div className="min-w-0 self-start">
       <Btn
@@ -115,18 +146,15 @@ export function PlatformLogViews({
                   saved.length >= MAX_SAVED_LOG_VIEWS ||
                   current.query.length > 300)
               }
-              onClick={() =>
-                setRaw(
-                  JSON.stringify(
-                    isSaved
-                      ? saved.filter((item) => !sameLogView(item, current))
-                      : [current, ...saved],
-                  ),
-                )
-              }
+              onClick={toggleSaved}
             >
               {isSaved ? 'Remove saved view' : 'Save current view'}
             </Btn>
+            {storageError && (
+              <p role="alert" className="px-2 text-xs text-ink">
+                {storageError}
+              </p>
+            )}
             {current.query.length > 300 && (
               <p className="px-2 text-xs text-ink2">
                 Use 300 characters or fewer to save this search.

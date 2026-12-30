@@ -52,13 +52,7 @@ export function sameLogView(a: LogView, b: LogView) {
   );
 }
 
-export function readLogViews(raw: string): LogView[] {
-  let values: unknown;
-  try {
-    values = JSON.parse(raw);
-  } catch {
-    return [];
-  }
+export function readLogViews(values: unknown): LogView[] {
   if (!Array.isArray(values)) return [];
   return values
     .filter(
