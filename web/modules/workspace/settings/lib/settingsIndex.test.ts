@@ -113,5 +113,13 @@ describe('settings search', () => {
       [7, 10],
     ]);
     expect(matchRanges('abc', '')).toEqual([]);
+    expect(matchRanges('Café price', 'cafe')).toEqual([[0, 4]]);
+    expect(matchRanges('ﬂowers', 'flow')).toEqual([[0, 3]]);
+  });
+
+  it('preserves an existing query and fragment when linking to a focused setting', () => {
+    expect(settingHref(entry('Tax rate', { focusable: true, to: '/x?area=tax#panel' }))).toBe(
+      '/x?area=tax&find=Tax%20rate#panel',
+    );
   });
 });

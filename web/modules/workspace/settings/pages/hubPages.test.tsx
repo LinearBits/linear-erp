@@ -124,11 +124,12 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
   erpRequest: vi.fn(),
 }));
 const inaccessibleSettingsRoutes = new Set<string>();
+let configurationApps: readonly unknown[] = [];
 
 vi.mock('@erp/hooks/useErpConfiguration', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpConfiguration')>()),
   useErpConfiguration: () => ({
-    apps: [],
+    apps: configurationApps,
     appPath: (id: string) => `/erp/settings/configure/${id}`,
     canOpen: (href: string) => !inaccessibleSettingsRoutes.has(href),
   }),
@@ -163,6 +164,7 @@ afterEach(() => {
   failing.clear();
   refused.clear();
   inaccessibleSettingsRoutes.clear();
+  configurationApps = [];
   canManageApps = true;
   seesWorkflows = false;
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
@@ -228,6 +230,49 @@ describe('SettingsHubPage', () => {
 });
 
 describe('SettingsIndexPage', () => {
+  it('limits matches by section and copies the current search before the URL debounce', async () => {
+    renderAt('/erp/settings/all?area=Finance', <SettingsIndexPage />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Settings section' }), {
+      target: { value: 'Fiscal year and currency' },
+    });
+    expect(screen.queryByRole('link', { name: /Default accounts/ })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Find a setting' }), {
+      target: { value: 'currency' },
+    });
+    const page = screen.getByRole('combobox', { name: 'Settings page' });
+    expect(within(page).getByRole('option', { name: /^Finance \(\d+\)$/ })).toBeTruthy();
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy settings link' }));
+      await waitFor(() =>
+        expect(write).toHaveBeenCalledWith(
+          `${window.location.origin}/erp/settings/all?area=Finance&section=Fiscal+year+and+currency&q=currency`,
+        ),
+      );
+    } finally {
+      write.mockRestore();
+    }
+    fireEvent.change(page, { target: { value: '' } });
+    expect(screen.getByTestId('search').textContent).not.toContain('section=');
+  });
+
+  it('deduplicates dynamic app settings and hides inaccessible child routes', () => {
+    const link = { title: 'Ticket options', href: '/erp/support/ticket-options' };
+    configurationApps = [
+      {
+        id: 'support',
+        title: 'Support',
+        href: '/erp/support',
+        settings: [link, { title: 'Private setup', href: '/erp/support/private' }],
+        records: [link],
+      },
+    ];
+    inaccessibleSettingsRoutes.add('/erp/support/private');
+    renderAt('/erp/settings/all', <SettingsIndexPage />);
+    expect(screen.getAllByText('Ticket options')).toHaveLength(1);
+    expect(screen.queryByText('Private setup')).toBeNull();
+  });
+
   it('lists every setting the viewer can open, by page', () => {
     renderAt('/erp/settings/all', <SettingsIndexPage />);
     expect(screen.getByRole('link', { name: 'Open Finance' })).toBeTruthy();

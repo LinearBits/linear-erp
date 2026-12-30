@@ -46,7 +46,10 @@ export function searchSettings(entries: readonly SettingsEntry[], query: string)
 
 /** Where a result goes: the page, told which setting to focus when it can. */
 export function settingHref(entry: SettingsEntry): string {
-  return entry.focusable ? `${entry.to}?find=${encodeURIComponent(entry.label)}` : entry.to;
+  if (!entry.focusable) return entry.to;
+  const [path, hash] = entry.to.split('#', 2);
+  const separator = path?.includes('?') ? '&' : '?';
+  return `${path}${separator}find=${encodeURIComponent(entry.label)}${hash ? `#${hash}` : ''}`;
 }
 
 /**
@@ -102,14 +105,23 @@ export function groupSettings(entries: readonly SettingsEntry[]): SettingsPageGr
 export function matchRanges(text: string, query: string): [number, number][] {
   const terms = normalizeText(query).split(' ').filter(Boolean);
   if (terms.length === 0) return [];
-  const lower = text.toLowerCase();
+  // Keep the original string offsets while matching accents and expanded ligatures.
+  const offsets: [number, number][] = [];
+  let lower = '';
+  let position = 0;
+  for (const char of text) {
+    const folded = char.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    lower += folded;
+    for (let i = 0; i < folded.length; i++) offsets.push([position, position + char.length]);
+    position += char.length;
+  }
   const ranges: [number, number][] = [];
   for (const term of terms) {
     let from = 0;
     for (;;) {
       const at = lower.indexOf(term, from);
       if (at === -1) break;
-      ranges.push([at, at + term.length]);
+      ranges.push([offsets[at]![0], offsets[at + term.length - 1]![1]]);
       from = at + term.length;
     }
   }
