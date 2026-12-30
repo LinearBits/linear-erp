@@ -647,8 +647,10 @@ describe('ReceiveOrderPage', () => {
     show(ReceiveOrderPage, url);
     type('Warehouse', 'w1');
     submitForm(screen.getByRole('spinbutton', { name: 'Bolt: quantity received' }));
-    await waitFor(() => expect(document.activeElement?.textContent).toContain('GR-9 posted'));
-    expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
+    await waitFor(() => {
+      expect(document.activeElement?.hasAttribute('data-erp-landing')).toBe(true);
+      expect(document.activeElement?.textContent).toContain('GR-9 posted');
+    });
     expect(callErpFunction).toHaveBeenCalledWith(
       'receivePurchaseOrder',
       expect.objectContaining({ purchase_order_id: 'po1', warehouse_id: 'w1' }),
