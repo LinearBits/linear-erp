@@ -21,7 +21,29 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 
 import { ErpApiError } from '@erp-platform/api/http';
-import { useHubAccounts, useHubLedger, useHubPrograms } from './loyaltyApi';
+import { useCustomerLedger, useHubAccounts, useHubLedger, useHubPrograms } from './loyaltyApi';
+
+describe('useCustomerLedger', () => {
+  it('filters by customer, entry type and local day before pagination', async () => {
+    mocks.listEntities.mockResolvedValue({ items: [], total: 0 });
+    renderHook(() => useCustomerLedger('c1', 2, { type: 'REDEEM', from: '2026-11-01' }));
+    const signal = new AbortController().signal;
+    await mocks.loads.get('entity:LoyaltyLedger:customer:c1:REDEEM:2026-11-01:2')?.(signal);
+    expect(mocks.listEntities).toHaveBeenCalledWith(
+      'LoyaltyLedger',
+      expect.objectContaining({
+        filter: {
+          customer_id: 'c1',
+          transaction_type: 'REDEEM',
+          created_at: { $gte: new Date(2026, 10, 1).toISOString() },
+        },
+        page: 3,
+        size: 15,
+        signal,
+      }),
+    );
+  });
+});
 
 describe('useHubLedger', () => {
   it('reads the ledger from the start of the viewer’s own day', async () => {

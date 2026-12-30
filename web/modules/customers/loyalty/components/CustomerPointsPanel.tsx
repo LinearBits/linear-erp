@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { AwardIcon } from 'lucide-react';
 import type { RecordExtensionProps } from '@linearbits/sdk';
 import { chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
-import { countOf, formatCount } from '@erp/kit/format';
+import { formatPoints } from '../lib/loyaltyHub';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpGrid } from '@erp/components/PageKit';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -45,14 +45,16 @@ export default function CustomerPointsPanel({ recordId }: RecordExtensionProps) 
   return (
     <ErpGrid as="dl" min="7rem">
       <Figure label="Balance">
-        <span className="erp-num">{countOf(balance, 'point')}</span>
+        <span className="erp-num">
+          {formatPoints(balance)} {balance === 1 ? 'point' : 'points'}
+        </span>
       </Figure>
       <Figure label="Tier">{tier}</Figure>
       <Figure label="Earned">
-        <span className="erp-num">{formatCount(earned)}</span>
+        <span className="erp-num">{formatPoints(earned)}</span>
       </Figure>
       <Figure label="Redeemed">
-        <span className="erp-num">{formatCount(redeemed)}</span>
+        <span className="erp-num">{formatPoints(redeemed)}</span>
       </Figure>
       <Figure label="Joined">{joinedAt && <Timestamp value={joinedAt} show="day" />}</Figure>
       <Figure label="Account">

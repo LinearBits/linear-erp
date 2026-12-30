@@ -3,7 +3,6 @@ import { ArrowLeftRightIcon, HistoryIcon, SparklesIcon, TrendingUpIcon } from 'l
 import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize, type ErpRecord } from '@erp/kit/entity';
-import { countOf, formatCount } from '@erp/kit/format';
 import type { TrendPoint } from '@erp/kit/trendChart';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
@@ -15,6 +14,7 @@ import { Timestamp } from '@erp/components/Timestamp';
 import { CUSTOMER_REF } from '../lib/customerLinks';
 import {
   isVoided,
+  formatPoints,
   recentEntries,
   signedPoints,
   type LedgerSummary,
@@ -85,10 +85,10 @@ export function PointsTrendPanel({
         <TrendChart
           points={trend}
           title={`Points awarded per day, ${windowLabel}`}
-          description={`Points customers earned each day, ${formatCount(summary.awarded)} in all.`}
+          description={`Points customers earned each day, ${formatPoints(summary.awarded)} in all.`}
           valueLabel="Points"
-          formatValue={(v) => countOf(v, 'pt', 'pts')}
-          formatAxis={(v) => formatCount(v)}
+          formatValue={(v) => `${formatPoints(v)} ${v === 1 ? 'pt' : 'pts'}`}
+          formatAxis={formatPoints}
         />
       ) : (
         <EmptyState
@@ -144,11 +144,11 @@ export function SourcesPanel({
                 </span>
                 <span className={cn(chromeText.xs, 'erp-num min-w-14 text-good')}>
                   <span className="sr-only">Earned </span>
-                  {`+${formatCount(row.earned)}`}
+                  {`+${formatPoints(row.earned)}`}
                 </span>
                 <span className={cn(chromeText.xs, 'erp-num min-w-14 text-ink2')}>
                   <span className="sr-only">Spent </span>
-                  {`−${formatCount(row.spent)}`}
+                  {`−${formatPoints(row.spent)}`}
                 </span>
               </span>
               <span

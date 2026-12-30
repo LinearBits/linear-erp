@@ -36,7 +36,13 @@ import { ProgramsPanel } from '../components/ProgramsPanel';
 import { TierLadderPanel } from '../components/TierLadderPanel';
 import { TierMixPanel } from '../components/TierMixPanel';
 import { TopMembersPanel } from '../components/TopMembersPanel';
-import { awardedPerDay, bySource, NOT_REDEEMABLE, summarizeLedger } from '../lib/loyaltyHub';
+import {
+  awardedPerDay,
+  bySource,
+  formatPoints,
+  NOT_REDEEMABLE,
+  summarizeLedger,
+} from '../lib/loyaltyHub';
 import { readStateOf } from '../lib/readState';
 import {
   LADDER_SAMPLE,
@@ -72,6 +78,7 @@ export default function LoyaltyHubPage() {
   const ledgerOn = can('loyalty_ledgers:view');
   const programsOn = can('loyalty_programs:view');
   const enabledModules = useErpBootstrap().data?.enabledModules;
+  const maySimulate = can('sales:view') && areBackendCodesEnabled(['sales'], enabledModules);
   const ladderOn =
     areBackendCodesEnabled(['memberships'], enabledModules) && can('membership_tiers:view');
 
@@ -131,13 +138,15 @@ export default function LoyaltyHubPage() {
       actions={
         <>
           <Segments<Span> label="Window" value={span} onChange={setSpan} options={SPANS} />
-          <Btn
-            variant="quiet"
-            icon={<CalculatorIcon className="size-3.5" />}
-            onClick={() => setSimOpen(true)}
-          >
-            Points simulator
-          </Btn>
+          {maySimulate && (
+            <Btn
+              variant="quiet"
+              icon={<CalculatorIcon className="size-3.5" />}
+              onClick={() => setSimOpen(true)}
+            >
+              Points simulator
+            </Btn>
+          )}
           <RefreshButton
             loading={ledger.loading || accounts.loading || programs.loading || ladderTiers.loading}
             updatedAt={readAt}
@@ -197,12 +206,16 @@ export default function LoyaltyHubPage() {
                 icon: GiftIcon,
                 to: erpModulePath('loyalty', 'rewards'),
               },
-              {
-                id: 'sim',
-                label: 'Simulator',
-                icon: CalculatorIcon,
-                onClick: () => setSimOpen(true),
-              },
+              ...(maySimulate
+                ? [
+                    {
+                      id: 'sim',
+                      label: 'Simulator',
+                      icon: CalculatorIcon,
+                      onClick: () => setSimOpen(true),
+                    },
+                  ]
+                : []),
             ] satisfies StudioQuickAction[]
           }
         />
@@ -234,7 +247,7 @@ export default function LoyaltyHubPage() {
               {ledgerOn && (
                 <StatTile
                   label="Points awarded"
-                  value={summary ? formatCount(summary.awarded) : ledger.error ? NOT_LOADED : '…'}
+                  value={summary ? formatPoints(summary.awarded) : ledger.error ? NOT_LOADED : '…'}
                   hint={
                     summary
                       ? `${countOf(summary.activeCustomers, 'customer')} · ${windowLabel}`
@@ -248,7 +261,7 @@ export default function LoyaltyHubPage() {
               {ledgerOn && (
                 <StatTile
                   label="Points redeemed"
-                  value={summary ? formatCount(summary.redeemed) : ledger.error ? NOT_LOADED : '…'}
+                  value={summary ? formatPoints(summary.redeemed) : ledger.error ? NOT_LOADED : '…'}
                   hint={
                     summary && summary.awarded > 0
                       ? `${formatPercent((summary.redeemed / summary.awarded) * 100, 0)} of awarded`
@@ -259,7 +272,7 @@ export default function LoyaltyHubPage() {
               )}
               <StatTile
                 label="Points outstanding"
-                value={outstanding === null ? NOT_LOADED : formatCount(outstanding)}
+                value={outstanding === null ? NOT_LOADED : formatPoints(outstanding)}
                 hint={
                   outstanding === null
                     ? undefined
@@ -340,7 +353,7 @@ export default function LoyaltyHubPage() {
           customerId={adjustFor}
         />
       )}
-      <PointsSimulatorSheet open={simOpen} onClose={() => setSimOpen(false)} />
+      {maySimulate && <PointsSimulatorSheet open={simOpen} onClose={() => setSimOpen(false)} />}
     </ErpPage>
   );
 }
