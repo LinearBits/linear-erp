@@ -1,5 +1,4 @@
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 
 /** The mail server a company sends through (`getCompanyMail`). */
 export interface CompanyMailAccount {
@@ -29,6 +28,7 @@ export interface CompanyMailDraft {
 }
 
 export const COMPANY_MAIL_KEY = 'settings:company-mail';
+export const MAIL_PORTS = ['587', '465', '2525'] as const;
 const DEFAULT_PER_DAY = 400;
 
 export const mailDraft = (account: CompanyMailAccount | null): CompanyMailDraft => ({
@@ -44,7 +44,7 @@ export const mailDraft = (account: CompanyMailAccount | null): CompanyMailDraft 
 export const needsPassword = (draft: CompanyMailDraft, account: CompanyMailAccount | null) =>
   draft.username.trim() !== '' &&
   (!account?.username ||
-    account.host !== draft.host.trim().toLowerCase() ||
+    account.host.toLowerCase() !== draft.host.trim().toLowerCase() ||
     String(account.port) !== draft.port ||
     account.username !== draft.username.trim());
 
@@ -53,12 +53,36 @@ export function mailProblem(
   account: CompanyMailAccount | null,
 ): { readonly field: keyof CompanyMailDraft; readonly text: string } | null {
   if (!draft.host.trim()) return { field: 'host', text: 'Enter the name of the mail server.' };
+  const host = draft.host.trim();
+  if (
+    host.length > 254 ||
+    !host.split('.').every((part) => /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i.test(part))
+  )
+    return { field: 'host', text: 'Enter the server name alone, without a URL or port.' };
+  if (!MAIL_PORTS.some((port) => port === draft.port) && draft.port !== String(account?.port))
+    return { field: 'port', text: 'Choose port 465, 587 or 2525.' };
+  if (draft.username.trim().length > 254 || /[\r\n]/.test(draft.username.trim()))
+    return { field: 'username', text: 'Check the user name your mail provider gave you.' };
+  if (draft.password && !draft.username.trim())
+    return { field: 'username', text: 'Enter the user name for this password.' };
+  if (new TextEncoder().encode(draft.password).length > 512)
+    return { field: 'password', text: 'The password is too long.' };
   if (needsPassword(draft, account) && !draft.password)
     return { field: 'password', text: 'Enter the password for this server.' };
-  if (!/^[^@\s]+@[^@\s]+$/.test(draft.from_address.trim()))
+  const address = draft.from_address.trim();
+  if (
+    address.length > 254 ||
+    !/^[^@\s<>,;]+@[^@\s<>,;]+$/.test(address) ||
+    /(^\.|\.\.|\.@|@\.|\.$)/.test(address)
+  )
     return { field: 'from_address', text: 'Enter the address your customers will see.' };
   const perDay = Number(draft.campaign_per_day);
-  if (!Number.isInteger(perDay) || perDay < 1 || perDay > 100_000)
+  if (
+    !/^\d+$/.test(draft.campaign_per_day.trim()) ||
+    !Number.isInteger(perDay) ||
+    perDay < 1 ||
+    perDay > 100_000
+  )
     return { field: 'campaign_per_day', text: 'Enter a number from 1 to 100,000.' };
   return null;
 }
@@ -66,15 +90,9 @@ export function mailProblem(
 export const loadCompanyMail = (signal?: AbortSignal) =>
   callErpFunction<CompanyMail>('getCompanyMail', {}, signal);
 
-async function changed(name: string, payload: Record<string, unknown>): Promise<CompanyMail> {
-  const next = await callErpFunction<CompanyMail>(name, payload);
-  invalidateErpResources(COMPANY_MAIL_KEY);
-  return next;
-}
-
 export const saveCompanyMail = (draft: CompanyMailDraft) =>
-  changed('saveCompanyMail', {
-    host: draft.host.trim(),
+  callErpFunction<CompanyMail>('saveCompanyMail', {
+    host: draft.host.trim().toLowerCase(),
     port: Number(draft.port),
     username: draft.username.trim(),
     password: draft.password,
@@ -82,4 +100,4 @@ export const saveCompanyMail = (draft: CompanyMailDraft) =>
     campaign_per_day: Number(draft.campaign_per_day),
   });
 
-export const removeCompanyMail = () => changed('removeCompanyMail', {});
+export const removeCompanyMail = () => callErpFunction<CompanyMail>('removeCompanyMail', {});
