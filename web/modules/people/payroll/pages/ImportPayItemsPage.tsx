@@ -166,6 +166,7 @@ export default function ImportPayItemsPage() {
               }
               end={
                 <ReportCsvButton
+                  csvOnly
                   title="Pay items template"
                   fileName="pay-items-template.csv"
                   label="Template"

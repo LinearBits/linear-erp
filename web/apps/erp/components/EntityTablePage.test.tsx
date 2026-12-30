@@ -121,15 +121,15 @@ afterEach(() => {
 });
 
 describe('EntityTablePage keys', () => {
-  it('pages with brackets within bounds and leaves search input alone', async () => {
+  it('pages with comma and period within bounds and leaves search input alone', async () => {
     renderPage();
     await screen.findByText('Order 1');
-    expect(press('[')).toBe(true);
-    expect(press(']', screen.getByRole('searchbox'))).toBe(true);
-    expect(press(']')).toBe(false);
+    expect(press(',')).toBe(true);
+    expect(press('.', screen.getByRole('searchbox'))).toBe(true);
+    expect(press('.')).toBe(false);
     await screen.findByText('Order 26');
-    expect(press(']')).toBe(true);
-    expect(press('[')).toBe(false);
+    expect(press('.')).toBe(true);
+    expect(press(',')).toBe(false);
     await screen.findByText('Order 1');
   });
 

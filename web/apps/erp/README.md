@@ -181,7 +181,7 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   record's detail sheet, so any filtered list or record is a link. `/` focuses search and `n`
   starts a new record. **Copy list link** shares the current search, filters, sort and layout
   from the first page. **Sort records** offers the server-supported columns in cards, boards,
-  review and grouped tables. Use `[` and `]` to move between pages in a paginated list.
+  review and grouped tables. Use `,` and `.` to move between pages in a paginated list.
 - On shared create and edit forms, select the remaining required field count to jump to the first
   empty field. **Review changes** lists edited fields and opens folded options when selected.
   **Reset all changes** restores the opening values. **Undo reset** restores the draft and its
@@ -434,7 +434,9 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   in the `?` sheet; turn it on for one stepper per page; it prints as "Year: 2026", where
   `printLabel` replaces the capitalised `unit`), `ButtonLink` (anchor attributes pass through),
   `ReportCsvButton` (`accessibleLabel`, `fileName`, `tooltip` for the button's own `title` such as a
-  disabled reason, and other button attributes), `ErpMenu` (toolbar popover; Escape or `close()`
+  disabled reason, and other button attributes). The adjacent menu downloads TSV or JSON
+  (aligned `header` and `rows` arrays) or copies the report for pasting into a spreadsheet.
+  Use `csvOnly` for a fixed-format upload or template. `ErpMenu` (toolbar popover; Escape or `close()`
   after an action returns focus to its trigger; it closes when focus moves out of it, and an item
   that removes itself, such as a deleted saved view, hands focus to the item now in its place), `Sheet`, and `RefPicker` (a reference field whose
   results open as a top-layer popover pinned to the field, so a scrolling panel, sticky column, or

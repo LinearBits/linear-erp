@@ -306,11 +306,11 @@ export function EntityTablePage({
     {
       '/': () => searchRef.current?.focus(),
       ...(paged && {
-        '[': {
+        ',': {
           label: 'Previous page',
           run: () => (page > 0 ? view.setPage(page - 1) : false),
         },
-        ']': {
+        '.': {
           label: 'Next page',
           run: () => (page + 1 < pageCount ? view.setPage(page + 1) : false),
         },
