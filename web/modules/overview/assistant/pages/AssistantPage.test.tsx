@@ -97,6 +97,34 @@ afterEach(() => {
 });
 
 describe('AssistantPage', () => {
+  it('copies a question with its answer and lets it be edited without replacing a draft', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(<AssistantPage />);
+    typeQuestion('How much are we owed?');
+    fireEvent.click(screen.getByText('Ask'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy question and answer' }));
+    expect(writeText).toHaveBeenCalledWith(`How much are we owed?\n\n${owed.text}`);
+    const edit = screen.getByRole('button', { name: 'Edit question' });
+    typeQuestion('New draft');
+    expect(edit).toHaveProperty('disabled', true);
+    typeQuestion('');
+    fireEvent.click(edit);
+    expect(screen.getByLabelText('Your question')).toHaveProperty('value', 'How much are we owed?');
+    expect(state.ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks questions after a failed status refresh and counts UTF-8 bytes', () => {
+    const view = render(<AssistantPage />);
+    typeQuestion('س'.repeat(2047));
+    expect(screen.getByText('2 bytes remaining')).toBeTruthy();
+    state.error = 'Offline';
+    view.rerender(<AssistantPage />);
+    fireEvent.keyDown(screen.getByLabelText('Your question'), { key: 'Enter' });
+    expect(state.ask).not.toHaveBeenCalled();
+    expect(screen.getByText('Could not reach the assistant')).toBeTruthy();
+  });
+
   it('offers first questions for what this person can ask about', () => {
     render(<AssistantPage />);
     const starters = within(screen.getByLabelText('Try asking'));

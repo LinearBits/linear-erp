@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk/ui';
-import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
+import type { ErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -60,7 +61,7 @@ function stepTone(step: AssistantStep): 'muted' | 'warn' | 'bad' {
   return step.partial ? 'warn' : 'muted';
 }
 
-function CopyAnswer({ text }: { readonly text: string }) {
+function CopyAnswer({ text, question }: { readonly text: string; readonly question: string }) {
   const [result, setResult] = useState<'copied' | 'failed' | null>(null);
   useEffect(() => {
     if (result !== 'copied') return;
@@ -68,9 +69,9 @@ function CopyAnswer({ text }: { readonly text: string }) {
     return () => clearTimeout(timer);
   }, [result]);
 
-  const copy = async () => {
+  const copy = async (value: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(value);
       setResult('copied');
     } catch {
       setResult('failed');
@@ -88,9 +89,12 @@ function CopyAnswer({ text }: { readonly text: string }) {
             <CopyIcon className="size-3.5" />
           )
         }
-        onClick={() => void copy()}
+        onClick={() => void copy(text)}
       >
         Copy answer
+      </Btn>
+      <Btn variant="quiet" size="xs" onClick={() => void copy(`${question}\n\n${text}`)}>
+        Copy question and answer
       </Btn>
       <span
         role="status"
@@ -269,7 +273,7 @@ function Sources({ steps }: { readonly steps: readonly AssistantStep[] }) {
  * only: leaving it, or starting a new one, forgets it.
  */
 export default function AssistantPage() {
-  const status = useErpResource('ai:assistant', (signal) => fetchAssistantStatus(signal));
+  const status = useReviewResource('ai:assistant', (signal) => fetchAssistantStatus(signal));
   const session = useErpSession();
   const epoch = session.status === 'ready' ? session.epoch : null;
   const topics = status.data?.topics.map((topic) => topic.name).sort();
@@ -292,8 +296,11 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const pending = exchanges.some((exchange) => !exchange.answer && !exchange.error);
-  const tooLong = byteLength(draft) > MAX_QUESTION_BYTES;
-  const canAsk = draft.trim() !== '' && !tooLong && !pending;
+  const remaining = MAX_QUESTION_BYTES - byteLength(draft);
+  const tooLong = remaining < 0;
+  const statusError = status.lastError ?? status.error;
+  const ready = Boolean(status.data?.available && !status.loading && !statusError);
+  const canAsk = ready && draft.trim() !== '' && !tooLong && !pending;
 
   useEffect(() => () => inFlight.current?.abort(), []);
   useEffect(() => {
@@ -302,7 +309,8 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
 
   const ask = async (text: string, fromDraft = false) => {
     const question = text.trim();
-    if (!question || pending || inFlight.current || byteLength(text) > MAX_QUESTION_BYTES) return;
+    if (!ready || !question || pending || inFlight.current || byteLength(text) > MAX_QUESTION_BYTES)
+      return;
     const id = nextId.current;
     nextId.current += 1;
     // Only answered exchanges are sent back: a question that failed is asked afresh.
@@ -386,10 +394,10 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
       }
     >
       <ErpStack>
-        {status.error !== null && !info && (
+        {statusError && (
           <LoadFailed
             title="Could not reach the assistant"
-            error={status.error}
+            error={statusError}
             onRetry={status.reload}
           />
         )}
@@ -413,6 +421,7 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                   {starters.map((question) => (
                     <Btn
                       key={question}
+                      disabled={!ready}
                       className="h-auto min-h-10 min-w-0 justify-start py-2 text-start whitespace-normal"
                       onClick={() => void ask(question)}
                     >
@@ -442,7 +451,18 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                         <Callouts callouts={exchange.answer.callouts} />
                         <Proposals proposals={exchange.answer.proposals} />
                         <Sources steps={exchange.answer.steps} />
-                        <CopyAnswer text={exchange.answer.text} />
+                        <CopyAnswer text={exchange.answer.text} question={exchange.question} />
+                        <Btn
+                          size="xs"
+                          variant="quiet"
+                          disabled={pending || draft !== ''}
+                          onClick={() => {
+                            setDraft(exchange.question);
+                            inputRef.current?.focus();
+                          }}
+                        >
+                          Edit question
+                        </Btn>
                       </>
                     )}
                     {exchange.error && (
@@ -450,7 +470,12 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                         <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
                           {exchange.error}
                         </p>
-                        <Btn onClick={() => void ask(exchange.question)}>Ask again</Btn>
+                        <Btn
+                          disabled={!ready || pending}
+                          onClick={() => void ask(exchange.question)}
+                        >
+                          Ask again
+                        </Btn>
                       </div>
                     )}
                     {!exchange.answer && !exchange.error && (
@@ -481,6 +506,13 @@ function AssistantSession({ status }: { readonly status: ErpResource<AssistantSt
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={onKeyDown}
                 />
+                {remaining < 512 && (
+                  <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                    {remaining < 0
+                      ? `${-remaining} bytes over the limit`
+                      : `${remaining} bytes remaining`}
+                  </span>
+                )}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className={cn(chromeText.xs, 'm-0', tooLong ? 'text-bad' : 'text-ink3')}>
                     {tooLong
