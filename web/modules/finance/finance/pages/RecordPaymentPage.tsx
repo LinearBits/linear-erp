@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BanknoteIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, useToast } from '@linearbits/sdk/ui';
+import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
-import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
-import { isIsoDay } from '@erp/kit/days';
 import type { DepositDocument } from '@erp/kit/deposits';
 import { callErpFunction, createEntity, getEntity } from '@erp-platform/api/client';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -25,6 +23,7 @@ import {
   AMOUNT,
   CREDIT_NOTE_REF,
   documentField,
+  initialPaymentDrafts,
   INVOICE_REF,
   KINDS,
   METHOD,
@@ -49,6 +48,7 @@ import { createPaymentAttempt } from '../lib/paymentAttempt';
 import { DepositPayment, useDepositDocuments } from '../components/DepositPayment';
 import { Notice } from '../components/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../components/OpenDocumentSelect';
+import { PaymentBalancePreview } from '../components/PaymentBalancePreview';
 import { PaymentWithholdingFields } from '../components/PaymentWithholdingFields';
 import { usePaymentWithholding } from '../components/usePaymentWithholding';
 import { useRetryKey } from '../components/useRetryKey';
@@ -95,35 +95,7 @@ export default function RecordPaymentPage() {
   const [kind, setKind] = useState<Kind>(() =>
     params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt',
   );
-  const [initial] = useState<{ readonly record: Draft; readonly alloc: Draft }>(() => {
-    const linkedKind = params.get('kind') === 'disbursement' ? 'disbursement' : 'receipt';
-    const party = params.get('party') ?? '';
-    const amount = Number(params.get('amount'));
-    const day = params.get('date');
-    return {
-      record: {
-        paid_at: day
-          ? isIsoDay(day)
-            ? `${day}T12:00`
-            : ''
-          : inputValueOf(PAID_AT, new Date().toISOString()),
-        amount: Number.isFinite(amount) && amount > 0 ? String(amount) : '',
-        payment_method: params.get('method') || 'cash',
-        payment_account_id: params.get('account') ?? '',
-        reference_number: params.get('reference') ?? '',
-        status: 'completed',
-        customer_id: linkedKind === 'receipt' ? party : '',
-        supplier_id: linkedKind === 'disbursement' ? party : '',
-        reference_id: params.get('invoice') ?? '',
-      },
-      alloc: {
-        payment_id: params.get('payment') ?? '',
-        credit_note_id: params.get('creditNote') ?? '',
-        invoice_id: params.get('invoice') ?? '',
-        alloc_amount: '',
-      },
-    };
-  });
+  const [initial] = useState(() => initialPaymentDrafts(params));
   const [allocDraft, setAllocDraft] = useState<Draft>(initial.alloc);
   const [draft, setDraft] = useState<Draft>(initial.record);
   const companyCurrency = useErpCurrency();
@@ -154,11 +126,6 @@ export default function RecordPaymentPage() {
   );
   const blocked =
     !canSubmit || Boolean(target && (documentError || document.loading || !document.data));
-  const rawBalance = document.data?.['balance_due'];
-  const balance =
-    rawBalance === null || rawBalance === undefined || rawBalance === '' ? NaN : Number(rawBalance);
-  const digits = currencyMinorUnits(paymentCurrency);
-  const scale = 10 ** digits;
   const amount = paymentAmount(
     (mode === 'record' ? draft['amount'] : allocDraft['alloc_amount']) ?? '',
     paymentCurrency,
@@ -368,53 +335,22 @@ export default function RecordPaymentPage() {
     }
   };
 
-  const balanceMinor = Math.round(balance * scale);
-  const remainder = amount === null ? null : balanceMinor - Math.round(amount * scale);
-  const fillAmount = (minor: number) => {
-    const value = (minor / scale).toFixed(digits);
+  const fillAmount = (value: string) => {
     if (mode === 'record') set('amount')(value);
     else {
       settles('alloc_amount');
       setAllocDraft((current) => ({ ...current, alloc_amount: value }));
     }
   };
-  const balancePreview = target &&
-    paymentCurrency &&
-    !blocked &&
-    Number.isSafeInteger(balanceMinor) &&
-    balanceMinor >= 0 && (
-      <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-ink2')}>
-        <span role="status">
-          Open balance {formatMoney(balance, paymentCurrency)}
-          {remainder !== null &&
-            (remainder < 0
-              ? ` · Above balance by ${formatMoney(-remainder / scale, paymentCurrency)}`
-              : ` · Remaining after payment ${formatMoney(remainder / scale, paymentCurrency)}`)}
-        </span>
-        {balanceMinor > 0 && (
-          <Btn
-            type="button"
-            size="sm"
-            variant="quiet"
-            disabled={saving}
-            onClick={() => fillAmount(balanceMinor)}
-          >
-            Use full balance
-          </Btn>
-        )}
-        {balanceMinor > 1 && (
-          <Btn
-            type="button"
-            size="sm"
-            variant="quiet"
-            disabled={saving}
-            onClick={() => fillAmount(Math.round(balanceMinor / 2))}
-          >
-            Use half
-          </Btn>
-        )}
-      </div>
-    );
+  const balancePreview = target && paymentCurrency && !blocked && (
+    <PaymentBalancePreview
+      rawBalance={document.data?.['balance_due']}
+      paymentCurrency={paymentCurrency}
+      amount={amount}
+      saving={saving}
+      onFill={fillAmount}
+    />
+  );
 
   return (
     <ErpPage
