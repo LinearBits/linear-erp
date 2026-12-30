@@ -10,12 +10,14 @@ import {
   XIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { callErpFunction } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
+import { companyDay } from '../lib/periods';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable } from '@erp/components/DataTable';
@@ -111,7 +113,10 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
   const currency = useErpCurrency();
   const decimals = currencyMinorUnits(currency);
   const money = (value: number) => formatMoney(value, currency);
-  const [, setParams] = useUrlParams();
+  const [params, setParams] = useUrlParams();
+  const today = companyDay(useErpCompany()?.timezone);
+  const requested = params.get('as_of') ?? '';
+  const history = isIsoDay(requested) && requested < today ? requested : '';
   const [viewParam] = useQueryParam<View>('view', 'party', { allowed: VIEW_VALUES });
   const [partyId, setParty] = useQueryParam('party', '');
   const [query, setQuery] = useQueryText('q');
@@ -126,14 +131,20 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
   const deferredQuery = useDeferredValue(query);
   const [applying, setApplying] = useState<string | null>(null);
 
-  const openItems = useErpResource<OpenItemsResponse>(`fn:getOpenItems:${side}`, (signal) =>
-    callErpFunction<OpenItemsResponse>('getOpenItems', { side }, signal),
+  const openItems = useReviewResource<OpenItemsResponse>(
+    `fn:getOpenItems:${side}${history ? ':' + history : ''}`,
+    (signal) =>
+      callErpFunction<OpenItemsResponse>(
+        'getOpenItems',
+        { side, ...(history ? { as_of: history } : {}) },
+        signal,
+      ),
   );
-  const aging = useErpResource<AgingReportResponse>(`fn:${copy.agingFn}:`, (signal) =>
-    callErpFunction<AgingReportResponse>(copy.agingFn, {}, signal),
+  const aging = useReviewResource<AgingReportResponse>(`fn:${copy.agingFn}:${history}`, (signal) =>
+    callErpFunction<AgingReportResponse>(copy.agingFn, history ? { date_to: history } : {}, signal),
   );
 
-  const asOf = openItems.data?.as_of?.slice(0, 10) || localIsoDay();
+  const asOf = openItems.data?.as_of?.slice(0, 10) || history || today;
   const items = useMemo(() => readOpenItems(openItems.data), [openItems.data]);
   const limits = useMemo(
     () => limitsFromBucketOrder(aging.data?.bucket_order),
@@ -206,8 +217,10 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
     }
   };
 
-  const canPay = can('payment:create');
-  const canApply = can('payment:edit');
+  const fresh =
+    !openItems.loading && !openItems.error && !openItems.lastError && Boolean(openItems.data);
+  const canPay = !history && fresh && can('payment:create');
+  const canApply = !history && fresh && can('payment:edit');
 
   const partyColumns = partyAgingColumns({
     party: copy.party,
@@ -269,7 +282,7 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
           <ButtonLink
             size="sm"
             variant="quiet"
-            to={financePath(copy.agingPath)}
+            to={financePath(copy.agingPath, { as_of: history })}
             icon={<BarChart3Icon className="size-3.5" />}
           >
             Aging report
@@ -286,6 +299,14 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
       }
     >
       <ErpStack>
+        {history && (
+          <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-ink2')}>
+            Historical balances as of {dayMediumLabel(history)}
+            <Btn variant="quiet" onClick={() => setParams({ as_of: '', bucket: '' })}>
+              Show current balances
+            </Btn>
+          </div>
+        )}
         {(!openItemsError || openItems.data) && (
           <OpenItemsKpis
             copy={copy}
@@ -380,7 +401,12 @@ export function OpenItemsView({ side }: { readonly side: OpenItemSide }) {
                     title={`${copy.title} ${view === 'party' ? 'by party' : 'open items'}`}
                     header={csv.header}
                     rows={csv.rows}
-                    disabled={loading || visibleCount === 0}
+                    disabled={
+                      !fresh ||
+                      visibleCount === 0 ||
+                      (openItems.data?.total ?? 0) > items.length ||
+                      Boolean(aging.error || aging.lastError || aging.loading)
+                    }
                   />
                   {recordPayment}
                 </>

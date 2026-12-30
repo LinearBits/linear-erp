@@ -50,6 +50,7 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => () => true,
   useErpCurrency: () => 'USD',
+  useErpCompany: () => ({ timezone: 'UTC' }),
   useErpBootstrap: () => ({ data: undefined }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -311,6 +312,38 @@ describe('Accounts receivable and payable', () => {
 });
 
 describe('Aging reports', () => {
+  it('filters the party table by name and credit balance and keeps the report date on links', () => {
+    renderAt(<ArAgingPage />, '/?as_of=2026-11-30', [
+      ...ITEMS,
+      { ...ITEMS[1], id: 'c3', party_id: 'c3', party_name: 'Delta', amount: -50 },
+    ]);
+    fireEvent.change(screen.getByLabelText('Balance type'), { target: { value: 'credit' } });
+    const table = screen.getByRole('table', { name: 'Receivables aging by customer' });
+    expect(within(table).getByText('Delta')).toBeTruthy();
+    expect(within(table).queryByText('Acme')).toBeNull();
+    expect(within(table).getByRole('rowheader', { name: 'Filtered total' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Find customers'), { target: { value: 'acme' } });
+    expect(screen.getByText('No matching balances')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(within(table).getByText('Acme')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Accounts receivable' }).getAttribute('href'),
+    ).toContain('as_of=2026-11-30');
+  });
+
+  it('keeps historical open items read-only and offers a return to current balances', () => {
+    renderAt(<ReceivablesPage />, '/?view=items&as_of=2026-11-30', [
+      { ...ITEMS[0], kind: 'payment', amount: -50 },
+    ]);
+    expect(screen.queryByRole('button', { name: 'Apply to open' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Record payment' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Aging report' }).getAttribute('href')).toContain(
+      'as_of=2026-11-30',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show current balances' }));
+    expect(screen.getByRole('button', { name: 'Apply to open' })).toBeTruthy();
+  });
+
   it('splits each customer by days past due with a total row', () => {
     renderAt(<ArAgingPage />);
     const table = screen.getByRole('table', { name: 'Receivables aging by customer' });

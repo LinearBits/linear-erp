@@ -8,18 +8,18 @@ import {
   UsersIcon,
   WalletIcon,
 } from 'lucide-react';
-import { chromeText, cn, Field, Meter, TextInput } from '@linearbits/sdk/ui';
-import { dayMediumLabel, isIsoDay, localIsoDay } from '@erp/kit/days';
+import { Btn, chromeText, cn, Field, INPUT_CLS, Meter, TextInput } from '@linearbits/sdk/ui';
+import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { currencyMinorUnits, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed as CompactLoadFailed, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed, noMatchesEmpty } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -41,6 +41,7 @@ import {
   type PartyAging,
 } from '../lib/aging';
 import { financePath } from '../lib/links';
+import { companyDay } from '../lib/periods';
 import { partyAgingColumns, partySortValue } from './openItemsColumns';
 import { CELL } from './ReportParts';
 import { useUrlParams } from './useUrlParams';
@@ -95,16 +96,25 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   const money = (value: number) => formatMoney(value, currency);
   const [params, setParam] = useUrlParams();
   const [pastDueOnly, setPastDueOnly] = useScreenPref<boolean>('pastDueOnly', false);
-  const today = localIsoDay();
+  const today = companyDay(useErpCompany()?.timezone);
+  const query = params.get('q') ?? '';
+  const term = query.trim().toLowerCase();
+  const balance = params.get('balance') ?? '';
+  const filtered = Boolean(term || balance || pastDueOnly);
+  const clearFilters = () => {
+    setPastDueOnly(false);
+    setParam({ q: '', balance: '' });
+  };
   const rawAsOf = params.get('as_of') ?? '';
   const asOf = isIsoDay(rawAsOf) && rawAsOf <= today ? rawAsOf : today;
   const sort = params.get('sort') ?? undefined;
 
-  const report = useErpResource<AgingReportResponse>(`fn:${copy.fn}:${asOf}`, (signal) =>
+  const report = useReviewResource<AgingReportResponse>(`fn:${copy.fn}:${asOf}`, (signal) =>
     callErpFunction<AgingReportResponse>(copy.fn, { date_to: asOf }, signal),
   );
-  const openItems = useErpResource<OpenItemsResponse>(`fn:getOpenItems:${side}:${asOf}`, (signal) =>
-    callErpFunction<OpenItemsResponse>('getOpenItems', { side, as_of: asOf }, signal),
+  const openItems = useReviewResource<OpenItemsResponse>(
+    `fn:getOpenItems:${side}:${asOf}`,
+    (signal) => callErpFunction<OpenItemsResponse>('getOpenItems', { side, as_of: asOf }, signal),
   );
 
   const limits = useMemo(
@@ -116,15 +126,21 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
     () => partyAging(readOpenItems(openItems.data), asOf, limits, decimals),
     [openItems.data, asOf, limits, decimals],
   );
-  const shown = useMemo(
+  const matching = useMemo(
     () =>
-      sortRowsBy(
-        pastDueOnly ? rows.filter((row) => row.overdue >= settled) : rows,
-        sort,
-        partySortValue,
-      ),
-    [rows, pastDueOnly, sort, settled],
+      !filtered
+        ? rows
+        : rows.filter(
+            (row) =>
+              (!pastDueOnly || row.oldestDays > 0) &&
+              (balance !== 'credit' || row.total < 0) &&
+              (balance !== 'debit' || row.total > 0) &&
+              (row.partyName.toLowerCase().includes(term) ||
+                row.partyId.toLowerCase().includes(term)),
+          ),
+    [rows, filtered, pastDueOnly, balance, term],
   );
+  const shown = useMemo(() => sortRowsBy(matching, sort, partySortValue), [matching, sort]);
   const totals = useMemo(() => agingTotals(rows, labels.length), [rows, labels.length]);
   const shownTotals = useMemo(
     () => (shown === rows ? totals : agingTotals(shown, labels.length)),
@@ -146,13 +162,21 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
   const columns = partyAgingColumns({ party: copy.party, labels, money, decimals });
 
   const loading = (report.loading && !report.data) || (openItems.loading && !openItems.data);
-  const error = report.error ?? openItems.error;
+  const error = report.lastError ?? report.error ?? openItems.lastError ?? openItems.error;
+  const incomplete =
+    report.data?.incomplete || (openItems.data?.total ?? 0) > (openItems.data?.items?.length ?? 0);
+  const exportDisabled = Boolean(
+    error || incomplete || report.loading || openItems.loading || !report.data || !openItems.data,
+  );
+  const historicalDate = asOf === today ? undefined : asOf;
   const reload = () => {
     report.reload();
     openItems.reload();
   };
   const openParty = (row: PartyAging) =>
-    void navigate(financePath(copy.listPath, { party: row.partyId, view: 'items' }));
+    void navigate(
+      financePath(copy.listPath, { party: row.partyId, view: 'items', as_of: historicalDate }),
+    );
   const cursor = useListCursor(shown, (row) => row.partyId || 'none', { onOpen: openParty });
 
   return (
@@ -163,7 +187,11 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
       description={copy.description}
       actions={
         <>
-          <ButtonLink size="sm" variant="quiet" to={financePath(copy.listPath)}>
+          <ButtonLink
+            size="sm"
+            variant="quiet"
+            to={financePath(copy.listPath, { as_of: historicalDate })}
+          >
             {side === 'receivable' ? 'Accounts receivable' : 'Accounts payable'}
           </ButtonLink>
           <ReportCsvButton
@@ -176,12 +204,12 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                 r.total.toFixed(decimals),
               ]),
               [
-                'Total',
+                filtered ? 'Filtered total' : 'Total',
                 ...shownTotals.buckets.map((v) => v.toFixed(decimals)),
                 shownTotals.total.toFixed(decimals),
               ],
             ]}
-            disabled={shown.length === 0}
+            disabled={shown.length === 0 || exportDisabled}
           />
           <ScheduleReportLink report={side === 'receivable' ? 'ar_aging' : 'ap_aging'} />
           <RefreshButton
@@ -210,9 +238,9 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                   }
                 />
               </Field>
-              {report.data?.incomplete && (
+              {incomplete && (
                 <p role="status" className={cn(chromeText.xs, 'mb-1.5 text-warn')}>
-                  The server capped this report; some older items may be missing.
+                  Some records are missing. Download is unavailable for this partial report.
                 </p>
               )}
             </>
@@ -283,7 +311,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                           'flex items-baseline justify-between gap-2 text-ink3',
                         )}
                       >
-                        <span>{label === 'Current' ? 'Not yet due' : `${label} days`}</span>
+                        <span>{label === 'Current' ? 'Current' : `${label} days`}</span>
                         <span className="tabular-nums">
                           {formatPercent(((positive[i] ?? 0) / positiveTotal) * 100, 0)}
                         </span>
@@ -317,7 +345,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                   title={`${copy.title} intensity`}
                   columns={labels}
                   tone={side === 'receivable' ? 'warn' : 'bad'}
-                  rows={shown.slice(0, 12).map((row) => ({
+                  rows={matching.slice(0, 12).map((row) => ({
                     id: row.partyId || 'none',
                     label: row.partyName,
                     values: row.buckets,
@@ -334,10 +362,38 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
               id="by-party"
               title={`By ${copy.party.toLowerCase()}`}
               count={openItems.data ? shown.length : undefined}
-              description="Open a row for that party's open items."
+              description="Open a row for that party’s open items on the report date."
               landmark
               resetKeys={[asOf]}
             >
+              <ErpToolbar
+                label="Party filters"
+                start={
+                  <>
+                    <SearchField
+                      label={`Find ${copy.party.toLowerCase()}s`}
+                      placeholder="Name or ID"
+                      value={query}
+                      onChange={(q) => setParam({ q })}
+                    />
+                    <select
+                      aria-label="Balance type"
+                      className={cn(INPUT_CLS, 'w-auto')}
+                      value={balance}
+                      onChange={(e) => setParam({ balance: e.target.value })}
+                    >
+                      <option value="">All balances</option>
+                      <option value="debit">Positive balances</option>
+                      <option value="credit">Credit balances</option>
+                    </select>
+                    {filtered && (
+                      <Btn variant="quiet" onClick={clearFilters}>
+                        Clear filters
+                      </Btn>
+                    )}
+                  </>
+                }
+              />
               <DataTable
                 label={`${copy.title} by ${copy.party.toLowerCase()}`}
                 columns={columns}
@@ -350,11 +406,11 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                 activeKey={cursor.activeKey}
                 onRowActivate={openParty}
                 empty={
-                  pastDueOnly && rows.length > 0
+                  filtered && rows.length > 0
                     ? noMatchesEmpty({
-                        title: 'Nothing is past due',
-                        hint: 'Turn off the past-due filter to see every balance.',
-                        onClear: () => setPastDueOnly(false),
+                        title: term || balance ? 'No matching balances' : 'Nothing is past due',
+                        hint: 'Clear the filters to see every balance.',
+                        onClear: clearFilters,
                         clearLabel: 'Show every balance',
                       })
                     : {
@@ -366,7 +422,7 @@ export function AgingReportView({ side }: { readonly side: OpenItemSide }) {
                 footer={
                   <tr>
                     <th scope="row" className={cn(CELL, 'text-start')}>
-                      Total
+                      {filtered ? 'Filtered total' : 'Total'}
                     </th>
                     {shownTotals.buckets.map((value, i) => (
                       <td key={labels[i]} className={cn(CELL, 'erp-num')}>
