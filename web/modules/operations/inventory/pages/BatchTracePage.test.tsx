@@ -134,6 +134,22 @@ describe('BatchTracePage', () => {
     expect(within(table).getByText('Corner Shop')).toBeTruthy();
   });
 
+  it('combines movement type with party and document search', async () => {
+    show('/erp/inventory/batch-trace?id=b1');
+    const table = await screen.findByRole('table', { name: 'Movements of this batch' });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Movement type' }), {
+      target: { value: 'sale' },
+    });
+    expect(within(table).queryByText('Dairy Co')).toBeNull();
+    const search = screen.getByRole('searchbox', { name: 'Search movements' });
+    fireEvent.change(search, { target: { value: 'amal' } });
+    expect(within(table).getByText('S-1')).toBeTruthy();
+    expect(within(table).queryByText('INV-1')).toBeNull();
+    fireEvent.change(search, { target: { value: 'inv-1' } });
+    expect(within(table).getByText('Corner Shop')).toBeTruthy();
+    expect(within(table).queryByText('Amal')).toBeNull();
+  });
+
   it('still lists the movements when the customers cannot be read', async () => {
     fetchEntitiesById.mockRejectedValue(new Error('Forbidden'));
     show('/erp/inventory/batch-trace?id=b1');

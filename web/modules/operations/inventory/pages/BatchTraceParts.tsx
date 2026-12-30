@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { BoxesIcon, HistoryIcon } from 'lucide-react';
 import { Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
@@ -23,6 +22,7 @@ import {
 } from '../lib/batchReads';
 import { daysUntil } from '../lib/stockInsights';
 import { recordsById } from '../lib/stockNames';
+import { useTraceMovementFilters } from './TraceMovementFilters';
 
 const STATUS: Record<string, { label: string; tone: 'good' | 'default' | 'bad' }> = {
   active: { label: 'In stock', tone: 'good' },
@@ -89,9 +89,15 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
     const names = await recordsById('Product', [product], ['id', 'name'], signal);
     return { ...loaded, product: str(names.get(product)?.['name']) || 'Product' };
   });
-  const rows = useMemo(
-    () => (read.data?.movements ?? []).filter((m) => show !== 'customers' || m.customer),
-    [read.data, show],
+  const { rows, controls, filtered, clear } = useTraceMovementFilters(
+    (read.data?.movements ?? []).filter((m) => show !== 'customers' || m.customer),
+    (m) => ({
+      kind: m.movement_type,
+      warehouse: m.warehouse_name,
+      reference: str(m.reference_number),
+      party: m.party,
+    }),
+    'Document or party',
   );
   if (read.error && !read.data) {
     return (
@@ -178,7 +184,15 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
           count={rows.length || undefined}
           actions={
             <span className="flex flex-wrap items-center gap-2">
-              <Segments label="Show" options={[...SHOW]} value={show} onChange={setShow} />
+              <Segments
+                label="Show"
+                options={[...SHOW]}
+                value={show}
+                onChange={(value) => {
+                  clear();
+                  setShow(value);
+                }}
+              />
               <ReportCsvButton
                 title={`Batch ${batch.batch_number}`}
                 header={csv.header}
@@ -205,6 +219,7 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
               )}
             </ul>
           )}
+          {controls}
           <DataTable
             label="Movements of this batch"
             columns={columns}
@@ -212,8 +227,9 @@ export function BatchTraceView({ batchId }: { readonly batchId: string }) {
             rowKey={(m) => m.movement_id}
             empty={{
               icon: <HistoryIcon />,
-              title:
-                show === 'customers'
+              title: filtered
+                ? 'No matching movements'
+                : show === 'customers'
                   ? 'No customer has received this batch'
                   : 'No stock movement names this batch',
               hint: `Recorded ${formatDateTime(batch.created_at)}`,

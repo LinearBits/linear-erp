@@ -88,6 +88,19 @@ describe('batch expiry', () => {
 });
 
 describe('serial trace', () => {
+  it('orders movements by instant across time zones', () => {
+    const events = serialEvents('SN-1', [
+      { id: '1', serial_number: 'SN-1', moved_at: '2026-11-27T23:30:00Z', movement_type: 'sale' },
+      {
+        id: '2',
+        serial_number: 'SN-1',
+        moved_at: '2026-11-28T00:15:00+02:00',
+        movement_type: 'goods_receipt',
+      },
+    ]);
+    expect(events.map((e) => e.kind)).toEqual(['goods_receipt', 'sale']);
+  });
+
   it('keeps the movements that carried the serial, oldest first', () => {
     const events = serialEvents('SN-2', [
       {

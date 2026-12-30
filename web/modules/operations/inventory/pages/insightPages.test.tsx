@@ -186,13 +186,14 @@ const fixtures = (): Record<string, Read> => ({
         {
           id: 'b2',
           batch_number: 'L-2',
+          status: 'on_hold',
           product_id: 'p1',
           quantity: 2,
           expiry_date: addDays(today, 10),
         },
       ],
       complete: true,
-      names: new Map([['p1', { id: 'p1', name: 'Milk' }]]),
+      names: new Map([['p1', { id: 'p1', name: 'Milk', sku: 'MLK-1' }]]),
       places: new Map([
         [
           'b1',
@@ -941,6 +942,51 @@ describe('MovementFlowPage', () => {
 });
 
 describe('BatchExpiryPage', () => {
+  it('reveals batches beyond the first 200 and resets the visible range on search', () => {
+    reads['entity:Batch:inventory-expiry'] = {
+      data: {
+        items: Array.from({ length: 201 }, (_, index) => ({
+          id: String(index),
+          batch_number: `L-${index}`,
+          quantity: 1,
+          expiry_date: addDays(today, 3),
+        })),
+        complete: true,
+      },
+      error: null,
+    };
+    show(BatchExpiryPage, '/erp/inventory/expiry');
+    expect(screen.queryByText('L-200')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show more batches' }));
+    expect(screen.getByText('L-200')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search batches' }), {
+      target: { value: 'L-' },
+    });
+    expect(screen.queryByText('L-200')).toBeNull();
+  });
+
+  it('counts both expiry windows in the 30-day total and combines held stock with batch and SKU search', () => {
+    show(BatchExpiryPage, '/erp/inventory/expiry');
+    expect(
+      screen.getByText('Within 30 days').closest('dt')?.nextElementSibling?.textContent,
+    ).toContain('6');
+    const search = screen.getByRole('searchbox', { name: 'Search batches' });
+    fireEvent.change(search, { target: { value: 'mlk-1' } });
+    expect(screen.getByText('L-1')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: /On hold only/ }));
+    expect(screen.queryByText('L-1')).toBeNull();
+    expect(screen.getByText('L-2')).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'L-1' } });
+    expect(screen.getByText('No matching batches')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download batches/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show all batches' }));
+    expect(screen.getByText('L-1')).toBeTruthy();
+    expect(screen.getByText('L-2')).toBeTruthy();
+  });
+
   it('lists the batches expiring first and opens one from the keyboard', () => {
     show(BatchExpiryPage, '/erp/inventory/expiry');
     const table = screen.getByRole('table', { name: 'Batches' });
@@ -977,6 +1023,8 @@ describe('BatchExpiryPage', () => {
     const rows = within(screen.getByRole('table', { name: 'Batches' })).getAllByRole('row');
     expect(rows).toHaveLength(2);
     expect(rows[1]?.textContent).toContain('L-1');
+    expect(rows[1]?.textContent).toContain('Annex');
+    expect(rows[1]?.textContent).not.toContain('Main');
   });
 
   it('keeps the batches on screen when a refresh fails', () => {
@@ -1409,6 +1457,56 @@ describe('LandedCostPage results', () => {
 });
 
 describe('SerialTracePage', () => {
+  it('links to the batch and filters the unit history by warehouse and document', () => {
+    reads['entity:SerialNumber:trace:'] = {
+      data: {
+        items: [{ id: 's1', serial: 'SN-1', product_id: 'p1', batch_id: 'b1', created_at: recent }],
+      },
+      error: null,
+    };
+    reads['entity:StockMovement:serial-trace:'] = {
+      data: {
+        items: [
+          {
+            id: 'm1',
+            serial_number: 'SN-1',
+            movement_type: 'goods_receipt',
+            warehouse_name: 'Main',
+            reference_number: 'GR-1',
+            moved_at: recent,
+          },
+          {
+            id: 'm2',
+            serial_number: 'SN-1',
+            movement_type: 'sale',
+            warehouse_name: 'Annex',
+            reference_number: 'S-1',
+            moved_at: recent,
+          },
+        ],
+      },
+      error: null,
+    };
+    show(SerialTracePage, '/erp/inventory/serial-trace?serial=SN-1');
+    expect(screen.getByRole('link', { name: 'Trace batch' }).getAttribute('href')).toBe(
+      '/erp/inventory/batch-trace?id=b1',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Movement warehouse' }), {
+      target: { value: 'Main' },
+    });
+    expect(screen.queryByText(/S-1/)).toBeNull();
+    expect(screen.getByText(/GR-1/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search movements' }), {
+      target: { value: 'S-1' },
+    });
+    expect(screen.getByText('No matching movements')).toBeTruthy();
+    const csv = screen.getByRole('button', { name: /Download movements/ });
+    expect(csv).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(csv).toHaveProperty('disabled', false);
+    expect(screen.getByText(/S-1/)).toBeTruthy();
+  });
+
   it('lists recent serials and clears a search that found nothing', () => {
     const { unmount } = show(SerialTracePage, '/erp/inventory/serial-trace');
     expect(screen.getByRole('list', { name: 'Recently recorded serial numbers' })).toBeTruthy();

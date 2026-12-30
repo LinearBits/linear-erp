@@ -38,8 +38,8 @@ export type ExpiryWindow = 'expired' | 'week' | 'month' | 'quarter' | 'later' | 
 export const EXPIRY_WINDOWS: readonly { value: ExpiryWindow; label: string; tone: ErpTone }[] = [
   { value: 'expired', label: 'Expired', tone: 'bad' },
   { value: 'week', label: 'Within 7 days', tone: 'bad' },
-  { value: 'month', label: 'Within 30 days', tone: 'warn' },
-  { value: 'quarter', label: 'Within 90 days', tone: 'accent' },
+  { value: 'month', label: 'Days 8–30', tone: 'warn' },
+  { value: 'quarter', label: 'Days 31–90', tone: 'accent' },
   { value: 'later', label: 'Later', tone: 'good' },
   { value: 'none', label: 'No expiry date', tone: 'neutral' },
 ];
@@ -141,7 +141,7 @@ export function serialEvents(serial: string, movements: readonly ErpRecord[]): T
       warehouse: str(m['warehouse_name']),
       reference: str(m['reference_number']),
     }))
-    .sort((a, b) => a.at.localeCompare(b.at));
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.at.localeCompare(b.at));
 }
 
 export type Warranty = 'none' | 'active' | 'ending' | 'ended';
