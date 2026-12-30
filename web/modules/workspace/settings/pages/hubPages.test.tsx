@@ -184,6 +184,40 @@ function renderAt(path: string, page: ReactNode) {
 }
 
 describe('SettingsHubPage', () => {
+  it('limits both cards and keyboard results to the selected area and accessible destinations', () => {
+    inaccessibleSettingsRoutes.add('/erp/settings/finance');
+    renderAt('/erp/settings?group=operations', <SettingsHubPage />);
+    expect(screen.queryByRole('link', { name: /^Finance/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Getting started/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Point of sale/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search settings' }), {
+      target: { value: 'two-step sign-in' },
+    });
+    expect(screen.queryByRole('option', { name: /Two-step sign-in/ })).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Settings area' }), {
+      target: { value: '' },
+    });
+    expect(screen.getByRole('listbox').textContent).toContain('Two-step sign-in');
+  });
+
+  it('sorts cards within the selected area and copies a link to that view', () => {
+    renderAt('/erp/settings?group=you', <SettingsHubPage />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Card order' }), {
+      target: { value: 'name' },
+    });
+    const cards = within(screen.getByRole('list', { name: 'You' })).getAllByRole('link');
+    expect(cards[0]?.textContent).toContain('My profile');
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Copy settings link' }));
+      expect(write).toHaveBeenCalledWith(
+        `${window.location.origin}/erp/settings?group=you&order=name`,
+      );
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it('omits a setting when the destination route is unreachable', () => {
     inaccessibleSettingsRoutes.add('/erp/access/security');
     renderAt('/erp/settings?q=two-step%20sign-in', <SettingsHubPage />);
@@ -193,8 +227,8 @@ describe('SettingsHubPage', () => {
 
   it('shows every area with its current values and the summary tiles', () => {
     renderAt('/erp/settings', <SettingsHubPage />);
-    expect(screen.getByText('Your business')).toBeTruthy();
-    expect(screen.getByText('Money, stock and the till')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Your business' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Money, stock and the till' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Getting started/ }).textContent).toContain(
       '1 of 5 steps done',
     );
@@ -208,9 +242,9 @@ describe('SettingsHubPage', () => {
     renderAt('/erp/settings?q=zzqx', <SettingsHubPage />);
     expect(screen.getByText('No settings match “zzqx”')).toBeTruthy();
     expect(screen.getByText('Try another word, like currency, till or payroll.')).toBeTruthy();
-    expect(screen.queryByText('Your business')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Your business' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByText('Your business')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Your business' })).toBeTruthy();
     expect(screen.getByTestId('search').textContent).toBe('');
     expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Search settings' }));
   });
@@ -218,7 +252,7 @@ describe('SettingsHubPage', () => {
   it('keeps the arrow-key cursor on the matches it shows', () => {
     renderAt('/erp/settings?q=a', <SettingsHubPage />);
     const input = screen.getByRole('combobox', { name: 'Search settings' });
-    const options = screen.getAllByRole('option');
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
     expect(options).toHaveLength(8);
     expect(screen.getByRole('link', { name: /^See all/ })).toBeTruthy();
     fireEvent.keyDown(input, { key: 'ArrowUp' });

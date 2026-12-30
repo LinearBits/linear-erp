@@ -24,7 +24,9 @@ import {
   WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { chromeText, cn } from '@linearbits/sdk/ui';
+import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
+import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
+import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { canReadModuleSettings } from '@erp/kit/settingsPermissions';
@@ -123,8 +125,10 @@ export default function SettingsHubPage() {
   const canAccounts = can('account:view') && has(['finance']);
   const [layout, setLayout] = useViewMode<HubLayout>(LAYOUTS, 'cards');
   const [showValues, setShowValues] = useScreenPref<boolean>('values', true);
-  const search = useSettingsSearch(useVisibleSettings(), MATCH_LIMIT);
-  const { query, finder } = search;
+  const { canOpen } = useErpConfiguration();
+  const [area, setArea] = useQueryParam('group', '');
+  const [order, setOrder] = useQueryParam('order', '');
+  const entries = useVisibleSettings();
   const allPath = erpModulePath('settings', 'all');
 
   const cards = useMemo<CardDef[]>(() => {
@@ -336,17 +340,31 @@ export default function SettingsHubPage() {
         summary: <ProfileSummary />,
       },
     );
-    return out;
-  }, [has, can, company?.id, canAccounts]);
+    return out.filter((card) => canOpen?.(card.to) !== false);
+  }, [has, can, company?.id, canAccounts, canOpen]);
 
+  const groups = GROUPS.filter((group) => cards.some((card) => card.group === group.id));
+  const selected = groups.find((group) => group.id === area);
+  const scoped = selected ? cards.filter((card) => card.group === selected.id) : cards;
+  const search = useSettingsSearch(
+    selected ? entries.filter((entry) => scoped.some((card) => card.to === entry.to)) : entries,
+    MATCH_LIMIT,
+  );
+  const { query, finder } = search;
   const q = query.trim();
   const terms = normalizeText(q).split(' ').filter(Boolean);
-  const shown = terms.length
-    ? cards.filter((card) => {
+  const matching = terms.length
+    ? scoped.filter((card) => {
         const label = normalizeText([card.title, card.description, card.keywords].join(' '));
         return terms.every((term) => label.includes(term));
       })
-    : cards;
+    : scoped;
+  const shown =
+    order === 'name' ? [...matching].sort((a, b) => a.title.localeCompare(b.title)) : matching;
+  const link = new URL(erpModulePath('settings'), window.location.origin);
+  if (selected) link.searchParams.set('group', selected.id);
+  if (order === 'name') link.searchParams.set('order', order);
+  if (q) link.searchParams.set('q', q);
 
   return (
     <ErpPage
@@ -357,16 +375,20 @@ export default function SettingsHubPage() {
       description="Manage your workspace, company defaults, and personal preferences."
       actions={
         <>
-          <ButtonLink
-            to={erpModulePath('settings', 'app')}
-            variant="quiet"
-            icon={<SlidersHorizontalIcon className="size-3.5" />}
-          >
-            App configuration
-          </ButtonLink>
-          <ButtonLink to={allPath} variant="quiet" icon={<ListTreeIcon className="size-3.5" />}>
-            All settings
-          </ButtonLink>
+          {canOpen?.(erpModulePath('settings', 'app')) !== false && (
+            <ButtonLink
+              to={erpModulePath('settings', 'app')}
+              variant="quiet"
+              icon={<SlidersHorizontalIcon className="size-3.5" />}
+            >
+              App configuration
+            </ButtonLink>
+          )}
+          {canOpen?.(allPath) !== false && (
+            <ButtonLink to={allPath} variant="quiet" icon={<ListTreeIcon className="size-3.5" />}>
+              All settings
+            </ButtonLink>
+          )}
         </>
       }
     >
@@ -393,7 +415,7 @@ export default function SettingsHubPage() {
               label="Workspace admin shortcuts"
               actions={
                 [
-                  ...(can('pos:manage')
+                  ...(can('pos:manage') && canOpen?.(erpModulePath('pos', 'devices')) !== false
                     ? [
                         {
                           id: 'devices',
@@ -403,7 +425,7 @@ export default function SettingsHubPage() {
                         },
                       ]
                     : []),
-                  ...(can('users:view')
+                  ...(can('users:view') && canOpen?.(erpModulePath('access', 'people')) !== false
                     ? [
                         {
                           id: 'access',
@@ -431,6 +453,32 @@ export default function SettingsHubPage() {
           }
           end={
             <>
+              <select
+                aria-label="Settings area"
+                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                value={selected?.id ?? ''}
+                onChange={(event) => {
+                  finder.setActive(0);
+                  setArea(event.target.value || null);
+                }}
+              >
+                <option value="">All areas</option>
+                {groups.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.title}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Card order"
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={order === 'name' ? order : ''}
+                onChange={(event) => setOrder(event.target.value || null)}
+              >
+                <option value="">Default order</option>
+                <option value="name">A–Z</option>
+              </select>
+              <CopyButton value={link.href} label="Copy settings link" />
               <ErpSwitch label="Current values" checked={showValues} onChange={setShowValues} />
               <ViewToggle
                 label="Layout"
@@ -441,7 +489,7 @@ export default function SettingsHubPage() {
             </>
           }
         />
-        {!q && (
+        {!q && !selected && (
           <PanelBoundary what="the settings summary">
             <HubKpis canAccounts={canAccounts} canApps={can('plugins:view')} />
           </PanelBoundary>
@@ -463,28 +511,30 @@ export default function SettingsHubPage() {
               footer={
                 <p className={cn(chromeText.xs, 'text-ink3')}>
                   {'↑ ↓ to choose, Enter to open. '}
-                  {finder.results.length > MATCH_LIMIT && (
-                    <Link
-                      className="text-[var(--eh-ink)] underline"
-                      to={`${allPath}?q=${encodeURIComponent(query)}`}
-                    >
-                      {`See all ${formatCount(finder.results.length)}`}
-                    </Link>
-                  )}
+                  {!selected &&
+                    canOpen?.(allPath) !== false &&
+                    finder.results.length > MATCH_LIMIT && (
+                      <Link
+                        className="text-[var(--eh-ink)] underline"
+                        to={`${allPath}?q=${encodeURIComponent(query)}`}
+                      >
+                        {`See all ${formatCount(finder.results.length)}`}
+                      </Link>
+                    )}
                 </p>
               }
             />
           </ErpSection>
         )}
-        {shown.length === 0 && finder.results.length === 0 ? (
+        {shown.length === 0 && (!q || finder.results.length === 0) ? (
           <NoMatches
-            title={`No settings match “${query.trim()}”`}
+            title={`No settings match “${q}”`}
             hint="Try another word, like currency, till or payroll."
             onClear={search.clear}
             clearLabel="Clear search"
           />
         ) : (
-          GROUPS.map((group) => {
+          groups.map((group) => {
             const inGroup = shown.filter((c) => c.group === group.id);
             if (inGroup.length === 0) return null;
             const items = inGroup.map((card) => (
