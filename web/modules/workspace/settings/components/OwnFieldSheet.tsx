@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
 import type { CustomFieldType, ErpCustomField } from '@erp-platform/api/customFields';
-import { ErpFormError } from '@erp/components/ErpFormError';
+import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   OWN_FIELD_TYPES,
+  choiceError,
   ownFieldDraft,
   ownFieldTypeLabel,
   type OwnFieldDraft,
@@ -45,6 +46,7 @@ function Tick({
 /** Adds a field of the company's own, or changes one. What it holds is settled when it is added. */
 export function OwnFieldSheet({
   field,
+  copy,
   recordLabel,
   offerAllCompanies,
   saving,
@@ -53,6 +55,7 @@ export function OwnFieldSheet({
   onClose,
 }: {
   readonly field: ErpCustomField | null;
+  readonly copy?: ErpCustomField | undefined;
   readonly recordLabel: string;
   /** The viewer runs the whole workspace, and it has more than one company. */
   readonly offerAllCompanies: boolean;
@@ -62,23 +65,39 @@ export function OwnFieldSheet({
   readonly onClose: () => void;
 }) {
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
-  const [initial] = useState(() => ownFieldDraft(field));
+  const [initial] = useState(() =>
+    copy ? { ...ownFieldDraft(copy), label: '', allCompanies: false } : ownFieldDraft(field),
+  );
   const [draft, setDraft] = useState(initial);
+  const [attempt, setAttempt] = useState(0);
+  const nameError = draft.label.trim() ? undefined : 'Enter a field name.';
+  const optionsError = choiceError(draft);
   const change = (patch: Partial<OwnFieldDraft>) => setDraft((now) => ({ ...now, ...patch }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const { guard, prompt } = useUnsavedChanges(dirty);
   useEffect(() => nameRef.current?.focus(), []);
+  useEffect(() => {
+    if (attempt > 0) focusFirstInvalid(formRef.current);
+  }, [attempt]);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!saving) onSave(draft);
+    if (saving) return;
+    if (nameError || optionsError) {
+      setAttempt((current) => current + 1);
+      return;
+    }
+    onSave(draft);
   };
   return (
     <>
       <Sheet
         open
         onClose={() => guard(onClose)}
-        title={field ? `Change “${field.label}”` : 'Add a field'}
+        title={
+          field ? `Change “${field.label}”` : copy ? `Duplicate “${copy.label}”` : 'Add a field'
+        }
         subtitle={recordLabel}
         footer={
           <>
@@ -91,11 +110,18 @@ export function OwnFieldSheet({
           </>
         }
       >
-        <form id={formId} onSubmit={submit} className="flex flex-col gap-3">
+        <form
+          id={formId}
+          ref={formRef}
+          noValidate
+          onSubmit={submit}
+          className="flex flex-col gap-3"
+        >
           {error && <ErpFormError>{error}</ErpFormError>}
           <Field
             label="Name"
             required
+            error={attempt ? nameError : undefined}
             hint="What people see on the form, for example “Delivery area”."
           >
             <TextInput
@@ -130,6 +156,7 @@ export function OwnFieldSheet({
             <Field
               label="Choices"
               required
+              error={attempt ? optionsError : undefined}
               hint="One on each line. Records that hold a choice you take away keep it."
             >
               <TextArea

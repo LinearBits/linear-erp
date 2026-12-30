@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import {
   ArrowDownIcon,
   ArrowUpIcon,
+  CopyPlusIcon,
   ListPlusIcon,
   PencilIcon,
   PlusIcon,
@@ -20,13 +21,15 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
-import type { ErpCustomField } from '@erp-platform/api/customFields';
+import { CUSTOM_FIELD_PREFIX, type ErpCustomField } from '@erp-platform/api/customFields';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCompany, useErpRole } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { LoadFailed } from '@erp/components/HubParts';
+import { CopyButton } from '@erp/components/CopyButton';
+import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
+import { matchTerms } from '@erp/kit/termSearch';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
@@ -57,7 +60,11 @@ export default function OwnFieldsPage() {
   const modules = useRegisteredModules();
   const fields = useErpResource('settings:own-fields', loadOwnFields);
   const [picked, setPicked] = useQueryParam('record', '');
-  const [sheet, setSheet] = useState<{ readonly field: ErpCustomField | null } | null>(null);
+  const [query, setQuery] = useState('');
+  const [sheet, setSheet] = useState<{
+    readonly field: ErpCustomField | null;
+    readonly copy?: ErpCustomField | undefined;
+  } | null>(null);
   const [retiring, setRetiring] = useState<ErpCustomField | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +79,13 @@ export default function OwnFieldsPage() {
   const record = records.find(({ entity }) => entity === picked) ?? records[0];
   const own = all.filter((field) => field.entity === record?.entity);
   const inUse = own.filter((field) => !field.retired);
-  const retired = own.filter((field) => field.retired);
+  const matches = matchTerms(query);
+  const visible = own.filter((field) =>
+    matches(field.label, CUSTOM_FIELD_PREFIX + field.key, field.help, ...field.options),
+  );
+  const active = visible.filter((field) => !field.retired);
+  const retired = visible.filter((field) => field.retired);
+  const searching = query.trim() !== '';
   const mayChange = (field: ErpCustomField) => field.company_id !== '' || owner;
 
   /** Runs one change; every form and list reads the fields again after it. */
@@ -123,9 +136,9 @@ export default function OwnFieldsPage() {
       ),
     );
   };
-  const open = (field: ErpCustomField | null) => {
+  const open = (field: ErpCustomField | null, copy?: ErpCustomField) => {
     setSheetError(null);
-    setSheet({ field });
+    setSheet({ field, copy });
   };
 
   const addButton = (
@@ -184,7 +197,10 @@ export default function OwnFieldsPage() {
               <select
                 className={cn(INPUT_CLS, 'erp-select max-w-sm')}
                 value={record.entity}
-                onChange={(event) => setPicked(event.target.value)}
+                onChange={(event) => {
+                  setPicked(event.target.value);
+                  setQuery('');
+                }}
               >
                 {records.map(({ entity, label }) => {
                   const count = all.filter((f) => f.entity === entity && !f.retired).length;
@@ -196,6 +212,15 @@ export default function OwnFieldsPage() {
                 })}
               </select>
             </Field>
+            {own.length > 0 && (
+              <SearchField
+                label="Search fields"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-full max-w-sm"
+              />
+            )}
             {all.length === 0 ? (
               <EmptyStatePresentational
                 icon={ListPlusIcon}
@@ -204,23 +229,38 @@ export default function OwnFieldsPage() {
               >
                 {addButton}
               </EmptyStatePresentational>
+            ) : searching && !visible.length ? (
+              <NoMatches
+                title="No matching fields"
+                hint="Search by field name, key, help text or choice."
+                clearLabel="Clear search"
+                onClear={() => setQuery('')}
+              />
             ) : (
               <ErpSection
                 title={record.label}
-                count={inUse.length}
-                description="In the order the forms show them."
+                count={active.length}
+                description={
+                  searching
+                    ? 'Clear the search to reorder fields.'
+                    : 'In the order the forms show them.'
+                }
                 actions={addButton}
               >
-                {inUse.length === 0 ? (
+                {active.length === 0 ? (
                   <EmptyState
                     className="py-6"
                     icon={<ListPlusIcon />}
-                    title="No fields of your own yet"
-                    hint="Add one and it appears on the form, the record, the list, the filters and the export."
+                    title={searching ? 'No active fields match' : 'No fields of your own yet'}
+                    hint={
+                      searching
+                        ? 'Matching retired fields are listed below.'
+                        : 'Add one and it appears on the form, the record, the list, the filters and the export.'
+                    }
                   />
                 ) : (
                   <ul aria-label={record.label} className="m-0 list-none divide-y divide-edge p-0">
-                    {inUse.map((field, index) => (
+                    {active.map((field, index) => (
                       <FieldRow key={field.id} field={field}>
                         {mayChange(field) ? (
                           <>
@@ -229,7 +269,9 @@ export default function OwnFieldsPage() {
                               variant="quiet"
                               aria-label={`Move ${field.label} up`}
                               title="Move up"
-                              disabled={busy || index === 0}
+                              disabled={
+                                busy || searching || index === 0 || !mayChange(inUse[index - 1]!)
+                              }
                               icon={<ArrowUpIcon className="size-3.5" />}
                               onClick={() => void move(index, -1)}
                             />
@@ -238,7 +280,12 @@ export default function OwnFieldsPage() {
                               variant="quiet"
                               aria-label={`Move ${field.label} down`}
                               title="Move down"
-                              disabled={busy || index === inUse.length - 1}
+                              disabled={
+                                busy ||
+                                searching ||
+                                index === inUse.length - 1 ||
+                                !mayChange(inUse[index + 1]!)
+                              }
                               icon={<ArrowDownIcon className="size-3.5" />}
                               onClick={() => void move(index, 1)}
                             />
@@ -251,6 +298,16 @@ export default function OwnFieldsPage() {
                               onClick={() => open(field)}
                             >
                               Change
+                            </Btn>
+                            <Btn
+                              size="xs"
+                              variant="quiet"
+                              aria-label={`Duplicate ${field.label}`}
+                              disabled={busy}
+                              icon={<CopyPlusIcon className="size-3.5" />}
+                              onClick={() => open(null, field)}
+                            >
+                              Duplicate
                             </Btn>
                             <Btn
                               size="xs"
@@ -309,6 +366,7 @@ export default function OwnFieldsPage() {
         <OwnFieldSheet
           key={sheet.field?.id ?? 'new'}
           field={sheet.field}
+          copy={sheet.copy}
           recordLabel={record.label}
           offerAllCompanies={owner && companies > 1}
           saving={busy}
@@ -370,6 +428,13 @@ function FieldRow({
             .filter(Boolean)
             .join(' · ')}
         </p>
+        <div className={cn(chromeText.xs, 'flex items-center gap-1 text-ink3')}>
+          <code className="[overflow-wrap:anywhere]">{CUSTOM_FIELD_PREFIX + field.key}</code>
+          <CopyButton
+            value={CUSTOM_FIELD_PREFIX + field.key}
+            label={`Copy key for ${field.label}`}
+          />
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-1" data-print="hide">
         {children}
