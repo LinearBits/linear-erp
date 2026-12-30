@@ -94,85 +94,85 @@ export function StackedBarChart({
           aria-describedby={`${id}-desc`}
           className="flex flex-col gap-2"
         >
-        <span id={`${id}-desc`} className="sr-only">
-          {description}
-        </span>
-        {categories.map((category, ci) => {
-          const total = totals[ci] ?? 0;
-          const pctWidth = Math.max(0, Math.min(100, (total / maxTotal) * 100));
-          const isActive = active === ci;
-          const rowContent = (
-            <div className="flex w-full flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className={cn(chromeText.xs, 'truncate font-medium text-ink')}>
-                  {category}
-                </span>
-                <span className={cn(chromeText.xs, 'shrink-0 tabular-nums text-ink2')}>
-                  {formatValue(total)}
-                </span>
-              </div>
-              <div className="flex h-3 w-full overflow-hidden rounded-full bg-panel2">
-                <div
-                  className="flex h-full overflow-hidden rounded-full transition-[width] motion-reduce:transition-none"
-                  style={{ width: `${pctWidth}%` }}
-                >
-                  {series.map((s) => {
-                    const value = Math.max(0, s.values[ci] ?? 0);
-                    const seg = total > 0 ? (value / total) * 100 : 0;
-                    if (seg <= 0) return null;
-                    return (
-                      <span
-                        key={s.id}
-                        title={`${s.label}: ${formatValue(value)}`}
-                        style={{ width: `${seg}%`, backgroundColor: s.color }}
-                        className="h-full"
-                      />
-                    );
-                  })}
+          <span id={`${id}-desc`} className="sr-only">
+            {description}
+          </span>
+          {categories.map((category, ci) => {
+            const total = totals[ci] ?? 0;
+            const pctWidth = Math.max(0, Math.min(100, (total / maxTotal) * 100));
+            const isActive = active === ci;
+            const rowContent = (
+              <div className="flex w-full flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={cn(chromeText.xs, 'truncate font-medium text-ink')}>
+                    {category}
+                  </span>
+                  <span className={cn(chromeText.xs, 'shrink-0 tabular-nums text-ink2')}>
+                    {formatValue(total)}
+                  </span>
                 </div>
-              </div>
-              {isActive && (
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5">
-                  {series.map((s) => (
-                    <span key={s.id} className={cn(chromeText.tight, 'text-ink3 tabular-nums')}>
-                      {s.label}: {formatValue(s.values[ci] ?? 0)}
-                    </span>
-                  ))}
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-panel2">
+                  <div
+                    className="flex h-full overflow-hidden rounded-full transition-[width] motion-reduce:transition-none"
+                    style={{ width: `${pctWidth}%` }}
+                  >
+                    {series.map((s) => {
+                      const value = Math.max(0, s.values[ci] ?? 0);
+                      const seg = total > 0 ? (value / total) * 100 : 0;
+                      if (seg <= 0) return null;
+                      return (
+                        <span
+                          key={s.id}
+                          title={`${s.label}: ${formatValue(value)}`}
+                          style={{ width: `${seg}%`, backgroundColor: s.color }}
+                          className="h-full"
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-              )}
-            </div>
-          );
+                {isActive && (
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 pt-0.5">
+                    {series.map((s) => (
+                      <span key={s.id} className={cn(chromeText.tight, 'text-ink3 tabular-nums')}>
+                        {s.label}: {formatValue(s.values[ci] ?? 0)}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
 
-          return (
-            <div key={`${category}-${ci}`} role="listitem">
-              {onSelectCategory ? (
-                <button
-                  type="button"
-                  tabIndex={0}
-                  onMouseEnter={() => setActive(ci)}
-                  onMouseLeave={() => setActive(null)}
-                  onFocus={() => setActive(ci)}
-                  onBlur={() => setActive(null)}
-                  onClick={() => onSelectCategory(ci, category)}
-                  className="w-full rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1 text-left transition-colors hover:border-edge hover:bg-panel2/50 focus-visible:border-edge2 focus-visible:outline-none"
-                >
-                  {rowContent}
-                </button>
-              ) : (
-                <div
-                  tabIndex={0}
-                  onMouseEnter={() => setActive(ci)}
-                  onMouseLeave={() => setActive(null)}
-                  onFocus={() => setActive(ci)}
-                  onBlur={() => setActive(null)}
-                  className="rounded-[var(--radius-sm)] px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-[var(--eh-ink,var(--ink))]"
-                >
-                  {rowContent}
-                </div>
-              )}
-            </div>
-          );
-        })}
+            return (
+              <div key={`${category}-${ci}`} role="listitem">
+                {onSelectCategory ? (
+                  <button
+                    type="button"
+                    tabIndex={0}
+                    onMouseEnter={() => setActive(ci)}
+                    onMouseLeave={() => setActive(null)}
+                    onFocus={() => setActive(ci)}
+                    onBlur={() => setActive(null)}
+                    onClick={() => onSelectCategory(ci, category)}
+                    className="w-full rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1 text-left transition-colors hover:border-edge hover:bg-panel2/50 focus-visible:border-edge2 focus-visible:outline-none"
+                  >
+                    {rowContent}
+                  </button>
+                ) : (
+                  <div
+                    tabIndex={0}
+                    onMouseEnter={() => setActive(ci)}
+                    onMouseLeave={() => setActive(null)}
+                    onFocus={() => setActive(ci)}
+                    onBlur={() => setActive(null)}
+                    className="rounded-[var(--radius-sm)] px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-[var(--eh-ink,var(--ink))]"
+                  >
+                    {rowContent}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
 
