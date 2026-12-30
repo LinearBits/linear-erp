@@ -173,6 +173,35 @@ export function useEntityTableBulkAndExport({
           type: 'application/json;charset=utf-8',
         });
         downloadName = `${baseName}.json`;
+      } else if (format === 'xlsx') {
+        const mod = await import('exceljs');
+        const Workbook = mod.Workbook ?? mod.default?.Workbook;
+        if (!Workbook) throw new Error('Excel workbook engine is unavailable.');
+        const workbook = new Workbook();
+        const safeSheetName =
+          surface.title
+            .replace(/[\\/?*[\]:]/g, ' ')
+            .trim()
+            .slice(0, 31) || 'Export';
+        const sheet = workbook.addWorksheet(safeSheetName, {
+          views: [{ state: 'frozen', ySplit: 1 }],
+        });
+        const headers = shownFields.map((f) => f.label);
+        const headerRow = sheet.addRow(headers);
+        headerRow.font = { bold: true };
+        for (const record of exported) {
+          const cells = shownFields.map((f) => {
+            const raw = csvFieldValue(f, record, exportContext);
+            // Neutralize spreadsheet formula triggers on string values.
+            return typeof raw === 'string' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+          });
+          sheet.addRow(cells);
+        }
+        const buffer = await workbook.xlsx.writeBuffer();
+        blob = new Blob([buffer], {
+          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        });
+        downloadName = `${baseName}.xlsx`;
       } else if (format === 'tsv') {
         const tsv = toTsv(
           shownFields.map((f) => f.label),

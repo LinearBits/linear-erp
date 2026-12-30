@@ -1,5 +1,7 @@
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { canUseCanvas2d } from './canvasSupport';
+import { UPlotSeriesCanvas } from './UPlotSeriesCanvas';
 import { dayLongLabel, isIsoDay } from '@erp/kit/days';
 import { formatCount } from '@erp/kit/format';
 import { labelIndices, nearestIndex, trendGeometry, type TrendPoint } from '@erp/kit/trendChart';
@@ -58,6 +60,7 @@ export function TrendChart({
   const activePoint = active === null ? undefined : points[active];
   const activeX = active === null ? 0 : (geometry.xs[active] ?? 0);
   const activeY = active === null ? 0 : (geometry.ys[active] ?? 0);
+  const useInteractiveCanvas = canUseCanvas2d() && points.length > 1;
 
   const onMove = (event: PointerEvent<HTMLDivElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -103,40 +106,56 @@ export function TrendChart({
               onChange={(event) => setKeyboardIndex(event.currentTarget.valueAsNumber)}
             />
           )}
-          <svg
-            role="img"
-            aria-labelledby={`${id}-title`}
-            aria-describedby={`${id}-desc`}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            <title id={`${id}-title`}>{title}</title>
-            <desc id={`${id}-desc`}>{description}</desc>
-            {geometry.ticks.map((tick) => (
-              <line
-                key={tick.value}
-                x1={0}
-                x2={100}
-                y1={tick.y}
-                y2={tick.y}
-                strokeWidth={1}
-                vectorEffect="non-scaling-stroke"
-                className={tick.value === 0 ? 'stroke-edge2' : 'stroke-edge'}
-                strokeDasharray={tick.value === 0 ? undefined : '3 3'}
-              />
-            ))}
-            <path d={geometry.area} className="fill-current opacity-10" />
-            <path
-              d={geometry.line}
-              fill="none"
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              className="stroke-current"
+          {useInteractiveCanvas ? (
+            <UPlotSeriesCanvas
+              labels={points.map((p) => p.label)}
+              series={[
+                {
+                  label: valueLabel,
+                  stroke: 'var(--eh-ink, var(--ink))',
+                  values: points.map((p) => p.value),
+                },
+              ]}
+              height={176}
+              ariaLabel={title}
+              formatAxis={formatAxis}
             />
-          </svg>
+          ) : (
+            <svg
+              role="img"
+              aria-labelledby={`${id}-title`}
+              aria-describedby={`${id}-desc`}
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 size-full overflow-visible"
+            >
+              <title id={`${id}-title`}>{title}</title>
+              <desc id={`${id}-desc`}>{description}</desc>
+              {geometry.ticks.map((tick) => (
+                <line
+                  key={tick.value}
+                  x1={0}
+                  x2={100}
+                  y1={tick.y}
+                  y2={tick.y}
+                  strokeWidth={1}
+                  vectorEffect="non-scaling-stroke"
+                  className={tick.value === 0 ? 'stroke-edge2' : 'stroke-edge'}
+                  strokeDasharray={tick.value === 0 ? undefined : '3 3'}
+                />
+              ))}
+              <path d={geometry.area} className="fill-current opacity-10" />
+              <path
+                d={geometry.line}
+                fill="none"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                vectorEffect="non-scaling-stroke"
+                className="stroke-current"
+              />
+            </svg>
+          )}
           {activePoint && (
             <>
               <span
