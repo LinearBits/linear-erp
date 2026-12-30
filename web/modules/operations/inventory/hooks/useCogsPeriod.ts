@@ -21,7 +21,10 @@ export function useCogsPeriod() {
     range === 'custom'
       ? { from: isIsoDay(customFrom) ? customFrom : '', to: isIsoDay(customTo) ? customTo : '' }
       : cogsWindow(range, today);
-  const badPeriod = Boolean(period.from && period.to && period.from > period.to);
+  const invalidDay =
+    range === 'custom' &&
+    ((customFrom !== '' && !isIsoDay(customFrom)) || (customTo !== '' && !isIsoDay(customTo)));
+  const badPeriod = invalidDay || Boolean(period.from && period.to && period.from > period.to);
   // A custom period is the dates of the URL, a cleared one included; on a preset the draft
   // starts from the preset's window, which choosing Custom then applies.
   const [draft, setDraft] = useState(
@@ -52,5 +55,5 @@ export function useCogsPeriod() {
     setTo(next === 'custom' ? draft.to : null);
   };
 
-  return { range, setRange, period, badPeriod, periodLabel, draft, setDraft };
+  return { range, setRange, period, badPeriod, invalidDay, periodLabel, draft, setDraft };
 }

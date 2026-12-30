@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import { ActivityIcon, XIcon } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { dayAxisLabel, dayLongLabel, dayRangeLabel, daysBetween } from '@erp/kit/days';
-import type { ErpRecord } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
 import { hueForName } from '@linearbits/sdk';
 import { countOf, formatCount, formatQuantity } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
-import { dailyFlow, movementType, str } from '@erp/kit/supplyStock';
+import { dailyFlow, movementType, num, str } from '@erp/kit/supplyStock';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
@@ -38,7 +39,6 @@ const RANGES = [
 ] as const;
 type Range = (typeof RANGES)[number]['value'];
 const RANGE_VALUES: readonly Range[] = RANGES.map((r) => r.value);
-const PAGES = 4;
 
 async function loadMovements(
   from: string,
@@ -47,34 +47,30 @@ async function loadMovements(
   warehouseId: string,
   signal: AbortSignal,
 ) {
-  const items: ErpRecord[] = [];
-  let total = 0;
-  for (let page = 1; page <= PAGES; page += 1) {
-    const res = await listEntities('StockMovement', {
-      page,
-      size: 500,
-      sort: '-moved_at',
-      filter: {
-        moved_at: movementDateFilter(from, to),
-        ...(productId ? { product_id: productId } : {}),
-        ...(warehouseId ? { warehouse_id: warehouseId } : {}),
-      },
-      fields: [
-        'id',
-        'product_id',
-        'product_name',
-        'movement_type',
-        'quantity',
-        'moved_at',
-        'created_at',
-      ],
-      signal,
-    });
-    items.push(...res.items);
-    total = res.total;
-    if (!res.hasMore || res.items.length === 0) break;
-  }
-  return { items, total };
+  return collectPages(
+    (page, size) =>
+      listEntities('StockMovement', {
+        page,
+        size,
+        sort: '-moved_at',
+        filter: {
+          moved_at: movementDateFilter(from, to),
+          ...(productId ? { product_id: productId } : {}),
+          ...(warehouseId ? { warehouse_id: warehouseId } : {}),
+        },
+        fields: [
+          'id',
+          'product_id',
+          'product_name',
+          'movement_type',
+          'quantity',
+          'moved_at',
+          'created_at',
+        ],
+        signal,
+      }),
+    { maxPages: 10 },
+  );
 }
 
 /** Units per day stacked by movement type; a hidden table carries the values. */
@@ -180,19 +176,25 @@ export default function MovementFlowPage() {
   const [productId, setProductId] = useQueryParam('product', '');
   const [warehouseId, setWarehouseId] = useQueryParam('warehouse', '');
   const [type, setType] = useQueryParam('type', '');
+  const [direction, setDirection] = useQueryParam('direction', '');
   const can = useErpCan();
   const { from, today } = movementWindow(range);
   const days = useMemo(() => daysBetween(from, today), [from, today]);
 
-  const data = useErpResource(
+  const data = useReviewResource(
     `entity:StockMovement:inventory-flow:${from}:${today}:${productId}:${warehouseId}`,
     (signal) => loadMovements(from, today, productId, warehouseId, signal),
   );
   const all = useMemo(() => data.data?.items ?? [], [data.data]);
-  const totals = useMemo(() => typeTotals(all), [all]);
+  const directed = useMemo(() => {
+    if (direction === 'in') return all.filter((m) => num(m['quantity']) > 0);
+    if (direction === 'out') return all.filter((m) => num(m['quantity']) < 0);
+    return all;
+  }, [all, direction]);
+  const totals = useMemo(() => typeTotals(directed), [directed]);
   const rows = useMemo(
-    () => (type ? all.filter((m) => (str(m['movement_type']) || 'other') === type) : all),
-    [all, type],
+    () => (type ? directed.filter((m) => (str(m['movement_type']) || 'other') === type) : directed),
+    [directed, type],
   );
   const byType = useMemo(() => flowByType(rows, days), [rows, days]);
   const inOut = useMemo(() => dailyFlow(rows, days), [rows, days]);
@@ -207,10 +209,12 @@ export default function MovementFlowPage() {
     null,
   );
   const peakUnits = Math.max(1, ...totals.map((t) => t.units));
-  const sampled = (data.data?.total ?? 0) > all.length;
+  const sampled = data.data?.truncated || (data.data?.total ?? 0) > all.length;
+  const error = data.lastError ?? data.error;
   const ledgerFilters = new URLSearchParams();
   if (productId) ledgerFilters.set('f.product_id', productId);
   if (warehouseId) ledgerFilters.set('f.warehouse_id', warehouseId);
+  if (type && type !== 'other') ledgerFilters.set('f.movement_type', type);
   const ledger = `${erpModulePath('inventory', 'movements')}${ledgerFilters.size ? `?${ledgerFilters}` : ''}`;
 
   return (
@@ -221,7 +225,23 @@ export default function MovementFlowPage() {
       title="Stock flow"
       description="How stock moved day by day: receipts, sales, transfers, returns and adjustments."
       actions={
-        <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
+        <>
+          <ReportCsvButton
+            title={`Stock flow ${from} ${today}`}
+            header={['Date', 'Movements', 'Units in', 'Units out', 'Net change']}
+            disabled={!rows.length || sampled || data.loading || Boolean(error)}
+            rows={() =>
+              inOut.map((day) => [
+                day.day,
+                day.count,
+                day.in.toFixed(4),
+                day.out.toFixed(4),
+                (day.in - day.out).toFixed(4),
+              ])
+            }
+          />
+          <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
+        </>
       }
     >
       <ErpStack>
@@ -237,6 +257,16 @@ export default function MovementFlowPage() {
                 value={range}
                 onChange={(next) => setRange(next)}
               />
+              <select
+                className={cn(INPUT_CLS, 'w-auto')}
+                aria-label="Movement direction"
+                value={direction}
+                onChange={(event) => setDirection(event.target.value)}
+              >
+                <option value="">Both directions</option>
+                <option value="in">Incoming</option>
+                <option value="out">Outgoing</option>
+              </select>
               {can('warehouse:view') ? (
                 <div className="flex w-56 max-w-full flex-col gap-0.5">
                   <span aria-hidden="true" className={cn(chromeText.xs, 'font-medium text-ink2')}>
@@ -311,6 +341,11 @@ export default function MovementFlowPage() {
               spark={inOut.map((d) => d.out)}
             />
             <StatTile
+              label="Net change"
+              value={formatQuantity(unitsIn - unitsOut)}
+              spark={inOut.map((day) => day.in - day.out)}
+            />
+            <StatTile
               label="Busiest day"
               value={busiest && busiest.total > 0 ? dayAxisLabel(busiest.day, 30) : '—'}
               hint={
@@ -327,11 +362,11 @@ export default function MovementFlowPage() {
           </p>
         )}
 
-        {data.error && data.data && (
-          <InlineLoadFailed quiet what="movements" error={data.error} onRetry={data.reload} />
+        {error && data.data && (
+          <InlineLoadFailed quiet what="movements" error={error} onRetry={data.reload} />
         )}
-        {data.error && !data.data ? (
-          <LoadFailed title="Could not load movements" error={data.error} onRetry={data.reload} />
+        {error && !data.data ? (
+          <LoadFailed title="Could not load movements" error={error} onRetry={data.reload} />
         ) : (
           <>
             <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
@@ -342,11 +377,11 @@ export default function MovementFlowPage() {
                 resetKeys={[range, productId, type]}
               >
                 <ErpStack tight>
-                  {totals.length > 1 && (
+                  {(totals.length > 1 || type) && (
                     <Segments
                       label="Movement type"
                       options={[
-                        { value: '', label: 'All', count: all.length },
+                        { value: '', label: 'All', count: directed.length },
                         ...totals.map((t) => ({
                           value: t.type,
                           label: movementType(t.type).label,
@@ -362,11 +397,20 @@ export default function MovementFlowPage() {
                   ) : rows.length === 0 ? (
                     <EmptyState
                       icon={<ActivityIcon />}
-                      title="No stock moved in this period"
-                      hint="Pick a longer period, or every product."
+                      title={all.length ? 'No matching movements' : 'No stock moved in this period'}
+                      hint={
+                        all.length
+                          ? 'Change the direction or movement type.'
+                          : 'Pick a longer period, or every product.'
+                      }
                       action={
-                        range !== '90' || productId ? (
+                        range !== '90' || productId || direction || type ? (
                           <span className="flex flex-wrap justify-center gap-2">
+                            {direction && (
+                              <Btn variant="quiet" onClick={() => setDirection('')}>
+                                Both directions
+                              </Btn>
+                            )}
                             {range !== '90' && (
                               <Btn variant="quiet" onClick={() => setRange('90')}>
                                 Show 90 days
@@ -420,6 +464,46 @@ export default function MovementFlowPage() {
                 />
               )}
             </ErpSection>
+            {rows.length > 0 && (
+              <ErpSection title="Daily movements" landmark defaultCollapsed>
+                <div className="overflow-x-auto">
+                  <table
+                    className={cn(chromeText.sm, 'w-full text-end')}
+                    aria-label="Daily movements"
+                  >
+                    <thead>
+                      <tr className="border-b border-edge text-ink3">
+                        <th scope="col" className="p-2 text-start">
+                          Date
+                        </th>
+                        <th scope="col">Movements</th>
+                        <th scope="col">In</th>
+                        <th scope="col">Out</th>
+                        <th scope="col" className="pe-2">
+                          Net change
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {inOut
+                        .filter((day) => day.count > 0)
+                        .reverse()
+                        .map((day) => (
+                          <tr key={day.day} className="border-b border-edge erp-num">
+                            <th scope="row" className="p-2 text-start font-normal">
+                              {dayLongLabel(day.day)}
+                            </th>
+                            <td>{formatCount(day.count)}</td>
+                            <td>{formatQuantity(day.in)}</td>
+                            <td>{formatQuantity(day.out)}</td>
+                            <td className="pe-2">{formatQuantity(day.in - day.out)}</td>
+                          </tr>
+                        ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ErpSection>
+            )}
           </>
         )}
       </ErpStack>

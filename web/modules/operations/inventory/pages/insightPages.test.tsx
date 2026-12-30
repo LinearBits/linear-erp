@@ -1037,6 +1037,25 @@ describe('WarehouseOverviewPage', () => {
 });
 
 describe('MovementFlowPage', () => {
+  it('filters incoming and outgoing movements and retains type in the ledger link', () => {
+    show(MovementFlowPage, '/erp/inventory/flow?type=sale');
+    expect(screen.getByRole('link', { name: 'Stock ledger' }).getAttribute('href')).toContain(
+      'f.movement_type=sale',
+    );
+    fireEvent.change(screen.getByLabelText('Movement direction'), { target: { value: 'in' } });
+    expect(screen.getByText('No matching movements')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Download Stock flow .* as CSV/ })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.change(screen.getByLabelText('Movement direction'), { target: { value: 'out' } });
+    expect(screen.getByLabelText('Flow').textContent).toContain('Net change-2');
+    expect(screen.getByRole('button', { name: /Download Stock flow .* as CSV/ })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
   it('shows the flow figures and when they were read', () => {
     show(MovementFlowPage, '/erp/inventory/flow');
     expect(screen.getByLabelText('Flow')).toBeTruthy();
@@ -1407,6 +1426,80 @@ describe('ValuationReportPage', () => {
 });
 
 describe('CogsReportPage', () => {
+  it('compares all products using server totals even with a filter and truncated detail', () => {
+    const current = reads['entity:StockMovement:cogs:']?.data as Record<string, unknown>;
+    reads['entity:StockMovement:cogs:2026-01-01:2026-01-31'] = {
+      data: { ...current, total: 60, truncated: true },
+      error: null,
+    };
+    reads['entity:StockMovement:cogs:2025-12-01:2025-12-31'] = {
+      data: { ...current, total: 40 },
+      error: null,
+    };
+    show(CogsReportPage, '/erp/inventory/cogs?range=custom&from=2026-01-01&to=2026-01-31&q=bolt');
+    fireEvent.click(screen.getByRole('switch', { name: /Compare previous period/ }));
+    expect(where()).toContain('compare=previous');
+    expect(screen.getByText(/Previous period/).textContent).toMatch(/40\.00.*20\.00.*\+50%/);
+    expect(screen.getByText(/Period total/).textContent).toContain('60.00');
+    expect(screen.queryByText(/of period/)).toBeNull();
+  });
+
+  it('uses true category shares and supports toggling a category from its breakdown', () => {
+    show(CogsReportPage, '/erp/inventory/cogs');
+    const hardware = screen.getByRole('button', { name: /Hardware/ });
+    expect(hardware.textContent).toContain('88.2% of period');
+    fireEvent.click(hardware);
+    expect(where()).toContain('category=Hardware');
+    expect(screen.queryByText('Glue')).toBeNull();
+    fireEvent.click(hardware);
+    expect(screen.getByText('Glue')).toBeTruthy();
+  });
+
+  it('filters net returns and zero-unit adjustments without inventing average costs', () => {
+    reads['entity:StockMovement:cogs:'] = {
+      data: {
+        rows: [
+          {
+            productId: 'a',
+            name: 'Adjustment',
+            category: 'Hardware',
+            units: 0,
+            cogs: 10,
+            avgUnitCost: 0,
+          },
+          {
+            productId: 'b',
+            name: 'Refund',
+            category: 'Chemicals',
+            units: -1,
+            cogs: -4,
+            avgUnitCost: 4,
+          },
+        ],
+        total: 6,
+        truncated: false,
+      },
+      error: null,
+    };
+    show(CogsReportPage, '/erp/inventory/cogs?kind=returns');
+    expect(screen.getByText('Refund')).toBeTruthy();
+    expect(screen.queryByText('Adjustment')).toBeNull();
+    expect(screen.queryByText(/of period/)).toBeNull();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product activity' }), {
+      target: { value: 'zero-units' },
+    });
+    expect(screen.getByText('No net units')).toBeTruthy();
+    expect(screen.getByText('Adjustment').closest('tr')?.textContent).toContain('—');
+    expect(screen.queryByText('Refund')).toBeNull();
+  });
+
+  it('does not widen an invalid custom date into an unbounded report', () => {
+    show(CogsReportPage, '/erp/inventory/cogs?range=custom&from=2026-02-30&to=2026-03-01');
+    expect(screen.getByText('Enter valid dates for the report.')).toBeTruthy();
+    expect(readKeys.some((key) => key?.startsWith('entity:StockMovement:cogs:'))).toBe(false);
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toHaveProperty('disabled', true);
+  });
+
   it('reads a category filter from the address and clears search and category together', () => {
     show(CogsReportPage, '/erp/inventory/cogs?category=Hardware&q=glue');
     expect(screen.getByText('No product matches “glue”')).toBeTruthy();

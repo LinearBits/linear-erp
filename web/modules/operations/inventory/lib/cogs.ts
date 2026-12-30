@@ -1,4 +1,4 @@
-import { addDays } from '@erp/kit/days';
+import { addDays, isIsoDay } from '@erp/kit/days';
 import { num, str } from '@erp/kit/supplyStock';
 
 export const COGS_RANGES = [
@@ -9,6 +9,22 @@ export const COGS_RANGES = [
 ] as const;
 
 export type CogsRange = (typeof COGS_RANGES)[number]['value'];
+
+/** The immediately preceding interval with the same number of company days. */
+export function previousCogsPeriod({ from, to }: { readonly from: string; readonly to: string }) {
+  if (!isIsoDay(from) || !isIsoDay(to) || from > to) return null;
+  const delta = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  const start = addDays(from, -delta);
+  return isIsoDay(start) ? { from: start, to: addDays(from, -1) } : null;
+}
+
+export const COGS_FILTERS = [
+  { value: '', label: 'All products' },
+  { value: 'returns', label: 'Net returns' },
+  { value: 'zero-units', label: 'Zero net units' },
+  { value: 'zero-cost', label: 'Zero cost' },
+] as const;
+export type CogsFilter = (typeof COGS_FILTERS)[number]['value'];
 
 /** The inclusive company-day window (`YYYY-MM-DD`) a preset covers; all time is open. */
 export function cogsWindow(range: CogsRange, today: string): { from: string; to: string } {
@@ -62,12 +78,15 @@ export function normalizeCogs(raw: unknown): CogsReport {
 
 export function filterCogs(
   rows: readonly CogsRow[],
-  filter: { readonly query: string; readonly category: string },
+  filter: { readonly query: string; readonly category: string; readonly kind?: CogsFilter },
 ): CogsRow[] {
   const needle = filter.query.trim().toLowerCase();
   return rows.filter(
     (row) =>
       (!filter.category || row.category === filter.category) &&
+      (filter.kind !== 'returns' || row.units < 0) &&
+      (filter.kind !== 'zero-units' || row.units === 0) &&
+      (filter.kind !== 'zero-cost' || row.cogs === 0) &&
       (!needle ||
         row.name.toLowerCase().includes(needle) ||
         row.sku.toLowerCase().includes(needle)),
@@ -82,9 +101,10 @@ export interface CogsSummary {
   readonly avgUnitCost: number;
 }
 
-export function summarizeCogs(rows: readonly CogsRow[]): CogsSummary {
-  const cogs = rows.reduce((s, r) => s + r.cogs, 0);
-  const units = rows.reduce((s, r) => s + r.units, 0);
+export function summarizeCogs(rows: readonly CogsRow[], decimals = 2): CogsSummary {
+  const scale = 10 ** decimals;
+  const cogs = rows.reduce((s, r) => s + Math.round(r.cogs * scale), 0) / scale;
+  const units = Number(rows.reduce((s, r) => s + r.units, 0).toFixed(8));
   return { cogs, units, products: rows.length, avgUnitCost: units !== 0 ? cogs / units : 0 };
 }
 
@@ -96,16 +116,14 @@ export interface CategoryCogs {
 }
 
 /** COGS per category, largest first. */
-export function cogsByCategory(rows: readonly CogsRow[]): CategoryCogs[] {
-  const map = new Map<string, { cogs: number; units: number; products: number }>();
+export function cogsByCategory(rows: readonly CogsRow[], decimals = 2): CategoryCogs[] {
+  const map = new Map<string, CogsRow[]>();
   for (const row of rows) {
-    const entry = map.get(row.category) ?? { cogs: 0, units: 0, products: 0 };
-    entry.cogs += row.cogs;
-    entry.units += row.units;
-    entry.products += 1;
-    map.set(row.category, entry);
+    const group = map.get(row.category) ?? [];
+    group.push(row);
+    map.set(row.category, group);
   }
   return [...map.entries()]
-    .map(([name, e]) => ({ name, ...e }))
+    .map(([name, group]) => ({ name, ...summarizeCogs(group, decimals) }))
     .sort((a, b) => b.cogs - a.cogs || a.name.localeCompare(b.name));
 }
