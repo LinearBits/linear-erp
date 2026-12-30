@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { businessDay } from './endOfDay';
 import {
+  companyDateRange,
+  ledgerScope,
   keptTotal,
   periodWindow,
   receiptLines,
@@ -56,6 +58,39 @@ describe('periodWindow', () => {
       sale_date: { $gte: '2026-11-28T00:00:00.000Z', $lt: '2026-11-29T00:00:00.000Z' },
     });
     expect(saleDateFilter(null)).toEqual({});
+  });
+});
+
+describe('custom sales dates', () => {
+  it('covers the entire company day on both sides of a clock change', () => {
+    expect(companyDateRange('2026-03-08', '2026-03-08', 'America/New_York')).toMatchObject({
+      from: '2026-03-08T05:00:00.000Z',
+      to: '2026-03-09T04:00:00.000Z',
+    });
+    expect(companyDateRange('2026-11-01', '2026-11-01', 'America/New_York')).toMatchObject({
+      from: '2026-11-01T04:00:00.000Z',
+      to: '2026-11-02T05:00:00.000Z',
+    });
+    expect(companyDateRange('2026-04-24', '2026-04-24', 'Africa/Cairo')).toMatchObject({
+      from: '2026-04-23T22:00:00.000Z',
+      to: '2026-04-24T21:00:00.000Z',
+    });
+  });
+
+  it('rejects missing, impossible and reversed calendar dates', () => {
+    expect(companyDateRange('', '2026-11-01', 'UTC')).toBeNull();
+    expect(companyDateRange('2026-02-29', '2026-03-01', 'UTC')).toBeNull();
+    expect(companyDateRange('2026-11-20', '2026-11-01', 'UTC')).toBeNull();
+  });
+
+  it('uses supported IDs and an exclusive next-day boundary', () => {
+    const span = companyDateRange('2026-11-02', '2026-11-05', 'UTC');
+    expect(ledgerScope(span, 'reg-1', 'emp-1')).toEqual({
+      register_id: 'reg-1',
+      cashier_id: 'emp-1',
+      sale_date: { $gte: '2026-11-02T00:00:00.000Z', $lt: '2026-11-06T00:00:00.000Z' },
+    });
+    expect(ledgerScope(null, '', '')).toEqual({});
   });
 });
 

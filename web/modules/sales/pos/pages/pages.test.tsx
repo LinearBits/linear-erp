@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { listEntities } from '@erp-platform/api/client';
 import CustomerDisplayPage from './CustomerDisplayPage';
 import DevicesPage from './DevicesPage';
 import EndOfDayPage from './EndOfDayPage';
@@ -25,6 +26,7 @@ interface Read {
 
 const state = vi.hoisted(() => ({
   reads: new Map<string, Read>(),
+  loaders: new Map<string, (signal: AbortSignal) => Promise<unknown>>(),
   reload: vi.fn(),
   call: vi.fn((): Promise<unknown> => Promise.resolve(null)),
   announce: vi.fn(),
@@ -32,7 +34,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string | null) => {
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
+    if (key?.startsWith('entity:Sale:ledger')) state.loaders.set(key, load);
     const hit =
       key === null
         ? undefined
@@ -88,8 +91,22 @@ vi.mock('@erp/components/ErpPage', () => ({
   ),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
-  RefPicker: ({ label, name }: { label?: string; name: string }) => (
-    <input aria-label={label ?? name} readOnly />
+  RefPicker: ({
+    label,
+    name,
+    value,
+    onChange,
+  }: {
+    label?: string;
+    name: string;
+    value: string;
+    onChange: (id: string) => void;
+  }) => (
+    <input
+      aria-label={label ?? name}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+    />
   ),
 }));
 vi.mock('@/platform/session/authContext', () => ({
@@ -117,6 +134,8 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   state.reads.clear();
+  state.loaders.clear();
+  vi.mocked(listEntities).mockClear();
   state.reload.mockClear();
   state.call.mockClear();
   state.announce.mockClear();
@@ -435,6 +454,83 @@ describe('Sales', () => {
       status: 'completed',
     },
   ];
+
+  it('applies register and cashier to takings and list, keeping search and status on the list', async () => {
+    show(
+      <SalesLedgerPage />,
+      '/?period=custom&from=2026-11-02&to=2026-11-05&register=reg-1&cashier=emp-1&q=mug&status=refunded&page=2',
+    );
+    const signal = new AbortController().signal;
+    for (const load of state.loaders.values()) await load(signal);
+    const scope = {
+      sale_date: { $gte: '2026-11-02T00:00:00.000Z', $lt: '2026-11-06T00:00:00.000Z' },
+      register_id: 'reg-1',
+      cashier_id: 'emp-1',
+    };
+    expect(listEntities).toHaveBeenCalledWith(
+      'Sale',
+      expect.objectContaining({
+        filter: { ...scope, status: { $in: ['completed', 'partially_refunded'] } },
+        page: 1,
+      }),
+    );
+    expect(listEntities).toHaveBeenCalledWith(
+      'Sale',
+      expect.objectContaining({
+        filter: { ...scope, status: 'voided' },
+      }),
+    );
+    expect(listEntities).toHaveBeenCalledWith(
+      'Sale',
+      expect.objectContaining({
+        filter: { ...scope, status: 'refunded' },
+        q: 'mug',
+        page: 3,
+      }),
+    );
+    expect(vi.mocked(listEntities).mock.calls.filter(([, params]) => params?.q)).toHaveLength(1);
+  });
+
+  it('resets paging on staff and date edits and clears staff without losing the date range', () => {
+    state.reads.set('entity:Sale:ledger:', { data: { items: SALES, total: 60 } });
+    show(<SalesLedgerPage />, '/?period=7d&page=2&status=completed');
+    fireEvent.change(screen.getByLabelText('Register'), { target: { value: 'reg-1' } });
+    expect(search()).toBe('?period=7d&status=completed&register=reg-1');
+    fireEvent.change(screen.getByLabelText('Cashier'), { target: { value: 'emp-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Custom dates' }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-02' } });
+    fireEvent.change(screen.getByLabelText('Through'), { target: { value: '2026-11-05' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(search()).toBe('?period=custom&from=2026-11-02&to=2026-11-05');
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    expect(search()).toBe('?period=today');
+  });
+
+  it('prevents invalid ranges from fetching all sales and restores a valid date range', () => {
+    show(<SalesLedgerPage />, '/?period=custom&from=2026-11-05&to=2026-11-02&page=3');
+    expect(state.loaders.size).toBe(0);
+    expect(screen.getByRole('alert').textContent).toContain('Choose two dates');
+    fireEvent.change(screen.getByLabelText('Through'), { target: { value: '2026-11-05' } });
+    expect(state.loaders.size).toBe(2);
+    expect(search()).toBe('?period=custom&from=2026-11-05&to=2026-11-05');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('resets a stale empty page and keeps scoped dates and cashiers on the voids link', () => {
+    state.reads.set('entity:Sale:ledger:', { data: { items: [], total: 0 } });
+    state.reads.set('entity:Sale:ledger-figures:', {
+      data: {
+        summary: { takings: 0, sales: 0, average: 0, tenders: [] },
+        capped: false,
+        voided: 1,
+      },
+    });
+    show(<SalesLedgerPage />, '/?period=custom&from=2026-11-05&to=2026-11-05&cashier=emp-1&page=4');
+    expect(search()).toBe('?period=custom&from=2026-11-05&to=2026-11-05&cashier=emp-1');
+    expect(screen.getByRole('link', { name: /Voided/ }).getAttribute('href')).toBe(
+      '/erp/pos/sales?period=custom&from=2026-11-05&to=2026-11-05&cashier=emp-1&status=voided',
+    );
+  });
 
   it('lists the sales and opens one from the keyboard', () => {
     state.reads.set('entity:Sale:ledger:', {

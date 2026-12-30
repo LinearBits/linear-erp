@@ -1,4 +1,4 @@
-import { addDays } from '@erp/kit/days';
+import { addDays, isIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { num } from '@erp/kit/salesAnalytics';
 import { linePicksText } from '@erp/kit/trackingPicks';
@@ -42,10 +42,11 @@ function zoneOffsetMinutes(instant: number, timeZone: string): number {
 export function zonedDayStart(day: string, timeZone: string | undefined): Date {
   const midnightUtc = Date.parse(`${day}T00:00:00Z`);
   if (!timeZone) return new Date(midnightUtc);
-  // Two passes settle a day that starts on a daylight-saving change.
+  // A clock jump can skip midnight. Start at the first wall time that exists.
   let start = midnightUtc - zoneOffsetMinutes(midnightUtc, timeZone) * 60_000;
   start = midnightUtc - zoneOffsetMinutes(start, timeZone) * 60_000;
-  return new Date(start);
+  const wall = start + zoneOffsetMinutes(start, timeZone) * 60_000;
+  return new Date(start + Math.max(0, midnightUtc - wall));
 }
 
 export type SalesPeriod = 'today' | '7d' | '30d' | 'all';
@@ -78,11 +79,30 @@ export function periodWindow(
   if (period === 'all') return null;
   const span = period === 'today' ? 1 : period === '7d' ? 7 : 30;
   const fromDay = addDays(today, -(span - 1));
+  return companyDateRange(fromDay, today, timeZone);
+}
+
+/** Inclusive company days, with each UTC boundary resolved in its own offset. */
+export function companyDateRange(
+  fromDay: string,
+  toDay: string,
+  timeZone: string | undefined,
+): PeriodWindow | null {
+  if (!isIsoDay(fromDay) || !isIsoDay(toDay) || fromDay > toDay || toDay === '9999-12-31')
+    return null;
   return {
     fromDay,
-    toDay: today,
+    toDay,
     from: zonedDayStart(fromDay, timeZone).toISOString(),
-    to: zonedDayStart(addDays(today, 1), timeZone).toISOString(),
+    to: zonedDayStart(addDays(toDay, 1), timeZone).toISOString(),
+  };
+}
+
+export function ledgerScope(span: PeriodWindow | null, register: string, cashier: string) {
+  return {
+    ...saleDateFilter(span),
+    ...(register ? { register_id: register } : {}),
+    ...(cashier ? { cashier_id: cashier } : {}),
   };
 }
 
