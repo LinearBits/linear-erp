@@ -300,9 +300,21 @@ export function EntityTablePage({
     mayBulk && cursorRow && bulk.rowKeys[cursorIndex] !== undefined
       ? bulk.toggleRow(bulk.rowKeys[cursorIndex], cursorIndex, range)
       : false;
+  const paged =
+    mode !== 'board' && pageCount > 1 && !resource.loading && !resource.error && !rowsHeld;
   usePageKeys(
     {
       '/': () => searchRef.current?.focus(),
+      ...(paged && {
+        '[': {
+          label: 'Previous page',
+          run: () => (page > 0 ? view.setPage(page - 1) : false),
+        },
+        ']': {
+          label: 'Next page',
+          run: () => (page + 1 < pageCount ? view.setPage(page + 1) : false),
+        },
+      }),
       j: () => (tableRows ? moveCursor(1) : false),
       k: () => (tableRows ? moveCursor(-1) : false),
       Enter: () => (cursorRow ? sheets.openDetail(cursorRow) : false),
@@ -400,6 +412,8 @@ export function EntityTablePage({
         searchRef={searchRef}
         filterTrigger={filterTrigger}
         searchFor={view.searchFor}
+        sort={sort}
+        onSort={view.setSort}
         summaryText={presentation.summaryText}
         allColumns={orderedColumns}
         shownFields={shownFields}
@@ -420,7 +434,10 @@ export function EntityTablePage({
         onClearFilters={view.clearFilters}
         onGroupByChange={view.setGroupBy}
         onModeChange={view.setMode}
-        onApplySavedSearch={view.applySearch}
+        onApplySavedSearch={(saved) => {
+          setQuery(new URLSearchParams(saved).get('q') ?? '');
+          view.applySearch(saved);
+        }}
         onOpenAutomations={() => sheets.setAutomationsTarget({})}
         onExportCsv={bulk.exportCsv}
         onCreate={mayCreate && !firstVisit ? sheets.openCreate : undefined}

@@ -121,6 +121,18 @@ afterEach(() => {
 });
 
 describe('EntityTablePage keys', () => {
+  it('pages with brackets within bounds and leaves search input alone', async () => {
+    renderPage();
+    await screen.findByText('Order 1');
+    expect(press('[')).toBe(true);
+    expect(press(']', screen.getByRole('searchbox'))).toBe(true);
+    expect(press(']')).toBe(false);
+    await screen.findByText('Order 26');
+    expect(press(']')).toBe(true);
+    expect(press('[')).toBe(false);
+    await screen.findByText('Order 1');
+  });
+
   it('clears a committed record query with a visible control and returns focus to search', async () => {
     renderPage(deletable, '/?q=order');
     const search = screen.getByRole<HTMLInputElement>('searchbox', { name: 'Search Orders' });
@@ -244,6 +256,58 @@ describe('EntityTablePage ticks', () => {
 });
 
 describe('EntityTablePage views', () => {
+  it('copies a list link with the draft search and layout, without paging or create actions', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.spyOn(navigator.clipboard, 'writeText').mockImplementation(writeText);
+    renderPage(
+      readOnly,
+      '/erp/sales/orders?view=cards&page=2&new=1&template=old&sort=-name&extra=skip',
+    );
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '  A & B  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy list link' }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        new URL('/erp/sales/orders?q=A+%26+B&sort=-name&view=cards', window.location.href).href,
+      ),
+    );
+  });
+
+  it('sorts cards by an allowed field, restarts paging and restores the default order', async () => {
+    renderPage(boardSurface, '/?view=cards&page=2');
+    await screen.findByText('Order 26');
+    fireEvent.click(screen.getByRole('button', { name: 'Sort records' }));
+    expect(screen.queryByRole('button', { name: /Customer ·/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Name · Descending' }));
+    await screen.findByText('Order 1');
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'SalesOrder',
+      expect.objectContaining({ page: 1, sort: '-name' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sort records' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Default order' }));
+    await waitFor(() =>
+      expect(listEntities).toHaveBeenLastCalledWith(
+        'SalesOrder',
+        expect.objectContaining({ sort: undefined }),
+      ),
+    );
+  });
+
+  it('discards a pending search when applying a saved view with the same committed query', async () => {
+    renderPage();
+    await screen.findByText('Order 1');
+    fireEvent.click(screen.getByTitle('Saved views'));
+    fireEvent.change(screen.getByPlaceholderText('Name this view'), {
+      target: { value: 'All orders' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const search = screen.getByRole<HTMLInputElement>('searchbox');
+    fireEvent.change(search, { target: { value: 'pending' } });
+    fireEvent.click(screen.getByTitle('Saved views'));
+    fireEvent.click(screen.getByRole('button', { name: 'All orders' }));
+    expect(search.value).toBe('');
+  });
+
   it('reviews the active order with resolved fields, keyboard movement and an independent bulk selection', async () => {
     renderPage(boardSurface, '/?view=review');
     const queue = await screen.findByRole('list', { name: 'Orders' });

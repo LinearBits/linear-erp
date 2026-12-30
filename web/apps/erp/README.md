@@ -179,7 +179,9 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   `__if_updated_at`, so a concurrent save fails with 412 instead of being overwritten.
 - The list's view state lives in the URL (`?status=&q=&sort=&page=`), and `?record=<id>` opens a
   record's detail sheet, so any filtered list or record is a link. `/` focuses search and `n`
-  starts a new record.
+  starts a new record. **Copy list link** shares the current search, filters, sort and layout
+  from the first page. **Sort records** offers the server-supported columns in cards, boards,
+  review and grouped tables. Use `[` and `]` to move between pages in a paginated list.
 - On shared create and edit forms, select the remaining required field count to jump to the first
   empty field. **Review changes** lists edited fields and opens folded options when selected.
   **Reset all changes** restores the opening values. **Undo reset** restores the draft and its
