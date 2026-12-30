@@ -1,4 +1,4 @@
-import { PlusIcon, Trash2Icon } from 'lucide-react';
+import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
 import {
   GENERAL_EXPENSE,
@@ -6,7 +6,7 @@ import {
   type BookingGroup,
   type LastBooking,
 } from '../lib/billBooking';
-import { EMPTY_LINE, type DraftLine } from '../lib/billReader';
+import { EMPTY_LINE, lineAmount, type DraftLine } from '../lib/billReader';
 import type { CostCenterRef } from '../lib/costCenterOptions';
 import { CostCenterSelect } from './CostCenterSelect';
 
@@ -18,6 +18,7 @@ export function BillLines({
   note,
   costCenters,
   taxed,
+  money,
   onChange,
 }: {
   readonly lines: readonly DraftLine[];
@@ -28,15 +29,19 @@ export function BillLines({
   readonly costCenters: readonly CostCenterRef[];
   /** False when the supplier charges no tax: a line then has no rate to give. */
   readonly taxed: boolean;
+  readonly money: (value: number) => string;
   readonly onChange: (lines: readonly DraftLine[]) => void;
 }) {
   const change = (index: number, patch: Partial<DraftLine>) =>
     onChange(lines.map((line, i) => (i === index ? { ...line, ...patch } : line)));
+  const amounts = lines.map(lineAmount);
+  const subtotal = amounts.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   return (
     <div className="flex flex-col gap-3">
       <ul aria-label="Lines" className="m-0 flex list-none flex-col gap-3 p-0">
         {lines.map((line, index) => {
           const name = `Line ${index + 1}`;
+          const amount = amounts[index];
           return (
             <li
               key={index}
@@ -50,6 +55,13 @@ export function BillLines({
                     onChange={(event) => change(index, { description: event.target.value })}
                   />
                 </Field>
+                <Btn
+                  aria-label={`Duplicate line ${index + 1}`}
+                  icon={<CopyIcon />}
+                  onClick={() =>
+                    onChange([...lines.slice(0, index + 1), { ...line }, ...lines.slice(index + 1)])
+                  }
+                />
                 <Btn
                   aria-label={`Remove line ${index + 1}`}
                   icon={<Trash2Icon />}
@@ -122,10 +134,22 @@ export function BillLines({
                   </Field>
                 )}
               </div>
+              {amount != null && (
+                <p className={cn(chromeText.sm, 'm-0 text-end text-ink2')}>
+                  {name} after discount {money(amount)}
+                </p>
+              )}
             </li>
           );
         })}
       </ul>
+      {lines.length > 0 && (
+        <p role="status" className={cn(chromeText.sm, 'm-0 text-end font-medium text-ink')}>
+          {amounts.includes(null)
+            ? 'Complete quantities, prices and discounts to see the total.'
+            : `Lines after discounts ${money(subtotal)}`}
+        </p>
+      )}
       <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
         {taxed ? 'Leave Tax % empty for the company’s usual tax, or 0 where none is charged. ' : ''}
         Lines start booked as the supplier’s last bill was. A fixed asset is put on the register

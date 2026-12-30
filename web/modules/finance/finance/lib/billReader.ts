@@ -1,6 +1,8 @@
 import { createEntity, erpRequest, listEntities, sendErpFile } from '@erp-platform/api/client';
 import { addAttachment } from '@erp-platform/api/attachments';
 import type { ErpEntityField } from '@erp/kit/entity';
+import { isIsoDay } from '@erp/kit/days';
+import { collectPages } from '@erp/kit/collectPages';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { bookingFields, suggestedBooking, type Booking, type LastBooking } from './billBooking';
@@ -208,16 +210,28 @@ export function draftOf(bill: ExtractedBill): BillDraft {
 }
 
 const amountOf = (raw: string): number | null => {
-  const value = Number(raw.trim());
-  return raw.trim() !== '' && Number.isFinite(value) ? value : null;
+  const value = raw.trim();
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
 };
+
+export function lineAmount(line: DraftLine): number | null {
+  const quantity = amountOf(line.quantity);
+  const price = amountOf(line.unitPrice);
+  const discount = line.discount.trim() ? amountOf(line.discount) : 0;
+  if (!quantity || price === null || discount === null) return null;
+  const amount = quantity * price - discount;
+  return Number.isFinite(amount) && amount >= -1e-9 ? Math.max(amount, 0) : null;
+}
 
 /** What stops a draft from being saved, in the order of the form. */
 export function draftProblems(draft: BillDraft): readonly string[] {
   const problems: string[] = [];
   if (!draft.supplierId) problems.push('Choose the supplier.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.billDate)) problems.push('Give the bill date.');
-  if (draft.dueDate && draft.billDate && draft.dueDate < draft.billDate)
+  if (!isIsoDay(draft.billDate)) problems.push('Give the bill date.');
+  if (draft.dueDate && !isIsoDay(draft.dueDate)) problems.push('Give a valid due date.');
+  else if (draft.dueDate && draft.billDate && draft.dueDate < draft.billDate)
     problems.push('The due date is before the bill date.');
   if (draft.currency && !/^[A-Za-z]{3}$/.test(draft.currency.trim()))
     problems.push('The currency is a three-letter code, or empty for the company currency.');
@@ -232,6 +246,8 @@ export function draftProblems(draft: BillDraft): readonly string[] {
     if (price === null || price < 0) problems.push(`Line ${index + 1} needs a price.`);
     if (discount === null || discount < 0)
       problems.push(`Line ${index + 1} has a discount that is not an amount.`);
+    else if (quantity && price !== null && lineAmount(line) === null)
+      problems.push(`Line ${index + 1} has a discount above its price or an invalid amount.`);
     const rate = line.taxRate.trim() === '' ? 0 : amountOf(line.taxRate);
     if (rate === null || rate < 0 || rate > 100)
       problems.push(`Line ${index + 1} has a tax rate that is not between 0 and 100.`);
@@ -334,19 +350,37 @@ export async function findDuplicate(
   reference: string,
 ): Promise<ExistingBill | null> {
   if (!supplierId || !reference.trim()) return null;
-  const page = await listEntities('Invoice', {
-    filter: {
-      invoice_type: 'purchase',
-      supplier_id: supplierId,
-      supplier_invoice_ref: reference.trim(),
+  let hasMore = false;
+  const matches = await collectPages(
+    async (page, size) => {
+      const result = await listEntities('Invoice', {
+        page,
+        size,
+        sort: 'id',
+        filter: {
+          invoice_type: 'purchase',
+          supplier_id: supplierId,
+          supplier_invoice_ref: reference.trim(),
+        },
+        fields: ['id', 'invoice_number', 'status'],
+      });
+      hasMore = result.hasMore;
+      return { items: result.items, total: result.total ?? result.items.length };
     },
-    size: 5,
-    fields: ['id', 'invoice_number', 'status'],
-  });
-  const live = page.items.find(
+    { size: 50, maxPages: Infinity },
+  );
+  const live = matches.items.find(
     (item) => item['status'] !== 'cancelled' && item['status'] !== 'voided',
   );
-  if (!live || typeof live.id !== 'string') return null;
+  if (
+    !live &&
+    !matches.truncated &&
+    !hasMore &&
+    new Set(matches.items.map((item) => item.id)).size === matches.items.length
+  )
+    return null;
+  if (!live || typeof live.id !== 'string' || !live.id)
+    throw new Error('Could not check every bill with this reference. Try again before saving.');
   return {
     id: live.id,
     number: typeof live['invoice_number'] === 'string' ? live['invoice_number'] : '',
@@ -366,6 +400,15 @@ export interface SavedBill {
 const figure = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : 0;
 
+export async function attachBillDocument(id: string, document: File): Promise<boolean> {
+  try {
+    await addAttachment('Invoice', id, document);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Saves the draft bill, then attaches the document it was read from, if any.
  * The bill stands whether or not the attachment does: `attached` says which.
@@ -376,12 +419,7 @@ export async function saveBill(
 ): Promise<SavedBill> {
   const created = await createEntity('Invoice', payload);
   if (typeof created.id !== 'string') throw new ErpApiError('The bill was not saved.', 0);
-  const attached = document
-    ? await addAttachment('Invoice', created.id, document).then(
-        () => true,
-        () => false,
-      )
-    : false;
+  const attached = document ? await attachBillDocument(created.id, document) : false;
   invalidateErpResources('entity:Invoice:');
   return {
     id: created.id,

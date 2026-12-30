@@ -13,6 +13,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   BILL_DATE,
+  attachBillDocument,
   BILL_FILE_ACCEPT,
   billPayload,
   draftOf,
@@ -123,7 +124,8 @@ export default function ReadBillPage() {
   const [draft, setDraft] = useState<BillDraft | null>(null);
   const custom = useCustomFieldDraft('Invoice');
   const [suppliers, setSuppliers] = useState<readonly SupplierMatch[]>([]);
-  const [busy, setBusy] = useState<'reading' | 'saving' | null>(null);
+  const [busy, setBusy] = useState<'reading' | 'saving' | 'attaching' | null>(null);
+  const writing = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [problems, setProblems] = useState<readonly string[]>([]);
   const [duplicate, setDuplicate] = useState<ExistingBill | null>(null);
@@ -183,7 +185,7 @@ export default function ReadBillPage() {
   };
 
   const readIt = async () => {
-    if (!file || problem || busy) return;
+    if (!file || problem || busy || inFlight.current) return;
     const controller = new AbortController();
     inFlight.current = controller;
     setBusy('reading');
@@ -220,10 +222,15 @@ export default function ReadBillPage() {
   };
 
   const save = async (evenIfDuplicate: boolean) => {
-    if (!draft || busy) return;
-    const found = [...draftProblems(draft), ...custom.problems()];
+    if (!draft || busy || writing.current || saved) return;
+    const input =
+      supplier?.chargesTax === false
+        ? { ...draft, lines: draft.lines.map((line) => ({ ...line, taxRate: '' })) }
+        : draft;
+    const found = [...draftProblems(input), ...custom.problems()];
     setProblems(found);
     if (found.length > 0) return;
+    writing.current = true;
     setBusy('saving');
     setError(null);
     try {
@@ -234,13 +241,26 @@ export default function ReadBillPage() {
           return;
         }
       }
-      const payload = { ...billPayload(draft, companyCurrency, last), ...custom.values() };
+      const payload = { ...billPayload(input, companyCurrency, last), ...custom.values() };
       setSaved(await saveBill(payload, read?.file));
     } catch (failure) {
       setError(readingError(failure));
     } finally {
+      writing.current = false;
       setBusy(null);
     }
+  };
+
+  const retryAttachment = async () => {
+    if (!read || !saved || saved.attached || writing.current) return;
+    writing.current = true;
+    setBusy('attaching');
+    setError(null);
+    const attached = await attachBillDocument(saved.id, read.file);
+    if (attached) setSaved({ ...saved, attached });
+    else setError('The document could not be attached. Try again or open the saved draft.');
+    writing.current = false;
+    setBusy(null);
   };
 
   const gap = saved && bill ? totalGap(saved.total, bill.total) : null;
@@ -338,7 +358,10 @@ export default function ReadBillPage() {
               </ErpPanel>
             )}
             <ErpPanel padded title="The bill to save" collapsible={false}>
-              <div className="flex flex-col gap-3">
+              <fieldset
+                disabled={busy === 'saving'}
+                className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+              >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field
                     label="Supplier *"
@@ -420,6 +443,7 @@ export default function ReadBillPage() {
                   note={note}
                   costCenters={costCenters.centers}
                   taxed={supplier?.chargesTax !== false}
+                  money={money}
                   onChange={(lines) => change({ lines })}
                 />
                 <CustomFieldInputs custom={custom} framed={false} />
@@ -480,7 +504,7 @@ export default function ReadBillPage() {
                     </Btn>
                   </div>
                 </div>
-              </div>
+              </fieldset>
             </ErpPanel>
           </>
         )}
@@ -519,7 +543,14 @@ export default function ReadBillPage() {
                 <ButtonLink variant="primary" to={recordPath('finance', 'bills', saved.id)}>
                   Open the bill
                 </ButtonLink>
-                <Btn onClick={startOver}>{read ? 'Read another bill' : 'Enter another bill'}</Btn>
+                {read && !saved.attached && (
+                  <Btn loading={busy === 'attaching'} onClick={() => void retryAttachment()}>
+                    Retry attachment
+                  </Btn>
+                )}
+                <Btn disabled={busy !== null} onClick={startOver}>
+                  {read ? 'Read another bill' : 'Enter another bill'}
+                </Btn>
               </div>
             </div>
           </ErpPanel>

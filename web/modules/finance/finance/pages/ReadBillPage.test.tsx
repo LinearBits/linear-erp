@@ -160,6 +160,53 @@ const duplicateLookups = () =>
   );
 
 describe('ReadBillPage', () => {
+  it('duplicates a line independently and updates the total after discounts', async () => {
+    render(<ReadBillPage />);
+    await readIt();
+    expect(screen.getByText('Lines after discounts $1,300.00')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Duplicate line 1'));
+    expect(field('Line 2 description').value).toBe('A4 paper');
+    fireEvent.change(field('Line 2 discount'), { target: { value: '5' } });
+    expect(screen.getByText('Line 2 after discount $1,200.00')).toBeTruthy();
+    expect(screen.getByText('Lines after discounts $2,500.00')).toBeTruthy();
+    expect(field('Line 1 discount').value).toBe('');
+  });
+
+  it('retries only the attachment after a draft was created', async () => {
+    api.attach.mockRejectedValueOnce(new Error('Offline'));
+    render(<ReadBillPage />);
+    const file = await readIt();
+    fireEvent.click(button('Save as draft bill'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry attachment' }));
+    expect(await screen.findByText('The document is attached to the bill.')).toBeTruthy();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.attach.mock.calls).toEqual([
+      ['Invoice', 'b-9', file],
+      ['Invoice', 'b-9', file],
+    ]);
+  });
+
+  it('omits hidden tax rates when a supplier who charges no tax is selected', async () => {
+    api.get.mockImplementation((_entity, id) =>
+      Promise.resolve({
+        id,
+        name: 'Corner shop',
+        tax_treatment: id === 'v-2' ? 'not_registered' : 'standard',
+      }),
+    );
+    render(<ReadBillPage />);
+    await readIt();
+    fireEvent.change(field('Line 1 tax rate'), { target: { value: '10' } });
+    fireEvent.change(field('Supplier'), { target: { value: 'v-2' } });
+    await waitFor(() => expect(screen.queryByLabelText('Line 1 tax rate')).toBeNull());
+    fireEvent.click(button('Save as draft bill'));
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(1));
+    expect(api.create.mock.calls[0]?.[1].items).toEqual([
+      { description: 'A4 paper', quantity: 10, unit_price: 120.5 },
+      { description: 'Delivery', quantity: 1, unit_price: 95 },
+    ]);
+  });
+
   it('asks before a bill being entered is thrown away', async () => {
     const leaving = () => {
       const event = new Event('beforeunload', { cancelable: true });
