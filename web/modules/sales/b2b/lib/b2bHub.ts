@@ -1,4 +1,5 @@
 import type { ErpRecord } from '@erp/kit/entity';
+import { isoDayOf } from '@erp/kit/days';
 import { monthLabel } from '@erp/kit/format';
 
 /**
@@ -12,8 +13,7 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const day = (value: unknown): string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '';
+const day = (value: unknown): string => isoDayOf(value) ?? '';
 
 const DAY_MS = 86_400_000;
 const daysUntil = (from: string, to: string) =>

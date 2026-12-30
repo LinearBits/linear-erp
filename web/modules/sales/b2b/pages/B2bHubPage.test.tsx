@@ -125,6 +125,45 @@ afterEach(() => {
 });
 
 describe('B2bHubPage', () => {
+  it('filters renewals by customer or contract and clears all filters together', () => {
+    state.hub = { data: LOADED, error: null, loading: false };
+    open();
+    const search = screen.getByRole('searchbox', { name: 'Search renewals' });
+    fireEvent.change(search, { target: { value: 'blue harbor' } });
+    expect(screen.queryByText('Acme Trading')).toBeNull();
+    fireEvent.change(search, { target: { value: 'B2B-001' } });
+    expect(screen.getByText('Acme Trading')).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Renewal tier' }), {
+      target: { value: 'none' },
+    });
+    expect(screen.getByText('No matching contracts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Blue Harbor')).toBeTruthy();
+  });
+
+  it('shows only contracts already past their end date when requested', () => {
+    state.hub = { data: LOADED, error: null, loading: false };
+    open();
+    fireEvent.click(screen.getByRole('switch', { name: 'Past end date only' }));
+    expect(screen.getByText('Acme Trading')).toBeTruthy();
+    expect(screen.queryByText('Blue Harbor')).toBeNull();
+  });
+
+  it('excludes inactive tiers from the highest discount and labels partial results', () => {
+    state.hub = {
+      data: {
+        ...LOADED,
+        activeTotal: 300,
+        tiers: [...LOADED.tiers, { id: 'old', discount_percent: 90, status: 'inactive' }],
+      },
+      error: null,
+      loading: false,
+    };
+    open();
+    expect(within(screen.getByLabelText('B2B figures')).getByText(/Up to 10%/)).toBeTruthy();
+    expect(screen.getByText('Showing the latest 3 active contracts')).toBeTruthy();
+  });
+
   it('shows the figures, the contracts to renew, and tier pricing once loaded', () => {
     state.hub = { data: LOADED, error: null, loading: false, updatedAt: Date.now() - 120_000 };
     open();
