@@ -7,15 +7,24 @@ import {
   cn,
   EmptyState,
   EmptyStatePresentational,
+  INPUT_CLS,
   Skeleton,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import type { ErpRecord } from '@erp/kit/entity';
-import { countOf, formatCount, formatMoney, formatQuantity, showingOf } from '@erp/kit/format';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatCount,
+  formatMoney,
+  formatQuantity,
+  showingOf,
+} from '@erp/kit/format';
+import { collectPages } from '@erp/kit/collectPages';
 import { sortRowsBy } from '@erp/kit/sort';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
+import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { FirstVisitOrArchived } from '@erp/components/ArchivedOnlyEmpty';
@@ -23,7 +32,8 @@ import { StatTile } from '@erp/components/charts/StatParts';
 import { KpiStripSkeleton, LoadFailed as InlineLoadFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
-import { KpiRow, LoadFailed } from '@erp/components/HubParts';
+import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
 import {
@@ -40,7 +50,6 @@ import { warehouseColumns } from '../components/warehouseColumns';
 import { normalizeValuation, valueByWarehouse } from '../lib/valuation';
 import { stockPerWarehouse } from '../lib/stockInsights';
 
-const PAGES = 10;
 const TYPE_LABEL: Record<string, string> = {
   main: 'Main warehouse',
   branch: 'Branch',
@@ -66,27 +75,25 @@ const SORT_KEYS = {
 };
 
 async function loadLevels(signal: AbortSignal) {
-  const items: ErpRecord[] = [];
-  let complete = true;
-  for (let page = 1; page <= PAGES; page += 1) {
-    const res = await listEntities('StockLevel', {
-      page,
-      size: 500,
-      fields: [
-        'id',
-        'warehouse_id',
-        'product_id',
-        'product_variant_id',
-        'quantity_on_hand',
-        'quantity_reserved',
-      ],
-      signal,
-    });
-    items.push(...res.items);
-    if (!res.hasMore || res.items.length === 0) break;
-    if (page === PAGES) complete = false;
-  }
-  return { items, complete };
+  const result = await collectPages(
+    (page, size) =>
+      listEntities('StockLevel', {
+        page,
+        size,
+        sort: 'id',
+        fields: [
+          'id',
+          'warehouse_id',
+          'product_id',
+          'product_variant_id',
+          'quantity_on_hand',
+          'quantity_reserved',
+        ],
+        signal,
+      }),
+    { maxPages: 25 },
+  );
+  return { items: result.items, complete: !result.truncated };
 }
 
 /**
@@ -106,16 +113,21 @@ export default function WarehouseOverviewPage() {
   const [view, setView] = useViewMode(VIEWS, 'cards');
   const [hideEmpty, setHideEmpty] = useScreenPref<boolean>('hideEmpty', false);
   const [sort, setSort] = useState<string | undefined>(undefined);
-  const warehouses = useErpResource('entity:Warehouse:inventory-overview', (signal) =>
-    listEntities('Warehouse', {
-      size: 200,
-      sort: 'name',
-      fields: ['id', 'name', 'code', 'warehouse_type', 'city', 'is_active'],
-      signal,
-    }),
+  const [query, setQuery] = useQueryText('q');
+  const [status, setStatus] = useQueryParam('status', '');
+  const warehouses = useReviewResource('entity:Warehouse:inventory-overview', (signal) =>
+    collectPages((page, size) =>
+      listEntities('Warehouse', {
+        page,
+        size,
+        sort: 'name',
+        fields: ['id', 'name', 'code', 'warehouse_type', 'city', 'is_active'],
+        signal,
+      }),
+    ),
   );
-  const levels = useErpResource('entity:StockLevel:inventory-warehouse-overview', loadLevels);
-  const valuation = useErpResource(
+  const levels = useReviewResource('entity:StockLevel:inventory-warehouse-overview', loadLevels);
+  const valuation = useReviewResource(
     canValue ? 'entity:StockLevel:valuation' : null,
     async (signal) =>
       normalizeValuation(await callErpFunction<unknown>('getInventoryValuation', {}, signal)),
@@ -160,11 +172,28 @@ export default function WarehouseOverviewPage() {
         .sort((a, b) => (b.value ?? 0) - (a.value ?? 0) || b.units - a.units),
     [warehouses.data, stock, values, totalUnits],
   );
-  const empty = rows.filter((w) => w.units === 0).length;
+  const isEmpty = (row: WarehouseRow) =>
+    row.units === 0 && !row.stock?.negative && !row.stock?.reserved;
+  const empty = rows.filter(isEmpty).length;
   const loadingStock = !levels.data;
+  const partial = warehouses.data?.truncated || levels.data?.complete === false;
   const stockPending = levels.data ? null : levels.error ? '—' : '…';
   // Until the stock lines load every warehouse reads as empty, so nothing is hidden yet.
-  const shown = hideEmpty && !loadingStock ? rows.filter((w) => w.units > 0) : rows;
+  const term = query.trim().toLowerCase();
+  const shown = rows.filter(
+    (row) =>
+      [row.name, row.code, row.place].some((value) => value.toLowerCase().includes(term)) &&
+      (!hideEmpty || loadingStock || partial || !isEmpty(row)) &&
+      (status !== 'inactive' || !row.active) &&
+      (status !== 'negative' || Boolean(row.stock?.negative)) &&
+      (status !== 'reserved' || Boolean(row.stock?.reserved)),
+  );
+  const filtered = Boolean(term || status || hideEmpty);
+  const clear = () => {
+    setQuery('');
+    setStatus('');
+    setHideEmpty(false);
+  };
   const tableRows = useMemo(() => sortRowsBy(shown, sort, SORT_KEYS), [shown, sort]);
   const totalValue = valuation.data?.total ?? 0;
   const valuing = canValue && !valuation.data && !valuation.error;
@@ -176,16 +205,28 @@ export default function WarehouseOverviewPage() {
     enabled: view === 'table',
   });
   const staleError =
-    (levels.data ? levels.error : null) ?? (warehouses.data ? warehouses.error : null);
+    (levels.data ? (levels.lastError ?? levels.error) : null) ??
+    (warehouses.data ? (warehouses.lastError ?? warehouses.error) : null);
+  const valueError = valuation.lastError ?? valuation.error;
+  const exportDisabled = Boolean(
+    !shown.length ||
+    !levels.data ||
+    !warehouses.data ||
+    partial ||
+    staleError ||
+    levels.loading ||
+    warehouses.loading ||
+    (canValue && (valuation.loading || valueError || !valuation.data || valuation.data.incomplete)),
+  );
   const shownUnits = shown.reduce((sum, row) => sum + row.units, 0);
   const shownReserved = shown.reduce((sum, row) => sum + (row.stock?.reserved ?? 0), 0);
   const shownValue = shown.every((row) => row.value === undefined)
     ? undefined
     : shown.reduce((sum, row) => sum + (row.value ?? 0), 0);
 
-  const emptyAction = hideEmpty ? (
-    <Btn variant="quiet" onClick={() => setHideEmpty(false)}>
-      Show empty warehouses
+  const emptyAction = filtered ? (
+    <Btn variant="quiet" onClick={clear}>
+      Clear filters
     </Btn>
   ) : undefined;
 
@@ -199,15 +240,47 @@ export default function WarehouseOverviewPage() {
       title="Warehouses at a glance"
       description="What each warehouse holds: value at cost, SKUs, units, and how much is already reserved for orders."
       actions={
-        <RefreshButton
-          loading={warehouses.loading || levels.loading}
-          onClick={() => {
-            warehouses.reload();
-            levels.reload();
-            valuation.reload();
-          }}
-          updatedAt={[warehouses.updatedAt, levels.updatedAt]}
-        />
+        <>
+          <ReportCsvButton
+            title="Warehouses at a glance"
+            disabled={exportDisabled}
+            header={[
+              'Warehouse',
+              'Code',
+              'Location',
+              'Status',
+              'SKUs',
+              'Units',
+              'Reserved',
+              'Negative lines',
+              ...(canValue ? ['Value', 'Currency'] : []),
+            ]}
+            rows={() =>
+              tableRows.map((row) => [
+                row.name,
+                row.code,
+                row.place,
+                row.active ? 'Active' : 'Inactive',
+                row.stock?.skus ?? 0,
+                row.units,
+                row.stock?.reserved ?? 0,
+                row.stock?.negative ?? 0,
+                ...(canValue
+                  ? [row.value?.toFixed(currencyMinorUnits(currency)) ?? '', currency]
+                  : []),
+              ])
+            }
+          />
+          <RefreshButton
+            loading={warehouses.loading || levels.loading || valuation.loading}
+            onClick={() => {
+              warehouses.reload();
+              levels.reload();
+              valuation.reload();
+            }}
+            updatedAt={[warehouses.updatedAt, levels.updatedAt, valuation.updatedAt]}
+          />
+        </>
       }
     >
       <ErpStack>
@@ -225,9 +298,11 @@ export default function WarehouseOverviewPage() {
               label="Warehouses"
               value={formatCount(rows.length)}
               hint={
-                empty
-                  ? `${formatCount(empty)} ${empty === 1 ? 'holds' : 'hold'} nothing`
-                  : 'All hold stock'
+                partial
+                  ? 'Partial stock list'
+                  : empty
+                    ? `${formatCount(empty)} ${empty === 1 ? 'holds' : 'hold'} nothing`
+                    : 'All hold stock'
               }
               to={erpModulePath('inventory', 'warehouses')}
             />
@@ -260,13 +335,21 @@ export default function WarehouseOverviewPage() {
             }}
           />
         )}
-        {valuation.error && !valuation.data && (
+        {valueError && (
           <InlineLoadFailed
             what="the stock value"
-            error={valuation.error}
+            error={valueError}
             onRetry={valuation.reload}
             retryLabel="Retry"
           />
+        )}
+        {warehouses.data?.truncated && (
+          <p className="text-warn">
+            Only the first {formatCount(rows.length)} warehouses are shown.
+          </p>
+        )}
+        {valuation.data?.incomplete && (
+          <p className="text-warn">Some stock values are missing from this report.</p>
         )}
         {levels.data && !levels.data.complete && (
           <p className={cn(chromeText.xs, 'text-warn')}>
@@ -319,16 +402,40 @@ export default function WarehouseOverviewPage() {
             <ErpToolbar
               label="Warehouse view"
               start={
-                <span className={cn(chromeText.xs, 'text-ink3')}>
-                  {shown.length < rows.length
-                    ? showingOf(shown.length, rows.length, 'warehouse')
-                    : `${countOf(rows.length, 'warehouse')}, by value`}
-                </span>
+                <>
+                  <SearchField
+                    label="Find warehouses"
+                    placeholder="Name, code or location"
+                    value={query}
+                    onChange={setQuery}
+                  />
+                  <select
+                    className={cn(INPUT_CLS, 'w-auto')}
+                    aria-label="Warehouse status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">All warehouses</option>
+                    <option value="negative" disabled={loadingStock}>
+                      Negative stock
+                    </option>
+                    <option value="reserved" disabled={loadingStock}>
+                      Reserved stock
+                    </option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                  <span className={cn(chromeText.xs, 'text-ink3')}>
+                    {shown.length < rows.length
+                      ? showingOf(shown.length, rows.length, 'warehouse')
+                      : `${countOf(rows.length, 'warehouse')}, by value`}
+                  </span>
+                </>
               }
               end={
                 <>
                   <ErpSwitch
                     label="Hide empty warehouses"
+                    disabled={loadingStock || Boolean(partial)}
                     checked={hideEmpty}
                     onChange={setHideEmpty}
                   />
@@ -381,14 +488,14 @@ export default function WarehouseOverviewPage() {
                 }
                 empty={{
                   icon: <WarehouseIcon />,
-                  title: 'Every warehouse is empty',
+                  title: term || status ? 'No matching warehouses' : 'Every warehouse is empty',
                   ...(emptyAction ? { action: emptyAction } : {}),
                 }}
               />
             ) : shown.length === 0 ? (
               <EmptyState
                 icon={<WarehouseIcon />}
-                title="Every warehouse is empty"
+                title={term || status ? 'No matching warehouses' : 'Every warehouse is empty'}
                 action={emptyAction}
               />
             ) : (

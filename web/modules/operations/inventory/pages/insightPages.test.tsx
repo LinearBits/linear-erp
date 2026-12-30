@@ -948,6 +948,48 @@ describe('StockMatrixPage', () => {
 });
 
 describe('WarehouseOverviewPage', () => {
+  it('filters by location and reservations and keeps negative stock visible', () => {
+    const key = 'entity:StockLevel:inventory-warehouse-overview';
+    reads[key] = {
+      data: {
+        items: [
+          {
+            id: 's1',
+            warehouse_id: 'w1',
+            product_id: 'p1',
+            quantity_on_hand: 3,
+            quantity_reserved: 1,
+          },
+          { id: 's2', warehouse_id: 'w2', product_id: 'p2', quantity_on_hand: -1 },
+        ],
+        complete: true,
+      },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide empty warehouses' }));
+    expect(screen.getByText('Annex')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Warehouse status'), { target: { value: 'reserved' } });
+    expect(screen.queryByText('Annex')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Find warehouses'), { target: { value: 'Cairo' } });
+    expect(screen.getByText('Main')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByRole('switch', { name: 'Hide empty warehouses' }));
+  });
+
+  it('blocks downloads of partial stock data', () => {
+    reads['entity:StockLevel:inventory-warehouse-overview'] = {
+      data: { items: [], complete: false },
+      error: null,
+    };
+    show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
+    expect(
+      screen.getByRole('button', { name: /Download Warehouses at a glance as CSV/ }),
+    ).toHaveProperty('disabled', true);
+  });
+
   it('shows every warehouse as a card and, as a table, sorts and totals them', () => {
     show(WarehouseOverviewPage, '/erp/inventory/warehouse-overview');
     expect(screen.getByRole('list', { name: 'Warehouses' })).toBeTruthy();
