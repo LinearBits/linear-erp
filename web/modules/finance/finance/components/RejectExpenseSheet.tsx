@@ -12,6 +12,7 @@ export function RejectExpenseSheet({
   item,
   reason,
   busy,
+  blocked,
   error,
   money,
   onReason,
@@ -22,6 +23,7 @@ export function RejectExpenseSheet({
   readonly item: ExpenseRow | null;
   readonly reason: string;
   readonly busy: boolean;
+  readonly blocked: boolean;
   readonly error?: string | null | undefined;
   readonly money: (value: number) => string;
   readonly onReason: (reason: string) => void;
@@ -45,7 +47,7 @@ export function RejectExpenseSheet({
           <SheetCancel />
           <Btn
             variant="danger"
-            disabled={!reason.trim()}
+            disabled={blocked || !reason.trim()}
             loading={busy}
             onClick={() => {
               if (item) onReject(item);

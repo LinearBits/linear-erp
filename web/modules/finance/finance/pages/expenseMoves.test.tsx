@@ -80,6 +80,7 @@ const page = (items: readonly Record<string, unknown>[]) => ({
 });
 
 function renderBoard(status = 'pending', opened = '') {
+  mocks.answers['entity:Expense:pending-approvals:expense:e1'] = new Map();
   mocks.answers['entity:Expense:finance-board'] = page([
     {
       id: 'e1',
@@ -168,6 +169,25 @@ afterEach(() => {
 });
 
 describe('Rejecting an expense', () => {
+  it('blocks a rejection if the approval request changes after opening the sheet', () => {
+    const sent = vi.fn(async () => ({}));
+    mocks.call.next = sent;
+    renderBoard();
+    fireEvent.change(screen.getByLabelText('Move to another stage'), {
+      target: { value: 'rejected' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Move' }));
+    mocks.answers['entity:Expense:pending-approvals:expense:e1'] = new Map([
+      ['e1', { approvalId: 'new-request', canDecide: true }],
+    ]);
+    fireEvent.change(screen.getByLabelText(/Why is it rejected\?/), {
+      target: { value: 'No receipt' },
+    });
+    expect(screen.getByRole('button', { name: 'Reject' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/This expense or its approval changed/)).toBeTruthy();
+    expect(sent).not.toHaveBeenCalled();
+  });
+
   it('keeps the sheet and the typed reason when the rejection fails, then closes once it lands', async () => {
     const sent: unknown[][] = [];
     mocks.call.next = async (...args) => {
