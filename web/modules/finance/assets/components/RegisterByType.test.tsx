@@ -2,13 +2,18 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { registerSummary } from '../lib/depreciation';
 import { RegisterByType } from './RegisterByType';
+
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
+const renderRegister = (panel: ReactElement) => render(<MemoryRouter>{panel}</MemoryRouter>);
 
 function resetPrefs() {
   act(() => updateErpPrefs(() => DEFAULT_ERP_PREFS));
@@ -31,12 +36,35 @@ afterEach(() => {
 const money = (value: number) => value.toFixed(2);
 
 describe('RegisterByType', () => {
+  it('sorts, drills into an asset type and exports the visible categories', async () => {
+    const summary = registerSummary([
+      { category: 'vehicles', status: 'active', purchase_cost: 1000, current_value: 200 },
+      { category: 'computers', status: 'active', purchase_cost: 500, current_value: 500 },
+      { category: 'furniture', status: 'disposed', purchase_cost: 300 },
+    ]);
+    renderRegister(
+      <RegisterByType summary={summary} currency="KWD" countedFrom={null} money={money} />,
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Sort asset types' }), {
+      target: { value: 'cost' },
+    });
+    expect(screen.getAllByRole('rowheader')[0]?.textContent).toBe('Vehicles');
+    expect(screen.getByRole('link', { name: 'Vehicles' }).getAttribute('href')).toBe(
+      '/erp/assets/register?f.category=vehicles&status=all',
+    );
+    fireEvent.click(screen.getByRole('switch', { name: 'Types not in use' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Register by type as CSV' }));
+    const csv = await saveBlob.mock.calls[0]?.[0].text();
+    expect(csv).toContain('Vehicles,1,1,KWD,1000.000,200.000,20.00');
+    expect(csv).not.toContain('Furniture');
+  });
+
   it('hides types with nothing in use when the viewer turns them off', () => {
     const summary = registerSummary([
       { category: 'vehicles', status: 'active', purchase_cost: 1000, current_value: 600 },
       { category: 'furniture', status: 'disposed', purchase_cost: 300 },
     ]);
-    render(<RegisterByType summary={summary} countedFrom={null} money={money} />);
+    renderRegister(<RegisterByType summary={summary} countedFrom={null} money={money} />);
     expect(screen.getByRole('rowheader', { name: 'Furniture' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('switch', { name: 'Types not in use' }));
@@ -82,7 +110,7 @@ describe('RegisterByType', () => {
       { category: 'computers', status: 'active', purchase_cost: 500, current_value: 500 },
       { category: 'furniture', status: 'disposed', purchase_cost: 300 },
     ]);
-    render(<RegisterByType summary={summary} countedFrom={null} money={money} />);
+    renderRegister(<RegisterByType summary={summary} countedFrom={null} money={money} />);
     const total = screen.getByRole('rowheader', { name: 'All types' }).closest('tr');
     expect(total?.textContent).toContain('2 / 3');
     expect(total?.textContent).toContain('1500.00');
@@ -94,7 +122,7 @@ describe('RegisterByType', () => {
     const summary = registerSummary([
       { category: 'furniture', status: 'draft', purchase_cost: 300 },
     ]);
-    render(<RegisterByType summary={summary} countedFrom={null} money={money} />);
+    renderRegister(<RegisterByType summary={summary} countedFrom={null} money={money} />);
     fireEvent.click(screen.getByRole('switch', { name: 'Types not in use' }));
     expect(screen.getByText('No type has an asset in use')).toBeTruthy();
     expect(screen.queryByText('No assets yet')).toBeNull();

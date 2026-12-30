@@ -1,15 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CalendarClockIcon, LineChartIcon, Table2Icon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
-import { countOf, formatMoney, monthLabel } from '@erp/kit/format';
+import { countOf, currencyMinorUnits, formatMoney, monthLabel } from '@erp/kit/format';
 import type { EntityPage } from '@erp-platform/api/client';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { LoadFailed } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import {
   ErpGrid,
   ErpSection,
@@ -22,7 +23,7 @@ import {
 import { TrendChart } from '@erp/components/charts/TrendChart';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { num, type ScheduleMonth, type ScheduleProjection } from '../lib/depreciation';
-import { fieldText } from '../lib/format';
+import { entryMonth, fieldText } from '../lib/format';
 import { DEPRECIATION_METHODS } from '../lib/options';
 import { CELL, HEAD_ROW, RowsSkeleton } from './ListParts';
 
@@ -60,7 +61,12 @@ export function SchedulePanel({
   readonly projection: ScheduleProjection | null;
   readonly assetsLoading: boolean;
   /** The schedule's posted months, read for the projection, when the viewer may see them. */
-  readonly postedMonths?: ErpResource<EntityPage> | undefined;
+  readonly postedMonths?:
+    | ErpResource<{
+        readonly items: readonly ErpRecord[];
+        readonly truncated?: boolean | undefined;
+      }>
+    | undefined;
   /** The viewer may not read the posted months, so the projection is the plan from the start. */
   readonly postedHidden?: boolean | undefined;
   /** Where a new schedule is added, when the viewer may add one. */
@@ -71,6 +77,7 @@ export function SchedulePanel({
 }) {
   const [view, setView] = useViewMode(PROJECTION_MODES, 'chart', 'schedule-view');
   const [showPosted, setShowPosted] = useScreenPref<boolean>('schedule:posted-months', true);
+  const [year, setYear] = useState('');
   const list = schedules.data?.items ?? [];
   const scheduleId = typeof schedule?.id === 'string' ? schedule.id : '';
   const months = projection?.months ?? [];
@@ -86,9 +93,24 @@ export function SchedulePanel({
     [projection],
   );
   const canChart = trendPoints.length >= 2;
-  const tableView = canChart && view === 'table';
+  const tableView = !canChart || view === 'table';
   const canHidePosted = tableView && postedCount > 0 && postedCount < months.length;
-  const tableMonths = canHidePosted && !showPosted ? months.filter((m) => !m.posted) : months;
+  const listedMonths = canHidePosted && !showPosted ? months.filter((m) => !m.posted) : months;
+  const years = [...new Set(listedMonths.map((m) => m.month.slice(0, 4)))];
+  const yearFilter = years.includes(year) ? year : '';
+  const tableMonths = yearFilter
+    ? listedMonths.filter((m) => m.month.startsWith(yearFilter))
+    : listedMonths;
+  const entries = useMemo(
+    () =>
+      new Map(
+        (postedMonths?.data?.items ?? [])
+          .filter((row) => row['schedule_id'] === scheduleId)
+          .map((row) => [entryMonth(row), fieldText(row, 'id')] as const),
+      ),
+    [postedMonths?.data, scheduleId],
+  );
+  const digits = currencyMinorUnits(currency);
   const next = months.find((m) => !m.posted);
   const figures: readonly (readonly [string, string])[] =
     schedule && asset && projection
@@ -153,7 +175,10 @@ export function SchedulePanel({
                   aria-label="Schedule to project"
                   className={cn(INPUT_CLS, 'erp-select w-56 max-w-full')}
                   value={scheduleId}
-                  onChange={(e) => onPick(e.target.value)}
+                  onChange={(e) => {
+                    setYear('');
+                    onPick(e.target.value);
+                  }}
                 >
                   {list.map((s) => (
                     <option key={String(s.id)} value={String(s.id)}>
@@ -163,8 +188,23 @@ export function SchedulePanel({
                 </select>
               }
               end={
-                asset && projection && canChart ? (
+                asset && projection && months.length > 0 ? (
                   <>
+                    {tableView && years.length > 1 && (
+                      <select
+                        aria-label="Schedule year"
+                        className={cn(INPUT_CLS, 'erp-select w-auto')}
+                        value={yearFilter}
+                        onChange={(e) => setYear(e.target.value)}
+                      >
+                        <option value="">All years</option>
+                        {years.map((y) => (
+                          <option key={y} value={y}>
+                            {y}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     {canHidePosted && (
                       <ErpSwitch
                         label="Posted months"
@@ -172,11 +212,26 @@ export function SchedulePanel({
                         onChange={setShowPosted}
                       />
                     )}
-                    <ViewToggle
-                      label="Projection layout"
-                      options={PROJECTION_VIEWS}
-                      value={view}
-                      onChange={setView}
+                    {canChart && (
+                      <ViewToggle
+                        label="Projection layout"
+                        options={PROJECTION_VIEWS}
+                        value={view}
+                        onChange={setView}
+                      />
+                    )}
+                    <ReportCsvButton
+                      title={`${fieldText(schedule, 'name')} depreciation schedule`}
+                      header={['Month', 'Currency', 'Charge', 'Book value', 'State']}
+                      rows={() =>
+                        (tableView ? tableMonths : months).map((m) => [
+                          m.month,
+                          currency,
+                          m.charge.toFixed(digits),
+                          m.bookValue.toFixed(digits),
+                          monthState(m, postedHidden),
+                        ])
+                      }
                     />
                   </>
                 ) : undefined
@@ -191,7 +246,12 @@ export function SchedulePanel({
                 </p>
               )
             ) : !projection ? (
-              postedMonths?.error ? (
+              postedMonths?.data?.truncated ? (
+                <p role="alert" className={cn(chromeText.sm, 'text-warn')}>
+                  The posted months exceed the overview limit. Open the depreciation entries for
+                  this asset to review the full history.
+                </p>
+              ) : postedMonths?.error ? (
                 <LoadFailed
                   title="Could not load the posted months"
                   error={postedMonths.error}
@@ -223,7 +283,7 @@ export function SchedulePanel({
                     </div>
                   ))}
                 </ErpGrid>
-                {!canChart ? (
+                {months.length === 0 ? (
                   <p className={cn(chromeText.sm, 'text-ink3')}>
                     Nothing to project: check the cost, salvage, and useful life.
                   </p>
@@ -232,6 +292,7 @@ export function SchedulePanel({
                     {tableView ? (
                       <ProjectionTable
                         months={tableMonths}
+                        entries={entries}
                         endsIn={projection.endsIn}
                         planned={postedHidden}
                         money={money}
@@ -248,28 +309,30 @@ export function SchedulePanel({
                     )}
                   </PanelBoundary>
                 )}
-                <p className={cn(chromeText.xs, 'text-ink3')}>
-                  {postedHidden
-                    ? `Reaches salvage in ${monthLabel(projection.endsIn)} as planned; the months posted need access to depreciation entries.`
-                    : `${countOf(postedCount, 'month')} posted; reaches salvage in ${monthLabel(projection.endsIn)}.`}{' '}
-                  <Link
-                    to={`${erpModulePath('assets', 'schedules')}?record=${encodeURIComponent(scheduleId)}`}
-                    className={INLINE_LINK}
-                  >
-                    Open the schedule
-                  </Link>
-                  {!postedHidden && (
-                    <>
-                      {' · '}
-                      <Link
-                        to={`${erpModulePath('assets', 'depreciation')}?f.schedule_id=${encodeURIComponent(scheduleId)}&status=all`}
-                        className={INLINE_LINK}
-                      >
-                        Its posted months
-                      </Link>
-                    </>
-                  )}
-                </p>
+                {months.length > 0 && (
+                  <p className={cn(chromeText.xs, 'text-ink3')}>
+                    {postedHidden
+                      ? `Reaches salvage in ${monthLabel(projection.endsIn)} as planned; the months posted need access to depreciation entries.`
+                      : `${countOf(postedCount, 'month')} posted; reaches salvage in ${monthLabel(projection.endsIn)}.`}{' '}
+                    <Link
+                      to={`${erpModulePath('assets', 'schedules')}?record=${encodeURIComponent(scheduleId)}`}
+                      className={INLINE_LINK}
+                    >
+                      Open the schedule
+                    </Link>
+                    {!postedHidden && (
+                      <>
+                        {' · '}
+                        <Link
+                          to={`${erpModulePath('assets', 'depreciation')}?f.schedule_id=${encodeURIComponent(scheduleId)}&status=all`}
+                          className={INLINE_LINK}
+                        >
+                          Its posted months
+                        </Link>
+                      </>
+                    )}
+                  </p>
+                )}
               </>
             )}
           </>
@@ -287,13 +350,19 @@ function projectionNote(endsIn: string, planned: boolean): string {
 }
 
 /** The projection as a scrollable month table: charge, book value after, posted or projected. */
+function monthState(month: ScheduleMonth, planned: boolean): string {
+  return month.posted ? 'Posted' : planned ? 'Planned' : 'Projected';
+}
+
 function ProjectionTable({
   months,
+  entries,
   endsIn,
   planned,
   money,
 }: {
   readonly months: readonly ScheduleMonth[];
+  readonly entries: ReadonlyMap<string, string>;
   readonly endsIn: string;
   /** The posted months are not known, so every month is the plan. */
   readonly planned: boolean;
@@ -341,15 +410,22 @@ function ProjectionTable({
                 scope="row"
                 className={cn(CELL, 'text-start font-medium', m.posted ? 'text-ink' : 'text-ink2')}
               >
-                {monthLabel(m.month)}
+                {m.posted && entries.get(m.month) ? (
+                  <Link
+                    className={INLINE_LINK}
+                    to={`${erpModulePath('assets', 'depreciation')}?record=${encodeURIComponent(entries.get(m.month) ?? '')}`}
+                  >
+                    {monthLabel(m.month)}
+                  </Link>
+                ) : (
+                  monthLabel(m.month)
+                )}
               </th>
               <td className={cn(CELL, 'erp-num')}>{money(m.charge)}</td>
               <td className={cn(CELL, 'erp-num', m.posted && 'font-medium text-ink')}>
                 {money(m.bookValue)}
               </td>
-              <td className={cn(CELL, chromeText.xs)}>
-                {m.posted ? 'Posted' : planned ? 'Planned' : 'Projected'}
-              </td>
+              <td className={cn(CELL, chromeText.xs)}>{monthState(m, planned)}</td>
             </tr>
           ))}
         </tbody>

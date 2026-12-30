@@ -13,6 +13,9 @@ import type { ErpResource } from '@erp-platform/api/useErpResource';
 import { projectSchedule } from '../lib/depreciation';
 import { SchedulePanel } from './SchedulePanel';
 
+const saveBlob = vi.hoisted(() => vi.fn<(file: Blob, name: string) => void>());
+vi.mock('@erp-platform/api/attachments', () => ({ saveBlob }));
+
 function resetPrefs() {
   act(() => updateErpPrefs(() => DEFAULT_ERP_PREFS));
 }
@@ -58,6 +61,77 @@ const projection = projectSchedule({
 });
 
 describe('SchedulePanel', () => {
+  it('links the posted entry and downloads only the selected year', async () => {
+    const current = { ...schedule, start_date: '2025-12-01' };
+    render(
+      <MemoryRouter>
+        <SchedulePanel
+          schedules={schedules}
+          schedule={current}
+          asset={{ id: 'a1', name: 'Van', purchase_cost: 300 }}
+          projection={projectSchedule({
+            method: 'straight_line',
+            cost: 300,
+            salvage: 0,
+            lifeMonths: 3,
+            startDate: current.start_date,
+            entries: [{ month: '2025-12', amount: 100 }],
+          })}
+          postedMonths={{
+            ...schedules,
+            data: { items: [{ id: 'entry/1', schedule_id: 's1', period_label: '2025-12' }] },
+          }}
+          assetsLoading={false}
+          onPick={vi.fn()}
+          money={(value) => value.toFixed(2)}
+          currency="KWD"
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Month by month' }));
+    const table = within(screen.getByRole('region', { name: 'Schedule month by month' }));
+    expect(table.getByRole('link', { name: monthLabel('2025-12') }).getAttribute('href')).toBe(
+      '/erp/assets/depreciation?record=entry%2F1',
+    );
+    fireEvent.change(screen.getByRole('combobox', { name: 'Schedule year' }), {
+      target: { value: '2026' },
+    });
+    expect(table.getAllByText('Projected')).toHaveLength(2);
+    expect(table.queryByText('Posted')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Download Van schedule.*CSV/ }));
+    const csv = await saveBlob.mock.calls[0]?.[0].text();
+    expect(csv).toContain('2026-01,KWD,100.000,100.000,Projected');
+    expect(csv).not.toContain('2025-12');
+  });
+
+  it('shows a single charge as a table when the schedule lasts one month', () => {
+    render(
+      <MemoryRouter>
+        <SchedulePanel
+          schedules={schedules}
+          schedule={{ ...schedule, useful_life_months: 1 }}
+          asset={{ id: 'a1', name: 'Van', purchase_cost: 300 }}
+          projection={projectSchedule({
+            method: 'straight_line',
+            cost: 300,
+            salvage: 0,
+            lifeMonths: 1,
+            startDate: '2026-01-01',
+            entries: [],
+          })}
+          assetsLoading={false}
+          onPick={vi.fn()}
+          money={(value) => value.toFixed(2)}
+          currency="USD"
+        />
+      </MemoryRouter>,
+    );
+    const table = within(screen.getByRole('region', { name: 'Schedule month by month' }));
+    expect(table.getByText('300.00')).toBeTruthy();
+    expect(table.getByText('Projected')).toBeTruthy();
+    expect(screen.queryByText(/Nothing to project/)).toBeNull();
+  });
+
   it('switches the projection to a month table', () => {
     render(
       <MemoryRouter>

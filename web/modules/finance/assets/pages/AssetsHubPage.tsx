@@ -12,6 +12,7 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
+import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import {
   countOf,
@@ -116,7 +117,11 @@ export default function AssetsHubPage() {
       }),
   );
 
-  const summary = useMemo(() => registerSummary(assets.data?.items), [assets.data]);
+  const decimals = currencyMinorUnits(currency);
+  const summary = useMemo(
+    () => registerSummary(assets.data?.items, decimals),
+    [assets.data, decimals],
+  );
   const assetById = useMemo(
     () => new Map((assets.data?.items ?? []).map((a) => [String(a.id), a])),
     [assets.data],
@@ -130,18 +135,23 @@ export default function AssetsHubPage() {
   const scheduleAssetId = fieldText(schedule, 'asset_id');
   const scheduleAsset = assetById.get(scheduleAssetId);
   // The asset's entries: what its other schedules posted is already depreciated.
-  const entries = useErpResource<EntityPage>(
+  const entries = useErpResource(
     scheduleId && scheduleAssetId && canViewEntries
       ? `entity:DepreciationEntry:asset:${scheduleAssetId}`
       : null,
     (signal) =>
-      listEntities('DepreciationEntry', {
-        filter: { asset_id: scheduleAssetId },
-        sort: 'entry_date',
-        size: 200,
-        fields: ['schedule_id', 'entry_date', 'period_label', 'amount'],
-        signal,
-      }),
+      collectPages(
+        (page, size) =>
+          listEntities('DepreciationEntry', {
+            filter: { asset_id: scheduleAssetId },
+            sort: 'entry_date',
+            page,
+            size,
+            fields: ['id', 'schedule_id', 'entry_date', 'period_label', 'amount'],
+            signal,
+          }),
+        { size: PAGE_SIZE, maxPages: MAX_PAGES },
+      ),
   );
   const postedReadable = Boolean(scheduleId && scheduleAssetId) && canViewEntries;
   const projection = useMemo(
@@ -149,10 +159,13 @@ export default function AssetsHubPage() {
       scheduleProjection(
         schedule,
         scheduleAsset,
-        { readable: postedReadable, entries: entries.data?.items },
-        currencyMinorUnits(currency),
+        {
+          readable: postedReadable,
+          entries: entries.data?.truncated ? undefined : entries.data?.items,
+        },
+        decimals,
       ),
-    [schedule, scheduleAsset, entries.data, postedReadable, currency],
+    [schedule, scheduleAsset, entries.data, postedReadable, decimals],
   );
   // The run posts every active schedule; past the schedules read, count them on the server.
   const schedulesCut = Boolean(schedules.data && schedules.data.total > scheduleList.length);
@@ -292,6 +305,7 @@ export default function AssetsHubPage() {
             <ErpStack>
               <RegisterByType
                 summary={summary}
+                currency={currency}
                 countedFrom={assets.data?.truncated ? assets.data.items.length : null}
                 loading={tilesLoading}
                 createTo={newAssetTo}

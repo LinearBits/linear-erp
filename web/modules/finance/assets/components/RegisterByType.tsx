@@ -1,17 +1,22 @@
 import { useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { Building2Icon, LayersIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Meter } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, focusRing, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
-import { countOf, formatCount, formatPercent } from '@erp/kit/format';
-import { useScreenPref } from '@erp/hooks/useScreenPref';
+import { countOf, currencyMinorUnits, formatCount, formatPercent } from '@erp/kit/format';
+import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { NoMatches } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
+import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpSection, ErpSwitch } from '@erp/components/PageKit';
 import type { RegisterSummary } from '../lib/depreciation';
 import { ASSET_CATEGORIES } from '@erp/kit/assetCategories';
 import { CELL, HEAD_ROW, RowsSkeleton } from './ListParts';
 
 const CATEGORY_LABELS = new Map(ASSET_CATEGORIES.map((o) => [o.value, o.label]));
+const SORTS = ['bookValue', 'cost', 'inUse', 'remainingShare'] as const;
+const labelFor = (category: string) => CATEGORY_LABELS.get(category) ?? humanize(category);
 
 /**
  * The register by asset type at cost and book value, with how much of each
@@ -23,6 +28,7 @@ export function RegisterByType({
   countedFrom,
   loading = false,
   createTo,
+  currency,
   money,
 }: {
   readonly summary: RegisterSummary;
@@ -32,13 +38,17 @@ export function RegisterByType({
   readonly loading?: boolean | undefined;
   /** Where a new asset is added, when the viewer may add one. */
   readonly createTo?: string | undefined;
+  readonly currency?: string | undefined;
   readonly money: (value: number) => string;
 }) {
   const [showIdle, setShowIdle] = useScreenPref<boolean>('register:idle-types', true);
+  const [sort, setSort] = useViewMode(SORTS, 'bookValue', 'register:sort');
+  const digits = currencyMinorUnits(currency);
   const hasIdle = summary.categories.some((c) => c.inUse === 0);
   const rows = useMemo(
-    () => (showIdle ? summary.categories : summary.categories.filter((c) => c.inUse > 0)),
-    [showIdle, summary.categories],
+    () =>
+      summary.categories.filter((c) => showIdle || c.inUse > 0).sort((a, b) => b[sort] - a[sort]),
+    [showIdle, sort, summary.categories],
   );
   const total = summary.inUse + summary.drafts + summary.disposed;
   const idleSwitch = useRef<HTMLButtonElement>(null);
@@ -57,13 +67,61 @@ export function RegisterByType({
           : undefined
       }
       actions={
-        hasIdle ? (
-          <ErpSwitch
-            ref={idleSwitch}
-            label="Types not in use"
-            checked={showIdle}
-            onChange={setShowIdle}
-          />
+        summary.categories.length > 0 ? (
+          <>
+            {hasIdle && (
+              <ErpSwitch
+                ref={idleSwitch}
+                label="Types not in use"
+                checked={showIdle}
+                onChange={setShowIdle}
+              />
+            )}
+            {rows.length > 1 && (
+              <select
+                aria-label="Sort asset types"
+                className={cn(INPUT_CLS, 'erp-select w-auto')}
+                value={sort}
+                onChange={(e) => {
+                  const chosen = SORTS.find((key) => key === e.target.value);
+                  if (chosen) setSort(chosen);
+                }}
+              >
+                <option value="bookValue">Highest book value</option>
+                <option value="cost">Highest cost</option>
+                <option value="inUse">Most in use</option>
+                <option value="remainingShare">Most value left</option>
+              </select>
+            )}
+            <ReportCsvButton
+              title={
+                countedFrom === null
+                  ? 'Register by type'
+                  : `Register by type - latest ${countedFrom} assets`
+              }
+              header={[
+                'Type',
+                'In use',
+                'Total assets',
+                'Currency',
+                'Cost',
+                'Book value',
+                'Value left (%)',
+              ]}
+              disabled={!rows.length}
+              rows={() =>
+                rows.map((row) => [
+                  labelFor(row.category),
+                  row.inUse,
+                  row.count,
+                  currency,
+                  row.cost.toFixed(digits),
+                  row.bookValue.toFixed(digits),
+                  row.cost > 0 ? (row.remainingShare * 100).toFixed(2) : '',
+                ])
+              }
+            />
+          </>
         ) : undefined
       }
     >
@@ -118,14 +176,23 @@ export function RegisterByType({
             </thead>
             <tbody>
               {rows.map((c) => {
-                const label = CATEGORY_LABELS.get(c.category) ?? humanize(c.category);
+                const label = labelFor(c.category);
                 return (
                   <tr
                     key={c.category}
                     className={cn(chromeText.sm, 'border-b border-edge last:border-0')}
                   >
                     <th scope="row" className={cn(CELL, 'text-start font-medium text-ink')}>
-                      {label}
+                      {CATEGORY_LABELS.has(c.category) ? (
+                        <Link
+                          to={`${erpModulePath('assets', 'register')}?f.category=${encodeURIComponent(c.category)}&status=all`}
+                          className={cn(focusRing, 'rounded hover:underline')}
+                        >
+                          {label}
+                        </Link>
+                      ) : (
+                        label
+                      )}
                     </th>
                     <td className={cn(CELL, 'erp-num text-ink2')}>
                       {formatCount(c.inUse)}
