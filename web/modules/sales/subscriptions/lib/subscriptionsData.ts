@@ -17,6 +17,7 @@ const FIELDS = [
   'billing_cycle',
   'status',
   'next_billing_date',
+  'last_invoice_id',
   'current_period_end',
   'cancelled_at',
   'raw_payload',

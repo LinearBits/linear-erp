@@ -1,4 +1,5 @@
 import type { ErpEntityAction, ErpRecord } from '@erp/kit/entity';
+import { isoDayOf } from '@erp/kit/days';
 import { SUBSCRIPTION_ACTIONS } from './actions';
 import { BILLING_CYCLES } from './statuses';
 
@@ -14,8 +15,7 @@ const num = (value: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-const day = (value: unknown): string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : '';
+const day = (value: unknown): string => isoDayOf(value) ?? '';
 
 const CYCLE_MONTHS: Readonly<Record<string, number>> = { monthly: 1, quarterly: 3, annually: 12 };
 
@@ -63,21 +63,14 @@ export function recurringRevenue(subs: readonly ErpRecord[], fallbackCurrency: s
 }
 
 /**
- * Billing subscriptions whose next bill falls from `today` to `horizon`, and
- * those that could not be billed when they were due, soonest first.
+ * Active subscriptions past their billing day or due through `horizon`, soonest first.
  */
-export function renewalsDue(
-  subs: readonly ErpRecord[],
-  today: string,
-  horizon: string,
-): readonly ErpRecord[] {
+export function renewalsDue(subs: readonly ErpRecord[], horizon: string): readonly ErpRecord[] {
   return subs
     .filter((sub) => {
       const next = day(sub['next_billing_date']);
       return (
-        String(sub['status'] ?? '').toLowerCase() === 'active' &&
-        next <= horizon &&
-        (next >= today || billingProblem(sub, today) !== '')
+        String(sub['status'] ?? '').toLowerCase() === 'active' && next !== '' && next <= horizon
       );
     })
     .sort((a, b) => day(a['next_billing_date']).localeCompare(day(b['next_billing_date'])));
@@ -181,7 +174,8 @@ export function billingProblem(sub: ErpRecord, today: string): string {
   const problem = String(payload['billing_problem'] ?? '').trim();
   const status = String(sub['status'] ?? '').toLowerCase();
   const waits = BILLING.has(status) || objectOf(payload['dunning'])['status'] === status;
-  return problem && waits && day(sub['next_billing_date']) <= today ? `Not billed. ${problem}` : '';
+  const next = day(sub['next_billing_date']);
+  return problem && waits && next && next <= today ? `Not billed. ${problem}` : '';
 }
 
 /** What there is to say about a subscription in a list. */
