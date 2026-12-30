@@ -138,6 +138,47 @@ describe('Follow-ups', () => {
     expect(mocks.keys.at(-1)).toBe('customers:follow-ups:mine:7');
   });
 
+  it('combines date, type and search over the loaded queue and clears all filters', () => {
+    mocks.data = due;
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Overdue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Contacts' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search follow-ups' }), {
+      target: { value: 'Laté 100' },
+    });
+    expect(screen.getByText('1 of 3 loaded')).toBeTruthy();
+    expect(screen.getByText('Ana')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Enquiries' }));
+    expect(screen.getByText('No matching follow-ups')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('3 of 3 loaded')).toBeTruthy();
+    expect(screen.getByText('Mona')).toBeTruthy();
+    expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('resets the upcoming filter when the week ahead is turned off', () => {
+    mocks.data = due;
+    show();
+    const ahead = screen.getByRole('switch', { name: 'Also the next 7 days' });
+    fireEvent.click(ahead);
+    fireEvent.click(screen.getByRole('button', { name: 'Coming up' }));
+    expect(screen.getByText('Zeina')).toBeTruthy();
+    expect(screen.queryByText('Mona')).toBeNull();
+    fireEvent.click(ahead);
+    expect(screen.getByText('Mona')).toBeTruthy();
+  });
+
+  it('keeps contacts without a customer id readable and avoids empty profile links', () => {
+    mocks.data = {
+      ...due,
+      follow_ups: [{ ...due.follow_ups[2], customer_id: undefined }],
+      total: 1,
+    };
+    show();
+    expect(screen.getByText('Ana')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Ana' })).toBeNull();
+  });
+
   it('loads additional follow-ups beyond the initial page when total exceeds shown', async () => {
     mocks.data = { ...due, total: 4 };
     mocks.call.mockResolvedValueOnce({
