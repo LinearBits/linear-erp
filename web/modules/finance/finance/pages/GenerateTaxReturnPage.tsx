@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileSpreadsheetIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { addDays, isIsoDay, localIsoDay, monthStart } from '@erp/kit/days';
+import { isIsoDay } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -11,10 +11,11 @@ import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { ErpStack, SplitView } from '@erp/components/PageKit';
-import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { formatMoney } from '@erp/kit/format';
+import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
+import { countOf, formatMoney } from '@erp/kit/format';
+import { companyDay, presetRange } from '../lib/periods';
 import { num } from '../lib/statements';
-import { TAX_RETURN_TYPES, taxReturnType } from '../lib/taxFiling';
+import { dayDiff, TAX_RETURN_TYPES, taxReturnType } from '../lib/taxFiling';
 import { Notice } from '../components/Notice';
 import { TaxReturnPreview } from '../components/TaxReturnPreview';
 import { WithholdingReturnPreview } from '../components/WithholdingReturnPreview';
@@ -42,11 +43,6 @@ interface GeneratedReturn {
   readonly adjustment_input_tax?: number | string | undefined;
 }
 
-function lastMonth(): { readonly start: string; readonly end: string } {
-  const end = addDays(monthStart(localIsoDay()), -1);
-  return { start: monthStart(end), end };
-}
-
 /**
  * Computes a tax return for a period from the ledger (`generateTaxReport`) and
  * saves it as a draft. Generating a period again refreshes its draft; a filed
@@ -57,12 +53,13 @@ export default function GenerateTaxReturnPage() {
   const toast = useToast();
   const can = useErpCan();
   const currency = useErpCurrency();
+  const today = companyDay(useErpCompany()?.timezone);
   const navigate = useNavigate();
   const errorId = useId();
   // `?type=&start=&end=` (from the tax compliance calendar) fills the form in.
   const [params] = useSearchParams();
   const [draft, setDraft] = useState<Readonly<Record<string, string>>>(() => {
-    const { start, end } = lastMonth();
+    const { from: start, to: end } = presetRange('last-month', today);
     const from = params.get('start') ?? '';
     const to = params.get('end') ?? '';
     const linked = isIsoDay(from) && isIsoDay(to) && from <= to;
@@ -79,6 +76,23 @@ export default function GenerateTaxReturnPage() {
     readonly message: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
+  const canGenerate = can('taxreport:create');
+  const start = draft['period_start'] ?? '';
+  const end = draft['period_end'] ?? '';
+  const due = draft['due_date'] ?? '';
+  const valid = isIsoDay(start) && isIsoDay(end) && start <= end;
+  const pickRange = (preset: 'last-month' | 'last-quarter') => {
+    const { from, to } = presetRange(preset, today);
+    setRangeError(null);
+    setError(null);
+    setDraft((current) => ({
+      ...current,
+      period_start: from,
+      period_end: to,
+      due_date: due >= to ? due : '',
+    }));
+  };
   const formRef = useRef<HTMLFormElement>(null);
   const returnsPath = erpModulePath('finance', 'tax-returns');
 
@@ -88,17 +102,27 @@ export default function GenerateTaxReturnPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const start = draft['period_start'] ?? '';
-    const end = draft['period_end'] ?? '';
+    if (!canGenerate || submitting.current) return;
+    if (!isIsoDay(start) || !isIsoDay(end)) {
+      setRangeError({
+        field: isIsoDay(start) ? 'period_end' : 'period_start',
+        message: 'Choose a valid date.',
+      });
+      return;
+    }
     if (start > end) {
       setRangeError({ field: 'period_end', message: 'The period starts after it ends.' });
       return;
     }
-    const due = draft['due_date'] ?? '';
+    if (due && !isIsoDay(due)) {
+      setRangeError({ field: 'due_date', message: 'Choose a valid due date.' });
+      return;
+    }
     if (due && due < end) {
       setRangeError({ field: 'due_date', message: 'The due date is before the period ends.' });
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setRangeError(null);
@@ -123,6 +147,7 @@ export default function GenerateTaxReturnPage() {
         err instanceof Error && err.message ? err.message : 'Could not generate the return.',
       );
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -138,6 +163,20 @@ export default function GenerateTaxReturnPage() {
         aria-describedby={error ? errorId : undefined}
       >
         {error && <Notice id={errorId}>{error}</Notice>}
+        {!canGenerate && <Notice>You need permission to generate a return.</Notice>}
+        <div className="flex flex-wrap gap-2">
+          <Btn size="sm" variant="quiet" disabled={saving} onClick={() => pickRange('last-month')}>
+            Last month
+          </Btn>
+          <Btn
+            size="sm"
+            variant="quiet"
+            disabled={saving}
+            onClick={() => pickRange('last-quarter')}
+          >
+            Last quarter
+          </Btn>
+        </div>
         {FIELDS.map((field) => (
           <Field
             key={field.key}
@@ -150,17 +189,38 @@ export default function GenerateTaxReturnPage() {
               field={field}
               value={draft[field.key] ?? ''}
               onChange={(value) => {
-                if (field.type === 'date') setRangeError(null);
+                if (saving) return;
+                setError(null);
+                setRangeError(null);
                 setDraft((d) => ({ ...d, [field.key]: String(value) }));
               }}
             />
           </Field>
         ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-ink3" role="status">
+            {valid ? countOf(dayDiff(start, end) + 1, 'day') : ''}
+          </span>
+          {due && (
+            <Btn
+              variant="quiet"
+              size="sm"
+              disabled={saving}
+              onClick={() => {
+                setDraft((current) => ({ ...current, due_date: '' }));
+                setRangeError(null);
+                setError(null);
+              }}
+            >
+              Clear due date
+            </Btn>
+          )}
+        </div>
         <div className="flex justify-end gap-2 pt-1">
-          <Btn variant="ghost" onClick={() => void navigate(returnsPath)}>
+          <Btn variant="ghost" disabled={saving} onClick={() => void navigate(returnsPath)}>
             Cancel
           </Btn>
-          <Btn variant="primary" type="submit" loading={saving}>
+          <Btn variant="primary" type="submit" loading={saving} disabled={!canGenerate}>
             {saving ? 'Generating…' : 'Generate return'}
           </Btn>
         </div>
@@ -183,12 +243,9 @@ export default function GenerateTaxReturnPage() {
           inspectorResetKeys={[draft['report_type'], draft['period_start'], draft['period_end']]}
           inspector={
             draft['report_type'] === 'withholding' ? (
-              <WithholdingReturnPreview
-                from={draft['period_start'] ?? ''}
-                to={draft['period_end'] ?? ''}
-              />
+              <WithholdingReturnPreview from={start} to={end} />
             ) : (
-              <TaxReturnPreview from={draft['period_start'] ?? ''} to={draft['period_end'] ?? ''} />
+              <TaxReturnPreview from={start} to={end} />
             )
           }
         >

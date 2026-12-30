@@ -3,7 +3,7 @@ import { chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { isIsoDay } from '@erp/kit/days';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
@@ -47,12 +47,12 @@ type Row = readonly [
  */
 export function TaxReturnPreview({ from, to }: { readonly from: string; readonly to: string }) {
   const valid = isIsoDay(from) && isIsoDay(to) && from <= to;
-  const summary = useErpResource<TaxSummary>(
+  const summary = useReviewResource<TaxSummary>(
     valid ? `fn:getTaxSummary:${from}:${to}` : null,
     (signal) => callErpFunction<TaxSummary>('getTaxSummary', statementPayload(from, to), signal),
   );
   const currency = useErpCurrency();
-  const s = summary.data;
+  const s = summary.error ? undefined : summary.data;
   const money = (value: number) => formatMoney(value, currency);
   const net = num(s?.net_tax_liability);
 

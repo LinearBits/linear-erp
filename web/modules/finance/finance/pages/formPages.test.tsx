@@ -505,6 +505,31 @@ describe('Record payment', () => {
 });
 
 describe('Generate tax return', () => {
+  it('previews the inclusive period and clears an optional deadline', () => {
+    renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2024-02-01&end=2024-02-29');
+    expect(screen.getByText('29 days')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/^Pay by/), { target: { value: '2024-03-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear due date' }));
+    expect(screen.getByLabelText(/^Pay by/)).toHaveProperty('value', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Last quarter' }));
+    expect(screen.getByLabelText(/^From/)).toHaveProperty(
+      'value',
+      expect.stringMatching(/^\d{4}-(01|04|07|10)-01$/),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Last month' }));
+    expect(screen.getByText(/^(28|29|30|31) days$/)).toBeTruthy();
+  });
+
+  it('submits a draft only once while the first request is pending', async () => {
+    mocks.call.mockClear();
+    renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2026-10-01&end=2026-10-31');
+    const form = screen.getByLabelText(/^From/).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    await waitFor(() => expect(location()).toContain('tax-returns'));
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+  });
+
   it('puts a backwards period on the end date', () => {
     renderAt(<GenerateTaxReturnPage />, '/erp/finance/page?start=2026-10-01&end=2026-10-31');
     fireEvent.change(screen.getByLabelText(/^To/), { target: { value: '2026-09-01' } });
