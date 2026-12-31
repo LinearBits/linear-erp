@@ -55,6 +55,11 @@ func TestPurchaseRequestBecomesOrders(t *testing.T) {
 		t.Fatal("the order does not carry the request")
 	}
 	a.call(http.StatusConflict, buyer, "orderPurchaseRequest", order)
+	a.exec(`UPDATE purchase_requests SET items = items #- '{0,order_number}' WHERE id = $1`, id)
+	a.call(http.StatusConflict, buyer, "orderPurchaseRequest", order)
+	if n := a.draftOrders(); n != 1 {
+		t.Fatalf("retry with a missing order number left %v draft orders, want 1", n)
+	}
 	a.entity(http.StatusConflict, asker, http.MethodPut, "/PurchaseRequest/"+id, map[string]any{"items": []any{map[string]any{"product_id": cola, "quantity": 1}}})
 	a.call(http.StatusConflict, asker, "decidePurchaseRequest", map[string]any{"purchase_request_id": id, "action": "cancel"})
 

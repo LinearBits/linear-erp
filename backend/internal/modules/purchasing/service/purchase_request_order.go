@@ -1,10 +1,10 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 	"time"
 
@@ -115,19 +115,20 @@ func requestOrderLines(wanted []types.OrderRequestLine, lines []types.RequestLin
 	groups := map[string][]types.OrderRequestLine{}
 	var suppliers []string
 	for _, w := range wanted {
-		if number := lines[w.Line].OrderNumber; number != "" {
-			return nil, nil, apperr.Conflict(fmt.Sprintf("line %d is already on %s", w.Line+1, number))
+		line := lines[w.Line]
+		if reference := cmp.Or(line.OrderNumber, line.PurchaseOrderID); reference != "" {
+			return nil, nil, apperr.Conflict(fmt.Sprintf("line %d is already on %s", w.Line+1, reference))
 		}
 		if w.SupplierID = strings.TrimSpace(w.SupplierID); w.SupplierID == "" {
 			return nil, nil, apperr.Validation(fmt.Sprintf("choose the supplier of line %d", w.Line+1))
 		}
 		if w.Quantity == 0 {
-			w.Quantity = lines[w.Line].Quantity
+			w.Quantity = line.Quantity
 		}
 		if !rfqQuantityFitsOrder(w.Quantity) {
 			return nil, nil, apperr.Validation(fmt.Sprintf("line %d needs a quantity above zero, with at most four decimal places", w.Line+1))
 		}
-		if !slices.Contains(suppliers, w.SupplierID) {
+		if _, seen := groups[w.SupplierID]; !seen {
 			suppliers = append(suppliers, w.SupplierID)
 		}
 		groups[w.SupplierID] = append(groups[w.SupplierID], w)
@@ -137,11 +138,13 @@ func requestOrderLines(wanted []types.OrderRequestLine, lines []types.RequestLin
 
 func ordersOfLines(wanted []types.OrderRequestLine, lines []types.RequestLine) []types.DraftedOrder {
 	out := []types.DraftedOrder{}
+	byID := make(map[string]int)
 	for _, w := range wanted {
 		line := lines[w.Line]
-		i := slices.IndexFunc(out, func(o types.DraftedOrder) bool { return o.ID == line.PurchaseOrderID })
-		if i < 0 {
+		i, seen := byID[line.PurchaseOrderID]
+		if !seen {
 			i = len(out)
+			byID[line.PurchaseOrderID] = i
 			out = append(out, types.DraftedOrder{ID: line.PurchaseOrderID, OrderNumber: line.OrderNumber})
 		}
 		out[i].Lines++
@@ -226,15 +229,22 @@ func (s *DomainService) DecidePurchaseRequest(ctx context.Context, req types.Dec
 
 // freeRequestLines takes the lines off orders that will bring nothing.
 func (s *DomainService) freeRequestLines(ctx context.Context, lines []types.RequestLine) error {
-	for i := range lines {
-		id := lines[i].PurchaseOrderID
-		if id == "" {
+	if !anyOrdered(lines) {
+		return nil
+	}
+	refs := make([]plugincaps.EntityRef, len(lines))
+	for i, line := range lines {
+		refs[i] = plugincaps.EntityRef{Entity: types.EntityPurchaseOrder, ID: line.PurchaseOrderID}
+	}
+	orders, err := plugincaps.GetEach(ctx, s.deps.CRUD, refs)
+	if err != nil {
+		return err
+	}
+	for i, ref := range refs {
+		if ref.ID == "" {
 			continue
 		}
-		order, err := s.deps.CRUD.Get(ctx, types.EntityPurchaseOrder, id)
-		if err != nil && !apperr.IsNotFound(err) {
-			return err
-		}
+		order := orders[ref]
 		if status := strings.ToLower(conv.AsString(order["status"])); order == nil || order["deleted_at"] != nil || status == "cancelled" || status == "rejected" {
 			lines[i].PurchaseOrderID, lines[i].OrderNumber = "", ""
 		}
