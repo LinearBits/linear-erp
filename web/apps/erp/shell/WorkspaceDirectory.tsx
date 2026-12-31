@@ -3,11 +3,12 @@ import { LayoutGridIcon, ListIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-re
 import {
   Btn,
   FilterPopover,
-  INPUT_CLS,
+  SortDropdown,
   TextInput,
   ToggleGroup,
   ToggleGroupItem,
   cn,
+  type SortDropdownOption,
 } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import type { ErpWorkspaceSummary } from '@erp/platform/bridgeApi';
@@ -15,6 +16,7 @@ import { WorkspaceCard } from './WorkspaceCard';
 import { WORD_BREAK, fold } from './navSearch';
 
 type WorkspaceFilterKey = 'organization' | 'personal' | 'active';
+type WorkspaceSortColumn = 'current' | 'name' | 'recent';
 
 interface FilterOption {
   readonly id: WorkspaceFilterKey;
@@ -27,8 +29,25 @@ const FILTER_OPTIONS: readonly FilterOption[] = [
   { id: 'active', label: 'Active session' },
 ];
 
+const SORT_OPTIONS: readonly SortDropdownOption[] = [
+  { value: 'current', label: 'active first' },
+  { value: 'name', label: 'name' },
+  { value: 'recent', label: 'last opened' },
+];
+
 function lastVisit(workspace: ErpWorkspaceSummary) {
   return Date.parse(workspace.lastLaunchedAt ?? '') || 0;
+}
+
+function parseSort(value: string): {
+  readonly column: WorkspaceSortColumn;
+  readonly desc: boolean;
+} {
+  const split = value.lastIndexOf('_');
+  const rawColumn = split > 0 ? value.slice(0, split) : value;
+  const column: WorkspaceSortColumn =
+    rawColumn === 'name' || rawColumn === 'recent' ? rawColumn : 'current';
+  return { column, desc: split > 0 && value.slice(split + 1) === 'desc' };
 }
 
 function matchesTypeFilter(
@@ -64,9 +83,10 @@ export function WorkspaceDirectory({
 }) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
-  const [sort, setSort] = useState('current');
+  const [sort, setSort] = useState('current_asc');
   const [filters, setFilters] = useState<readonly WorkspaceFilterKey[]>([]);
   const [layout, setLayout] = useState<'cards' | 'list'>('cards');
+  const { column: sortColumn, desc: sortDesc } = parseSort(sort);
   const words = fold(query).split(WORD_BREAK).filter(Boolean);
   const matches = (text: string) => words.every((word) => text.includes(word));
   const shown = workspaces
@@ -84,9 +104,15 @@ export function WorkspaceDirectory({
         : [];
     })
     .sort(({ workspace: a }, { workspace: b }) => {
-      if (sort === 'name') return a.tenantName.localeCompare(b.tenantName);
-      if (sort === 'recent') return lastVisit(b) - lastVisit(a);
-      return Number(b.tenantId === activeTenantId) - Number(a.tenantId === activeTenantId);
+      let cmp = 0;
+      if (sortColumn === 'name') {
+        cmp = a.tenantName.localeCompare(b.tenantName);
+      } else if (sortColumn === 'recent') {
+        cmp = lastVisit(b) - lastVisit(a);
+      } else {
+        cmp = Number(b.tenantId === activeTenantId) - Number(a.tenantId === activeTenantId);
+      }
+      return sortDesc ? -cmp : cmp;
     });
   const isFiltered = words.length > 0 || filters.length > 0;
   const clear = () => {
@@ -97,7 +123,7 @@ export function WorkspaceDirectory({
   return (
     <section className="erp-directory" aria-label="Linked workspaces">
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-[1_1_100%] sm:max-w-[16rem] sm:flex-[1_1_13rem]">
+        <div className="relative min-w-[9rem] flex-[1_1_11rem] sm:max-w-[14.5rem]">
           <SearchIcon
             aria-hidden="true"
             className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-foreground-lighter"
@@ -107,7 +133,7 @@ export function WorkspaceDirectory({
             type="search"
             className="h-8 w-full border-border-control bg-field ps-8 pe-8 text-[12px] hover:border-border-control-hover"
             aria-label="Find a workspace or company"
-            placeholder="Search for a workspace"
+            placeholder="Find a workspace…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={(event) => {
@@ -140,19 +166,13 @@ export function WorkspaceDirectory({
           onSaveFilters={(next) => setFilters(next)}
         />
 
-        <select
-          className={cn(
-            INPUT_CLS,
-            'erp-select erp-directory__sort h-8 max-w-full border-border-control bg-field text-[12px] hover:border-border-control-hover',
-          )}
+        <SortDropdown
+          label="Sort workspaces"
+          labelPrefix="Sorted by"
+          options={SORT_OPTIONS}
           value={sort}
-          aria-label="Sort workspaces"
-          onChange={(event) => setSort(event.target.value)}
-        >
-          <option value="current">Active first</option>
-          <option value="name">Sorted by name</option>
-          <option value="recent">Last opened</option>
-        </select>
+          onChange={setSort}
+        />
 
         <span
           role="status"
@@ -162,7 +182,7 @@ export function WorkspaceDirectory({
           {workspaces.length} {workspaces.length === 1 ? 'workspace' : 'workspaces'}
         </span>
 
-        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 sm:ms-auto sm:w-auto">
+        <div className="ms-auto flex min-w-0 shrink-0 items-center gap-2">
           <ToggleGroup
             type="single"
             size="sm"
@@ -190,6 +210,7 @@ export function WorkspaceDirectory({
             <Btn
               variant="primary"
               size="sm"
+              className="shrink-0 whitespace-nowrap"
               icon={<PlusIcon className="size-3.5" />}
               onClick={onNewWorkspace}
             >
@@ -204,7 +225,7 @@ export function WorkspaceDirectory({
           'grid',
           layout === 'list'
             ? 'erp-directory__list gap-2'
-            : 'grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3',
+            : 'grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-3.5',
         )}
       >
         {shown.map(({ workspace, matchedCompanyId }) => (

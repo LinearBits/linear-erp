@@ -1,9 +1,7 @@
 import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
   Building2Icon,
-  GlobeIcon,
   Loader2Icon,
   MailOpenIcon,
   PlusIcon,
@@ -408,36 +406,29 @@ export function WorkspacePicker({
 
   return (
     <PageContainer size="default" className="py-6 sm:py-8">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="m-0 text-[24px] font-medium tracking-tight text-foreground">Workspaces</h1>
-          <p className="mt-1 mb-0 text-sm text-foreground-light">
-            Choose a workspace and company to open its records, apps, and team.
-          </p>
+          <h1 className="m-0 text-[22px] font-medium tracking-tight text-foreground">Workspaces</h1>
+          {workspaces.length === 0 ? (
+            <p className="mt-1 mb-0 text-[13px] text-foreground-lighter">
+              Choose a workspace or accept an invitation to open its apps and team.
+            </p>
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={ERP_PATHS.publicSite}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-[12px] font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
+        {response?.canLaunchPlatformAdmin && (
+          <a
+            href={adminUrl}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              navigateToAppUrl(adminUrl);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-[12px] font-medium text-foreground transition-colors hover:border-border-control-hover hover:bg-surface-100"
           >
-            <GlobeIcon aria-hidden="true" className="size-3.5" />
-            Product site
-          </Link>
-          {response?.canLaunchPlatformAdmin && (
-            <a
-              href={adminUrl}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                navigateToAppUrl(adminUrl);
-              }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-[12px] font-medium text-foreground transition-colors hover:border-border-control-hover hover:bg-surface-100"
-            >
-              <ServerCogIcon aria-hidden="true" className="size-3.5" />
-              Platform Admin
-            </a>
-          )}
-        </div>
+            <ServerCogIcon aria-hidden="true" className="size-3.5" />
+            Platform Admin
+          </a>
+        )}
       </header>
 
       {gate ? (
