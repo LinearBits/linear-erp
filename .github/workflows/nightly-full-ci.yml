@@ -104,7 +104,7 @@ jobs:
         working-directory: linear-erp
         run: |
           node scripts/generators/build-erp-fields.mjs --check
-          node scripts/generators/build-erp-menu.mjs --check
+          cd ../linear-bits/web && npx --no-install vite-node "$GITHUB_WORKSPACE/linear-erp/scripts/generators/build-erp-menu.mjs" -- --check
       - name: ERP web tests (shard ${{ matrix.shard }}/3)
         working-directory: linear-bits
         env:
