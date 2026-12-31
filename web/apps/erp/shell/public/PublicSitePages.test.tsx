@@ -87,7 +87,7 @@ describe('Unified ERP LandingShell navigation', () => {
         <PublicSiteFrame
           level={3}
           crumbs={[
-            { label: 'LinearBits', href: '/' },
+            { label: 'LinearBits', href: '/company' },
             { label: 'Linear ERP', href: '/erp/site' },
             { label: 'Solutions', href: '/erp/solutions/retail' },
             { label: 'Wholesale & distribution' },
@@ -99,7 +99,9 @@ describe('Unified ERP LandingShell navigation', () => {
     );
 
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe('/');
+    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe(
+      '/company',
+    );
     expect(breadcrumb.getByRole('link', { name: 'Linear ERP' }).getAttribute('href')).toBe(
       '/erp/site',
     );
@@ -129,6 +131,7 @@ describe('Unified ERP LandingShell navigation', () => {
   });
 
   it('switches from ERP to Learn through navigateToAppUrl', async () => {
+    window.history.replaceState(null, '', '/erp/site');
     render(
       <MemoryRouter initialEntries={['/erp/site']}>
         <PublicSiteFrame>Body</PublicSiteFrame>
@@ -137,9 +140,9 @@ describe('Unified ERP LandingShell navigation', () => {
     const header = within(screen.getByRole('banner'));
     fireEvent.click(header.getByRole('button', { name: /switch mode.*LinearBits ERP/i }));
     const learn = await screen.findByRole('menuitem', { name: 'LinearBits Learn' });
-    expect(learn.getAttribute('href')).toBe('/home');
+    expect(learn.getAttribute('href')).toBe('/');
     fireEvent.click(learn);
-    expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/home');
+    expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/');
   });
 });
 

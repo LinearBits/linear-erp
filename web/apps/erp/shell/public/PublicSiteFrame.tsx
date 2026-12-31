@@ -122,7 +122,7 @@ export function PublicSiteFrame({
   };
 
   const defaultCrumbs: readonly LandingCrumb[] = crumbs ?? [
-    { label: 'LinearBits', href: '/' },
+    { label: 'LinearBits', href: '/company' },
     { label: 'Linear ERP' },
   ];
 

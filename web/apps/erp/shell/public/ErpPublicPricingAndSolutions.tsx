@@ -26,7 +26,7 @@ export function PublicPricingPage() {
     <PublicSiteFrame
       level={3}
       crumbs={[
-        { label: 'LinearBits', href: '/' },
+        { label: 'LinearBits', href: '/company' },
         { label: 'Linear ERP', href: ERP_PATHS.publicSite },
         { label: 'Pricing' },
       ]}
@@ -208,7 +208,7 @@ export function PublicSolutionPage() {
       <PublicSiteFrame
         level={3}
         crumbs={[
-          { label: 'LinearBits', href: '/' },
+          { label: 'LinearBits', href: '/company' },
           { label: 'Linear ERP', href: ERP_PATHS.publicSite },
           { label: 'Solutions', href: '/erp/solutions/retail' },
           { label: 'Not found' },
@@ -229,7 +229,7 @@ export function PublicSolutionPage() {
     <PublicSiteFrame
       level={3}
       crumbs={[
-        { label: 'LinearBits', href: '/' },
+        { label: 'LinearBits', href: '/company' },
         { label: 'Linear ERP', href: ERP_PATHS.publicSite },
         { label: 'Solutions', href: '/erp/solutions/retail' },
         { label: sol.title },

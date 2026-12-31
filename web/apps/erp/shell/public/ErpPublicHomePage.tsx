@@ -23,7 +23,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
     <PublicSiteFrame
       showHeader={!embedded}
       level={2}
-      crumbs={[{ label: 'LinearBits', href: '/' }, { label: 'Linear ERP' }]}
+      crumbs={[{ label: 'LinearBits', href: '/company' }, { label: 'Linear ERP' }]}
     >
       <section className="lb-band lb-band--hero" aria-labelledby="erp-hero-title">
         <div className="lb-landing__container lb-hero-grid">
