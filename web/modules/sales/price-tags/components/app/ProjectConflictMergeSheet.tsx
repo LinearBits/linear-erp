@@ -77,7 +77,7 @@ export function ProjectConflictMergeSheet({
 
   return (
     <div
-      className="erp-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="erp-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pt-merge-title"

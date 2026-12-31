@@ -4,8 +4,10 @@ import {
   Chip,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
-  INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -129,6 +131,7 @@ export function PointsSimulatorSheet({
       subtitle="Preview points earned, active tier multiplier, and rate for a purchase."
       footer={
         <>
+          <DialogShortcutHint label="to calculate" className="me-auto" />
           <Btn variant="ghost" onClick={close}>
             Close
           </Btn>
@@ -151,11 +154,22 @@ export function PointsSimulatorSheet({
             onChange={edit(setCustomerId)}
           />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3">
           <Field
             label="Purchase amount"
             required
             hint="Eligible amount after discounts, before tax."
+            quickFill={
+              <QuickFillChips
+                label="Amount presets"
+                activeValue={amount}
+                onPick={(value) => edit(setAmount)(value)}
+                options={['50', '100', '250', '500'].map((val) => ({
+                  label: val,
+                  value: val,
+                }))}
+              />
+            }
           >
             <TextInput
               placeholder="80.00"
@@ -167,19 +181,21 @@ export function PointsSimulatorSheet({
               onChange={(e) => edit(setAmount)(e.target.value)}
             />
           </Field>
-          <Field label="Channel">
-            <select
-              className={INPUT_CLS}
+          <div className="flex flex-col gap-1">
+            <span id="points-sim-channel-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+              Channel
+            </span>
+            <PillChoiceGroup
+              aria-labelledby="points-sim-channel-label"
               value={channel}
-              onChange={(e) => edit(setChannel)(e.target.value)}
-            >
-              {CHANNELS.map((source) => (
-                <option key={source.value} value={source.value}>
-                  {source.label}
-                </option>
-              ))}
-            </select>
-          </Field>
+              onChange={(value) => edit(setChannel)(value)}
+              showIndicator={false}
+              options={CHANNELS.map((source) => ({
+                value: source.value,
+                label: source.label,
+              }))}
+            />
+          </div>
         </div>
         <div aria-live="polite">
           {result && (

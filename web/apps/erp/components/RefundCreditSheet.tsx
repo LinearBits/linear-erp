@@ -3,8 +3,12 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
   TextArea,
   TextInput,
   useToast,
@@ -226,6 +230,7 @@ export function RefundCreditSheet({
       }
       footer={
         <>
+          <DialogShortcutHint label="to record" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -257,26 +262,60 @@ export function RefundCreditSheet({
             </p>
           )}
           {currencies.length > 1 && (
-            <Field label="Currency" hint="Each currency’s credit is refunded on its own.">
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                name="currency"
-                value={selected.currency}
-                onChange={(e) => pickCurrency(e.target.value)}
-              >
-                {currencies.map((c) => (
-                  <option key={c.currency} value={c.currency}>
-                    {`${c.currency} · ${formatMoney(c.available, c.currency)}`}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            currencies.length <= 5 ? (
+              <div className="flex flex-col gap-1">
+                <span id="refund-currency-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                  Currency
+                </span>
+                <PillChoiceGroup
+                  aria-labelledby="refund-currency-label"
+                  value={selected.currency}
+                  onChange={pickCurrency}
+                  showIndicator={false}
+                  options={currencies.map((c) => ({
+                    value: c.currency,
+                    label: `${c.currency} · ${formatMoney(c.available, c.currency)}`,
+                  }))}
+                />
+                <span className={cn(chromeText.xs, 'text-ink3')}>
+                  Each currency’s credit is refunded on its own.
+                </span>
+              </div>
+            ) : (
+              <Field label="Currency" hint="Each currency’s credit is refunded on its own.">
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  name="currency"
+                  value={selected.currency}
+                  onChange={(e) => pickCurrency(e.target.value)}
+                >
+                  {currencies.map((c) => (
+                    <option key={c.currency} value={c.currency}>
+                      {`${c.currency} · ${formatMoney(c.available, c.currency)}`}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )
           )}
           <Field
             label="Amount"
             required
+            afterLabel={<SyntaxClauseChip>{selected.currency}</SyntaxClauseChip>}
             hint={`At most ${formatMoney(selected.available, selected.currency)}.`}
             error={fieldError('amount')}
+            quickFill={
+              <QuickFillChips
+                label="Refund amount presets"
+                activeValue={amount}
+                onPick={(value) => edit('amount', setAmount)(value)}
+                options={[
+                  { label: '25%', value: (selected.available * 0.25).toFixed(decimals) },
+                  { label: '50%', value: (selected.available * 0.5).toFixed(decimals) },
+                  { label: 'Full', value: selected.available.toFixed(decimals) },
+                ]}
+              />
+            }
           >
             <TextInput
               inputMode="decimal"
@@ -331,7 +370,24 @@ export function RefundCreditSheet({
               Add an active cash or bank account to the chart of accounts, then refund.
             </p>
           )}
-          <Field label="Refund date" required error={fieldError('date')}>
+          <Field
+            label="Refund date"
+            required
+            error={fieldError('date')}
+            quickFill={
+              <QuickFillChips
+                label="Quick refund dates"
+                activeValue={date}
+                onPick={(value) => edit('date', setDate)(value)}
+                options={[0, -1, -7].map((offset) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + offset);
+                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  return { label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago', value: iso };
+                })}
+              />
+            }
+          >
             <TextInput
               type="date"
               name="date"

@@ -3,10 +3,14 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   Hint,
   INPUT_CLS,
   Label,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -25,7 +29,6 @@ import { bulkUpdateToast, taxRateOf, type BulkUpdateResult } from '../lib/produc
 import { readTaxCategories } from '../lib/taxCategories';
 
 type Flag = '' | 'true' | 'false';
-const asFlag = (value: string): Flag => (value === 'true' || value === 'false' ? value : '');
 
 /**
  * Category, status, till visibility and tax for the products on the
@@ -127,6 +130,7 @@ export function CatalogBulkEditSheet({
         subtitle={`Apply changes across ${countOf(count, 'product')} shown on this page.`}
         footer={
           <>
+            <DialogShortcutHint label="to update" className="me-auto" />
             <Btn variant="ghost" onClick={close} disabled={busy}>
               Cancel
             </Btn>
@@ -194,43 +198,58 @@ export function CatalogBulkEditSheet({
             </select>
           </Field>
           <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2">
-            <Field label="Active status">
-              <select
-                className={INPUT_CLS}
+            <div className="flex flex-col gap-1">
+              <span id="bulk-active-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                Active status
+              </span>
+              <PillChoiceGroup<Flag>
+                aria-labelledby="bulk-active-label"
                 value={active}
-                onChange={(e) => setActive(asFlag(e.target.value))}
-              >
-                <option value="">No change</option>
-                <option value="true">Set Active</option>
-                <option value="false">Set Inactive</option>
-              </select>
-            </Field>
-            <Field label="Available in POS">
-              <select
-                className={INPUT_CLS}
+                onChange={setActive}
+                showIndicator={false}
+                options={[
+                  { value: '', label: 'Keep' },
+                  { value: 'true', label: 'Active' },
+                  { value: 'false', label: 'Inactive' },
+                ]}
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <span id="bulk-pos-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                Available in POS
+              </span>
+              <PillChoiceGroup<Flag>
+                aria-labelledby="bulk-pos-label"
                 value={pos}
-                onChange={(e) => setPos(asFlag(e.target.value))}
-              >
-                <option value="">No change</option>
-                <option value="true">Enable in POS</option>
-                <option value="false">Hide from POS</option>
-              </select>
-            </Field>
+                onChange={setPos}
+                showIndicator={false}
+                options={[
+                  { value: '', label: 'Keep' },
+                  { value: 'true', label: 'Enable' },
+                  { value: 'false', label: 'Hide' },
+                ]}
+              />
+            </div>
           </div>
-          <Field
-            label="Buyer’s age"
-            hint="The till asks the cashier to look at an ID before selling these."
-          >
-            <select className={INPUT_CLS} value={age} onChange={(e) => setAge(e.target.value)}>
-              <option value="">No change</option>
-              <option value="none">Do not check</option>
-              {['16', '18', '21'].map((years) => (
-                <option key={years} value={years}>
-                  {`${years} or older`}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <div className="flex flex-col gap-1">
+            <span id="bulk-age-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+              Buyer’s age
+            </span>
+            <PillChoiceGroup
+              aria-labelledby="bulk-age-label"
+              value={age}
+              onChange={setAge}
+              showIndicator={false}
+              options={[
+                { value: '', label: 'Keep' },
+                { value: 'none', label: 'No check' },
+                { value: '16', label: '16+' },
+                { value: '18', label: '18+' },
+                { value: '21', label: '21+' },
+              ]}
+            />
+            <Hint>The till asks the cashier to look at an ID before selling these.</Hint>
+          </div>
           <div className="grid gap-[var(--erp-gap,0.5rem)] sm:grid-cols-2">
             <Field
               label="Tax category"
@@ -253,8 +272,20 @@ export function CatalogBulkEditSheet({
             </Field>
             <Field
               label="Tax rate (%)"
+              afterLabel={<SyntaxClauseChip>%</SyntaxClauseChip>}
               hint="Leave blank to keep existing tax rates."
               error={attempt > 0 && taxRate.error ? taxRate.error : undefined}
+              quickFill={
+                <QuickFillChips
+                  label="Tax rate presets"
+                  activeValue={tax}
+                  onPick={setTax}
+                  options={['0', '5', '10', '15', '20'].map((val) => ({
+                    label: `${val}%`,
+                    value: val,
+                  }))}
+                />
+              }
             >
               <TextInput
                 type="number"

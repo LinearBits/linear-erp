@@ -1,5 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -98,16 +110,16 @@ export function ScheduleSheet({
         onClose={saving ? () => undefined : close}
         title={draft.isNew ? 'New email schedule' : 'Change the schedule'}
         subtitle="The report goes out as an email with its tables attached as CSV files."
-        footer={
-          <>
-            <Btn
-              variant="quiet"
-              className="me-auto"
-              disabled={saving || !draft.report}
-              onClick={() => onKeep(draft)}
-            >
-              Save as template
-            </Btn>
+      footer={
+        <>
+          <DialogShortcutHint label="to save" className="me-auto" />
+          <Btn
+            variant="quiet"
+            disabled={saving}
+            onClick={() => onKeep(draft)}
+          >
+            Save as template
+          </Btn>
             <Btn variant="quiet" onClick={close} disabled={saving}>
               Cancel
             </Btn>
@@ -166,19 +178,22 @@ export function ScheduleSheet({
           />
           <ErpGrid min="10rem">
             {draft.frequency === 'weekly' && (
-              <Field label="On">
-                <select
-                  className={SELECT}
-                  value={draft.weekday}
-                  onChange={(e) => edit({ weekday: Number(e.target.value) })}
-                >
-                  {WEEKDAYS.map((d) => (
-                    <option key={d.value} value={d.value}>
-                      {d.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <span id="schedule-weekday-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                  On
+                </span>
+                <PillChoiceGroup
+                  aria-labelledby="schedule-weekday-label"
+                  value={String(draft.weekday)}
+                  onChange={(value) => edit({ weekday: Number(value) })}
+                  showIndicator={false}
+                  options={WEEKDAYS.map((d) => ({
+                    value: String(d.value),
+                    label: d.label.slice(0, 3),
+                    description: d.label,
+                  }))}
+                />
+              </div>
             )}
             {draft.frequency === 'monthly' && (
               <Field label="On" hint="A shorter month sends on its last day.">
@@ -195,7 +210,22 @@ export function ScheduleSheet({
                 </select>
               </Field>
             )}
-            <Field label="At" required error={problemOf('time')}>
+            <Field
+              label="At"
+              required
+              error={problemOf('time')}
+              quickFill={
+                <QuickFillChips
+                  label="Quick send times"
+                  activeValue={draft.time}
+                  onPick={(value) => edit({ time: value })}
+                  options={['07:00', '08:00', '09:00', '18:00'].map((val) => ({
+                    label: val,
+                    value: val,
+                  }))}
+                />
+              }
+            >
               <TextInput
                 type="time"
                 value={draft.time}

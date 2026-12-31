@@ -173,7 +173,7 @@ describe('RefundCreditSheet', () => {
 
   it('refunds each currency on its own', () => {
     sheet();
-    fireEvent.change(screen.getByLabelText(/^Currency/), { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('radio', { name: /EUR/ }));
     expect((screen.getByLabelText(/^Amount/) as HTMLInputElement).value).toBe('40.00');
     expect(screen.getByText(/At most €40\.00/)).toBeTruthy();
   });

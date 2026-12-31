@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -90,6 +102,7 @@ export function RequestLoanSheet({
       subtitle="Someone who approves payroll decides. What you get is taken back from your pay."
       footer={
         <>
+          <DialogShortcutHint label="to send" className="me-auto" />
           <Btn variant="quiet" disabled={sending} onClick={close}>
             Back
           </Btn>
@@ -107,20 +120,26 @@ export function RequestLoanSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        <Field label="What you need">
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
+        <div className="flex flex-col gap-1">
+          <span id="loan-kind-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            What you need
+          </span>
+          <PillChoiceGroup<'advance' | 'loan'>
+            aria-labelledby="loan-kind-label"
             value={kind}
             disabled={sending}
-            onChange={(e) => setKind(e.target.value === 'loan' ? 'loan' : 'advance')}
-          >
-            <option value="advance">Salary advance, taken back from one pay</option>
-            <option value="loan">Loan, taken back over several months</option>
-          </select>
-        </Field>
+            showIndicator={false}
+            onChange={setKind}
+            options={[
+              { value: 'advance', label: 'Salary advance', description: 'Taken back from one pay' },
+              { value: 'loan', label: 'Loan', description: 'Taken back over several months' },
+            ]}
+          />
+        </div>
         <Field
           label={currency ? `Amount (${currency})` : 'Amount'}
           required
+          afterLabel={currency ? <SyntaxClauseChip>{currency}</SyntaxClauseChip> : undefined}
           error={wrong === 'amount' ? 'Enter how much you need.' : undefined}
         >
           <TextInput
@@ -157,6 +176,20 @@ export function RequestLoanSheet({
           required
           hint="The first pay period that ends on or after this day."
           error={wrong === 'first' ? 'Choose today or a later day.' : undefined}
+          quickFill={
+            <QuickFillChips
+              label="Quick pay dates"
+              activeValue={first}
+              disabled={sending}
+              onPick={setFirst}
+              options={[0, 14, 30].map((days) => {
+                const d = new Date();
+                d.setDate(d.getDate() + days);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return { label: days === 0 ? 'Today' : `+${days}d`, value: iso };
+              })}
+            />
+          }
         >
           <TextInput
             type="date"

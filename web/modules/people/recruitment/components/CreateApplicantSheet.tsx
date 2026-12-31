@@ -5,8 +5,10 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   INPUT_CLS,
+  QuickFillChips,
   TextArea,
   TextInput,
   useToast,
@@ -196,6 +198,7 @@ export function CreateApplicantSheet({
       }
       footer={
         <>
+          <DialogShortcutHint label="to create" className="me-auto" />
           <Btn variant="quiet" onClick={close} disabled={saving}>
             Cancel
           </Btn>
@@ -311,7 +314,23 @@ export function CreateApplicantSheet({
             first.
           </p>
         )}
-        <Field label="Applied" {...fieldError('applied_date')}>
+        <Field
+          label="Applied"
+          {...fieldError('applied_date')}
+          quickFill={
+            <QuickFillChips
+              label="Quick applied dates"
+              activeValue={draft.applied_date}
+              onPick={(value) => set('applied_date')(value)}
+              options={[0, -1, -3].map((offset) => {
+                const d = new Date();
+                d.setDate(d.getDate() + offset);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return { label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '3d ago', value: iso };
+              })}
+            />
+          }
+        >
           <TextInput
             type="date"
             value={draft.applied_date}

@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Btn, cn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -187,6 +200,7 @@ export function SisterPaymentSheet({
       subtitle="Books what you paid in your books and in theirs, at once."
       footer={
         <>
+          <DialogShortcutHint label="to record" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -229,23 +243,23 @@ export function SisterPaymentSheet({
             onRetry={choices.reload}
           />
         )}
-        <Field label="What you did" required hint={EXPLAINS[draft.kind]}>
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
+        <div className="flex flex-col gap-1">
+          <span id="sister-kind-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            What you did
+          </span>
+          <PillChoiceGroup
+            aria-labelledby="sister-kind-label"
             value={draft.kind}
-            onChange={(e) => chooseKind(e.target.value as SisterPaymentKind)}
-          >
-            {PAYMENT_KINDS.map((kind) => (
-              <option
-                key={kind.value}
-                value={kind.value}
-                disabled={kind.value === 'repayment' && owed.length === 0}
-              >
-                {kind.label}
-              </option>
-            ))}
-          </select>
-        </Field>
+            showIndicator={false}
+            onChange={(value) => chooseKind(value as SisterPaymentKind)}
+            options={PAYMENT_KINDS.map((kind) => ({
+              value: kind.value,
+              label: kind.label,
+              disabled: kind.value === 'repayment' && owed.length === 0,
+            }))}
+          />
+          <span className={cn(chromeText.xs, 'text-ink3')}>{EXPLAINS[draft.kind]}</span>
+        </div>
         {draft.kind === 'bill' ? (
           <Field
             label="Their bill"
@@ -322,7 +336,12 @@ export function SisterPaymentSheet({
             </select>
           </Field>
         )}
-        <Field label={`Amount (${paysIn})`} required error={errorOf('amount')}>
+        <Field
+          label={`Amount (${paysIn})`}
+          required
+          afterLabel={<SyntaxClauseChip>{paysIn}</SyntaxClauseChip>}
+          error={errorOf('amount')}
+        >
           <TextInput
             inputMode="decimal"
             autoComplete="off"
@@ -343,7 +362,24 @@ export function SisterPaymentSheet({
             </Btn>
           </div>
         )}
-        <Field label="Date" required error={errorOf('date')}>
+        <Field
+          label="Date"
+          required
+          error={errorOf('date')}
+          quickFill={
+            <QuickFillChips
+              label="Quick payment dates"
+              activeValue={draft.date}
+              onPick={(value) => set({ date: value })}
+              options={[0, -1, -7].map((offset) => {
+                const d = new Date(`${today}T00:00:00`);
+                d.setDate(d.getDate() + offset);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return { label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago', value: iso };
+              })}
+            />
+          }
+        >
           <TextInput
             type="date"
             max={today}

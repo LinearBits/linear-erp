@@ -1,5 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -80,6 +92,7 @@ export function LogContactSheet({
       subtitle="It is kept in the customer’s log."
       footer={
         <>
+          <DialogShortcutHint label="to save" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -96,46 +109,58 @@ export function LogContactSheet({
         className="flex flex-col gap-3 p-4"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        <Field label="How you reached them">
-          <select
+        <div className="flex flex-col gap-1">
+          <span id="log-contact-channel-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            How you reached them
+          </span>
+          <PillChoiceGroup
+            aria-labelledby="log-contact-channel-label"
             value={draft.channel}
-            onChange={(e) => change({ channel: e.target.value })}
-            className={INPUT_CLS}
-          >
-            {CONTACT_CHANNELS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="What came of it"
-          hint={
-            promised
-              ? 'Automatic reminders wait until that day has passed.'
-              : draft.outcome === 'disputed'
-                ? 'Automatic reminders stop until you log another contact.'
-                : undefined
-          }
-        >
-          <select
+            onChange={(value) => change({ channel: value })}
+            showIndicator={false}
+            options={CONTACT_CHANNELS.map(([value, label]) => ({ value, label }))}
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span id="log-contact-outcome-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            What came of it
+          </span>
+          <PillChoiceGroup
+            aria-labelledby="log-contact-outcome-label"
             value={draft.outcome}
-            onChange={(e) => change({ outcome: e.target.value as ContactOutcome })}
-            className={INPUT_CLS}
-          >
-            {CONTACT_OUTCOMES.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </Field>
+            onChange={(value) => change({ outcome: value as ContactOutcome })}
+            showIndicator={false}
+            options={CONTACT_OUTCOMES.map(([value, label]) => ({ value, label }))}
+          />
+          {promised ? (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              Automatic reminders wait until that day has passed.
+            </span>
+          ) : draft.outcome === 'disputed' ? (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              Automatic reminders stop until you log another contact.
+            </span>
+          ) : null}
+        </div>
         {promised && (
           <Field
             label="Pays by"
             required
+            afterLabel={<SyntaxClauseChip>date</SyntaxClauseChip>}
             error={checked && !draft.promised_date ? 'Enter the day they promised.' : undefined}
+            quickFill={
+              <QuickFillChips
+                label="Quick promised dates"
+                activeValue={draft.promised_date}
+                onPick={(value) => change({ promised_date: value })}
+                options={[3, 7, 14, 30].map((days) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + days);
+                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  return { label: `+${days}d`, value: iso };
+                })}
+              />
+            }
           >
             <TextInput
               type="date"

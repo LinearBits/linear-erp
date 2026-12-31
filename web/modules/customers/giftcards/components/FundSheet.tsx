@@ -3,8 +3,11 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   INPUT_CLS,
+  QuickFillChips,
+  SyntaxClauseChip,
   TextArea,
   TextInput,
   useToast,
@@ -178,6 +181,7 @@ export function FundSheet({
         subtitle="Value is added only against a payment or a manager’s goodwill reason."
         footer={
           <>
+            <DialogShortcutHint label={target.kind === 'issue' ? 'to issue' : 'to top up'} className="me-auto" />
             <Btn variant="quiet" onClick={close} disabled={saving}>
               Cancel
             </Btn>
@@ -197,7 +201,19 @@ export function FundSheet({
           <Field
             label={`Amount${cardCurrency ? ` (${cardCurrency})` : ''}`}
             required
+            afterLabel={cardCurrency ? <SyntaxClauseChip>{cardCurrency}</SyntaxClauseChip> : undefined}
             error={fieldError('amount')}
+            quickFill={
+              <QuickFillChips
+                label="Gift card amount presets"
+                activeValue={form.amount}
+                onPick={(value) => set('amount', value)}
+                options={(digits === 0 ? ['250', '500', '1000', '2000'] : ['25', '50', '100', '250']).map((val) => ({
+                  label: val,
+                  value: digits === 0 ? val : `${val}.00`,
+                }))}
+              />
+            }
           >
             <TextInput
               inputMode="decimal"
