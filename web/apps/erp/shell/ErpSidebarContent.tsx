@@ -1,12 +1,10 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon, LayoutGridIcon } from 'lucide-react';
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
   focusRing,
-  ProgressRingSvg,
   RADIUS_CTRL,
-  SidebarCommandButton,
   SidebarControlMenu,
   SidebarFrame,
   SidebarGroup,
@@ -18,7 +16,6 @@ import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
-import { shortcutHint } from '@/lib/utils/keyboard';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { hueForCategory } from '@linearbits/sdk';
 import { updateErpPrefs, useErpPrefs, withFoldToggled } from '@erp/hooks/useErpPrefs';
@@ -26,7 +23,6 @@ import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
-import { GuestSignIn } from './GuestSignIn';
 import { ProductSwitcher } from './ProductSwitcher';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
@@ -41,9 +37,7 @@ import {
   searchScreens,
 } from './screens';
 import {
-  AdminLinks,
   isModuleOpen,
-  LearnSectionSlot,
   ModuleLink,
   PinnedScreens,
   RAIL_SUBLIST,
@@ -167,13 +161,7 @@ export function ErpSidebarContent({
     : null;
   const focus = focusRailGroups(groups, openCategory);
   const revealed = openCategory !== null && revealedFor === openCategory;
-  const shown = revealed ? [...focus.primary, ...focus.others] : focus.primary;
   const learnSlot = collapsed ? null : learnSection;
-  const learningListed = groups.some((g) => g.category === 'Learning');
-  const learningShown = shown.some((g) => g.category === 'Learning');
-  const learnInline = learningShown && !prefs.foldedCategories.includes('Learning');
-  const learnTop = !learnInline && (!learningListed || learningShown);
-
   if (!isErpWorkspaceRoute) {
     return (
       <TechPrepRail
@@ -210,9 +198,6 @@ export function ErpSidebarContent({
         folded={folded}
         onToggle={() => updateErpPrefs((p) => withFoldToggled(p, group.category))}
       >
-        {group.category === 'Learning' && learnSlot && (
-          <LearnSectionSlot>{learnSlot}</LearnSectionSlot>
-        )}
         <ul className="flex flex-col gap-0.5">
           {group.modules.map((module) => {
             const open = moduleOpen(module);
@@ -287,7 +272,6 @@ export function ErpSidebarContent({
 
   const allCategories = groups.map((g) => g.category);
   const allFolded = allCategories.every((c) => prefs.foldedCategories.includes(c));
-  const showCoverage = !isGuest && !collapsed && visible.length > 0;
 
   return (
     <SidebarFrame
@@ -309,67 +293,48 @@ export function ErpSidebarContent({
             onSelect={handleSelect}
             onOpenChange={onPopoverOpenChange}
           />
-          {!isGuest ? (
+          {!isGuest && (
             <WorkspaceSwitcher
               collapsed={collapsed}
               showTooltips={showTooltips}
               onSelect={handleSelect}
             />
-          ) : showUtilityControls ? (
-            <GuestSignIn
-              collapsed={collapsed}
-              showTooltips={showTooltips}
-              onNavigate={onNavigate}
-            />
-          ) : null}
+          )}
         </>
       }
       tools={
-        <>
-          {showUtilityControls && onOpenPalette && (
-            <SidebarCommandButton
-              collapsed={collapsed}
-              showTooltip={showTooltips}
-              onOpen={onOpenPalette}
-              shortcut={shortcutHint('K')}
-            />
-          )}
-          {!collapsed && (
-            <div className="flex items-center gap-1">
-              <RailSearch {...searchProps} label="Find a screen" placeholder="Filter suites…" />
-              {groups.length > 1 && (
-                <button
-                  tabIndex={0}
-                  type="button"
-                  aria-pressed={allFolded}
-                  onClick={() =>
-                    updateErpPrefs((p) => ({
-                      ...p,
-                      foldedCategories: allFolded ? [] : allCategories,
-                    }))
-                  }
-                  aria-label={
-                    allFolded ? 'Expand all app categories' : 'Collapse all app categories'
-                  }
-                  title={allFolded ? 'Expand all categories' : 'Collapse all categories'}
-                  className={cn(
-                    focusRing,
-                    RADIUS_CTRL,
-                    'grid size-8 shrink-0 place-items-center border border-border-control bg-field text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink pointer-coarse:size-11',
-                  )}
-                >
-                  {allFolded ? (
-                    <ChevronsUpDownIcon aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <ChevronsDownUpIcon aria-hidden="true" className="size-3.5" />
-                  )}
-                </button>
-              )}
-            </div>
-          )}
-        </>
+        !collapsed && (
+          <div className="flex items-center gap-1">
+            <RailSearch {...searchProps} label="Find a screen" placeholder="Filter screens…" />
+            {groups.length > 1 && (
+              <button
+                tabIndex={0}
+                type="button"
+                aria-pressed={allFolded}
+                onClick={() =>
+                  updateErpPrefs((p) => ({
+                    ...p,
+                    foldedCategories: allFolded ? [] : allCategories,
+                  }))
+                }
+                aria-label={allFolded ? 'Expand all app categories' : 'Collapse all app categories'}
+                title={allFolded ? 'Expand all categories' : 'Collapse all categories'}
+                className={cn(
+                  focusRing,
+                  RADIUS_CTRL,
+                  'grid size-8 shrink-0 place-items-center border border-border-control bg-field text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink pointer-coarse:size-11',
+                )}
+              >
+                {allFolded ? (
+                  <ChevronsUpDownIcon aria-hidden="true" className="size-3.5" />
+                ) : (
+                  <ChevronsDownUpIcon aria-hidden="true" className="size-3.5" />
+                )}
+              </button>
+            )}
+          </div>
+        )
       }
-      footerLabel={showCoverage ? 'Workspace suite coverage' : undefined}
       footer={
         <>
           {onChangeBehavior ? (
@@ -380,20 +345,6 @@ export function ErpSidebarContent({
               onOpenChange={onPopoverOpenChange}
             />
           ) : null}
-          {showCoverage && (
-            <span className="inline-flex min-w-0 flex-1 items-center justify-center gap-1.5">
-              <ProgressRingSvg
-                value={visible.length}
-                max={Math.max(visible.length, erpModules.length)}
-                size={16}
-                strokeWidth={2.2}
-                tone="accent"
-              />
-              <span className={cn(chromeText.xs, 'truncate font-medium tabular-nums text-ink3')}>
-                {visible.length}/{erpModules.length} suites
-              </span>
-            </span>
-          )}
           <ErpSidebarHelpPopover
             collapsed={collapsed}
             showTooltips={showTooltips}
@@ -433,42 +384,18 @@ export function ErpSidebarContent({
         )
       ) : (
         <>
-          {learnSlot && learnTop && <LearnSectionSlot>{learnSlot}</LearnSectionSlot>}
-          <div className="flex flex-col gap-0.5">
-            <RailLink
-              label="Home"
-              icon={HomeIcon}
-              chord="h"
-              href={ERP_PATHS.workspace}
-              alias={ERP_PATHS.home}
-              exact
-              hue="indigo"
-              collapsed={collapsed}
-              showTooltips={showTooltips}
-              onSelect={handleSelect}
-            />
-            {!isGuest && (
-              <RailLink
-                label="Apps"
-                icon={LayoutGridIcon}
-                chord="a"
-                href={ERP_PATHS.apps}
-                exact
-                hue="indigo"
-                collapsed={collapsed}
-                showTooltips={showTooltips}
-                onSelect={handleSelect}
-              />
-            )}
-            <AdminLinks
-              collapsed={collapsed}
-              showTooltips={showTooltips}
-              showConsole={false}
-              showPlatform={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
-              onSelect={handleSelect}
-            />
-          </div>
-
+          <RailLink
+            label="Home"
+            icon={HomeIcon}
+            chord="h"
+            href={ERP_PATHS.workspace}
+            alias={ERP_PATHS.home}
+            exact
+            hue="indigo"
+            collapsed={collapsed}
+            showTooltips={showTooltips}
+            onSelect={handleSelect}
+          />
           <PinnedScreens
             collapsed={collapsed}
             showTooltips={showTooltips}

@@ -237,8 +237,10 @@ export function WorkspaceSwitcher({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 transition-colors hover:bg-surface-200',
-            collapsed ? 'justify-center px-0' : 'px-1.5',
+            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-start transition-colors hover:bg-surface-200',
+            collapsed
+              ? 'justify-center px-0'
+              : 'rounded-lg border border-border-muted bg-surface-100 px-2 py-1.5',
           )}
           aria-label={`Workspace: ${name}. Switch workspace`}
         >
@@ -255,7 +257,9 @@ export function WorkspaceSwitcher({
                 <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
                   {name}
                 </span>
-                <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
+                {subtitle && (
+                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
+                )}
               </span>
               <ChevronsUpDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
             </>

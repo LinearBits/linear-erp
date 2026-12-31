@@ -311,15 +311,20 @@ describe('Unified ERP shell integration', () => {
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith(href);
   });
 
-  it('shows suite coverage only inside a signed-in workspace', () => {
-    window.history.replaceState(null, '', '/erp');
+  it('keeps workspace navigation and screen filtering in the ERP rail across account states', () => {
+    window.history.replaceState(null, '', '/erp/workspace');
+    navMock.canLaunchPlatformAdmin = true;
     const { rerender } = render(<ErpSidebarContent collapsed={false} />);
-    expect(screen.getByLabelText('Workspace suite coverage')).toBeTruthy();
+    const rail = within(screen.getByRole('navigation', { name: 'Workspace apps' }));
+    expect(rail.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+    expect(rail.queryByRole('link', { name: 'Apps' })).toBeNull();
+    expect(rail.queryByRole('link', { name: 'Platform Admin' })).toBeNull();
+    expect(screen.getByRole('searchbox', { name: 'Find a screen' })).toBeTruthy();
     navMock.guest = true;
     navMock.accountId = '';
     rerender(<ErpSidebarContent collapsed={false} />);
-    expect(screen.queryByLabelText('Workspace suite coverage')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Switch workspace/ })).toBeNull();
   });
 
   it('gives guests a Sign in row and switches between Tech Prep and Jobs only via ProductSwitcher', () => {

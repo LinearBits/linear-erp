@@ -94,7 +94,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
   const session = useErpSession();
   const host = usePlatformHostValue('erp');
   const prefs = useErpPrefs();
-  const roomyHeader = useMediaQuery('(min-width: 1024px)');
+  const compactHeader = useMediaQuery('(max-width: 1023px)');
   const registeredModules = useRegisteredModules();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [roleAccessOpen, setRoleAccessOpen] = useState(false);
@@ -205,12 +205,13 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       data-density={prefs.density}
       data-width={prefs.contentWidth}
     >
-      {/* Below this the header puts page actions on a second row, too much for two buttons. */}
-      {roomyHeader && (
-        <AppHeaderActions>
-          <ErpHeaderActions onOpenShortcuts={chrome.openShortcuts} />
-        </AppHeaderActions>
-      )}
+      <AppHeaderActions>
+        <ErpHeaderActions
+          key={compactHeader ? 'compact' : 'wide'}
+          compact={compactHeader}
+          onOpenShortcuts={chrome.openShortcuts}
+        />
+      </AppHeaderActions>
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
       <ErpSignInAgainNotice tenantId={activeTenantId} />
       <ErpBackupNotice />
