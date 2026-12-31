@@ -5,15 +5,28 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   host:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       revision: ${{ steps.host.outputs.revision }}
+      backend: ${{ steps.scope.outputs.backend }}
+      db: ${{ steps.scope.outputs.db }}
+      web: ${{ steps.scope.outputs.web }}
+      ml: ${{ steps.scope.outputs.ml }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - name: Resolve the matching LinearBits revision
         id: host
         env:
@@ -29,16 +42,61 @@ jobs:
           fi
           test -n "$revision"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
+      - name: Scope changed paths
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          backend=false
+          db=false
+          web=false
+          ml=false
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            changed="$(git diff --name-only "$BASE" HEAD)"
+            if [[ -z "$changed" ]]; then
+              backend=true; db=true; web=true; ml=true
+            else
+              while IFS= read -r file; do
+                [[ -z "$file" ]] && continue
+                case "$file" in
+                  docs/*|*.md|LICENSE*|NOTICE) continue ;;
+                  backend/db/*|backend/sqlc.yaml|backend/internal/modules/*|backend/internal/platform/*|scripts/integration-tests.mjs|scripts/integrationTests.lib.mjs)
+                    backend=true; db=true ;;
+                  backend/*)
+                    backend=true ;;
+                  web/*|packages/*|addons/*)
+                    web=true ;;
+                  ml/*)
+                    ml=true ;;
+                  .github/workflows/check.yml|Makefile)
+                    backend=true; db=true; web=true; ml=true ;;
+                  *)
+                    backend=true; web=true ;;
+                esac
+              done <<< "$changed"
+            fi
+          else
+            backend=true; db=true; web=true; ml=true
+          fi
+          {
+            echo "backend=$backend"
+            echo "db=$db"
+            echo "web=$web"
+            echo "ml=$ml"
+          } >> "$GITHUB_OUTPUT"
+          echo "Scope: backend=$backend db=$db web=$web ml=$ml"
 
   check:
     needs: host
+    if: needs.host.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: linear-erp
           persist-credentials: false
-          # The base of a pull request too: golangci-lint compares against it.
           fetch-depth: 2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -59,24 +117,22 @@ jobs:
         run: |
           go vet ./...
           go build ./...
-          go test -v ./internal/quality -run "TestArchitecture_|TestHygiene|TestSuiteBoundaries|TestRuntimeHygiene"
           go test -short ./... -count=1
       - name: golangci-lint
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           version: v2.16.0
           working-directory: linear-erp/backend
-          # Not `only-new-issues`: GitHub serves no diff of more than 300 files, and
-          # the action then reports every old issue as new. On push, lint full repo.
           args: ${{ github.event_name == 'pull_request' && '--config .golangci.yml --new-from-rev=HEAD^1' || '--config .golangci.yml' }}
 
-  # The tests behind the `integration` build tag on PostgreSQL 18 against the
-  # unified erp schema. A test that skips for want of a database fails the job.
+  # Database tests run on DB/migration PRs (and pushes to main).
+  # Full matrix also runs nightly via nightly-full-ci.yml or with `run-full-ci` label.
   check-database:
     needs: host
+    if: needs.host.outputs.db == 'true'
     name: check-database (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -124,7 +180,6 @@ jobs:
       - name: Migrate the test database
         working-directory: linear-erp
         run: MIGRATIONS_DIR="$GITHUB_WORKSPACE/linear-bits/backend/db/migrations" make backend-database
-      # The contract suite migrates its own database.
       - name: Create the API contract database
         env:
           PGPASSWORD: erp_test
@@ -137,7 +192,9 @@ jobs:
 
   check-web-ml-arch:
     needs: host
+    if: needs.host.outputs.web == 'true' || needs.host.outputs.ml == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: linear-erp
@@ -158,33 +215,24 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          # The workspace's pinned Node (sparse checkouts keep root files).
           node-version-file: linear-bits/.nvmrc
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - run: node scripts/check-arch.mjs
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
-      # The list fields and menu files need the host's toolchain: check-web checks them.
       - run: node scripts/generators/build-erp-packs.mjs --check
       - run: node addons/check-preview-notices.mjs
       - run: node --test scripts/integrationTests.test.mjs
-      # Note: addon unit tests (`addons/*/test/*.test.mjs`) import built `dist/` outputs;
-      # run them in a job that installs deps and builds each addon.
       - run: python3 ml/services/erp/tests/test_architecture.py
 
-  # The ERP web tests and the generated list fields and menu
-  # (web/apps/erp/kit/fields/, shell/menu/), on the host's toolchain at its main
-  # with the sibling repos that the host pins: the tests render the shared shell,
-  # which shows Learn, Jobs and Memory Language modules beside the ERP's.
-  check-web:
+  # Fast changed-file web checks on PRs. Full 3-shard ERP web matrix runs
+  # nightly via nightly-full-ci.yml or with the `run-full-ci` PR label.
+  check-web-fast:
     needs: host
+    if: needs.host.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+    timeout-minutes: 15
     env:
       LINEARBITS_REQUIRE_ERP_SOURCE: '1'
     steps:
@@ -192,6 +240,7 @@ jobs:
         with:
           path: linear-erp
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
@@ -237,19 +286,38 @@ jobs:
         working-directory: linear-bits
         run: |
           npm ci --no-audit --no-fund
-          npm run build:workspaces
-      - name: Generated files match web/modules
-        if: matrix.shard == 1
+          npm run build:workspaces -- --if-missing
+      - name: Generated fields and menu match web/modules
         working-directory: linear-erp
-        run: make generated
-      - name: ERP web tests (shard ${{ matrix.shard }}/3)
+        run: |
+          node scripts/generators/build-erp-fields.mjs --check
+          cd ../linear-bits/web && npx --no-install vite-node "$GITHUB_WORKSPACE/linear-erp/scripts/generators/build-erp-menu.mjs" -- --check
+      - name: Run related ERP web tests
         working-directory: linear-bits
         env:
-          SHARD: ${{ matrix.shard }}
-        run: npm exec --workspace web -- vitest run --config vitest.erp.config.ts --shard="$SHARD/3"
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          changed=()
+          if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]]; then
+            if ! git -C ../linear-erp cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              git -C ../linear-erp -c "credential.helper=!gh auth git-credential" fetch --no-tags --depth=1 origin "$BASE" 2>/dev/null || true
+            fi
+            if git -C ../linear-erp cat-file -e "$BASE^{commit}" 2>/dev/null; then
+              mapfile -d '' changed < <(git -C ../linear-erp -c core.quotepath=false diff --name-only -z --diff-filter=ACMR "$BASE" HEAD -- web packages addons | grep -zE '\.(ts|tsx)$' || true)
+            fi
+          fi
+          if (( ${#changed[@]} > 0 && ${#changed[@]} <= 40 )); then
+            abs=("${changed[@]/#/$GITHUB_WORKSPACE/linear-erp/}")
+            npm exec --workspace web -- vitest related --config vitest.erp.config.ts --run --passWithNoTests "${abs[@]}"
+          elif (( ${#changed[@]} > 40 )); then
+            echo "::notice::${#changed[@]} ERP web files changed; skipping related-test expansion. Add 'run-full-ci' label to run the full 3-shard matrix."
+          fi
 
   check-ml:
     needs: host
+    if: needs.host.outputs.ml == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -272,13 +340,10 @@ jobs:
           python-version: '3.12'
       - run: uv lock --check
       - run: uv lock --project tooling/labeling --check
-      # Every extra but `embeddings`, which brings torch and its CUDA packages;
-      # its tests skip without it.
       - run: >-
           uv sync --locked --package linearml-erp --extra api --extra ui
           --extra orchestration --extra vector --extra polars --extra monitoring
           --extra hpo --extra tf
-      # ruff and pytest are in the workspace's own group, which --package leaves out.
       - run: uv sync --locked --inexact --only-group dev
       - run: uv run --no-sync ruff check .
       - run: uv run --no-sync ruff format --check .

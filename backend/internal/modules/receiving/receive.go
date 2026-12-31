@@ -241,35 +241,12 @@ func (r *receiver) ReceivePurchaseOrder(ctx context.Context, req receivingtypes.
 			PurchaseOrderID: po.ID, PurchaseOrderStatus: po.Status,
 		}
 		if posted {
-			if !receiptLinesMatch(len(req.Lines), previousLines, func(i int, line receiptLine) bool {
-				requested := req.Lines[i]
-				lineID := strings.TrimSpace(requested.PurchaseOrderLineID)
-				productID := strings.TrimSpace(requested.ProductID)
-				variantID := strings.TrimSpace(requested.VariantID)
-				if lineID == "" && productID == "" {
-					return false
-				}
-				return line.WarehouseID == req.WarehouseID && validStockQuantity(line.Quantity) && validStockQuantity(requested.Quantity) &&
-					money.Round(line.Quantity, money.MaxDecimals) == money.Round(requested.Quantity, money.MaxDecimals) &&
-					(lineID == "" || lineID == line.PurchaseOrderLineID) &&
-					(productID == "" || productID == line.ProductID) &&
-					(variantID == "" || variantID == line.VariantID) &&
-					sameReceiptTracking(requested.Tracking, line.Tracking)
-			}) {
+			if !matchesPurchaseOrderReceipt(req, previousLines) {
 				return apperr.Conflict("receipt_id is already used with different lines")
 			}
-			decimals, err := r.currencyDecimals(txCtx, scope, head.Currency)
-			if err != nil {
-				return err
-			}
-			if out.Total, err = receiptDocumentTotal(previousLines, decimals); err != nil {
-				return err
-			}
-			if out.BillID, err = r.receipts.PostedReceiptBillID(txCtx, scope, req.ReceiptID); err != nil {
-				return err
-			}
 			out.AlreadyReceived = true
-			return nil
+			out.Total, out.BillID, err = r.replayReceipt(txCtx, scope, head, previousLines, nil)
+			return err
 		}
 		switch po.Status {
 		case "approved", "sent", "partially_received":
