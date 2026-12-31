@@ -238,7 +238,7 @@ export function EntityTableSheets({
               {canDeleteRecord(openRecord) && (
                 <Btn
                   variant="danger"
-                  className="mr-auto"
+                  className="me-auto"
                   icon={<Trash2Icon className="size-3.5" />}
                   onClick={() => onRequestDelete(openRecord)}
                 >

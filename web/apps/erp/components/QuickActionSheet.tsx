@@ -158,7 +158,7 @@ export function QuickActionSheet({
                 to={recordLink.to}
                 className={cn(
                   chromeText.sm,
-                  'mr-auto inline-flex items-center gap-1 text-[var(--eh-ink,var(--accent))] hover:underline',
+                  'me-auto inline-flex items-center gap-1 text-[var(--eh-ink,var(--accent))] hover:underline',
                 )}
               >
                 {recordLink.label}

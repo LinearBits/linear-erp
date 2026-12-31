@@ -190,7 +190,7 @@ export function TillPersonSheet({
             <>
               <Btn
                 variant="danger"
-                className="mr-auto"
+                className="me-auto"
                 onClick={() => setRemoving(true)}
                 disabled={busy || pinBusy}
               >

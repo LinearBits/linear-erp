@@ -273,7 +273,7 @@ function Answer({
         {open && blocked && (
           <section role="status" className="flex flex-col gap-1">
             <h3 className={headingCls}>Settle this first</h3>
-            <ul className={cn(chromeText.sm, 'm-0 list-disc pl-5 text-warn')}>
+            <ul className={cn(chromeText.sm, 'm-0 list-disc ps-5 text-warn')}>
               {request.blockers.map((blocker) => (
                 <li key={blocker}>{blocker}</li>
               ))}

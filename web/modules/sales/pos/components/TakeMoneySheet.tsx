@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import {
+  chromeText,
+  cn,
+  Field,
+  INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import {
   depositAmount,
   startingDeposit,
@@ -46,20 +54,32 @@ export function MethodFields({
 }) {
   return (
     <>
-      <Field label={label} required>
-        <select
-          className={cn(INPUT_CLS, 'erp-select')}
-          name="payment_method"
-          value={method}
-          onChange={(e) => onMethod(e.target.value)}
-        >
-          {methods.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      {methods.length <= 5 ? (
+        <div className="flex flex-col gap-1.5">
+          <span className={cn(chromeText.sm, 'font-medium text-ink')}>{label}</span>
+          <PillChoiceGroup
+            aria-label={label}
+            value={method}
+            onChange={onMethod}
+            options={methods.map((option) => ({ value: option.value, label: option.label }))}
+          />
+        </div>
+      ) : (
+        <Field label={label} required>
+          <select
+            className={cn(INPUT_CLS, 'erp-select')}
+            name="payment_method"
+            value={method}
+            onChange={(e) => onMethod(e.target.value)}
+          >
+            {methods.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
       {isReferenced(method) && (
         <Field label="Transfer, wallet or check number" required error={referenceError}>
           <TextInput
@@ -155,26 +175,53 @@ export function TakeMoneySheet({
         {`${money(order.left_to_pay)} of ${money(order.total)} is left to pay. The money is kept for this ${target.document === 'order' ? 'order' : 'quotation'} only.`}
       </p>
       {error && <ErpFormError>{error}</ErpFormError>}
-      <Field
-        label="Amount"
-        required
-        error={fields.errorOf('amount')}
-        hint={
-          order.asked_left > 0 && !order.layaway
-            ? `${money(order.asked_left)} of the deposit asked for is still to come.`
-            : undefined
-        }
-      >
-        <TextInput
-          name="amount"
-          inputMode="decimal"
-          autoComplete="off"
+      <div className="flex flex-col gap-1.5">
+        <Field
+          label="Amount"
           required
-          autoFocus
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </Field>
+          error={fields.errorOf('amount')}
+          hint={
+            order.asked_left > 0 && !order.layaway
+              ? `${money(order.asked_left)} of the deposit asked for is still to come.`
+              : undefined
+          }
+        >
+          <TextInput
+            name="amount"
+            inputMode="decimal"
+            autoComplete="off"
+            required
+            autoFocus
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Field>
+        {order.left_to_pay > 0 && (
+          <QuickFillChips
+            label="Quick payment amounts"
+            activeValue={amount}
+            onPick={setAmount}
+            options={[
+              ...(order.asked_left > 0 && !order.layaway && order.asked_left < order.left_to_pay
+                ? [
+                    {
+                      label: `Deposit ${money(order.asked_left)}`,
+                      value: order.asked_left.toFixed(decimals),
+                    },
+                  ]
+                : []),
+              {
+                label: '50%',
+                value: (order.left_to_pay * 0.5).toFixed(decimals),
+              },
+              {
+                label: 'Full balance',
+                value: order.left_to_pay.toFixed(decimals),
+              },
+            ]}
+          />
+        )}
+      </div>
       <MethodFields
         label="How it is paid"
         methods={methods}

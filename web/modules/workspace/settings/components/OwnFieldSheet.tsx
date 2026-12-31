@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  PillChoiceGroup,
+  TextArea,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import type { CustomFieldType, ErpCustomField } from '@erp-platform/api/customFields';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
@@ -138,19 +146,19 @@ export function OwnFieldSheet({
               Holds: {ownFieldTypeLabel(field.type)}. This cannot change once the field is added.
             </p>
           ) : (
-            <Field label="Holds" required hint="This cannot change later.">
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
+            <div className="flex flex-col gap-1.5">
+              <span className={cn(chromeText.sm, 'font-medium text-ink')}>Holds</span>
+              <PillChoiceGroup
+                aria-label="Holds"
                 value={draft.type}
-                onChange={(event) => change({ type: event.target.value as CustomFieldType })}
-              >
-                {OWN_FIELD_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+                onChange={(value) => change({ type: value as CustomFieldType })}
+                options={OWN_FIELD_TYPES.map((option) => ({
+                  value: option.value,
+                  label: option.label,
+                }))}
+              />
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>This cannot change later.</p>
+            </div>
           )}
           {draft.type === 'choice' && (
             <Field
