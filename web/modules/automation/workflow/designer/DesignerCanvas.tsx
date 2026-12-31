@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type MouseEventHandler } from 'react';
 import { Controls, Panel, ReactFlow, type Edge } from '@xyflow/react';
-import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+import { CanvasDotBackground } from '@erp/components/workflowCanvas/canvasDotGrid';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import type { WorkflowNode } from '../lib/types';
 import { CanvasHint } from './CanvasHint';

@@ -7,7 +7,7 @@ import {
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react';
-import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+import { CanvasDotBackground } from '@erp/components/workflowCanvas/canvasDotGrid';
 import type { RuleVocabulary } from '../lib/ruleFields';
 import type { DecisionGraph } from './graph';
 import { canRemove, connect, removeNode, replaceNode } from './graphEdit';

@@ -1,0 +1,59 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "useDefineForClassFields": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./standalone/*"],
+      "@erp/*": ["./apps/erp/*"],
+      "@erp-platform/*": ["./erpPlatform/*"],
+      "@linearbits/sdk": ["./node_modules/@linearbits/sdk/dist/index.d.ts"],
+      "@linearbits/sdk/addon": ["./node_modules/@linearbits/sdk/dist/addon.d.ts"],
+      "@linearbits/sdk/ui": ["./node_modules/@linearbits/sdk/dist/ui.d.ts"],
+      "@linearbits/sdk/*": ["./node_modules/@linearbits/sdk/dist/*.d.ts"],
+      "@linearbits/erp-shared/*": ["../packages/erp-shared/*"],
+      "@linearbits/industry-packs": ["../addons/industry-packs/src/index.ts"],
+      "@linearbits/industry-packs/*": ["../addons/industry-packs/src/*"],
+      "@linearbits/label-templates": ["../addons/label-templates/src/index.ts"],
+      "@linearbits/label-templates/*": ["../addons/label-templates/src/*"],
+      "@linearbits/locale-egypt": ["../addons/locale-egypt/src/index.ts"],
+      "@linearbits/locale-egypt/*": ["../addons/locale-egypt/src/*"]
+    }
+  },
+  "include": [
+    "./standalone/**/*.ts",
+    "./standalone/**/*.tsx",
+    "./apps/**/*.ts",
+    "./apps/**/*.tsx",
+    "./erpPlatform/**/*.ts",
+    "./erpPlatform/**/*.tsx",
+    "./modules/**/*.ts",
+    "./modules/**/*.tsx"
+  ],
+  "exclude": [
+    "./node_modules",
+    "./dist",
+    "./standalone/testSetup.ts",
+    "./**/*.test.ts",
+    "./**/*.test.tsx",
+    "./**/*.spec.ts",
+    "./**/*.spec.tsx"
+  ]
+}

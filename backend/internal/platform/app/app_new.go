@@ -29,6 +29,7 @@ type StandaloneOptions struct {
 	SessionResolver          platformhttp.SessionClaimsResolver
 	AllowStandaloneAuthPaths bool
 	DomainEventHook          func(ctx context.Context, event events.Event)
+	WrapHTTPHandler          func(http.Handler) http.Handler
 }
 
 func New(cfg platformcfg.Config) (application *Application, err error) {
@@ -159,9 +160,14 @@ func NewWithOptions(cfg platformcfg.Config, opts StandaloneOptions) (application
 	router, jobHealth, impersonationAuditWriter, jobStatusesSlot := stack.router, stack.jobHealth, stack.impersonationAuditWriter, stack.jobStatusesSlot
 	wsHubCancel := stack.wsHubCancel
 
+	handler := http.Handler(router)
+	if opts.WrapHTTPHandler != nil {
+		handler = opts.WrapHTTPHandler(router)
+	}
+
 	srv := &http.Server{
 		Addr:              ":" + cfg.HTTPPort,
-		Handler:           router,
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       cfg.HTTPReadTimeout,
 		WriteTimeout:      cfg.HTTPWriteTimeout,
@@ -241,6 +247,11 @@ func NewWithOptions(cfg platformcfg.Config, opts StandaloneOptions) (application
 		ownsDBPools:    infra.OwnsDBPools,
 		bypassDB:       infra.BypassDB,
 		ownsBypassDB:   infra.OwnsBypassDB,
+		dbPool:         infra.DBPool,
+		services:       core.services,
+		jwtMgr:         core.jwtMgr,
+		router:         router,
+		operations:     stack.operations,
 		rdb:            rdb,
 		eventBus:       eventBus,
 		jobRunner:      jobRunner,

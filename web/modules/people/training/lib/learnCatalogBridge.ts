@@ -1,4 +1,4 @@
-import { apiUrl } from '@linearbits/shared/api/request';
+import { serviceApiUrl } from '@linearbits/shared/api/request';
 import { learnCourseHref, learnTrainingCode } from '@erp/kit/learnTraining';
 import { sendJson } from '@erp-platform/api/http';
 
@@ -81,7 +81,7 @@ export function parseLearnCatalogForTraining(raw: unknown): LearnCatalogTraining
 export async function fetchLearnCatalogForTraining(
   signal?: AbortSignal,
 ): Promise<readonly LearnCatalogTrainingCourse[]> {
-  const res = await fetch(apiUrl('/api/content/catalog?view=index'), {
+  const res = await fetch(serviceApiUrl('learn', '/api/content/catalog?view=index'), {
     method: 'GET',
     credentials: 'include',
     ...(signal ? { signal } : {}),

@@ -1,5 +1,5 @@
 import type { Edge } from '@xyflow/react';
-import { applyEdgeAppearance } from '@/lib/canvas/edgeAppearance';
+import { applyEdgeAppearance } from '@erp/components/workflowCanvas/edgeAppearance';
 import { exitChoices, exitTarget } from '../lib/graphConnections';
 import { ERROR_PORT, exitsOf } from '../lib/stepKinds';
 import type { WorkflowEdge, WorkflowNode, WorkflowPort } from '../lib/types';
