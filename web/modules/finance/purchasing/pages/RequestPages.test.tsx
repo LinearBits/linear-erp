@@ -1,9 +1,12 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentType, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import {
+  invalidateErpResources,
+  resetErpResourcesForTests,
+} from '@erp-platform/api/useErpResource';
 import { addDays, localIsoDay, setCompanyTimeZone } from '@erp/kit/days';
 import NewRequestPage from './NewRequestPage';
 import RequestPage from './RequestPage';
@@ -98,6 +101,54 @@ function serve(request: Record<string, unknown> = REQUEST) {
 }
 
 describe('RequestPage', () => {
+  it('preserves buyer choices on a header refresh and resets them for changed lines', async () => {
+    serve();
+    show(RequestPage, '/request?id=r1');
+    const quantity = () => screen.getByRole('spinbutton', { name: 'Quantity of Cola' });
+    await screen.findByText('For the new shelf');
+    fireEvent.change(quantity(), { target: { value: '12' } });
+    serve({ ...REQUEST, notes: 'Updated notes', updated_at: '2' });
+    act(() => invalidateErpResources('entity:PurchaseRequest:'));
+    await screen.findByText('Updated notes');
+    expect(quantity()).toHaveProperty('value', '12');
+
+    serve({ ...REQUEST, notes: 'Updated lines', items: [{ ...REQUEST.items[0], quantity: 6 }] });
+    act(() => invalidateErpResources('entity:PurchaseRequest:'));
+    await screen.findByText('Updated lines');
+    expect(quantity()).toHaveProperty('value', '6');
+  });
+
+  it('keeps one submission in flight when a refresh replaces the editable lines', async () => {
+    const initial = { ...REQUEST, items: [REQUEST.items[0]] };
+    serve(initial);
+    let finish!: (result: unknown) => void;
+    api.callErpFunction.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    show(RequestPage, '/request?id=r1');
+    const draft = () => screen.getByRole('button', { name: 'Draft purchase order' });
+    await screen.findByText('For the new shelf');
+    await waitFor(() => expect(draft()).toHaveProperty('disabled', false));
+    fireEvent.click(draft());
+    serve({
+      ...initial,
+      updated_at: '2',
+      notes: 'Changed during submission',
+      items: [{ ...REQUEST.items[0], quantity: 20 }],
+    });
+    act(() => invalidateErpResources('entity:PurchaseRequest:'));
+    await screen.findByText('Changed during submission');
+    expect(draft()).toHaveProperty('disabled', true);
+    fireEvent.click(draft());
+    expect(api.callErpFunction).toHaveBeenCalledOnce();
+    await act(async () =>
+      finish({ status: 'ordered', orders: [{ id: 'o1', order_number: 'PO-1' }] }),
+    );
+    expect(await screen.findByRole('link', { name: 'PO-1' })).toBeTruthy();
+  });
+
   it('applies one vendor to selected waiting lines when the product lookup fails', async () => {
     serve();
     api.fetchEntitiesById.mockRejectedValue(new Error('Product lookup failed'));
