@@ -1,6 +1,15 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { UserPlusIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  FormProgressPill,
+  SyntaxClauseChip,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
@@ -146,10 +155,19 @@ export function InviteSheet({
 
   const pickedChoices = picked.flatMap((key) => choices.find(key) ?? []);
   const invited = state.kind === 'invited' || state.kind === 'renewed' ? state.invitation : null;
+  const emailValid = EMAIL_RE.test(email.trim().toLowerCase());
+  const requiredDone = (emailValid ? 1 : 0) + (picked.length > 0 ? 1 : 0);
   return (
     <Sheet
       open={state.kind !== 'closed'}
       onClose={busy ? () => undefined : close}
+      onSubmitShortcut={
+        invited
+          ? undefined
+          : () => {
+              if (!busy && choices.builtIn.length > 0) formRef.current?.requestSubmit();
+            }
+      }
       title={
         state.kind === 'renewed'
           ? 'Invitation renewed'
@@ -210,11 +228,17 @@ export function InviteSheet({
           className="flex flex-col gap-3"
         >
           {error && <ErpFormError>{error}</ErpFormError>}
+          <FormProgressPill
+            completed={requiredDone}
+            total={2}
+            nextLabel={!emailValid ? 'Valid email' : picked.length === 0 ? 'At least one role' : undefined}
+          />
           {choices.builtIn.length === 0 && (
             <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>
           )}
           <Field
             label="Email"
+            afterLabel={<SyntaxClauseChip>login</SyntaxClauseChip>}
             required
             error={emailError}
             hint={

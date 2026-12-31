@@ -1,5 +1,13 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  LivePreviewBlock,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { WorkflowGraphError } from '../lib/errors';
@@ -25,6 +33,7 @@ export function NewWorkflowSheet({
 }) {
   const toast = useToast();
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   const [start, setStart] = useState<StartSettings>(() => newStart(event, entity));
@@ -62,6 +71,9 @@ export function NewWorkflowSheet({
       subtitle="It starts turned off: add its steps, then turn it on."
       busy={busy}
       dirty={name.trim() !== ''}
+      onSubmitShortcut={() => {
+        if (!busy) formRef.current?.requestSubmit();
+      }}
       footer={
         <>
           <SheetCancel />
@@ -72,6 +84,7 @@ export function NewWorkflowSheet({
       }
     >
       <form
+        ref={formRef}
         id={formId}
         noValidate
         className="flex flex-col gap-3"
@@ -99,9 +112,11 @@ export function NewWorkflowSheet({
             manualRecordType={manualRecordType}
             onManualRecordType={setManualRecordType}
           />
-          <p aria-live="polite" className={cn(chromeText.sm, 'm-0 text-ink2')}>
-            {missing ? '' : `${startWords(start)}.`}
-          </p>
+          <LivePreviewBlock label="Rule summary">
+            <p aria-live="polite" className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              {missing ? 'Complete the trigger options above to preview.' : `${startWords(start)}.`}
+            </p>
+          </LivePreviewBlock>
         </section>
         {tried && missing && <Alert tone="bad">{missing}</Alert>}
         {problem && <Alert tone="bad">{problem}</Alert>}

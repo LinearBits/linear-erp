@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDownIcon, Undo2Icon } from 'lucide-react';
-import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { chromeText, cn, focusRing, FormProgressPill, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ErpEntityField } from '@erp/kit/entity';
 import type { FormDraft } from '@erp/kit/formDraft';
 import { rowsSpec } from '@erp/kit/rows';
@@ -36,25 +36,29 @@ export function EntityFormReview({
     restoreFocus.current = false;
     (undoButton.current ?? reviewButton.current)?.focus();
   }, [onUndo]);
-  const missing = fields.filter((field) => {
-    if (!field.required) return false;
+  const requiredFields = fields.filter((field) => field.required);
+  const missing = requiredFields.filter((field) => {
     const value = String(draft[field.key] ?? '').trim();
     return !value || (rowsSpec(field) && value === '[]');
   });
   const next = missing[0];
-  if (!next && !changed.length && !onUndo) return null;
+  if (!requiredFields.length && !changed.length && !onUndo) return null;
+  if (!next && !changed.length && !onUndo && requiredFields.length < 2) return null;
   return (
     <div
       className={cn(
         chromeText.sm,
-        'mb-2 rounded-[var(--radius)] border border-border-default bg-surface-75 p-1',
+        'mb-2 rounded-[var(--radius)] border border-border-default bg-surface-75 p-1.5',
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        {next && (
-          <button tabIndex={0} type="button" className={action} onClick={() => onJump(next)}>
-            {missing.length} required · {next.label}
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        {requiredFields.length > 0 && (
+          <FormProgressPill
+            completed={requiredFields.length - missing.length}
+            total={requiredFields.length}
+            nextLabel={next?.label}
+            onJumpNext={next ? () => onJump(next) : undefined}
+          />
         )}
         {changed.length > 0 && (
           <button

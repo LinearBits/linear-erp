@@ -130,6 +130,9 @@ export function ReviewSubmitDialog({
     <Sheet
       open={open}
       onClose={isSubmitting ? () => undefined : onClose}
+      onSubmitShortcut={() => {
+        if (!isSubmitting && rows.length > 0) void onConfirm();
+      }}
       title={title}
       subtitle={description}
       footer={
