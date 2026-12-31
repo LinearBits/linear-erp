@@ -21,6 +21,8 @@ interface LearnRailItem extends TrackNavItem {
   readonly page?: string | undefined;
   /** Nav registry entry that knows whether the viewer's plan holds the page. */
   readonly navId?: string | undefined;
+  /** Registry destination for the same page when its rail ID differs. */
+  readonly headerId?: string | undefined;
   readonly signedInOnly?: boolean | undefined;
 }
 
@@ -82,6 +84,7 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
     items: [
       {
         id: 'dashboard',
+        headerId: 'my-learning',
         chord: 'h',
         label: 'Dashboard',
         href: '/learn',
@@ -93,7 +96,7 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
   },
   {
     id: 'learn-study',
-    label: 'Learn',
+    label: 'Study spaces',
     items: [
       {
         id: 'courses',
@@ -126,6 +129,7 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
       },
       {
         id: 'full-stack',
+        headerId: 'tech',
         chord: 'f',
         label: 'Full-Stack Hub',
         href: '/learn/tech',
@@ -135,6 +139,7 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
       },
       {
         id: 'memory-system',
+        headerId: 'memory',
         chord: 'm',
         label: 'Memory System',
         href: '/learn/memory',
@@ -173,6 +178,7 @@ const LEARN_RAIL_GROUPS: readonly LearnRailGroup[] = [
       },
       {
         id: 'dojos',
+        headerId: 'dojo',
         chord: 'd',
         label: 'Game Dojos',
         href: '/learn/dojo',
@@ -257,4 +263,17 @@ export function visibleLearnRail({
         locked: item.navId !== undefined && isPlanLocked(registry.primary, item.navId),
       })),
   })).filter((group) => group.items.length > 0);
+}
+
+export function learnRailBesideHeader(
+  groups: readonly VisibleLearnRailGroup[],
+  headerIds: ReadonlySet<string>,
+): readonly VisibleLearnRailGroup[] {
+  if (!headerIds.size) return groups;
+  return groups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !headerIds.has(item.headerId ?? item.id)),
+    }))
+    .filter((group) => group.items.length > 0);
 }

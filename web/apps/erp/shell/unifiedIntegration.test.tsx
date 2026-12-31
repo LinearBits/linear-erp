@@ -730,7 +730,7 @@ describe('Unified ERP shell integration', () => {
     ['/learn/plans/plan-123', 'Plans'],
     ['/learn/dojo/duel', 'Game Dojos'],
     ['/learn/memory/rooms', 'Memory System'],
-    ['/learn/memory/code-to-pattern', 'Code to Pattern'],
+    ['/learn/memory/code-to-pattern', 'Memory System'],
     ['/learn/scratch', 'My Scratch'],
     ['/learn/analytics', 'Analytics'],
   ])('lights exactly one Tech Prep row at %s', (url, label) => {

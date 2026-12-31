@@ -10,13 +10,14 @@ import {
 import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
+import { useLearnHeaderDestinations } from '@/shell/learnHeaderDestinations';
 import { useNavRegistry } from '@/shell/navRegistryContext';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { ErpChordHud } from './ErpChordHud';
 import { GuestSignIn } from './GuestSignIn';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { LearnSectionSlot, RailLink } from './ErpSidebarLinks';
-import { visibleLearnRail } from './learnRail';
+import { learnRailBesideHeader, visibleLearnRail } from './learnRail';
 import { ProductSwitcher } from './ProductSwitcher';
 import type { TrackNavItem } from './railTypes';
 import { useNavChords } from './useNavChords';
@@ -133,6 +134,11 @@ export function TechPrepRail({
   const hasCareer = prepModules.some((m) => m.category === 'Career');
   const isCareer = hasCareer && (currentPath === '/jobs' || currentPath.startsWith('/jobs/'));
   const registry = useNavRegistry();
+  const headerIds = useLearnHeaderDestinations();
+  const learnSections =
+    !isCareer && hasLearn
+      ? visibleLearnRail({ modules: prepModules, canViewPage, isGuest, registry })
+      : [];
 
   const activeSections: ReadonlyArray<{
     readonly id: string;
@@ -152,10 +158,8 @@ export function TechPrepRail({
           items: CAREER_MORE_ITEMS,
         },
       ]
-    : hasLearn
-      ? visibleLearnRail({ modules: prepModules, canViewPage, isGuest, registry })
-      : [];
-  const chords = activeSections.flatMap((section) =>
+    : learnRailBesideHeader(learnSections, headerIds);
+  const chords = (isCareer ? activeSections : learnSections).flatMap((section) =>
     section.items.map(({ chord, label, href }) => ({ key: chord, label, href })),
   );
   if (isCareer) chords.push({ key: 't', label: 'Settings', href: '/jobs/settings' });
