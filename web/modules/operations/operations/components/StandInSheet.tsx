@@ -5,8 +5,11 @@ import {
   Chip,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   INPUT_CLS,
+  MultiPillChoiceGroup,
+  QuickFillChips,
   Skeleton,
   TextInput,
   useToast,
@@ -113,13 +116,7 @@ function StandInForm({
     event.preventDefault();
     onSubmit();
   };
-  const toggle = (type: string) =>
-    onChange({
-      ...draft,
-      types: draft.types.includes(type)
-        ? draft.types.filter((t) => t !== type)
-        : [...draft.types, type],
-    });
+  const setTypes = (types: string[]) => onChange({ ...draft, types });
   return (
     <form id={id} onSubmit={submit} className="flex flex-col gap-3">
       {(mayNameFor.length > 1 || (draft.id === '' && mayNameFor[0]?.id !== draft.approver)) && (
@@ -171,7 +168,24 @@ function StandInForm({
             onChange={(e) => onChange({ ...draft, from: e.target.value })}
           />
         </Field>
-        <Field label="Last day" required>
+        <Field
+          label="Last day"
+          required
+          quickFill={
+            <QuickFillChips
+              label="Stand-in duration presets"
+              activeValue={draft.to}
+              disabled={busy}
+              onPick={(value) => onChange({ ...draft, to: value })}
+              options={[3, 7, 14, 30].map((days) => {
+                const base = new Date(`${draft.from || list.today}T00:00:00`);
+                base.setDate(base.getDate() + days);
+                const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+                return { label: `+${days}d`, value: iso };
+              })}
+            />
+          }
+        >
           <TextInput
             type="date"
             value={draft.to}
@@ -185,24 +199,21 @@ function StandInForm({
         <summary className={cn(chromeText.sm, 'cursor-pointer py-1 font-medium text-ink2')}>
           {`Which requests: ${standInCovers(draft.types).toLowerCase()}`}
         </summary>
-        <fieldset className="mt-1 grid gap-1.5 sm:grid-cols-2" disabled={busy}>
-          <legend className={cn(chromeText.xs, 'mb-1.5 text-ink3')}>
-            Tick some to limit it to them. Requests sent from a till are never included.
-          </legend>
-          {list.record_types.map((type) => (
-            <label
-              key={type}
-              className={cn(chromeText.sm, 'flex min-h-8 items-center gap-2 text-ink')}
-            >
-              <input
-                type="checkbox"
-                checked={draft.types.includes(type)}
-                onChange={() => toggle(type)}
-              />
-              {requestLabel(type)}
-            </label>
-          ))}
-        </fieldset>
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            Select requests to limit it to them. Requests sent from a till are never included.
+          </p>
+          <MultiPillChoiceGroup
+            aria-label="Which requests the stand-in covers"
+            values={draft.types}
+            onChange={setTypes}
+            disabled={busy}
+            options={list.record_types.map((type) => ({
+              value: type,
+              label: requestLabel(type),
+            }))}
+          />
+        </div>
       </details>
     </form>
   );
@@ -297,6 +308,7 @@ export function StandInSheet({
       footer={
         draft ? (
           <>
+            <DialogShortcutHint label="to save" className="me-auto" />
             <Btn variant="quiet" disabled={busy !== ''} onClick={() => guard(() => start(null))}>
               Back
             </Btn>

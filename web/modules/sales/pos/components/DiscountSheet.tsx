@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, DialogShortcutHint, Field, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -158,6 +158,7 @@ export function LineSheet({
       }
       footer={
         <>
+          <DialogShortcutHint label="to apply" className="me-auto" />
           <Btn
             variant="danger"
             icon={<Trash2Icon className="size-3.5" />}
@@ -172,7 +173,6 @@ export function LineSheet({
               }
               onRemove();
             }}
-            className="me-auto"
           >
             {removalUnknown && unchecked ? 'Remove anyway' : 'Remove line'}
           </Btn>
@@ -381,8 +381,9 @@ export function CartDiscountSheet({
       subtitle={`Lines come to ${money(left)}`}
       footer={
         <>
+          <DialogShortcutHint label="to apply" className="me-auto" />
           {discount && (
-            <Btn variant="danger" className="me-auto" onClick={() => onApply(null)}>
+            <Btn variant="danger" onClick={() => onApply(null)}>
               Remove discount
             </Btn>
           )}

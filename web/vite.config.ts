@@ -1,0 +1,68 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { normalizePwaBase, serviceWorkerScopeForBase } from '@linearbits/shared/pwa/scope';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const base = normalizePwaBase(process.env.VITE_APP_BASE_PATH || '/erp/');
+const swScope = serviceWorkerScopeForBase(base);
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, here, '');
+  const apiTarget = env.VITE_ERP_API_URL || 'http://127.0.0.1:8081';
+
+  return {
+    base,
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: 'auto',
+        scope: swScope,
+        manifest: {
+          name: 'Linear ERP',
+          short_name: 'Linear ERP',
+          description: 'Modular business operations, finance, POS, and HR workspace.',
+          start_url: base,
+          scope: swScope,
+          display: 'standalone',
+          theme_color: '#171717',
+          background_color: '#171717',
+        },
+        workbox: {
+          navigateFallback: `${base}index.html`,
+          navigateFallbackAllowlist: [/^\/erp(?:\/|$)/],
+          navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/ws(?:\/|$)/, /^\/healthz$/],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        },
+      }),
+    ],
+    resolve: {
+      alias: {
+        '@': path.join(here, 'standalone'),
+        '@erp': path.join(here, 'apps/erp'),
+        '@erp-platform': path.join(here, 'erpPlatform'),
+        '@linearbits/erp-shared': path.resolve(here, '../packages/erp-shared'),
+        '@linearbits/industry-packs': path.resolve(here, '../addons/industry-packs/src/index.ts'),
+        '@linearbits/label-templates': path.resolve(here, '../addons/label-templates/src/index.ts'),
+        '@linearbits/locale-egypt': path.resolve(here, '../addons/locale-egypt/src/index.ts'),
+        '@linearbits/sdk/addon': path.join(here, 'node_modules/@linearbits/sdk/dist/addon.js'),
+      },
+    },
+    server: {
+      port: 5175,
+      strictPort: true,
+      proxy: {
+        '/api': { target: apiTarget, changeOrigin: true },
+        '/ws': { target: apiTarget, ws: true, changeOrigin: true },
+        '/healthz': { target: apiTarget, changeOrigin: true },
+      },
+    },
+    build: {
+      outDir: path.join(here, 'dist'),
+      emptyOutDir: true,
+    },
+  };
+});

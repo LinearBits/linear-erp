@@ -2,8 +2,31 @@ package main
 
 import (
 	"os"
+	"slices"
 	"testing"
+
+	"github.com/LinearBits/linear-bits/shared/migrate"
 )
+
+func TestMigrationModulesDefaultAndOverride(t *testing.T) {
+	def, err := migrationModules("")
+	if err != nil {
+		t.Fatalf("default modules: %v", err)
+	}
+	if !slices.Equal(def, migrate.ERPModules()) {
+		t.Fatalf("default = %v, want %v", def, migrate.ERPModules())
+	}
+	shop, err := migrationModules("shop")
+	if err != nil {
+		t.Fatalf("shop modules: %v", err)
+	}
+	if !slices.Equal(shop, migrate.ShopModules()) {
+		t.Fatalf("shop = %v, want %v", shop, migrate.ShopModules())
+	}
+	if _, err := migrationModules("nonexistent"); err == nil {
+		t.Fatal("expected error for unknown migration module")
+	}
+}
 
 func TestValidateIntegrationMigrationTarget(t *testing.T) {
 	const integrationDSN = "postgres://postgres@localhost:5432/linearbits_integration?sslmode=disable"

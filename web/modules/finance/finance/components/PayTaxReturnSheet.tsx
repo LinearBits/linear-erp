@@ -1,5 +1,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  INPUT_CLS,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { createRetryKey } from '@erp/kit/retryKey';
@@ -131,6 +142,7 @@ export function PayTaxReturnSheet({
       }
       footer={
         <>
+          <DialogShortcutHint label="to record" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -156,8 +168,20 @@ export function PayTaxReturnSheet({
         <Field
           label="Amount"
           required
+          afterLabel={<SyntaxClauseChip>{currency}</SyntaxClauseChip>}
           hint={`${formatMoney(due.outstanding, currency)} is left on the return.`}
           error={errorOf('amount')}
+          quickFill={
+            <QuickFillChips
+              label="Tax payment amount presets"
+              activeValue={draft.amount}
+              onPick={(value) => edit('amount')(value)}
+              options={[
+                { label: '50%', value: (due.outstanding * 0.5).toFixed(decimals) },
+                { label: 'Full', value: due.outstanding.toFixed(decimals) },
+              ]}
+            />
+          }
         >
           <TextInput
             inputMode="decimal"
@@ -200,7 +224,27 @@ export function PayTaxReturnSheet({
             ))}
           </select>
         </Field>
-        <Field label="Date" required error={errorOf('date')}>
+        <Field
+          label="Date"
+          required
+          error={errorOf('date')}
+          quickFill={
+            <QuickFillChips
+              label="Quick payment dates"
+              activeValue={draft.date}
+              onPick={(value) => edit('date')(value)}
+              options={[0, -1, -7].map((offset) => {
+                const d = new Date();
+                d.setDate(d.getDate() + offset);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return {
+                  label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
+                  value: iso,
+                };
+              })}
+            />
+          }
+        >
           <TextInput
             type="date"
             value={draft.date}

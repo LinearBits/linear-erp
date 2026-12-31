@@ -5,6 +5,7 @@ import {
   cn,
   Field,
   INPUT_CLS,
+  QuickFillChips,
   TextArea,
   TextInput,
   useToast,
@@ -180,15 +181,28 @@ export function ReleaseDepositSheet({
             ? `${formatMoney(most, order.currency)} is held for the customer. What you keep becomes income of the company. Check the terms the customer agreed to first.`
             : `${formatMoney(most, order.currency)} is held for the customer.`}
         </p>
-        <Field label={`Amount (${order.currency})`} required error={errorOf('amount')}>
-          <TextInput
-            inputMode="decimal"
-            autoComplete="off"
-            name="amount"
-            value={form.amount}
-            onChange={(e) => set('amount')(e.target.value)}
-          />
-        </Field>
+        <div className="flex flex-col gap-1.5">
+          <Field label={`Amount (${order.currency})`} required error={errorOf('amount')}>
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              name="amount"
+              value={form.amount}
+              onChange={(e) => set('amount')(e.target.value)}
+            />
+          </Field>
+          {most > 0 && (
+            <QuickFillChips
+              label="Quick deposit amounts"
+              activeValue={form.amount}
+              onPick={set('amount')}
+              options={[
+                { label: '50%', value: (most * 0.5).toFixed(decimals) },
+                { label: 'Full amount', value: most.toFixed(decimals) },
+              ]}
+            />
+          )}
+        </div>
         <Field
           label={keeping ? 'Income account' : 'Paid from'}
           required

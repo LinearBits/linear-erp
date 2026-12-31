@@ -49,7 +49,9 @@ vi.mock('@xyflow/react', async (importOriginal) => ({
   Panel: ({ children }: { readonly children?: ReactNode }) => <div>{children}</div>,
   useReactFlow: () => server.flow,
 }));
-vi.mock('@/lib/canvas/canvasDotGrid', () => ({ CanvasDotBackground: () => null }));
+vi.mock('@erp/components/workflowCanvas/canvasDotGrid', () => ({
+  CanvasDotBackground: () => null,
+}));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => {
   const toaster = { push: server.toast };
   return {

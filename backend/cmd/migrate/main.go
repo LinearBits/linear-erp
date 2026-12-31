@@ -70,7 +70,11 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("resolve migrations: %w", err)
 	}
-	tree := migrate.Tree(migFS)
+	modules, err := migrationModules(os.Getenv(migrate.ModulesEnv))
+	if err != nil {
+		return fmt.Errorf("migration modules: %w", err)
+	}
+	tree := migrate.TreeWithModules(migFS, modules)
 
 	// One deadline covers the lock wait and every pending migration. A long
 	// backfill has no statement timeout on purpose, so the deadline is generous
@@ -132,6 +136,15 @@ func pendingForDryRun(ctx context.Context, pool *pgxpool.Pool, tree *migrate.Run
 		return nil, err
 	}
 	return tree.Versions()
+}
+
+// migrationModules resolves MIGRATION_MODULES for standalone ERP migrations,
+// defaulting to migrate.ERPModules() (base + erp) when unset.
+func migrationModules(raw string) ([]string, error) {
+	if strings.TrimSpace(raw) == "" {
+		return migrate.ERPModules(), nil
+	}
+	return migrate.ParseModules(raw)
 }
 
 func integrationMigrationGuardRequired() bool {

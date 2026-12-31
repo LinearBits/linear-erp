@@ -70,7 +70,7 @@ function SectionCard({
   const first = order[0];
   const shown = everyPage ? order : order.slice(0, PREVIEW_PAGES);
   return (
-    <article className="flex h-full flex-col rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)] transition-colors hover:border-[var(--eh-line)] motion-reduce:transition-none">
+    <article className="erp-card flex h-full flex-col border p-4 motion-reduce:transition-none">
       <header className="flex items-start gap-2.5">
         <SectionIcon section={section} />
         <div className="min-w-0 flex-1">

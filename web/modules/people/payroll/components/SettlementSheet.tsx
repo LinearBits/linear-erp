@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import { CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  PillChoiceGroup,
+  TextArea,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -125,23 +133,25 @@ export function SettlementSheet({
             <legend className={cn(chromeText.xs, 'px-1 font-medium text-ink2')}>
               Line {index + 1}
             </legend>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Field label="Type">
-                <select
-                  className={INPUT_CLS}
-                  value={line.type}
-                  onChange={(e) => {
-                    const type = TYPED_LINES.find((t) => t.value === e.target.value)?.value;
-                    if (type) change(line.key, { type, taxable: type === 'other_pay' });
-                  }}
+            <div className="grid gap-2">
+              <div className="flex flex-col gap-1">
+                <span
+                  id={`settlement-type-${line.key}`}
+                  className={cn(chromeText.xs, 'font-medium text-ink2')}
                 >
-                  {TYPED_LINES.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  Type
+                </span>
+                <PillChoiceGroup
+                  aria-labelledby={`settlement-type-${line.key}`}
+                  value={line.type}
+                  showIndicator={false}
+                  onChange={(type) => change(line.key, { type, taxable: type === 'other_pay' })}
+                  options={TYPED_LINES.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                  }))}
+                />
+              </div>
               <Field
                 label="Amount"
                 required

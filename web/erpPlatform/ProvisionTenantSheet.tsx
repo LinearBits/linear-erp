@@ -1,13 +1,18 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import {
   Btn,
   Chip,
+  DialogTemplateRail,
   Field,
-  INPUT_CLS,
+  FormProgressPill,
+  LivePreviewBlock,
+  PillChoiceGroup,
   Sheet,
   SheetCancel,
+  SyntaxClauseChip,
   TextInput,
   useToast,
+  type DialogTemplateItem,
 } from '@linearbits/sdk/ui';
 import { CountryFields, countryReady, countryRequest, type CountryChoice } from './CountryFields';
 import { checkTenantHostAvailability, provisionNewTenant } from './api/platformApi';
@@ -17,6 +22,60 @@ import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft
 const NO_PLACE: CountryChoice = { country: '', other: false, currency: '' };
 const DEFAULT_INDUSTRY = 'retail';
 const DISCARD_BODY = 'Closing discards the details you entered for this workspace.';
+
+const INDUSTRY_TEMPLATES: readonly (DialogTemplateItem & {
+  readonly id: string;
+  readonly sampleName: string;
+})[] = [
+  {
+    id: 'retail',
+    badge: 'RETAIL',
+    badgeTone: 'accent',
+    title: 'Retail & POS',
+    description: 'Barcode catalog, inventory ledger, receipts, gift cards, and till sessions.',
+    sampleName: 'Spice House Market',
+  },
+  {
+    id: 'fnb',
+    badge: 'F&B',
+    badgeTone: 'warn',
+    title: 'Café / Restaurant',
+    description: 'Modifiers, split checks, shift tips, recipe stock, and table orders.',
+    sampleName: 'Roast & Crumb Café',
+  },
+  {
+    id: 'wholesale',
+    badge: 'B2B',
+    badgeTone: 'good',
+    title: 'B2B Wholesale',
+    description: 'Quotes, credit terms, purchase orders, tiered pricing, and multi-warehouse.',
+    sampleName: 'Northline Supply Co',
+  },
+  {
+    id: 'ecommerce',
+    badge: 'WEB',
+    badgeTone: 'accent',
+    title: 'E-commerce / Online',
+    description: 'Storefront checkout, fulfillment batches, returns, and tax zones.',
+    sampleName: 'Kindred Goods',
+  },
+  {
+    id: 'services',
+    badge: 'SVC',
+    badgeTone: 'muted',
+    title: 'Services & Bookings',
+    description: 'Appointments, retainers, time tracking, milestone invoices, and deposits.',
+    sampleName: 'Meridian Studio',
+  },
+];
+
+function slugifyHost(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 48);
+}
 
 /**
  * The platform console's form for a new tenant workspace. The operator names
@@ -37,6 +96,7 @@ export function ProvisionTenantSheet({
   const [storeName, setStoreName] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
   const [host, setHost] = useState('');
+  const [hostEdited, setHostEdited] = useState(false);
   const [industry, setIndustry] = useState(DEFAULT_INDUSTRY);
   const [place, setPlace] = useState(NO_PLACE);
   const [phone, setPhone] = useState('');
@@ -60,12 +120,41 @@ export function ProvisionTenantSheet({
     setStoreName('');
     setOwnerEmail('');
     setHost('');
+    setHostEdited(false);
     setIndustry(DEFAULT_INDUSTRY);
     setPlace(NO_PLACE);
     setPhone('');
     setHostCheck(null);
     onClose();
   };
+
+  const completedRequired = [
+    storeName.trim(),
+    ownerEmail.trim(),
+    host.trim(),
+    countryReady(place) ? 'ok' : '',
+  ].filter(Boolean).length;
+  const nextRequiredLabel = !storeName.trim()
+    ? 'Store name'
+    : !ownerEmail.trim()
+      ? 'Owner email'
+      : !host.trim()
+        ? 'Subdomain host'
+        : !countryReady(place)
+          ? 'Country & currency'
+          : undefined;
+
+  const canSubmit =
+    !busy &&
+    Boolean(storeName.trim()) &&
+    Boolean(host.trim()) &&
+    Boolean(ownerEmail.trim()) &&
+    countryReady(place);
+
+  const selectedIndustry = useMemo(
+    () => INDUSTRY_TEMPLATES.find((item) => item.id === industry) ?? INDUSTRY_TEMPLATES[0]!,
+    [industry],
+  );
 
   const handleCheckHost = async () => {
     const clean = host
@@ -118,18 +207,69 @@ export function ProvisionTenantSheet({
         busy={busy}
         title="Provision new tenant workspace"
         subtitle="Creates a tenant, initial company, chart of accounts, and default tax/industry setup."
+        defaultSideRailOpen
+        sideRailToggleLabel="Templates"
+        sideRailCount={INDUSTRY_TEMPLATES.length}
+        sideRail={
+          <DialogTemplateRail
+            title="Industry templates"
+            items={INDUSTRY_TEMPLATES}
+            activeId={industry}
+            onSelect={(item) => {
+              setIndustry(item.id);
+              const tpl = INDUSTRY_TEMPLATES.find((entry) => entry.id === item.id);
+              if (tpl && !storeName.trim()) {
+                setStoreName(tpl.sampleName);
+                if (!hostEdited) setHost(slugifyHost(tpl.sampleName));
+              }
+            }}
+          />
+        }
+        onSubmitShortcut={() => {
+          if (canSubmit) {
+            void handleProvision({ preventDefault: () => undefined } as FormEvent);
+          }
+        }}
+        footer={
+          <>
+            <SheetCancel />
+            <Btn
+              type="submit"
+              form="provision-tenant-form"
+              variant="primary"
+              loading={busy}
+              disabled={!canSubmit}
+            >
+              {busy ? 'Provisioning…' : 'Provision workspace'}
+            </Btn>
+          </>
+        }
       >
-        <form onSubmit={(e) => void handleProvision(e)} className="flex flex-col gap-3">
-          <Field label="Store / workspace name">
+        <form
+          id="provision-tenant-form"
+          onSubmit={(e) => void handleProvision(e)}
+          className="flex flex-col gap-3.5"
+        >
+          <FormProgressPill completed={completedRequired} total={4} nextLabel={nextRequiredLabel} />
+          <Field label="Store / workspace name" required>
             <TextInput
               value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value;
+                setStoreName(next);
+                if (!hostEdited) {
+                  setHost(slugifyHost(next));
+                  setHostCheck(null);
+                }
+              }}
               placeholder="e.g. Spice House Market"
               required
             />
           </Field>
           <Field
             label="Owner email"
+            afterLabel={<SyntaxClauseChip>admin</SyntaxClauseChip>}
+            required
             hint="The owner signs in with LinearBits at this address and runs the workspace."
           >
             <TextInput
@@ -140,11 +280,21 @@ export function ProvisionTenantSheet({
               required
             />
           </Field>
-          <Field label="Subdomain host" hint="Lowercase letters, numbers, and hyphens.">
+          <Field
+            label="Subdomain host"
+            afterLabel={
+              <SyntaxClauseChip tone={hostEdited ? 'muted' : 'accent'}>
+                {hostEdited ? 'custom' : 'auto'}
+              </SyntaxClauseChip>
+            }
+            required
+            hint="Lowercase letters, numbers, and hyphens."
+          >
             <div className="flex gap-2">
               <TextInput
                 value={host}
                 onChange={(e) => {
+                  setHostEdited(true);
                   setHost(e.target.value);
                   setHostCheck(null);
                 }}
@@ -172,41 +322,39 @@ export function ProvisionTenantSheet({
               </div>
             )}
           </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Industry">
-              <select
-                className={INPUT_CLS}
-                value={industry}
-                onChange={(e) => setIndustry(e.target.value)}
-              >
-                <option value="retail">Retail</option>
-                <option value="fnb">Café / Restaurant</option>
-                <option value="wholesale">B2B Wholesale</option>
-                <option value="ecommerce">E-commerce / Online</option>
-                <option value="services">Services & Bookings</option>
-              </select>
-            </Field>
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
+                Industry
+              </span>
+              <SyntaxClauseChip>preset</SyntaxClauseChip>
+            </div>
+            <PillChoiceGroup
+              aria-label="Industry"
+              value={industry}
+              onChange={setIndustry}
+              options={INDUSTRY_TEMPLATES.map((item) => ({
+                value: item.id,
+                label: item.title,
+              }))}
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <CountryFields value={place} onChange={setPlace} />
             <Field label="Phone">
               <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} />
             </Field>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <SheetCancel />
-            <Btn
-              type="submit"
-              variant="primary"
-              disabled={
-                busy ||
-                !storeName.trim() ||
-                !host.trim() ||
-                !ownerEmail.trim() ||
-                !countryReady(place)
-              }
-            >
-              {busy ? 'Provisioning…' : 'Provision workspace'}
-            </Btn>
-          </div>
+          <LivePreviewBlock
+            label="Provisioning preview"
+            lockedHint="Use options above to edit"
+            lines={[
+              `workspace  "${storeName.trim() || 'your-store'}"`,
+              `url        https://${host.trim().toLowerCase() || 'subdomain'}.linearbits.app`,
+              `owner      ${ownerEmail.trim().toLowerCase() || 'owner@example.com'}`,
+              `template   ${selectedIndustry.title}`,
+            ]}
+          />
         </form>
       </Sheet>
       {prompt}

@@ -4,9 +4,11 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   focusRing,
   INPUT_CLS,
+  QuickFillChips,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -143,6 +145,7 @@ export function AssignRoleSheet({
       subtitle="In this company, beside the roles they already have. What each role allows adds up."
       footer={
         <>
+          <DialogShortcutHint label="to assign" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -295,7 +298,26 @@ export function AssignRoleSheet({
           disabled={busy}
           onChange={setBranches}
         />
-        <Field label="Ends on" hint="Leave empty for a role that does not end.">
+        <Field
+          label="Ends on"
+          hint="Leave empty for a role that does not end."
+          quickFill={
+            <QuickFillChips
+              label="Role duration presets"
+              activeValue={ends}
+              onPick={setEnds}
+              options={[
+                ...[30, 90, 365].map((days) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + days);
+                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  return { label: days === 365 ? '+1y' : `+${days}d`, value: iso };
+                }),
+                { label: 'Never', value: '' },
+              ]}
+            />
+          }
+        >
           <TextInput type="date" value={ends} onChange={(e) => setEnds(e.target.value)} />
         </Field>
       </form>

@@ -79,30 +79,32 @@ export function ErpHomeStart() {
             <ErpScreenLink
               href={href}
               className={cn(
-                'erp-card group flex h-full min-h-16 items-center gap-3 rounded-[var(--radius)] border bg-surface-100 px-4 py-3 transition-colors hover:bg-surface-200 active:scale-[0.99]',
-                waiting
-                  ? 'border-border-brand'
-                  : 'border-border-default hover:border-border-control-hover',
+                'erp-card group flex h-full min-h-16 items-center gap-3 border px-4 py-3 active:scale-[0.99]',
+                waiting && 'border-border-brand',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border',
+                  'grid size-9 shrink-0 place-items-center rounded-[var(--erp-tile-radius)] border shadow-[var(--surface-rim,none)] transition-[border-color,color,background-color] duration-150',
                   waiting
                     ? 'border-border-brand bg-primary-solid text-primary-solid-foreground'
-                    : 'border-border-default bg-surface-75 text-foreground-light',
+                    : 'border-border-muted bg-surface-75 text-foreground-light group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]',
                 )}
               >
-                <Icon className="size-[18px]" strokeWidth={1.5} />
+                <Icon className="size-[18px]" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-medium text-foreground">{title}</span>
-                <span className={cn(chromeText.xs, 'block text-foreground-light')}>{hint}</span>
+                <span className="block text-[14px] leading-snug font-medium tracking-[-0.01em] text-foreground">
+                  {title}
+                </span>
+                <span className={cn(chromeText.xs, 'line-clamp-2 text-foreground-light')}>
+                  {hint}
+                </span>
               </span>
               <ArrowRightIcon
                 aria-hidden="true"
-                className="size-4 shrink-0 text-foreground-lighter transition-colors group-hover:text-foreground rtl:-scale-x-100"
+                className="size-3.5 shrink-0 text-foreground-lighter opacity-60 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
               />
             </ErpScreenLink>
           </li>

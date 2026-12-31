@@ -1,0 +1,133 @@
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+@import './tokens.css';
+@import 'tailwindcss/theme.css' theme(inline reference);
+@import '@linearbits/design/components/tailwind-theme.css';
+@import 'tailwindcss/preflight.css';
+@import 'tailwindcss/utilities.css' source(none);
+
+@source '../../index.html';
+@source '../';
+@source '../../apps/erp';
+@source '../../erpPlatform';
+@source '../../modules';
+@source '../../node_modules/@linearbits/design/dist';
+@source '../../node_modules/@linearbits/sdk/dist';
+@source '../../node_modules/@linearbits/shared/dist';
+@source '../../node_modules/@linearbits/shell-kit/dist';
+
+html,
+body,
+#root {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+}
+
+@supports (height: 100dvh) {
+  html,
+  body,
+  #root {
+    height: 100dvh;
+  }
+}
+
+*,
+::after,
+::before,
+::backdrop,
+::file-selector-button {
+  border-color: var(--border);
+}
+
+button,
+[role='button'] {
+  cursor: pointer;
+}
+
+.product-auth-gate {
+  min-width: 0;
+  padding: clamp(12px, 3vw, 36px);
+  color: var(--text);
+  background: var(--studio, var(--bg));
+}
+
+.product-auth-gate__card {
+  display: grid;
+  width: min(100%, 31rem);
+  min-width: 0;
+  margin: auto;
+  border: 1px solid var(--border-default, var(--border));
+  border-radius: 8px;
+  background: var(--surface-100, var(--panel));
+  text-align: start;
+}
+
+.product-auth-gate__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(18px, 4vw, 32px);
+}
+
+.product-auth-gate__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lb-landing {
+  --lp-accent: var(--accent);
+  --lp-accent-solid: var(--accent);
+  --lp-accent-fg: var(--accent-contrast);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 100%;
+  background: var(--studio);
+  color: var(--text);
+}
+
+.lb-landing__scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.lb-landing__container {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: 1.25rem;
+}
+
+.lb-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  border-bottom: 1px solid var(--border-muted);
+  background: color-mix(in oklab, var(--studio) 92%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.lb-header__inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  min-height: 3.25rem;
+}

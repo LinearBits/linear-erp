@@ -21,15 +21,27 @@
   text-align: start;
   color: var(--text);
   background: var(--surface-100, var(--surface));
+  background-image: var(--card-sheen, none);
   border: 1px solid var(--border-default, var(--border));
   border-radius: var(--erp-card-radius);
+  box-shadow: var(--card-shadow, none);
   transition:
-    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
-    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1);
+    border-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 180ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform 140ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
-.erp-overview > :is(a, button:enabled):hover {
-  border-color: var(--border-control-hover, var(--border-strong));
-  background: var(--surface-200, var(--surface-2));
+@media (hover: hover) and (pointer: fine) {
+  .erp-overview > :is(a, button:enabled):hover {
+    border-color: var(--border-control-hover, var(--border-strong));
+    background-color: color-mix(
+      in oklab,
+      var(--surface-200, var(--surface-2)) 62%,
+      var(--surface-100, var(--surface))
+    );
+    box-shadow: var(--card-shadow-hover, none);
+    transform: translateY(-1px);
+  }
 }
 .erp-overview > * > span {
   display: flex;
@@ -303,11 +315,17 @@
 
 @media (prefers-reduced-motion: reduce) {
   .erp-rail,
-  .erp-card {
+  .erp-card,
+  .erp-stat,
+  .erp-board__card,
+  .erp-overview > * {
     transition: none;
   }
   a.erp-card:hover,
-  button.erp-card:hover {
+  button.erp-card:hover,
+  a.erp-card:active,
+  button.erp-card:active,
+  .erp-overview > :is(a, button:enabled):hover {
     transform: none;
   }
 }
@@ -371,9 +389,12 @@
 .erp-card-rich {
   position: relative;
   isolation: isolate;
+  border-radius: var(--erp-card-radius);
+  box-shadow: var(--card-shadow, none);
   transition:
-    box-shadow 200ms var(--viz-ease, ease),
-    border-color 180ms var(--viz-ease, ease);
+    box-shadow 180ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 :root.dark .erp-card-rich::before {
   content: '';
@@ -382,7 +403,7 @@
   border-radius: inherit;
   pointer-events: none;
   z-index: 0;
-  background: linear-gradient(180deg, oklch(1 0 0 / 0.04) 0%, transparent 42%);
+  background: var(--card-sheen, linear-gradient(180deg, oklch(1 0 0 / 0.04) 0%, transparent 45%));
 }
 .erp-card-rich > * {
   position: relative;
@@ -390,6 +411,7 @@
 }
 .erp-card-rich:hover {
   border-color: var(--border-control-hover, var(--border-strong));
+  box-shadow: var(--card-shadow-hover, none);
 }
 
 .erp-stat,
@@ -847,11 +869,10 @@ tr:hover > td.erp-col-pinned {
 }
 
 @container erp-directory (min-width: 45rem) {
-  .erp-directory__list .erp-directory__item > div:first-child {
+  .erp-directory__list .erp-directory__item {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 
   .erp-directory__list .erp-directory__open {

@@ -157,9 +157,11 @@ describe('OwnFieldsPage', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: /Name/ }), {
       target: { value: ' Size ' },
     });
-    fireEvent.change(dialog.getByRole('combobox', { name: /Holds/ }), {
-      target: { value: 'choice' },
-    });
+    fireEvent.click(
+      within(dialog.getByRole('radiogroup', { name: /Holds/ })).getByRole('radio', {
+        name: 'One from a list',
+      }),
+    );
     fireEvent.change(dialog.getByRole('textbox', { name: /Choices/ }), {
       target: { value: 'Small\n\n Large ' },
     });

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { ArrowRightIcon } from 'lucide-react';
 import {
   Accordion,
@@ -7,6 +7,8 @@ import {
   chromeText,
   cn,
   Field,
+  LivePreviewBlock,
+  SyntaxClauseChip,
   TextInput,
 } from '@linearbits/sdk/ui';
 import { ErpStack } from '@erp/components/PageKit';
@@ -46,6 +48,7 @@ export function CreateCustomTableSheet({
   readonly onClose: () => void;
 }) {
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState('');
   const [typedSlug, setTypedSlug] = useState<string | null>(null);
   const [starter, setStarter] = useState(EMPTY);
@@ -78,6 +81,7 @@ export function CreateCustomTableSheet({
       open
       onClose={onClose}
       dirty={name.trim() !== '' || typedSlug !== null}
+      onSubmitShortcut={() => formRef.current?.requestSubmit()}
       title="New table for workflows"
       subtitle="A workflow asks it a question, such as which carrier takes a parcel, and goes on with the answer."
       footer={
@@ -94,7 +98,7 @@ export function CreateCustomTableSheet({
         </>
       }
     >
-      <form id={formId} onSubmit={submit} noValidate>
+      <form ref={formRef} id={formId} onSubmit={submit} noValidate>
         <ErpStack>
           <Field
             label="What do you call it?"
@@ -115,8 +119,7 @@ export function CreateCustomTableSheet({
             onChange={setStarter}
           />
           {selectedStarter && (
-            <section className="flex flex-col gap-1.5">
-              <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>What it decides</h3>
+            <LivePreviewBlock label="What it decides">
               <ol
                 className={cn(chromeText.xs, 'm-0 flex list-decimal flex-col gap-1 ps-5 text-ink2')}
               >
@@ -124,12 +127,17 @@ export function CreateCustomTableSheet({
                   <li key={row}>{row}</li>
                 ))}
               </ol>
-            </section>
+            </LivePreviewBlock>
           )}
           <Accordion>
             <AccordionItem title="For developers">
               <Field
                 label="Key"
+                afterLabel={
+                  <SyntaxClauseChip tone={typedSlug === null ? 'accent' : 'muted'}>
+                    {typedSlug === null ? 'auto' : 'custom'}
+                  </SyntaxClauseChip>
+                }
                 hint={`Workflows store ${ruleKey}. It cannot be changed later.`}
                 error={slugProblem}
               >

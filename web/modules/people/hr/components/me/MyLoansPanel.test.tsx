@@ -60,7 +60,11 @@ describe('MyLoansPanel', () => {
     const send = within(sheet).getByRole('button', { name: 'Send request' });
     fireEvent.click(send);
     expect(within(sheet).getByText('Enter how much you need.')).toBeTruthy();
-    fireEvent.change(within(sheet).getByLabelText(/What you need/), { target: { value: 'loan' } });
+    fireEvent.click(
+      within(within(sheet).getByRole('radiogroup', { name: /What you need/ })).getByRole('radio', {
+        name: 'Loan',
+      }),
+    );
     fireEvent.change(within(sheet).getByLabelText(/^Amount/), { target: { value: '500' } });
     fireEvent.change(within(sheet).getByLabelText(/each month/), { target: { value: '600' } });
     fireEvent.click(send);

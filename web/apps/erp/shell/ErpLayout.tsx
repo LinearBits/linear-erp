@@ -2,7 +2,9 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { MegaphoneIcon, Minimize2Icon, XIcon } from 'lucide-react';
 import { PlatformHostProvider } from '@linearbits/sdk';
 import { BannerStack, BannerStackProvider, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
+import { ERP_PATHS } from '@erp/erpPaths';
 import { AppHeaderActions } from '@/shell/AppHeaderContext';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { useRegisteredModules } from '@erp/components/ErpRegistry';
@@ -92,6 +94,9 @@ export function handleErpWsEvent(event: ErpWsEvent): void {
  */
 export function ErpLayout({ children }: { readonly children: ReactNode }) {
   const session = useErpSession();
+  const pathname = useAppPathname();
+  const isWorkspacesDirectory =
+    pathname === ERP_PATHS.workspaces || pathname.startsWith(`${ERP_PATHS.workspaces}/`);
   const host = usePlatformHostValue('erp');
   const prefs = useErpPrefs();
   const compactHeader = useMediaQuery('(max-width: 1023px)');
@@ -205,13 +210,15 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       data-density={prefs.density}
       data-width={prefs.contentWidth}
     >
-      <AppHeaderActions>
-        <ErpHeaderActions
-          key={compactHeader ? 'compact' : 'wide'}
-          compact={compactHeader}
-          onOpenShortcuts={chrome.openShortcuts}
-        />
-      </AppHeaderActions>
+      {!isWorkspacesDirectory && (
+        <AppHeaderActions>
+          <ErpHeaderActions
+            key={compactHeader ? 'compact' : 'wide'}
+            compact={compactHeader}
+            onOpenShortcuts={chrome.openShortcuts}
+          />
+        </AppHeaderActions>
+      )}
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
       <ErpSignInAgainNotice tenantId={activeTenantId} />
       <ErpBackupNotice />

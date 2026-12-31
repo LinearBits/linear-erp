@@ -8,6 +8,7 @@ import {
   Field,
   focusRing,
   INPUT_CLS,
+  PillChoiceGroup,
   RADIUS_CTRL,
   Skeleton,
   TextInput,
@@ -284,16 +285,21 @@ export function ShareSheet({
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </Field>
-              <Field label="As" dense>
-                <select
-                  className={SELECT_CLS}
+              <div className="flex flex-col gap-1">
+                <span id="share-role-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                  As
+                </span>
+                <PillChoiceGroup<ShareRole>
+                  aria-labelledby="share-role-label"
                   value={role}
-                  onChange={(e) => setRole(e.target.value as ShareRole)}
-                >
-                  <option value="viewer">Viewer</option>
-                  <option value="editor">Editor</option>
-                </select>
-              </Field>
+                  onChange={setRole}
+                  showIndicator={false}
+                  options={[
+                    { value: 'viewer', label: 'Viewer' },
+                    { value: 'editor', label: 'Editor' },
+                  ]}
+                />
+              </div>
               <Btn
                 ref={addRef}
                 type="submit"

@@ -27,6 +27,7 @@ import { ProductSwitcher } from './ProductSwitcher';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
+import { WorkspaceDirectoryRail } from './WorkspaceDirectoryRail';
 import { focusRailGroups, OtherAppsToggle } from './ErpRailFocus';
 import {
   groupScreenEntries,
@@ -105,8 +106,11 @@ export function ErpSidebarContent({
     }
   };
 
+  const isWorkspacesDirectory =
+    currentPath === ERP_PATHS.workspaces || currentPath.startsWith(`${ERP_PATHS.workspaces}/`);
   const isErpWorkspaceRoute =
-    currentPath === ERP_PATHS.home || currentPath.startsWith(`${ERP_PATHS.home}/`);
+    !isWorkspacesDirectory &&
+    (currentPath === ERP_PATHS.home || currentPath.startsWith(`${ERP_PATHS.home}/`));
   const enabled = bootstrap.data?.enabledModules;
   const { isGuest } = viewerAccess;
   const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
@@ -162,6 +166,27 @@ export function ErpSidebarContent({
   const focus = focusRailGroups(groups, openCategory);
   const revealed = openCategory !== null && revealedFor === openCategory;
   const learnSlot = collapsed ? null : learnSection;
+  if (isWorkspacesDirectory) {
+    return (
+      <WorkspaceDirectoryRail
+        collapsed={collapsed}
+        showTooltips={showTooltips}
+        isGuest={isGuest}
+        hasLearn={hasLearn}
+        hasCareer={hasCareer}
+        erpEnabled={erpEnabled || isWorkspacesDirectory}
+        canOpenAdmin={viewerAccess.canOpenAdmin}
+        canLaunchPlatformAdmin={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
+        sidebarBehavior={sidebarBehavior}
+        autoCollapsed={autoCollapsed}
+        navRef={navRef}
+        onChangeBehavior={onChangeBehavior}
+        onPopoverOpenChange={onPopoverOpenChange}
+        onNavigate={onNavigate}
+        onSelect={handleSelect}
+      />
+    );
+  }
   if (!isErpWorkspaceRoute) {
     return (
       <TechPrepRail

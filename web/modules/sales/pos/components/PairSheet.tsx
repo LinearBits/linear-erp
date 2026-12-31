@@ -5,8 +5,10 @@ import {
   Chip,
   chromeText,
   cn,
+  DialogShortcutHint,
   Field,
   INPUT_CLS,
+  SyntaxClauseChip,
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
@@ -218,6 +220,7 @@ export function PairSheet({
       subtitle="Pair with a code, a QR code or a tap card"
       footer={
         <>
+          {!live ? <DialogShortcutHint label="to generate" className="me-auto" /> : null}
           <SheetCancel>Close</SheetCancel>
           {live ? (
             <Btn variant="danger" onClick={() => void revoke()} loading={busy}>
@@ -306,7 +309,11 @@ export function PairSheet({
             ))}
           </select>
         </Field>
-        <Field label="Terminal name" hint="Shown in the device list, e.g. Front counter iPad.">
+        <Field
+          label="Terminal name"
+          afterLabel={<SyntaxClauseChip>optional</SyntaxClauseChip>}
+          hint="Shown in the device list, e.g. Front counter iPad."
+        >
           <TextInput
             placeholder="Front counter"
             value={label}

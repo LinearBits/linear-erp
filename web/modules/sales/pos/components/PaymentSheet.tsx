@@ -354,7 +354,7 @@ export function PaymentSheet({
           </>
         ) : unsettled ? (
           <>
-            <p role="status" className={cn(chromeText.xs, 'm-0 mr-auto text-ink2')}>
+            <p role="status" className={cn(chromeText.xs, 'm-0 me-auto text-ink2')}>
               {UNSETTLED_PAYMENT}
             </p>
             <Btn variant="good" onClick={onRetry} loading={busy} autoFocus>

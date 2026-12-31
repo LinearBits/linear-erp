@@ -1,5 +1,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogShortcutHint,
+  Field,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { erpRequest } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -138,6 +149,10 @@ export function AdjustPointsSheet({
         subtitle="Recorded in the points ledger with its reason."
         footer={
           <>
+            <DialogShortcutHint
+              label={kind === 'award' ? 'to give' : 'to take back'}
+              className="me-auto"
+            />
             <Btn variant="quiet" onClick={close} disabled={saving}>
               Cancel
             </Btn>
@@ -201,31 +216,52 @@ export function AdjustPointsSheet({
                 Use available whole points
               </Btn>
             )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Points" required error={fieldError('points')}>
-              <TextInput
-                placeholder="100"
-                type="number"
-                inputMode="numeric"
-                min="1"
-                step="1"
-                value={points}
-                onChange={(e) => edit({ points: e.target.value })}
+          <Field
+            label="Points"
+            required
+            afterLabel={<SyntaxClauseChip>{kind === 'award' ? '+pts' : '−pts'}</SyntaxClauseChip>}
+            error={fieldError('points')}
+            quickFill={
+              <QuickFillChips
+                label="Point presets"
+                activeValue={points}
+                onPick={(value) => edit({ points: value })}
+                options={['10', '25', '50', '100', '250', '500'].map((val) => ({
+                  label: val,
+                  value: val,
+                }))}
               />
-            </Field>
-            <Field label="Why" error={fieldError('reason')}>
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={reason}
-                onChange={(e) => edit({ reason: e.target.value })}
-              >
-                {ADJUST_REASONS.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            }
+          >
+            <TextInput
+              placeholder="100"
+              type="number"
+              inputMode="numeric"
+              min="1"
+              step="1"
+              value={points}
+              onChange={(e) => edit({ points: e.target.value })}
+            />
+          </Field>
+          <div className="flex flex-col gap-1">
+            <span
+              id="adjust-points-why-label"
+              className={cn(chromeText.xs, 'font-medium text-ink2')}
+            >
+              Why
+            </span>
+            <PillChoiceGroup
+              aria-labelledby="adjust-points-why-label"
+              value={reason}
+              onChange={(value) => edit({ reason: value })}
+              showIndicator={false}
+              options={ADJUST_REASONS.map((r) => ({ value: r.value, label: r.label }))}
+            />
+            {fieldError('reason') ? (
+              <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                {fieldError('reason')}
+              </p>
+            ) : null}
           </div>
           <Field label="Reference" hint="Optional: a ticket or case number the entry points to.">
             <TextInput

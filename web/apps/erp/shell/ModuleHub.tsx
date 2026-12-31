@@ -81,16 +81,16 @@ function SurfaceTile({
   return (
     <li
       className={cn(
-        'erp-card group relative flex min-w-0 flex-col rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors hover:border-border-control-hover hover:bg-surface-200',
+        'erp-card group relative flex min-w-0 flex-col border transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-border-control-hover hover:shadow-[var(--card-shadow-hover,none)] motion-reduce:transition-none',
         compact ? 'gap-1.5 p-3' : 'gap-2.5 p-4',
       )}
     >
       <div className="flex items-start gap-2.5">
         <span
           aria-hidden="true"
-          className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light"
+          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
         >
-          <DatabaseIcon className="size-3.5" strokeWidth={1.5} />
+          <DatabaseIcon className="size-3.5" strokeWidth={1.6} />
         </span>
         <div className="min-w-0 flex-1">
           <Link
@@ -98,7 +98,7 @@ function SurfaceTile({
             className={cn(
               chromeText.sm,
               focusRing,
-              'block wrap-break-word font-semibold text-ink after:absolute after:inset-0 after:rounded-[var(--radius)]',
+              'block wrap-break-word font-medium tracking-[-0.01em] text-ink after:absolute after:inset-0 after:rounded-[var(--erp-card-radius)]',
             )}
           >
             {surface.title}

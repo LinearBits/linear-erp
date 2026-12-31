@@ -131,7 +131,7 @@ export function ShopperCart({ state }: { readonly state: DisplayState }) {
           {state.lines.map((line, i) => (
             <li
               key={`${line.name}-${i}`}
-              className="erp-card flex items-center gap-3 rounded-[var(--radius)] border px-3 py-2.5"
+              className="erp-card flex items-center gap-3 border px-3 py-2.5"
             >
               <span
                 aria-hidden="true"

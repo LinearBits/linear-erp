@@ -264,7 +264,7 @@ export default function AttributeTemplatesPage() {
                   <li
                     key={template.id}
                     data-row-key={template.id}
-                    className="erp-card flex min-w-0 flex-col gap-2 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]"
+                    className="erp-card flex min-w-0 flex-col gap-2 border p-[var(--erp-panel-pad,0.75rem)]"
                   >
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1">

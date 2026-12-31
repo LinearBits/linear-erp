@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Btn, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  cn,
+  DialogShortcutHint,
+  Field,
+  INPUT_CLS,
+  QuickFillChips,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -115,6 +124,7 @@ export function AddDocumentSheet({
       }
       footer={
         <>
+          <DialogShortcutHint label="to add" className="me-auto" />
           <Btn variant="quiet" disabled={saving} onClick={close}>
             Back
           </Btn>
@@ -184,6 +194,20 @@ export function AddDocumentSheet({
           label="Expires"
           hint="Leave it blank if it does not run out."
           error={wrong === 'expires' ? 'It expires before it was issued.' : undefined}
+          quickFill={
+            <QuickFillChips
+              label="Quick expiry dates"
+              activeValue={expires}
+              disabled={saving}
+              onPick={setExpires}
+              options={[1, 2, 5].map((years) => {
+                const base = issued ? new Date(`${issued}T00:00:00`) : new Date();
+                base.setFullYear(base.getFullYear() + years);
+                const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
+                return { label: `+${years}y`, value: iso };
+              })}
+            />
+          }
         >
           <TextInput
             type="date"

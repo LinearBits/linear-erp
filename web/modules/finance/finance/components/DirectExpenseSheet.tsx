@@ -1,6 +1,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
-import { Btn, Field, INPUT_CLS, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Field,
+  INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+  TextArea,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatList } from '@erp/kit/format';
 import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
@@ -352,6 +362,9 @@ export function DirectExpenseSheet({
       <Sheet
         open={mode !== null}
         onClose={() => guard(close)}
+        onSubmitShortcut={() => {
+          if (!busy && !pettyBlocked) formRef.current?.requestSubmit();
+        }}
         title={mode === 'petty' ? 'Record petty cash payout' : 'Record already-paid expense'}
         subtitle={
           mode === 'petty'
@@ -439,7 +452,12 @@ export function DirectExpenseSheet({
             />
           )}
           <ErpGrid min="9rem" fit>
-            <Field label="Amount" required error={errorOf('amount')}>
+            <Field
+              label="Amount"
+              afterLabel={<SyntaxClauseChip>debit</SyntaxClauseChip>}
+              required
+              error={errorOf('amount')}
+            >
               <TextInput
                 type="number"
                 inputMode="decimal"
@@ -479,22 +497,49 @@ export function DirectExpenseSheet({
             />
           </Field>
           {mode === 'paid' && (
-            <ErpGrid min="9rem" fit>
-              <Field label="Payment method">
-                <select
+            <div className="flex flex-col gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
+                    Payment method
+                  </span>
+                  <SyntaxClauseChip>from</SyntaxClauseChip>
+                </div>
+                <PillChoiceGroup
+                  aria-label="Payment method"
                   value={method}
-                  onChange={(e) => setMethod(e.target.value)}
-                  className={INPUT_CLS}
-                >
-                  <option value="cash">Cash on hand</option>
-                  <option value="card">Card</option>
-                  <option value="bank_transfer">Bank transfer</option>
-                </select>
-              </Field>
-              <Field label="Expense date">
+                  onChange={setMethod}
+                  options={[
+                    { value: 'cash', label: 'Cash on hand' },
+                    { value: 'card', label: 'Card' },
+                    { value: 'bank_transfer', label: 'Bank transfer' },
+                  ]}
+                />
+              </div>
+              <Field
+                label="Expense date"
+                quickFill={
+                  <QuickFillChips
+                    label="Quick expense date"
+                    activeValue={date}
+                    onPick={setDate}
+                    options={[
+                      { label: 'Today', value: localIsoDay() },
+                      {
+                        label: 'Yesterday',
+                        value: (() => {
+                          const d = new Date();
+                          d.setDate(d.getDate() - 1);
+                          return localIsoDay(d);
+                        })(),
+                      },
+                    ]}
+                  />
+                }
+              >
                 <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
               </Field>
-            </ErpGrid>
+            </div>
           )}
           <ExpenseSupplierFields
             value={supplier}

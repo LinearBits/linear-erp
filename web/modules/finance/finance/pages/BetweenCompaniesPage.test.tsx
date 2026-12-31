@@ -176,7 +176,11 @@ describe('Between companies', () => {
   it('checks source and destination accounts again after a refresh', () => {
     const view = show();
     fireEvent.click(screen.getByRole('button', { name: 'Record a payment for North Co' }));
-    type(/^What you did/, 'repayment');
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'What you did' })).getByRole('radio', {
+        name: 'Paid them back',
+      }),
+    );
     type(/^Arrives in/, 'nbank');
     type(/^Money leaves/, 'bank');
     const refresh = () =>
@@ -380,7 +384,11 @@ describe('Between companies', () => {
   it('offers to pay back what is owed and no more', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Record a payment for North Co' }));
-    type(/^What you did/, 'repayment');
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'What you did' })).getByRole('radio', {
+        name: 'Paid them back',
+      }),
+    );
     expect((screen.getByLabelText(/^Amount \(EUR\)/) as HTMLInputElement).value).toBe('40');
     type(/^Arrives in/, 'nbank');
     type(/^Money leaves/, 'bank');
@@ -402,7 +410,11 @@ describe('Between companies', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record payment' }));
     expect(screen.getByText('Enter the day the money was paid.')).toBeTruthy();
     expect(mocks.call).not.toHaveBeenCalled();
-    type(/^What you did/, 'repayment');
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'What you did' })).getByRole('radio', {
+        name: 'Paid them back',
+      }),
+    );
     type(/^Amount \(EUR\)/, '12');
     fireEvent.click(screen.getByRole('button', { name: 'Use full balance €40.00' }));
     expect(screen.getByLabelText(/^Amount \(EUR\)/)).toHaveProperty('value', '40');

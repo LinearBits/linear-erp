@@ -80,7 +80,7 @@ function AppRow({
       className={cn(
         'flex min-w-0 flex-col gap-3 p-[var(--erp-panel-pad,0.75rem)]',
         layout === 'grid'
-          ? 'h-full rounded-[var(--radius)] border border-edge bg-panel'
+          ? 'erp-card h-full border p-4'
           : 'sm:flex-row sm:items-center sm:justify-between',
       )}
     >

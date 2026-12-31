@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OrderDeposits } from '@erp/kit/deposits';
 import { ErpApiError } from '@erp-platform/api/http';
@@ -211,7 +211,11 @@ describe('orders at the till', () => {
     fireEvent.click(button('Take payment'));
     expect(await screen.findByText('At most $80.00.')).toBeTruthy();
     type(/Amount/, '30');
-    type(/How it is paid/, 'bank_transfer');
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'How it is paid' })).getByRole('radio', {
+        name: 'Bank transfer',
+      }),
+    );
     fireEvent.click(button('Take payment'));
     expect(await screen.findByText(/Enter the number on the transfer/)).toBeTruthy();
     type(/check number/, 'TRX-5');

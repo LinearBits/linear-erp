@@ -72,18 +72,19 @@ export function ErpHomePulseCard({
   return (
     <ErpScreenLink
       href={href}
-      className="erp-card group flex min-w-0 flex-col justify-between gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover hover:bg-surface-200 active:scale-[0.99]"
+      className="erp-card group flex min-w-0 flex-col justify-between gap-3 border p-4 active:scale-[0.99]"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="heading-meta truncate text-foreground-lighter">{label}</span>
-        <Icon
+        <span
           aria-hidden="true"
-          className="size-4 shrink-0 text-foreground-muted transition-colors group-hover:text-foreground-light"
-          strokeWidth={1.5}
-        />
+          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
+        >
+          <Icon className="size-3.5" strokeWidth={1.6} />
+        </span>
       </div>
       <div className="min-w-0">
-        <span className="block text-2xl leading-tight font-medium tracking-tight text-foreground tabular-nums">
+        <span className="block text-2xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums">
           {value}
         </span>
         {hint && (

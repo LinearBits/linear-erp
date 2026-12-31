@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { Controls, MiniMap, Panel, ReactFlow, useReactFlow, type Edge } from '@xyflow/react';
 import { cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { FIT_VIEW_DURATION_MS } from '@linearbits/design/canvasMetrics';
-import { CanvasDotBackground } from '@/lib/canvas/canvasDotGrid';
+import { CanvasDotBackground } from '@erp/components/workflowCanvas/canvasDotGrid';
 import '@erp/components/canvas.css';
 import {
   layoutOrgForest,

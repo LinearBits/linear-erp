@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" class="dark" data-theme="mint-saas">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Linear ERP</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('linear-erp:theme-appearance');
+          var theme = localStorage.getItem('linear-erp:theme-preset');
+          var root = document.documentElement;
+          if (mode === 'light') root.classList.remove('dark');
+          else root.classList.add('dark');
+          if (theme) root.setAttribute('data-theme', theme);
+        } catch (_e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/standalone/main.tsx"></script>
+  </body>
+</html>

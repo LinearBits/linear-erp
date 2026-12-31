@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import {
   Btn,
+  DialogShortcutHint,
   Field,
-  INPUT_CLS,
+  PillChoiceGroup,
   TextArea,
   TextInput,
   chromeText,
@@ -158,6 +159,7 @@ export function SendNoticeSheet({
       subtitle="Read it and change it before it goes. The invoices are added below your message."
       footer={
         <>
+          <DialogShortcutHint label="to send" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -185,24 +187,26 @@ export function SendNoticeSheet({
             Email is not set up on this server, so the reminder cannot be sent from here.
           </ErpFormError>
         )}
-        <Field label="Kind of reminder">
-          <select
+        <div className="flex flex-col gap-1">
+          <span id="send-notice-stage-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            Kind of reminder
+          </span>
+          <PillChoiceGroup
+            aria-labelledby="send-notice-stage-label"
             value={stage}
             disabled={busy}
-            onChange={(e) => {
-              setStage(e.target.value as NoticeStage);
+            showIndicator={false}
+            onChange={(next) => {
+              setStage(next);
               setError(null);
               setChanges(({ to }) => (to === undefined ? {} : { to }));
             }}
-            className={INPUT_CLS}
-          >
-            {NOTICE_STAGES.map((value) => (
-              <option key={value} value={value}>
-                {stageCopy(value).label}
-              </option>
-            ))}
-          </select>
-        </Field>
+            options={NOTICE_STAGES.map((value) => ({
+              value,
+              label: stageCopy(value).label,
+            }))}
+          />
+        </div>
         {preview.error !== null && !draft && (
           <LoadFailed
             title="Could not write the reminder"

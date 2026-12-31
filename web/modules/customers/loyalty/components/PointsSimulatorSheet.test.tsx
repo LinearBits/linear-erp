@@ -133,14 +133,10 @@ describe('PointsSimulatorSheet', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), {
       target: { value: 'c1' },
     });
-    const channel = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Channel' });
-    expect([...channel.options].map((option) => option.value)).toEqual([
-      'pos',
-      'invoice',
-      'web',
-      'wholesale',
-    ]);
-    fireEvent.change(channel, { target: { value: 'invoice' } });
+    const channel = screen.getByRole('radiogroup', { name: 'Channel' });
+    const radios = [...channel.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
+    expect(radios.map((input) => input.value)).toEqual(['pos', 'invoice', 'web', 'wholesale']);
+    fireEvent.click(screen.getByRole('radio', { name: 'Paid invoice' }));
     fireEvent.submit(channel.closest('form') as HTMLFormElement);
     expect(await screen.findByText('150 pts')).toBeTruthy();
     expect(mocks.call).toHaveBeenCalledWith(

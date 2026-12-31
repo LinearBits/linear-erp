@@ -420,29 +420,39 @@ export function ErpHome() {
                 <li
                   key={to}
                   data-erp-hue={hue}
-                  className="erp-card flex min-w-0 items-center gap-1 border border-border-default bg-surface-100 pe-1 transition-colors hover:border-border-control-hover"
+                  className="erp-card group flex min-w-0 items-center gap-1 border pe-1.5"
                 >
                   <ErpScreenLink
                     href={href}
                     className={cn(
                       focusRing,
-                      'flex h-full min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5',
+                      'flex h-full min-w-0 flex-1 items-center gap-2.5 rounded-[var(--erp-card-radius)] px-3 py-2.5',
                     )}
                   >
-                    <span aria-hidden="true" className="erp-chip size-8">
-                      <module.icon className="size-4" />
+                    <span
+                      aria-hidden="true"
+                      className="erp-chip size-8 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
+                    >
+                      <module.icon className="size-4" strokeWidth={1.6} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
+                      <span
+                        className={cn(
+                          chromeText.sm,
+                          'block truncate font-medium tracking-[-0.01em] text-ink',
+                        )}
+                      >
                         {label}
                       </span>
                       {label !== module.title && (
-                        <span className={cn(chromeText.xs, 'text-ink3')}>{module.title}</span>
+                        <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                          {module.title}
+                        </span>
                       )}
                     </span>
                     <ArrowRightIcon
                       aria-hidden="true"
-                      className="size-4 shrink-0 text-ink3 rtl:-scale-x-100"
+                      className="size-3.5 shrink-0 text-ink3 opacity-60 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
                     />
                   </ErpScreenLink>
                   <button
@@ -484,16 +494,16 @@ export function ErpHome() {
                 id={`erp-cat-${group.category}`}
                 className="heading-meta flex items-center gap-2 text-foreground-light"
               >
-                {group.category}
-                <span className="font-mono font-normal text-foreground-lighter normal-case tabular-nums">
+                <span>{group.category}</span>
+                <span className="rounded-full border border-border-muted bg-surface-75/80 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-foreground-lighter normal-case tabular-nums">
                   {group.modules.length}
                 </span>
               </h2>
               <div
                 className={
                   moduleView === 'compact'
-                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2'
-                    : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-3'
+                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2.5'
+                    : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-3.5'
                 }
               >
                 {group.modules.map((module) => (

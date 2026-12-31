@@ -12,7 +12,7 @@ import {
 import { announce, useToast } from '@linearbits/sdk/ui';
 import { focusLanding } from '@erp/components/focusRescue';
 import { FIT_VIEW_DURATION_MS } from '@linearbits/design/canvasMetrics';
-import { layoutIdeaGraph } from '@/lib/canvas/ideaBoardLayout';
+import { layoutIdeaGraph } from '@erp/components/workflowCanvas/graphLayout';
 import { defaultActionParams, getAction } from '../lib/actions';
 import { createWorkflowNode, KIND_TITLES } from '../lib/graph';
 import { connectionRejection, exitToContinue, pointExit } from '../lib/graphConnections';

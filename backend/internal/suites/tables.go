@@ -117,6 +117,8 @@ var tableOwners = map[string]string{
 	"audit_logs_archive":            "system",
 	"event_outbox_dead":             "system",
 	"event_outbox_deliveries":       "system",
+	"extension_storage":             "auth",
+	"inbound_webhook_deliveries":    "system",
 	"tenant_erp_security":           "system",
 	"tenant_oidc_secrets":           "system",
 	"tenant_plugin_settings":        "system",

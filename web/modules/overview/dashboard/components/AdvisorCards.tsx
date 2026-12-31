@@ -66,7 +66,7 @@ export function AdvisorCard({
       {...cursor}
       data-erp-hue={hueForCategory(finding.area)}
       aria-label={`${severity.label}: ${finding.title}`}
-      className="erp-card relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-[var(--radius)] border border-edge bg-panel py-3 ps-4 pe-3 data-[active=true]:ring-2 data-[active=true]:ring-[var(--eh)]"
+      className="erp-card relative flex min-w-0 flex-col gap-2 overflow-hidden border py-3 ps-4 pe-3 data-[active=true]:ring-2 data-[active=true]:ring-[var(--eh)]"
     >
       <span aria-hidden="true" className={cn('absolute inset-y-0 start-0 w-1', severity.bar)} />
       <header className="flex min-w-0 items-start gap-2.5">

@@ -91,7 +91,7 @@ export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
                 to={to}
                 className={cn(
                   focusRing,
-                  'erp-card flex min-w-0 flex-1 items-center gap-2.5 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]',
+                  'erp-card flex min-w-0 flex-1 items-center gap-2.5 border p-[var(--erp-panel-pad,0.75rem)] active:scale-[0.99]',
                 )}
               >
                 <span aria-hidden="true" className="erp-chip erp-chip--solid size-8">

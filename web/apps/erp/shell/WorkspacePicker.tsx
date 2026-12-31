@@ -1,22 +1,31 @@
-import { Suspense, lazy, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowRightIcon,
   Building2Icon,
-  GlobeIcon,
   Loader2Icon,
   MailOpenIcon,
   PlusIcon,
   ServerCogIcon,
   StoreIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, Notice, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  DialogHeader,
+  DialogSection,
+  EmptyState,
+  Field,
+  Notice,
+  PageContainer,
+  SectionedDialog,
+  TextInput,
+  chromeText,
+  cn,
+} from '@linearbits/sdk/ui';
 import { platformAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useWorkspaceCreation } from './erpRuntime';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
-import { ErpPage } from '@erp/components/ErpPage';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { ErpFormError } from '@erp/components/ErpFormError';
@@ -30,6 +39,7 @@ import {
 import { buildWorkspaceSubdomainUrl } from '@erp/platform/workspaceSubdomain';
 import { DeletedWorkspaces } from './DeletedWorkspaces';
 import { WorkspaceDirectory } from './WorkspaceDirectory';
+import { WorkspaceUsageCard } from './WorkspaceUsageCard';
 
 const ErpEmailGateNotice = lazy(() =>
   import('./ErpEmailGateNotice').then((m) => ({
@@ -71,23 +81,23 @@ function InvitationCard({
     }
   };
   return (
-    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-brand bg-surface-100 p-4">
+    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--erp-card-radius)] border border-dashed border-border-brand bg-surface-100 [background-image:var(--card-sheen,none)] p-4 shadow-[var(--card-shadow,none)]">
       <header className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-[var(--radius)] bg-accentbg text-ink"
+          className="erp-chip size-9 border-border-brand bg-accentbg text-ink"
         >
-          <MailOpenIcon className="size-4" />
+          <MailOpenIcon className="size-4" strokeWidth={1.6} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className={cn(chromeText.xs, 'font-medium text-ink2')}>Invitation</p>
-          <h2 className={cn(chromeText.title, 'truncate text-ink')}>{invitation.tenantName}</h2>
-          <p className={cn(chromeText.xs, 'truncate text-ink3')}>
+          <p className={cn(chromeText.xs, 'm-0 font-medium text-ink2')}>Invitation</p>
+          <h3 className={cn(chromeText.title, 'm-0 truncate text-ink')}>{invitation.tenantName}</h3>
+          <p className={cn(chromeText.xs, 'm-0 truncate text-ink3')}>
             {[invitation.companyName, humanize(invitation.role)].filter(Boolean).join(' · ')}
           </p>
         </div>
       </header>
-      <p className={cn(chromeText.xs, 'text-ink3')}>
+      <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
         {invitation.invitedBy ? `${invitation.invitedBy} invited you. ` : ''}
         {Number.isNaN(expires.getTime())
           ? ''
@@ -96,6 +106,7 @@ function InvitationCard({
       {error && <ErpFormError>{error}</ErpFormError>}
       <Btn
         variant="primary"
+        size="sm"
         className="mt-auto self-start"
         disabled={busy}
         icon={
@@ -117,11 +128,15 @@ function CreateWorkspaceForm({
   baseDomain,
   ownedCount,
   maxOwned,
+  embedded = false,
+  onCancel,
   onCreated,
 }: {
   readonly baseDomain?: string | undefined;
   readonly ownedCount?: number | undefined;
   readonly maxOwned?: number | undefined;
+  readonly embedded?: boolean | undefined;
+  readonly onCancel?: (() => void) | undefined;
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
 }) {
   const [storeName, setStoreName] = useState('');
@@ -171,19 +186,25 @@ function CreateWorkspaceForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-control bg-surface-100 p-4"
+      className={cn(
+        'flex flex-col gap-3',
+        !embedded &&
+          'erp-workspace-card rounded-[var(--radius)] border border-border-default bg-surface-100 p-5',
+      )}
     >
-      <header className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <StoreIcon aria-hidden="true" className="size-4 text-accent" />
-          <h2 className={cn(chromeText.title, 'text-ink')}>New workspace</h2>
-        </div>
-        {typeof maxOwned === 'number' && maxOwned > 0 && (
-          <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
-            {`${ownedCount ?? 0} / ${maxOwned}`}
-          </span>
-        )}
-      </header>
+      {!embedded && (
+        <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <StoreIcon aria-hidden="true" className="size-4 text-accent" />
+            <h2 className={cn(chromeText.title, 'm-0 text-ink')}>New workspace</h2>
+          </div>
+          {typeof maxOwned === 'number' && maxOwned > 0 && (
+            <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
+              {`${ownedCount ?? 0} / ${maxOwned}`}
+            </span>
+          )}
+        </header>
+      )}
       <Field label="Business name" dense>
         <TextInput
           value={storeName}
@@ -227,51 +248,60 @@ function CreateWorkspaceForm({
           required
         />
       </Field>
-      <Field
-        label="Book currency (optional)"
-        hint="Use the three-letter code. Leave blank for the country default."
-        dense
-      >
-        <TextInput
-          value={currency}
-          maxLength={3}
-          pattern="[A-Za-z]{3}"
-          onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-          placeholder="EGP"
-          className="border-border-control bg-field hover:border-border-control-hover"
-        />
-      </Field>
-      <Field label="Company time zone (optional)" hint="Leave blank for the country default." dense>
-        <TextInput
-          value={timezone}
-          onChange={(e) => setTimezone(e.target.value)}
-          placeholder="Africa/Cairo"
-          className="border-border-control bg-field hover:border-border-control-hover"
-        />
-      </Field>
-      <p className={cn(chromeText.xs, 'text-ink3')}>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="Book currency (optional)" hint="Three-letter ISO code." dense>
+          <TextInput
+            value={currency}
+            maxLength={3}
+            pattern="[A-Za-z]{3}"
+            onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+            placeholder="EGP"
+            className="border-border-control bg-field hover:border-border-control-hover"
+          />
+        </Field>
+        <Field label="Company time zone (optional)" hint="Blank uses country default." dense>
+          <TextInput
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            placeholder="Africa/Cairo"
+            className="border-border-control bg-field hover:border-border-control-hover"
+          />
+        </Field>
+      </div>
+      <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
         Where no country default is available, the workspace starts with USD and UTC. You become the
         owner.
       </p>
       {error && (
-        <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+        <p role="alert" className={cn(chromeText.xs, 'm-0 text-bad')}>
           {error}
         </p>
       )}
-      <Btn
-        variant="good"
-        type="submit"
-        className="self-start"
-        disabled={busy || !canSubmit}
-        icon={<PlusIcon className="size-3.5" />}
+      <div
+        className={cn(
+          'flex items-center gap-2',
+          embedded ? 'justify-end border-t border-border-muted pt-3' : 'justify-start pt-1',
+        )}
       >
-        {busy ? 'Creating…' : 'Create workspace'}
-      </Btn>
+        {embedded && onCancel ? (
+          <Btn variant="quiet" size="sm" type="button" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Btn>
+        ) : null}
+        <Btn
+          variant="primary"
+          size="sm"
+          type="submit"
+          disabled={busy || !canSubmit}
+          icon={<PlusIcon className="size-3.5" />}
+        >
+          {busy ? 'Creating…' : 'Create workspace'}
+        </Btn>
+      </div>
     </form>
   );
 }
 
-/** The unified workspace launcher: LinearBits account → ERP workspaces it can open. */
 /**
  * Pending invitations, self-service workspace creation, and empty-account guidance
  * shared by the WorkspacePicker directory and tenantless ERP Home onboarding.
@@ -298,7 +328,7 @@ export function WorkspaceOnboardingCards({
       {(invitations.length > 0 || canCreateWorkspace) && (
         <div
           className={cn(
-            'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] items-start gap-3',
+            'grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] items-start gap-3',
             className,
           )}
         >
@@ -337,7 +367,8 @@ export function WorkspaceOnboardingCards({
 
 /**
  * Full-page directory of the Linear ERP company workspaces this LinearBits
- * account belongs to, with invitation acceptance and self-service workspace creation.
+ * account belongs to, shaped like Supabase Studio's Projects view with
+ * an uncluttered toolbar, workspace/usage split, and on-demand create modal.
  */
 export function WorkspacePicker({
   response,
@@ -358,42 +389,48 @@ export function WorkspacePicker({
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
   readonly onRetry: () => void;
 }) {
+  const [createOpen, setCreateOpen] = useState(false);
   const workspaces = response?.workspaces ?? [];
+  const invitations = response?.invitations ?? [];
+  const { canCreate: canCreateWorkspace } = useWorkspaceCreation(response);
   const gate = erpEmailGate(error);
   const adminUrl = platformAdminUrl();
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Workspaces · Linear ERP';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
+
   return (
-    <ErpPage
-      size="default"
-      icon={Building2Icon}
-      eyebrow="Linear ERP"
-      title="Workspaces"
-      description="Choose a workspace and company to open its records, apps and team."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={ERP_PATHS.home}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink"
-          >
-            <GlobeIcon aria-hidden="true" className="size-3.5" />
-            Product site
-          </Link>
-          {response?.canLaunchPlatformAdmin && (
-            <a
-              href={adminUrl}
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                e.preventDefault();
-                navigateToAppUrl(adminUrl);
-              }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-xs font-medium text-ink transition-colors hover:border-border-control-hover hover:bg-surface-100"
-            >
-              <ServerCogIcon aria-hidden="true" className="size-3.5" />
-              Platform Admin
-            </a>
-          )}
+    <PageContainer size="default" className="py-6 sm:py-8">
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="m-0 text-[22px] font-medium tracking-tight text-foreground">Workspaces</h1>
+          {workspaces.length === 0 ? (
+            <p className="mt-1 mb-0 text-[13px] text-foreground-lighter">
+              Choose a workspace or accept an invitation to open its apps and team.
+            </p>
+          ) : null}
         </div>
-      }
-    >
+        {response?.canLaunchPlatformAdmin && (
+          <a
+            href={adminUrl}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              navigateToAppUrl(adminUrl);
+            }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-3 text-[12px] font-medium text-foreground transition-colors hover:border-border-control-hover hover:bg-surface-100"
+          >
+            <ServerCogIcon aria-hidden="true" className="size-3.5" />
+            Platform Admin
+          </a>
+        )}
+      </header>
+
       {gate ? (
         <Suspense fallback={null}>
           <ErpEmailGateNotice gate={gate} onRetry={onRetry} />
@@ -412,6 +449,7 @@ export function WorkspacePicker({
           }
         />
       ) : null}
+
       {loading && !response ? (
         <p className={cn(chromeText.sm, 'flex items-center gap-2 text-ink3')}>
           <Loader2Icon
@@ -420,27 +458,113 @@ export function WorkspacePicker({
           />{' '}
           Looking up your workspaces…
         </p>
-      ) : (
-        <>
-          {workspaces.length > 0 && (
+      ) : workspaces.length > 0 ? (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_20.5rem]">
+          <div className="min-w-0 space-y-6">
             <WorkspaceDirectory
               workspaces={workspaces}
               activeTenantId={activeTenantId}
               activeCompanyId={activeCompanyId}
               baseDomain={response?.baseDomain}
+              canCreateWorkspace={canCreateWorkspace}
+              onNewWorkspace={() => setCreateOpen(true)}
               onOpen={onOpen}
             />
+            {invitations.length > 0 && (
+              <section
+                aria-labelledby="erp-pending-invitations"
+                className="space-y-3 border-t border-border-muted pt-5"
+              >
+                <h2
+                  id="erp-pending-invitations"
+                  className={cn(chromeText.title, 'm-0 text-foreground')}
+                >
+                  Pending invitations
+                </h2>
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3">
+                  {invitations.map((invitation) => (
+                    <InvitationCard
+                      key={invitation.invitationId}
+                      invitation={invitation}
+                      onJoined={onOpen}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+            <DeletedWorkspaces workspaces={response?.deletedWorkspaces ?? []} />
+          </div>
+          {response ? (
+            <WorkspaceUsageCard
+              response={response}
+              activeTenantId={activeTenantId}
+              onNewWorkspace={canCreateWorkspace ? () => setCreateOpen(true) : undefined}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div
+          className={cn(
+            response && (invitations.length > 0 || canCreateWorkspace)
+              ? 'grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_20.5rem]'
+              : 'min-w-0',
           )}
-          <WorkspaceOnboardingCards
-            response={response}
-            onOpen={onOpen}
-            onCreated={onCreated}
-            showEmptyState
-            className={workspaces.length > 0 ? 'mt-6 border-t border-border-muted pt-5' : undefined}
-          />
-          <DeletedWorkspaces workspaces={response?.deletedWorkspaces ?? []} />
-        </>
+        >
+          <div className="min-w-0">
+            <WorkspaceOnboardingCards
+              response={response}
+              onOpen={onOpen}
+              onCreated={onCreated}
+              showEmptyState
+            />
+            <DeletedWorkspaces workspaces={response?.deletedWorkspaces ?? []} />
+          </div>
+          {response && (invitations.length > 0 || canCreateWorkspace) ? (
+            <WorkspaceUsageCard response={response} activeTenantId={activeTenantId} />
+          ) : null}
+        </div>
       )}
-    </ErpPage>
+
+      <SectionedDialog
+        open={createOpen && canCreateWorkspace}
+        onClose={() => setCreateOpen(false)}
+        size="medium"
+        labelledBy="erp-new-workspace-title"
+        describedBy="erp-new-workspace-description"
+      >
+        <DialogHeader
+          id="erp-new-workspace-title"
+          descriptionId="erp-new-workspace-description"
+          leading={
+            <span
+              aria-hidden="true"
+              className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-accent"
+            >
+              <StoreIcon className="size-4" />
+            </span>
+          }
+          title="New workspace"
+          description={
+            typeof response?.maxOwnedWorkspaces === 'number' && response.maxOwnedWorkspaces > 0
+              ? `Create an isolated organization (${response.ownedWorkspaceCount ?? 0} of ${response.maxOwnedWorkspaces} used).`
+              : 'Create an isolated organization with its first company and subdomain.'
+          }
+          onClose={() => setCreateOpen(false)}
+        />
+        <DialogSection>
+          <CreateWorkspaceForm
+            embedded
+            baseDomain={response?.baseDomain}
+            ownedCount={response?.ownedWorkspaceCount}
+            maxOwned={response?.maxOwnedWorkspaces}
+            onCancel={() => setCreateOpen(false)}
+            onCreated={(selection) => {
+              setCreateOpen(false);
+              onCreated(selection);
+            }}
+          />
+        </DialogSection>
+      </SectionedDialog>
+    </PageContainer>
   );
 }

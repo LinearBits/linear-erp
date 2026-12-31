@@ -127,7 +127,9 @@ it('adds a schedule for the report the person came from', async () => {
   expect(call).not.toHaveBeenCalled();
 
   fireEvent.click(form.getByRole('button', { name: 'Every week' }));
-  fireEvent.change(form.getByLabelText(/^On$/), { target: { value: '0' } });
+  fireEvent.click(
+    within(form.getByRole('radiogroup', { name: /^On$/ })).getByRole('radio', { name: 'Sun' }),
+  );
   fireEvent.change(form.getByLabelText(/^Send to/), {
     target: { value: 'owner@example.com, books@example.com' },
   });

@@ -1,6 +1,15 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextArea, TextConfirmDialog } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogTemplateRail,
+  Field,
+  TextArea,
+  TextConfirmDialog,
+} from '@linearbits/sdk/ui';
+import { useRecordTemplates } from './useRecordTemplates';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import {
   coerceFormValue,
@@ -176,6 +185,12 @@ export function EntityTableSheets({
     };
   };
 
+  const isCreateForm = sheet.kind === 'form' && !sheet.record && !sheet.seed;
+  const [railTemplatePick, setRailTemplatePick] = useState<{
+    readonly id: string;
+    readonly nonce: number;
+  } | null>(null);
+
   return (
     <>
       <Sheet
@@ -223,7 +238,7 @@ export function EntityTableSheets({
               {canDeleteRecord(openRecord) && (
                 <Btn
                   variant="danger"
-                  className="mr-auto"
+                  className="me-auto"
                   icon={<Trash2Icon className="size-3.5" />}
                   onClick={() => onRequestDelete(openRecord)}
                 >
@@ -328,74 +343,26 @@ export function EntityTableSheets({
         ) : null}
       </Sheet>
 
-      <Sheet
+      <EntityFormSheetContainer
         open={sheet.kind === 'form'}
+        surface={surface}
+        isCreateForm={isCreateForm}
+        record={sheet.kind === 'form' ? sheet.record : null}
+        seed={sheet.kind === 'form' ? sheet.seed : null}
+        templateId={sheet.kind === 'form' ? (railTemplatePick?.id ?? sheet.templateId) : undefined}
+        railPickNonce={railTemplatePick?.nonce ?? 0}
+        onPickRailTemplate={(id) =>
+          setRailTemplatePick((prev) => ({ id, nonce: (prev?.nonce ?? 0) + 1 }))
+        }
+        saving={saving}
+        formId={formId}
+        formError={formError}
+        formDirtyCount={formDirtyCount}
+        pagination={pagination}
         onClose={onCloseSheet}
-        title={
-          sheet.kind === 'form' && sheet.record
-            ? `Edit ${nounInSentence(surface.noun)}`
-            : sheet.kind === 'form' && sheet.seed
-              ? `Duplicate ${nounInSentence(surface.noun)}`
-              : `New ${nounInSentence(surface.noun)}`
-        }
-        subtitle={surface.title}
-        footer={
-          <>
-            <div className="me-auto flex min-w-0 items-center gap-2">
-              {formDirtyCount > 0 && (
-                <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink2')}>
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
-                  <span className="truncate tabular-nums">
-                    {formDirtyCount} {formDirtyCount === 1 ? 'change' : 'changes'}
-                  </span>
-                </span>
-              )}
-              <span
-                className={cn(
-                  chromeText.xs,
-                  'hidden text-ink3 sm:inline-flex sm:items-center sm:gap-1',
-                )}
-              >
-                <kbd className="erp-kbd">{shortcutHint('S')}</kbd>
-                <span>to save</span>
-              </span>
-            </div>
-            <Btn variant="quiet" onClick={onCloseSheet} disabled={saving}>
-              Cancel
-            </Btn>
-            <Btn variant="primary" type="submit" form={formId} loading={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </Btn>
-          </>
-        }
-      >
-        {sheet.kind === 'form' && (
-          <>
-            {sheet.record && pagination && (
-              <div className="mb-2 flex justify-end">
-                <EditPaginationBar
-                  currentIndex={pagination.currentIndex}
-                  total={pagination.total}
-                  onPrev={pagination.onPrev}
-                  onNext={pagination.onNext}
-                  disabled={saving}
-                />
-              </div>
-            )}
-            <EntityForm
-              key={String(sheet.record?.id ?? (sheet.seed ? 'duplicate' : 'new'))}
-              surface={surface}
-              record={sheet.record}
-              seed={sheet.seed}
-              templateId={sheet.templateId}
-              formId={formId}
-              error={formError}
-              onChangedCountChange={(count) => onSetFormDirty(count > 0, count)}
-              onSubmit={(payload) => void onSaveForm(payload)}
-            />
-          </>
-        )}
-      </Sheet>
+        onSetFormDirty={onSetFormDirty}
+        onSaveForm={onSaveForm}
+      />
 
       {unsavedPrompt}
 
@@ -466,6 +433,156 @@ export function EntityTableSheets({
         onClose={onCloseDelete}
       />
     </>
+  );
+}
+
+function EntityFormSheetContainer(props: {
+  readonly open: boolean;
+  readonly surface: ErpEntitySurface;
+  readonly isCreateForm: boolean;
+  readonly record: ErpRecord | null;
+  readonly seed: ErpRecord | null | undefined;
+  readonly templateId: string | undefined;
+  readonly railPickNonce: number;
+  readonly onPickRailTemplate: (id: string) => void;
+  readonly saving: boolean;
+  readonly formId: string;
+  readonly formError: string | null;
+  readonly formDirtyCount: number;
+  readonly pagination: SheetPagination | null;
+  readonly onClose: () => void;
+  readonly onSetFormDirty: (dirty: boolean, changedCount?: number) => void;
+  readonly onSaveForm: (payload: Record<string, unknown>) => Promise<void>;
+}) {
+  if (!props.open) return null;
+  return <EntityFormSheetOpen {...props} />;
+}
+
+function EntityFormSheetOpen({
+  surface,
+  isCreateForm,
+  record,
+  seed,
+  templateId,
+  railPickNonce,
+  onPickRailTemplate,
+  saving,
+  formId,
+  formError,
+  formDirtyCount,
+  pagination,
+  onClose,
+  onSetFormDirty,
+  onSaveForm,
+}: {
+  readonly open: boolean;
+  readonly surface: ErpEntitySurface;
+  readonly isCreateForm: boolean;
+  readonly record: ErpRecord | null;
+  readonly seed: ErpRecord | null | undefined;
+  readonly templateId: string | undefined;
+  readonly railPickNonce: number;
+  readonly onPickRailTemplate: (id: string) => void;
+  readonly saving: boolean;
+  readonly formId: string;
+  readonly formError: string | null;
+  readonly formDirtyCount: number;
+  readonly pagination: SheetPagination | null;
+  readonly onClose: () => void;
+  readonly onSetFormDirty: (dirty: boolean, changedCount?: number) => void;
+  readonly onSaveForm: (payload: Record<string, unknown>) => Promise<void>;
+}) {
+  const { ranked: surfaceTemplates } = useRecordTemplates(surface);
+  const templateRailItems = isCreateForm
+    ? surfaceTemplates.map((item) => ({
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        badge: item.visibility === 'company' ? 'SHARED' : item.category,
+        badgeTone: item.visibility === 'company' ? ('good' as const) : ('accent' as const),
+        category: item.category ?? (item.visibility === 'company' ? 'Shared' : undefined),
+      }))
+    : [];
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title={
+        record
+          ? `Edit ${nounInSentence(surface.noun)}`
+          : seed
+            ? `Duplicate ${nounInSentence(surface.noun)}`
+            : `New ${nounInSentence(surface.noun)}`
+      }
+      subtitle={surface.title}
+      sideRailCount={templateRailItems.length}
+      sideRail={
+        templateRailItems.length > 0 ? (
+          <DialogTemplateRail
+            title={`${surface.noun} templates`}
+            items={templateRailItems}
+            activeId={templateId ?? null}
+            onSelect={(item) => onPickRailTemplate(item.id)}
+          />
+        ) : undefined
+      }
+      footer={
+        <>
+          <div className="me-auto flex min-w-0 items-center gap-2">
+            {formDirtyCount > 0 && (
+              <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink2')}>
+                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />
+                <span className="truncate tabular-nums">
+                  {formDirtyCount} {formDirtyCount === 1 ? 'change' : 'changes'}
+                </span>
+              </span>
+            )}
+            <span
+              className={cn(
+                chromeText.xs,
+                'hidden text-ink3 sm:inline-flex sm:items-center sm:gap-1',
+              )}
+            >
+              <kbd className="erp-kbd">{shortcutHint('S')}</kbd>
+              <span>to save</span>
+            </span>
+          </div>
+          <Btn variant="quiet" onClick={onClose} disabled={saving}>
+            Cancel
+          </Btn>
+          <Btn variant="primary" type="submit" form={formId} loading={saving}>
+            {saving ? 'Saving…' : 'Save'}
+          </Btn>
+        </>
+      }
+    >
+      {record && pagination && (
+        <div className="mb-2 flex justify-end">
+          <EditPaginationBar
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            disabled={saving}
+          />
+        </div>
+      )}
+      <EntityForm
+        key={String(
+          record?.id ??
+            (seed ? 'duplicate' : templateId ? `new:${templateId}:${railPickNonce}` : 'new'),
+        )}
+        surface={surface}
+        record={record}
+        seed={seed}
+        templateId={templateId}
+        formId={formId}
+        error={formError}
+        onChangedCountChange={(count) => onSetFormDirty(count > 0, count)}
+        onSubmit={(payload) => void onSaveForm(payload)}
+      />
+    </Sheet>
   );
 }
 

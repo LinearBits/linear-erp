@@ -5,6 +5,8 @@ import {
   cn,
   Field,
   INPUT_CLS,
+  PillChoiceGroup,
+  QuickFillChips,
   Skeleton,
   TextInput,
   useToast,
@@ -213,34 +215,47 @@ export function SettleSheet({
               </p>
             )}
           </fieldset>
-          <Field
-            label="Restocking fee, %"
-            hint="Kept from what is given back. Leave blank for none."
-            error={errorOf('fee')}
-          >
-            <TextInput
-              placeholder="10"
-              inputMode="decimal"
-              autoComplete="off"
-              value={draft.fee}
-              onChange={(e) => set({ fee: e.target.value })}
+          <div className="flex flex-col gap-1.5">
+            <Field
+              label="Restocking fee, %"
+              hint="Kept from what is given back. Leave blank for none."
+              error={errorOf('fee')}
+            >
+              <TextInput
+                placeholder="10"
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.fee}
+                onChange={(e) => set({ fee: e.target.value })}
+              />
+            </Field>
+            <QuickFillChips
+              label="Quick restocking fee"
+              activeValue={draft.fee}
+              onPick={(value) => set({ fee: value })}
+              options={[
+                { label: 'None', value: '' },
+                { label: '5%', value: '5' },
+                { label: '10%', value: '10' },
+                { label: '15%', value: '15' },
+                { label: '20%', value: '20' },
+              ]}
             />
-          </Field>
+          </div>
           {refunding && till && (
             <>
-              <Field label="Pay it back">
-                <select
-                  className={cn(INPUT_CLS, 'erp-select')}
+              <div className="flex flex-col gap-1.5">
+                <span className={cn(chromeText.sm, 'font-medium text-ink')}>Pay it back</span>
+                <PillChoiceGroup
+                  aria-label="Pay it back"
                   value={draft.method}
-                  onChange={(e) => set({ method: e.target.value })}
-                >
-                  {METHODS.map((method) => (
-                    <option key={method.value} value={method.value}>
-                      {method.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+                  onChange={(value) => set({ method: value })}
+                  options={METHODS.map((method) => ({
+                    value: method.value,
+                    label: method.label,
+                  }))}
+                />
+              </div>
               <Loaded
                 what="the open tills"
                 error={sessions.error}

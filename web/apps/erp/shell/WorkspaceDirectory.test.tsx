@@ -53,11 +53,15 @@ describe('Workspace directory', () => {
     mount();
     const headings = () => screen.getAllByRole('heading').map((el) => el.textContent);
     expect(headings()).toEqual(['Zürich Group', 'Alpha', 'Beta']);
-    const sort = screen.getByRole('combobox', { name: 'Sort workspaces' });
-    fireEvent.change(sort, { target: { value: 'recent' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sort workspaces/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'last opened' }));
     expect(headings()).toEqual(['Beta', 'Alpha', 'Zürich Group']);
-    fireEvent.change(sort, { target: { value: 'name' } });
+    fireEvent.click(screen.getByRole('button', { name: /Sort workspaces/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'name' }));
     expect(headings()).toEqual(['Alpha', 'Beta', 'Zürich Group']);
+    fireEvent.click(screen.getByRole('button', { name: /Sort workspaces/i }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Descending' }));
+    expect(headings()).toEqual(['Zürich Group', 'Beta', 'Alpha']);
     expect(tenants[0]?.tenantId).toBe('alpha');
   });
 
@@ -83,9 +87,9 @@ describe('Workspace directory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(company.value).toBe('ch');
     fireEvent.change(company, { target: { value: 'de' } });
-    const button = screen.getByRole('button', { name: 'List' });
-    fireEvent.click(button);
-    expect(button.getAttribute('aria-pressed')).toBe('true');
+    const radio = screen.getByRole('radio', { name: 'List' });
+    fireEvent.click(radio);
+    expect(radio.getAttribute('aria-checked')).toBe('true');
     expect(company.value).toBe('de');
     expect(open).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Switch company' }));
@@ -126,9 +130,39 @@ describe('Workspace directory', () => {
     const select = screen.getByRole<HTMLSelectElement>('combobox', {
       name: 'Company for LinearBits',
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for LinearBits' }));
+    expect(screen.getByRole('menuitem', { name: 'POS Terminal' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+
     fireEvent.change(select, { target: { value: 'platform-co' } });
-    expect(screen.queryByRole('link', { name: 'POS Terminal' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for LinearBits' }));
+    expect(screen.queryByRole('menuitem', { name: 'POS Terminal' })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'totsyjoy' } });
     expect(select).toHaveProperty('value', 'totsy-co');
+  });
+
+  it('filters workspaces by Type and Status via the FilterPopover', () => {
+    const onOpen = vi.fn();
+    render(
+      <WorkspaceDirectory
+        workspaces={[
+          { ...tenants[0]!, tenantType: 'organization' },
+          { ...tenants[1]!, tenantType: 'personal' },
+          { ...tenants[2]!, tenantType: 'organization' },
+        ]}
+        activeTenantId="zurich"
+        onOpen={onOpen}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Type' }));
+    fireEvent.click(screen.getByLabelText('Personal'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getAllByRole('heading').map((el) => el.textContent)).toEqual(['Beta']);
+    expect(screen.getByRole('status').textContent).toContain('1 of 3');
+
+    fireEvent.click(screen.getByRole('button', { name: /Type: Personal/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getAllByRole('heading')).toHaveLength(3);
   });
 });

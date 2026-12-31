@@ -155,7 +155,9 @@ it('keeps /erp/site accessible for signed-in members without demo clutter', asyn
   state.accountId = 'member-1';
   open('/erp/site');
   expect(
-    await screen.findByRole('heading', { name: /Keep orders, stock, and payments/i }),
+    await screen.findByRole('heading', {
+      name: /Decisions change dynamically\. Operations stay in sync\./i,
+    }),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Request a demo/i })).toBeNull();
 });

@@ -18,6 +18,13 @@ import {
   TextArea,
   TextInput,
 } from '@linearbits/sdk/ui';
+import {
+  ErpPillField,
+  erpFieldClauseChip,
+  erpFieldQuickFill,
+  inputTypeForField,
+  pillEnumOptions,
+} from './entityFormSmartControls';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import {
   coerceFormValue,
@@ -52,28 +59,6 @@ import { UnitValuePicker } from './UnitValuePicker';
 import type { RecordTemplate } from './useRecordTemplates';
 import './recordForm.css';
 
-function inputType(field: ErpEntityField): string {
-  switch (field.type) {
-    case 'number':
-    case 'integer':
-    case 'money':
-    case 'percent':
-      return 'number';
-    case 'date':
-      return 'date';
-    case 'datetime':
-      return 'datetime-local';
-    case 'email':
-      return 'email';
-    case 'phone':
-      return 'tel';
-    case 'url':
-      return 'url';
-    default:
-      return 'text';
-  }
-}
-
 /**
  * One field's input, by type: the same control in forms and in action prompts.
  * A surrounding `Field` links it to its hint or error through the ARIA props.
@@ -85,6 +70,7 @@ export function FieldInput({
   disabled = false,
   isNew = false,
   onAutoSelect,
+  id,
   'aria-describedby': describedBy,
   'aria-invalid': invalid,
 }: {
@@ -94,10 +80,12 @@ export function FieldInput({
   readonly disabled?: boolean;
   readonly isNew?: boolean;
   readonly onAutoSelect?: ((id: string) => void) | undefined;
+  readonly id?: string | undefined;
   readonly 'aria-describedby'?: string | undefined;
   readonly 'aria-invalid'?: boolean | undefined;
 }) {
   const aria = {
+    id,
     'aria-describedby': describedBy,
     'aria-invalid': invalid || undefined,
   };
@@ -233,7 +221,7 @@ export function FieldInput({
   return (
     <TextInput
       {...common}
-      type={inputType(field)}
+      type={inputTypeForField(field)}
       className="border-border-control bg-field hover:border-border-control-hover"
       step={
         field.type === 'integer'
@@ -405,11 +393,13 @@ export function EntityForm({
     const hint = lockHint(field) ?? field.hint;
     const problem = valueError?.key === field.key ? valueError.message : undefined;
     const changed = !disabled && draft[field.key] !== initial[field.key];
+    const currentValue = draft[field.key] ?? '';
     const update = (value: string | boolean) => {
       setReset(null);
       if (problem) setValueError(null);
       setDraft((prev) => ({ ...prev, [field.key]: value }));
     };
+    const pills = pillEnumOptions(field, currentValue);
     return (
       <div
         key={field.key}
@@ -427,16 +417,30 @@ export function EntityForm({
             error={problem}
             onChange={update}
           />
+        ) : pills ? (
+          <ErpPillField
+            idPrefix={formId}
+            field={field}
+            options={pills}
+            value={String(currentValue)}
+            currency={company?.currency}
+            disabled={disabled}
+            hint={hint}
+            error={problem}
+            onChange={update}
+          />
         ) : (
           <Field
             label={field.label}
+            afterLabel={erpFieldClauseChip(field, company?.currency)}
             required={field.required === true}
+            quickFill={erpFieldQuickFill(field, currentValue, update, disabled)}
             {...(problem ? { error: problem } : {})}
             {...(hint ? { hint } : {})}
           >
             <FieldInput
               field={field}
-              value={draft[field.key] ?? ''}
+              value={currentValue}
               disabled={disabled}
               isNew={isNew}
               onChange={update}

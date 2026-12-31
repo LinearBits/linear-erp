@@ -1,5 +1,13 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  DialogShortcutHint,
+  Field,
+  INPUT_CLS,
+  QuickFillChips,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { RefPicker } from '@erp/components/RefPicker';
@@ -82,6 +90,7 @@ export function NewPrivacyRequestSheet({
       subtitle="Nothing is sent or erased yet. You check it on the next screen."
       footer={
         <>
+          <DialogShortcutHint label="to record" className="me-auto" />
           <Btn variant="quiet" disabled={busy} onClick={close}>
             Cancel
           </Btn>
@@ -115,7 +124,27 @@ export function NewPrivacyRequestSheet({
           />
         </Field>
         <Segments label="What they ask for" options={KINDS} value={kind} onChange={setKind} />
-        <Field label="Asked on" required hint="The days to answer count from here.">
+        <Field
+          label="Asked on"
+          required
+          hint="The days to answer count from here."
+          quickFill={
+            <QuickFillChips
+              label="Quick received dates"
+              activeValue={received}
+              onPick={setReceived}
+              options={[0, -1, -3].map((offset) => {
+                const d = new Date(`${today}T00:00:00`);
+                d.setDate(d.getDate() + offset);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return {
+                  label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '3d ago',
+                  value: iso,
+                };
+              })}
+            />
+          }
+        >
           <TextInput
             type="date"
             required
