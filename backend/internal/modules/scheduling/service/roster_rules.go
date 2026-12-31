@@ -167,19 +167,27 @@ func employeeViolations(id string, shifts []WorkShift, leaves []LeaveSpan, rules
 		})
 	}
 
-	// Rest between working days.
-	if rules.MinRestHours > 0 {
+	// Rest between working days: compare the start of each new day against the
+	// shift with the latest End seen across all prior days, not just shifts[i-1],
+	// so a shorter overlapping shift does not mask a late-ending shift.
+	if rules.MinRestHours > 0 && len(shifts) > 1 {
+		dayStart := workDay(shifts[0].Start, loc)
+		runningLatest := shifts[0]
 		for i := 1; i < len(shifts); i++ {
-			prev, next := shifts[i-1], shifts[i]
+			next := shifts[i]
 			day := workDay(next.Start, loc)
-			if !day.After(workDay(prev.Start, loc)) {
-				continue
+			if day.After(dayStart) {
+				prev := runningLatest
+				if rest := hours(next.Start.Sub(prev.End)); rest < rules.MinRestHours {
+					add(RuleRest, day, rest, rules.MinRestHours,
+						fmt.Sprintf("%s hours of rest before the shift on %s; %s are required",
+							trimHours(math.Max(rest, 0)), day.Format(isoDay), trimHours(rules.MinRestHours)),
+						prev.ID, next.ID)
+				}
+				dayStart = day
 			}
-			if rest := hours(next.Start.Sub(prev.End)); rest < rules.MinRestHours {
-				add(RuleRest, day, rest, rules.MinRestHours,
-					fmt.Sprintf("%s hours of rest before the shift on %s; %s are required",
-						trimHours(math.Max(rest, 0)), day.Format(isoDay), trimHours(rules.MinRestHours)),
-					prev.ID, next.ID)
+			if next.End.After(runningLatest.End) {
+				runningLatest = next
 			}
 		}
 	}

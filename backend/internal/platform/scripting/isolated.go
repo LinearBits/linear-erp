@@ -315,7 +315,7 @@ func RunnerMain() int {
 	if req.HasVars {
 		ctx = context.WithValue(ctx, ContextVariablesKey, req.Vars)
 	}
-	out, err := executor.runInProcess(ctx, cfg, req.Script, req.Input)
+	out, err := executor.runInProcess(ctx, cfg, req.Script, req.Input, func() {})
 	resp := runnerResponse{Result: out}
 	switch {
 	case err == nil:

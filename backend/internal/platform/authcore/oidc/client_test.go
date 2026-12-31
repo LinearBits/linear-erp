@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -291,4 +292,71 @@ func TestClient_DiscoveryRunsOutsideMutexAndCoalesces(t *testing.T) {
 	if discoveryCalls != 1 {
 		t.Fatalf("expected 1 coalesced discovery call, got %d", discoveryCalls)
 	}
+}
+
+func TestClient_ExchangeForWorkspace_EnforcesStateBinding(t *testing.T) {
+	c, idp := newFakeIdPClient()
+
+	// Workspace mismatch is rejected before calling the token endpoint.
+	_, state, err := c.BeginLogin(t.Context(), "https://acme.example.com/login", "acme")
+	if err != nil {
+		t.Fatalf("BeginLogin: %v", err)
+	}
+	if _, err := c.ExchangeForWorkspace(t.Context(), state, "code-1", "other"); err == nil || !strings.Contains(err.Error(), "tenant_workspace") {
+		t.Fatalf("expected tenant_workspace mismatch error, got %v", err)
+	}
+	if idp.requested("POST /token") {
+		t.Fatal("token endpoint must not be called when state workspace does not match")
+	}
+
+	// Issuer/client_id mismatch via shared state store is rejected before calling the token endpoint.
+	srv := miniredisStore(t)
+	clientA := NewClient(Config{Issuer: "https://idp-a.test", ClientID: "app-a", ClientSecret: "s"}).WithStateStore(srv)
+	clientA.httpClient = &http.Client{Transport: idp}
+	if err := srv.Put(t.Context(), "st-issuer", PendingState{
+		RedirectURI: "https://acme.example.com/login", TenantWorkspace: "acme",
+		Issuer: "https://idp-b.test", ClientID: "app-a", Nonce: "n", ExpiresAt: time.Now().Add(time.Minute),
+	}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := clientA.ExchangeForWorkspace(t.Context(), "st-issuer", "code-1", "acme"); err == nil || !strings.Contains(err.Error(), "issuer") {
+		t.Fatalf("expected issuer mismatch error, got %v", err)
+	}
+	if err := srv.Put(t.Context(), "st-client", PendingState{
+		RedirectURI: "https://acme.example.com/login", TenantWorkspace: "acme",
+		Issuer: "https://idp-a.test", ClientID: "app-b", Nonce: "n", ExpiresAt: time.Now().Add(time.Minute),
+	}, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := clientA.ExchangeForWorkspace(t.Context(), "st-client", "code-1", "acme"); err == nil || !strings.Contains(err.Error(), "client_id") {
+		t.Fatalf("expected client_id mismatch error, got %v", err)
+	}
+	if idp.requested("POST /token") {
+		t.Fatal("token endpoint must not be called on issuer or client_id mismatch")
+	}
+}
+
+type memStateStore struct {
+	mu sync.Mutex
+	m  map[string]PendingState
+}
+
+func miniredisStore(t *testing.T) *memStateStore {
+	t.Helper()
+	return &memStateStore{m: make(map[string]PendingState)}
+}
+
+func (s *memStateStore) Put(_ context.Context, state string, pending PendingState, _ time.Duration) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.m[state] = pending
+	return nil
+}
+
+func (s *memStateStore) Consume(_ context.Context, state string) (PendingState, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.m[state]
+	delete(s.m, state)
+	return p, ok, nil
 }

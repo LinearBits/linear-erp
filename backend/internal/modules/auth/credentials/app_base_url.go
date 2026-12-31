@@ -3,6 +3,7 @@ package credentials
 import (
 	"context"
 	"log/slog"
+	"net/url"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
@@ -13,14 +14,28 @@ import (
 )
 
 // resolveEmailAppBaseURL picks the origin embedded in outbound auth emails.
-// A client-supplied app_url is used only when it matches CORS_ORIGINS; otherwise
-// the server-configured APP_BASE_URL is used.
+// A client-supplied app_url is used only when it is a bare origin matching
+// CORS_ORIGINS; otherwise the server-configured APP_BASE_URL is used.
 func resolveEmailAppBaseURL(requestedAppURL, serverAppBaseURL string, corsOrigins []string) string {
-	requested := strings.TrimRight(strings.TrimSpace(requestedAppURL), "/")
-	if requested != "" && platformhttp.IsAllowedCORSOrigin(requested, corsOrigins) {
-		return requested
+	fallback := strings.TrimRight(strings.TrimSpace(serverAppBaseURL), "/")
+	raw := strings.TrimSpace(requestedAppURL)
+	if raw == "" || strings.Contains(raw, "\\") || strings.Contains(raw, "#") {
+		return fallback
 	}
-	return strings.TrimRight(strings.TrimSpace(serverAppBaseURL), "/")
+	requested := strings.TrimRight(raw, "/")
+	u, err := url.Parse(requested)
+	if err != nil || u.Opaque != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		return fallback
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if (scheme != "https" && scheme != "http") || u.Host == "" {
+		return fallback
+	}
+	origin := scheme + "://" + strings.ToLower(u.Host)
+	if platformhttp.IsAllowedCORSOrigin(origin, corsOrigins) {
+		return origin
+	}
+	return fallback
 }
 
 // emailBaseURL is the origin a link in an auth email opens on. An account in

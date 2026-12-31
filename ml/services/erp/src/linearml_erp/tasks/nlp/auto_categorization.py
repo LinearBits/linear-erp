@@ -17,7 +17,7 @@ SQL = """
 SELECT e.id::text AS expense_id,
        COALESCE(e.description, '') || ' ' || COALESCE(e.raw_payload->>'vendor_name', '')
            AS description,
-       (dense_rank() OVER (ORDER BY COALESCE(e.category, 'uncategorized')) - 1)::int AS category
+       COALESCE(NULLIF(e.category, ''), 'uncategorized') AS category
 FROM expenses e
 WHERE (CAST(:tenant_id AS uuid) IS NULL OR e.tenant_id = CAST(:tenant_id AS uuid))
   AND (CAST(:company_id AS text) IS NULL OR e.company_id = CAST(:company_id AS text))
@@ -39,6 +39,7 @@ class AutoCategorization(TextClassifierTask):
     title: ClassVar[str] = "Auto categorization"
     description: ClassVar[str] = "Auto-assign GL/product categories from free-text descriptions."
     output_target: ClassVar[str] = "ai_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "multiclass"
     num_classes: ClassVar[int] = N_CATEGORIES  # fallback if frame has no labels

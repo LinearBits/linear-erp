@@ -18,6 +18,7 @@ vi.mock('@erp-platform/api/session', async (importOriginal) => ({
   currentSelection: () => mocks.selection,
 }));
 
+import { ErpApiError } from '@erp-platform/api/http';
 import { EntityForm } from '@erp/components/EntityForm';
 import catalog from '../module';
 import { readTaxCategories } from './taxCategories';
@@ -26,7 +27,7 @@ import { readTaxCategories } from './taxCategories';
 function answer(products: Record<string, number>, rates: Record<string, number> | null) {
   mocks.list.mockImplementation(async (entity: string, params: { groupBy?: string }) => {
     if (!params.groupBy) return { items: [], total: 0 };
-    if (entity === 'TaxRule' && !rates) throw new Error('403');
+    if (entity === 'TaxRule' && !rates) throw new ErpApiError('Forbidden', 403);
     return { items: [], total: 0, groupCounts: entity === 'TaxRule' ? rates : products };
   });
 }
@@ -61,6 +62,8 @@ describe('tax categories', () => {
     ]);
     answer({ Books: 2 }, null);
     expect((await readTaxCategories()).map((o) => o.value)).toEqual(['exempt', 'Books']);
+    mocks.list.mockRejectedValueOnce(new ErpApiError('Server down', 500));
+    await expect(readTaxCategories()).rejects.toThrow('Server down');
   });
 
   it('are offered in the product form, which saves the category and the rate', async () => {

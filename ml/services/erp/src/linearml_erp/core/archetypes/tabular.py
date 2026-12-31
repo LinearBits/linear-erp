@@ -89,6 +89,20 @@ class TabularSupervisedTask(BaseTask):
         model._linearml_model_spec = variation.metadata()
         return model
 
+    def _binary_positive_proba(self, model: Any, features: pd.DataFrame) -> np.ndarray:
+        classes = list(model.classes_)
+        if 1 not in classes:
+            return np.zeros(len(features), dtype=float)
+        return np.asarray(model.predict_proba(features)[:, classes.index(1)], dtype=float)
+
+    def _require_binary_classes(self, y: np.ndarray) -> None:
+        unique = np.unique(y)
+        if len(unique) < 2:
+            raise ValueError(
+                f"{self.name}: binary classifier requires both classes in training data, "
+                f"got {unique.tolist()}"
+            )
+
     def _evaluate_classical(self, model: Any, frame: pd.DataFrame, ds: Dataset) -> dict[str, float]:
         label = ds.spec.label
         assert label, "supervised task requires a label column"
@@ -98,9 +112,7 @@ class TabularSupervisedTask(BaseTask):
             return evaluation.regression_metrics(y_true, model.predict(features))
         if self.objective == "multiclass":
             return evaluation.accuracy_multiclass(y_true, model.predict(features))
-        classes = list(model.classes_)
-        positive_index = classes.index(1) if 1 in classes else -1
-        probabilities = model.predict_proba(features)[:, positive_index]
+        probabilities = self._binary_positive_proba(model, features)
         return evaluation.classification_metrics(y_true, probabilities)
 
     def _fit_auto_classical(self, ds: Dataset, cfg: TaskConfig) -> tuple[Any, dict[str, float]]:
@@ -178,6 +190,8 @@ class TabularSupervisedTask(BaseTask):
         )
         model = make_pipeline(final_preprocessor, selected.build())
         fit_df = pd.concat([train_df, val_df], ignore_index=True) if len(test_df) else train_df
+        if self.objective == "binary":
+            self._require_binary_classes(fit_df[label].to_numpy())
         model.fit(self._classical_features(fit_df, ds), fit_df[label].to_numpy())
         eval_df = test_df if len(test_df) else val_df
         metrics = self._evaluate_classical(model, eval_df, ds)
@@ -240,7 +254,10 @@ class TabularSupervisedTask(BaseTask):
             train_df, val_df, test_df = self._split(ds, cfg)
             label = ds.spec.label
             assert label, "supervised task requires a label column"
-            model.fit(self._classical_features(train_df, ds), train_df[label].to_numpy())
+            y_train = train_df[label].to_numpy()
+            if self.objective == "binary":
+                self._require_binary_classes(y_train)
+            model.fit(self._classical_features(train_df, ds), y_train)
             eval_df = test_df if len(test_df) else val_df if len(val_df) else train_df
             metrics = self._evaluate_classical(model, eval_df, ds)
             metrics["engine_sklearn"] = 1.0
@@ -282,9 +299,7 @@ class TabularSupervisedTask(BaseTask):
                 out["prediction"] = model.predict(features)
                 out["confidence"] = probabilities.max(axis=1)
                 return Predictions(out, self.name, value_col="prediction", score_col="confidence")
-            classes = list(model.classes_)
-            positive_index = classes.index(1) if 1 in classes else -1
-            probability = model.predict_proba(features)[:, positive_index]
+            probability = self._binary_positive_proba(model, features)
             out["prediction"] = (probability >= 0.5).astype(int)
             out["score"] = probability
             return Predictions(out, self.name, value_col="prediction", score_col="score")
@@ -356,9 +371,7 @@ class RankingTask(TabularSupervisedTask):
             eval_df = test_df if len(test_df) else val_df if len(val_df) else train_df
             label = ds.spec.label
             assert label, "ranking task requires a label column"
-            classes = list(model.classes_)
-            positive_index = classes.index(1) if 1 in classes else -1
-            scores = model.predict_proba(self._classical_features(eval_df, ds))[:, positive_index]
+            scores = self._binary_positive_proba(model, self._classical_features(eval_df, ds))
             group_col = ds.spec.id_cols[0] if ds.spec.id_cols else None
             if group_col and group_col in eval_df.columns:
                 metrics[f"ndcg@{self.ndcg_k}"] = evaluation.ndcg_at_k(

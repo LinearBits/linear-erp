@@ -29,19 +29,57 @@ func SplitCORSOrigins(origins []string) (exact []string, wildcardSuffixes []stri
 // MatchWildcardOrigin checks whether origin matches a wildcard pattern.
 // schemeSuffix is of the form "https://.linearbits.com" (scheme + domain suffix).
 func MatchWildcardOrigin(origin, schemeSuffix string) bool {
+	if strings.Contains(origin, "\\") || strings.Contains(origin, "#") {
+		return false
+	}
 	schemeEnd := strings.Index(schemeSuffix, "://")
-	if schemeEnd < 0 {
+	if schemeEnd <= 0 {
 		return false
 	}
-	scheme := schemeSuffix[:schemeEnd+3]
-	domainSuffix := schemeSuffix[schemeEnd+3:]
+	scheme := strings.ToLower(schemeSuffix[:schemeEnd])
+	domainSuffix := strings.ToLower(schemeSuffix[schemeEnd+3:])
+	if !strings.HasPrefix(domainSuffix, ".") || len(domainSuffix) <= 1 {
+		return false
+	}
 
-	if !strings.HasPrefix(origin, scheme) {
+	u, err := url.Parse(origin)
+	if err != nil || u.Opaque != "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return false
 	}
-	host := origin[len(scheme):]
-	return strings.HasSuffix(host, domainSuffix) && len(host) > len(domainSuffix) &&
-		!strings.Contains(host[:len(host)-len(domainSuffix)], "/")
+	if !strings.EqualFold(u.Scheme, scheme) {
+		return false
+	}
+	host := strings.ToLower(u.Host)
+	if host == "" || strings.Contains(host, ":") {
+		return false
+	}
+	if !strings.HasSuffix(host, domainSuffix) || len(host) <= len(domainSuffix) {
+		return false
+	}
+	return isStrictDNSLabels(host[:len(host)-len(domainSuffix)])
+}
+
+func isStrictDNSLabels(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, label := range strings.Split(s, ".") {
+		if len(label) == 0 || len(label) > 63 {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			isAlnum := (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
+			if i == 0 || i == len(label)-1 {
+				if !isAlnum {
+					return false
+				}
+			} else if !isAlnum && c != '-' {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // isLoopbackOrigin reports an http(s) origin on this machine: localhost,

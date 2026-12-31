@@ -144,7 +144,8 @@ func (s *DefaultService) registerStoreCustomer(ctx context.Context, tenantID str
 			SELECT c.is_active AND t.is_active
 			  FROM companies c
 			  JOIN tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL
-			 WHERE c.id = $1 AND c.tenant_id = $2 AND c.deleted_at IS NULL`,
+			 WHERE c.id = $1 AND c.tenant_id = $2 AND c.deleted_at IS NULL
+			   AND NOT COALESCE(c.archived, false) AND NOT COALESCE(t.archived, false)`,
 			req.CompanyID, tenantID,
 		).Scan(&active)
 		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {

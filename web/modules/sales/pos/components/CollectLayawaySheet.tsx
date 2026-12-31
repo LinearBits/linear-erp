@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatQuantity } from '@erp/kit/format';
@@ -14,6 +14,7 @@ import {
   type TillOrder,
   type TillOrderRef,
 } from '../lib/tillOrders';
+import { useAttemptKey } from '../lib/usePos';
 import { SheetForm } from './TillSheetParts';
 import { UnitsSheet } from './UnitsSheet';
 import { useLineUnits } from './useLineUnits';
@@ -36,10 +37,12 @@ export function CollectLayawaySheet({
   readonly onClose: () => void;
   readonly onDone: (result: TillOrderResult) => void;
 }) {
+  const attempt = useAttemptKey('collect-layaway');
   const [picks, setPicks] = useState<Readonly<Record<string, LinePicks>>>({});
   const [choosing, setChoosing] = useState<string | null>(null);
   const [ageChecked, setAgeChecked] = useState(false);
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const lines = useMemo(
     () => collectLines(view.lines).map((line) => ({ ...line, picks: picks[line.key] })),
@@ -62,21 +65,30 @@ export function CollectLayawaySheet({
     );
 
   const submit = async () => {
+    if (submittingRef.current) return;
     const waiting = units.unsettled();
     if (waiting) return setChoosing(waiting.key);
     if (minAge > 0 && !ageChecked)
       return setError(`Check the buyer's ID first: some of these goods need an age of ${minAge}.`);
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
       const named = lines
         .filter((line) => line.tracks)
         .map((line) => ({ line: Number(line.key), ...units.payloadOf(line) }));
-      const out = await callErpFunction<{ invoice_number: string }>('collectLayaway', {
+      const payload = {
         ...tillPayload(session, target),
         ...(named.length > 0 ? { units: named } : {}),
         ...(minAge > 0 ? { verified_age: minAge } : {}),
-      });
+      };
+      const out = await callErpFunction<{ invoice_number: string }>(
+        'collectLayaway',
+        payload,
+        undefined,
+        { idempotencyKey: attempt.keyFor(JSON.stringify(payload)) },
+      );
+      attempt.done();
       invalidateTillOrders();
       onDone({
         said: `Handed over. The invoice is ${out.invoice_number}.`,
@@ -87,6 +99,7 @@ export function CollectLayawaySheet({
       invalidateTillOrders();
       setError(errorText(err, 'The goods were not handed over. Try again.'));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };

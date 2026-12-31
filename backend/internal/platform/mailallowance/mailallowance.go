@@ -36,9 +36,16 @@ func New(pool db.Pool, perDay int) *Allowance {
 // a mail that left stays counted when that is undone, and other senders do not
 // wait for it. Mail of no workspace is the installation's own.
 func (a *Allowance) Take(ctx context.Context, mails int) error {
+	_, err := a.TakeDay(ctx, mails)
+	return err
+}
+
+// TakeDay counts mails against the current UTC day and returns that exact day
+// so GiveBackDay refunds the period that was charged even across midnight.
+func (a *Allowance) TakeDay(ctx context.Context, mails int) (time.Time, error) {
 	workspace := tenant.FromContext(ctx).TenantID
 	if a == nil || workspace == "" {
-		return nil
+		return time.Time{}, nil
 	}
 	day := a.now().UTC().Truncate(24 * time.Hour)
 	err := a.count(ctx, `
@@ -46,25 +53,37 @@ func (a *Allowance) Take(ctx context.Context, mails int) error {
 		ON CONFLICT (tenant_id, day) DO UPDATE SET sent = d.sent + EXCLUDED.sent WHERE d.sent + EXCLUDED.sent <= $4::int
 		RETURNING sent`, workspace, day, mails, a.perDay)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return &email.Refusal{
+		return time.Time{}, &email.Refusal{
 			Reason: fmt.Sprintf("Your workspace reached the %d emails it may send in a day from the shared address. Sending goes on after midnight UTC. To send more, set up your own mail server in Settings, Company email.", a.perDay),
 			Again:  day.Add(24 * time.Hour),
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("count the mails of the workspace: %w", err)
+		return time.Time{}, fmt.Errorf("count the mails of the workspace: %w", err)
 	}
-	return nil
+	return day, nil
 }
 
 // GiveBack implements email.Allowance.
 func (a *Allowance) GiveBack(ctx context.Context, mails int) {
+	if a == nil {
+		return
+	}
+	a.GiveBackDay(ctx, a.now().UTC().Truncate(24*time.Hour), mails)
+}
+
+// GiveBackDay refunds mails from the exact UTC day returned by TakeDay.
+func (a *Allowance) GiveBackDay(ctx context.Context, day time.Time, mails int) {
 	workspace := tenant.FromContext(ctx).TenantID
 	if a == nil || workspace == "" {
 		return
 	}
+	if day.IsZero() {
+		day = a.now()
+	}
+	day = day.UTC().Truncate(24 * time.Hour)
 	if err := a.count(ctx, `UPDATE workspace_mail_days SET sent = GREATEST(sent - $3, 0) WHERE tenant_id = $1 AND day = $2::date RETURNING sent`,
-		workspace, a.now().UTC(), mails); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		workspace, day, mails); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		logging.LogInfraFailure(ctx, "mailallowance.give_back_failed", "mailallowance.Allowance.GiveBack", "update", err)
 	}
 }

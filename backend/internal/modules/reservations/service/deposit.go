@@ -162,7 +162,7 @@ func (s *Service) depositOutcome(ctx context.Context, row map[string]any) (outco
 
 // depositAction runs one deposit step on the locked reservation. A repeat of
 // the request that did the last step answers with the reservation as it is.
-func (s *Service) depositAction(ctx context.Context, name, id, key string, fn func(context.Context, map[string]any) error) (map[string]any, error) {
+func (s *Service) depositAction(ctx context.Context, name, id, key string, fn func(context.Context, map[string]any, string) error) (map[string]any, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return nil, apperr.Validation("idempotency_key is required")
@@ -170,26 +170,34 @@ func (s *Service) depositAction(ctx context.Context, name, id, key string, fn fu
 	if err := pluginkit.AuthorizationFromRegistry(s.deps.Registry).CheckPermission(ctx, "reservation", plugincaps.ActionEdit); err != nil {
 		return nil, err
 	}
-	key = name + ":" + key
+	actionKey := name + ":" + key
 	return persistReservationAction(ctx, s, name, id, func(ctx context.Context, data map[string]any) error {
-		if conv.AsString(data["deposit_request_key"]) == key {
+		if conv.AsString(data["deposit_request_key"]) == actionKey {
 			return nil
 		}
 		if conv.ToBool(data["archived"]) || conv.ToBool(data["voided"]) {
 			return apperr.Validation("this reservation is archived; restore it first")
 		}
-		if err := fn(ctx, data); err != nil {
+		if err := fn(ctx, data, actionKey); err != nil {
 			return err
 		}
-		data["deposit_request_key"] = key
+		data["deposit_request_key"] = actionKey
 		return nil
 	})
 }
 
-func (s *Service) visitDeposit(ctx context.Context, row map[string]any, method, registerID, sessionID, notes string) plugincaps.VisitDeposit {
+func depositMoveID(reservationID, actionKey string) string {
+	if actionKey == "" {
+		return uuid.NewString()
+	}
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte(reservationID+":"+actionKey)).String()
+}
+
+func (s *Service) visitDeposit(ctx context.Context, row map[string]any, actionKey, method, registerID, sessionID, notes string) plugincaps.VisitDeposit {
+	resID := conv.AsString(row["id"])
 	return plugincaps.VisitDeposit{
-		MoveID: uuid.NewString(), CustomerID: conv.AsString(row["customer_id"]), Amount: conv.ToFloat64(row["deposit_amount"]),
-		SourceType: "reservation", SourceID: conv.AsString(row["id"]), SourceNumber: s.visitLabel(ctx, row),
+		MoveID: depositMoveID(resID, actionKey), CustomerID: conv.AsString(row["customer_id"]), Amount: conv.ToFloat64(row["deposit_amount"]),
+		SourceType: "reservation", SourceID: resID, SourceNumber: s.visitLabel(ctx, row),
 		PaymentMethod: method, RegisterID: registerID, SessionID: sessionID, Notes: strings.TrimSpace(notes),
 	}
 }
@@ -207,7 +215,7 @@ func (s *Service) visitLabel(ctx context.Context, row map[string]any) string {
 // TakeDeposit records the deposit a guest paid. From then on the reservation
 // can be confirmed.
 func (s *Service) TakeDeposit(ctx context.Context, req TakeDepositRequest) (map[string]any, error) {
-	return s.depositAction(ctx, "takeReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any) error {
+	return s.depositAction(ctx, "takeReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any, actionKey string) error {
 		if status := depositStatus(data); status != depositDue {
 			return apperr.Conflict(notDue(status)).WithDetails(map[string]any{"reason": "deposit_not_due"})
 		}
@@ -222,7 +230,7 @@ func (s *Service) TakeDeposit(ctx context.Context, req TakeDepositRequest) (map[
 		if err != nil {
 			return err
 		}
-		paymentID, err := port.TakeVisitDeposit(ctx, s.visitDeposit(ctx, data, req.PaymentMethod, req.RegisterID, req.SessionID, ""))
+		paymentID, err := port.TakeVisitDeposit(ctx, s.visitDeposit(ctx, data, actionKey, req.PaymentMethod, req.RegisterID, req.SessionID, ""))
 		if err != nil {
 			return err
 		}
@@ -248,7 +256,7 @@ func (s *Service) SettleDeposit(ctx context.Context, req SettleDepositRequest) (
 	if outcome != "return" && outcome != "keep" {
 		return nil, apperr.Validation("choose whether to return or keep the deposit")
 	}
-	return s.depositAction(ctx, "settleReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any) error {
+	return s.depositAction(ctx, "settleReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any, actionKey string) error {
 		if status := depositStatus(data); status != depositHeld {
 			return apperr.Conflict("No deposit is held for this reservation.").WithDetails(map[string]any{"reason": "deposit_not_held"})
 		}
@@ -272,14 +280,14 @@ func (s *Service) SettleDeposit(ctx context.Context, req SettleDepositRequest) (
 			data["deposit_note"] = reason
 		}
 		if outcome == "keep" {
-			move := s.visitDeposit(ctx, data, "", "", "", reason)
+			move := s.visitDeposit(ctx, data, actionKey, "", "", "", reason)
 			if err := port.KeepVisitDeposit(ctx, move); err != nil {
 				return err
 			}
 			data["deposit_status"], data["deposit_move_id"] = depositKept, move.MoveID
 			return nil
 		}
-		paymentID, err := port.ReturnVisitDeposit(ctx, s.visitDeposit(ctx, data, req.PaymentMethod, req.RegisterID, req.SessionID, reason))
+		paymentID, err := port.ReturnVisitDeposit(ctx, s.visitDeposit(ctx, data, actionKey, req.PaymentMethod, req.RegisterID, req.SessionID, reason))
 		if err != nil {
 			return err
 		}
@@ -315,7 +323,7 @@ func (s *Service) UndoDeposit(ctx context.Context, req UndoDepositRequest) (map[
 	if reason == "" {
 		return nil, apperr.Validation("say what was recorded by mistake").WithDetails(map[string]any{"field": "reason", "reason": "required"})
 	}
-	return s.depositAction(ctx, "undoReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any) error {
+	return s.depositAction(ctx, "undoReservationDeposit", req.ID, req.IdempotencyKey, func(ctx context.Context, data map[string]any, actionKey string) error {
 		status := depositStatus(data)
 		if status == depositWaived {
 			data["deposit_status"], data["deposit_note"] = depositDue, nil
@@ -329,7 +337,7 @@ func (s *Service) UndoDeposit(ctx context.Context, req UndoDepositRequest) (map[
 			return err
 		}
 		if status == depositKept {
-			move := s.visitDeposit(ctx, data, "", "", "", reason)
+			move := s.visitDeposit(ctx, data, actionKey, "", "", "", reason)
 			move.MoveID = conv.AsString(data["deposit_move_id"])
 			if err := port.UndoKeepVisitDeposit(ctx, move); err != nil {
 				return err
@@ -341,7 +349,7 @@ func (s *Service) UndoDeposit(ctx context.Context, req UndoDepositRequest) (map[
 		if err != nil {
 			return err
 		}
-		move := s.visitDeposit(ctx, data, method, req.RegisterID, req.SessionID, reason)
+		move := s.visitDeposit(ctx, data, actionKey, method, req.RegisterID, req.SessionID, reason)
 		next, run := depositHeld, port.TakeVisitDeposit
 		if status == depositHeld {
 			next, run = depositDue, port.ReturnVisitDeposit
@@ -362,7 +370,7 @@ func (s *Service) useDeposit(ctx context.Context, row map[string]any) error {
 	if err != nil {
 		return err
 	}
-	move := s.visitDeposit(ctx, row, "", "", "", "")
+	move := s.visitDeposit(ctx, row, "", "", "", "", "")
 	move.MoveID = conv.AsString(row["deposit_payment_id"])
 	return port.CreditVisitDeposit(ctx, move)
 }

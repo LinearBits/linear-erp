@@ -3,7 +3,9 @@ package personaldata
 import (
 	"archive/zip"
 	"context"
+	"crypto/sha256"
 	"encoding/csv"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -354,6 +356,23 @@ func dropFigures(doc any) {
 	}
 }
 
+func zipAttachmentName(key string, used map[string]bool) string {
+	base := path.Base(key)
+	name := "files/" + base
+	if !used[name] {
+		used[name] = true
+		return name
+	}
+	sum := sha256.Sum256([]byte(key))
+	prefix := hex.EncodeToString(sum[:4])
+	name = fmt.Sprintf("files/%s_%s", prefix, base)
+	for n := 2; used[name]; n++ {
+		name = fmt.Sprintf("files/%s_%d_%s", prefix, n, base)
+	}
+	used[name] = true
+	return name
+}
+
 func (s *Service) copyFiles(ctx context.Context, keys []string, archive *zip.Writer) error {
 	if len(keys) == 0 {
 		return nil
@@ -362,6 +381,7 @@ func (s *Service) copyFiles(ctx context.Context, keys []string, archive *zip.Wri
 	if err != nil {
 		return err
 	}
+	used := make(map[string]bool, len(keys))
 	for _, key := range keys {
 		in, err := files.Download(ctx, key)
 		if storage.IsNotFound(err) {
@@ -370,7 +390,7 @@ func (s *Service) copyFiles(ctx context.Context, keys []string, archive *zip.Wri
 		if err != nil {
 			return fmt.Errorf("copy a stored file: %w", err)
 		}
-		out, err := archive.CreateHeader(&zip.FileHeader{Name: "files/" + path.Base(key), Method: zip.Store, Modified: s.now().UTC()})
+		out, err := archive.CreateHeader(&zip.FileHeader{Name: zipAttachmentName(key, used), Method: zip.Store, Modified: s.now().UTC()})
 		if err == nil {
 			_, err = io.Copy(out, in)
 		}

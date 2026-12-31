@@ -103,6 +103,7 @@ export default function PosTerminalPage() {
   /** Held only while the till is unlocked with no connection, to sign in once it is back. */
   const pinRef = useRef('');
   const tokenRef = useRef<string | null>(null);
+  const refreshEpochRef = useRef(0);
   const terminalRef = useRef<PairedTerminal | null>(null);
   terminalRef.current = terminal;
 
@@ -228,19 +229,22 @@ export default function PosTerminalPage() {
   useEffect(() => {
     if (!activeCashier) return;
     tokenRef.current = activeCashier.signIn.sessionToken;
+    const epoch = (refreshEpochRef.current += 1);
     let asking = false;
     const refresh = () => {
       const current = tokenRef.current;
-      if (!current || asking) return;
+      if (refreshEpochRef.current !== epoch || !current || asking) return;
       asking = true;
       void refreshCashierSession(current).then(
         (next) => {
           asking = false;
+          if (refreshEpochRef.current !== epoch || tokenRef.current !== current) return;
           tokenRef.current = next.sessionToken;
           updatePosTerminalBearerToken(next.sessionToken);
         },
         (err: unknown) => {
           asking = false;
+          if (refreshEpochRef.current !== epoch || tokenRef.current !== current) return;
           // Only the server can end the sign-in: through an outage the till keeps selling.
           if (!(err instanceof ErpApiError) || (err.status !== 401 && err.status !== 403)) return;
           tokenRef.current = null;
@@ -256,6 +260,7 @@ export default function PosTerminalPage() {
     // A refused request may mean somebody took this person off the till meanwhile.
     const stopWatching = subscribeSessionUnauthorized(refresh);
     return () => {
+      refreshEpochRef.current += 1;
       window.clearInterval(id);
       window.removeEventListener('online', refresh);
       stopWatching();

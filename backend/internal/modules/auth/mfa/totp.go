@@ -103,6 +103,6 @@ func (s *Service) VerifyToken(ctx context.Context, user *types.User, expectedTen
 	}
 	// Record the consumed step. Best-effort: the claim above already blocks
 	// replay, and a persistence failure must not lock the user out.
-	_ = s.mergeSettings(ctx, user, map[string]any{keyTOTPLastStep: step})
+	_ = s.mergeSettingsForTenant(ctx, user, sourceTenant, map[string]any{keyTOTPLastStep: step})
 	return true
 }

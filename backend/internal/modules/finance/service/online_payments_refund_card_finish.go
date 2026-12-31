@@ -158,8 +158,12 @@ func (s *DefaultService) lockReservedCardSources(ctx context.Context, tenantID, 
 				return nil, err
 			}
 			realOpen := roundAlloc(open, note)
-			if realOpen <= 0 || item.Amount <= 0 {
+			if item.Amount <= 0 {
 				continue
+			}
+			if realOpen <= 0 || exceedsAlloc(item.Amount, realOpen, note) {
+				return nil, apperr.Conflict(fmt.Sprintf("reserved credit note %s no longer covers %.*f (open: %.*f); manual review is required to complete card refund",
+					crud.Stringify(note["invoice_number"]), allocDecimals(note), item.Amount, allocDecimals(note), realOpen))
 			}
 			out = append(out, refundSource{
 				kind: types.AllocationCreditNote, id: item.ID, number: crud.Stringify(note["invoice_number"]),
@@ -181,14 +185,20 @@ func (s *DefaultService) lockReservedCardSources(ctx context.Context, tenantID, 
 			if err != nil {
 				return nil, err
 			}
-			if open <= 0 || item.Amount <= 0 {
+			if item.Amount <= 0 {
 				continue
+			}
+			if open <= 0 || exceedsAlloc(item.Amount, open, payment) {
+				return nil, apperr.Conflict(fmt.Sprintf("reserved payment %s no longer covers %.*f (open: %.*f); manual review is required to complete card refund",
+					crud.Stringify(payment["payment_number"]), allocDecimals(payment), item.Amount, allocDecimals(payment), open))
 			}
 			out = append(out, refundSource{
 				kind: types.AllocationPayment, id: item.ID, number: crud.Stringify(payment["payment_number"]),
 				currency: documentCurrency(payment, base), rate: rate, open: open, limit: item.Amount,
 				used: roundAlloc(conv.ToFloat64(payment["amount"])-open, payment), row: payment,
 			})
+		default:
+			return nil, apperr.Conflict(fmt.Sprintf("reserved credit source kind %q is unsupported; manual review is required to complete card refund", item.Kind))
 		}
 	}
 	return out, nil
@@ -257,8 +267,18 @@ func (s *DefaultService) completeCardRefund(ctx context.Context, refund *cardRef
 				return err
 			}
 			actor := strings.TrimSpace(crud.Stringify(row["created_by_id"]))
-			if _, relief, err = s.consumeRefundSources(ctx, tenantID, companyID, base, refund.paymentID, in, day, sources, actor); err != nil {
+			var consumedCredits []types.RefundedCredit
+			if consumedCredits, relief, err = s.consumeRefundSources(ctx, tenantID, companyID, base, refund.paymentID, in, day, sources, actor); err != nil {
 				return err
+			}
+			var consumedTotal float64
+			for _, c := range consumedCredits {
+				consumedTotal += c.Amount
+			}
+			decimals := money.Decimals(in.currency)
+			if money.ToMinor(consumedTotal, decimals) < money.ToMinor(in.amount, decimals) {
+				return apperr.Conflict(fmt.Sprintf("reserved credits only covered %.*f of the %.*f card refund; manual review is required to complete card refund",
+					decimals, consumedTotal, decimals, in.amount))
 			}
 			delete(raw, "reserved_credits")
 			raw["credit_base_amount"] = relief

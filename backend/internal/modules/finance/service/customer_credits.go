@@ -118,6 +118,19 @@ func (s *DefaultService) applyCreditNoteToOpenInvoices(ctx context.Context, tena
 	if err != nil || left <= 0 {
 		return err
 	}
+	noteID := crud.Stringify(note["id"])
+	if partyField == "customer_id" && partyID != "" {
+		reserved, _, err := s.reservedCreditAmount(ctx, tenantID, companyID, partyID, types.AllocationCreditNote, noteID)
+		if err != nil {
+			return err
+		}
+		if reserved > 0 {
+			left = roundAlloc(math.Max(0, left-reserved), note)
+		}
+		if left <= 0 {
+			return nil
+		}
+	}
 	rows, err := s.listOpenInvoicesForUpdate(ctx, tenantID, companyID, partyField, partyID, invoiceType)
 	if err != nil {
 		return err
@@ -134,7 +147,6 @@ func (s *DefaultService) applyCreditNoteToOpenInvoices(ctx context.Context, tena
 		}
 	}
 	sortByDue(open)
-	noteID := crud.Stringify(note["id"])
 	on := notBeforeInvoice(time.Now(), note)
 	apply := func(inv map[string]any, plan allocationPlan) error {
 		due, err := invoiceSettlementAmount(inv, "balance_due")

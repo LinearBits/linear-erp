@@ -8,6 +8,7 @@ import (
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // OIDCIdentity carries the IdP-verified issuer/subject pair plus the verified email.
@@ -112,7 +113,12 @@ func (s *Service) LoginWithOIDCIdentity(
 
 	// Persist the new SSO link only after status and tenant checks passed.
 	if linkByEmail {
-		if linkErr := s.userRepo.LinkOIDCIdentity(ctx, user.ID, issuer, subject); linkErr != nil {
+		linkCtx := ctx
+		if scope := tenant.FromContext(ctx); resolved.TenantID != "" && scope.TenantID != resolved.TenantID {
+			scope.TenantID = resolved.TenantID
+			linkCtx = tenant.WithScope(ctx, scope)
+		}
+		if linkErr := s.userRepo.LinkOIDCIdentity(linkCtx, user.ID, issuer, subject); linkErr != nil {
 			logging.LogSecurityEvent(
 				ctx,
 				slog.LevelWarn,

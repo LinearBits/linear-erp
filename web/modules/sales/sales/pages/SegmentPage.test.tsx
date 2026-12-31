@@ -221,10 +221,14 @@ describe('A customer segment', () => {
     mocks.create.mockResolvedValue({ id: 'm1' });
     show({ rules: [{ field: 'last_purchase', op: 'never' }] });
     await press('Write to them');
-    expect(mocks.create).toHaveBeenCalledWith('CustomerCampaign', {
-      name: 'To Loyal',
-      segment_id: 's1',
-    });
+    expect(mocks.create).toHaveBeenCalledWith(
+      'CustomerCampaign',
+      {
+        name: 'To Loyal',
+        segment_id: 's1',
+      },
+      expect.any(String),
+    );
   });
 
   it('reads as words to who may not change it', () => {

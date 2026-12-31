@@ -133,3 +133,121 @@ func TestCardRefund_ReleaseOpensHeldCreditAgain(t *testing.T) {
 	require.InDelta(t, 150.0, partyCreditsAfter.Currencies[0].Available, 1e-9)
 	require.Empty(t, finance.refunds)
 }
+
+func TestCardRefund_ReservedCreditsBlockAutoAllocAndCreditNoteApplication(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Account", map[string]any{
+		"id": "card-clr", "tenant_id": "t1", "company_id": "c1",
+		"account_code": "1050", "account_name": "Card clearing", "account_type": "asset", "is_active": true,
+	})
+	seedCustomerCredit(mock)
+	svc, ctx, finance := newRefundTestService(t, mock)
+	finance.accountsByType["card_clearing"] = "card-clr"
+	finance.journalsByKey[documentJournalKey("payment", "pay-1")] = &types.Journal{BaseModel: types.BaseModel{ID: "j-pay-1"}, Status: "posted"}
+	finance.allocations = []types.InvoiceAllocation{
+		{ID: "a-1", InvoiceID: "inv-1", SourceType: types.AllocationPayment, SourceID: "pay-1", Amount: 30},
+	}
+
+	// Start a pending card refund reserving 50 from pay-1 (80 total, 30 applied) and 70 from cn-1 (100 total).
+	_, err := svc.startCardRefund(ctx, startCardRefundInput{
+		tenantID: "t1", companyID: "c1", base: "USD", paymentID: "card-ref-auto",
+		customerID: "cust-1", customerName: "Mona Adel",
+		invoice: map[string]any{
+			"id": "inv-1", "tenant_id": "t1", "company_id": "c1",
+			"invoice_number": "INV-1", "customer_id": "cust-1", "currency": "USD",
+		},
+		attempts: []onlinepay.Attempt{{
+			PaymentID: "pay-1", Status: onlinepay.StatusPaid, Currency: "USD", Amount: decimal.NewFromInt(150),
+		}},
+		req: refundInvoiceCardRequest{
+			InvoiceID: "inv-1", Amount: 120, Reason: "Hold", IdempotencyKey: "k-auto-1",
+		},
+	})
+	require.NoError(t, err)
+
+	mock.Seed("Invoice", map[string]any{
+		"id": "inv-new", "tenant_id": "t1", "company_id": "c1", "invoice_number": "INV-NEW", "invoice_type": "sales",
+		"status": "sent", "customer_id": "cust-1", "invoice_date": "2026-02-05", "currency": "USD", "exchange_rate": 1.0,
+		"total": 100.0, "balance_due": 100.0, "amount_paid": 0.0,
+	})
+	finance.journalsByKey[documentJournalKey("invoice", "inv-new")] = &types.Journal{BaseModel: types.BaseModel{ID: "j-inv-new"}, Status: "posted"}
+
+	// 1. Base-currency AllocatePaymentToOpenInvoices leaves reserved 50 untouched.
+	settled, unapplied, err := svc.AllocatePaymentToOpenInvoices(ctx, "pay-1")
+	require.NoError(t, err)
+	require.Empty(t, settled)
+	require.InDelta(t, 0.0, unapplied, 1e-9)
+
+	// 2. Direct allocate() refuses AllocationPayment exceeding open minus reserved.
+	invNew, err := svc.lockInvoiceRow(ctx, "t1", "c1", "inv-new")
+	require.NoError(t, err)
+	_, err = svc.allocate(ctx, "t1", "c1", invNew, types.AllocationPayment, "pay-1", 10, parseJournalDate("2026-02-10"), "")
+	require.ErrorContains(t, err, "exceeds the payment's unapplied")
+
+	// 3. applyCreditNoteToOpenInvoices subtracts reserved 70 from cn-1's 100, applying only 30.
+	note, err := svc.lockInvoiceRow(ctx, "t1", "c1", "cn-1")
+	require.NoError(t, err)
+	require.NoError(t, svc.applyCreditNoteToOpenInvoices(ctx, "t1", "c1", "customer_id", "cust-1", "sales", note, "USD"))
+	invAfter, err := mock.Get(ctx, "Invoice", "inv-new")
+	require.NoError(t, err)
+	require.InDelta(t, 30.0, conv.ToFloat64(invAfter["amount_paid"]), 1e-9)
+	require.InDelta(t, 70.0, conv.ToFloat64(invAfter["balance_due"]), 1e-9)
+
+	// Calling applyCreditNoteToOpenInvoices again skips cn-1 since left == 30 - 30 == 0 after reserving 70.
+	note, err = svc.lockInvoiceRow(ctx, "t1", "c1", "cn-1")
+	require.NoError(t, err)
+	require.NoError(t, svc.applyCreditNoteToOpenInvoices(ctx, "t1", "c1", "customer_id", "cust-1", "sales", note, "USD"))
+	invAfter2, err := mock.Get(ctx, "Invoice", "inv-new")
+	require.NoError(t, err)
+	require.InDelta(t, 30.0, conv.ToFloat64(invAfter2["amount_paid"]), 1e-9)
+}
+
+func TestCardRefund_AllocatePaymentFXSubtractsReservedCredits(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "currency": "USD"})
+	mock.Seed("Customer", map[string]any{"id": "cust-1", "tenant_id": "t1", "company_id": "c1", "full_name": "Mona"})
+	mock.Seed("Payment", map[string]any{
+		"id": "pay-eur", "tenant_id": "t1", "company_id": "c1", "payment_type": "receipt",
+		"payment_number": "PAY-EUR", "customer_id": "cust-1", "currency": "EUR", "exchange_rate": 1.1,
+		"amount": 100.0, "status": "completed", "paid_at": "2026-02-01",
+	})
+	mock.Seed("Payment", map[string]any{
+		"id": "card-ref-eur", "tenant_id": "t1", "company_id": "c1", "payment_type": types.PaymentTypeCustomerRefund,
+		"payment_number": "REF-EUR", "customer_id": "cust-1", "currency": "EUR", "exchange_rate": 1.1,
+		"amount": 60.0, "status": "pending",
+		"raw_payload": map[string]any{
+			"source":           cardRefundSource,
+			"reserved_credits": []any{map[string]any{"kind": types.AllocationPayment, "id": "pay-eur", "amount": 60.0}},
+		},
+	})
+	mock.Seed("Invoice", map[string]any{
+		"id": "inv-eur", "tenant_id": "t1", "company_id": "c1", "invoice_number": "INV-EUR", "invoice_type": "sales",
+		"status": "sent", "customer_id": "cust-1", "invoice_date": "2026-02-02", "currency": "EUR", "exchange_rate": 1.1,
+		"total": 100.0, "balance_due": 100.0, "amount_paid": 0.0,
+	})
+	svc, ctx := newHookTestService(t, mock, &stubFinanceRepo{journalsByKey: journaledInvoices("inv-eur")})
+	settled, unapplied, err := svc.AllocatePaymentToOpenInvoices(ctx, "pay-eur")
+	require.NoError(t, err)
+	require.Len(t, settled, 1)
+	require.InDelta(t, 40.0, settled[0].Amount, 1e-9)
+	require.InDelta(t, 0.0, unapplied, 1e-9)
+}
+
+func TestCardRefund_LockReservedCardSourcesFailsWhenShort(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	seedCustomerCredit(mock)
+	svc, ctx, finance := newRefundTestService(t, mock)
+	finance.journalsByKey[documentJournalKey("payment", "pay-1")] = &types.Journal{BaseModel: types.BaseModel{ID: "j-pay-1"}, Status: "posted"}
+
+	// Credit note open is 100, reserved asks for 120 -> explicit conflict error.
+	_, err := svc.lockReservedCardSources(ctx, "t1", "c1", "USD", "ref-1", []reservedCardCredit{
+		{Kind: types.AllocationCreditNote, ID: "cn-1", Amount: 120},
+	})
+	require.ErrorContains(t, err, "manual review")
+
+	// Payment open is 80, reserved asks for 90 -> explicit conflict error.
+	_, err = svc.lockReservedCardSources(ctx, "t1", "c1", "USD", "ref-1", []reservedCardCredit{
+		{Kind: types.AllocationPayment, ID: "pay-1", Amount: 90},
+	})
+	require.ErrorContains(t, err, "manual review")
+}

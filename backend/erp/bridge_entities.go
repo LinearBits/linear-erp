@@ -257,41 +257,42 @@ func (r *Runtime) DescribeWorkspaceEntity(ctx context.Context, profileID, verifi
 			colArgs = []any{def.TableName}
 		}
 		rows, qErr := r.app.DBPool().Query(ctx, colQuery, colArgs...)
-		if qErr == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var colName, dataType string
-				var isNullable bool
-				var colDefault *string
-				if scanErr := rows.Scan(&colName, &dataType, &isNullable, &colDefault); scanErr != nil {
-					continue
-				}
-				if isMCPColumnSecret(colName) {
-					continue
-				}
-				lower := strings.ToLower(colName)
-				isRestricted := mcpGlobalRestrictedColumns[lower] || restricted[lower] || (entitypolicy.NormalizeEntity(def.CanonicalName) == "employee" && lower == "user_id")
-				writable := (desc.CanCreate || desc.CanEdit) && !isRestricted && lower != "id"
-				defStr := ""
-				if colDefault != nil {
-					defStr = *colDefault
-				}
-				schema.Columns = append(schema.Columns, erpcontract.ERPEntityColumn{
-					Name:       colName,
-					DataType:   dataType,
-					Nullable:   isNullable,
-					Default:    defStr,
-					Writable:   writable,
-					Restricted: isRestricted,
-				})
-				schema.ReadableFields = append(schema.ReadableFields, colName)
-				if writable {
-					schema.WritableFields = append(schema.WritableFields, colName)
-				}
+		if qErr != nil {
+			return nil, fmt.Errorf("query entity columns for %s: %w", def.CanonicalName, qErr)
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var colName, dataType string
+			var isNullable bool
+			var colDefault *string
+			if scanErr := rows.Scan(&colName, &dataType, &isNullable, &colDefault); scanErr != nil {
+				return nil, fmt.Errorf("scan entity column for %s: %w", def.CanonicalName, scanErr)
 			}
-			if rowsErr := rows.Err(); rowsErr != nil {
-				return nil, fmt.Errorf("read entity columns for %s: %w", def.CanonicalName, rowsErr)
+			if isMCPColumnSecret(colName) {
+				continue
 			}
+			lower := strings.ToLower(colName)
+			isRestricted := mcpGlobalRestrictedColumns[lower] || restricted[lower] || (entitypolicy.NormalizeEntity(def.CanonicalName) == "employee" && lower == "user_id")
+			writable := (desc.CanCreate || desc.CanEdit) && !isRestricted && lower != "id"
+			defStr := ""
+			if colDefault != nil {
+				defStr = *colDefault
+			}
+			schema.Columns = append(schema.Columns, erpcontract.ERPEntityColumn{
+				Name:       colName,
+				DataType:   dataType,
+				Nullable:   isNullable,
+				Default:    defStr,
+				Writable:   writable,
+				Restricted: isRestricted,
+			})
+			schema.ReadableFields = append(schema.ReadableFields, colName)
+			if writable {
+				schema.WritableFields = append(schema.WritableFields, colName)
+			}
+		}
+		if rowsErr := rows.Err(); rowsErr != nil {
+			return nil, fmt.Errorf("read entity columns for %s: %w", def.CanonicalName, rowsErr)
 		}
 	}
 	return schema, nil
@@ -356,6 +357,7 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 		if err != nil {
 			return nil, toMCPClientError(err)
 		}
+		scopedFilters["__full_row"] = true
 		var searchFields []string
 		if query != "" {
 			candidates := make([]string, 0, len(entitypolicy.AllowedFilterFields(def.CanonicalName)))
@@ -367,33 +369,24 @@ func (r *Runtime) ListWorkspaceRecords(ctx context.Context, profileID, verifiedE
 			}
 			searchFields = platformauth.ReadableSearchFields(s.scoped, def.CanonicalName, candidates)
 		}
-		rows, err := s.repo.QueryEntityData(s.scoped, def.CanonicalName, plugincaps.QueryPageParams{
+		out, total, err := queryScopedERPRecords(s, def.CanonicalName, companyScoped, plugincaps.QueryPageParams{
 			Query:        query,
 			SearchFields: searchFields,
 			Filters:      scopedFilters,
 			Limit:        int32(limit),
 			Offset:       int32(offset),
 			Sort:         sortExpr,
+			IncludeTotal: true,
 		})
 		if err != nil {
 			return nil, toMCPClientError(err)
-		}
-		out := make([]map[string]any, 0, len(rows))
-		for _, row := range rows {
-			if companyScoped && conv.AsString(row["company_id"]) != s.companyID {
-				continue
-			}
-			if !s.access.InScope(s.scoped, def.CanonicalName, row) {
-				continue
-			}
-			out = append(out, stripMCPSecrets(s.access.Readable(s.scoped, def.CanonicalName, row)))
 		}
 		return &erpcontract.ERPEntityListResult{
 			Entity:    def.CanonicalName,
 			TenantID:  s.ws.TenantID,
 			CompanyID: s.companyID,
 			Records:   out,
-			Total:     int64(len(out)),
+			Total:     total,
 			Limit:     limit,
 			Offset:    offset,
 		}, nil

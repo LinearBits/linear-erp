@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -192,29 +193,40 @@ func (e *JSExecutor) Run(ctx context.Context, script string, jsonInput any) (any
 	if err != nil {
 		return nil, err
 	}
-	defer release()
+	var releaseOnce sync.Once
+	releaseSlot := func() { releaseOnce.Do(release) }
 
 	runner, err := isolatedRunner()
 	if err != nil {
+		releaseSlot()
 		return nil, err
 	}
 	if runner != "" {
+		defer releaseSlot()
 		return e.runIsolated(ctx, runner, cfg, script, jsonInput)
 	}
-	return e.runInProcess(ctx, cfg, script, jsonInput)
+	return e.runInProcess(ctx, cfg, script, jsonInput, releaseSlot)
 }
 
 // runInProcess runs script in a goja VM of this process. The limits it sets
 // hold for JavaScript-level work only: a native built-in (String.repeat, a
 // spread of a huge sparse array, JSON.stringify) allocates without returning
 // to the VM, so only process isolation (runIsolated) contains it.
-func (e *JSExecutor) runInProcess(ctx context.Context, cfg SandboxConfig, script string, jsonInput any) (any, error) {
+// releaseSlot is called only after the worker goroutine actually exits (or
+// before it is spawned), so wedged scripts cannot leak unbounded goroutines.
+func (e *JSExecutor) runInProcess(ctx context.Context, cfg SandboxConfig, script string, jsonInput any, releaseSlot func()) (any, error) {
 	start := time.Now()
+	handedOff := false
 
 	// Track concurrent executions so the memory watchdog can scale its limit
 	// proportionally, avoiding false positives from peer scripts' allocations.
 	e.inflight.Add(1)
-	defer e.inflight.Add(-1)
+	defer func() {
+		if !handedOff {
+			e.inflight.Add(-1)
+			releaseSlot()
+		}
+	}()
 
 	timeout := executionTimeout(ctx, cfg.Timeout)
 
@@ -245,7 +257,12 @@ func (e *JSExecutor) runInProcess(ctx context.Context, cfg SandboxConfig, script
 	e.startHeapWatchdog(runCtx, vm, cfg.MemoryLimitBytes, cfg.PollInterval, baselineBytes, stopWatch)
 
 	// 3. Execute the script asynchronously
+	handedOff = true
 	go func() {
+		defer func() {
+			e.inflight.Add(-1)
+			releaseSlot()
+		}()
 		defer func() {
 			if r := recover(); r != nil {
 				done <- result{err: fmt.Errorf("%wscript panic: %v", errScriptPanic, r)}

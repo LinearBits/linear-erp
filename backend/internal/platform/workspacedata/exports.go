@@ -170,18 +170,25 @@ func (s *Service) RunExports(ctx context.Context) error {
 		 WHERE status = 'running' AND attempts >= $1`, maxExportAttempts); err != nil {
 		return errors.Join(expireErr, err)
 	}
+	attempted := make([]string, 0)
 	for ctx.Err() == nil {
 		var next queuedExport
 		err := s.db.QueryRow(bypass, `
 			UPDATE workspace_exports e SET status = 'running', attempts = attempts + 1, started_at = now(), updated_at = now()
-			 WHERE e.id = (SELECT id FROM workspace_exports WHERE status IN ('queued', 'running') ORDER BY attempts, created_at LIMIT 1)
-			 RETURNING e.id, e.tenant_id::text, e.attempts`).Scan(&next.id, &next.tenantID, &next.attempts)
+			 WHERE e.id = (
+				SELECT id FROM workspace_exports
+				 WHERE status IN ('queued', 'running') AND NOT (id = ANY($1::uuid[]))
+				 ORDER BY attempts, created_at
+				 LIMIT 1
+			 )
+			 RETURNING e.id, e.tenant_id::text, e.attempts`, attempted).Scan(&next.id, &next.tenantID, &next.attempts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			break
 		}
 		if err != nil {
 			return errors.Join(expireErr, err)
 		}
+		attempted = append(attempted, next.id)
 		if err := s.makeExport(ctx, next); err != nil {
 			logging.InfraEvent(ctx, slog.LevelError, "job.workspace_export.failed",
 				slog.String("export_id", next.id), slog.Int("attempts", next.attempts), logging.ErrorAttr(err))
@@ -195,9 +202,8 @@ func (s *Service) RunExports(ctx context.Context) error {
 				 WHERE id = $1 AND status = 'running'`, next.id, status, err.Error()); saveErr != nil {
 				return errors.Join(expireErr, saveErr)
 			}
-			if status == "queued" {
-				return expireErr // the next tick tries again
-			}
+			// Continue so one failing export does not abort or starve other queued exports.
+			continue
 		}
 	}
 	return expireErr

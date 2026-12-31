@@ -263,32 +263,53 @@ func (q *Queue) insert(ctx context.Context, t Text, onConflict string) (bool, er
 	if sendAt.IsZero() {
 		sendAt = q.now()
 	}
-	if ok {
-		var lately int
-		if err := db.Querier(ctx, q.pool).QueryRow(ctx, `SELECT count(*) FROM `+Table+`
-			WHERE tenant_id = $1 AND company_id = $2 AND recipient = $3 AND created_at > $4 AND status <> 'failed' AND dedupe_key <> $5`,
-			scope.TenantID, scope.CompanyID, to, q.now().Add(-24*time.Hour), t.DedupeKey).Scan(&lately); err != nil {
-			return false, fmt.Errorf("textqueue: count the texts to a number: %w", err)
-		}
-		if lately >= MaxToOneNumberADay {
-			ok, status, reason = false, StatusFailed, ReasonTooMany
-		}
-	}
 	expiresAt := t.ExpiresAt
 	if expiresAt.IsZero() {
 		expiresAt = sendAt.Add(DefaultLifetime)
 	}
-	tag, err := db.Querier(ctx, q.pool).Exec(ctx, `INSERT INTO `+Table+` (
-			tenant_id, company_id, dedupe_key, kind, entity_type, entity_id, recipient, body, status, error,
-			send_at, expires_at, created_by_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))
-		`+onConflict,
-		scope.TenantID, scope.CompanyID, t.DedupeKey, t.Kind, t.EntityType, t.EntityID, to, body, status, reason,
-		sendAt, expiresAt, scope.UserID)
-	if err != nil {
-		return false, fmt.Errorf("textqueue: store text: %w", err)
+	// Run the per-recipient 24h cap check and insert inside a transaction
+	// serialized by a per-(tenant, company, recipient) advisory lock so
+	// concurrent requests cannot bypass MaxToOneNumberADay.
+	var queued bool
+	store := func(txCtx context.Context) error {
+		qer := db.Querier(txCtx, q.pool)
+		if ok {
+			lockKey := scope.TenantID + "\x00" + scope.CompanyID + "\x00" + to
+			if _, err := qer.Exec(txCtx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockKey); err != nil {
+				return fmt.Errorf("textqueue: lock recipient: %w", err)
+			}
+			var lately int
+			if err := qer.QueryRow(txCtx, `SELECT count(*) FROM `+Table+`
+				WHERE tenant_id = $1 AND company_id = $2 AND recipient = $3 AND created_at > $4 AND status <> 'failed' AND dedupe_key <> $5`,
+				scope.TenantID, scope.CompanyID, to, q.now().Add(-24*time.Hour), t.DedupeKey).Scan(&lately); err != nil {
+				return fmt.Errorf("textqueue: count the texts to a number: %w", err)
+			}
+			if lately >= MaxToOneNumberADay {
+				ok, status, reason = false, StatusFailed, ReasonTooMany
+			}
+		}
+		tag, err := qer.Exec(txCtx, `INSERT INTO `+Table+` (
+				tenant_id, company_id, dedupe_key, kind, entity_type, entity_id, recipient, body, status, error,
+				send_at, expires_at, created_by_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF($13, ''))
+			`+onConflict,
+			scope.TenantID, scope.CompanyID, t.DedupeKey, t.Kind, t.EntityType, t.EntityID, to, body, status, reason,
+			sendAt, expiresAt, scope.UserID)
+		if err != nil {
+			return fmt.Errorf("textqueue: store text: %w", err)
+		}
+		queued = tag.RowsAffected() > 0 && ok
+		return nil
 	}
-	if tag.RowsAffected() == 0 || !ok {
+	if db.TxFromContext(ctx) != nil || q.tx == nil {
+		err = store(ctx)
+	} else {
+		err = q.tx.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error { return store(txCtx) })
+	}
+	if err != nil {
+		return false, err
+	}
+	if !queued {
 		return false, nil
 	}
 	q.wakeAfterCommit(ctx)

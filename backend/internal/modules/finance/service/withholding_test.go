@@ -1,10 +1,12 @@
 package service
 
 import (
+	"context"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
 // Paid in parts, a bill has the same tax deducted as paid at once, and the part
@@ -57,5 +59,47 @@ func TestCheckWithholdingType(t *testing.T) {
 		if checkWithholdingType(map[string]any{"rate": rate}) == nil {
 			t.Errorf("rate %v was accepted", rate)
 		}
+	}
+}
+
+func TestStampPaymentWithholdingEnforcesMinimumAndDate(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	mock.Seed("Company", map[string]any{"id": "c1", "tenant_id": "t1", "currency": "USD"})
+	mock.Seed("WithholdingType", map[string]any{
+		"id": "wt-1", "tenant_id": "t1", "company_id": "c1",
+		"code": "W1", "name": "Services", "applies_to": "supplier",
+		"rate": 5.0, "minimum_amount": 500.0, "is_active": true,
+	})
+	svc, ctx := newHookTestService(t, mock, &stubFinanceRepo{})
+
+	// Below minimum_amount must be rejected.
+	below := map[string]any{
+		"tenant_id": "t1", "company_id": "c1", "payment_type": "disbursement",
+		"currency": "USD", "amount": 200.0, "withholding_type_id": "wt-1",
+	}
+	if err := svc.stampPaymentWithholding(ctx, below, 2); err == nil {
+		t.Fatal("expected error for payment below withholding minimum_amount")
+	}
+
+	// Malformed certificate dates of any length must be rejected.
+	for _, bad := range []string{"2026-1-5", "not-a-date", "2026-01-15T00:00:00Z", "2026-02-30"} {
+		doc := map[string]any{
+			"tenant_id": "t1", "company_id": "c1", "payment_type": "disbursement",
+			"currency": "USD", "amount": 600.0, "withholding_type_id": "wt-1",
+			"withholding_certificate_date": bad,
+		}
+		if err := svc.stampPaymentWithholding(context.Background(), doc, 2); err == nil {
+			t.Errorf("expected error for malformed certificate date %q", bad)
+		}
+	}
+
+	// Valid YYYY-MM-DD passes.
+	okDoc := map[string]any{
+		"tenant_id": "t1", "company_id": "c1", "payment_type": "disbursement",
+		"currency": "USD", "amount": 600.0, "withholding_type_id": "wt-1",
+		"withholding_certificate_date": "2026-03-15",
+	}
+	if err := svc.stampPaymentWithholding(ctx, okDoc, 2); err != nil {
+		t.Fatalf("expected valid date to pass, got %v", err)
 	}
 }

@@ -16,6 +16,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/mailqueue"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -59,7 +60,21 @@ type DefaultService struct {
 	// accountSetup emails an account created from a shared invitation link
 	// the set-password link its address's owner chooses the password with.
 	accountSetup accountSetupSender
+	mailQueue    *mailqueue.Queue
 	background   pluginkit.BackgroundTasks
+}
+
+const invitationMailKind = "invitation"
+
+// WithMailQueue durably enqueues invitation emails in outbound_emails (with
+// Forget so the accept link is erased once settled) instead of sending them
+// from a fire-and-forget goroutine.
+func (s *DefaultService) WithMailQueue(q *mailqueue.Queue) *DefaultService {
+	if q != nil {
+		q.Handle(invitationMailKind, mailqueue.Handler{Forget: true})
+		s.mailQueue = q
+	}
+	return s
 }
 
 // Drain waits for the invitation emails still being sent.
@@ -231,13 +246,16 @@ func (s *DefaultService) CreateInvitation(ctx context.Context, in CreateInvitati
 		return nil, apperr.Wrap("create invitation", err)
 	}
 	s.auditEvent(ctx, inv, "invitation.sent")
-	return s.deliverInvitation(ctx, inv), nil
+	return s.deliverInvitation(ctx, inv, "create")
 }
 
 // canEmailInvitations reports whether invitation emails can be sent: mail
 // delivery and an absolute app address (for the link) are configured.
 func (s *DefaultService) canEmailInvitations() bool {
-	return s.emailSvc != nil && s.appBase != "" && s.emailSvc.Available()
+	if s.appBase == "" {
+		return false
+	}
+	return (s.mailQueue != nil && s.mailQueue.Available()) || (s.emailSvc != nil && s.emailSvc.Available())
 }
 
 // deliverInvitation emails inv's accept link, or, when no email can be sent
@@ -245,16 +263,68 @@ func (s *DefaultService) canEmailInvitations() bool {
 // is never returned: only the invitee's mailbox holds it, so opening it
 // proves the invitee owns the address, and the inviter cannot use it to pick
 // the new account's password.
-func (s *DefaultService) deliverInvitation(ctx context.Context, inv *invtypes.Invitation) *invtypes.CreatedInvitation {
+func (s *DefaultService) deliverInvitation(ctx context.Context, inv *invtypes.Invitation, eventKind string) (*invtypes.CreatedInvitation, error) {
 	if inv.LinkShared {
-		return &invtypes.CreatedInvitation{Invitation: *inv, InviteURL: s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token)}
+		return &invtypes.CreatedInvitation{Invitation: *inv, InviteURL: s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token)}, nil
+	}
+	if s.mailQueue != nil && s.mailQueue.Available() {
+		if err := s.enqueueInvitationEmail(ctx, inv, eventKind); err != nil {
+			return nil, err
+		}
+		return &invtypes.CreatedInvitation{Invitation: *inv, EmailQueued: true}, nil
 	}
 	detached := tenant.DetachedScopeContext(ctx, "invitations", "send_email", tenant.FromContext(ctx))
 	s.background.Go(func() {
 		defer logging.Recover(detached, "erp.invitations.send_email")
 		s.sendInvitationEmail(detached, inv)
 	})
-	return &invtypes.CreatedInvitation{Invitation: *inv, EmailQueued: true}
+	return &invtypes.CreatedInvitation{Invitation: *inv, EmailQueued: true}, nil
+}
+
+func (s *DefaultService) enqueueInvitationEmail(ctx context.Context, inv *invtypes.Invitation, eventKind string) error {
+	inviterName := ""
+	if inviter, err := s.userWrite.FindByIDForAuth(ctx, inv.InvitedBy); err == nil && inviter != nil {
+		inviterName = inviter.FullName
+	}
+	companyName, err := s.userWrite.GetCompanyDisplayName(ctx, inv.CompanyID)
+	if err != nil || companyName == "" {
+		companyName = inv.CompanyID
+	}
+	inviteURL := s.inviteURL(ctx, invitationTenant(ctx, inv), inv.Token)
+	html, err := email.NewRenderer().RenderInvitation(email.InvitationData{
+		CompanyName: companyName,
+		InviterName: inviterName,
+		InviteURL:   inviteURL,
+	})
+	if err != nil {
+		return apperr.Internal("render invitation email", err)
+	}
+	scope := tenant.FromContext(ctx)
+	if scope.TenantID == "" {
+		scope.TenantID = invitationTenant(ctx, inv)
+	}
+	if scope.CompanyID == "" {
+		scope.CompanyID = inv.CompanyID
+	}
+	dedupeKey := "invitation:" + inv.ID + ":" + eventKind
+	if eventKind == "resend" {
+		// Reissue generates a fresh token, so suffix with its last 8 chars or
+		// ExpiresAt unix nano so multiple resends enqueue distinct emails.
+		dedupeKey += ":" + inv.ExpiresAt.UTC().Format("20060102150405.000000")
+	}
+	if _, err := s.mailQueue.Enqueue(tenant.WithScope(ctx, scope), mailqueue.Mail{
+		DedupeKey:  dedupeKey,
+		Kind:       invitationMailKind,
+		EntityType: "Invitation",
+		EntityID:   inv.ID,
+		To:         inv.Email,
+		Subject:    "Join " + companyName + " on " + email.ProductName,
+		HTML:       html,
+		ExpiresAt:  inv.ExpiresAt,
+	}); err != nil {
+		return apperr.Internal("queue invitation email", err)
+	}
+	return nil
 }
 
 // ResendInvitation sends a pending invitation again: a new link (the earlier
@@ -292,7 +362,7 @@ func (s *DefaultService) ResendInvitation(ctx context.Context, invitationID, com
 		return nil, apperr.NotFoundMsg("this invitation was accepted or revoked; send a new one")
 	}
 	s.auditEvent(ctx, inv, "invitation.resent")
-	return s.deliverInvitation(ctx, inv), nil
+	return s.deliverInvitation(ctx, inv, "resend")
 }
 
 // invitationTenant is the tenant an invitation belongs to.

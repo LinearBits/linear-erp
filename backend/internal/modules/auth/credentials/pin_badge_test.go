@@ -22,10 +22,15 @@ import (
 // is refused at password sign-in; its employee's PIN must not outlive it.
 func TestVerifyEmployeeAccess_RefusesADeactivatedLinkedAccount(t *testing.T) {
 	off := false
-	users := &fakeUsers{usersByID: map[string]*types.User{
-		"u-off": {ID: "u-off", Status: "active", IsActive: &off},
-		"u-on":  {ID: "u-on", Status: "active"},
-	}}
+	users := &fakeUsers{
+		usersByID: map[string]*types.User{
+			"u-off": {ID: "u-off", Status: "active", IsActive: &off},
+			"u-on":  {ID: "u-on", Status: "active"},
+		},
+		rolesByUserID: map[string]string{
+			"u-on": "cashier",
+		},
+	}
 	svc := newTestService(t, Deps{Users: users})
 	employee := func(userID string) map[string]any {
 		return map[string]any{
@@ -248,5 +253,44 @@ func TestEmployeeAllowedHelpers(t *testing.T) {
 	}
 	if !employeeStandalonePOSEligible(map[string]any{"pos_role": "cashier"}) {
 		t.Fatal("cashier pos_role should be eligible")
+	}
+}
+
+func TestLinkedEmployee_FailsClosedOnRevokedRoleAndEmptyPermissions(t *testing.T) {
+	users := &fakeUsers{
+		usersByID:     map[string]*types.User{"u-revoked": {ID: "u-revoked", Status: "active"}},
+		rolesByUserID: map[string]string{"u-revoked": "viewer"},
+	}
+	svc := newTestService(t, Deps{Users: users})
+	emp := map[string]any{
+		"id": "e-revoked", "company_id": "c1", "employment_status": "active",
+		"pos_role": "cashier", "user_id": "u-revoked",
+	}
+	if _, err := svc.verifyEmployeeAccess(context.Background(), emp, "c1", ""); err == nil {
+		t.Fatal("linked employee with revoked POS role must not fall back to pos_role")
+	}
+	perms := svc.resolveEmployeeEffectivePermissions(context.Background(), emp, "t1", "c1")
+	if len(perms) != 0 {
+		t.Fatalf("expected fail-closed empty permissions for linked employee, got %+v", perms)
+	}
+}
+
+func TestAssertCanSetEmployeePIN_GuardsInventoryManager(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Employee", map[string]any{
+		"id": "e-inv", "tenant_id": "t1", "company_id": "c1", "user_id": "u-inv", "employment_status": "active",
+	})
+	port := crud.NewCRUDPort(repo)
+	svc := newTestService(t, Deps{
+		CRUD:  port,
+		HR:    plugincaps.NewCRUDHRLookup(port),
+		Users: &fakeUsers{rolesByUserID: map[string]string{"u-inv": "inventory_manager"}},
+	})
+	// Caller is inventory_manager (same rank as target) — must be refused.
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "u-editor", Role: "inventory_manager",
+	})
+	if err := svc.assertCanSetEmployeePIN(ctx, "e-inv"); !apperr.IsForbidden(err) {
+		t.Fatalf("expected forbidden when setting inventory_manager PIN, got %v", err)
 	}
 }

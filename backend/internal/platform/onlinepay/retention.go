@@ -29,6 +29,13 @@ func PurgeEvents(ctx context.Context, pool db.Pool, now time.Time, keep time.Dur
 			 WHERE id IN (
 			     SELECT id FROM online_payment_events
 			      WHERE created_at < $1
+			        AND (provider <> 'refund_job' OR NOT EXISTS (
+			            SELECT 1 FROM online_payment_refund_jobs j
+			             WHERE j.tenant_id = online_payment_events.tenant_id
+			               AND j.company_id = online_payment_events.company_id
+			               AND j.id = online_payment_events.event_id
+			               AND j.status IN ('pending', 'running', 'failed')
+			        ))
 			      LIMIT $2
 			 )`, cutoff, purgeEventsBatch)
 		if err != nil {

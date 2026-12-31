@@ -285,6 +285,15 @@ func (r *Revolut) CreateCheckout(ctx context.Context, secretKey string, req Chec
 		},
 		"redirect_url": req.SuccessURL,
 	}
+	// Revolut Merchant API 2025-10-16 supports expire_pending_after as an
+	// ISO 8601 duration string (default 30 days when omitted).
+	expiresIn := req.ExpiresIn
+	if expiresIn <= 0 && !req.ExpiresAt.IsZero() {
+		expiresIn = time.Until(req.ExpiresAt)
+	}
+	if expiresIn >= time.Minute {
+		payload["expire_pending_after"] = formatRevolutPendingExpiry(expiresIn)
+	}
 	var body revolutOrderBody
 	if err := r.call(ctx, http.MethodPost, "/api/orders", secretKey, "checkout-"+req.Key, payload, &body); err != nil {
 		return nil, err
@@ -518,4 +527,38 @@ func (r *Revolut) call(ctx context.Context, method, path, secretKey, idempotency
 		}
 	}
 	return nil
+}
+
+const maxRevolutPendingExpiry = 30 * 24 * time.Hour
+
+// formatRevolutPendingExpiry renders d as a whole-minute ISO 8601 duration
+// (capped at Revolut's 30-day default maximum), rounding partial minutes up so
+// the checkout does not expire before the requested timestamp.
+func formatRevolutPendingExpiry(d time.Duration) string {
+	if d > maxRevolutPendingExpiry {
+		d = maxRevolutPendingExpiry
+	}
+	totalMinutes := int64((d + time.Minute - 1) / time.Minute)
+	if totalMinutes < 1 {
+		totalMinutes = 1
+	}
+	days := totalMinutes / (24 * 60)
+	rem := totalMinutes % (24 * 60)
+	hours := rem / 60
+	minutes := rem % 60
+	var b strings.Builder
+	b.WriteByte('P')
+	if days > 0 {
+		fmt.Fprintf(&b, "%dD", days)
+	}
+	if hours > 0 || minutes > 0 {
+		b.WriteByte('T')
+		if hours > 0 {
+			fmt.Fprintf(&b, "%dH", hours)
+		}
+		if minutes > 0 {
+			fmt.Fprintf(&b, "%dM", minutes)
+		}
+	}
+	return b.String()
 }

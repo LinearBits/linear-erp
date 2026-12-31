@@ -77,3 +77,27 @@ func TestResolveTrackSessionEmployeeID_NoRecordInCompanyCreatesNothing(t *testin
 		t.Fatalf("account employee link set to %q", user.EmployeeID)
 	}
 }
+
+func TestResolveTrackSessionEmployeeID_IgnoresClientEmployeeID(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Employee", map[string]any{
+		"id": "emp-victim", "tenant_id": "t-1", "company_id": "co-a", "user_id": "u-victim", "email": "victim@example.com",
+	})
+	port := crud.NewCRUDPort(repo)
+	user := &authtypes.User{ID: "u-attacker", TenantID: "t-1", Email: "attacker@example.com", DefaultCompanyID: "co-a"}
+	svc := newTestService(Deps{CRUD: port, HR: plugincaps.NewCRUDHRLookup(port), Users: &fakeUserRepo{
+		findByIDForAuth: func(context.Context, string) (*authtypes.User, error) { return user, nil },
+	}})
+	scope := tenant.Scope{TenantID: "t-1", CompanyID: "co-a", UserID: "u-attacker", Role: "cashier"}
+	got, err := svc.resolveTrackSessionEmployeeID(tenant.WithScope(context.Background(), scope), scope, "u-attacker", "emp-victim", "s-1", "t-1", "co-a")
+	if err != nil || got != "" {
+		t.Fatalf("employee = %q, %v; want empty (must ignore client employee_id)", got, err)
+	}
+	if user.EmployeeID != "" {
+		t.Fatalf("attacker user.EmployeeID mutated to %q", user.EmployeeID)
+	}
+	victim, _ := port.Get(tenant.WithScope(context.Background(), scope), "Employee", "emp-victim")
+	if victim["user_id"] != "u-victim" {
+		t.Fatalf("victim employee user_id mutated to %v", victim["user_id"])
+	}
+}

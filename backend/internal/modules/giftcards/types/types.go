@@ -173,8 +173,10 @@ type Repository interface {
 	GetByCode(ctx context.Context, tenantID, companyID, code string) (*GiftCard, error)
 	Create(ctx context.Context, card *GiftCard) error
 	// MarkExpired flips an expired card's status without touching its balance,
-	// and reports whether it did.
-	MarkExpired(ctx context.Context, tenantID, cardID string) (bool, error)
+	// and reports whether it did. A card counts as expired when
+	// expiry_date <= expiryCutoff (normally now; earlier when the
+	// company-timezone whole-day rule keeps a date-only expiry valid).
+	MarkExpired(ctx context.Context, tenantID, cardID string, expiryCutoff time.Time) (bool, error)
 	AddLedgerEntry(ctx context.Context, entry *GiftCardLedger) error
 	// FindLedgerByReference returns an existing ledger entry for the given
 	// (tenant, card, transaction type, reference) tuple, or nil if none exists.
@@ -196,8 +198,9 @@ type Repository interface {
 	// reference is (referenceType, referenceID) or (referenceType, "referenceID:<card>").
 	ListRedemptionsForReference(ctx context.Context, tenantID, referenceType, referenceID string) ([]GiftCardLedger, error)
 	// RefundAtomic credits amount back onto a card. An EXHAUSTED card becomes
-	// ACTIVE again; EXPIRED or CANCELLED cards keep their status.
-	RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64) (newBalance float64, newStatus string, err error)
+	// ACTIVE again; EXPIRED or CANCELLED cards keep their status. A card
+	// counts as unexpired while expiry_date > expiryCutoff.
+	RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64, expiryCutoff time.Time) (newBalance float64, newStatus string, err error)
 	// LockByID reads the company's card FOR UPDATE (nil when missing).
 	LockByID(ctx context.Context, tenantID, cardID string) (*GiftCard, error)
 	// LockKey takes a transaction-scoped advisory lock on key.

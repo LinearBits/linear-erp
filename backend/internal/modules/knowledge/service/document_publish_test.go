@@ -20,7 +20,8 @@ func TestDocumentTextIsReviewedAgainWhenItsAuthorChangesIt(t *testing.T) {
 		save                       map[string]any
 		refused                    bool
 	}{
-		{name: "the reviewer corrects a word", by: "reviewer", save: map[string]any{"content": "steep well"}, status: "published", approval: "approved"},
+		{name: "a non-author editor changes a word", by: "reviewer", save: map[string]any{"content": "steep well"}, status: "published", approval: "pending_review"},
+		{name: "the reviewer approves the edited text", by: "reviewer", save: map[string]any{"approval_status": "approved"}, status: "published", approval: "approved"},
 		{name: "the author changes its category", by: "author", save: map[string]any{"category": "Drinks", "content": "steep well", "approval_status": "approved", "status": "published"}, status: "published", approval: "approved"},
 		{name: "the author changes the text", by: "author", save: map[string]any{"content": "do not steep"}, status: "published", approval: "pending_review"},
 		{name: "the author approves it", by: "author", save: map[string]any{"approval_status": "approved"}, refused: true, status: "published", approval: "pending_review"},

@@ -23,6 +23,7 @@ import {
   typedLinesOf,
   type Settlement,
   type TypedLine,
+  type TypedLineErrors,
   type TypedLineType,
 } from '../lib/finalSettlement';
 
@@ -67,14 +68,21 @@ export function SettlementSheet({
   const [lines, setLines] = useState(initial);
   const [removed, setRemoved] = useState<{ line: TypedLine; index: number } | null>(null);
   const [notes, setNotes] = useState(settlement?.notes ?? '');
-  const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
+  const [problems, setProblems] = useState<Readonly<Record<string, TypedLineErrors>>>({});
   const [saving, setSaving] = useState(false);
   const totals = adjustmentTotals(lines, currency);
   const maximum = lines.length >= MAX_TYPED_LINES;
   const money = (amount: number) => formatMoney(amount, currency);
   const change = (key: string, patch: Partial<TypedLine>) => {
     setLines((prior) => prior.map((line) => (line.key === key ? { ...line, ...patch } : line)));
-    setProblems((prior) => ({ ...prior, [key]: '' }));
+    setProblems((prior) => ({
+      ...prior,
+      [key]: {
+        ...prior[key],
+        ...('name' in patch ? { name: undefined } : {}),
+        ...('amount' in patch ? { amount: undefined } : {}),
+      },
+    }));
   };
   const add = (copy?: TypedLine) => {
     if (maximum) return;
@@ -100,7 +108,7 @@ export function SettlementSheet({
           lines.map((line) => [line.key, typedLineProblem(line, currency)]),
         );
         setProblems(found);
-        return Object.values(found).every((problem) => problem === '');
+        return Object.values(found).every((problem) => !problem.name && !problem.amount);
       }}
       save={() =>
         callErpFunction('prepareFinalSettlement', settlementPayload(employeeId, lines, notes))
@@ -152,11 +160,7 @@ export function SettlementSheet({
                   }))}
                 />
               </div>
-              <Field
-                label="Amount"
-                required
-                error={line.name.trim() ? problems[line.key] || undefined : undefined}
-              >
+              <Field label="Amount" required error={problems[line.key]?.amount}>
                 <TextInput
                   type="number"
                   inputMode="decimal"
@@ -168,11 +172,7 @@ export function SettlementSheet({
                 />
               </Field>
             </div>
-            <Field
-              label="What it is"
-              required
-              error={!line.name.trim() ? problems[line.key] || undefined : undefined}
-            >
+            <Field label="What it is" required error={problems[line.key]?.name}>
               <TextInput
                 value={line.name}
                 placeholder={kind?.placeholder}

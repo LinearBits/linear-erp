@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -77,6 +77,7 @@ export function useReturnRefund({
   const toast = useToast();
   const attempt = useAttemptKey('return');
   const [busy, setBusy] = useState(false);
+  const refundingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ReturnDoneSummary | null>(null);
   const [approvals, setApprovals] = useState<Tokens>({});
@@ -95,14 +96,9 @@ export function useReturnRefund({
     setApproval(null);
   }, [saleId, method, reason, picksSignature]);
 
-  /** Whether a refund of this sale already waits in the queue; a queue that cannot be read holds none. */
-  const refundWaiting = async (registerId: string) => {
-    try {
-      return saleHasWaitingReturn(await listOfflineEntries(registerId), saleId);
-    } catch {
-      return false;
-    }
-  };
+  /** Whether a refund of this sale already waits in the queue; IndexedDB errors propagate. */
+  const refundWaiting = async (registerId: string) =>
+    saleHasWaitingReturn(await listOfflineEntries(registerId), saleId);
 
   const queueOffline = async (
     context: OfflineReturnContext,
@@ -147,6 +143,8 @@ export function useReturnRefund({
   };
 
   const refund = async (payload: Record<string, unknown>, tokens: Tokens = approvals) => {
+    if (refundingRef.current) return;
+    refundingRef.current = true;
     const idempotencyKey = attempt.keyFor(JSON.stringify({ ...payload, ...tokens }));
     setBusy(true);
     setError(null);
@@ -157,12 +155,25 @@ export function useReturnRefund({
     } catch {
       scope = undefined;
     }
-    if (offline && (await refundWaiting(offline.registerId))) {
-      setError(WAITING_TEXT);
-      setBusy(false);
-      return;
-    }
     try {
+      if (offline) {
+        let waiting: boolean;
+        try {
+          waiting = await refundWaiting(offline.registerId);
+        } catch (err) {
+          setError(
+            errorText(
+              err,
+              'Could not verify offline refunds on this device. Retry before refunding.',
+            ),
+          );
+          return;
+        }
+        if (waiting) {
+          setError(WAITING_TEXT);
+          return;
+        }
+      }
       const res = await callErpFunction<Record<string, unknown> | null>('processReturn', {
         ...payload,
         ...tokens,
@@ -199,6 +210,7 @@ export function useReturnRefund({
         }
       } else setError(message);
     } finally {
+      refundingRef.current = false;
       setBusy(false);
     }
   };

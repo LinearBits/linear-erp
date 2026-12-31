@@ -202,13 +202,17 @@ func (h *AuthHandler) HandleOIDCCallback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	exchange, err := client.Exchange(r.Context(), req.State, req.Code)
+	exchange, err := client.ExchangeForWorkspace(r.Context(), req.State, req.Code, tenantWorkspace)
 	if err != nil {
 		platformhttp.RespondError(w, r, apperr.Unauthorized("oidc authentication failed"))
 		return
 	}
+	if strings.TrimSpace(exchange.TenantWorkspace) != tenantWorkspace {
+		platformhttp.RespondError(w, r, apperr.Unauthorized("oidc authentication failed"))
+		return
+	}
 
-	allowlist, allowlistErr := h.tenantDomainAllowlist(r.Context(), exchange.TenantWorkspace)
+	allowlist, allowlistErr := h.tenantDomainAllowlist(r.Context(), tenantWorkspace)
 	if allowlistErr != nil {
 		platformhttp.RespondError(w, r, apperr.ServiceUnavailable("unable to verify workspace domain policy"))
 		return
@@ -225,7 +229,7 @@ func (h *AuthHandler) HandleOIDCCallback(w http.ResponseWriter, r *http.Request)
 	res, err := h.sessions.LoginWithOIDCIdentity(
 		ctx,
 		session.OIDCIdentity{Issuer: exchange.Issuer, Subject: exchange.Subject, Email: exchange.Email},
-		exchange.TenantWorkspace,
+		tenantWorkspace,
 		scope.TenantID,
 		authtypes.LoginOptions{
 			Channel:           "web",

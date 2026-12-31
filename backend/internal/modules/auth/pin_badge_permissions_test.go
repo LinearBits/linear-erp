@@ -66,7 +66,10 @@ func TestVerifyEmployeePIN_LinkedUsesOwnUserRole(t *testing.T) {
 	repo.data["UserRole"] = map[string]map[string]any{
 		"ur-mgr": {"id": "ur-mgr", "member_id": "u-mgr", "tenant_id": "t1", "role_type": "manager", "is_active": true},
 	}
-	userRepo := &stubUserRepo{usersByID: map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}}}
+	userRepo := &stubUserRepo{
+		usersByID:     map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}},
+		rolesByUserID: map[string]string{"u-mgr": "manager"},
+	}
 	deps := withAuthorization(testDeps(repo, userRepo, nil), capabilities.NewAuthorizationPort(repo, capabilities.NewAuthcorePermissionEngine()))
 	svc := NewServices(deps, userRepo)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
@@ -119,7 +122,10 @@ func TestVerifyEmployeePIN_LinkedUsesOwnCompanyAssignment(t *testing.T) {
 		"ur-other": {"id": "ur-other", "member_id": "u-mgr", "tenant_id": "t1", "company_id": "c2", "role_type": "company_admin", "is_active": true},
 	}
 	repo := companyScopedUserRoles{base}
-	userRepo := &stubUserRepo{usersByID: map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}}}
+	userRepo := &stubUserRepo{
+		usersByID:     map[string]*types.User{"u-mgr": {ID: "u-mgr", Status: "active"}},
+		rolesByUserID: map[string]string{"u-mgr": "manager"},
+	}
 	deps := withAuthorization(testDeps(repo, userRepo, nil), capabilities.NewAuthorizationPort(repo, capabilities.NewAuthcorePermissionEngine()))
 	svc := NewServices(deps, userRepo)
 	// The caller is the till's own session, not a tenant-wide one.
@@ -150,26 +156,17 @@ func TestVerifyEmployeePIN_DoesNotLeakCallerScope(t *testing.T) {
 	}
 	// Note: no UserRole row for u-link → the real AuthorizationPort would fall
 	// back to the ctx scope role unless we sanitize it first.
-	userRepo := &stubUserRepo{usersByID: map[string]*types.User{"u-link": {ID: "u-link", Status: "active"}}}
+	userRepo := &stubUserRepo{
+		usersByID:     map[string]*types.User{"u-link": {ID: "u-link", Status: "active"}},
+		rolesByUserID: map[string]string{"u-link": "viewer"},
+	}
 	deps := withAuthorization(testDeps(repo, userRepo, nil), capabilities.NewAuthorizationPort(repo, capabilities.NewAuthcorePermissionEngine()))
 	svc := NewServices(deps, userRepo)
 	// Caller ctx carries a platform_admin scope.
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "boss", Role: "platform_admin"})
 
-	res, err := svc.Credentials.VerifyEmployeePIN(ctx, types.VerifyEmployeePINRequest{PIN: "4242", EmployeeID: "e-link"})
-	if err != nil {
-		t.Fatalf("VerifyEmployeePIN: %v", err)
-	}
-	perms := effectivePerms(t, res)
-	if _, leaked := perms["*"]; leaked {
-		t.Fatalf("caller's platform_admin wildcard leaked into cashier permissions: %+v", perms)
-	}
-	// Falls closed to the cashier's own pos_role grants.
-	if !perms["pos"]["access"] {
-		t.Errorf("expected cashier pos:access from pos_role fallback, got %+v", perms["pos"])
-	}
-	if perms["pos"]["admin"] {
-		t.Errorf("cashier must not have pos:admin, got %+v", perms["pos"])
+	if _, err := svc.Credentials.VerifyEmployeePIN(ctx, types.VerifyEmployeePINRequest{PIN: "4242", EmployeeID: "e-link"}); err == nil {
+		t.Fatal("expected VerifyEmployeePIN to fail closed when linked user has no active POS role")
 	}
 }
 

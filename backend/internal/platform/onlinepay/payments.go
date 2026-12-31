@@ -22,6 +22,8 @@ const (
 	// checkoutLife is how long a page to pay on stays open. The amount is what
 	// was due when it was opened, so it is not left open for a day.
 	checkoutLife = time.Hour
+	// maxCheckoutLife matches Stripe's 24-hour Checkout Session ceiling.
+	maxCheckoutLife = 24 * time.Hour
 	// reuseMargin is the least time a page must have left to be handed out again.
 	reuseMargin = 10 * time.Minute
 	leastLife   = 35 * time.Minute
@@ -129,6 +131,10 @@ type Order struct {
 	// ReturnURL is the page the payer comes back to, paid or not. It must not
 	// carry a secret: the provider keeps it.
 	ReturnURL string
+	// ExpiresAt optionally caps when the provider checkout page expires. Zero
+	// uses checkoutLife; values outside provider limits are clamped to
+	// [leastLife+1m, 24h] so providers like Stripe (30m min) never reject them.
+	ExpiresAt time.Time
 }
 
 // Started is the provider's page for an order.
@@ -153,7 +159,8 @@ func (s *Service) Start(ctx context.Context, o Order) (*Started, error) {
 		return nil, errUnavailable
 	}
 	for range 2 {
-		expires := s.now(ctx).Add(checkoutLife).UTC().Truncate(time.Second)
+		now := s.now(ctx)
+		expires := clampCheckoutExpiry(now, o.ExpiresAt)
 		open, err := s.begin(ctx, account, Attempt{
 			Provider: provider.Name(), Purpose: o.Purpose, ReferenceID: o.ReferenceID, Amount: o.Amount, AmountMinor: minor,
 			Currency: currency, ReturnURL: o.ReturnURL, ExpiresAt: &expires,
@@ -197,10 +204,27 @@ func returnable(raw string) bool {
 	return u.Scheme == "https" || (u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"))
 }
 
+func clampCheckoutExpiry(now, requested time.Time) time.Time {
+	expires := now.Add(checkoutLife)
+	if !requested.IsZero() {
+		expires = requested
+	}
+	// Add 1 minute above leastLife so truncation to whole seconds still keeps
+	// open.ExpiresAt strictly after now.Add(leastLife) and above Stripe's 30m floor.
+	if minExpires := now.Add(leastLife + time.Minute); expires.Before(minExpires) {
+		expires = minExpires
+	}
+	if maxExpires := now.Add(maxCheckoutLife); expires.After(maxExpires) {
+		expires = maxExpires
+	}
+	return expires.UTC().Truncate(time.Second)
+}
+
 func (s *Service) openCheckout(ctx context.Context, provider Provider, key string, a *Attempt, description string) (*Started, error) {
 	checkout, err := provider.CreateCheckout(ctx, key, CheckoutRequest{
 		Key: a.ID, AmountMinor: a.AmountMinor, Currency: a.Currency, Description: description,
-		SuccessURL: a.ReturnURL + "?pay=done", CancelURL: a.ReturnURL + "?pay=back", ExpiresAt: *a.ExpiresAt,
+		SuccessURL: a.ReturnURL + "?pay=done", CancelURL: a.ReturnURL + "?pay=back",
+		ExpiresAt: *a.ExpiresAt, ExpiresIn: max(time.Duration(0), a.ExpiresAt.Sub(s.now(ctx))),
 	})
 	if errors.Is(err, ErrBusy) {
 		return nil, errTryAgain

@@ -443,8 +443,11 @@ type giftCardRepoStub struct {
 	ledgers          []*types.GiftCardLedger
 	alwaysCollide    bool
 	chargeErr        error
-	markExpiredCalls int
-	chargeCalls      int
+	markExpiredCalls   int
+	markExpiredCutoffs []time.Time
+	chargeCalls        int
+	refundOrder        []string
+	refundCutoffs      []time.Time
 }
 
 func newGiftCardRepoStub() *giftCardRepoStub {
@@ -515,8 +518,9 @@ func (r *giftCardRepoStub) FindLedgerByReference(_ context.Context, _ string, gi
 	return nil, nil
 }
 
-func (r *giftCardRepoStub) MarkExpired(context.Context, string, string) (bool, error) {
+func (r *giftCardRepoStub) MarkExpired(_ context.Context, _ string, _ string, cutoff time.Time) (bool, error) {
 	r.markExpiredCalls++
+	r.markExpiredCutoffs = append(r.markExpiredCutoffs, cutoff)
 	return true, nil
 }
 
@@ -567,7 +571,9 @@ func (r *giftCardRepoStub) ListRedemptionsForReference(ctx context.Context, tena
 	return out, nil
 }
 
-func (r *giftCardRepoStub) RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64) (float64, string, error) {
+func (r *giftCardRepoStub) RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64, cutoff time.Time) (float64, string, error) {
+	r.refundOrder = append(r.refundOrder, cardID)
+	r.refundCutoffs = append(r.refundCutoffs, cutoff)
 	companyID := strings.TrimSpace(tenant.FromContext(ctx).CompanyID)
 	card := r.cardsByID[cardID]
 	if card == nil || card.TenantID != tenantID || companyID == "" || card.CompanyID != companyID {
@@ -578,6 +584,49 @@ func (r *giftCardRepoStub) RefundAtomic(ctx context.Context, tenantID, cardID st
 		card.Status = "ACTIVE"
 	}
 	return card.CurrentBalance, card.Status, nil
+}
+
+func TestRefundChargesSortsCardsAndUsesCompanyTimezoneCutoff(t *testing.T) {
+	loc, err := time.LoadLocation("America/Los_Angeles")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := newGiftCardRepoStub()
+	repo.companyLoc = loc
+	// Midnight UTC on June 10 is still June 9 17:00 in LA, so whole-day rule keeps it valid on June 10 LA.
+	exp := time.Date(2026, 6, 10, 0, 0, 0, 0, time.UTC)
+	cardB := giftCardForCompany("B", 10, "ACTIVE")
+	cardB.ID = "card-b"
+	cardB.ExpiresAt = &exp
+	cardA := giftCardForCompany("A", 10, "ACTIVE")
+	cardA.ID = "card-a"
+	repo.put("tenant-1", cardB)
+	repo.put("tenant-1", cardA)
+	repo.ledgers = []*types.GiftCardLedger{
+		{Base: types.Base{ID: "l-b", CompanyID: "company-1"}, GiftCardID: "card-b", TransactionType: "REDEEM", Amount: -15, ReferenceType: "sale", ReferenceID: "sale-1:b"},
+		{Base: types.Base{ID: "l-a2", CompanyID: "company-1"}, GiftCardID: "card-a", TransactionType: "REDEEM", Amount: -5, ReferenceType: "sale", ReferenceID: "sale-1:a2"},
+		{Base: types.Base{ID: "l-a1", CompanyID: "company-1"}, GiftCardID: "card-a", TransactionType: "REDEEM", Amount: -10, ReferenceType: "sale", ReferenceID: "sale-1:a1"},
+	}
+	svc := newGiftCardService(repo).(*DefaultService)
+	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC) // 05:00 LA on June 10
+	svc.now = func() time.Time { return now }
+
+	if _, err := svc.RefundCharges(giftCardCompanyCtx(), "tenant-1", "sale", "sale-1"); err != nil {
+		t.Fatalf("RefundCharges() error = %v", err)
+	}
+	wantOrder := []string{"card-a", "card-a", "card-b"}
+	if strings.Join(repo.refundOrder, ",") != strings.Join(wantOrder, ",") {
+		t.Fatalf("refundOrder = %v, want %v", repo.refundOrder, wantOrder)
+	}
+	wantCutoff := exp.Add(-time.Microsecond)
+	if !repo.refundCutoffs[2].Equal(wantCutoff) {
+		t.Fatalf("card-b cutoff = %v, want whole-day cutoff %v", repo.refundCutoffs[2], wantCutoff)
+	}
+	// markExpired must not expire a card still valid under the company-timezone whole-day rule.
+	svc.markExpired(giftCardCompanyCtx(), "tenant-1", cardB)
+	if repo.markExpiredCalls != 0 {
+		t.Fatalf("markExpired called %d times for a card still valid in company timezone", repo.markExpiredCalls)
+	}
 }
 
 func TestRefundChargesRestoresEveryCardOnceAndKeepsTerminalStatus(t *testing.T) {

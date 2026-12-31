@@ -141,7 +141,7 @@ func (r *postgresRepository) Create(ctx context.Context, card *types.GiftCard) e
 	return err
 }
 
-func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID string) (bool, error) {
+func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID string, expiryCutoff time.Time) (bool, error) {
 	companyID := giftCardCompanyID(ctx)
 	if companyID == "" {
 		return false, types.ErrChargeNotApplied
@@ -150,8 +150,8 @@ func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID s
 		UPDATE gift_cards SET status = 'EXPIRED', updated_at = NOW()
 		WHERE id = $1 AND tenant_id = $2 AND company_id = $3
 		  AND `+giftCardActiveFilter+`
-		  AND expiry_date IS NOT NULL AND expiry_date <= NOW()
-		  AND UPPER(TRIM(COALESCE(status, ''))) IN ('ACTIVE', 'EXHAUSTED')`, cardID, tenantID, companyID)
+		  AND expiry_date IS NOT NULL AND expiry_date <= $4
+		  AND UPPER(TRIM(COALESCE(status, ''))) IN ('ACTIVE', 'EXHAUSTED')`, cardID, tenantID, companyID, expiryCutoff)
 	return tag.RowsAffected() > 0, err
 }
 
@@ -296,7 +296,7 @@ func (r *postgresRepository) ListRedemptionsForReference(ctx context.Context, te
 	return out, rows.Err()
 }
 
-func (r *postgresRepository) RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64) (float64, string, error) {
+func (r *postgresRepository) RefundAtomic(ctx context.Context, tenantID, cardID string, amount float64, expiryCutoff time.Time) (float64, string, error) {
 	companyID := giftCardCompanyID(ctx)
 	if companyID == "" {
 		return 0, "", types.ErrRefundNotApplied
@@ -308,12 +308,12 @@ func (r *postgresRepository) RefundAtomic(ctx context.Context, tenantID, cardID 
 			updated_at = $2
 		WHERE id = $3 AND tenant_id = $4 AND company_id = $5 AND deleted_at IS NULL
 		  AND UPPER(COALESCE(status, '')) IN ('ACTIVE', 'EXHAUSTED')
-		  AND (expiry_date IS NULL OR expiry_date > $2)
+		  AND (expiry_date IS NULL OR expiry_date > $6)
 		RETURNING balance, status
 	`
 	var newBalance float64
 	var newStatus string
-	err := r.Querier(ctx).QueryRow(ctx, query, amount, time.Now().UTC(), cardID, tenantID, companyID).Scan(&newBalance, &newStatus)
+	err := r.Querier(ctx).QueryRow(ctx, query, amount, time.Now().UTC(), cardID, tenantID, companyID, expiryCutoff).Scan(&newBalance, &newStatus)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return 0, "", types.ErrRefundNotApplied

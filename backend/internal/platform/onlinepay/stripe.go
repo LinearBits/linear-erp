@@ -274,7 +274,9 @@ func (s *Stripe) CreateCheckout(ctx context.Context, secretKey string, req Check
 	form.Set("metadata[attempt]", req.Key)
 	form.Set("success_url", req.SuccessURL)
 	form.Set("cancel_url", req.CancelURL)
-	form.Set("expires_at", strconv.FormatInt(req.ExpiresAt.Unix(), 10))
+	if !req.ExpiresAt.IsZero() {
+		form.Set("expires_at", strconv.FormatInt(req.ExpiresAt.Unix(), 10))
+	}
 	var body stripeSessionBody
 	if err := s.call(ctx, http.MethodPost, "/v1/checkout/sessions", secretKey, "checkout-"+req.Key, form, &body); err != nil {
 		return nil, err

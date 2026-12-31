@@ -100,6 +100,13 @@ func (s *DefaultService) AllocatePaymentToOpenInvoices(ctx context.Context, paym
 	if err != nil {
 		return nil, 0, err
 	}
+	if partyField == "customer_id" && partyID != "" {
+		reserved, _, err := s.reservedCreditAmount(ctx, resolved.TenantID, resolved.CompanyID, partyID, types.AllocationPayment, paymentID)
+		if err != nil {
+			return nil, 0, err
+		}
+		refunded += reserved
+	}
 	remaining, err := unappliedPaymentAmount(payment, applied+refunded)
 	if err != nil {
 		return nil, 0, err
@@ -177,6 +184,13 @@ func (s *DefaultService) allocateBaseCurrencyPayment(
 	refunded, err := s.refundedFrom(ctx, tenantID, companyID, types.AllocationPayment, paymentID)
 	if err != nil {
 		return nil, 0, err
+	}
+	if partyField == "customer_id" && partyID != "" {
+		reserved, _, err := s.reservedCreditAmount(ctx, tenantID, companyID, partyID, types.AllocationPayment, paymentID)
+		if err != nil {
+			return nil, 0, err
+		}
+		refunded += reserved
 	}
 	remainingBase, err := unappliedPaymentAmount(payment, allocated+refunded)
 	if err != nil {

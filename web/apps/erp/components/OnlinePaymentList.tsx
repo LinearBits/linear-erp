@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Btn, Chip, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -95,10 +95,13 @@ function Attempts({
 }) {
   const can = useErpCan();
   const [busy, setBusy] = useState('');
+  const checkingRef = useRef(false);
   const [refundingId, setRefundingId] = useState('');
   const [retry] = useState(createRetryKey);
   const [error, setError] = useState<string | null>(null);
   const checked = async (id: string) => {
+    if (checkingRef.current) return;
+    checkingRef.current = true;
     setBusy(id);
     setError(null);
     try {
@@ -107,6 +110,7 @@ function Attempts({
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'That did not work. Try again.');
     } finally {
+      checkingRef.current = false;
       setBusy('');
     }
   };

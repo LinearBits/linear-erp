@@ -234,6 +234,7 @@ export function ReturnSheet({
   const refundBlocked =
     !can('pos:access') ||
     waitingOffline ||
+    units.error !== null ||
     (chosen.length > 0 && !preview.data) ||
     (preview.data !== undefined &&
       !preview.data.valid &&
@@ -479,6 +480,14 @@ export function ReturnSheet({
               if (!busy && !refundBlocked) submit();
             }}
           >
+            {units.error && (
+              <LoadFailed
+                quiet
+                what="unit settings for these products"
+                error={units.error}
+                onRetry={units.reload}
+              />
+            )}
             <ReturnLineList
               lines={lines}
               picks={picks}

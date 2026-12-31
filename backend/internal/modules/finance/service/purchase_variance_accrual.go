@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
@@ -12,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/pkg/packs"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -146,12 +148,33 @@ func allocateReceiptValue(total float64, qtys, costs []float64, decimals int) []
 	return out
 }
 
+func (s *DefaultService) lockPurchaseEntityRow(ctx context.Context, entity, tenantID, companyID, id string) (map[string]any, error) {
+	if id == "" {
+		return nil, apperr.Validation("entity id is required")
+	}
+	if db.TxFromContext(ctx) == nil {
+		return s.fetchJournalSourceEntity(ctx, entity, tenantID, companyID, id)
+	}
+	rows, _, err := s.Repo().ListForUpdate(ctx, entity, map[string]any{
+		"id": id, "tenant_id": tenantID, "company_id": companyID, "__skip_total": true,
+	}, 1, 0)
+	if err != nil {
+		return nil, err
+	}
+	if len(rows) == 0 || rows[0] == nil {
+		return nil, apperr.NotFound(entity, id)
+	}
+	return rows[0], nil
+}
+
 // loadReceiptAccrual returns the accrual booked at receipt for the goods a
 // bill is for (bills carry no receipt-line reference, so bill lines are
 // matched to receipt lines by product and variant). A bill naming a goods
 // receipt matches that receipt's journal and lines. A bill naming only a
 // purchase order matches the journals of its goods receipts. found is false
-// when no receipt journal exists (the goods were not accrued).
+// when no receipt journal exists (the goods were not accrued). Inside a
+// transaction it locks PurchaseOrder before GoodsReceipt rows in ascending ID
+// order so concurrent bills serialize without deadlocking.
 func (s *DefaultService) loadReceiptAccrual(ctx context.Context, tenantID, companyID string, raw map[string]any) (receiptAccrual, bool, error) {
 	var acc receiptAccrual
 	decimals, err := s.ledgerDecimals(ctx, tenantID, companyID)
@@ -159,12 +182,27 @@ func (s *DefaultService) loadReceiptAccrual(ctx context.Context, tenantID, compa
 		return acc, false, err
 	}
 	acc.Decimals = decimals
+	inTx := db.TxFromContext(ctx) != nil
 	if grID := crud.Stringify(raw["goods_receipt_id"]); grID != "" {
+		// Lock PurchaseOrder before GoodsReceipt to match the PO branch ordering.
+		if inTx {
+			poID := crud.Stringify(raw["purchase_order_id"])
+			if poID == "" {
+				if peek, peekErr := s.fetchJournalSourceEntity(ctx, "GoodsReceipt", tenantID, companyID, grID); peekErr == nil && peek != nil {
+					poID = crud.Stringify(peek["purchase_order_id"])
+				}
+			}
+			if poID != "" {
+				if _, lockErr := s.lockPurchaseEntityRow(ctx, "PurchaseOrder", tenantID, companyID, poID); lockErr != nil && !apperr.IsNotFound(lockErr) {
+					return acc, false, fmt.Errorf("lock purchase order: %w", lockErr)
+				}
+			}
+		}
 		j, err := s.financeRepo.GetJournalByDedupeKey(ctx, tenantID, companyID, plugincaps.GoodsReceiptJournalKey(grID))
 		if err != nil {
 			return acc, false, fmt.Errorf("goods receipt journal lookup: %w", err)
 		}
-		gr, grErr := s.fetchJournalSourceEntity(ctx, "GoodsReceipt", tenantID, companyID, grID)
+		gr, grErr := s.lockPurchaseEntityRow(ctx, "GoodsReceipt", tenantID, companyID, grID)
 		if grErr != nil && !apperr.IsNotFound(grErr) {
 			return acc, j != nil, grErr
 		}
@@ -211,6 +249,11 @@ func (s *DefaultService) loadReceiptAccrual(ctx context.Context, tenantID, compa
 	if poID == "" {
 		return acc, false, nil
 	}
+	if inTx {
+		if _, lockErr := s.lockPurchaseEntityRow(ctx, "PurchaseOrder", tenantID, companyID, poID); lockErr != nil && !apperr.IsNotFound(lockErr) {
+			return acc, false, fmt.Errorf("lock purchase order: %w", lockErr)
+		}
+	}
 	poLines, err := s.purchaseOrderLines(ctx, tenantID, companyID, poID)
 	if err != nil {
 		return acc, false, err
@@ -223,6 +266,28 @@ func (s *DefaultService) loadReceiptAccrual(ctx context.Context, tenantID, compa
 	})
 	if err != nil {
 		return acc, false, fmt.Errorf("list goods receipts: %w", err)
+	}
+	if inTx {
+		grIDs := make([]string, 0, len(receipts))
+		for _, gr := range receipts {
+			if id := crud.Stringify(gr["id"]); id != "" && rowInScope(gr, tenantID, companyID) {
+				grIDs = append(grIDs, id)
+			}
+		}
+		slices.Sort(grIDs)
+		grIDs = slices.Compact(grIDs)
+		locked := make([]map[string]any, 0, len(grIDs))
+		for _, id := range grIDs {
+			gr, lockErr := s.lockPurchaseEntityRow(ctx, "GoodsReceipt", tenantID, companyID, id)
+			if lockErr != nil {
+				if apperr.IsNotFound(lockErr) {
+					continue
+				}
+				return acc, false, fmt.Errorf("lock goods receipt: %w", lockErr)
+			}
+			locked = append(locked, gr)
+		}
+		receipts = locked
 	}
 	found := false
 	for _, gr := range receipts {

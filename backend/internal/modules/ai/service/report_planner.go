@@ -366,7 +366,8 @@ func (s *defaultService) PlanReport(ctx context.Context, req types.ReportRequest
 	if err != nil {
 		return nil, err
 	}
-	if err := s.quota.Reserve(ctx, tenantID); err != nil {
+	period, err := s.reserveCall(ctx, tenantID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -380,7 +381,7 @@ func (s *defaultService) PlanReport(ctx context.Context, req types.ReportRequest
 	started := time.Now()
 	run, err := s.toolLoop(ctx, location, s.toolParams(messages, reportInstructions(s.today(ctx), datasets), reportPlannerMaxTokens), tools, reportPlannerMaxTurns)
 	// A question that failed part-way still spent the tokens of its turns.
-	s.settleCall(ctx, tenantID, run.usage.TotalTokens, err != nil)
+	s.settleCall(ctx, tenantID, period, run.usage.TotalTokens, err != nil)
 	if err == nil {
 		var summary string
 		if summary, err = answerOf(ctx, location, run.last); err == nil {

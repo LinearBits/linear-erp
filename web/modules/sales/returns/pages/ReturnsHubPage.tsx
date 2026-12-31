@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import type { ErpRecord } from '@erp/kit/entity';
 import { addDays, dayRangeLabel, localDayStart, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
@@ -83,17 +84,25 @@ async function loadRefunds(
     signal,
   });
   const missing = page.items.filter((row) => !returnCurrency(row));
-  if (!missing.length) return page;
+  if (!missing.length) return { ...page, saleCurrencyError: null as string | null };
   const ids = missing.flatMap((row) =>
     typeof row['sale_id'] === 'string' && row['sale_id'] ? [row['sale_id']] : [],
   );
-  const sales =
-    mayReadSales && ids.length
-      ? await fetchEntitiesById('Sale', ids, signal, ['id', 'currency']).catch(() => [])
-      : [];
+  let sales: readonly ErpRecord[] = [];
+  let saleCurrencyError: string | null = null;
+  if (mayReadSales && ids.length) {
+    try {
+      sales = await fetchEntitiesById('Sale', ids, signal, ['id', 'currency']);
+    } catch (err) {
+      if (signal.aborted) throw err;
+      saleCurrencyError =
+        err instanceof Error && err.message ? err.message : 'Could not load sale currencies.';
+    }
+  }
   const saleCurrencies = new Map(sales.map((sale) => [sale.id, returnCurrency(sale) || currency]));
   return {
     ...page,
+    saleCurrencyError,
     items: page.items.map((row) => {
       if (returnCurrency(row)) return row;
       const id = row['sale_id'];
@@ -123,7 +132,7 @@ export default function ReturnsHubPage() {
   const settleOn = refundsOn && companyWide && can('sales:void');
   const [span, setSpan] = useScreenPref<Span>('window', '30', { allowed: SPAN_VALUES });
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
-  const [selectedCurrency, setSelectedCurrency] = useState('');
+  const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
   const [methodFilter, setMethodFilter] = useState('');
   const today = localIsoDay();
   const from = addDays(today, -(Number(span) - 1));
@@ -160,10 +169,14 @@ export default function ReturnsHubPage() {
         returnMetrics.data?.window,
         currency,
         returnMetrics.data?.amounts_by_currency,
+        Boolean(refunds.data?.saleCurrencyError),
       ),
     [refunds.data, returnMetrics.data, currency],
   );
-  const selected = groups.find((group) => group.currency === selectedCurrency) ?? groups[0];
+  const selected =
+    (selectedCurrency === null
+      ? groups.find((group) => group.currency !== '')
+      : groups.find((group) => group.currency === selectedCurrency)) ?? groups[0];
   const summary = selected?.summary ?? {
     ...summarizeRefunds([]),
     sampled: !returnMetrics.data?.window?.by_currency,
@@ -178,9 +191,7 @@ export default function ReturnsHubPage() {
   const method = summary.byMethod.some((row) => row.method === methodFilter) ? methodFilter : '';
   const visibleRows =
     groups.length > 1
-      ? (refunds.data?.items ?? []).filter(
-          (row) => !returnCurrency(row) || returnCurrency(row) === activeCurrency,
-        )
+      ? (refunds.data?.items ?? []).filter((row) => returnCurrency(row) === activeCurrency)
       : (refunds.data?.items ?? []);
   const limited = (refunds.data?.total ?? 0) > (refunds.data?.items.length ?? 0);
   const sampleHint = summary.sampled && limited ? ' · Latest records only' : '';
@@ -401,12 +412,20 @@ export default function ReturnsHubPage() {
           ) : (
             <RefreshFailed quiet what="returns" error={refunds.error} onRetry={refunds.reload} />
           ))}
+        {refundsOn && !refundsFailed && refunds.data?.saleCurrencyError && (
+          <RefreshFailed
+            quiet
+            what="sale currencies (returns with unknown currency are listed separately)"
+            error={refunds.data.saleCurrencyError}
+            onRetry={refunds.reload}
+          />
+        )}
         {refundsOn && !refundsFailed && (
           <ErpColumns template="minmax(0, 3fr) minmax(0, 2fr)">
             <LatestReturnsSection
               key={`${from}:${activeCurrency}`}
               rows={visibleRows}
-              unknownCurrency={groups.length > 1}
+              unknownCurrency={groups.length > 1 || Boolean(refunds.data?.saleCurrencyError)}
               count={groups.length > 1 ? visibleRows.length : refunds.data?.total}
               limited={limited}
               method={method}

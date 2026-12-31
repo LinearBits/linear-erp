@@ -60,6 +60,7 @@ export function useEntityTableSheetActions({
     setFormDirtyCount(dirty ? (count ?? 1) : 0);
   }, []);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [createKey] = useState(createRetryKey);
   const [reason, setReason] = useState('');
   const [actionValue, setActionValue] = useState<string | boolean>('');
@@ -67,6 +68,7 @@ export function useEntityTableSheetActions({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ErpRecord | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
   const [automationsTarget, setAutomationsTarget] = useState<{
     readonly recordId?: string | undefined;
     readonly recordLabel?: string | undefined;
@@ -238,7 +240,8 @@ export function useEntityTableSheetActions({
   };
 
   const save = async (payload: Record<string, unknown>) => {
-    if (sheet.kind !== 'form') return;
+    if (sheet.kind !== 'form' || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setFormError(null);
     try {
@@ -289,13 +292,15 @@ export function useEntityTableSheetActions({
           : errorText(err, 'Could not save.'),
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const confirmDelete = async () => {
     const id = pendingDelete?.id;
-    if (!id) return;
+    if (!id || deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(true);
     try {
       await deleteEntity(surface.entity, id);
@@ -306,6 +311,7 @@ export function useEntityTableSheetActions({
     } catch (err) {
       toast.push(errorText(err, 'Could not delete.'), 'error');
     } finally {
+      deletingRef.current = false;
       setDeleting(false);
     }
   };

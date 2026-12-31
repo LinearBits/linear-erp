@@ -147,3 +147,41 @@ func TestBreakerOutcome(t *testing.T) {
 		t.Error("transport error must count as failure")
 	}
 }
+
+func TestPrepareWebhookWrite_RejectsCipherPrefix(t *testing.T) {
+	svc := &DefaultWebhookService{crypto: newSecretCrypto(testAppKey)}
+	enc, err := svc.encryptWebhookSecretForStorage("a-valid-webhook-secret-123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = svc.prepareWebhookWrite(context.Background(), map[string]any{
+		"url":    "https://8.8.8.8/hook",
+		"events": []string{"sale.created"},
+		"secret": enc,
+	}, true)
+	if err == nil {
+		t.Fatal("expected prepareWebhookWrite to reject client-supplied ciphertext prefix")
+	}
+}
+
+func TestSecretCrypto_TenantAADWithLegacyFallback(t *testing.T) {
+	c := newSecretCrypto(testAppKey)
+	const plain = "hook-secret-aad"
+	legacy, err := c.encrypt(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.decryptForTenant("tenant-a", legacy); err != nil || got != plain {
+		t.Fatalf("legacy decrypt fallback failed: %q %v", got, err)
+	}
+	bound, err := c.encryptForTenant("tenant-a", plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := c.decryptForTenant("tenant-a", bound); err != nil || got != plain {
+		t.Fatalf("tenant-bound decrypt failed: %q %v", got, err)
+	}
+	if _, err := c.decryptForTenant("tenant-b", bound); err == nil {
+		t.Fatal("expected decrypt with wrong tenant AAD to fail")
+	}
+}

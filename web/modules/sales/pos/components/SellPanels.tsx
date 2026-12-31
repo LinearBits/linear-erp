@@ -4,6 +4,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import type { LinePicks } from '@erp/kit/trackingPicks';
 import { askNote } from '../lib/approval';
 import type { CartDiscount, CartLine } from '../lib/cart';
+import { roundMoney } from '../lib/checkout';
 import { measuredUnit } from '../lib/measured';
 import { cartLineOf } from '../lib/saleLine';
 import { splitCheckItems } from '../lib/splitCheck';
@@ -194,6 +195,19 @@ export function SellPanels({
       {panel?.kind === 'pay' && totals && (
         <PaymentSheet
           total={totals.total}
+          tippableTotal={Math.max(
+            0,
+            roundMoney(
+              totals.total -
+                lines.reduce(
+                  (sum, line, i) =>
+                    sum +
+                    (line.giftCard ? (totals.lines[i]?.gross ?? line.giftCard.amount * line.quantity) : 0),
+                  0,
+                ),
+              decimals,
+            ),
+          )}
           currency={currency}
           decimals={decimals}
           hasCustomer={!!customerId}

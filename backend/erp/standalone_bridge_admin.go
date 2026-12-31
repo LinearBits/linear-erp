@@ -212,7 +212,7 @@ func (b *standaloneBridge) handleListCertifications(w http.ResponseWriter, r *ht
 	if !b.requireEnabled(w, r) {
 		return
 	}
-	id, ok := b.authenticateIdentity(w, r)
+	id, ok := b.requireVerifiedMember(w, r)
 	if !ok {
 		return
 	}
@@ -229,7 +229,12 @@ func (b *standaloneBridge) handleListCertifications(w http.ResponseWriter, r *ht
 	if tenantID == "" {
 		rows, err = b.rt.ListEmployeeCertificationsForProfile(r.Context(), id.ProfileID)
 	} else {
-		rows, err = b.rt.ListWorkspaceEmployeeCertifications(r.Context(), tenantID, employeeID, nil)
+		if _, parseErr := uuid.Parse(tenantID); parseErr != nil {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid tenant_id")
+			return
+		}
+		ctx := erpcontract.WithSignIn(r.Context(), erpcontract.SignIn{Method: id.SignInMethod, At: id.SignedInAt})
+		rows, err = b.rt.listAuthorizedWorkspaceEmployeeCertifications(ctx, id.ProfileID, id.Email, tenantID, employeeID)
 	}
 	if err != nil {
 		writeBridgeClientErr(w, r, err, "failed to load certifications")

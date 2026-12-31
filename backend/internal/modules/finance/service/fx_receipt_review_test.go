@@ -1,15 +1,22 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"math"
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/store"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 func TestProcessPaymentAccounting_PartialForeignPaymentsRelieveTheBookedAmountExactly(t *testing.T) {
@@ -105,6 +112,43 @@ func TestLoadReceiptAccrualUsesGRNIRatherThanJournalDebit(t *testing.T) {
 	total, err := svc.receiptJournalAccrualTotal(ctx, "t1", "c1", free, 2)
 	if err != nil || total != 0 {
 		t.Fatalf("free receipt accrual = %v, err %v", total, err)
+	}
+}
+
+type lockOrderTrackingCRUD struct {
+	plugincaps.CRUDPort
+	locks []string
+}
+
+func (r *lockOrderTrackingCRUD) ListForUpdate(ctx context.Context, entity string, filter map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
+	r.locks = append(r.locks, entity+":"+crud.Stringify(filter["id"]))
+	return r.CRUDPort.ListForUpdate(ctx, entity, filter, limit, offset)
+}
+
+func TestLoadReceiptAccrualLocksPOAndGRInDeterministicOrder(t *testing.T) {
+	baseMock := testutil.NewMockEntityRepository()
+	seedFXCompany(baseMock)
+	baseMock.Seed("PurchaseOrder", map[string]any{"id": "po-1", "tenant_id": "t1", "company_id": "c1", "status": "received"})
+	baseMock.Seed("PurchaseOrderItem", map[string]any{"id": "poi-1", "tenant_id": "t1", "company_id": "c1", "purchase_order_id": "po-1", "product_id": "p1", "quantity": 2.0, "unit_price": 10.0, "received_quantity": 2.0})
+	baseMock.Seed("GoodsReceipt", map[string]any{"id": "gr-b", "tenant_id": "t1", "company_id": "c1", "purchase_order_id": "po-1", "status": "received",
+		"items": []any{map[string]any{"product_id": "p1", "quantity": 1.0, "unit_cost": 10.0}}})
+	baseMock.Seed("GoodsReceipt", map[string]any{"id": "gr-a", "tenant_id": "t1", "company_id": "c1", "purchase_order_id": "po-1", "status": "received",
+		"items": []any{map[string]any{"product_id": "p1", "quantity": 1.0, "unit_cost": 10.0}}})
+	finance := &stubFinanceRepo{journalsByKey: map[string]*types.Journal{
+		plugincaps.GoodsReceiptJournalKey("gr-a"): {BaseModel: store.BaseModel{ID: "j-a"}, TotalDebit: 10},
+		plugincaps.GoodsReceiptJournalKey("gr-b"): {BaseModel: store.BaseModel{ID: "j-b"}, TotalDebit: 10},
+	}}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
+	tracked := &lockOrderTrackingCRUD{CRUDPort: &stubEntityRepo{CRUDPort: crud.NewCRUDPort(baseMock), finance: finance}}
+	finance.entityRepo = tracked
+	svc := newTestService(depstest.Complete(pluginkit.ServiceDeps{CRUD: tracked, Registry: pluginkit.NewServiceRegistry(), EventBus: events.NewBus(), TxMgr: &stubFinanceTxManager{}}), finance).(*DefaultService)
+	txCtx := db.ContextWithTx(ctx, journalTxContextStub{})
+	if _, _, err := svc.loadReceiptAccrual(txCtx, "t1", "c1", map[string]any{"purchase_order_id": "po-1"}); err != nil {
+		t.Fatal(err)
+	}
+	want := "PurchaseOrder:po-1,GoodsReceipt:gr-a,GoodsReceipt:gr-b"
+	if got := strings.Join(tracked.locks, ","); got != want {
+		t.Fatalf("locks = %s, want %s", got, want)
 	}
 }
 

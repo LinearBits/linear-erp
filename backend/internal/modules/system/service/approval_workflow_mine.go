@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
@@ -34,7 +35,7 @@ type myApprovalRequests struct {
 // approval" again after a reload. Only the caller's own requests are
 // returned, and only what names the record and its state: never who approves
 // or the decision history.
-func registerMyApprovalRequests(registry *functions.Registry, requests func() crud.Service) {
+func registerMyApprovalRequests(registry *functions.Registry, requests func() crud.Service, poolFn func() db.Pool) {
 	functions.RegisterTyped(registry, "getMyApprovalRequests",
 		func(ctx context.Context, req myApprovalRequests) (map[string]any, error) {
 			scope := tenant.FromContext(ctx)
@@ -42,19 +43,29 @@ func registerMyApprovalRequests(registry *functions.Registry, requests func() cr
 			if userID == "" || strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
 				return nil, apperr.Unauthorized("sign in to a company to see your approval requests")
 			}
-			svc := requests()
-			if svc == nil {
-				return nil, apperr.ServiceUnavailable("approval requests are not available")
-			}
 			status := strings.ToLower(strings.TrimSpace(req.Status))
 			if status == "" {
 				status = approvalchain.StatusPending
+			}
+			recordType := strings.TrimSpace(req.RecordType)
+			if poolFn != nil {
+				if pool := poolFn(); pool != nil {
+					items, err := listMyApprovalRequestsSQL(ctx, pool, scope.TenantID, scope.CompanyID, status, recordType, userID)
+					if err != nil {
+						return nil, err
+					}
+					return map[string]any{"items": items}, nil
+				}
+			}
+			svc := requests()
+			if svc == nil {
+				return nil, apperr.ServiceUnavailable("approval requests are not available")
 			}
 			filters := map[string]any{
 				"tenant_id": scope.TenantID, "company_id": scope.CompanyID,
 				"status": status, "__skip_total": true,
 			}
-			if recordType := strings.TrimSpace(req.RecordType); recordType != "" {
+			if recordType != "" {
 				filters["entity_type"] = recordType
 			}
 			items, err := listMyApprovalRequests(ctx, svc, filters, userID)
@@ -67,13 +78,46 @@ func registerMyApprovalRequests(registry *functions.Registry, requests func() cr
 	)
 }
 
-// requestedBy reports whether userID sent the approval request row or entered
-// its record: the requesters a chain request keeps in its chain snapshot, the
-// ones an approval.route request keeps in its payload, or whoever created the
-// request row.
-// myApprovalRequestsScan bounds how many of the company's requests of one
-// status are read to find the caller's own.
-const myApprovalRequestsScan = 5000
+func listMyApprovalRequestsSQL(ctx context.Context, pool db.Pool, tenantID, companyID, status, recordType, userID string) ([]map[string]any, error) {
+	rows, err := db.Querier(ctx, pool).Query(ctx, `
+		SELECT id, entity_type, entity_id, status, created_at, updated_at
+		FROM approval_workflows
+		WHERE tenant_id = $1::uuid
+		  AND company_id = $2
+		  AND status = $3
+		  AND deleted_at IS NULL
+		  AND ($4 = '' OR entity_type = $4)
+		  AND (
+		    created_by_id = $5
+		    OR (jsonb_typeof(chain->'requester_ids') = 'array' AND (chain->'requester_ids') @> jsonb_build_array($5::text))
+		    OR (jsonb_typeof(raw_payload->'requester_ids') = 'array' AND (raw_payload->'requester_ids') @> jsonb_build_array($5::text))
+		  )
+		ORDER BY created_at DESC, id DESC
+		LIMIT $6`,
+		tenantID, companyID, status, recordType, userID, myApprovalRequestsLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := make([]map[string]any, 0)
+	for rows.Next() {
+		var id, entityType, entityID, rowStatus string
+		var createdAt, updatedAt any
+		if err := rows.Scan(&id, &entityType, &entityID, &rowStatus, &createdAt, &updatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, map[string]any{
+			"id":          id,
+			"entity_type": entityType,
+			"entity_id":   entityID,
+			"status":      rowStatus,
+			"created_at":  createdAt,
+			"updated_at":  updatedAt,
+		})
+	}
+	return items, rows.Err()
+}
 
 // approvalRequestLister reads one page of approval requests.
 type approvalRequestLister interface {
@@ -81,11 +125,10 @@ type approvalRequestLister interface {
 }
 
 // listMyApprovalRequests pages through the company's requests, newest first,
-// keeping the ones userID sent, until it has myApprovalRequestsLimit of them:
-// in a busy company the caller's own may be older than the newest page.
+// keeping the ones userID sent, until it has myApprovalRequestsLimit of them.
 func listMyApprovalRequests(ctx context.Context, svc approvalRequestLister, filters map[string]any, userID string) ([]map[string]any, error) {
 	items := make([]map[string]any, 0)
-	for offset := int32(0); offset < myApprovalRequestsScan; offset += myApprovalRequestsLimit {
+	for offset := int32(0); ; offset += myApprovalRequestsLimit {
 		rows, err := svc.ListData(ctx, filters, myApprovalRequestsLimit, offset)
 		if err != nil {
 			return nil, err

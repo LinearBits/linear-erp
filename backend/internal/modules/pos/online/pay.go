@@ -46,7 +46,9 @@ const (
 	payUnpaid    = "unpaid"
 
 	// payWindow is how long a guest has to pay before the order is called off:
-	// long enough for a bank's extra check, short for food.
+	// long enough for a bank's extra check, short for food. onlinepay.Start
+	// clamps the provider session expiry upward to satisfy provider minimums
+	// (such as Stripe's 30-minute floor), while expire() closes it at payWindow.
 	payWindow = 20 * time.Minute
 	// maxUnpaid is how many orders of one page may wait for their payment.
 	maxUnpaid = 25
@@ -276,14 +278,18 @@ func (s *Service) Pay(ctx context.Context, token string) (*onlinepay.Started, er
 	if ready, err := s.payReady(ctx, decimal.NewFromFloat(o.Total), o.Currency); err != nil || !ready {
 		return nil, cmpError(err, errNoPay)
 	}
-	started, err := s.pay.Start(ctx, onlinepay.Order{
+	payOrder := onlinepay.Order{
 		Purpose: onlinepay.PurposeOrder, ReferenceID: o.ID,
 		Amount:   decimal.NewFromFloat(o.Total).Round(int32(money.Decimals(o.Currency))),
 		Currency: o.Currency, Description: "Order " + o.Number,
 		// The order's link is a secret, and the provider keeps this address: the
 		// guest's own browser remembers which order it left to pay.
 		ReturnURL: publicpage.Address(s.deps.Config, "/order/status"),
-	})
+	}
+	if o.payExpiresAt != nil {
+		payOrder.ExpiresAt = *o.payExpiresAt
+	}
+	started, err := s.pay.Start(ctx, payOrder)
 	if err != nil {
 		return nil, err
 	}

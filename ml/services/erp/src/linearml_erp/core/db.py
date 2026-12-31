@@ -188,19 +188,41 @@ def executemany(
     """Run a parameterised INSERT/UPDATE for many rows in one transaction.
 
     Used by the opt-in ERP writeback adapters where we need explicit ``CAST``s
-    (uuid/jsonb/vector) that pandas ``to_sql`` can't express. Returns the rows
-    the database changed: an update of a record that is gone changes none.
+    (uuid/jsonb/vector) that pandas ``to_sql`` can't express. Rejects batches
+    whose row ``tenant_id`` conflicts with an explicit ``tenant_id``; when
+    ``tenant_id`` is omitted, groups rows by ``tenant_id`` and applies RLS per
+    tenant inside the transaction. Returns the rows the database changed: an
+    update of a record that is gone changes none.
     """
     if not rows:
         return 0
-    resolved_tenant_id = tenant_id
-    if resolved_tenant_id is None:
-        raw_tid = rows[0].get("tenant_id")
-        resolved_tenant_id = None if raw_tid is None else str(raw_tid)
+    if tenant_id is not None:
+        resolved = str(tenant_id)
+        for row in rows:
+            raw_tid = row.get("tenant_id")
+            if raw_tid is not None and str(raw_tid) != "" and str(raw_tid) != resolved:
+                raise ValueError(
+                    f"executemany batch mixes tenant_id {raw_tid!r} with explicit "
+                    f"tenant_id {resolved!r}"
+                )
+        with get_engine().begin() as conn:
+            _apply_rls(conn, resolved)
+            changed = conn.execute(text(sql), rows).rowcount
+        return changed if changed >= 0 else len(rows)
+
+    grouped: dict[str | None, list[dict[str, Any]]] = {}
+    for row in rows:
+        raw_tid = row.get("tenant_id")
+        key = None if raw_tid is None or str(raw_tid) == "" else str(raw_tid)
+        grouped.setdefault(key, []).append(row)
+
+    total = 0
     with get_engine().begin() as conn:
-        _apply_rls(conn, resolved_tenant_id)
-        changed = conn.execute(text(sql), rows).rowcount
-    return changed if changed >= 0 else len(rows)
+        for group_tid, group_rows in grouped.items():
+            _apply_rls(conn, group_tid)
+            changed = conn.execute(text(sql), group_rows).rowcount
+            total += changed if changed >= 0 else len(group_rows)
+    return total
 
 
 def ensure_ml_schema(schema: str | None = None) -> None:

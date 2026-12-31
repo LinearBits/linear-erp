@@ -20,6 +20,7 @@ const (
 	maxSavedTemplateCategory = 80
 	maxSavedTemplatePayload  = 64 * 1024
 	maxSavedTemplateImport   = 100
+	maxSavedTemplateDepth    = 16
 )
 
 var forbiddenSharedKeyRE = regexp.MustCompile(`(?i)(password|passphrase|secret|token|api_?key|private_key|credential|card_number|credit_card|iban|swift|bic|ssn|national_id|passport)`)
@@ -85,13 +86,43 @@ func normalizeSavedTemplate(req types.SaveSavedTemplateRequest) (types.SaveSaved
 		return req, apperr.Validation("template payload exceeds 64 KiB limit")
 	}
 	if req.Visibility == types.SavedTemplateCompany {
-		for k := range req.Payload {
-			if forbiddenSharedKeyRE.MatchString(k) {
-				return req, apperr.Validation("company-shared templates cannot store sensitive field " + k)
-			}
+		// Unmarshal the marshaled JSON so nested maps, slices, and typed structs
+		// are all traversed uniformly.
+		var decoded any
+		if err := json.Unmarshal(raw, &decoded); err != nil {
+			return req, apperr.Validation("payload must be valid JSON")
+		}
+		if key, err := findForbiddenSharedKey(decoded, 0); err != nil {
+			return req, err
+		} else if key != "" {
+			return req, apperr.Validation("company-shared templates cannot store sensitive field " + key)
 		}
 	}
 	return req, nil
+}
+
+func findForbiddenSharedKey(v any, depth int) (string, error) {
+	if depth > maxSavedTemplateDepth {
+		return "", apperr.Validation("template payload nesting exceeds maximum depth")
+	}
+	switch node := v.(type) {
+	case map[string]any:
+		for k, child := range node {
+			if forbiddenSharedKeyRE.MatchString(k) {
+				return k, nil
+			}
+			if key, err := findForbiddenSharedKey(child, depth+1); err != nil || key != "" {
+				return key, err
+			}
+		}
+	case []any:
+		for _, child := range node {
+			if key, err := findForbiddenSharedKey(child, depth+1); err != nil || key != "" {
+				return key, err
+			}
+		}
+	}
+	return "", nil
 }
 
 func (s *SavedTemplates) canEditTemplate(ctx context.Context, scope tenant.Scope, existing *types.SavedTemplate, action string) error {

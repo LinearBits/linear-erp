@@ -11,7 +11,14 @@ import {
   XCircleIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, useToast } from '@linearbits/sdk/ui';
-import { countOf, formatCount, formatMoney, formatPercent, showingOf } from '@erp/kit/format';
+import {
+  countOf,
+  currencyMinorUnits,
+  formatCount,
+  formatMoney,
+  formatPercent,
+  showingOf,
+} from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -203,7 +210,11 @@ export default function ExpenseBoardPage() {
   const readCount = list.data?.items.length ?? 0;
   const unread = Math.max(0, (list.data?.total ?? 0) - readCount);
   const partial = unread > 0 || list.data?.hasMore === true;
-  const totals = useMemo(() => categoryTotals(expenses, from, to), [expenses, from, to]);
+  const decimals = currencyMinorUnits(currency);
+  const totals = useMemo(
+    () => categoryTotals(expenses, from, to, decimals),
+    [expenses, from, to, decimals],
+  );
   const booked = totals.reduce((sum, t) => sum + t.amount, 0);
   const matching = (status: string, onlyPeriod: boolean) =>
     expenses.filter((e) => e.status === status && (!onlyPeriod || inPeriod(e)));

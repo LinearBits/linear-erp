@@ -81,6 +81,17 @@ func TestCheckRosterRest(t *testing.T) {
 	if v := only(t, night, RuleRest); v.Measured != 3 {
 		t.Fatalf("rest after the night shift = %v, want 3", v.Measured)
 	}
+
+	// Overlapping shifts on Day 1: the shorter shift finishing earlier must not
+	// mask the late-ending shift from Day 1.
+	overlap := CheckRoster([]WorkShift{
+		shift("long", "amira", "2026-09-07 08:00", "2026-09-07 23:00"),
+		shift("short", "amira", "2026-09-07 09:00", "2026-09-07 13:00"),
+		shift("next", "amira", "2026-09-08 07:00", "2026-09-08 15:00"),
+	}, nil, rules, time.UTC)
+	if v := only(t, overlap, RuleRest); v.Measured != 8 || strings.Join(v.ShiftIDs, ",") != "long,next" {
+		t.Fatalf("overlapping rest breach = %+v, want 8h between long and next", v)
+	}
 }
 
 func TestCheckRosterDaysFollowTheRosterTimezone(t *testing.T) {

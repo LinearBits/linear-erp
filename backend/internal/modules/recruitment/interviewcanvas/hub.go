@@ -134,9 +134,10 @@ type roomHub struct {
 }
 
 type localRoom struct {
-	peers  map[*wsPeerConn]PeerDTO
-	locked bool
-	ended  bool
+	peers    map[*wsPeerConn]PeerDTO
+	locked   bool
+	ended    bool
+	stateGen uint64
 }
 
 func newRoomHub(rdb *redis.Client) *roomHub {
@@ -161,6 +162,32 @@ func (h *roomHub) join(ctx context.Context, room string, peerConn *wsPeerConn, p
 	if !h.available() {
 		return peer, false, errRealtimeUnavailable
 	}
+	// Register a placeholder before reading Redis state so concurrent state
+	// events published while we query Redis are never missed.
+	h.mu.Lock()
+	lr, ok := h.rooms[room]
+	if !ok {
+		lr = &localRoom{peers: make(map[*wsPeerConn]PeerDTO), locked: lockedInit, ended: endedInit}
+		h.rooms[room] = lr
+	}
+	lr.peers[peerConn] = peer
+	genBefore := lr.stateGen
+	h.mu.Unlock()
+
+	joined := false
+	defer func() {
+		if !joined {
+			h.mu.Lock()
+			if cur, exists := h.rooms[room]; exists {
+				delete(cur.peers, peerConn)
+				if len(cur.peers) == 0 {
+					delete(h.rooms, room)
+				}
+			}
+			h.mu.Unlock()
+		}
+	}()
+
 	stateKey := roomStateKey(room)
 	var colorIdx *redis.IntCmd
 	var state *redis.SliceCmd
@@ -182,13 +209,18 @@ func (h *roomHub) join(ctx context.Context, room string, peerConn *wsPeerConn, p
 	}
 
 	h.mu.Lock()
-	lr, ok := h.rooms[room]
+	lr, ok = h.rooms[room]
 	if !ok {
-		lr = &localRoom{peers: make(map[*wsPeerConn]PeerDTO)}
+		lr = &localRoom{peers: make(map[*wsPeerConn]PeerDTO), locked: locked, ended: ended}
 		h.rooms[room] = lr
+	} else if lr.stateGen == genBefore {
+		lr.locked, lr.ended = locked, ended
+	} else {
+		// A fresher eventState arrived while we were reading Redis; keep it.
+		locked = lr.locked
 	}
-	lr.locked, lr.ended = locked, ended
 	lr.peers[peerConn] = peer
+	joined = true
 	h.mu.Unlock()
 	return peer, locked, nil
 }
@@ -365,6 +397,7 @@ func (h *roomHub) deliver(payload string) {
 	case eventState:
 		h.mu.Lock()
 		if lr, ok := h.rooms[ev.Room]; ok {
+			lr.stateGen++
 			if ev.Locked != nil {
 				lr.locked = *ev.Locked
 			}

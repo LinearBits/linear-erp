@@ -100,3 +100,19 @@ func TestRegisterFunctions_markReservationNoShowRefusesFutureReservation(t *test
 		t.Fatalf("stored = %#v", rows)
 	}
 }
+
+func TestDepositMoveIDIsDeterministic(t *testing.T) {
+	first := depositMoveID("res-1", "undoReservationDeposit:key-1")
+	replay := depositMoveID("res-1", "undoReservationDeposit:key-1")
+	otherKey := depositMoveID("res-1", "undoReservationDeposit:key-2")
+	otherAction := depositMoveID("res-1", "takeReservationDeposit:key-1")
+	otherRes := depositMoveID("res-2", "undoReservationDeposit:key-1")
+	if first == "" || first != replay {
+		t.Fatalf("expected deterministic move ID, got %q and %q", first, replay)
+	}
+	for _, diff := range []string{otherKey, otherAction, otherRes} {
+		if diff == first {
+			t.Fatalf("expected distinct move ID, collided on %q", first)
+		}
+	}
+}

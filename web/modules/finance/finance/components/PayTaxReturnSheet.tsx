@@ -18,6 +18,7 @@ import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { buildTaxPayment, type TaxDueRow, type TaxPaymentField } from '../lib/taxDue';
@@ -64,6 +65,7 @@ export function PayTaxReturnSheet({
     }),
   );
   const formRef = useRef<HTMLFormElement>(null);
+  const submittingRef = useRef(false);
   const retry = useRef(createRetryKey());
   const [initial] = useState(() => ({
     amount: due.outstanding.toFixed(decimals),
@@ -99,7 +101,7 @@ export function PayTaxReturnSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || submittingRef.current) return;
     const built = buildTaxPayment(taxReturn.id, due, draft, today, decimals);
     setError(null);
     if ('field' in built) {
@@ -108,6 +110,7 @@ export function PayTaxReturnSheet({
       return;
     }
     setInvalid(null);
+    submittingRef.current = true;
     setBusy(true);
     const key = retry.current.keyFor(JSON.stringify(built.payload));
     try {
@@ -125,6 +128,7 @@ export function PayTaxReturnSheet({
           : 'The payment was not recorded. Try again.',
       );
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -214,7 +218,7 @@ export function PayTaxReturnSheet({
                   ? 'Choose an account…'
                   : 'No active cash or bank accounts'
                 : accounts.error
-                  ? "Couldn't load accounts. Close and try again."
+                  ? 'Could not load accounts'
                   : 'Loading accounts…'}
             </option>
             {items.map((a) => (
@@ -223,6 +227,14 @@ export function PayTaxReturnSheet({
               </option>
             ))}
           </select>
+          {accounts.error && (
+            <LoadFailed
+              bare
+              title="Could not load accounts."
+              error={accounts.error}
+              onRetry={accounts.reload}
+            />
+          )}
         </Field>
         <Field
           label="Date"

@@ -2163,8 +2163,8 @@ func TestTrackSession_FallbackResolvesEmployeeByUserID(t *testing.T) {
 	if err != nil {
 		t.Fatalf("expected user to remain available: %v", err)
 	}
-	if updatedUser.EmployeeID != "employee-fallback-1" {
-		t.Errorf("expected user employee_id to be synchronized; got %q", updatedUser.EmployeeID)
+	if updatedUser.EmployeeID != "" {
+		t.Errorf("expected TrackSession not to mutate user.EmployeeID; got %q", updatedUser.EmployeeID)
 	}
 }
 

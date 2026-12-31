@@ -220,14 +220,23 @@ func (q *Queue) retryLater(ctx context.Context, m claimed, reason string) {
 // postpone queues the mail for when it is allowed to leave, which costs it no
 // attempt, or fails it when that is never or too late.
 func (q *Queue) postpone(ctx context.Context, m claimed, refusal email.Refusal) {
-	if refusal.Again.IsZero() || refusal.Again.After(m.expiresAt) {
+	if refusal.Again.IsZero() {
+		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: refusal.Reason}, "")
+		return
+	}
+	// Never due at once again: the worker would claim it in a loop.
+	again := refusal.Again
+	if least := q.now().Add(time.Minute); again.Before(least) {
+		again = least
+	}
+	if again.After(m.expiresAt) {
 		q.settle(ctx, m, Outcome{Status: StatusFailed, Reason: refusal.Reason}, "")
 		return
 	}
 	if _, err := q.pool.Exec(ctx, `UPDATE `+Table+`
 		SET status = 'queued', send_at = $3, error = $4, attempts = attempts - 1, claimed_at = NULL, updated_at = now()
 		WHERE id = $1 AND status = 'sending' AND claimed_at = $2`,
-		m.ID, m.claimedAt, refusal.Again, refusal.Reason); err != nil {
+		m.ID, m.claimedAt, again, refusal.Reason); err != nil {
 		logging.LogInfraFailure(ctx, "mailqueue.requeue_failed", "mailqueue.Queue.postpone", "update", err)
 	}
 }

@@ -97,8 +97,6 @@ func TestSalesOrderConfirmGate_ComparesOtherCurrenciesWithTheLimit(t *testing.T)
 		{what: "4 dollars reach it", currency: "USD", total: 4, rate: 50},
 		{what: "4 dollars with another order of 3 are past it", currency: "USD", total: 4, rate: 50, confirmed: true, held: true},
 		{what: "100 pounds with an order of 3 dollars are past it", currency: "EGP", total: 100, rate: 50, confirmed: true, held: true},
-		{what: "without a rate the figures are compared as they are", currency: "USD", total: 10},
-		{what: "and hold an order past them", currency: "USD", total: 250, held: true},
 	} {
 		t.Run(tc.what, func(t *testing.T) {
 			svc, repo, ctx := salesOrderApprovalFixture(t)
@@ -117,6 +115,70 @@ func TestSalesOrderConfirmGate_ComparesOtherCurrenciesWithTheLimit(t *testing.T)
 			}
 		})
 	}
+	t.Run("missing exchange rate fails closed", func(t *testing.T) {
+		svc, _, ctx := salesOrderApprovalFixture(t)
+		svc.financeLookup = fixedRate{rate: 0}
+		order := approvalOrder(10)
+		order["currency"], order["items"] = "USD", nil
+		if _, err := svc.salesOrderCreditReason(ctx, order, 2); err == nil {
+			t.Fatal("expected error when foreign-currency order has no exchange rate")
+		}
+		patch := map[string]any{"status": salesOrderConfirmed}
+		if err := svc.salesOrderConfirmGate(ctx, order, patch); err == nil {
+			t.Fatal("expected confirm gate to fail closed without exchange rate")
+		}
+	})
+	t.Run("missing exchange rate on open sales order fails closed", func(t *testing.T) {
+		svc, repo, ctx := salesOrderApprovalFixture(t)
+		svc.financeLookup = fixedRate{rate: 0}
+		repo.Seed(entitySalesOrder, map[string]any{
+			"id": "so-open", "tenant_id": "t1", "company_id": "c1", "customer_id": "cust-1",
+			"status": salesOrderConfirmed, "currency": "USD", "total": 3.0,
+		})
+		order := approvalOrder(10)
+		order["currency"], order["items"] = "EGP", nil
+		if _, err := svc.salesOrderCreditReason(ctx, order, 2); err == nil {
+			t.Fatal("expected error when open foreign-currency sales order has no exchange rate")
+		}
+	})
+	t.Run("confirm gate converts order total to base currency for approval chain", func(t *testing.T) {
+		svc, repo, ctx := salesOrderApprovalFixture(t)
+		svc.financeLookup = fixedRate{rate: 50}
+		repo.Seed(approvalchain.Entity, map[string]any{
+			"id": "ch-1", "tenant_id": "t1", "company_id": "c1", "name": "Large",
+			"record_type": approvalchain.RecordSalesOrder, "min_amount": 150.0, "is_active": true,
+			"stages": []any{map[string]any{"role": "admin"}},
+		})
+		repo.Seed("Customer", map[string]any{"id": "cust-1", "tenant_id": "t1", "company_id": "c1", "full_name": "Ada", "credit_limit": 0.0, "account_balance": 0.0})
+		order := approvalOrder(4) // 4 USD * 50 = 200 EGP >= 150 EGP chain min_amount
+		order["currency"], order["items"] = "USD", nil
+		patch := map[string]any{"status": salesOrderConfirmed}
+		if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
+			t.Fatal(err)
+		}
+		if patch["status"] != salesOrderPendingApproval {
+			t.Fatalf("status = %v, want pending_approval because 4 USD = 200 EGP hits chain", patch["status"])
+		}
+	})
+	t.Run("approval reasons uses document currency decimals", func(t *testing.T) {
+		svc, repo, ctx := salesOrderApprovalFixture(t)
+		repo.Seed("Product", map[string]any{"id": "p-kwd", "tenant_id": "t1", "company_id": "c1", "name": "Gold", "min_price": 1.005})
+		svc.financeLookup = fixedRate{rate: 1}
+		// Company base is EGP (2 decimals); order is KWD (3 decimals).
+		// With 2 decimals, 1.004 rounds to 1.00; with 3 decimals, 1.004 < 1.005 triggers min price.
+		order := map[string]any{
+			"id": "so-kwd", "tenant_id": "t1", "company_id": "c1", "order_number": "SO-KWD",
+			"customer_id": "cust-1", "currency": "KWD", "subtotal": 1.004, "total": 1.004,
+			"items": []any{map[string]any{"product_id": "p-kwd", "quantity": 1.0, "unit_price": 1.004, "subtotal": 1.004}},
+		}
+		reasons, err := svc.salesOrderApprovalReasons(ctx, order)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reasons) == 0 || !strings.Contains(reasons[0], "Gold") {
+			t.Fatalf("reasons = %v, want min-price breach computed at KWD 3-decimal precision", reasons)
+		}
+	})
 }
 
 func TestApplySalesOrderApprovalOutcome(t *testing.T) {

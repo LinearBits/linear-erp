@@ -2,6 +2,7 @@ import { createRuntimeToken } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { ErpFieldOption } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { currentAccountScope, currentSelection } from '@erp-platform/api/session';
 
 /** A product in this category is sold without tax, whatever its rate. */
@@ -19,8 +20,9 @@ async function valuesOf(entity: string, column: string, signal?: AbortSignal): P
   try {
     const page = await listEntities(entity, { size: MAX_CATEGORIES, groupBy: column, signal });
     return Object.keys(page.groupCounts ?? {}).filter((value) => value !== 'Ungrouped');
-  } catch {
-    return [];
+  } catch (err) {
+    if (err instanceof ErpApiError && err.status === 403) return [];
+    throw err;
   }
 }
 
@@ -63,9 +65,13 @@ export function taxCategorySuggestions(): readonly ErpFieldOption[] {
   if (known.workspace !== workspace) Object.assign(known, { workspace, at: 0, options: [EXEMPT] });
   if (workspace && Date.now() - known.at > FRESH_MS) {
     known.at = Date.now();
-    void readTaxCategories().then((options) => {
-      if (known.workspace === workspace) known.options = options;
-    });
+    void readTaxCategories()
+      .then((options) => {
+        if (known.workspace === workspace) known.options = options;
+      })
+      .catch((err) => {
+        console.warn('Could not refresh tax category suggestions:', err);
+      });
   }
   return known.options;
 }

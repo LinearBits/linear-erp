@@ -329,21 +329,23 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 		return run, err
 	}
 	now := s.deps.Now(ctx)
-	report, err := s.makeAsOwner(ctx, v, now)
-	if err != nil {
-		if reason, final := s.reason(ctx, v, err); final {
-			return nil, apperr.Validation(reason)
-		}
-		return nil, err
-	}
+	// Reserve the hourly quota slot and claim the idempotency key BEFORE
+	// running the expensive makeAsOwner report generation.
+	var (
+		held      stored
+		reserved  string
+		existed   bool
+		scopeUser = tenant.FromContext(ctx).UserID
+	)
 	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
-		held, err := s.schedules(ctx, `AND id = $3 FOR UPDATE`, v.ID)
+		found, err := s.schedules(ctx, `AND id = $3 FOR UPDATE`, v.ID)
 		if err != nil {
 			return err
 		}
-		if len(held) == 0 {
+		if len(found) == 0 {
 			return errNoSchedule
 		}
+		held = found[0]
 		scope := tenant.FromContext(ctx)
 		rows, err := db.Querier(ctx, s.deps.DB).Query(ctx, `SELECT run_key FROM report_schedule_runs
 			WHERE tenant_id = $1 AND schedule_id = $2 AND requested_by_id IS NOT NULL AND created_at > $3`,
@@ -355,12 +357,75 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 		if err != nil {
 			return fmt.Errorf("schedules: count recent requests: %w", err)
 		}
-		if len(recent) >= askedPerHour && !slices.Contains(recent, key) {
+		if slices.Contains(recent, key) {
+			existed = true
+			return nil
+		}
+		if len(recent) >= askedPerHour {
 			return apperr.RateLimited("This report was sent several times in the last hour. Try again later.")
 		}
-		return s.record(ctx, held[0], outcome{key: key, due: now, report: report, askedFor: scope.UserID})
+		err = db.Querier(ctx, s.deps.DB).QueryRow(ctx, `INSERT INTO report_schedule_runs
+				(tenant_id, company_id, schedule_id, run_key, due_at, failed, error, requested_by_id, created_at)
+			VALUES ($1, $2, $3, $4, $5, true, 'generating', NULLIF($6, ''), $5)
+			ON CONFLICT (tenant_id, schedule_id, run_key) DO NOTHING RETURNING id`,
+			scope.TenantID, scope.CompanyID, v.ID, key, now, scopeUser).Scan(&reserved)
+		if err == pgx.ErrNoRows {
+			existed = true
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("schedules: reserve run: %w", err)
+		}
+		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	if existed {
+		return s.runByKey(ctx, v.ID, key)
+	}
+	releaseSlot := func() {
+		releaseCtx := context.WithoutCancel(ctx)
+		scope := tenant.FromContext(releaseCtx)
+		_, _ = db.Querier(releaseCtx, s.deps.DB).Exec(releaseCtx, `DELETE FROM report_schedule_runs
+			WHERE tenant_id = $1 AND schedule_id = $2 AND id = $3 AND run_key = $4 AND error = 'generating'`,
+			scope.TenantID, v.ID, reserved, key)
+	}
+	report, err := s.makeAsOwner(ctx, held, now)
+	if err != nil {
+		releaseSlot()
+		if reason, final := s.reason(ctx, held, err); final {
+			return nil, apperr.Validation(reason)
+		}
+		return nil, err
+	}
+	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(ctx context.Context, _ db.Tx) error {
+		scope := tenant.FromContext(ctx)
+		var from, to *time.Time
+		if k, _ := reportOf(held.Report); k.dated() {
+			from, to = &report.from, &report.to
+		}
+		tag, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE report_schedule_runs
+			SET date_from = $4, date_to = $5, failed = false, error = ''
+			WHERE tenant_id = $1 AND schedule_id = $2 AND id = $3`,
+			scope.TenantID, v.ID, reserved, from, to)
+		if err != nil {
+			return fmt.Errorf("schedules: finalize run: %w", err)
+		}
+		if tag.RowsAffected() == 0 {
+			return errNoSchedule
+		}
+		if err := s.queue(ctx, held, reserved, outcome{key: key, due: now, report: report, askedFor: scopeUser}); err != nil {
+			return err
+		}
+		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `DELETE FROM report_schedule_runs
+			WHERE tenant_id = $1 AND schedule_id = $2 AND created_at < $3`, scope.TenantID, v.ID, s.deps.Now(ctx).Add(-keepRuns)); err != nil {
+			return fmt.Errorf("schedules: drop old runs: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		releaseSlot()
 		return nil, err
 	}
 	return s.runByKey(ctx, v.ID, key)

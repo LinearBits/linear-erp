@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ListPlusIcon, PencilIcon } from 'lucide-react';
 import { Btn, Field, useToast } from '@linearbits/sdk/ui';
 import { updateEntity } from '@erp-platform/api/client';
@@ -92,13 +92,16 @@ function EditSheet({
   const toast = useToast();
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const { guard, prompt } = useUnsavedChanges(dirty);
   const save = async (values: Record<string, unknown>) => {
+    if (savingRef.current) return;
     if (Object.keys(values).length === 0) {
       onClose();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -109,6 +112,7 @@ function EditSheet({
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'These fields could not be saved.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -116,11 +120,20 @@ function EditSheet({
     <>
       <Sheet
         open
-        onClose={() => guard(onClose)}
+        busy={saving}
+        onClose={() => {
+          if (!savingRef.current && !saving) guard(onClose);
+        }}
         title="Edit your own fields"
         footer={
           <>
-            <Btn variant="quiet" disabled={saving} onClick={() => guard(onClose)}>
+            <Btn
+              variant="quiet"
+              disabled={saving}
+              onClick={() => {
+                if (!savingRef.current && !saving) guard(onClose);
+              }}
+            >
               Cancel
             </Btn>
             <Btn variant="primary" type="submit" form={formId} loading={saving}>

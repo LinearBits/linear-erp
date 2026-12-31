@@ -184,6 +184,42 @@ func (s *DefaultService) allocate(
 	if exceedsAlloc(amount, due, inv) {
 		return nil, apperr.Validation(fmt.Sprintf("the amount %.*f exceeds the invoice balance due %.*f", allocDecimals(inv), amount, allocDecimals(inv), due))
 	}
+	if sourceType == types.AllocationPayment {
+		payment, err := s.lockPaymentRow(ctx, tenantID, companyID, sourceID)
+		if err != nil {
+			return nil, err
+		}
+		if payment != nil && containsString(types.ReceivablePaymentTypes, crud.Stringify(payment["payment_type"])) {
+			if payCustomer := crud.Stringify(payment["customer_id"]); payCustomer != "" {
+				reserved, _, err := s.reservedCreditAmount(ctx, tenantID, companyID, payCustomer, types.AllocationPayment, sourceID)
+				if err != nil {
+					return nil, err
+				}
+				if reserved > 0 {
+					base, err := s.companyBaseCurrency(ctx, tenantID, companyID)
+					if err != nil {
+						return nil, err
+					}
+					open, err := s.paymentCreditOpen(ctx, tenantID, companyID, payment, base)
+					if err != nil {
+						return nil, err
+					}
+					avail := roundAlloc(math.Max(0, open-reserved), payment)
+					needed := amount
+					if documentCurrency(payment, base) == base && documentCurrency(inv, base) != base {
+						rate := conv.ToFloat64(inv["exchange_rate"])
+						if rate <= 0 {
+							return nil, apperr.Validation(fmt.Sprintf("invoice %s is in %s and has no exchange rate", crud.Stringify(inv["invoice_number"]), documentCurrency(inv, base)))
+						}
+						needed = money.Round(amount*rate, money.Decimals(base))
+					}
+					if exceedsAlloc(needed, avail, payment) {
+						return nil, apperr.Validation(fmt.Sprintf("the amount %.*f exceeds the payment's unapplied %.*f", allocDecimals(payment), needed, allocDecimals(payment), avail))
+					}
+				}
+			}
+		}
+	}
 	// The company's calendar day, as the settling journal is dated: the UTC
 	// day of an instant puts the allocation a day off the ledger near midnight.
 	a := &types.InvoiceAllocation{

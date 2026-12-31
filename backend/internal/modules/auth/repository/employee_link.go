@@ -37,6 +37,16 @@ func EnsureEmployeeLinkAvailable(ctx context.Context, hr plugincaps.HRLookupPort
 			ctx, "auth.employee_link.validate_failed", "auth.service", "get_employee_row", err,
 		)
 	}
+	if scope.TenantID != "" {
+		if empTenant := strings.TrimSpace(conv.AsString(emp["tenant_id"])); empTenant != "" && empTenant != scope.TenantID {
+			return apperr.NotFound("employee", employeeID)
+		}
+	}
+	if scope.CompanyID != "" {
+		if empCompany := strings.TrimSpace(conv.AsString(emp["company_id"])); empCompany != "" && empCompany != scope.CompanyID {
+			return apperr.NotFound("employee", employeeID)
+		}
+	}
 	if linked := strings.TrimSpace(conv.AsString(emp["user_id"])); linked != "" && linked != userID {
 		return types.ErrEmployeeLinkConflict
 	}

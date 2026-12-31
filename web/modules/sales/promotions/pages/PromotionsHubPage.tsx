@@ -110,6 +110,9 @@ export default function PromotionsHubPage() {
     [rows],
   );
   const sampled = (data.data?.total ?? 0) > rows.length;
+  const sampleNote = sampled
+    ? `From the latest ${formatCount(rows.length)} of ${formatCount(data.data?.total ?? rows.length)} promotions.`
+    : null;
   const ruleOf = (row: ErpRecord) => ruleSummary(row, (value) => formatMoney(value, currency));
 
   return (
@@ -170,7 +173,7 @@ export default function PromotionsHubPage() {
                 label: 'Drafts',
                 value: formatCount(counts.draft),
                 hint: upcoming.some((row) => row['status'] === 'draft')
-                  ? `${formatCount(upcoming.filter((row) => row['status'] === 'draft').length)} scheduled`
+                  ? `${formatCount(upcoming.filter((row) => row['status'] === 'draft').length)} scheduled${sampled ? ` (latest ${formatCount(rows.length)})` : ''}`
                   : undefined,
                 icon: CalendarClockIcon,
                 to: `${ALL}?status=draft`,
@@ -179,6 +182,7 @@ export default function PromotionsHubPage() {
                 id: 'ending',
                 label: 'Ending 7d',
                 value: formatCount(ending.length),
+                hint: sampled ? `Latest ${formatCount(rows.length)}` : undefined,
                 icon: FlameIcon,
                 tone: ending.length > 0 ? 'warn' : 'neutral',
               },
@@ -239,6 +243,9 @@ export default function PromotionsHubPage() {
                   ))}
                 </ul>
               )}
+              {sampleNote && (
+                <p className={cn(chromeText.xs, 'm-0 px-1.5 pt-2 text-ink3')}>{sampleNote}</p>
+              )}
             </ErpSection>
 
             <ErpSection
@@ -292,6 +299,9 @@ export default function PromotionsHubPage() {
                   ))}
                 </ul>
               )}
+              {sampleNote && (
+                <p className={cn(chromeText.xs, 'm-0 px-1.5 pt-2 text-ink3')}>{sampleNote}</p>
+              )}
             </ErpSection>
 
             <ErpSection
@@ -334,6 +344,7 @@ export default function PromotionsHubPage() {
                   </ul>
                 </>
               )}
+              {sampleNote && <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{sampleNote}</p>}
             </ErpSection>
           </ErpColumns>
         )}

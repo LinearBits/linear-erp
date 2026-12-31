@@ -175,10 +175,14 @@ func (s *DefaultService) refuseExpiryBeforeToday(ctx context.Context, tenantID, 
 }
 
 func (s *DefaultService) markExpired(ctx context.Context, tenantID string, card *types.GiftCard) {
+	expired, cutoff := s.expiryCheck(ctx, tenantID, card, s.now().UTC())
+	if !expired {
+		return
+	}
 	was := *card
 	card.Status = "EXPIRED"
 	if updateErr := s.withTx(ctx, func(ctx context.Context) error {
-		if marked, err := s.repo.MarkExpired(ctx, tenantID, card.ID); err != nil || !marked {
+		if marked, err := s.repo.MarkExpired(ctx, tenantID, card.ID, cutoff); err != nil || !marked {
 			return err
 		}
 		return s.announceCard(rulehooks.Settled(ctx), was)

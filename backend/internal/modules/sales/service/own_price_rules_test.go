@@ -240,7 +240,6 @@ func TestSalesOrder_OwnRulesHoldItForEverybody(t *testing.T) {
 		{"an administrator's discount", "company", "tenant_admin", discountRule, discounted, 0, "More than 2% off"},
 		{"another currency, compared in the company's", "company", "tenant_admin", priceRule, inDollars, 50, ""},
 		{"another currency at a low rate", "company", "tenant_admin", priceRule, inDollars, 40, "Bolt: Never under 98"},
-		{"another currency without a rate", "company", "tenant_admin", priceRule, inDollars, 0, ""},
 		{"the platform's example", "platform", "supervisor", discountRule, discounted, 0, ""},
 		{"the platform's example and an administrator", "platform", "tenant_admin", discountRule, discounted, 0, ""},
 	} {
@@ -262,6 +261,17 @@ func TestSalesOrder_OwnRulesHoldItForEverybody(t *testing.T) {
 			}
 		})
 	}
+	t.Run("another currency without a rate fails closed", func(t *testing.T) {
+		svc, _, _ := salesOrderApprovalFixture(t)
+		svc.auth = cappedAuthPort{maxDiscount: 10}
+		svc.financeLookup = fixedRate{rate: 0}
+		publish(t, "company", priceRule)
+		order := approvalOrder(100)
+		inDollars(order)
+		if _, err := svc.salesOrderApprovalReasons(testutil.ScopedContext(t, "t1", "c1", "u-1", "tenant_admin"), order); err == nil {
+			t.Fatal("expected error when foreign-currency order has no exchange rate")
+		}
+	})
 }
 
 // Nobody can approve a quotation, so a price the company's rule does not allow

@@ -57,6 +57,7 @@ export const UNSETTLED_PAYMENT =
 
 export function PaymentSheet({
   total,
+  tippableTotal,
   currency,
   decimals,
   hasCustomer,
@@ -85,6 +86,8 @@ export function PaymentSheet({
   onRetry,
 }: {
   readonly total: number;
+  /** Sale total excluding gift card face value, used as the percentage tip base. */
+  readonly tippableTotal?: number | undefined;
   readonly currency: string;
   readonly decimals: number;
   readonly hasCustomer: boolean;
@@ -190,11 +193,12 @@ export function PaymentSheet({
   );
   const back = () => guard(onClose);
 
+  const tipBase = Math.max(0, tippableTotal ?? total);
   const tipAmount =
     tipPct === 'custom'
       ? Math.max(0, parseAmount(customTip, decimals) ?? 0)
       : tipPct > 0
-        ? roundMoney((total * tipPct) / 100, decimals)
+        ? roundMoney((tipBase * tipPct) / 100, decimals)
         : 0;
   const dueTotal = roundMoney(total + tipAmount, decimals);
 
@@ -296,7 +300,7 @@ export function PaymentSheet({
 
   const takesPrepaid = entries.some((e) => e.id === PREPAID_ENTRY);
   const pay = () => {
-    if (awaitingApproval) return;
+    if (busy || awaitingApproval) return;
     if (takesPrepaid && !online) return setProblem(PREPAID_NEEDS_SERVER);
     if (!final.ready) {
       return setProblem(final.problems[0] ?? `${money(final.outstanding)} is still to pay.`);
@@ -447,85 +451,83 @@ export function PaymentSheet({
             }}
           />
           {(left > 0 || entries.length === 0) && (
-            <>
-              <div className="flex flex-col gap-3">
-                <MethodPicker
-                  methods={methods}
-                  value={method}
-                  onChange={(next) => {
-                    setMethod(next);
-                    setAmount('');
-                    setReference('');
-                    setProblem(null);
-                  }}
-                />
-                <OfflinePayments methods={methods} />
-                {pointsIdle && (
-                  <p className={cn(chromeText.xs, 'text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
-                )}
-                {method === 'gift_card' ? (
-                  <GiftCardForm
-                    key={entries.length}
-                    left={leftForStored}
-                    decimals={decimals}
-                    money={money}
-                    used={entries.flatMap((e) => (e.method === 'gift_card' ? [e.cardId] : []))}
-                    onAdd={add}
-                  />
-                ) : method === 'loyalty' && loyalty ? (
-                  <PointsForm
-                    available={loyalty.points - pointsUsed}
-                    tier={loyalty.tier}
-                    rate={loyalty.rate}
-                    points={points}
-                    maxPoints={maxPoints}
-                    decimals={decimals}
-                    money={money}
-                    onPoints={setPoints}
-                    onAdd={addCurrent}
-                  />
-                ) : method === 'loyalty' || method === 'prepaid_order' ? null : (
-                  <AmountForm
-                    method={method}
-                    amount={amount}
-                    reference={reference}
-                    suggested={suggested}
-                    account={account}
-                    decimals={decimals}
-                    balance={
-                      method === 'store_credit' ? (
-                        <>
-                          Available store credit:{' '}
-                          <strong className="tabular-nums">{money(creditRemaining)}</strong>
-                        </>
-                      ) : method === 'exchange_credit' && exchangeCredit ? (
-                        <>
-                          Exchange credit ({exchangeCredit.returnNumber}):{' '}
-                          <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
-                        </>
-                      ) : undefined
-                    }
-                    money={money}
-                    onAmount={(change) => {
-                      setProblem(null);
-                      setAmount(change);
-                    }}
-                    onReference={setReference}
-                    onAdd={addCurrent}
-                  />
-                )}
-              </div>
-              {tips && (
-                <TipPicker
-                  tipPct={tipPct}
-                  customTip={customTip}
-                  tipAmount={tipAmount}
+            <div className="flex flex-col gap-3">
+              <MethodPicker
+                methods={methods}
+                value={method}
+                onChange={(next) => {
+                  setMethod(next);
+                  setAmount('');
+                  setReference('');
+                  setProblem(null);
+                }}
+              />
+              <OfflinePayments methods={methods} />
+              {pointsIdle && (
+                <p className={cn(chromeText.xs, 'text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
+              )}
+              {method === 'gift_card' ? (
+                <GiftCardForm
+                  key={entries.length}
+                  left={leftForStored}
+                  decimals={decimals}
                   money={money}
-                  onSelectPct={setTipPct}
-                  onCustomChange={setCustomTip}
+                  used={entries.flatMap((e) => (e.method === 'gift_card' ? [e.cardId] : []))}
+                  onAdd={add}
+                />
+              ) : method === 'loyalty' && loyalty ? (
+                <PointsForm
+                  available={loyalty.points - pointsUsed}
+                  tier={loyalty.tier}
+                  rate={loyalty.rate}
+                  points={points}
+                  maxPoints={maxPoints}
+                  decimals={decimals}
+                  money={money}
+                  onPoints={setPoints}
+                  onAdd={addCurrent}
+                />
+              ) : method === 'loyalty' || method === 'prepaid_order' ? null : (
+                <AmountForm
+                  method={method}
+                  amount={amount}
+                  reference={reference}
+                  suggested={suggested}
+                  account={account}
+                  decimals={decimals}
+                  balance={
+                    method === 'store_credit' ? (
+                      <>
+                        Available store credit:{' '}
+                        <strong className="tabular-nums">{money(creditRemaining)}</strong>
+                      </>
+                    ) : method === 'exchange_credit' && exchangeCredit ? (
+                      <>
+                        Exchange credit ({exchangeCredit.returnNumber}):{' '}
+                        <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
+                      </>
+                    ) : undefined
+                  }
+                  money={money}
+                  onAmount={(change) => {
+                    setProblem(null);
+                    setAmount(change);
+                  }}
+                  onReference={setReference}
+                  onAdd={addCurrent}
                 />
               )}
-            </>
+            </div>
+          )}
+          {tips && !unsettled && (
+            <TipPicker
+              tipPct={tipPct}
+              customTip={customTip}
+              tipAmount={tipAmount}
+              money={money}
+              onSelectPct={setTipPct}
+              onCustomChange={setCustomTip}
+            />
           )}
           {notesOpen || notes ? (
             <Field label="Note on the sale">

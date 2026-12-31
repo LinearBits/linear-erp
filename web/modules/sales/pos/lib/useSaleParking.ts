@@ -65,7 +65,7 @@ export function useSaleParking({
   activeRegister.current = registerId;
   const serverParked = useErpResource(
     registerId ? `entity:ParkedOrder:pos:${registerId}` : null,
-    (signal) => listServerParkedOrders(registerId, signal).catch(() => []),
+    (signal) => listServerParkedOrders(registerId, signal),
   );
   const carts = useMemo(
     () => withServerParked(parked.carts, serverParked.data ?? [], registerId),
@@ -320,5 +320,14 @@ export function useSaleParking({
       report(new Error('Could not update the saved carts. The cart remains saved.'));
   };
 
-  return { carts, park, resume, bring, drop, busy };
+  return {
+    carts,
+    park,
+    resume,
+    bring,
+    drop,
+    busy,
+    serverParkedError: serverParked.error ?? null,
+    reloadServerParked: serverParked.reload,
+  };
 }

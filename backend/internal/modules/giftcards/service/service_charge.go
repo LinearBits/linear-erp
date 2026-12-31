@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -378,7 +378,15 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 		if err != nil {
 			return err
 		}
-		now := time.Now().UTC()
+		// Lock cards in deterministic order to avoid AB-BA deadlocks across
+		// concurrent multi-card refunds.
+		slices.SortFunc(charges, func(a, b types.GiftCardLedger) int {
+			if c := strings.Compare(a.GiftCardID, b.GiftCardID); c != 0 {
+				return c
+			}
+			return strings.Compare(a.ID, b.ID)
+		})
+		now := s.now().UTC()
 		for _, charge := range charges {
 			amount := charge.Amount
 			if amount < 0 {
@@ -397,12 +405,14 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 			was := types.GiftCard{Base: types.Base{ID: charge.GiftCardID}}
 			// An archived card is not found here, and takes its money back all
 			// the same.
+			cutoff := now
 			if card, err := s.repo.LockByID(ctx, tenantID, was.ID); err != nil {
 				return err
 			} else if card != nil {
 				was = *card
+				_, cutoff = s.expiryCheck(ctx, tenantID, card, now)
 			}
-			newBalance, _, err := s.repo.RefundAtomic(ctx, tenantID, charge.GiftCardID, amount)
+			newBalance, _, err := s.repo.RefundAtomic(ctx, tenantID, charge.GiftCardID, amount, cutoff)
 			if err != nil {
 				return err
 			}

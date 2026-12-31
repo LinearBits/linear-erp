@@ -46,6 +46,7 @@ const MAX_ENTRIES = 400;
 
 interface ErpResourceStore {
   readonly entries: Map<string, Entry>;
+  readonly revisions: Map<string, number>;
   readonly inflight: Map<string, AbortController>;
   readonly stale: Set<string>;
   readonly listeners: Map<string, Set<() => void>>;
@@ -58,6 +59,7 @@ function dropAll(store: ErpResourceStore): void {
   for (const controller of store.inflight.values()) controller.abort();
   store.inflight.clear();
   store.entries.clear();
+  store.revisions.clear();
   store.stale.clear();
 }
 
@@ -86,13 +88,17 @@ function evict(store: ErpResourceStore): void {
     .sort(([, a], [, b]) => a.at - b.at);
   for (const [full] of idle.slice(0, store.entries.size - MAX_ENTRIES)) {
     store.entries.delete(full);
+    store.revisions.delete(full);
     store.stale.delete(full);
   }
 }
 
-function write(store: ErpResourceStore, full: string, entry: Entry): void {
+function write(store: ErpResourceStore, full: string, entry: Entry): number {
+  const rev = (store.revisions.get(full) ?? 0) + 1;
+  store.revisions.set(full, rev);
   store.entries.set(full, entry);
   for (const listener of store.listeners.get(full) ?? []) listener();
+  return rev;
 }
 
 function cancelRead(store: ErpResourceStore, full: string): boolean {
@@ -118,6 +124,7 @@ function getStore(runtime: AppRuntime): ErpResourceStore {
   return runtime.get(ERP_RESOURCE_TOKEN, (rt) => {
     const store: ErpResourceStore = {
       entries: new Map(),
+      revisions: new Map(),
       inflight: new Map(),
       stale: new Set(),
       listeners: new Map(),
@@ -360,7 +367,7 @@ export function useErpResource<T>(
       const optimisticData =
         typeof next === 'function' ? (next as (prev: T | undefined) => T)(previousData) : next;
       const now = Date.now();
-      write(store, full, {
+      const optimisticRev = write(store, full, {
         data: optimisticData,
         error: null,
         loading: false,
@@ -377,11 +384,17 @@ export function useErpResource<T>(
         }
         return result;
       } catch (err) {
-        if (snapshot) {
-          write(store, full, snapshot);
+        if (store.revisions.get(full) === optimisticRev) {
+          if (snapshot) {
+            write(store, full, snapshot);
+          } else {
+            store.entries.delete(full);
+            store.revisions.delete(full);
+            for (const listener of store.listeners.get(full) ?? []) listener();
+          }
         } else {
-          store.entries.delete(full);
-          for (const listener of store.listeners.get(full) ?? []) listener();
+          store.stale.add(full);
+          start(store, full, loadRef.current);
         }
         throw err;
       }

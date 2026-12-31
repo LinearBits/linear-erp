@@ -16,6 +16,7 @@ import { plural } from '@/lib/utils/plural';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isIsoDay, localIsoDay } from '@erp/kit/days';
 import { countOf, formatQuantity } from '@erp/kit/format';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
@@ -73,6 +74,7 @@ export default function RequestLeavePage() {
   const [error, setError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const submitting = useRef(false);
+  const retry = useRef(createRetryKey());
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -169,7 +171,15 @@ export default function RequestLeavePage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (sending || sent || submitting.current || !typeAvailable) return;
+    if (sending || sent || submitting.current) return;
+    if (!typeAvailable) {
+      setError(
+        leaveTypeId
+          ? 'The selected leave type is not available. Choose another leave type.'
+          : 'Choose a leave type.',
+      );
+      return;
+    }
     if (!isIsoDay(startDate) || !isIsoDay(endDate)) {
       setDateError('Choose a valid first and last day.');
       return;
@@ -183,17 +193,21 @@ export default function RequestLeavePage() {
     setSending(true);
     setError(null);
     setDateError(null);
+    const payload = {
+      ...(employeeId ? { employee_id: employeeId } : {}),
+      leave_type_id: leaveTypeId,
+      start_date: `${startDate}T00:00:00Z`,
+      end_date: `${endDate}T00:00:00Z`,
+      reason: reason.trim(),
+    };
     try {
       const booked = await callErpFunction<{ readonly status?: string } | undefined>(
         'createLeaveRequest',
-        {
-          ...(employeeId ? { employee_id: employeeId } : {}),
-          leave_type_id: leaveTypeId,
-          start_date: `${startDate}T00:00:00Z`,
-          end_date: `${endDate}T00:00:00Z`,
-          reason: reason.trim(),
-        },
+        payload,
+        undefined,
+        { idempotencyKey: retry.current.keyFor(JSON.stringify(payload)) },
       );
+      retry.current.settle();
       setSent(true);
       invalidateErpResources('entity:LeaveRequest:');
       invalidateErpResources('entity:LeaveBalance:');
@@ -205,6 +219,7 @@ export default function RequestLeavePage() {
       toast.push(next, 'success');
       void navigate(backTo(employeeId));
     } catch (err) {
+      retry.current.settle(err);
       setError(errorText(err, 'Could not send the request.'));
     } finally {
       submitting.current = false;

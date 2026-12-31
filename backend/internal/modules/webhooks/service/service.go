@@ -86,6 +86,9 @@ type DefaultWebhookService struct {
 	queue         *crud.CompositeService
 	// testSends limits test sends per webhook; nil means no limit (tests).
 	testSends resilience.RateLimiter
+	// deadLetterInFlight prevents concurrent retries of the same dead-letter
+	// log entry in-process (cross-replica claiming requires a schema column).
+	deadLetterInFlight sync.Map
 }
 
 func NewService(deps pluginkit.ServiceDeps) types.WebhookService {
@@ -111,7 +114,7 @@ func NewService(deps pluginkit.ServiceDeps) types.WebhookService {
 		if err := requireWebhookDomainWrite(ctx); err != nil {
 			return err
 		}
-		return svc.prepareWebhookWrite(data, true)
+		return svc.prepareWebhookWrite(ctx, data, true)
 	}
 	// The patch alone is checked: a hook on the stored row merged with the
 	// patch would re-resolve the stored URL on every save, so a webhook whose
@@ -120,7 +123,7 @@ func NewService(deps pluginkit.ServiceDeps) types.WebhookService {
 		if err := requireWebhookDomainWrite(ctx); err != nil {
 			return err
 		}
-		return svc.prepareWebhookWrite(data, false)
+		return svc.prepareWebhookWrite(ctx, data, false)
 	}
 	cfg.BeforeDelete = func(ctx context.Context, _ string) error {
 		return requireWebhookDomainWrite(ctx)

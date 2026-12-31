@@ -21,7 +21,10 @@ vi.mock('@erp-platform/api/client', () => ({
   getEntity: vi.fn(),
   listEntities: vi.fn(),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpBootstrap: () => ({ data: undefined }) }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCompany: () => undefined,
+}));
 vi.mock('@erp-platform/api/useErpResource', () => ({
   useErpResource: (key: string | null, load: Load) => {
     if (key) {
@@ -161,14 +164,30 @@ describe('useTillPricing while a changed cart is priced', () => {
     expect(view.result.current.totals?.total).toBe(41);
   });
 
-  it('carries the last promotion in the estimate until the new one arrives', () => {
+  it('carries the last promotion only while matching lines, prices, discounts, and channel hold', () => {
     serve(priced(10), promo(4));
     const view = render([line()]);
     expect(view.result.current.totals?.total).toBe(16);
     serve(priced(10), loading);
+    // Changing quantity invalidates the cached promotion estimate.
     view.rerender({ lines: [line({ quantity: 3 })] });
-    expect(view.result.current.estimate?.totals?.total).toBe(26);
+    expect(view.result.current.estimate?.totals?.total).toBe(30);
+    // Adding a second line while prices & promos reload and the original line keeps its qty/price/discount carries the promo.
+    // Expected: p1 (2 * 10 = 20) + p2 (1 * 5 = 5) - promo (4) = 21.
+    serve(loading, loading);
+    view.rerender({
+      lines: [line({ quantity: 2 }), line({ key: 'p2:', productId: 'p2', quantity: 1, listPrice: 5 })],
+    });
+    expect(view.result.current.estimate).toEqual(
+      expect.objectContaining({ units: [10, 5], totals: expect.objectContaining({ total: 21 }) }),
+    );
+    // Changing line discount invalidates the cached promotion estimate.
+    view.rerender({
+      lines: [line({ quantity: 2, discount: { kind: 'amount', value: 1, reason: '' } })],
+    });
+    expect(view.result.current.estimate?.totals?.total).toBe(19);
     // Another order: the last one's promotion says nothing about it.
+    serve(priced(10), loading);
     view.rerender({ lines: [line({ key: 'p2:', productId: 'p2', quantity: 3 })] });
     expect(view.result.current.estimate?.totals?.total).toBe(30);
     view.rerender({ lines: [line({ quantity: 3 })] });
@@ -264,6 +283,44 @@ describe('a coupon the till looks up', () => {
     await expect(
       state.loaders.get('pos:promos')?.(new AbortController().signal),
     ).resolves.toMatchObject({ totalDiscount: 0, problem: 'The server is away.' });
+  });
+
+  it('surfaces promo errors even without a coupon and uppercases standalone coupon lookups', async () => {
+    state.reads = { 'pos:tax-rates': { data: rates }, 'pos:prices': priced(25) };
+    vi.mocked(evaluateCartPromotions).mockRejectedValueOnce(new Error('Promotions unavailable.'));
+    render([line()]);
+    await expect(
+      state.loaders.get('pos:promos')?.(new AbortController().signal),
+    ).resolves.toMatchObject({ totalDiscount: 0, problem: 'Promotions unavailable.' });
+
+    vi.mocked(evaluateCartPromotions).mockResolvedValueOnce({
+      appliedPromotions: [],
+      totalDiscount: 0,
+      lineDiscounts: [],
+    });
+    vi.mocked(listEntities).mockResolvedValueOnce({
+      items: [
+        {
+          code: 'SAVE10',
+          status: 'active',
+          discount_type: 'fixed_amount',
+          discount_value: 10,
+          max_uses: 5,
+          current_uses: 5,
+        },
+      ],
+    } as never);
+    render([line()], { couponCode: 'save10' });
+    await expect(
+      state.loaders.get('pos:promos')?.(new AbortController().signal),
+    ).resolves.toMatchObject({
+      totalDiscount: 0,
+      problem: 'Coupon "save10" has reached its usage limit.',
+    });
+    expect(listEntities).toHaveBeenLastCalledWith(
+      'Coupon',
+      expect.objectContaining({ filter: { code: 'SAVE10' } }),
+    );
   });
 });
 

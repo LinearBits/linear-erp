@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import type { ErpResource } from '@erp-platform/api/useErpResource';
@@ -11,6 +11,7 @@ import {
 } from '@erp/kit/deposits';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { invalidateAfterDeposit } from '@erp/components/DepositFields';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -42,6 +43,8 @@ export function DepositBlock({
   const toast = useToast();
   const [open, setOpen] = useState<Open>(null);
   const [using, setUsing] = useState(false);
+  const settlingRef = useRef(false);
+  const settleRetryRef = useRef(createRetryKey());
   const data = read.data;
   const id = String(record.id);
   const mayEdit = can(document === 'order' ? 'sales_orders:edit' : 'quotations:edit');
@@ -58,14 +61,21 @@ export function DepositBlock({
   // payment waits for somebody to say so.
   const mayUse = document === 'order' && data && free > 0 && data.invoiced > data.paid;
   const settle = async () => {
+    if (settlingRef.current) return;
+    settlingRef.current = true;
     setUsing(true);
     try {
-      await callErpFunction('applyOrderDeposits', { sales_order_id: id });
+      await callErpFunction('applyOrderDeposits', { sales_order_id: id }, undefined, {
+        idempotencyKey: settleRetryRef.current.keyFor(id),
+      });
+      settleRetryRef.current.settle();
       invalidateAfterDeposit();
       toast.push('The deposit is used on the unpaid invoices of this order', 'success');
     } catch (err) {
+      settleRetryRef.current.settle(err);
       toast.push(errorText(err, 'That did not go through. Try again.'), 'error');
     } finally {
+      settlingRef.current = false;
       setUsing(false);
     }
   };

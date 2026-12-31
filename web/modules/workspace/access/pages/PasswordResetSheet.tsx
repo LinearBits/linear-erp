@@ -41,6 +41,7 @@ export function PasswordResetSheet({
 }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const submittingRef = useRef(false);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [invalid, setInvalid] = useState<{
@@ -67,6 +68,7 @@ export function PasswordResetSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy || submittingRef.current) return;
     const problem = passwordProblem(password);
     if (problem) {
       reject('password', problem);
@@ -78,6 +80,7 @@ export function PasswordResetSheet({
     }
     setInvalid(null);
     setError(null);
+    submittingRef.current = true;
     setBusy(true);
     try {
       await callErpFunction('resetUserPassword', { user_id: userId, new_password: password });
@@ -86,6 +89,7 @@ export function PasswordResetSheet({
     } catch (err) {
       setError(errorText(err, 'Could not reset password.'));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };

@@ -148,15 +148,16 @@ class VisionClassifierTask(BaseTask):
         return _load_keras(path)
 
     # ----- on-device export (edge/PWA inference) ----- #
-    def _latest_model(self) -> tuple[Any, Path]:
+    def _latest_model(self, scope: str | None = None) -> tuple[Any, Path]:
         from linearml_erp.core import registry
 
-        version_dir = registry.latest_dir(self.name)
+        resolved_scope = self._artifact_scope if scope is None else scope
+        version_dir = registry.latest_dir(self.name, scope=resolved_scope)
         if version_dir is None:
             raise RuntimeError(f"Train '{self.name}' before exporting it")
         return self.load_model(version_dir), version_dir
 
-    def export_tflite(self, out_path: Path | None = None) -> Path:
+    def export_tflite(self, out_path: Path | None = None, *, scope: str | None = None) -> Path:
         """Convert the latest trained model to a ``.tflite`` flatbuffer."""
         import tempfile
 
@@ -164,7 +165,7 @@ class VisionClassifierTask(BaseTask):
 
         from linearml_erp.core.logging import get_logger
 
-        model, version_dir = self._latest_model()
+        model, version_dir = self._latest_model(scope=scope)
         # Keras 3 -> TF SavedModel -> TFLite is the most reliable conversion path.
         with tempfile.TemporaryDirectory() as tmp_dir:
             saved = Path(tmp_dir) / "saved_model"
@@ -177,13 +178,13 @@ class VisionClassifierTask(BaseTask):
         get_logger(__name__).info("vision.tflite_exported", task=self.name, out=str(out))
         return out
 
-    def export_tfjs(self, out_dir: Path | None = None) -> Path:
+    def export_tfjs(self, out_dir: Path | None = None, *, scope: str | None = None) -> Path:
         """Convert the latest trained model to a TensorFlow.js bundle (browser/PWA)."""
         import tensorflowjs as tfjs
 
         from linearml_erp.core.logging import get_logger
 
-        model, version_dir = self._latest_model()
+        model, version_dir = self._latest_model(scope=scope)
         out = Path(out_dir or (version_dir / "tfjs_model"))
         tfjs.converters.save_keras_model(model, str(out))
         get_logger(__name__).info("vision.tfjs_exported", task=self.name, out=str(out))

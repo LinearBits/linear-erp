@@ -54,7 +54,8 @@ func (r *postgresUserRepository) LinkOIDCIdentity(
 	if userID == "" || issuer == "" || subject == "" {
 		return fmt.Errorf("user id, issuer, and subject are required")
 	}
-	tag, err := r.querier(ctx).Exec(ctx, `
+	scope := tenant.FromContext(ctx)
+	q := `
 		UPDATE workspace_members
 		SET oidc_issuer = $1, oidc_subject = $2, updated_at = NOW()
 		WHERE id = $3
@@ -63,8 +64,13 @@ func (r *postgresUserRepository) LinkOIDCIdentity(
 		    COALESCE(oidc_issuer, '') = ''
 		    OR COALESCE(oidc_subject, '') = ''
 		    OR (oidc_issuer = $1 AND oidc_subject = $2)
-		  )
-	`, issuer, subject, userID)
+		  )`
+	args := []any{issuer, subject, userID}
+	if scope.TenantID != "" {
+		q += ` AND tenant_id = $4`
+		args = append(args, scope.TenantID)
+	}
+	tag, err := r.querier(ctx).Exec(ctx, q, args...)
 	if err != nil {
 		return fmt.Errorf("link oidc identity: %w", err)
 	}

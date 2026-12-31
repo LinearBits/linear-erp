@@ -89,6 +89,54 @@ func TestMatchWildcardOrigin(t *testing.T) {
 			schemeSuffix: "https://.myapp.com",
 			want:         false,
 		},
+		{
+			name:         "userinfo injection rejected",
+			origin:       "https://user@tenant.myapp.com",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "query injection rejected",
+			origin:       "https://tenant.myapp.com?x=1",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "fragment injection rejected",
+			origin:       "https://tenant.myapp.com#frag",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "backslash injection rejected",
+			origin:       "https://evil.com\\@tenant.myapp.com",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "unexpected port rejected",
+			origin:       "https://tenant.myapp.com:8443",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "invalid leading hyphen DNS label rejected",
+			origin:       "https://-bad.myapp.com",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "empty DNS label rejected",
+			origin:       "https://a..myapp.com",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
+		{
+			name:         "leading dot rejected",
+			origin:       "https://.tenant.myapp.com",
+			schemeSuffix: "https://.myapp.com",
+			want:         false,
+		},
 	}
 
 	for _, tc := range tests {

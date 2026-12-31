@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/dashboard/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/maps"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -39,6 +40,14 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 	}
 	value := widgetValueField(config)
 	agg, _ := config["agg"].(string)
+	agg = strings.ToLower(strings.TrimSpace(agg))
+	if agg != "" {
+		switch agg {
+		case "count", "sum", "avg", "min", "max":
+		default:
+			return types.QueryWidgetDataResponse{}, false, apperr.Validation("unsupported aggregation " + agg)
+		}
+	}
 	group := ""
 	if widgetType == "pivot-chart" {
 		for _, name := range pivotGroupFields(config) {
@@ -128,7 +137,7 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 			query.Columns = []plugincaps.ReportColumn{{Field: group}}
 		}
 		if agg != "" && agg != "count" && cols.number(value) {
-			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: "SUM", Alias: totalSumAlias})
+			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: strings.ToUpper(agg), Alias: totalSumAlias})
 		}
 		totals, err := reader.QueryReport(ctx, entity, query)
 		if err != nil || len(totals) >= maxWidgetGroups {
@@ -156,7 +165,7 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 			agg = "sum"
 		}
 		if agg != "count" && cols.number(value) {
-			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: "SUM", Alias: totalSumAlias})
+			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: strings.ToUpper(agg), Alias: totalSumAlias})
 		}
 		// Days are the company's calendar days, the ones its period starts on.
 		query.Columns = []plugincaps.ReportColumn{{Field: day, DateBucket: "day"}}
@@ -171,13 +180,10 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 			if date == "" {
 				continue
 			}
-			count, sum := floatOf(row[totalCountAlias]), floatOf(row[totalSumAlias])
-			point := sum
-			switch {
-			case agg == "count":
+			count := floatOf(row[totalCountAlias])
+			point := floatOf(row[totalSumAlias])
+			if agg == "count" {
 				point = count
-			case agg == "avg" && count > 0:
-				point = sum / count
 			}
 			points = append(points, map[string]any{"date": date, "value": point, "count": count})
 		}

@@ -230,11 +230,17 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 		}
 	}
 	agg, _ := config["agg"].(string)
+	agg = strings.ToLower(strings.TrimSpace(agg))
 	if agg == "" {
 		agg = "count"
 	}
+	switch agg {
+	case "count", "sum", "avg", "min", "max":
+	default:
+		return types.QueryWidgetDataResponse{}, apperr.Validation("unsupported aggregation " + agg)
+	}
 	window, _, revenue := s.saleRevenueWindow(ctx, tenantID, companyID, entity, "kpi-metric", config)
-	if revenue && (agg == "count" || field == "total") {
+	if revenue && (agg == "count" || (field == "total" && (agg == "sum" || agg == "avg"))) {
 		totals, err := s.metrics.SalesWindowTotals(ctx, window)
 		if err != nil {
 			return types.QueryWidgetDataResponse{}, err
@@ -249,22 +255,26 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 			return types.QueryWidgetDataResponse{}, err
 		}
 		value = float64(total)
-	} else {
+	} else if reader, ok := port.(plugincaps.ReportReader); ok {
+		rows, err := reader.QueryReport(ctx, entity, plugincaps.ReportQuery{
+			Filters:      filters,
+			Aggregations: []plugincaps.AggregationOption{{Field: field, Type: strings.ToUpper(agg), Alias: "value"}},
+			Limit:        1,
+		})
+		if err != nil {
+			return types.QueryWidgetDataResponse{}, err
+		}
+		if len(rows) > 0 {
+			value = floatOf(rows[0]["value"])
+		}
+	} else if agg == "sum" {
 		sum, err := port.Sum(ctx, entity, field, filters)
 		if err != nil {
 			return types.QueryWidgetDataResponse{}, err
 		}
-		if agg == "avg" {
-			total, err := port.Count(ctx, entity, filters)
-			if err != nil {
-				return types.QueryWidgetDataResponse{}, err
-			}
-			if total > 0 {
-				value = sum / float64(total)
-			}
-		} else {
-			value = sum
-		}
+		value = sum
+	} else {
+		return types.QueryWidgetDataResponse{}, apperr.Validation(agg + " aggregation is not supported for this source")
 	}
 	return types.QueryWidgetDataResponse{Data: map[string]any{"value": value}}, nil
 }

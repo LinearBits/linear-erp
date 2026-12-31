@@ -232,7 +232,7 @@ var tillStaffSQL = `
 		COALESCE(allowed_register_ids, '{}'::text[]), last_pos_login_at,
 		termination_date, leaving_status IS NOT NULL, ` + companyTimezoneSQL + `
 	FROM employees
-	WHERE tenant_id = $1 AND deleted_at IS NULL AND user_id IS NOT NULL
+	WHERE tenant_id = $1 AND deleted_at IS NULL AND NOT COALESCE(archived, false) AND user_id IS NOT NULL
 		AND ` + platformidentity.EmploymentWorksTillSQL("employment_status") + `
 		AND ($2 = '' OR company_id = $2)
 		AND ($3 = '' OR user_id::text = $3)

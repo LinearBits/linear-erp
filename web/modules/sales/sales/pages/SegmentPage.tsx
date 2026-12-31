@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   MailIcon,
@@ -13,6 +13,7 @@ import {
 import { Btn, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount, formatDecimal, formatMoney } from '@erp/kit/format';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { createEntity, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -46,6 +47,9 @@ function SegmentScreen({ id }: { readonly id: string }) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
+  const refreshingRef = useRef(false);
+  const writingRef = useRef(false);
+  const writeRetryRef = useRef(createRetryKey());
   const segment = useErpResource(id ? `entity:CustomerSegment:record:${id}` : null, (signal) =>
     getEntity('CustomerSegment', id, signal),
   );
@@ -78,6 +82,8 @@ function SegmentScreen({ id }: { readonly id: string }) {
   const ruled = storedRules(row).length > 0;
   const problem = text(row['refresh_problem']);
   const refresh = async () => {
+    if (refreshingRef.current) return;
+    refreshingRef.current = true;
     setBusy(true);
     try {
       const figures = await refreshSegment(id);
@@ -85,22 +91,33 @@ function SegmentScreen({ id }: { readonly id: string }) {
     } catch (err) {
       toast.push(errorText(err, 'It could not be worked out.'), 'error');
     } finally {
+      refreshingRef.current = false;
       setBusy(false);
     }
   };
   const write = async () => {
+    if (writingRef.current) return;
+    writingRef.current = true;
     setWriting(true);
+    const payload = {
+      name: `To ${text(row['name']) || 'a segment'}`,
+      segment_id: id,
+    };
     try {
-      const made = await createEntity('CustomerCampaign', {
-        name: `To ${text(row['name']) || 'a segment'}`,
-        segment_id: id,
-      });
+      const made = await createEntity(
+        'CustomerCampaign',
+        payload,
+        writeRetryRef.current.keyFor(JSON.stringify(payload)),
+      );
+      writeRetryRef.current.settle();
       invalidateErpResources('entity:CustomerCampaign');
       void navigate(
         `${erpModulePath('customers', 'campaigns')}?record=${encodeURIComponent(String(made.id))}`,
       );
     } catch (err) {
+      writeRetryRef.current.settle(err);
       toast.push(errorText(err, 'The campaign could not be started.'), 'error');
+      writingRef.current = false;
       setWriting(false);
     }
   };

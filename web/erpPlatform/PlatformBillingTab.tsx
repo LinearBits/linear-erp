@@ -17,7 +17,7 @@ import {
   type PlatformPlan,
 } from './api/platformApi';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
-import { formatMinorUnits } from '@erp/kit/format';
+import { currencyMinorUnits, formatMinorUnits } from '@erp/kit/format';
 import { planCovers } from '@erp/kit/planLimits';
 import { invalidateErpResources } from './api/useErpResource';
 import {
@@ -62,6 +62,8 @@ interface PlanDraft {
   readonly isNew: boolean;
   readonly monthly: string;
   readonly yearly: string;
+  /** Last valid ISO currency code the typed prices were entered in. */
+  readonly pricedCurrency: string;
 }
 
 const sorted = (codes: readonly string[] | undefined) => [...(codes ?? [])].sort().join();
@@ -133,6 +135,7 @@ export function PlatformBillingTab({
       isNew,
       monthly: priceText(plan.price_monthly_cents, plan.currency),
       yearly: priceText(plan.price_yearly_cents, plan.currency),
+      pricedCurrency: plan.currency,
     });
   };
 
@@ -340,10 +343,34 @@ export function PlatformBillingTab({
                 />
               </Field>
               <div className="erp-platform-plan-fields grid grid-cols-3 gap-2">
-                <Field label="Currency" dense>
+                <Field
+                  label="Currency"
+                  hint={editing.isNew ? undefined : 'Fixed so existing prices are not rescaled.'}
+                  dense
+                >
                   <TextInput
                     value={editing.plan.currency}
-                    onChange={(e) => patch({ currency: e.target.value })}
+                    disabled={!editing.isNew}
+                    onChange={(e) => {
+                      const nextCurrency = e.target.value;
+                      setEditing((current) => {
+                        if (!current) return current;
+                        const isIso = /^[a-z]{3}$/i.test(nextCurrency.trim());
+                        const scaleChanged =
+                          isIso &&
+                          currencyMinorUnits(nextCurrency) !==
+                            currencyMinorUnits(current.pricedCurrency);
+                        return {
+                          ...current,
+                          plan: { ...current.plan, currency: nextCurrency },
+                          ...(scaleChanged
+                            ? { monthly: '', yearly: '', pricedCurrency: nextCurrency }
+                            : isIso
+                              ? { pricedCurrency: nextCurrency }
+                              : {}),
+                        };
+                      });
+                    }}
                     placeholder="usd"
                     required
                   />

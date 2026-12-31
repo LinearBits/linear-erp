@@ -28,13 +28,19 @@ export async function openTill(
   openingBalance: number,
   notes: string,
   approvalToken?: string,
+  idempotencyKey?: string,
 ): Promise<ErpRecord> {
-  const res = await callErpFunction<unknown>('openPosSession', {
-    register_id: registerId,
-    opening_balance: openingBalance,
-    ...(approvalToken ? { approval_token: approvalToken } : {}),
-    session_data: notes.trim() ? { notes: notes.trim() } : {},
-  });
+  const res = await callErpFunction<unknown>(
+    'openPosSession',
+    {
+      register_id: registerId,
+      opening_balance: openingBalance,
+      ...(approvalToken ? { approval_token: approvalToken } : {}),
+      session_data: notes.trim() ? { notes: notes.trim() } : {},
+    },
+    undefined,
+    idempotencyKey ? { idempotencyKey } : undefined,
+  );
   const session = asRecord(opsPayload(res)['session']);
   if (!session?.id) throw new Error('The server did not return the opened session.');
   return session;

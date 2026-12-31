@@ -16,7 +16,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('../lib/usePos', () => ({
   invalidateTills: vi.fn(),
-  useAttemptKey: vi.fn(),
+  useAttemptKey: () => ({ keyFor: () => 'open-key-1', done: vi.fn() }),
   useRegisters: () => ({ data: { items: h.rows }, loading: false, error: null }),
 }));
 vi.mock('../lib/posApi', () => ({ openTill: h.openTill, recordDrawerCash: vi.fn() }));
@@ -37,7 +37,9 @@ it("opens a paired terminal's own register without asking which", async () => {
   render(<OpenTillSheet onClose={vi.fn()} terminalRegisterId="r2" />);
   expect(screen.queryByRole('option', { name: 'Front' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open till' }));
-  await waitFor(() => expect(h.openTill).toHaveBeenCalledWith('r2', 0, '', undefined));
+  await waitFor(() =>
+    expect(h.openTill).toHaveBeenCalledWith('r2', 0, '', undefined, 'open-key-1'),
+  );
 });
 
 it('says who must close a register that is already open', () => {

@@ -175,7 +175,7 @@ export function DocumentPreview({
                   'Quantity',
                   'Unit',
                   'Currency',
-                  pricesIncludeTax(lines) ? 'Unit price incl. tax' : 'Unit price',
+                  pricesIncludeTax(lines, currency) ? 'Unit price incl. tax' : 'Unit price',
                   'Line discount',
                   'Before tax',
                   'Tax',

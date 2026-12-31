@@ -13,6 +13,7 @@ import { formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import { currencyDecimals, parseAmount } from '../lib/checkout';
@@ -49,9 +50,11 @@ export function OpenTillSheet({
   const [float, setFloat] = useState('');
   const [autoDefaults, setAutoDefaults] = useState({ registerId: '', float: '' });
   const autoPickedRegister = useRef(false);
+  const attempt = useAttemptKey('open-till');
   const [notes, setNotes] = useState('');
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
+  const openingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'register' | 'float'>();
   const parsedFloat = float.trim() === '' ? 0 : parseAmount(float, decimals);
@@ -95,15 +98,25 @@ export function OpenTillSheet({
   const inUse = rows.find((r) => r.id === registerId)?.['status'] === 'open';
 
   const submit = async (approvalToken?: string) => {
+    if (openingRef.current) return;
     const amount = float.trim() === '' ? 0 : parseAmount(float, decimals);
     if (!registerId) return fields.fail('register', 'Choose a register.');
     if (amount === null) return fields.fail('float', 'Enter the opening cash as an amount.');
+    openingRef.current = true;
     fields.clear();
     setBusy(true);
     setApproval(null);
     setError(null);
     try {
-      const session = await openTill(registerId, amount, notes, approvalToken);
+      const signature = JSON.stringify([registerId, amount, notes.trim(), approvalToken ?? '']);
+      const session = await openTill(
+        registerId,
+        amount,
+        notes,
+        approvalToken,
+        attempt.keyFor(signature),
+      );
+      attempt.done();
       invalidateTills();
       toast.push('Till opened', 'success');
       onOpened?.(session);
@@ -113,6 +126,7 @@ export function OpenTillSheet({
       if (need?.action === 'open_session') setApproval(need);
       else setError(errorText(err, 'The till did not open.'));
     } finally {
+      openingRef.current = false;
       setBusy(false);
     }
   };
@@ -241,6 +255,7 @@ export function CashSheet({
   const [notes, setNotes] = useState('');
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'amount' | 'reason' | 'other'>();
 
@@ -255,6 +270,7 @@ export function CashSheet({
   }, [options, reasonId]);
 
   const submit = async (approvalToken?: string) => {
+    if (submittingRef.current) return;
     const value = parseAmount(amount, decimals);
     const chosen = options.find((r) => r.id === reasonId);
     const reason = reasonId === OTHER ? other.trim() : chosen ? pickRecordLabel(chosen) : '';
@@ -262,6 +278,7 @@ export function CashSheet({
     if (!reason) {
       return fields.fail(reasonId === OTHER ? 'other' : 'reason', 'Say why the cash moves.');
     }
+    submittingRef.current = true;
     fields.clear();
     setBusy(true);
     setApproval(null);
@@ -285,6 +302,7 @@ export function CashSheet({
       if (need?.action === 'cash_out') setApproval(need);
       else setError(errorText(err, 'The cash movement was not recorded.'));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -323,6 +341,14 @@ export function CashSheet({
           : 'Cash taken from the drawer to the safe.'}
       </p>
       {error && <ErpFormError>{error}</ErpFormError>}
+      {reasons.error && (
+        <LoadFailed
+          quiet
+          what="cash movement reasons"
+          error={reasons.error}
+          onRetry={reasons.reload}
+        />
+      )}
       <Field label="Amount" required error={fields.errorOf('amount')}>
         <TextInput
           inputMode="decimal"

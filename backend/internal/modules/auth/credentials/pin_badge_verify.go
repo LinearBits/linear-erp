@@ -150,6 +150,9 @@ func (s *Service) resolveEmployeeEffectivePermissions(ctx context.Context, emplo
 		if perms, err := authPort.GetPermissions(permCtx, userID, tenantID); err == nil && len(perms) > 0 {
 			return plugincaps.PermissionSliceToMap(perms)
 		}
+		// Fail closed for linked accounts: never fall back to standalone pos_role
+		// when permissions are empty or the authorization lookup fails.
+		return map[string]map[string]bool{}
 	}
 
 	// Standalone employee (pos_role only, no linked account): resolve from the

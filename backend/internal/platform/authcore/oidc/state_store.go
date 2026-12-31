@@ -16,6 +16,8 @@ const oidcStateKeyPrefix = "auth:oidc:state:"
 type PendingState struct {
 	RedirectURI     string    `json:"redirect_uri"`
 	TenantWorkspace string    `json:"tenant_workspace,omitempty"`
+	Issuer          string    `json:"issuer,omitempty"`
+	ClientID        string    `json:"client_id,omitempty"`
 	Nonce           string    `json:"nonce"`
 	ExpiresAt       time.Time `json:"expires_at"`
 }

@@ -3,8 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { GlobeIcon, MergeIcon, PencilIcon, UserRoundIcon } from 'lucide-react';
 import { Btn, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { pickRecordLabel } from '@erp/kit/entity';
+import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { getEntity, listEntities } from '@erp-platform/api/client';
+import { ErpApiError } from '@erp-platform/api/http';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -123,10 +124,20 @@ function Profile({ id }: { readonly id: string }) {
       const member = page.items[0];
       if (!member) return null;
       const tierId = text(member['membership_tier_id']);
-      const tier = tierId
-        ? await getEntity('MembershipTier', tierId, signal).catch(() => null)
-        : null;
-      return { member, tier };
+      let tier: ErpRecord | null = null;
+      let tierError: string | undefined;
+      if (tierId) {
+        try {
+          tier = await getEntity('MembershipTier', tierId, signal);
+        } catch (err) {
+          if (signal.aborted) throw err;
+          if (!(err instanceof ErpApiError && (err.status === 403 || err.status === 404))) {
+            tierError =
+              err instanceof Error && err.message ? err.message : 'Could not load membership tier.';
+          }
+        }
+      }
+      return { member, tier, ...(tierError ? { tierError } : {}) };
     },
   );
 

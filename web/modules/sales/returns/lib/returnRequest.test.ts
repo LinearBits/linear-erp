@@ -105,6 +105,37 @@ describe('return requests', () => {
     expect(checkReceive([phone], { i2: [part!] }, undefined).errors).toEqual({});
   });
 
+  it('matches source lines by line number and rejects batch over-allocation across split parts', () => {
+    const gappedSource: readonly SourceLine[] = [
+      {
+        line: 5,
+        name: 'Serum',
+        sold: 3,
+        returnable: 3,
+        unit_price: 10,
+        batches: [{ batch_number: 'B1', quantity: 2 }],
+      },
+    ];
+    const serum = requestItem({ id: 'i3', product_name: 'Serum', quantity: 3, source_line: 5 });
+    const first = {
+      key: 0,
+      quantity: '2',
+      condition: 'opened',
+      disposition: 'restock',
+      picks: { serials: null, batches: { B1: '2' } },
+    };
+    const second = {
+      key: 1,
+      quantity: '1',
+      condition: 'damaged',
+      disposition: 'scrap',
+      picks: { serials: null, batches: { B1: '1' } },
+    };
+    const check = checkReceive([serum], { i3: [first, second] }, gappedSource);
+    expect(check.errors['i3:0']).toBeUndefined();
+    expect(check.errors['i3:1']?.units).toContain('B1');
+  });
+
   it('settles an invoice from an account and a till sale from a till', () => {
     expect(settleRequest('r', false, settle, [])).toMatchObject({ field: 'account' });
     expect(settleRequest('r', false, { ...settle, account: 'bank' }, [])).toEqual({

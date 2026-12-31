@@ -125,7 +125,11 @@ export default function RecordPaymentPage() {
         ? 'invoice:edit'
         : 'payment:create',
   );
-  const blocked = !canSubmit || Boolean(target && document.loading);
+  const blocked =
+    !canSubmit ||
+    Boolean(
+      target && can('invoice:view') && (document.loading || documentError || !document.data),
+    );
   const amount = paymentAmount(
     (mode === 'record' ? draft['amount'] : allocDraft['alloc_amount']) ?? '',
     paymentCurrency,

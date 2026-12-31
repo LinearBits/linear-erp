@@ -237,7 +237,7 @@ export const DocumentPaper = forwardRef<
     customer && text(customer['tax_id']) ? `Tax ID ${text(customer['tax_id'])}` : '',
   ].filter(Boolean);
   const showDiscount = lines.some((line) => line.discount > 0);
-  const taxInPrice = pricesIncludeTax(lines);
+  const taxInPrice = pricesIncludeTax(lines, code);
   const notes = [text(record['terms']), text(record['terms_and_conditions'])].filter(Boolean);
   const paymentTerms = paymentTermsLabel(record['payment_terms']);
   const reference = text(record['reference']);

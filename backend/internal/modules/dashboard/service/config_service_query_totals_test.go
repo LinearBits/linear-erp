@@ -63,11 +63,47 @@ func (p groupingPort) QueryReport(ctx context.Context, entity string, query plug
 		}
 		totals := group(key)
 		for _, agg := range query.Aggregations {
-			add := 1.0
-			if agg.Type != "COUNT" {
-				add = floatOf(row[agg.Field])
+			switch agg.Type {
+			case "COUNT":
+				totals[agg.Alias] = floatOf(totals[agg.Alias]) + 1.0
+			case "SUM":
+				if row[agg.Field] != nil {
+					totals[agg.Alias] = floatOf(totals[agg.Alias]) + floatOf(row[agg.Field])
+				}
+			case "AVG":
+				if row[agg.Field] != nil {
+					ck := "__avg_cnt_" + agg.Alias
+					sk := "__avg_sum_" + agg.Alias
+					n := floatOf(totals[ck]) + 1
+					sum := floatOf(totals[sk]) + floatOf(row[agg.Field])
+					totals[ck], totals[sk], totals[agg.Alias] = n, sum, sum/n
+				}
+			case "MIN":
+				if row[agg.Field] != nil {
+					val := floatOf(row[agg.Field])
+					sk := "__min_set_" + agg.Alias
+					if totals[sk] == nil || val < floatOf(totals[agg.Alias]) {
+						totals[sk], totals[agg.Alias] = true, val
+					}
+				}
+			case "MAX":
+				if row[agg.Field] != nil {
+					val := floatOf(row[agg.Field])
+					sk := "__max_set_" + agg.Alias
+					if totals[sk] == nil || val > floatOf(totals[agg.Alias]) {
+						totals[sk], totals[agg.Alias] = true, val
+					}
+				}
+			default:
+				return nil, fmt.Errorf("unknown agg %s", agg.Type)
 			}
-			totals[agg.Alias] = floatOf(totals[agg.Alias]) + add
+		}
+	}
+	for _, totals := range groups {
+		for k := range totals {
+			if len(k) > 2 && k[:2] == "__" {
+				delete(totals, k)
+			}
 		}
 	}
 	sort.Strings(order)
@@ -287,5 +323,34 @@ func TestAlertListConfig(t *testing.T) {
 	}
 	if none := alertListConfig(map[string]any{"entity": "Invoice"}); len(none["filters"].(map[string]any)) != 0 {
 		t.Fatalf("filters = %#v, want none", none["filters"])
+	}
+}
+
+func TestQueryEntityAggregate_SupportsAvgMinMaxAndRejectsUnknown(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Invoice",
+		map[string]any{"id": "i1", "tenant_id": "tenant-test", "company_id": "company-test", "total": 10.0, "payment_status": "paid"},
+		map[string]any{"id": "i2", "tenant_id": "tenant-test", "company_id": "company-test", "total": 30.0, "payment_status": "paid"},
+		map[string]any{"id": "i3", "tenant_id": "tenant-test", "company_id": "company-test", "total": nil, "payment_status": "paid"},
+	)
+	svc := totalsService(t, repo)
+	ctx := adminCtx(t)
+
+	for agg, want := range map[string]float64{"avg": 20.0, "min": 10.0, "max": 30.0, "sum": 40.0, "count": 3.0} {
+		res, err := svc.queryEntityAggregate(ctx, "tenant-test", "company-test", "Invoice", map[string]any{
+			"field": "total", "agg": agg,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", agg, err)
+		}
+		got := res.Data.(map[string]any)["value"].(float64)
+		if got != want {
+			t.Fatalf("%s: got %v, want %v", agg, got, want)
+		}
+	}
+	if _, err := svc.queryEntityAggregate(ctx, "tenant-test", "company-test", "Invoice", map[string]any{
+		"field": "total", "agg": "median",
+	}); err == nil {
+		t.Fatal("expected error for unknown agg 'median'")
 	}
 }

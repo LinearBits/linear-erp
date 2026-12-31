@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Per-destination circuit-breaker tuning. A dead endpoint trips after a small
@@ -50,7 +52,8 @@ func newBreakerRegistry() *breakerRegistry {
 // registered and a transient (uncached) breaker is returned instead, so the
 // caller still functions correctly while the map stays bounded.
 func (r *breakerRegistry) get(ctx context.Context, rawURL string) *resilience.CircuitBreaker {
-	key := resilience.HostKey(rawURL)
+	tenantID := strings.TrimSpace(tenant.FromContext(ctx).TenantID)
+	key := tenantID + "|" + resilience.HostKey(rawURL)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if cb, ok := r.breakers[key]; ok {

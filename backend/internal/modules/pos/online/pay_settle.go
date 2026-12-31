@@ -187,9 +187,15 @@ func (p orderPayments) flag(ctx context.Context, a onlinepay.Attempt) error {
 		}
 	case onlinepay.ReviewRefundFailed:
 		// An asynchronous refund failure leaves the merchant holding the money;
-		// flag the order and reopen refund_due_amount for staff reconciliation.
+		// flag the order and reopen refund_due_amount for settled orders so
+		// staff can reconcile without auto-refunding open orders.
 		if _, err := db.Querier(ctx, s.deps.DB).Exec(ctx, `UPDATE online_orders SET pay_review = true,
 				refund_problem = $4,
+				refund_due_amount = CASE
+					WHEN status IN ('declined', 'cancelled', 'completed')
+					THEN GREATEST(refund_due_amount, paid_amount - refunded_amount - sale_paid_amount)
+					ELSE refund_due_amount
+				END,
 				updated_at = now()
 			WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
 			scope.TenantID, scope.CompanyID, a.ReferenceID, a.ReviewNote); err != nil {

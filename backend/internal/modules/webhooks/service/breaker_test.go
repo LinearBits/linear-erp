@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/resilience"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // tripBreaker fails breakerMaxFailures deliveries to url.
@@ -39,6 +40,25 @@ func TestBreakerOpensPerDestination(t *testing.T) {
 	}
 	if err := r.run(ctx, "https://healthy.example.com/hook", func(context.Context) error { return nil }); err != nil {
 		t.Fatalf("unrelated destination breaker must remain closed: %v", err)
+	}
+}
+
+func TestBreakerScopedPerTenantAndHost(t *testing.T) {
+	r := newBreakerRegistry()
+	const url = "https://shared.example.com/hook"
+	ctxA := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-a"})
+	ctxB := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-b"})
+
+	for i := 0; i < breakerMaxFailures; i++ {
+		if err := r.run(ctxA, url, func(context.Context) error { return resilience.EndpointError(nil, 503) }); err == nil {
+			t.Fatalf("failure %d: expected endpoint error", i+1)
+		}
+	}
+	if err := r.run(ctxA, url, func(context.Context) error { return nil }); !errors.Is(err, resilience.ErrCircuitOpen) {
+		t.Fatalf("tenant-a breaker should be open, got %v", err)
+	}
+	if err := r.run(ctxB, url, func(context.Context) error { return nil }); err != nil {
+		t.Fatalf("tenant-b breaker on same host must remain closed, got %v", err)
 	}
 }
 

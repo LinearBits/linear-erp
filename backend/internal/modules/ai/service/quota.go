@@ -77,8 +77,22 @@ func (s *pgQuotaStore) inTurn(ctx context.Context, write func(ctx context.Contex
 	return postgres.NewTxManager(s.pool).WithReadCommittedTx(ctx, func(ctx context.Context, _ db.Tx) error { return write(ctx) })
 }
 
+// PeriodQuotaStore extends QuotaStore by returning and accepting the exact
+// UTC month that was reserved, so calls crossing a month boundary settle in
+// the period they were charged to.
+type PeriodQuotaStore interface {
+	ReservePeriod(ctx context.Context, tenantID string) (time.Time, error)
+	RecordPeriod(ctx context.Context, tenantID string, period time.Time, calls, tokens int) error
+}
+
 func (s *pgQuotaStore) Reserve(ctx context.Context, tenantID string) error {
+	_, err := s.ReservePeriod(ctx, tenantID)
+	return err
+}
+
+func (s *pgQuotaStore) ReservePeriod(ctx context.Context, tenantID string) (time.Time, error) {
 	ctx = s.scoped(ctx, tenantID)
+	period := monthStart(time.Now())
 	// The conflicting usage row is locked while the WHERE is evaluated, so
 	// each reservation sees the ones before it.
 	var calls int64
@@ -96,19 +110,19 @@ func (s *pgQuotaStore) Reserve(ctx context.Context, tenantID string) error {
 			WHERE ((SELECT calls FROM lim) <= 0 OR u.calls < (SELECT calls FROM lim))
 			  AND ((SELECT tokens FROM lim) <= 0 OR u.tokens < (SELECT tokens FROM lim))
 			RETURNING u.calls`,
-			tenantID, monthStart(time.Now()), s.defaultCalls, s.defaultTokens).Scan(&calls)
+			tenantID, period, s.defaultCalls, s.defaultTokens).Scan(&calls)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		if checkErr := s.Check(ctx, tenantID); checkErr != nil {
-			return checkErr
+			return time.Time{}, checkErr
 		}
-		return apperr.RateLimited("this workspace has used its monthly AI budget").WithDetails(map[string]any{"reason": "ai_quota_exceeded"})
+		return time.Time{}, apperr.RateLimited("this workspace has used its monthly AI budget").WithDetails(map[string]any{"reason": "ai_quota_exceeded"})
 	}
 	if err != nil {
 		// An unreadable budget fails closed: the call could not be metered.
-		return fmt.Errorf("reserve AI budget: %w", err)
+		return time.Time{}, fmt.Errorf("reserve AI budget: %w", err)
 	}
-	return nil
+	return period, nil
 }
 
 // Check returns a RateLimited error, saying which budget, when the tenant's
@@ -153,7 +167,16 @@ func quotaExceeded(msg string, used, limit int64, kind, resets string) error {
 }
 
 func (s *pgQuotaStore) Record(ctx context.Context, tenantID string, calls, tokens int) error {
+	return s.RecordPeriod(ctx, tenantID, monthStart(time.Now()), calls, tokens)
+}
+
+func (s *pgQuotaStore) RecordPeriod(ctx context.Context, tenantID string, period time.Time, calls, tokens int) error {
 	ctx = s.scoped(ctx, tenantID)
+	if period.IsZero() {
+		period = monthStart(time.Now())
+	} else {
+		period = monthStart(period)
+	}
 	if tokens < 0 {
 		tokens = 0
 	}
@@ -165,14 +188,22 @@ func (s *pgQuotaStore) Record(ctx context.Context, tenantID string, calls, token
 			  calls = GREATEST(ai_usage_monthly.calls + $4::int, 0),
 			  tokens = ai_usage_monthly.tokens + EXCLUDED.tokens,
 			  updated_at = NOW()`,
-			tenantID, monthStart(time.Now()), int64(tokens), calls)
+			tenantID, period, int64(tokens), calls)
 		return err
 	})
 }
 
+func (s *defaultService) reserveCall(ctx context.Context, tenantID string) (time.Time, error) {
+	if pq, ok := s.quota.(PeriodQuotaStore); ok {
+		return pq.ReservePeriod(ctx, tenantID)
+	}
+	return time.Time{}, s.quota.Reserve(ctx, tenantID)
+}
+
 // settleCall completes a reserved call: its tokens are added, and a call
-// that failed before the provider spent anything hands its reservation back.
-func (s *defaultService) settleCall(ctx context.Context, tenantID string, tokens int, failed bool) {
+// that failed before the provider spent anything hands its reservation back
+// to the exact period it was charged to.
+func (s *defaultService) settleCall(ctx context.Context, tenantID string, period time.Time, tokens int, failed bool) {
 	calls := 0
 	if failed && tokens <= 0 {
 		calls = -1
@@ -180,7 +211,13 @@ func (s *defaultService) settleCall(ctx context.Context, tenantID string, tokens
 	if calls == 0 && tokens <= 0 {
 		return
 	}
-	if err := s.quota.Record(context.WithoutCancel(ctx), tenantID, calls, tokens); err != nil {
+	var err error
+	if pq, ok := s.quota.(PeriodQuotaStore); ok && !period.IsZero() {
+		err = pq.RecordPeriod(context.WithoutCancel(ctx), tenantID, period, calls, tokens)
+	} else {
+		err = s.quota.Record(context.WithoutCancel(ctx), tenantID, calls, tokens)
+	}
+	if err != nil {
 		logging.InfraEvent(ctx, slog.LevelWarn, "ai.quota.record_failed", logging.ErrorAttr(err))
 	}
 }
@@ -193,12 +230,13 @@ func (s *defaultService) metered(ctx context.Context, call func() (int, error)) 
 	if tenantID == "" {
 		return apperr.Forbidden("AI requests run in a workspace")
 	}
-	if err := s.quota.Reserve(ctx, tenantID); err != nil {
+	period, err := s.reserveCall(ctx, tenantID)
+	if err != nil {
 		return err
 	}
 	tokens, err := call()
 	// A call that failed after the provider answered (a declined request, an
 	// answer that could not be used) still spent its tokens.
-	s.settleCall(ctx, tenantID, tokens, err != nil)
+	s.settleCall(ctx, tenantID, period, tokens, err != nil)
 	return err
 }

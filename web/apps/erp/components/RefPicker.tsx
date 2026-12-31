@@ -321,8 +321,11 @@ export function RefPicker({
     choose(options[0]);
   });
   useEffect(() => {
-    if (!open) pendingEnter.current = false;
-  }, [open]);
+    if (!open || results.error) pendingEnter.current = false;
+  }, [open, results.error]);
+  useEffect(() => {
+    pendingEnter.current = false;
+  }, [text]);
   useEffect(() => {
     if (pendingEnter.current && settled && open) choosePending();
   }, [settled, open]);
