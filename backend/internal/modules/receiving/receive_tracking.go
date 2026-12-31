@@ -4,91 +4,9 @@ import (
 	"context"
 	"strings"
 
-	receivingtypes "github.com/LinearBits/linear-erp/internal/modules/receiving/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
-
-func receiptLinesMatch(count int, stored []receiptLine, matches func(int, receiptLine) bool) bool {
-	if count != len(stored) {
-		return false
-	}
-	ordered := true
-	for i, line := range stored {
-		if !matches(i, line) {
-			ordered = false
-			break
-		}
-	}
-	if ordered {
-		return true
-	}
-	candidates := make([][]int, count)
-	for i := 0; i < count; i++ {
-		for j, line := range stored {
-			if matches(i, line) {
-				candidates[i] = append(candidates[i], j)
-			}
-		}
-		if len(candidates[i]) == 0 {
-			return false
-		}
-	}
-	owners := make([]int, count)
-	for i := range owners {
-		owners[i] = -1
-	}
-	// A product-only match may need to move when a later line names a specific order line.
-	var assign func(int, []bool) bool
-	assign = func(request int, visited []bool) bool {
-		for _, storedIndex := range candidates[request] {
-			if visited[storedIndex] {
-				continue
-			}
-			visited[storedIndex] = true
-			if owners[storedIndex] == -1 || assign(owners[storedIndex], visited) {
-				owners[storedIndex] = request
-				return true
-			}
-		}
-		return false
-	}
-	for i := 0; i < count; i++ {
-		assigned := false
-		for _, storedIndex := range candidates[i] {
-			if owners[storedIndex] == -1 {
-				owners[storedIndex] = i
-				assigned = true
-				break
-			}
-		}
-		if assigned {
-			continue
-		}
-		if !assign(i, make([]bool, count)) {
-			return false
-		}
-	}
-	return true
-}
-
-func sameReceiptTracking(a, b receivingtypes.Tracking) bool {
-	if strings.TrimSpace(a.BatchNumber) != b.BatchNumber || strings.TrimSpace(a.ExpiryDate) != b.ExpiryDate || len(a.SerialNumbers) != len(b.SerialNumbers) {
-		return false
-	}
-	serials := make(map[string]int, len(b.SerialNumbers))
-	for _, serial := range b.SerialNumbers {
-		serials[serial]++
-	}
-	for _, serial := range a.SerialNumbers {
-		normalized := strings.TrimSpace(serial)
-		if serials[normalized] == 0 {
-			return false
-		}
-		serials[normalized]--
-	}
-	return true
-}
 
 // lineTracking is how a product (or its variant) is tracked; sales reads the
 // same flags (product OR variant) when it takes serials and batches. Name is

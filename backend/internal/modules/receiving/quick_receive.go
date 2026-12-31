@@ -106,32 +106,10 @@ func (r *receiver) QuickReceive(ctx context.Context, req receivingtypes.QuickRec
 			AlreadyReceived: posted,
 		}
 		if posted {
-			if !receiptLinesMatch(len(lines), previousLines, func(i int, previous receiptLine) bool {
-				line := lines[i]
-				return line.ProductID == previous.ProductID && line.VariantID == previous.VariantID &&
-					line.WarehouseID == previous.WarehouseID &&
-					validStockQuantity(previous.Quantity) && line.Quantity == money.Round(previous.Quantity, money.MaxDecimals) &&
-					(samePacks(line, previous) || line.PackCost == nil && previous.PackCost == nil &&
-						validate.NumericFitsScale(previous.UnitCost, 10, 4) && line.UnitCost == money.Round(previous.UnitCost, money.MaxDecimals)) &&
-					sameReceiptTracking(line.Tracking, previous.Tracking)
-			}) {
+			if !matchesQuickReceipt(lines, previousLines) {
 				return apperr.Conflict("receipt_id is already used with different lines")
 			}
-			if head.PostedTotal != nil {
-				if *head.PostedTotal < 0 || math.IsNaN(*head.PostedTotal) || math.IsInf(*head.PostedTotal, 0) {
-					return apperr.Conflict("posted receipt has an invalid total")
-				}
-				out.Total = *head.PostedTotal
-			} else {
-				decimals, err := r.currencyDecimals(txCtx, scope, head.Currency)
-				if err != nil {
-					return err
-				}
-				if out.Total, err = receiptDocumentTotal(previousLines, decimals); err != nil {
-					return err
-				}
-			}
-			out.BillID, err = r.receipts.PostedReceiptBillID(txCtx, scope, req.ReceiptID)
+			out.Total, out.BillID, err = r.replayReceipt(txCtx, scope, head.receiptHead, previousLines, head.PostedTotal)
 			return err
 		}
 		decimals, err := r.currencyDecimals(txCtx, scope, head.Currency)
