@@ -554,6 +554,7 @@ function ErpDecisionFlowInner({
         {hasDragged ? (
           <button
             type="button"
+            tabIndex={0}
             onClick={resetLayout}
             className="erp-flow-hud__reset"
             aria-label="Reset Decision Engine canvas layout"
