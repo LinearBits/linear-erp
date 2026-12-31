@@ -533,6 +533,22 @@ func TestRetryDeadLetter_Success(t *testing.T) {
 	}
 }
 
+func TestRetryDeadLetter_RejectsConcurrentRetry(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+	repo := deadLetterRepo()
+	svc := testDeliveryService(repo, srv)
+	svc.deadLetterInFlight.Store("log-1", struct{}{})
+	defer svc.deadLetterInFlight.Delete("log-1")
+
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	if _, err := svc.RetryDeadLetter(ctx, types.RetryDeadLetterRequest{LogID: "log-1"}); !apperr.IsConflict(err) {
+		t.Fatalf("expected conflict for concurrent retry, got %v", err)
+	}
+}
+
 // A delivery the endpoint refuses again stays in the list, to be sent once the
 // endpoint works.
 func TestRetryDeadLetter_KeepsWhatIsRefusedAgain(t *testing.T) {

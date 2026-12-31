@@ -1,7 +1,7 @@
 import { CalendarRangeIcon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
-import { formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { BreakdownList } from '@erp/components/charts/StatParts';
@@ -30,7 +30,7 @@ export function DeferredRevenue({ enabled }: { readonly enabled: boolean }) {
       <LoadFailed quiet what="deferred revenue" error={schedule.error} onRetry={schedule.reload} />
     );
   }
-  const months = upcomingRecognition(data.lines);
+  const months = upcomingRecognition(data.lines, 6, currencyMinorUnits(data.currency));
   const largest = Math.max(0, ...months.map((m) => Math.abs(m.amount)));
   return (
     <ErpSection

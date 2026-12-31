@@ -26,6 +26,7 @@ MAX_REQUEST_BYTES = 8 * 1024 * 1024
 
 
 def create_app() -> Any:
+    import threading
     from collections.abc import Callable
     from contextlib import asynccontextmanager
 
@@ -97,6 +98,8 @@ def create_app() -> Any:
         "predict": PredictWorkers(8, thread_name_prefix="erp-ml-predict"),
         "train": PredictWorkers(1, thread_name_prefix="erp-ml-train"),
     }
+    train_tenant_lock = threading.Lock()
+    active_train_tenants: set[str] = set()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -223,24 +226,50 @@ def create_app() -> Any:
 
     def _make_train(task_name: str):
         async def handler(req: TrainRequest, request: Request) -> dict[str, Any]:
+            if req.promote_scaffold and (
+                production_mode or not (get_settings().api.api_key or "").strip()
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail=error_detail(
+                        "scaffold_promotion_forbidden",
+                        "promote_scaffold is disabled in production and unauthenticated requests",
+                    ),
+                )
             ctx = resolve_ctx(request, req.tenant_id, req.company_id)
+            tenant_scope = ctx.artifact_scope or "global"
             overrides: dict[str, Any] = {"epochs": req.epochs} if req.epochs else {}
 
             def _run() -> dict[str, Any]:
-                result = get_task(task_name).run_training(
-                    ctx,
-                    promote_scaffold=req.promote_scaffold,
-                    **overrides,
-                )
-                if result.promoted:
-                    predictor.invalidate(task_name, scope=ctx.artifact_scope)
-                return {
-                    "task": task_name,
-                    "metrics": result.metrics,
-                    "run_id": result.run_id,
-                    "promoted": result.promoted,
-                    "promotion": result.promotion,
-                }
+                with train_tenant_lock:
+                    if tenant_scope in active_train_tenants:
+                        raise HTTPException(
+                            status_code=429,
+                            detail=error_detail(
+                                "tenant_train_busy",
+                                "a training job is already running for this tenant",
+                            ),
+                            headers={"Retry-After": "5"},
+                        )
+                    active_train_tenants.add(tenant_scope)
+                try:
+                    result = get_task(task_name).run_training(
+                        ctx,
+                        promote_scaffold=req.promote_scaffold,
+                        **overrides,
+                    )
+                    if result.promoted:
+                        predictor.invalidate(task_name, scope=ctx.artifact_scope)
+                    return {
+                        "task": task_name,
+                        "metrics": result.metrics,
+                        "run_id": result.run_id,
+                        "promoted": result.promoted,
+                        "promotion": result.promotion,
+                    }
+                finally:
+                    with train_tenant_lock:
+                        active_train_tenants.discard(tenant_scope)
 
             try:
                 # Train can be long; allow 15 minutes before the request is abandoned.

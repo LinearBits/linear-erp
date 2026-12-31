@@ -13,16 +13,26 @@ import (
 
 type priceHistoryCRUD struct {
 	plugincaps.CRUDPort
-	rows  []map[string]any
-	reads int
+	rows       []map[string]any
+	reads      int
+	lastFilter map[string]any
 }
 
-func (c *priceHistoryCRUD) List(_ context.Context, entity string, _ map[string]any, _, _ int32) ([]map[string]any, int64, error) {
+func (c *priceHistoryCRUD) List(_ context.Context, entity string, filter map[string]any, limit, offset int32) ([]map[string]any, int64, error) {
 	if entity != "PriceHistory" {
 		return nil, 0, nil
 	}
 	c.reads++
-	return c.rows, int64(len(c.rows)), nil
+	c.lastFilter = filter
+	start := int(offset)
+	if start >= len(c.rows) {
+		return nil, int64(len(c.rows)), nil
+	}
+	end := len(c.rows)
+	if limit > 0 && start+int(limit) < end {
+		end = start + int(limit)
+	}
+	return c.rows[start:end], int64(len(c.rows)), nil
 }
 
 func TestQueuedPricesBooksAnOfflineSaleAtAPriceTheCatalogListed(t *testing.T) {
@@ -73,5 +83,27 @@ func TestQueuedPricesReadsTheHistoryOnce(t *testing.T) {
 	}
 	if repo.reads != 1 {
 		t.Fatalf("read the price history %d times, want once", repo.reads)
+	}
+}
+
+func TestQueuedPricesSetsUpperBoundAndPaginatesPast500(t *testing.T) {
+	queuedAt := time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC)
+	rows := make([]map[string]any, 501)
+	for i := range 500 {
+		rows[i] = map[string]any{"product_id": "other", "old_price": 1.0, "new_price": 2.0}
+	}
+	rows[500] = map[string]any{"product_id": "tea", "old_price": 45.0, "new_price": 60.0}
+	repo := &priceHistoryCRUD{rows: rows}
+	q := &queuedPrices{repo: repo, p: saleParams{QueuedAt: &queuedAt}}
+	got, err := q.price(context.Background(), types.ProcessSaleItem{ProductID: "tea", UnitPrice: decimal.NewFromInt(45)}, &types.Product{Price: 60}, nil, 60, 0, 2)
+	if err != nil || got != 45 {
+		t.Fatalf("price = %v, %v; want 45 from page 2", got, err)
+	}
+	if repo.reads != 2 {
+		t.Fatalf("reads = %d, want 2 pages", repo.reads)
+	}
+	eff, _ := repo.lastFilter["effective_at"].(map[string]any)
+	if eff["$lte"] != queuedAt.UTC().Format(time.RFC3339) {
+		t.Fatalf("effective_at filter = %+v, want $lte=%s", eff, queuedAt.UTC().Format(time.RFC3339))
 	}
 }

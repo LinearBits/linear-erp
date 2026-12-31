@@ -70,13 +70,28 @@ func (s *Service) throughShared(ctx context.Context, message Message, send func(
 	if s.allowance == nil {
 		return send()
 	}
+	type dayAllowance interface {
+		TakeDay(ctx context.Context, mails int) (time.Time, error)
+		GiveBackDay(ctx context.Context, day time.Time, mails int)
+	}
 	mails := len(message.recipients())
-	if err := s.allowance.Take(ctx, mails); err != nil {
-		return err
+	var chargedDay time.Time
+	var takeErr error
+	if da, ok := s.allowance.(dayAllowance); ok {
+		chargedDay, takeErr = da.TakeDay(ctx, mails)
+	} else {
+		takeErr = s.allowance.Take(ctx, mails)
+	}
+	if takeErr != nil {
+		return takeErr
 	}
 	err := send()
 	if err != nil {
-		s.allowance.GiveBack(context.WithoutCancel(ctx), mails)
+		if da, ok := s.allowance.(dayAllowance); ok && !chargedDay.IsZero() {
+			da.GiveBackDay(context.WithoutCancel(ctx), chargedDay, mails)
+		} else {
+			s.allowance.GiveBack(context.WithoutCancel(ctx), mails)
+		}
 	}
 	return err
 }

@@ -188,7 +188,7 @@ func normalizeDocumentDraftStatus(data map[string]any, field string) error {
 
 // normalizeDocumentApproval checks a move of the review state and returns the
 // state the save moves to ("" when it does not move it). An approval stands for
-// the text the reviewer read: when its author changes the text of an approved
+// the text the reviewer read: when anyone changes the text of an approved
 // document, the document waits for a review again. It stays published meanwhile,
 // so nobody loses the article over a corrected word.
 func normalizeDocumentApproval(ctx context.Context, row, data map[string]any) (string, error) {
@@ -196,7 +196,7 @@ func normalizeDocumentApproval(ctx context.Context, row, data map[string]any) (s
 	next := documentState(raw)
 	current := documentState(row["approval_status"])
 	if !sent || next == current {
-		if current == "approved" && changesDocumentText(row, data) && wroteDocument(ctx, row) {
+		if current == "approved" && changesDocumentText(row, data) {
 			data["approval_status"] = "pending_review"
 			return "pending_review", nil
 		}

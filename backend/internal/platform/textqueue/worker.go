@@ -183,12 +183,23 @@ func (q *Queue) deliver(ctx context.Context, m claimed) {
 		fail(sms.ReasonStopped)
 		return
 	}
+	type dayAccountant interface {
+		TakeDay(ctx context.Context, perDay int) (time.Time, error)
+		GiveBackDay(ctx context.Context, day time.Time)
+	}
 	var refusal *companytext.Refusal
-	if err := q.sender.Take(ctx, sending.PerDay); errors.As(err, &refusal) {
+	var chargedDay time.Time
+	var takeErr error
+	if acct, ok := q.sender.(dayAccountant); ok {
+		chargedDay, takeErr = acct.TakeDay(ctx, sending.PerDay)
+	} else {
+		takeErr = q.sender.Take(ctx, sending.PerDay)
+	}
+	if errors.As(takeErr, &refusal) {
 		q.postpone(ctx, m, *refusal)
 		return
-	} else if err != nil {
-		passing("count_failed", err)
+	} else if takeErr != nil {
+		passing("count_failed", takeErr)
 		return
 	}
 	messageID, err := q.sender.Send(ctx, sending.Account, m.To, m.body)
@@ -201,7 +212,11 @@ func (q *Queue) deliver(ctx context.Context, m claimed) {
 		// Shutting down: the lease runs out and the next worker sends it.
 		return
 	}
-	q.sender.GiveBack(ctx)
+	if acct, ok := q.sender.(dayAccountant); ok && !chargedDay.IsZero() {
+		acct.GiveBackDay(ctx, chargedDay)
+	} else {
+		q.sender.GiveBack(ctx)
+	}
 	switch problem := sms.ProblemOf(err); problem {
 	case sms.ProblemPassing:
 		passing("attempt_failed", err)

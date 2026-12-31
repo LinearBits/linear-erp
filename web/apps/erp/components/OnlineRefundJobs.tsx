@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   Btn,
   Chip,
@@ -9,7 +9,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { formatDate, formatMoney } from '@erp/kit/format';
+import { currencyMinorUnits, formatDate, formatMoney } from '@erp/kit/format';
 import { type RetryKey } from '@erp/kit/retryKey';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -108,11 +108,25 @@ export function InvoiceRefundForm({
   const [amount, setAmount] = useState(String(maxAmount));
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  const submittingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const numeric = Number(amount);
+    if (submittingRef.current) return;
+    const trimmed = amount.trim();
+    const digits = currencyMinorUnits(currency);
+    const pattern =
+      digits === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${digits}})?$`);
+    if (!pattern.test(trimmed)) {
+      setError(
+        digits === 0
+          ? `Enter a whole ${currency} amount.`
+          : `Enter an amount with at most ${digits} decimal places.`,
+      );
+      return;
+    }
+    const numeric = Number(trimmed);
     if (!Number.isFinite(numeric) || numeric <= 0 || numeric > maxAmount) {
       setError(`Enter an amount up to ${formatMoney(maxAmount, currency)}.`);
       return;
@@ -121,6 +135,7 @@ export function InvoiceRefundForm({
       setError('Enter why this payment is being refunded.');
       return;
     }
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -130,6 +145,7 @@ export function InvoiceRefundForm({
     } catch (err) {
       setError(refundError(err));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   };
@@ -186,8 +202,11 @@ export function UnfinishedRefund({
   const can = useErpCan();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const finishingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const finish = async () => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -196,6 +215,7 @@ export function UnfinishedRefund({
     } catch (err) {
       setError(refundError(err));
     } finally {
+      finishingRef.current = false;
       setBusy(false);
     }
   };
@@ -221,6 +241,7 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
   const can = useErpCan();
   const toast = useToast();
   const [busy, setBusy] = useState('');
+  const retryingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const read = useErpResource(can('payment:view') ? ONLINE_REFUND_JOBS_RESOURCE : null, (signal) =>
     callErpFunction<{ readonly jobs: readonly OnlineRefundJob[] | null }>(
@@ -235,6 +256,8 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
   if (!read.error && read.data && jobs.length === 0) return null;
 
   const retry = async (id: string) => {
+    if (retryingRef.current) return;
+    retryingRef.current = true;
     setBusy(id);
     setError(null);
     try {
@@ -245,6 +268,7 @@ export function OnlineRefundJobs({ className }: { readonly className?: string })
       setError(err instanceof Error && err.message ? err.message : 'Retry failed.');
       read.reload();
     } finally {
+      retryingRef.current = false;
       setBusy('');
     }
   };

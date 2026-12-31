@@ -279,10 +279,18 @@ describe('ReturnsHubPage', () => {
     };
     cleanup();
     render(page());
-    expect(screen.getByText(/currency unavailable/)).toBeTruthy();
     expect(
       screen.getByRole('list', { name: 'Latest returns' }).querySelectorAll('li'),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Refund currency' }), {
+      target: { value: '' },
+    });
+    expect(
+      within(screen.getByRole('list', { name: 'Latest returns' })).getByText(/currency unavailable/),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('list', { name: 'Latest returns' }).querySelectorAll('li'),
+    ).toHaveLength(1);
   });
 
   it("reads returns from the viewer's midnight on the window's first day", async () => {

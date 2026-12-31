@@ -28,8 +28,12 @@ def regression_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, floa
     err = yp - yt
     mae = float(np.mean(np.abs(err)))
     rmse = float(np.sqrt(np.mean(err**2)))
-    denom = np.where(np.abs(yt) < 1e-9, 1e-9, np.abs(yt))
-    mape = float(np.mean(np.abs(err) / denom) * 100.0)
+    nonzero = np.abs(yt) >= 1e-9
+    mape = (
+        float(np.mean(np.abs(err[nonzero]) / np.abs(yt[nonzero])) * 100.0)
+        if np.any(nonzero)
+        else float("nan")
+    )
     ss_res = float(np.sum(err**2))
     ss_tot = float(np.sum((yt - yt.mean()) ** 2)) or 1e-9
     r2 = 1.0 - ss_res / ss_tot

@@ -23,7 +23,7 @@ import { formatCount, formatDateTime, formatMoney, countOf } from '@erp/kit/form
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding, focusLost } from '@erp/components/focusRescue';
-import { Sheet } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
@@ -78,6 +78,10 @@ export function OfflineQueueSheet({
   const sessionId = String(session.id ?? '');
   const [entries, setEntries] = useState<readonly OfflineQueueEntry[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const syncingRef = useRef(false);
+  const [clearing, setClearing] = useState<OfflineQueueEntry | null>(null);
+  const [clearingBusy, setClearingBusy] = useState(false);
+  const clearingRef = useRef(false);
   const [resolving, setResolving] = useState<OfflineQueueEntry | null>(null);
   const [reason, setReason] = useState('');
   /** What a manager is being asked to allow for the entry in `resolving`. */
@@ -139,8 +143,7 @@ export function OfflineQueueSheet({
     };
   }, []);
 
-  const syncAll = async () => {
-    setSyncing(true);
+  const runSync = async () => {
     setError(null);
     try {
       const res = await syncOfflineEntries(registerId || undefined, runtime);
@@ -157,22 +160,59 @@ export function OfflineQueueSheet({
       synced.current = true;
     } catch (err) {
       setError(errorText(err, 'Could not send the offline sales.'));
+    }
+  };
+
+  const syncAll = async () => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
+    try {
+      await runSync();
     } finally {
+      syncingRef.current = false;
       setSyncing(false);
     }
   };
 
   /** Sends a refused sale again with its own idempotency key; it cannot book twice. */
   const sendAgain = async (entry: OfflineQueueEntry) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setSyncing(true);
     setError(null);
     try {
-      await requeueOfflineSale(entry.id);
-    } catch (err) {
-      setError(errorText(err, 'Could not send this sale again.'));
-      await reload();
-      return;
+      try {
+        await requeueOfflineSale(entry.id);
+      } catch (err) {
+        setError(errorText(err, 'Could not send this sale again.'));
+        await reload();
+        return;
+      }
+      await runSync();
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
     }
-    await syncAll();
+  };
+
+  const confirmClear = async () => {
+    if (!clearing || clearingRef.current) return;
+    clearingRef.current = true;
+    setClearingBusy(true);
+    setError(null);
+    try {
+      await removeOfflineEntry(clearing.id);
+      await reload();
+      setClearing(null);
+      refocus();
+    } catch (err) {
+      setError(errorText(err, 'Could not remove this offline record.'));
+      setClearing(null);
+    } finally {
+      clearingRef.current = false;
+      setClearingBusy(false);
+    }
   };
 
   const askManager = (action: 'discard' | 'retry') => {
@@ -359,6 +399,7 @@ export function OfflineQueueSheet({
                     <Btn
                       size="xs"
                       variant="danger"
+                      disabled={syncing || resolving !== null}
                       onClick={() =>
                         guard(() => {
                           setResolving(entry);
@@ -382,7 +423,8 @@ export function OfflineQueueSheet({
                         size="xs"
                         variant="quiet"
                         icon={<Trash2Icon className="size-3" />}
-                        onClick={() => void removeOfflineEntry(entry.id).then(reload).then(refocus)}
+                        disabled={syncing || clearingBusy}
+                        onClick={() => setClearing(entry)}
                       >
                         Clear from list
                       </Btn>
@@ -465,6 +507,22 @@ export function OfflineQueueSheet({
         )}
       </div>
       {prompt}
+      <ConfirmDialog
+        open={clearing !== null}
+        title="Clear offline record from this device?"
+        body={
+          clearing
+            ? `This removes the local record for "${clearing.summary}". It remains on the server if it was already sent or discarded.`
+            : ''
+        }
+        confirmLabel="Clear from list"
+        tone="danger"
+        busy={clearingBusy}
+        onClose={() => {
+          if (!clearingRef.current) setClearing(null);
+        }}
+        onConfirm={() => void confirmClear()}
+      />
     </Sheet>
   );
 }

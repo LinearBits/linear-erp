@@ -117,9 +117,12 @@ function LogWorkspace({
   const [selectedRange, setSelectedRange] = useState<readonly [number, number] | null>(null);
   const cursor = cursors.at(-1);
   const logs = usePlatformRead(
-    `platform:logs-console:${windowOpt}${cursor ? ':' + JSON.stringify(cursor) : ''}`,
+    `platform:logs-console:${tenantId ?? ''}:${windowOpt}${cursor ? ':' + JSON.stringify(cursor) : ''}`,
     (signal) =>
-      fetchPlatformAuditLogs({ limit: LIMIT, since: sinceIso(windowOpt), ...cursor }, signal),
+      fetchPlatformAuditLogs(
+        { tenantId, limit: LIMIT, since: sinceIso(windowOpt), ...cursor },
+        signal,
+      ),
   );
   const last = logs.data?.at(-1);
   const next =

@@ -22,3 +22,15 @@ func TestFileKeyNamesOnlyFilesOfTheWorkspace(t *testing.T) {
 		require.Equal(t, want, fileKey(shop, address), address)
 	}
 }
+
+func TestZipAttachmentName_DisambiguatesDuplicates(t *testing.T) {
+	used := map[string]bool{}
+	a := zipAttachmentName("t1/customers/photo.png", used)
+	b := zipAttachmentName("t1/orders/photo.png", used)
+	c := zipAttachmentName("t1/invoices/photo.png", used)
+	require.Equal(t, "files/photo.png", a)
+	require.NotEqual(t, a, b)
+	require.NotEqual(t, a, c)
+	require.NotEqual(t, b, c)
+	require.True(t, len(b) > len("files/photo.png"))
+}

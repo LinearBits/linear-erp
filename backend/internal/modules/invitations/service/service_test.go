@@ -664,6 +664,21 @@ func TestAccountEligibleForInvitation(t *testing.T) {
 	}
 }
 
+func TestAcceptInvitation_VerifiesPasswordBeforeAccountStatus(t *testing.T) {
+	repo := newFakeRepo()
+	repo.byToken["tok"] = pendingInvitation("suspended@example.com")
+	users := &fakeUsers{
+		accounts:  map[string]*plugincaps.UserWriteInfo{"suspended@example.com": {ID: "u1", Status: "suspended"}},
+		passwords: map[string]string{"suspended@example.com": "CorrectPass123!"},
+	}
+	_, err := newTestService(repo, users, nil).AcceptInvitation(context.Background(), invtypes.InvitationAcceptRequest{
+		Token: "tok", Password: "WrongPassword!",
+	})
+	if err == nil || strings.Contains(strings.ToLower(err.Error()), "not eligible") {
+		t.Fatalf("err = %v, want password verification error (must not reveal suspended status)", err)
+	}
+}
+
 // heldEmail sends once release is closed.
 type heldEmail struct {
 	fakeEmail

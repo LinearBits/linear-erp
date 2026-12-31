@@ -52,6 +52,7 @@ export function SellPanel({
   const [customerError, setCustomerError] = useState<string | null>(null);
   const [unitPick, setUnitPick] = useState<UnitPickSelection>(EMPTY_UNIT_PICK);
   const formRef = useRef<HTMLFormElement>(null);
+  const submittingRef = useRef(false);
   const retry = useRef(createRetryKey());
   const [saving, setSaving] = useState(false);
   const [typeError, setTypeError] = useState<string | null>(null);
@@ -108,6 +109,7 @@ export function SellPanel({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || submittingRef.current) return;
     if (!picked || (priced && !customerId)) {
       flushSync(() => {
         setTypeError(picked ? null : 'Pick what to sell.');
@@ -116,6 +118,7 @@ export function SellPanel({
       focusFirstInvalid(formRef.current);
       return;
     }
+    submittingRef.current = true;
     setSaving(true);
     setTypeError(null);
     setCustomerError(null);
@@ -155,109 +158,115 @@ export function SellPanel({
       retry.current.settle(err);
       setError(errorText(err, 'The ticket was not issued.'));
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };
 
+  const typesTruncated = Boolean(types.data && types.data.total > types.data.items.length);
+  const typeHint = typesTruncated
+    ? `Showing the first ${formatCount(types.data?.items.length ?? 0)} of ${formatCount(types.data?.total ?? 0)} active ticket types. Pick an event to narrow the list.`
+    : types.data && rows.length === 0
+      ? eventId
+        ? 'No ticket type of this event is on sale.'
+        : 'No ticket type is on sale.'
+      : undefined;
+
   return (
     <ErpSection id="sell" title="Sell a ticket" landmark padded resetKeys={[eventId]}>
       <form ref={formRef} onSubmit={(e) => void submit(e)} noValidate>
-        <ErpStack tight>
-          {error && <ErpFormError>{error}</ErpFormError>}
-          {types.error && (
-            <LoadFailed
-              title="The ticket types could not load"
-              error={types.error}
-              onRetry={types.reload}
-              bare
-            />
-          )}
-          {lastCode && (
-            <ResultNote tone="good" icon={CheckCircle2Icon}>
-              Sold ticket <span className="font-mono font-semibold">{lastCode}</span>
-              {lastInvoice && <> · billed on invoice {lastInvoice}</>}
-            </ResultNote>
-          )}
-          <Field
-            label="Ticket type"
-            required
-            error={typeError ?? undefined}
-            {...(types.data && rows.length === 0
-              ? {
-                  hint: eventId
-                    ? 'No ticket type of this event is on sale.'
-                    : 'No ticket type is on sale.',
-                }
-              : {})}
-          >
-            <select
-              className={INPUT_CLS}
-              value={picked}
+        <fieldset disabled={!canSell || saving} className="m-0 border-0 p-0">
+          <ErpStack tight>
+            {error && <ErpFormError>{error}</ErpFormError>}
+            {types.error && (
+              <LoadFailed
+                title="The ticket types could not load"
+                error={types.error}
+                onRetry={types.reload}
+                bare
+              />
+            )}
+            {lastCode && (
+              <ResultNote tone="good" icon={CheckCircle2Icon}>
+                Sold ticket <span className="font-mono font-semibold">{lastCode}</span>
+                {lastInvoice && <> · billed on invoice {lastInvoice}</>}
+              </ResultNote>
+            )}
+            <Field
+              label="Ticket type"
               required
-              disabled={!canSell}
-              onChange={(e) => {
-                setTypeId(e.target.value);
-                setTypeError(null);
-                setUnitPick(EMPTY_UNIT_PICK);
-              }}
+              error={typeError ?? undefined}
+              {...(typeHint ? { hint: typeHint } : {})}
             >
-              <option value="">Choose…</option>
-              {rows.map((row) => (
-                <option
-                  key={String(row.id)}
-                  value={String(row.id)}
-                  disabled={Number(row['quantity_available']) <= 0}
-                >
-                  {optionLabel(row)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field
-            label="Bill to"
-            required={priced}
-            error={customerError ?? undefined}
-            hint={
-              priced
-                ? 'A priced ticket is billed to the customer on an invoice.'
-                : 'Optional for a free ticket.'
-            }
-          >
-            <RefPicker
-              entity="Customer"
-              name="customer_id"
+              <select
+                className={INPUT_CLS}
+                value={picked}
+                required
+                disabled={!canSell || saving}
+                onChange={(e) => {
+                  setTypeId(e.target.value);
+                  setTypeError(null);
+                  setUnitPick(EMPTY_UNIT_PICK);
+                }}
+              >
+                <option value="">Choose…</option>
+                {rows.map((row) => (
+                  <option
+                    key={String(row.id)}
+                    value={String(row.id)}
+                    disabled={Number(row['quantity_available']) <= 0}
+                  >
+                    {optionLabel(row)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
               label="Bill to"
-              value={customerId}
-              onChange={(id) => {
-                setCustomerId(id);
-                setCustomerError(null);
-              }}
               required={priced}
-            />
-          </Field>
-          <Field label="Holder name">
-            <TextInput
-              placeholder="Maria Lopez"
-              value={holder}
-              disabled={!canSell}
-              onChange={(e) => setHolder(e.target.value)}
-              autoComplete="off"
-            />
-          </Field>
-          {pickedProductId && (
-            <UnitPickFields
-              productId={pickedProductId}
-              value={unitPick}
-              onChange={setUnitPick}
-              disabled={!canSell || saving}
-            />
-          )}
-          <div>
-            <Btn variant="primary" type="submit" loading={saving} disabled={!canSell}>
-              {saving ? 'Issuing…' : 'Issue ticket'}
-            </Btn>
-          </div>
-        </ErpStack>
+              error={customerError ?? undefined}
+              hint={
+                priced
+                  ? 'A priced ticket is billed to the customer on an invoice.'
+                  : 'Optional for a free ticket.'
+              }
+            >
+              <RefPicker
+                entity="Customer"
+                name="customer_id"
+                label="Bill to"
+                value={customerId}
+                onChange={(id) => {
+                  setCustomerId(id);
+                  setCustomerError(null);
+                }}
+                required={priced}
+              />
+            </Field>
+            <Field label="Holder name">
+              <TextInput
+                placeholder="Maria Lopez"
+                value={holder}
+                disabled={!canSell || saving}
+                onChange={(e) => setHolder(e.target.value)}
+                autoComplete="off"
+              />
+            </Field>
+            {pickedProductId && (
+              <UnitPickFields
+                productId={pickedProductId}
+                value={unitPick}
+                onChange={setUnitPick}
+                disabled={!canSell || saving}
+              />
+            )}
+            <div>
+              <Btn variant="primary" type="submit" loading={saving} disabled={!canSell}>
+                {saving ? 'Issuing…' : 'Issue ticket'}
+              </Btn>
+            </div>
+          </ErpStack>
+        </fieldset>
       </form>
     </ErpSection>
   );

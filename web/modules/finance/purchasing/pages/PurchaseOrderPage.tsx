@@ -1,15 +1,6 @@
-import { useState, type ReactNode } from 'react';
-import { ClipboardListIcon, ListChecksIcon, PackageCheckIcon, Trash2Icon } from 'lucide-react';
-import {
-  Btn,
-  Chip,
-  chromeText,
-  cn,
-  EmptyState,
-  INPUT_CLS,
-  Skeleton,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { useCallback, useRef, useState } from 'react';
+import { ClipboardListIcon, ListChecksIcon, PackageCheckIcon } from 'lucide-react';
+import { Chip, chromeText, cn, EmptyState, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { ArchivedRibbon } from '@erp/components/ArchivedRibbon';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DownloadPdfButton } from '@erp/components/DownloadPdfButton';
@@ -20,13 +11,14 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { matchTerms } from '@erp/kit/termSearch';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ConfirmDialog } from '@erp/components/Sheet';
+import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { collectPages } from '@erp/kit/collectPages';
-import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
-import { formatMoney, formatQuantity } from '@erp/kit/format';
-import { packLabel, packsOfLine, unitsIn } from '@erp/kit/itemUnits';
+import { labelFields, pickRecordLabel } from '@erp/kit/entity';
+import { formatMoney } from '@erp/kit/format';
 import { num, str } from '@erp/kit/supplyStock';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import {
@@ -39,6 +31,7 @@ import {
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { AddOrderLine } from '../components/AddOrderLine';
 import { OrderBills, orderCanBeBilled } from '../components/OrderBills';
+import { OrderLineRow, remainingUnits } from '../components/OrderLineRow';
 import { OrderWarehouse } from '../components/OrderWarehouse';
 import { BackLink, PanelFailed, PanelLink, PanelSkeleton, Term } from '../components/parts';
 import { budgetWarnings } from '../lib/budgetWarnings';
@@ -47,7 +40,6 @@ import { orderDeliveryAddress } from '../lib/deliveryAddress';
 import { errorText, mediumDay } from '../lib/format';
 import { chipTone, optionOf, PAYMENT_TERMS } from '../lib/options';
 import { AWAITING_GOODS, orderStatus } from '../lib/procurement';
-import { draftOf, isChanged, lineValues, parseDraft, type LineDraft } from '../lib/lineDraft';
 import { refreshPurchasing } from '../lib/refresh';
 
 const LINE_FIELDS = [
@@ -93,20 +85,34 @@ export default function PurchaseOrderPage() {
   );
 }
 
-function remainingUnits(line: ErpRecord): number {
-  return Math.max(0, num(line.quantity) - num(line.received_quantity));
-}
-
 function OrderScreen({ id }: { readonly id: string }) {
   const can = useErpCan();
   const enabled = useErpBootstrap().data?.enabledModules;
   const toast = useToast();
   const companyCurrency = useErpCurrency();
+  const writingRef = useRef(false);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [outstandingOnly, setOutstandingOnly] = useState(false);
   const [added, setAdded] = useState(0);
+  const [confirmRemove, setConfirmRemove] = useState<{
+    readonly id: string;
+    readonly label: string;
+  } | null>(null);
+  const [dirtyLineIds, setDirtyLineIds] = useState<ReadonlySet<string>>(() => new Set());
+  const setLineDirty = useCallback((lineId: string, dirty: boolean) => {
+    setDirtyLineIds((prev) => {
+      if (prev.has(lineId) === dirty) return prev;
+      const next = new Set(prev);
+      if (dirty) next.add(lineId);
+      else next.delete(lineId);
+      return next;
+    });
+  }, []);
+  const { prompt: unsavedPrompt } = useUnsavedChanges(dirtyLineIds.size > 0, {
+    body: 'Your changes to the order lines have not been saved.',
+  });
 
   // Both keys start with `entity:PurchaseOrder`, so `refreshPurchasing` re-reads them.
   const order = useErpResource(`entity:PurchaseOrder:record:${id}`, (signal) =>
@@ -210,6 +216,8 @@ function OrderScreen({ id }: { readonly id: string }) {
 
   /** Runs one line change; the server re-derives the totals, so the order is read again. */
   async function write(key: string, run: () => Promise<unknown>, done: string) {
+    if (writingRef.current) return;
+    writingRef.current = true;
     setPending(key);
     setError(null);
     try {
@@ -217,11 +225,13 @@ function OrderScreen({ id }: { readonly id: string }) {
       refreshPurchasing();
       toast.push(done, 'success');
       if (key === 'add') setAdded((n) => n + 1);
+      if (key.startsWith('remove:')) setConfirmRemove(null);
     } catch (cause) {
       setError(errorText(cause, 'The change to the order was not saved.'));
       order.reload();
       lines.reload();
     } finally {
+      writingRef.current = false;
       setPending(null);
     }
   }
@@ -393,7 +403,7 @@ function OrderScreen({ id }: { readonly id: string }) {
                 </thead>
                 <tbody>
                   {rows.map((line) => (
-                    <LineRow
+                    <OrderLineRow
                       key={String(line.id)}
                       hidden={!visibleLines.has(line)}
                       line={line}
@@ -403,7 +413,12 @@ function OrderScreen({ id }: { readonly id: string }) {
                       busy={busy}
                       saving={pending === `save:${String(line.id)}`}
                       onSave={(values) => saveLine(String(line.id), values)}
-                      onRemove={rows.length > 1 ? () => removeLine(String(line.id)) : undefined}
+                      onRemove={
+                        rows.length > 1
+                          ? (label) => setConfirmRemove({ id: String(line.id), label })
+                          : undefined
+                      }
+                      onDirtyChange={setLineDirty}
                     />
                   ))}
                 </tbody>
@@ -439,148 +454,25 @@ function OrderScreen({ id }: { readonly id: string }) {
           />
         )}
       </ErpStack>
-    </ErpPage>
-  );
-}
-
-function LineRow({
-  line,
-  hidden,
-  names,
-  currency,
-  editable,
-  busy,
-  saving,
-  onSave,
-  onRemove,
-}: {
-  readonly line: ErpRecord;
-  readonly hidden: boolean;
-  readonly names: ReadonlyMap<string, string> | undefined;
-  readonly currency: string | undefined;
-  readonly editable: boolean;
-  readonly busy: boolean;
-  readonly saving: boolean;
-  readonly onSave: (values: Record<string, unknown>) => void;
-  /** Absent on an order's only line: an order keeps at least one. */
-  readonly onRemove: (() => void) | undefined;
-}) {
-  const [draft, setDraft] = useState<LineDraft | null>(null);
-  const [seen, setSeen] = useState(line);
-  if (seen !== line) {
-    // A fresh read of the line ends an edit it now matches (a saved one).
-    setSeen(line);
-    if (draft && !isChanged(line, draft)) setDraft(null);
-  }
-  const description = str(line['description']);
-  const name = names?.get(str(line['product_id'])) || description || 'Product';
-  const variantId = str(line['product_variant_id']);
-  const variant = variantId ? (names?.get(variantId) ?? '') : '';
-  const label = variant ? `${name} · ${variant}` : name;
-  const d = draft ?? draftOf(line);
-  const changed = draft !== null && isChanged(line, draft);
-  const next = parseDraft(d);
-  const lineTotal =
-    changed && next
-      ? Math.max(next.quantity * next.price - next.discount_amount, 0)
-      : num(line['line_total']);
-  const packs = packsOfLine(line);
-  /** Under a figure in packs, what it comes to in the product's own unit. */
-  const inUnits = (units: number) =>
-    packs && (
-      <span className={cn(chromeText.xs, 'block text-ink3')}>{`= ${formatQuantity(units)}`}</span>
-    );
-  const figure = (value: string, note?: ReactNode) => (
-    <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
-      {value}
-      {note}
-    </td>
-  );
-  const amount = (key: keyof LineDraft, what: string, note?: ReactNode) => (
-    <td className="px-[var(--erp-cell-x,0.625rem)] py-1 text-end">
-      <input
-        type="number"
-        min={0}
-        step="any"
-        inputMode="decimal"
-        aria-label={`${what} ${label}`}
-        className={cn(INPUT_CLS, 'w-24 text-end tabular-nums')}
-        value={d[key]}
-        disabled={busy}
-        onChange={(e) => setDraft({ ...d, [key]: e.target.value })}
+      <ConfirmDialog
+        open={confirmRemove !== null}
+        title="Remove order line?"
+        body={
+          confirmRemove
+            ? `Remove ${confirmRemove.label} from this purchase order? The totals will update once removed.`
+            : ''
+        }
+        confirmLabel="Remove line"
+        busyLabel="Removing…"
+        busy={confirmRemove !== null && pending === `remove:${confirmRemove.id}`}
+        onConfirm={() => {
+          if (confirmRemove) removeLine(confirmRemove.id);
+        }}
+        onClose={() => {
+          if (pending === null) setConfirmRemove(null);
+        }}
       />
-      {note}
-    </td>
-  );
-  return (
-    <tr hidden={hidden} className="border-b border-edge last:border-b-0">
-      <th scope="row" className={cn(CELL, 'text-start font-normal')}>
-        <span className={cn(chromeText.sm, 'block text-ink')}>{name}</span>
-        {variant && <span className={cn(chromeText.xs, 'block text-ink3')}>{variant}</span>}
-        {packs && (
-          <span className={cn(chromeText.xs, 'block text-ink3')}>
-            {`Ordered by the ${packLabel(packs.unit)}`}
-          </span>
-        )}
-      </th>
-      <td className={cn(chromeText.sm, CELL, 'text-ink2')}>
-        {description && description !== name ? description : '—'}
-      </td>
-      {editable
-        ? amount(
-            'quantity',
-            'Quantity of',
-            packs && next && inUnits(unitsIn(next.quantity, packs.unit.units)),
-          )
-        : figure(
-            formatQuantity(packs?.count ?? num(line['quantity'])),
-            inUnits(num(line['quantity'])),
-          )}
-      {packs
-        ? figure(
-            formatQuantity(num(line['received_quantity']) / packs.unit.units),
-            inUnits(num(line['received_quantity'])),
-          )
-        : figure(formatQuantity(num(line['received_quantity'])))}
-      {figure(
-        formatQuantity(remainingUnits(line) / (packs?.unit.units ?? 1)),
-        inUnits(remainingUnits(line)),
-      )}
-      {editable
-        ? amount('price', packs ? `Price of a ${packs.unit.name} of` : 'Unit price of')
-        : figure(formatMoney(packs?.price ?? num(line['unit_price']), currency))}
-      {editable
-        ? amount('discount', 'Discount on')
-        : figure(formatMoney(num(line['discount_amount']), currency))}
-      {figure(formatMoney(lineTotal, currency))}
-      {editable && (
-        <td className={cn(CELL, 'whitespace-nowrap text-end')}>
-          <span className="inline-flex items-center gap-1">
-            {changed && (
-              <Btn
-                type="button"
-                size="xs"
-                variant="primary"
-                disabled={busy || !next}
-                onClick={() => next && onSave(lineValues(line, next))}
-              >
-                {saving ? 'Saving…' : 'Save'}
-              </Btn>
-            )}
-            {onRemove && (
-              <Btn
-                type="button"
-                size="xs"
-                variant="quiet"
-                aria-label={`Remove ${label}`}
-                disabled={busy}
-                onClick={onRemove}
-                icon={<Trash2Icon className="size-4" />}
-              />
-            )}
-          </span>
-        </td>
-      )}
-    </tr>
+      {unsavedPrompt}
+    </ErpPage>
   );
 }

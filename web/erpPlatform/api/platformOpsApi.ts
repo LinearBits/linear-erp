@@ -425,6 +425,7 @@ export async function fetchPlatformAccessRows(
 
 export async function fetchPlatformAuditLogs(
   params: {
+    readonly tenantId?: string | undefined;
     readonly limit?: number | undefined;
     readonly actions?: readonly string[] | undefined;
     readonly since?: string | undefined;
@@ -443,7 +444,7 @@ export async function fetchPlatformAuditLogs(
         ? { before: params.before, before_id: params.before_id }
         : {}),
     },
-    { read: true, signal },
+    { read: true, signal, tenantId: params.tenantId },
   );
   return Array.isArray(res) ? (res as PlatformAuditLogRow[]) : [];
 }

@@ -7,7 +7,12 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/authztest"
 )
+
+type allowAllPredAuthz struct{ authztest.DenyAll }
+
+func (allowAllPredAuthz) CheckPermission(context.Context, string, string) error { return nil }
 
 func TestPredictionReader_Integration(t *testing.T) {
 	if testing.Short() {
@@ -42,7 +47,7 @@ func TestPredictionReader_Integration(t *testing.T) {
 		t.Fatalf("seed ml_predictions: %v", err)
 	}
 
-	reader := NewPredictionReader(pool)
+	reader := NewPredictionReader(pool).WithAuthz(allowAllPredAuthz{})
 	ctxA := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantA, CompanyID: "co-a", UserID: "u1"})
 	rows, err := reader.List(ctxA, "anomaly.ap_anomaly", "", "", 10)
 	if err != nil || len(rows) != 1 || rows[0].EntityID != "bill-1" {

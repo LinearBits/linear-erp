@@ -63,9 +63,12 @@ function InvitationCard({
   readonly onJoined: (selection: ErpWorkspaceSelection) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const acceptingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const expires = new Date(invitation.expiresAt);
   const accept = async () => {
+    if (acceptingRef.current) return;
+    acceptingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -76,6 +79,7 @@ function InvitationCard({
         ...(joined.companyId ? { companyId: joined.companyId } : {}),
       });
     } catch (err) {
+      acceptingRef.current = false;
       setError(err instanceof Error ? err.message : 'Could not accept the invitation.');
       setBusy(false);
     }

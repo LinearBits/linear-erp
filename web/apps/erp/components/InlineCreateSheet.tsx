@@ -29,6 +29,7 @@ import {
   type RecordValues,
 } from '@erp/kit/recordTemplates';
 import { createEntity } from '@erp-platform/api/client';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
@@ -111,11 +112,15 @@ export function InlineCreateSheet({
   /** What the template sets on fields this short form leaves out. */
   const [beyond, setBeyond] = useState<RecordValues>({});
   const [saving, setSaving] = useState(false);
+  const submittingRef = useRef(false);
+  const [createKey] = useState(createRetryKey);
+  const wasOpenRef = useRef(false);
+  const lastEntityRef = useRef(surface.entity);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ key: string; message: string } | null>(null);
 
   useEffect(() => {
-    if (open) {
+    if (open && (!wasOpenRef.current || lastEntityRef.current !== surface.entity)) {
       const next = buildInitial();
       setInitial(next);
       setDraft(next);
@@ -125,7 +130,10 @@ export function InlineCreateSheet({
       setBeyond({});
       setError(null);
       setFieldError(null);
+      createKey.settle();
     }
+    wasOpenRef.current = open;
+    lastEntityRef.current = surface.entity;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, surface.entity, initialQuery]);
 
@@ -157,7 +165,7 @@ export function InlineCreateSheet({
     // React carries a submit through the sheet's portal to the form the picker
     // sits in, which would save that form as well.
     event.stopPropagation();
-    if (saving) return;
+    if (submittingRef.current || saving) return;
     const payload: Record<string, unknown> = { ...beyond, ...surface.baseFilter, ...baseFilter };
     if (shown.fields.some((field) => isCustomFieldKey(field.key))) payload['custom_fields'] = {};
     try {
@@ -175,20 +183,28 @@ export function InlineCreateSheet({
       return;
     }
 
+    submittingRef.current = true;
     setSaving(true);
     setError(null);
     setFieldError(null);
     try {
-      const created = await createEntity(surface.entity, payload);
+      const created = await createEntity(
+        surface.entity,
+        payload,
+        createKey.keyFor(JSON.stringify(payload)),
+      );
+      createKey.settle();
       invalidateErpResources(`entity:${surface.entity}:`);
       toast.push(`${surface.noun} created`, 'success');
       onCreated(created);
       onClose();
     } catch (err) {
+      createKey.settle(err);
       setError(
         err instanceof Error ? err.message : `Could not create ${nounInSentence(surface.noun)}.`,
       );
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };

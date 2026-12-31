@@ -15,6 +15,8 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { BrowserAlertsToggle } from '@erp/components/BrowserAlertsToggle';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Sheet } from '@erp/components/Sheet';
+import { useErpCompany } from '@erp/hooks/useErpSession';
+import { businessDay } from '../lib/endOfDay';
 import { errorText } from '../lib/errors';
 import { kitchenTicketPrint, printKitchenTicket } from '../lib/hardware/kitchenTicket';
 import {
@@ -38,16 +40,18 @@ import { BackgroundPushToggle } from './BackgroundPushToggle';
 import { OnlineOrderMessages } from './OnlineOrderMessages';
 import type { OnlineOrders } from './useOnlineOrders';
 
-/** A time, with its day when that is not today. */
-function when(iso: string): string {
-  return new Date(iso).toDateString() === new Date().toDateString()
-    ? formatTime(iso)
-    : formatDateTime(iso);
+/** A time, with its day when that is not today in the company's time zone. */
+function when(iso: string, timeZone?: string): string {
+  return businessDay(new Date(iso), timeZone) === businessDay(new Date(), timeZone)
+    ? formatTime(iso, { timeZone })
+    : formatDateTime(iso, { timeZone });
 }
 
-function timing(order: OnlineOrder): string {
-  if (order.ready_at) return `Promised for ${when(order.ready_at)}`;
-  return order.wanted_at ? `Wanted at ${when(order.wanted_at)}` : 'As soon as possible';
+function timing(order: OnlineOrder, timeZone?: string): string {
+  if (order.ready_at) return `Promised for ${when(order.ready_at, timeZone)}`;
+  return order.wanted_at
+    ? `Wanted at ${when(order.wanted_at, timeZone)}`
+    : 'As soon as possible';
 }
 
 interface Actions {
@@ -76,6 +80,7 @@ function OrderActions({
   const later = order.wanted_at !== undefined;
   const [minutes, setMinutes] = useState(later ? '' : String(prepMinutes || 20));
   const [reason, setReason] = useState<string | null>(null);
+  const [reasonError, setReasonError] = useState<string | null>(null);
   const isNew = order.status === 'new';
   const asked = minutes.trim() === '' ? 0 : Number(minutes);
   const good = Number.isInteger(asked) && asked <= MAX_MINUTES && asked >= (later ? 0 : 1);
@@ -94,12 +99,20 @@ function OrderActions({
         className="flex flex-wrap items-end gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          onDecline(reason.trim());
+          if (busy) return;
+          const trimmed = reason.trim();
+          if (!trimmed) {
+            setReasonError('Enter a reason to show the guest.');
+            return;
+          }
+          setReasonError(null);
+          onDecline(trimmed);
         }}
       >
         <Field
           label="Reason, shown to the guest"
           className="min-w-56 flex-1"
+          error={reasonError ?? undefined}
           hint={
             held > 0
               ? `The ${formatMoney(held, order.currency)} the guest paid online goes back to their card.`
@@ -113,10 +126,20 @@ function OrderActions({
             autoFocus
             maxLength={MAX_REASON}
             autoComplete="off"
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => {
+              setReasonError(null);
+              setReason(e.target.value);
+            }}
           />
         </Field>
-        <Btn onClick={() => setReason(null)}>Back</Btn>
+        <Btn
+          onClick={() => {
+            setReasonError(null);
+            setReason(null);
+          }}
+        >
+          Back
+        </Btn>
         <Btn variant="danger" type="submit" loading={busy} disabled={busy || !reason.trim()}>
           {isNew ? 'Decline the order' : 'Cancel the order'}
         </Btn>
@@ -179,9 +202,11 @@ function OrderActions({
 
 function OrderCard({
   order,
+  timeZone,
   children,
 }: {
   readonly order: OnlineOrder;
+  readonly timeZone?: string | undefined;
   readonly children: React.ReactNode;
 }) {
   const payment = onlineOrderPayment(order);
@@ -193,10 +218,10 @@ function OrderCard({
         <StatusChip option={onlineOrderStatus(order)} />
         {payment && <StatusChip option={payment} />}
         <span className={cn(chromeText.sm, 'text-ink')}>{orderTypeLabel(order.order_type)}</span>
-        <span className={cn(chromeText.sm, 'font-medium text-ink')}>{timing(order)}</span>
+        <span className={cn(chromeText.sm, 'font-medium text-ink')}>{timing(order, timeZone)}</span>
         <span
           className={cn(chromeText.xs, 'text-ink3')}
-        >{`Sent at ${when(order.created_at)}`}</span>
+        >{`Sent at ${when(order.created_at, timeZone)}`}</span>
       </div>
       <p className={cn(chromeText.sm, 'm-0 break-words text-ink')}>
         <bdi>{order.guest_name}</bdi>
@@ -291,6 +316,7 @@ export function OnlineOrdersSheet({
   readonly onClose: () => void;
 }) {
   const toast = useToast();
+  const timeZone = useErpCompany()?.timezone;
   const [busy, setBusy] = useState('');
   const working = useRef(false);
   const latest = useRef(parking);
@@ -418,7 +444,7 @@ export function OnlineOrdersSheet({
           )}
           <ul aria-label="Online orders" className="m-0 flex list-none flex-col gap-3 p-0">
             {web.orders.map((order) => (
-              <OrderCard key={order.id} order={order}>
+              <OrderCard key={order.id} order={order} timeZone={timeZone}>
                 {shift && (
                   <OrderActions
                     // Accepted, it asks something else.

@@ -295,6 +295,8 @@ describe('PurchaseOrderPage', () => {
     serve(order('remove', 'draft'), [paper('x1'), toner('x2')]);
     renderPage('remove');
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Toner' }));
+    expect(api.deleteEntity).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove line' }));
     await waitFor(() => expect(api.deleteEntity).toHaveBeenCalledWith('PurchaseOrderItem', 'x2'));
     await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(2));
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();

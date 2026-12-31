@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -59,13 +60,86 @@ func refundProblem(staff string, cause error) error {
 type refundRow struct {
 	id, attemptID, status, providerRefundID string
 	minor                                   int64
+	tries                                   int
 	// unsure is a refund that was asked for before and got no answer: the
 	// money may have gone back then.
 	unsure bool
 }
 
-// maxPaidAttempts bounds the payments of one record a refund looks at.
-const maxPaidAttempts = 5
+const (
+	// paidAttemptPageSize pages through all paid attempts for a record without
+	// dropping older attempts once a record exceeds 5 payments.
+	paidAttemptPageSize = 100
+	// MaxRefundTries bounds automatic background refund retries, matching refundJobTries.
+	MaxRefundTries = 10
+)
+
+// allPaidAttempts loads every refundable paid attempt for (purpose, referenceID)
+// ordered newest-first (created_at DESC, id ASC) using paginated batches so
+// older paid attempts are never dropped.
+func (s *Service) allPaidAttempts(ctx context.Context, purpose, referenceID string) ([]Attempt, error) {
+	scope := tenant.FromContext(ctx)
+	var out []Attempt
+	for offset := 0; ; offset += paidAttemptPageSize {
+		rows, err := db.Querier(ctx, s.pool).Query(ctx, `SELECT `+attemptColumns+` FROM online_payment_attempts
+			WHERE tenant_id = $1 AND company_id = $2
+				AND purpose = $3 AND reference_id = $4 AND provider_payment_id IS NOT NULL
+				AND status IN ('paid', 'needs_review', 'refunded')
+			ORDER BY created_at DESC, id
+			LIMIT $5 OFFSET $6`,
+			scope.TenantID, scope.CompanyID, purpose, referenceID, paidAttemptPageSize, offset)
+		if err != nil {
+			return nil, fmt.Errorf("onlinepay: list paid payment attempts: %w", err)
+		}
+		var page []Attempt
+		for rows.Next() {
+			a, err := s.scan(rows)
+			if err != nil {
+				rows.Close()
+				return nil, err
+			}
+			page = append(page, *a)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("onlinepay: list paid payment attempts: %w", err)
+		}
+		rows.Close()
+		out = append(out, page...)
+		if len(page) < paidAttemptPageSize {
+			return out, nil
+		}
+	}
+}
+
+// AutoRefundExhausted reports whether background sweeps should stop retrying
+// the refund identified by key because no payment account is connected, a
+// matching refund row reached a terminal 'failed' state (including staff
+// abandonment), or tries reached MaxRefundTries. Manual staff retries can
+// still call Refund directly.
+func (s *Service) AutoRefundExhausted(ctx context.Context, key string) (bool, error) {
+	if s == nil || s.pool == nil {
+		return true, nil
+	}
+	account, err := s.load(ctx)
+	if err != nil {
+		return false, err
+	}
+	if account == nil {
+		return true, nil
+	}
+	scope := tenant.FromContext(ctx)
+	var stopped bool
+	err = db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM online_payment_refunds
+		WHERE tenant_id = $1 AND company_id = $2
+			AND (refund_key = $3 OR starts_with(refund_key, $3 || ':'))
+			AND (status = 'failed' OR tries >= $4))`,
+		scope.TenantID, scope.CompanyID, strings.TrimSpace(key), MaxRefundTries).Scan(&stopped)
+	if err != nil {
+		return false, fmt.Errorf("onlinepay: check refund retry exhaustion: %w", err)
+	}
+	return stopped, nil
+}
 
 // askedBack is what this server asked the provider to give back of an attempt
 // (excluding definitively failed requests), and what of it the provider is
@@ -144,8 +218,7 @@ func (s *Service) refund(ctx context.Context, o RefundOrder) (*Refunded, error) 
 		back = false
 		isRetry = false
 		splitTotal = 0
-		paid, err := s.attempts(ctx, `purpose = $3 AND reference_id = $4 AND provider_payment_id IS NOT NULL
-			AND status IN ('paid', 'needs_review', 'refunded')`, maxPaidAttempts, o.Purpose, o.ReferenceID)
+		paid, err := s.allPaidAttempts(ctx, o.Purpose, o.ReferenceID)
 		if err != nil {
 			return err
 		}
@@ -273,13 +346,18 @@ func (s *Service) AbandonRefund(ctx context.Context, key string) error {
 	}
 	scope := tenant.FromContext(ctx)
 	q := db.Querier(ctx, s.pool)
-	var made bool
-	if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM online_payment_refunds
-		WHERE tenant_id = $1 AND company_id = $2 AND (refund_key = $3 OR starts_with(refund_key, $3 || ':')) AND status = 'done')`,
-		scope.TenantID, scope.CompanyID, key).Scan(&made); err != nil {
+	rows, err := q.Query(ctx, `SELECT status FROM online_payment_refunds
+		WHERE tenant_id = $1 AND company_id = $2 AND (refund_key = $3 OR starts_with(refund_key, $3 || ':'))
+		ORDER BY id FOR UPDATE`,
+		scope.TenantID, scope.CompanyID, key)
+	if err != nil {
 		return fmt.Errorf("onlinepay: read a refund: %w", err)
 	}
-	if made {
+	statuses, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("onlinepay: read a refund: %w", err)
+	}
+	if slices.Contains(statuses, "done") {
 		return apperr.Conflict("Money of this refund already went back to the customer's card. Finish the refund on its invoice.")
 	}
 	if _, err := q.Exec(ctx, `UPDATE online_payment_refunds SET status = 'failed', problem = 'Stopped by staff.', updated_at = now()
@@ -315,12 +393,12 @@ func (s *Service) refundRow(ctx context.Context, attemptID, key string, minor in
 	scope := tenant.FromContext(ctx)
 	q := db.Querier(ctx, s.pool)
 	var row refundRow
-	err := q.QueryRow(ctx, `SELECT id, attempt_id, status, amount_minor, COALESCE(provider_refund_id, '') FROM online_payment_refunds
+	err := q.QueryRow(ctx, `SELECT id, attempt_id, status, amount_minor, COALESCE(provider_refund_id, ''), tries FROM online_payment_refunds
 		WHERE tenant_id = $1 AND company_id = $2 AND refund_key = $3 FOR UPDATE`, scope.TenantID, scope.CompanyID, key).
-		Scan(&row.id, &row.attemptID, &row.status, &row.minor, &row.providerRefundID)
+		Scan(&row.id, &row.attemptID, &row.status, &row.minor, &row.providerRefundID, &row.tries)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		row = refundRow{attemptID: attemptID, status: "asked", minor: minor}
+		row = refundRow{attemptID: attemptID, status: "asked", minor: minor, tries: 1}
 		if err := q.QueryRow(ctx, `INSERT INTO online_payment_refunds (tenant_id, company_id, attempt_id, refund_key, amount_minor, tries)
 			VALUES ($1, $2, $3, $4, $5, 1) RETURNING id`, scope.TenantID, scope.CompanyID, attemptID, key, minor).Scan(&row.id); err != nil {
 			return row, fmt.Errorf("onlinepay: keep a refund: %w", err)
@@ -402,164 +480,4 @@ func (s *Service) noteRefund(ctx context.Context, id, status, problem string) {
 		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id, status, problem); err != nil {
 		logging.LogInfraWarning(ctx, "onlinepay.refund_note_failed", "onlinepay.Service.Refund", "note", err)
 	}
-}
-
-// refundSlices are the refunds a key asked for when it was split over several
-// payments, by payment.
-func (s *Service) refundSlices(ctx context.Context, key string, paid []Attempt) (map[string]refundRow, error) {
-	keys := make([]string, 0, len(paid))
-	for i := range paid {
-		keys = append(keys, sliceKey(key, paid[i].ID))
-	}
-	scope := tenant.FromContext(ctx)
-	rows, err := db.Querier(ctx, s.pool).Query(ctx, `SELECT id, attempt_id, status, amount_minor, COALESCE(provider_refund_id, '')
-		FROM online_payment_refunds WHERE tenant_id = $1 AND company_id = $2 AND refund_key = ANY($3::text[])`,
-		scope.TenantID, scope.CompanyID, keys)
-	if err != nil {
-		return nil, fmt.Errorf("onlinepay: read a split refund: %w", err)
-	}
-	defer rows.Close()
-	out := map[string]refundRow{}
-	for rows.Next() {
-		var row refundRow
-		if err := rows.Scan(&row.id, &row.attemptID, &row.status, &row.minor, &row.providerRefundID); err != nil {
-			return nil, fmt.Errorf("onlinepay: read a split refund: %w", err)
-		}
-		out[row.attemptID] = row
-	}
-	return out, rows.Err()
-}
-
-func sliceKey(key, attemptID string) string { return key + ":" + attemptID }
-
-var errSplitRefund = errors.New("onlinepay: refund spans multiple paid attempts")
-
-// refundAcrossAttempts splits a refund that exceeds any single paid attempt
-// across multiple paid attempts (oldest first), using deterministic per-attempt
-// sub-keys (<key>:<attempt_id>) so retries remain idempotent.
-func (s *Service) refundAcrossAttempts(ctx context.Context, provider Provider, o RefundOrder) (*Refunded, error) {
-	account, err := s.load(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if account == nil {
-		return nil, refundProblem("The payment account is no longer connected. Give the money back in the provider's own pages.", nil)
-	}
-	_, key, err := s.keys(ctx, account)
-	if err != nil {
-		return nil, refundProblem("The stored key of the payment account cannot be read. Give the money back in the provider's own pages.", err)
-	}
-	type slice struct {
-		attemptID string
-		paymentID string
-		currency  string
-		minor     int64
-		row       refundRow
-	}
-	var plan []slice
-	var remaining int64
-	var currency string
-	err = s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-		plan = nil
-		paid, err := s.attempts(ctx, `purpose = $3 AND reference_id = $4 AND provider_payment_id IS NOT NULL
-			AND status IN ('paid', 'needs_review', 'refunded')`, maxPaidAttempts, o.Purpose, o.ReferenceID)
-		if err != nil {
-			return err
-		}
-		// A split that was asked for before keeps its parts.
-		asked, err := s.refundSlices(ctx, o.Key, paid)
-		if err != nil {
-			return err
-		}
-		for i := len(paid) - 1; i >= 0; i-- {
-			if paid[i].Provider != provider.Name() {
-				continue
-			}
-			before, again := asked[paid[i].ID]
-			if len(asked) > 0 && !again {
-				continue
-			}
-			a, err := s.byID(ctx, paid[i].ID, true)
-			if err != nil || a == nil {
-				return cmpErr(err, "the payment is gone")
-			}
-			if currency == "" {
-				currency = a.Currency
-				if remaining, err = provider.Minor(o.Amount, currency); err != nil {
-					return refundProblem("This amount cannot be given back as it stands.", err)
-				}
-			} else if !strings.EqualFold(currency, a.Currency) {
-				continue
-			}
-			if remaining <= 0 {
-				break
-			}
-			subKey := sliceKey(o.Key, a.ID)
-			take := before.minor
-			if !again {
-				reserved, _, err := s.askedBack(ctx, a.ID, subKey)
-				if err != nil {
-					return err
-				}
-				left := a.AmountMinor - max(a.RefundedMinor, reserved)
-				if left <= 0 {
-					continue
-				}
-				take = min(remaining, left)
-			}
-			row, err := s.refundRow(ctx, a.ID, subKey, take)
-			if err != nil {
-				return err
-			}
-			plan = append(plan, slice{attemptID: a.ID, paymentID: a.ProviderPaymentID, currency: a.Currency, minor: take, row: row})
-			remaining -= take
-		}
-		if remaining > 0 {
-			return refundProblem("The remaining online payments do not cover this refund amount.", nil)
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	var lastID, lastPayment string
-	var refundedTotal int64
-	for i, sl := range plan {
-		if sl.row.status == "done" {
-			lastID, lastPayment = sl.row.providerRefundID, sl.paymentID
-			refundedTotal += sl.minor
-			continue
-		}
-		refund, rErr := provider.Refund(ctx, key, RefundRequest{Key: sl.row.id, PaymentID: sl.paymentID, AmountMinor: sl.minor, Currency: sl.currency})
-		if rErr != nil {
-			failed := s.refundFailed(ctx, provider, sl.row, rErr)
-			var problem *RefundProblem
-			if !errors.As(failed, &problem) {
-				return nil, failed
-			}
-			if problem.Final {
-				for _, later := range plan[i+1:] {
-					if later.row.status != "done" && !later.row.unsure {
-						s.noteRefund(ctx, later.row.id, "failed", problem.Staff)
-					}
-				}
-			}
-			if refundedTotal > 0 {
-				problem.Staff = s.money(refundedTotal, currency, provider.Name()) + " of it went back. " + problem.Staff
-			}
-			return nil, failed
-		}
-		lastID, lastPayment = refund.ID, sl.paymentID
-		refundedTotal += sl.minor
-		if err := s.tx.WithTx(ctx, func(ctx context.Context, _ db.Tx) error {
-			locked, err := s.byID(ctx, sl.attemptID, true)
-			if err != nil || locked == nil {
-				return cmpErr(err, "the payment is gone")
-			}
-			return s.refundDone(ctx, locked, sl.row.id, refund.ID)
-		}); err != nil {
-			return nil, err
-		}
-	}
-	return &Refunded{Amount: provider.Major(refundedTotal, currency), Currency: currency, ProviderPaymentID: lastPayment, ProviderRefundID: lastID}, nil
 }

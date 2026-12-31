@@ -211,16 +211,15 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 		"trackSession",
 		func(ctx context.Context, payload trackSessionPayload) (any, error) {
 			req := types.TrackSessionRequest{
-				UserID:     strings.TrimSpace(payload.UserID),
-				EmployeeID: strings.TrimSpace(payload.EmployeeID),
-				SessionID:  strings.TrimSpace(payload.SessionID),
-				Action:     payload.Action,
-				TenantID:   strings.TrimSpace(payload.TenantID),
-				CompanyID:  strings.TrimSpace(payload.CompanyID),
-				RoleType:   strings.TrimSpace(payload.RoleType),
-				RoleID:     strings.TrimSpace(payload.RoleID),
-				Location:   strings.TrimSpace(payload.Location),
-				UserAgent:  strings.TrimSpace(payload.UserAgent),
+				UserID:    strings.TrimSpace(payload.UserID),
+				SessionID: strings.TrimSpace(payload.SessionID),
+				Action:    payload.Action,
+				TenantID:  strings.TrimSpace(payload.TenantID),
+				CompanyID: strings.TrimSpace(payload.CompanyID),
+				RoleType:  strings.TrimSpace(payload.RoleType),
+				RoleID:    strings.TrimSpace(payload.RoleID),
+				Location:  strings.TrimSpace(payload.Location),
+				UserAgent: strings.TrimSpace(payload.UserAgent),
 			}
 			resolved, err := tenant.ResolveScope(ctx, req.TenantID, "")
 			if err != nil {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -96,11 +95,23 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 			return err
 		}
 		if job.Purpose == onlinepay.PurposeOrder && job.ReferenceID != "" && (settled > 0 || job.SaleID == "") {
+			q := db.Querier(txCtx, s.deps.DB)
+			if job.SaleID == "" {
+				// Without a sale payment row to mark completed, guard the order
+				// adjustment with a transactional marker per job so retries never
+				// double-shift sale_paid_amount into refunded_amount.
+				fresh, err := claimOrderReturnRefund(txCtx, q, scope, job)
+				if err != nil {
+					return err
+				}
+				if !fresh {
+					return nil
+				}
+			}
 			order, err := s.load(txCtx, job.ReferenceID, true)
 			if err != nil {
 				return err
 			}
-			q := db.Querier(txCtx, s.deps.DB)
 			// The sale took this money of what the guest paid, and gives it back.
 			if _, err := q.Exec(txCtx, `UPDATE online_orders
 				SET refunded_amount = refunded_amount + LEAST(sale_paid_amount, $4::numeric),
@@ -113,6 +124,24 @@ func (s *Service) settleReturnRefundJob(ctx context.Context, job onlinepay.Refun
 		}
 		return nil
 	})
+}
+
+func claimOrderReturnRefund(ctx context.Context, q db.DBTX, scope tenant.Scope, job onlinepay.RefundJob) (bool, error) {
+	claimID := strings.TrimSpace(job.ID)
+	if claimID == "" {
+		claimID = strings.TrimSpace(job.RefundKey)
+	}
+	if claimID == "" {
+		return false, errors.New("return refund job requires an id or refund_key for idempotency")
+	}
+	tag, err := q.Exec(ctx, `INSERT INTO online_payment_events (tenant_id, company_id, provider, event_id, event_type)
+		VALUES ($1, $2, 'refund_job', $3, 'order_refund_applied')
+		ON CONFLICT (tenant_id, company_id, provider, event_id) DO NOTHING`,
+		scope.TenantID, scope.CompanyID, claimID)
+	if err != nil {
+		return false, fmt.Errorf("record return refund idempotency marker: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func (s *Service) settleReturnRefundPayment(ctx context.Context, job onlinepay.RefundJob, back onlinepay.Refunded) (int, error) {
@@ -172,14 +201,24 @@ func (s *Service) returnRefundPayments(ctx context.Context, job onlinepay.Refund
 		"__fields":       []string{"id", "status", "raw_payload", "void_reason"},
 	}
 	maps.Copy(filter, also)
-	rows, _, err := s.deps.CRUD.List(ctx, "Payment", filter, 50, 0)
-	if err != nil {
-		return nil, fmt.Errorf("find the prepaid refund payments of a return: %w", err)
+	const pageSize int32 = 50
+	var matched []map[string]any
+	for offset := int32(0); ; offset += pageSize {
+		rows, _, err := s.deps.CRUD.List(ctx, "Payment", filter, pageSize, offset)
+		if err != nil {
+			return nil, fmt.Errorf("find the prepaid refund payments of a return: %w", err)
+		}
+		for _, row := range rows {
+			raw, _ := row["raw_payload"].(map[string]any)
+			if strings.TrimSpace(conv.AsString(raw["return_id"])) == job.ReturnID {
+				matched = append(matched, row)
+			}
+		}
+		if len(rows) < int(pageSize) {
+			break
+		}
 	}
-	return slices.DeleteFunc(rows, func(row map[string]any) bool {
-		raw, _ := row["raw_payload"].(map[string]any)
-		return strings.TrimSpace(conv.AsString(raw["return_id"])) != job.ReturnID
-	}), nil
+	return matched, nil
 }
 
 // returnRefundGivenBack reports that staff gave the money of a return's queued

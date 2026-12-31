@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/onlinepay"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -542,8 +543,37 @@ func (s *Service) SaleVoided(ctx context.Context, saleID string) error {
 		}
 	}
 	if _, err := q.Exec(ctx, `UPDATE online_orders SET status = 'ready', sale_id = NULL, customer_id = NULL,
-			finished_at = NULL, finished_by_id = NULL, sale_paid_amount = 0, updated_at = now()
-		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id); err != nil {
+			finished_at = NULL, finished_by_id = NULL, sale_paid_amount = 0,
+			refund_due_amount = CASE
+				WHEN EXISTS (
+					SELECT 1 FROM online_payment_refund_jobs j
+					WHERE j.tenant_id = $1 AND j.company_id = $2
+						AND j.purpose = $4 AND j.reference_id = $3
+						AND j.status IN ('pending', 'running')
+				) OR EXISTS (
+					SELECT 1 FROM online_payment_refunds r
+					WHERE r.tenant_id = $1 AND r.company_id = $2
+						AND starts_with(r.refund_key, 'order:' || $3 || ':')
+						AND r.status = 'asked'
+				) THEN refund_due_amount
+				ELSE 0
+			END,
+			refund_problem = CASE
+				WHEN EXISTS (
+					SELECT 1 FROM online_payment_refund_jobs j
+					WHERE j.tenant_id = $1 AND j.company_id = $2
+						AND j.purpose = $4 AND j.reference_id = $3
+						AND j.status IN ('pending', 'running')
+				) OR EXISTS (
+					SELECT 1 FROM online_payment_refunds r
+					WHERE r.tenant_id = $1 AND r.company_id = $2
+						AND starts_with(r.refund_key, 'order:' || $3 || ':')
+						AND r.status = 'asked'
+				) THEN refund_problem
+				ELSE ''
+			END,
+			updated_at = now()
+		WHERE tenant_id = $1 AND company_id = $2 AND id = $3`, scope.TenantID, scope.CompanyID, id, onlinepay.PurposeOrder); err != nil {
 		return fmt.Errorf("reopen the online order of a voided sale: %w", err)
 	}
 	if err := s.publish(ctx, id, &Order{Status: status}); err != nil {

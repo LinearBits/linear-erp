@@ -22,6 +22,8 @@ func TestRedisStateStore_RoundTripSingleUseAndExpiry(t *testing.T) {
 	want := PendingState{
 		RedirectURI:     "https://acme.example.com/auth/callback",
 		TenantWorkspace: "acme",
+		Issuer:          "https://idp.example.com",
+		ClientID:        "client-acme",
 		Nonce:           "nonce-1",
 		ExpiresAt:       time.Now().Add(5 * time.Minute),
 	}
@@ -33,7 +35,8 @@ func TestRedisStateStore_RoundTripSingleUseAndExpiry(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("Consume from second instance = (%+v, %v, %v), want ok", got, ok, err)
 	}
-	if got.RedirectURI != want.RedirectURI || got.TenantWorkspace != want.TenantWorkspace || got.Nonce != want.Nonce {
+	if got.RedirectURI != want.RedirectURI || got.TenantWorkspace != want.TenantWorkspace ||
+		got.Issuer != want.Issuer || got.ClientID != want.ClientID || got.Nonce != want.Nonce {
 		t.Fatalf("got = %+v, want %+v", got, want)
 	}
 

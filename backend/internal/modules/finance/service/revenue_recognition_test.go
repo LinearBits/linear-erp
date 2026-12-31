@@ -19,8 +19,13 @@ import (
 // journal's ledger lines where journalLines reads them.
 type revenueTestRepo struct {
 	*stubFinanceRepo
-	lines []types.RevenueScheduleLine
-	seq   int
+	lines       []types.RevenueScheduleLine
+	costCenters []types.CostCenter
+	seq         int
+}
+
+func (r *revenueTestRepo) CostCenters(_ context.Context, _, _ string) ([]types.CostCenter, error) {
+	return r.costCenters, nil
 }
 
 func (r *revenueTestRepo) CreateJournalWithEntries(ctx context.Context, j *types.Journal, entries []types.TransactionLedger) error {
@@ -30,7 +35,7 @@ func (r *revenueTestRepo) CreateJournalWithEntries(ctx context.Context, j *types
 	for i, e := range entries {
 		if _, err := r.entityRepo.Create(ctx, "TransactionLedger", map[string]any{
 			"id": fmt.Sprintf("%s-%d", j.ID, i), "tenant_id": j.TenantID, "company_id": j.CompanyID, "journal_id": j.ID,
-			"account_id": e.AccountID, "debit": e.Debit, "credit": e.Credit, "status": "posted",
+			"account_id": e.AccountID, "debit": e.Debit, "credit": e.Credit, "cost_center_id": e.CostCenterID, "status": "posted",
 		}); err != nil {
 			return err
 		}
@@ -361,10 +366,14 @@ func TestRecognizeDueRevenueGoesPastLinesThatFail(t *testing.T) {
 
 func TestVoidingDeferredInvoiceCancelsAndReversesItsSchedule(t *testing.T) {
 	svc, repo, ctx := scheduledTestService(t)
+	repo.costCenters = []types.CostCenter{{ID: "cc-sales"}}
+	if _, err := svc.Repo().Update(ctx, "Invoice", "inv-1", map[string]any{"cost_center_id": "cc-sales"}); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", time.Date(2027, 2, 28, 12, 0, 0, 0, time.UTC)); err != nil {
 		t.Fatal(err)
 	}
-	merged := deferredTestInvoice(map[string]any{"status": "voided"})
+	merged := deferredTestInvoice(map[string]any{"status": "voided", "cost_center_id": "cc-sales"})
 	for i := 0; i < 2; i++ {
 		if err := svc.revenueScheduleBeforeVoid(ctx, "inv-1", merged); err != nil {
 			t.Fatal(err)
@@ -379,6 +388,15 @@ func TestVoidingDeferredInvoiceCancelsAndReversesItsSchedule(t *testing.T) {
 	}
 	if got := ledgerSides(repo.createdEntries); got["rev"] != [2]float64{166.66, 0} || got["def"] != [2]float64{0, 166.66} {
 		t.Fatalf("reversal lines = %v", got)
+	}
+	revLines, err := svc.journalLines(ctx, "t1", "c1", reversals[0].ID)
+	if err != nil || len(revLines) != 2 {
+		t.Fatalf("reversal ledger lines = %+v, err = %v", revLines, err)
+	}
+	for _, line := range revLines {
+		if line["cost_center_id"] != "cc-sales" {
+			t.Fatalf("reversal line missing cost_center_id: %+v", line)
+		}
 	}
 	if n, err := svc.RecognizeDueRevenue(ctx, "t1", "c1", time.Date(2027, 12, 31, 12, 0, 0, 0, time.UTC)); err != nil || n != 0 {
 		t.Fatalf("a voided invoice's months were recognised: %d %v", n, err)

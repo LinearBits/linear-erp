@@ -223,25 +223,28 @@ export function refundGroups(
   totals: ReturnWindowTotals | undefined,
   base: string | undefined,
   allTime: Record<string, number> | undefined,
+  splitUnknown = false,
 ) {
   const known = new Set(Object.keys(allTime ?? {}));
   for (const row of rows) {
     const code = returnCurrency(row);
     if (code && row['voided'] !== true) known.add(code);
   }
+  const unknown = rows.filter((row) => row['voided'] !== true && !returnCurrency(row));
   const fallback = known.size === 1 ? ([...known][0] ?? '') : known.size > 1 ? '' : (base ?? '');
   const sample = summarizeRefunds(rows);
   const voided = totals?.voided ?? sample.voided;
   if (totals?.by_currency?.length) {
-    return {
-      voided,
-      groups: totals.by_currency.map((group) => ({
-        currency: group.currency,
-        summary: windowRefunds(sample, group),
-      })),
-    };
+    const groups = totals.by_currency.map((group) => ({
+      currency: group.currency,
+      summary: windowRefunds(sample, group),
+    }));
+    if (unknown.length > 0 && !groups.some((group) => group.currency === '')) {
+      groups.push({ currency: '', summary: windowRefunds(summarizeRefunds(unknown), undefined) });
+    }
+    return { voided, groups };
   }
-  if (known.size <= 1) {
+  if (known.size <= 1 && !(splitUnknown && unknown.length > 0)) {
     return { voided, groups: [{ currency: fallback, summary: windowRefunds(sample, totals) }] };
   }
   const byCurrency = new Map<string, ErpRecord[]>();

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 
 	"github.com/LinearBits/linear-erp/internal/modules/system/types"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -49,7 +50,12 @@ func RegisterFunctions(registry *functions.Registry, svc types.Service) {
 	functions.RegisterTyped(registry, "publicRegisterCustomer", svc.PublicRegisterCustomer, functions.WithAllowAll())
 
 	registerApprovalDecision(registry, func() crud.Service { return crud.Get(approvalWorkflowEntity) })
-	registerMyApprovalRequests(registry, func() crud.Service { return crud.Get(approvalWorkflowEntity) })
+	registerMyApprovalRequests(registry, func() crud.Service { return crud.Get(approvalWorkflowEntity) }, func() db.Pool {
+		if ds, ok := svc.(*DefaultService); ok {
+			return ds.dbPool
+		}
+		return nil
+	})
 
 	// Only knowledge articles (Document) are lockable: whoever may save one
 	// (document:edit, the entity route's check) may lock it.

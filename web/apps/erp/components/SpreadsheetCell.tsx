@@ -51,7 +51,11 @@ function parseDraft(
   if (field.type === 'boolean') return { ok: true, value: draft === 'true' };
   if (field.type === 'number' || field.type === 'money') {
     const trimmed = draft.trim();
-    if (trimmed === '') return { ok: true, value: field.required ? 0 : null };
+    if (trimmed === '') {
+      return field.required
+        ? { ok: false, error: `${field.label} is required.` }
+        : { ok: true, value: null };
+    }
     const n = Number(trimmed);
     if (!Number.isFinite(n)) return { ok: false, error: `${field.label} must be a valid number.` };
     return { ok: true, value: n };
@@ -89,6 +93,7 @@ export function SpreadsheetCell({
   const editable = canInlineEditField(surface, field, record, mayEdit, rowsHeld);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const committingRef = useRef(false);
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLInputElement | HTMLSelectElement | null>(null);
 
@@ -108,7 +113,7 @@ export function SpreadsheetCell({
   };
 
   const commit = async () => {
-    if (saving || typeof record.id !== 'string') return;
+    if (committingRef.current || saving || typeof record.id !== 'string') return;
     const parsed = parseDraft(field, draft);
     if (!parsed.ok) {
       toast.push(parsed.error, 'error');
@@ -122,6 +127,7 @@ export function SpreadsheetCell({
       setEditing(false);
       return;
     }
+    committingRef.current = true;
     setSaving(true);
     try {
       const expected = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
@@ -152,11 +158,12 @@ export function SpreadsheetCell({
       const status = (err as { status?: number } | null)?.status;
       if (status === 412) {
         toast.push('This record changed elsewhere. Reload and try again.', 'error');
+        setEditing(false);
       } else {
         toast.push(errorText(err, `Could not update ${field.label.toLowerCase()}.`), 'error');
       }
-      setEditing(false);
     } finally {
+      committingRef.current = false;
       setSaving(false);
     }
   };

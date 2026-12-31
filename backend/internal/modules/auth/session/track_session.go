@@ -86,7 +86,7 @@ func (s *Service) TrackSession(
 
 	rawPayload := map[string]any{
 		"auth_user_id": authUserID,
-		"employee_id":  strings.TrimSpace(req.EmployeeID),
+		"employee_id":  employeeID,
 		"action":       req.Action,
 		"tenant_id":    resolved.TenantID,
 		"company_id":   resolved.CompanyID,
@@ -248,17 +248,13 @@ func (s *Service) resolveTrackSessionEmployeeID(
 	ctx context.Context,
 	scope tenant.Scope,
 	authUserID string,
-	requestedEmployeeID string,
+	_ string, // client-supplied employee_id is never trusted to bind or populate a session
 	sessionID string,
 	tenantID string,
-	companyID string,
+	_ string,
 ) (string, error) {
-	employeeID := ""
-	if strings.TrimSpace(scope.CompanyID) != "" && requestedEmployeeID != "" && s.employeeExistsInScope(ctx, requestedEmployeeID) {
-		employeeID = requestedEmployeeID
-	}
 	if authUserID == "" {
-		return employeeID, nil
+		return "", nil
 	}
 	user, err := s.userRepo.FindByIDForAuth(ctx, authUserID)
 	if err != nil {
@@ -279,34 +275,18 @@ func (s *Service) resolveTrackSessionEmployeeID(
 	if strings.TrimSpace(scope.CompanyID) == "" {
 		return "", nil
 	}
-	if employeeID != "" {
-		return employeeID, nil
-	}
 	if user.EmployeeID != "" && s.employeeExistsInScope(ctx, user.EmployeeID) {
-		employeeID = user.EmployeeID
-	} else {
-		if resolved := s.resolveEmployeeIDByAuthUserID(ctx, authUserID); resolved != "" {
-			employeeID = resolved
-		} else if emailResolved := s.resolveEmployeeIDByEmail(ctx, user.Email); emailResolved != "" {
-			employeeID = emailResolved
-		}
-	}
-	if employeeID != "" {
-		if err := s.syncUserEmployeeMapping(ctx, user, employeeID); err != nil {
+		// Only honor an existing link that is not claimed by another user account.
+		if err := authrepo.EnsureEmployeeLinkAvailable(ctx, s.hr, user.EmployeeID, user.ID); err != nil {
 			if errors.Is(err, types.ErrEmployeeLinkConflict) {
 				return "", err
 			}
-			logging.InfraEvent(
-				ctx,
-				slog.LevelWarn,
-				"auth.track_session.employee_sync_skipped",
-				slog.String("auth_user_id", authUserID),
-				slog.String("employee_id", employeeID),
-				slog.String("session_id", sessionID),
-				logging.ErrorAttr(err),
-			)
+		} else {
+			return user.EmployeeID, nil
 		}
-		return employeeID, nil
+	}
+	if resolved := s.resolveEmployeeIDByAuthUserID(ctx, authUserID); resolved != "" {
+		return resolved, nil
 	}
 	return "", nil
 }

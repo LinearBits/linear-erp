@@ -11,7 +11,9 @@ from linearml_erp.core.task_types import TabularSupervisedTask
 
 SQL = """
 WITH po_lines AS (
-    SELECT poi.purchase_order_id,
+    SELECT poi.tenant_id,
+           poi.company_id,
+           poi.purchase_order_id,
            sum(poi.quantity) AS total_quantity,
            count(*) AS num_line_items,
            min(p.category_id) AS product_category
@@ -24,25 +26,7 @@ WITH po_lines AS (
     WHERE (CAST(:tenant_id AS uuid) IS NULL OR poi.tenant_id = CAST(:tenant_id AS uuid))
       AND (CAST(:company_id AS text) IS NULL OR poi.company_id = CAST(:company_id AS text))
       AND poi.deleted_at IS NULL
-    GROUP BY poi.purchase_order_id
-),
-supplier_hist AS (
-    SELECT po2.supplier_id,
-           avg((COALESCE(gr2.received_at, gr2.receipt_date)::date
-                - COALESCE(po2.issued_at, po2.created_at)::date)::double precision)
-                    AS avg_lead_time_days
-    FROM purchase_orders po2
-    JOIN goods_receipts gr2
-      ON gr2.purchase_order_id = po2.id
-     AND gr2.tenant_id = po2.tenant_id
-     AND gr2.company_id = po2.company_id
-     AND gr2.deleted_at IS NULL
-    WHERE (CAST(:tenant_id AS uuid) IS NULL OR po2.tenant_id = CAST(:tenant_id AS uuid))
-      AND (CAST(:company_id AS text) IS NULL OR po2.company_id = CAST(:company_id AS text))
-      AND po2.deleted_at IS NULL
-      AND COALESCE(po2.voided, false) = false
-      AND COALESCE(gr2.received_at, gr2.receipt_date) IS NOT NULL
-    GROUP BY po2.supplier_id
+    GROUP BY poi.tenant_id, poi.company_id, poi.purchase_order_id
 )
 SELECT po.id::text                                                                      AS po_id,
        COALESCE(po.supplier_id, 'unknown')::text AS supplier_id,
@@ -59,8 +43,31 @@ JOIN goods_receipts gr
  AND gr.tenant_id = po.tenant_id
  AND gr.company_id = po.company_id
  AND gr.deleted_at IS NULL
-LEFT JOIN po_lines pl ON pl.purchase_order_id = po.id
-LEFT JOIN supplier_hist sh ON sh.supplier_id = po.supplier_id
+LEFT JOIN po_lines pl
+       ON pl.purchase_order_id = po.id
+      AND pl.tenant_id = po.tenant_id
+      AND pl.company_id = po.company_id
+LEFT JOIN LATERAL (
+    SELECT avg((COALESCE(gr2.received_at, gr2.receipt_date)::date
+                - COALESCE(po2.issued_at, po2.created_at)::date)::double precision)
+               AS avg_lead_time_days
+    FROM purchase_orders po2
+    JOIN goods_receipts gr2
+      ON gr2.purchase_order_id = po2.id
+     AND gr2.tenant_id = po2.tenant_id
+     AND gr2.company_id = po2.company_id
+     AND gr2.deleted_at IS NULL
+    WHERE po2.tenant_id = po.tenant_id
+      AND po2.company_id = po.company_id
+      AND po2.supplier_id = po.supplier_id
+      AND po2.id <> po.id
+      AND po2.deleted_at IS NULL
+      AND COALESCE(po2.voided, false) = false
+      AND COALESCE(gr2.received_at, gr2.receipt_date) IS NOT NULL
+      AND COALESCE(gr2.received_at, gr2.receipt_date) < COALESCE(po.issued_at, po.created_at)
+      AND (CAST(:tenant_id AS uuid) IS NULL OR po2.tenant_id = CAST(:tenant_id AS uuid))
+      AND (CAST(:company_id AS text) IS NULL OR po2.company_id = CAST(:company_id AS text))
+) sh ON true
 WHERE (CAST(:tenant_id AS uuid) IS NULL OR po.tenant_id = CAST(:tenant_id AS uuid))
   AND (CAST(:company_id AS text) IS NULL OR po.company_id = CAST(:company_id AS text))
   AND po.deleted_at IS NULL
@@ -84,6 +91,7 @@ class SupplierLeadtime(TabularSupervisedTask):
     title: ClassVar[str] = "Supplier lead time"
     description: ClassVar[str] = "Predict purchase-order lead time for better planning."
     output_target: ClassVar[str] = "erp.ml_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

@@ -33,7 +33,7 @@ func requireWebhookDomainWrite(ctx context.Context) error {
 	return apperr.Forbidden("a webhook is saved through registerWebhook, updateWebhook, or deleteWebhook")
 }
 
-func (s *DefaultWebhookService) prepareWebhookWrite(data map[string]any, creating bool) error {
+func (s *DefaultWebhookService) prepareWebhookWrite(ctx context.Context, data map[string]any, creating bool) error {
 	if data == nil {
 		return apperr.Validation("webhook data is required")
 	}
@@ -90,10 +90,7 @@ func (s *DefaultWebhookService) prepareWebhookWrite(data map[string]any, creatin
 		return apperr.Validation("webhook signing secret is required")
 	}
 	if strings.HasPrefix(secret, secretCipherPrefix) {
-		if _, err := s.resolveHookSecret(secret); err != nil {
-			return apperr.Validation("webhook secret ciphertext is invalid")
-		}
-		return nil
+		return apperr.Validation("webhook signing secret cannot use reserved prefix")
 	}
 	if len(secret) < minRawWebhookSecretBytes {
 		return apperr.Validation(fmt.Sprintf("webhook signing secret must be at least %d characters", minRawWebhookSecretBytes))
@@ -105,7 +102,7 @@ func (s *DefaultWebhookService) prepareWebhookWrite(data map[string]any, creatin
 			len(secret),
 		))
 	}
-	stored, err := s.encryptWebhookSecretForStorage(secret)
+	stored, err := s.encryptWebhookSecretForCtx(ctx, secret)
 	if err != nil {
 		return fmt.Errorf("encrypt webhook secret for storage: %w", err)
 	}

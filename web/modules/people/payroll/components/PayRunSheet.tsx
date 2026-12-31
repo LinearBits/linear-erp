@@ -95,7 +95,7 @@ export function PayRunSheet({
     event.preventDefault();
     if (paying || blocked) return;
     setError(null);
-    const nobody = chosen.length === 0;
+    const nobody = people.length > 0 && chosen.length === 0;
     setInvalid(nobody ? 'people' : null);
     if (nobody || !payment.check()) {
       setFailedTries((n) => n + 1);
@@ -109,7 +109,12 @@ export function PayRunSheet({
         ...payment.payload(),
         ...(chosen.length ? { payslip_ids: chosen.map((p) => p.payslipId) } : {}),
       });
-      toast.push(`Paid ${countOf(chosen.length, 'employee')} ${money(total)}`, 'success');
+      toast.push(
+        people.length === 0
+          ? 'Marked the remaining payslips as paid'
+          : `Paid ${countOf(chosen.length, 'employee')} ${money(total)}`,
+        'success',
+      );
       onPaid();
       onClose();
     } catch (err) {

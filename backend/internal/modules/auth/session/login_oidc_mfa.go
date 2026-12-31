@@ -140,7 +140,12 @@ func (s *Service) CompleteOIDCMFA(
 		return nil, invalid
 	}
 	if link.Link {
-		if err := s.userRepo.LinkOIDCIdentity(ctx, user.ID, link.Issuer, link.Subject); err != nil {
+		linkCtx := ctx
+		if scope := tenant.FromContext(ctx); identity.TenantID != "" && scope.TenantID != identity.TenantID {
+			scope.TenantID = identity.TenantID
+			linkCtx = tenant.WithScope(ctx, scope)
+		}
+		if err := s.userRepo.LinkOIDCIdentity(linkCtx, user.ID, link.Issuer, link.Subject); err != nil {
 			logging.LogSecurityEvent(ctx, slog.LevelWarn, "auth.oidc.link_rejected", "identity_conflict",
 				slog.String("user_id", user.ID), logging.ErrorAttr(err))
 			return nil, authtypes.ErrInvalidCredentials

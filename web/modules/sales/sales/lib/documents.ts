@@ -225,10 +225,12 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       const quantity = packed?.count ?? num(item['quantity'] ?? item['qty']);
       const unitPrice = packed?.price ?? num(item['unit_price'] ?? item['price']);
       const gross = quantity * unitPrice;
+      const hasDiscount =
+        item['discount'] !== undefined && item['discount'] !== null && item['discount'] !== '';
       const rawDiscount = num(
-        item['discount'] ?? item['discount_total'] ?? item['discount_amount'],
+        hasDiscount ? item['discount'] : (item['discount_total'] ?? item['discount_amount']),
       );
-      const percent = text(item['discount_type']).toLowerCase().startsWith('percent');
+      const percent = hasDiscount && text(item['discount_type']).toLowerCase().startsWith('percent');
       const discount = percent ? (gross * rawDiscount) / 100 : rawDiscount;
       const subtotal = finite(item['subtotal']);
       const paid = finite(item['line_total']);
@@ -271,11 +273,12 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
  * Whether the lines' prices already hold their tax, while their amounts are
  * before tax: price times quantity then is not the amount, so the paper says so.
  */
-export function pricesIncludeTax(lines: readonly DocumentLine[]): boolean {
+export function pricesIncludeTax(lines: readonly DocumentLine[], currency?: string): boolean {
+  const unit = 1 / 10 ** currencyMinorUnits(currency);
   return lines.some(
     (line) =>
-      line.tax >= 0.01 &&
-      Math.abs(line.quantity * line.unitPrice - line.discount - line.net - line.tax) < 0.02,
+      line.tax >= unit &&
+      Math.abs(line.quantity * line.unitPrice - line.discount - line.net - line.tax) < 2 * unit,
   );
 }
 
@@ -378,6 +381,15 @@ export function paymentState(invoice: ErpRecord, today: string): PaymentState {
   return { ...base, label: 'Unpaid', tone: 'accent' };
 }
 
+function roundMoney(value: number, decimals: number): number {
+  if (!Number.isFinite(value)) return value;
+  const textValue = String(Math.abs(value));
+  const scaled = textValue.includes('e')
+    ? Math.abs(value) * 10 ** decimals
+    : Number(`${textValue}e${decimals}`);
+  return ((value < 0 ? -1 : 1) * Math.round(scaled)) / 10 ** decimals;
+}
+
 /**
  * Finance's "Record payment" for an invoice: it reads `kind`, `party`,
  * `invoice` and `amount` and fills its form from them.
@@ -389,7 +401,7 @@ export function recordPaymentPath(invoice: ErpRecord, balance: number): string {
   if (typeof invoice.id === 'string' && invoice.id) params.set('invoice', invoice.id);
   // To the invoice currency's minor unit: a KWD balance of 12.345 is not 12.35.
   const digits = currencyMinorUnits(text(invoice['currency']));
-  const amount = Math.round(Number(`${balance}e${digits}`)) / 10 ** digits;
+  const amount = roundMoney(balance, digits);
   if (amount > 0) params.set('amount', String(amount));
   return `${erpModulePath('finance', 'record-payment')}?${params.toString()}`;
 }

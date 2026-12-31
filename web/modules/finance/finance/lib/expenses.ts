@@ -103,7 +103,9 @@ export function categoryTotals(
   expenses: readonly ExpenseRow[],
   from: string,
   to: string,
+  decimals = 2,
 ): CategoryTotal[] {
+  const scale = 10 ** decimals;
   const totals = new Map<string, { amount: number; count: number }>();
   for (const e of expenses) {
     if (e.status !== 'approved' && e.status !== 'paid') continue;
@@ -116,7 +118,7 @@ export function categoryTotals(
   return [...totals.entries()]
     .map(([category, t]) => ({
       category,
-      amount: Math.round(t.amount * 100) / 100,
+      amount: Math.round(t.amount * scale) / scale,
       count: t.count,
     }))
     .sort((a, b) => b.amount - a.amount || a.category.localeCompare(b.category));

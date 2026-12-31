@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Keys of the security_settings JSON that only this package writes.
@@ -160,6 +161,33 @@ func (s *Service) loadSettings(ctx context.Context, user *types.User) (map[strin
 // mergeSettings applies updates to the stored settings; a nil value deletes
 // the key.
 func (s *Service) mergeSettings(ctx context.Context, user *types.User, updates map[string]any) error {
+	return s.mergeSettingsForTenant(ctx, user, "", updates)
+}
+
+// mergeSettingsForTenant applies updates to the stored settings held under
+// sourceTenant (or the user's own preference tenant when empty).
+func (s *Service) mergeSettingsForTenant(ctx context.Context, user *types.User, sourceTenant string, updates map[string]any) error {
+	sourceTenant = strings.TrimSpace(sourceTenant)
+	if sourceTenant != "" && sourceTenant != s.prefs.TenantID(ctx, user) {
+		var current map[string]any
+		prefs, err := s.users.GetUserPreferences(ctx, sourceTenant, user.ID)
+		if err != nil {
+			return err
+		}
+		if prefs != nil {
+			current = parseSettings(prefs.SecuritySettings)
+		}
+		raw, err := overlay(current, updates, nil)
+		if err != nil {
+			return err
+		}
+		writeCtx := ctx
+		if scope := tenant.FromContext(ctx); scope.TenantID == "" && !scope.IsSuperAdmin() {
+			writeCtx = tenant.WithScope(ctx, tenant.Scope{TenantID: sourceTenant, UserID: user.ID})
+		}
+		_, err = s.users.MergeUserPreferences(writeCtx, sourceTenant, user.ID, types.UserPreferencesPatch{SecuritySettings: &raw})
+		return err
+	}
 	current, err := s.loadSettings(ctx, user)
 	if err != nil {
 		return err

@@ -167,13 +167,15 @@ func (s *DefaultService) AcceptInvitation(ctx context.Context, req invtypes.Invi
 		return nil, err
 	}
 	if account != nil {
-		if !accountEligibleForInvitation(account.Status) {
-			return nil, apperr.Validation("account is not eligible to accept this invitation")
-		}
 		// Whoever holds the link must own the account: a forwarded or leaked
-		// link cannot take it over.
+		// link cannot take it over. Account status is checked only after the
+		// password so unauthenticated callers cannot probe which accounts exist
+		// or are suspended.
 		if err := s.userWrite.VerifyPassword(ctx, inv.Email, req.Password); err != nil {
 			return nil, err
+		}
+		if !accountEligibleForInvitation(account.Status) {
+			return nil, apperr.Validation("account is not eligible to accept this invitation")
 		}
 		// An account works in its own tenant only. Said after the password,
 		// to the owner only.

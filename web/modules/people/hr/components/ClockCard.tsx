@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ClockIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -21,6 +21,7 @@ function isUnlinked(message: string | null): boolean {
  */
 export function ClockCard() {
   const toast = useToast();
+  const punchingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const clock = useErpResource('hr:my-clock', loadMyClock);
@@ -32,6 +33,8 @@ export function ClockCard() {
   }, [state?.clockedIn]);
 
   const punch = async (action: 'in' | 'out') => {
+    if (punchingRef.current) return;
+    punchingRef.current = true;
     setBusy(true);
     try {
       await callErpFunction('clockAttendance', { action });
@@ -42,6 +45,7 @@ export function ClockCard() {
       toast.push(errorText(err, 'The clock did not record that.'), 'error');
       clock.reload();
     } finally {
+      punchingRef.current = false;
       setBusy(false);
     }
   };

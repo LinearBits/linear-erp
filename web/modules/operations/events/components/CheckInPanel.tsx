@@ -58,6 +58,7 @@ export function CheckInPanel({
   const busy = working > 0;
   const queue = useRef<{ readonly scanned: string; readonly eventId: string }[]>([]);
   const draining = useRef(false);
+  const admittingRef = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
   const [failedCode, setFailedCode] = useState('');
   const [holder, setHolder] = useState('');
@@ -107,6 +108,9 @@ export function CheckInPanel({
   };
 
   const admit = async (target: ErpRecord, scanned: string) => {
+    const ticketId = String(target.id ?? '');
+    if (!ticketId || admittingRef.current.has(ticketId)) return;
+    admittingRef.current.add(ticketId);
     const holder = holderOf(target);
     try {
       await callErpFunction('redeemTicket', { id: target.id });
@@ -121,6 +125,8 @@ export function CheckInPanel({
         admitted: false,
         reason: errorText(err, 'Could not check the ticket in.'),
       });
+    } finally {
+      admittingRef.current.delete(ticketId);
     }
   };
 

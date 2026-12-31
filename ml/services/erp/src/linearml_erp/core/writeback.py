@@ -75,7 +75,17 @@ def _new_id(prefix: str) -> str:
     return f"{prefix}_{uuid4().hex}"
 
 
-def _guess_entity_col(df: pd.DataFrame) -> str | None:
+def _guess_entity_col(
+    df: pd.DataFrame,
+    *,
+    preferred: tuple[str, ...] = (),
+) -> str | None:
+    for col in preferred:
+        if col in df.columns:
+            return col
+    for col in ("customer_id", "id"):
+        if col in df.columns:
+            return col
     candidates = [
         c for c in df.columns if c.endswith("_id") and c not in ("tenant_id", "company_id")
     ]
@@ -246,7 +256,7 @@ def to_customer_segments(task: str, preds: Predictions, ctx: TenantCtx) -> dict[
     dest = "customers.ai_segment*"
     if df.empty:
         return {"destination": dest, "rows": 0}
-    id_col = _guess_entity_col(df) or "customer_id"
+    id_col = _guess_entity_col(df, preferred=("customer_id", "id")) or "customer_id"
     rows: list[dict[str, Any]] = []
     for rec in df.to_dict(orient="records"):
         cid = _text_id(rec.get(id_col))
@@ -255,7 +265,11 @@ def to_customer_segments(task: str, preds: Predictions, ctx: TenantCtx) -> dict[
             continue
         label = int(cluster)
         dist = _num(rec.get(preds.score_col)) if preds.score_col else None
-        confidence = round(1.0 / (1.0 + dist), 4) if dist is not None else None
+        confidence = (
+            round(1.0 / (1.0 + dist), 4)
+            if dist is not None and math.isfinite(dist) and dist >= 0
+            else None
+        )
         rows.append(
             {
                 "customer_id": cid,
@@ -301,7 +315,8 @@ def to_pgvector(
     dest = f"{table}.embedding"
     if df.empty:
         return {"destination": dest, "rows": 0}
-    id_col = _guess_entity_col(df) or "id"
+    preferred = (f"{table[:-1]}_id", "id")
+    id_col = _guess_entity_col(df, preferred=preferred) or "id"
     vec_col = preds.value_col if preds.value_col in df.columns else "embedding"
     rows: list[dict[str, Any]] = []
     for rec in df.to_dict(orient="records"):

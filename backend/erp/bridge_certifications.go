@@ -3,6 +3,7 @@ package erp
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"time"
 
@@ -11,6 +12,9 @@ import (
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 
 	hrservice "github.com/LinearBits/linear-erp/internal/modules/hr/service"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -113,6 +117,76 @@ func (r *Runtime) ListEmployeeCertificationsForProfile(ctx context.Context, prof
 		return nil, err
 	}
 	return convertEmployeeCertifications(rows), nil
+}
+
+// listAuthorizedWorkspaceEmployeeCertifications verifies the caller's active
+// workspace membership, sign-in rules, and per-company HR/admin permission
+// before calling ListWorkspaceEmployeeCertifications with an explicit non-nil
+// list of permitted company IDs (never nil, because hrservice treats nil as
+// unrestricted).
+func (r *Runtime) listAuthorizedWorkspaceEmployeeCertifications(
+	ctx context.Context,
+	profileID, email, tenantID, employeeID string,
+) ([]EmployeeCertificationRecord, error) {
+	if r == nil || r.app == nil || r.app.DBPool() == nil {
+		return nil, &erpcontract.ClientError{Status: http.StatusForbidden, Message: "workspace not found or access denied"}
+	}
+	tenantID = strings.TrimSpace(tenantID)
+	if _, err := uuid.Parse(tenantID); err != nil {
+		return nil, &erpcontract.ClientError{Status: http.StatusBadRequest, Message: "invalid tenant_id"}
+	}
+	if strings.TrimSpace(profileID) == "" || strings.TrimSpace(email) == "" {
+		return nil, &erpcontract.ClientError{Status: http.StatusForbidden, Message: "verified account email required"}
+	}
+	workspaces, err := r.ListWorkspacesForProfile(ctx, profileID, email)
+	if err != nil {
+		return nil, err
+	}
+	var ws WorkspaceSummary
+	found := false
+	for _, candidate := range workspaces {
+		if candidate.TenantID == tenantID {
+			ws = candidate
+			found = true
+			break
+		}
+	}
+	if !found {
+		return nil, &erpcontract.ClientError{Status: http.StatusForbidden, Message: "workspace not found or access denied"}
+	}
+	allowedCompanyIDs := make([]string, 0, len(ws.Companies))
+	checkedSignIn := false
+	normalizedEmail := normalizeEmail(email)
+	signInAt := erpcontract.SignInFrom(ctx).At
+	for _, c := range ws.Companies {
+		cl, err := r.resolveTenantSessionClaims(ctx, profileID, normalizedEmail, ws.TenantID, c.ID, signInAt)
+		if err != nil {
+			if apperr.HTTPStatus(err) == http.StatusForbidden {
+				continue
+			}
+			return nil, bridgeClientError(err)
+		}
+		if !checkedSignIn {
+			if err := r.CheckSignIn(ctx, cl.TenantID, cl.UserID); err != nil {
+				return nil, err
+			}
+			checkedSignIn = true
+		}
+		scoped := plugincaps.WithSilentPermissionCheck(memberScope(ctx, cl))
+		if hasWorkspaceCertificationReadAccess(scoped) {
+			allowedCompanyIDs = append(allowedCompanyIDs, c.ID)
+		}
+	}
+	if len(allowedCompanyIDs) == 0 {
+		return nil, &erpcontract.ClientError{Status: http.StatusForbidden, Message: "HR or administrator permission required to view workspace certifications"}
+	}
+	return r.ListWorkspaceEmployeeCertifications(ctx, ws.TenantID, employeeID, allowedCompanyIDs)
+}
+
+func hasWorkspaceCertificationReadAccess(ctx context.Context) bool {
+	return platformauth.CheckPermission(ctx, "employeecertification", platformauth.ActionView) == nil ||
+		platformauth.CheckPermission(ctx, "employee", platformauth.ActionEdit) == nil ||
+		platformauth.CheckPermission(ctx, "hr", platformauth.ActionEdit) == nil
 }
 
 // ListWorkspaceEmployeeCertifications lists HR certification records within a

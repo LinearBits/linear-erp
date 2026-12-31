@@ -71,16 +71,54 @@ func (s *DefaultService) revenueScheduleBeforeVoid(ctx context.Context, id strin
 	}
 	date := s.voidDay(ctx, companyID)
 	var ids []string
-	type accounts struct{ revenue, deferred string }
+	type accounts struct{ revenue, deferred, costCenter string }
 	recognised := map[accounts]int64{}
 	var order []accounts
+	costCenterByJournal := map[string]string{}
+	costCenterByInvoice := map[string]string{}
+	recognizedCostCenter := func(l types.RevenueScheduleLine) (string, error) {
+		if l.JournalID != "" {
+			if center, ok := costCenterByJournal[l.JournalID]; ok {
+				return center, nil
+			}
+			jLines, err := s.journalLines(ctx, tenantID, companyID, l.JournalID)
+			if err != nil {
+				return "", err
+			}
+			for _, row := range jLines {
+				if center := strings.TrimSpace(crud.Stringify(row["cost_center_id"])); center != "" {
+					costCenterByJournal[l.JournalID] = center
+					return center, nil
+				}
+			}
+			costCenterByJournal[l.JournalID] = ""
+		}
+		if l.InvoiceID != "" {
+			if center, ok := costCenterByInvoice[l.InvoiceID]; ok {
+				return center, nil
+			}
+			if inv, err := hookRow(s.Repo().Get(ctx, "Invoice", l.InvoiceID)); err != nil {
+				return "", err
+			} else if inv != nil {
+				center := strings.TrimSpace(crud.Stringify(inv["cost_center_id"]))
+				costCenterByInvoice[l.InvoiceID] = center
+				return center, nil
+			}
+			costCenterByInvoice[l.InvoiceID] = ""
+		}
+		return "", nil
+	}
 	for _, l := range lines {
 		switch l.Status {
 		case revenueLinePending:
 			ids = append(ids, l.ID)
 		case revenueLineRecognized:
 			ids = append(ids, l.ID)
-			key := accounts{l.RevenueAccountID, l.DeferredAccountID}
+			center, err := recognizedCostCenter(l)
+			if err != nil {
+				return err
+			}
+			key := accounts{l.RevenueAccountID, l.DeferredAccountID, center}
 			if _, seen := recognised[key]; !seen {
 				order = append(order, key)
 			}
@@ -99,8 +137,8 @@ func (s *DefaultService) revenueScheduleBeforeVoid(ctx context.Context, id strin
 		}
 		// A recognised month moved revenue out of deferred revenue (a
 		// credit note's month the other way); the reversal moves it back.
-		debit, credit := types.TransactionLedger{AccountID: key.revenue, AccountType: "revenue"},
-			types.TransactionLedger{AccountID: key.deferred, AccountType: deferredRevenueSymbol}
+		debit, credit := types.TransactionLedger{AccountID: key.revenue, AccountType: "revenue", CostCenterID: key.costCenter},
+			types.TransactionLedger{AccountID: key.deferred, AccountType: deferredRevenueSymbol, CostCenterID: key.costCenter}
 		if amount < 0 {
 			debit, credit = credit, debit
 			amount = -amount

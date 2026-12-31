@@ -59,6 +59,29 @@ describe('sales documents', () => {
     expect(lines[2]).toMatchObject({ name: 'Lamp', detail: 'LMP', net: 20, tax: 2 });
   });
 
+  it('treats discount_total and discount_amount as currency amounts even with percent discount_type', () => {
+    const lines = documentLines({
+      items: [
+        {
+          product_name: 'A',
+          quantity: 2,
+          unit_price: 100,
+          discount_type: 'percent',
+          discount_amount: 15,
+        },
+        {
+          product_name: 'B',
+          quantity: 2,
+          unit_price: 100,
+          discount_type: 'percent',
+          discount_total: 25,
+        },
+      ],
+    });
+    expect(lines[0]).toMatchObject({ discount: 15, net: 185 });
+    expect(lines[1]).toMatchObject({ discount: 25, net: 175 });
+  });
+
   it('lists a discounted till line at the price asked, as its PDF does', () => {
     const item = { name: 'A', quantity: 2, unit_price: 80, line_total: 160, discount_total: 40 };
     const sale = { items: [item], subtotal: 200, discount: 40, tax: 16, total: 176 };
@@ -166,6 +189,7 @@ describe('sales documents', () => {
     expect(amount('JPY', 1234.6)).toBe('1235');
     expect(amount('USD', 1.005)).toBe('1.01');
     expect(amount('USD', 0.004)).toBeNull();
+    expect(amount('USD', 1e-7)).toBeNull();
   });
 
   it('finds neighbors on filterable columns', () => {
@@ -220,4 +244,20 @@ it('knows a price that already holds its tax from an amount before tax', () => {
   );
   expect(says({ quantity: 2, unit_price: 50, subtotal: 100, tax_amount: 14 })).toBe(false);
   expect(says({ quantity: 2, unit_price: 50, subtotal: 100 })).toBe(false);
+  expect(
+    pricesIncludeTax(
+      documentLines({
+        items: [{ quantity: 1, unit_price: 1.15, subtotal: 1, tax_amount: 0.15 }],
+      }),
+      'JPY',
+    ),
+  ).toBe(false);
+  expect(
+    pricesIncludeTax(
+      documentLines({
+        items: [{ quantity: 1, unit_price: 1.005, subtotal: 1, tax_amount: 0.005 }],
+      }),
+      'KWD',
+    ),
+  ).toBe(true);
 });

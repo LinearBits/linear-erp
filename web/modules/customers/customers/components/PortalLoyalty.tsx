@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { GiftIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { callErpFunction, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, type ErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -48,26 +49,33 @@ export function PortalLoyalty({
   const toast = useToast();
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
   const [pending, setPending] = useState<ErpRecord | null>(null);
+  const redeemingRef = useRef(false);
+  const retry = useRef(createRetryKey());
   const balance = loyalty.data?.points ?? 0;
   const tier = loyalty.data?.tier || 'Bronze';
 
   const redeem = async (reward: ErpRecord) => {
+    if (redeemingRef.current) return;
+    redeemingRef.current = true;
     const id = String(reward.id);
     const cost = num(reward['points_cost']);
+    const payload = { id, customer_id: customerId };
     setRedeemingId(id);
     try {
-      await callErpFunction('redeemReward', {
-        id,
-        customer_id: customerId,
+      await callErpFunction('redeemReward', payload, undefined, {
+        idempotencyKey: retry.current.keyFor(JSON.stringify(payload)),
       });
+      retry.current.settle();
       toast.push(`Redeemed ${pickRecordLabel(reward)} (${countOf(cost, 'pt', 'pts')}).`, 'success');
       invalidateErpResources('entity:LoyaltyReward:');
       loyalty.reload();
       rewards.reload();
       setPending(null);
     } catch (err) {
+      retry.current.settle(err);
       toast.push(err instanceof Error ? err.message : 'Could not redeem reward.', 'error');
     } finally {
+      redeemingRef.current = false;
       setRedeemingId(null);
     }
   };

@@ -192,7 +192,10 @@ export function BalanceActions({
       </Btn>
       <Sheet
         open={action !== null}
-        onClose={() => guard(close)}
+        busy={busy}
+        onClose={() => {
+          if (!busy) guard(close);
+        }}
         title={TITLES[action ?? 'goodwill']}
         subtitle={`${name} · Owes ${money(record?.['account_balance'])} · Store credit ${money(record?.['store_credit_balance'])}`}
         footer={
@@ -219,6 +222,10 @@ export function BalanceActions({
             value={action ?? 'settle'}
             onChange={(next) => {
               setAction(next);
+              const owed = num(record?.['account_balance']);
+              const start = next === 'settle' && owed > 0 ? String(owed) : '';
+              setInitialAmount(start);
+              setAmount(start);
               setInvalid(null);
             }}
             options={ACTIONS}

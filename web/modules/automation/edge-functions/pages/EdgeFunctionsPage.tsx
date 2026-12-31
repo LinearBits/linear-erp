@@ -79,6 +79,7 @@ export default function EdgeFunctionsPage() {
   const [draft, setDraft] = useState<FunctionDraft>(EMPTY_DRAFT);
   const [baseline, setBaseline] = useState<FunctionDraft>(EMPTY_DRAFT);
   const mayManage = draft.id ? canEdit : canCreate;
+  const deletingRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
@@ -224,7 +225,8 @@ export default function EdgeFunctionsPage() {
   };
 
   const handleDelete = async () => {
-    if (!draft.id) return;
+    if (!draft.id || saving || deletingRef.current) return;
+    deletingRef.current = true;
     setSaving(true);
     try {
       await deleteEntity(ENTITY, draft.id);
@@ -237,6 +239,7 @@ export default function EdgeFunctionsPage() {
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Delete failed', 'error');
     } finally {
+      deletingRef.current = false;
       setSaving(false);
     }
   };
@@ -385,7 +388,9 @@ export default function EdgeFunctionsPage() {
         busy={saving}
         restoreFocusTo={afterDeleteRef}
         onConfirm={() => void handleDelete()}
-        onClose={() => setConfirmDelete(false)}
+        onClose={() => {
+          if (!saving) setConfirmDelete(false);
+        }}
       />
       {unsaved.prompt}
     </ErpPage>

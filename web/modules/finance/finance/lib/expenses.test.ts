@@ -28,6 +28,13 @@ describe('expenses', () => {
       { category: 'supplies', amount: 80, count: 1 },
       { category: 'other', amount: 30, count: 1 },
     ]);
+    const kwd = readExpenses([
+      { id: 'k1', category: 'travel', amount: 1.125, expense_date: '2026-11-01', status: 'paid' },
+      { id: 'k2', category: 'travel', amount: 2.25, expense_date: '2026-11-02', status: 'paid' },
+    ]);
+    expect(categoryTotals(kwd, '2026-11-01', '2026-11-30', 3)).toEqual([
+      { category: 'travel', amount: 3.375, count: 2 },
+    ]);
   });
 
   it('offers only the lifecycle moves the server allows', () => {

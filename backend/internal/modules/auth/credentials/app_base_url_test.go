@@ -29,6 +29,20 @@ func TestResolveEmailAppBaseURL(t *testing.T) {
 			t.Fatalf("got %q", got)
 		}
 	})
+
+	for _, bad := range []string{
+		"https://user@acme.linearbits.com",
+		"https://acme.linearbits.com/evil",
+		"https://acme.linearbits.com?next=https://evil.com",
+		"https://acme.linearbits.com#frag",
+		"https://evil.com\\@acme.linearbits.com",
+	} {
+		t.Run("rejects "+bad, func(t *testing.T) {
+			if got := resolveEmailAppBaseURL(bad, server, cors); got != server {
+				t.Fatalf("resolveEmailAppBaseURL(%q) = %q, want %q", bad, got, server)
+			}
+		})
+	}
 }
 
 func TestResolveEmailAppBaseURL_InResetLink(t *testing.T) {

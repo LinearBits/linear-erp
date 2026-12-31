@@ -1,13 +1,18 @@
 package erp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	erphttpport "github.com/LinearBits/linear-bits/shared/erpcontract/httpport"
@@ -84,6 +89,14 @@ func handleInternalWebhook(rt *Runtime) http.HandlerFunc {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_event", "event id and topic are required")
 			return
 		}
+		var payloadMap map[string]any
+		if len(body.Payload) > 0 {
+			if err := json.Unmarshal(body.Payload, &payloadMap); err != nil {
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_json", "invalid event payload")
+				return
+			}
+		}
+		dedupInserted := false
 		if rt != nil && rt.app != nil && rt.app.DBPool() != nil {
 			var inserted string
 			err := rt.app.DBPool().QueryRow(tenant.BypassContext(r.Context()),
@@ -93,27 +106,36 @@ func handleInternalWebhook(rt *Runtime) http.HandlerFunc {
 				 RETURNING event_id`,
 				eventID, topic,
 			).Scan(&inserted)
-			if err == nil && inserted == "" {
+			if errors.Is(err, pgx.ErrNoRows) {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			if inserted == "" {
-				w.WriteHeader(http.StatusNoContent)
+			if err != nil {
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "webhook dedup failed")
 				return
 			}
-		}
-		var payloadMap map[string]any
-		if len(body.Payload) > 0 {
-			_ = json.Unmarshal(body.Payload, &payloadMap)
+			dedupInserted = inserted != ""
 		}
 		if rt != nil {
-			applyWebhookEvent(r, rt, topic, body.ProfileID, body.OccurredAt, payloadMap)
+			if err := applyWebhookEvent(r, rt, topic, body.ProfileID, body.OccurredAt, payloadMap); err != nil {
+				if dedupInserted && rt.app != nil && rt.app.DBPool() != nil {
+					cleanCtx, cancel := context.WithTimeout(context.WithoutCancel(tenant.BypassContext(r.Context())), 5*time.Second)
+					defer cancel()
+					if _, delErr := rt.app.DBPool().Exec(cleanCtx,
+						`DELETE FROM inbound_webhook_deliveries WHERE event_id = $1`, eventID,
+					); delErr != nil {
+						slog.WarnContext(r.Context(), "failed to roll back webhook dedup row", "event_id", eventID, "error", delErr)
+					}
+				}
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "webhook processing failed")
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}
 }
 
-func applyWebhookEvent(r *http.Request, rt *Runtime, topic, profileID string, occurredAt time.Time, payload map[string]any) {
+func applyWebhookEvent(r *http.Request, rt *Runtime, topic, profileID string, occurredAt time.Time, payload map[string]any) error {
 	ctx := r.Context()
 	if occurredAt.IsZero() {
 		occurredAt = time.Now().UTC()
@@ -124,20 +146,24 @@ func applyWebhookEvent(r *http.Request, rt *Runtime, topic, profileID string, oc
 	case "lesson.completed", "course.started":
 		courseID := stringField(payload, "course_id")
 		if profileID != "" && courseID != "" {
-			_, _ = rt.SyncLearnCourseProgress(ctx, erpcontract.LearnCourseProgress{
+			if _, err := rt.SyncLearnCourseProgress(ctx, erpcontract.LearnCourseProgress{
 				ProfileID: profileID,
 				CourseID:  courseID,
 				StartedAt: &occurredAt,
-			})
+			}); err != nil {
+				return fmt.Errorf("sync learn course progress (%s): %w", topic, err)
+			}
 		}
 	case "course.completed":
 		courseID := stringField(payload, "course_id")
 		if profileID != "" && courseID != "" {
-			_, _ = rt.SyncLearnCourseProgress(ctx, erpcontract.LearnCourseProgress{
+			if _, err := rt.SyncLearnCourseProgress(ctx, erpcontract.LearnCourseProgress{
 				ProfileID:   profileID,
 				CourseID:    courseID,
 				CompletedAt: &occurredAt,
-			})
+			}); err != nil {
+				return fmt.Errorf("sync learn course completion: %w", err)
+			}
 		}
 	case "credential.issued":
 		if strings.EqualFold(stringField(payload, "subject_kind"), "course") && profileID != "" {
@@ -149,7 +175,7 @@ func applyWebhookEvent(r *http.Request, rt *Runtime, topic, profileID string, oc
 					status = "active"
 				}
 			}
-			_, _ = rt.SyncEmployeeCertification(ctx, erpcontract.EmployeeCertificationSync{
+			if _, err := rt.SyncEmployeeCertification(ctx, erpcontract.EmployeeCertificationSync{
 				ProfileID:         profileID,
 				CredentialID:      stringField(payload, "credential_id"),
 				CertificationSlug: stringField(payload, "subject_id"),
@@ -158,9 +184,12 @@ func applyWebhookEvent(r *http.Request, rt *Runtime, topic, profileID string, oc
 				VerificationCode:  stringField(payload, "verification_code"),
 				IssuedAt:          occurredAt,
 				Status:            status,
-			})
+			}); err != nil {
+				return fmt.Errorf("sync employee certification: %w", err)
+			}
 		}
 	}
+	return nil
 }
 
 func stringField(m map[string]any, key string) string {

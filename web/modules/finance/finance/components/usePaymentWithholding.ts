@@ -88,12 +88,16 @@ export function usePaymentWithholding({
       ),
   );
 
-  // The last answer stays on screen while the next one is worked out.
+  // The last answer stays on screen while the next one is worked out, never after an error.
   const [last, setLast] = useState<{ readonly of: string; readonly answer?: PaymentWithholding }>({
     of: subject,
   });
   if (answer.data && last.answer !== answer.data) setLast({ of: subject, answer: answer.data });
-  const shown = answer.data ?? (last.of === subject ? last.answer : undefined) ?? offered.data;
+  const offeredError = offered.error ?? offered.lastError ?? null;
+  const shown =
+    answer.data ??
+    (answer.error ? offered.data : last.of === subject ? last.answer : undefined) ??
+    offered.data;
 
   const draft = withholdingDraft(shown, current, paid, currencyMinorUnits(currency));
   return {
@@ -103,8 +107,8 @@ export function usePaymentWithholding({
     pending:
       (offered.loading && !offered.data) ||
       (types.length > 0 && (!settled || (answer.loading && !answer.data))),
-    error: offered.data ? (answer.data ? null : answer.error) : offered.error,
-    retry: offered.data ? answer.reload : offered.reload,
+    error: offeredError ?? (answer.data ? null : answer.error),
+    retry: offeredError ? offered.reload : answer.reload,
     edit: (patch) =>
       setEdits({
         ...current,

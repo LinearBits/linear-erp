@@ -88,6 +88,17 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			{Table: "erp.tickets", Column: "resolved_by_profile_id", Action: erpcontract.ErasureScrub,
 				Reason: "Support ticket stays for resolution history; clearing resolved_by_profile_id removes personal attribution."},
 		}, dashboard.PrivacyErasureRules(), workflow.PrivacyErasureRules()),
+		ExportQueries: []erpcontract.ExportQuery{
+			{
+				Key:      "erp_extension_storage",
+				Table:    "erp.extension_storage",
+				Optional: true,
+				SQL: `select extension_id, storage_key, value, updated_at
+  from erp.extension_storage
+ where account_id = $1::text
+ order by extension_id, storage_key`,
+			},
+		},
 		//nolint:gosec // G101: table documentation map, not credentials.
 		ExportExempt: map[string]string{
 			"erp.auth_tokens":            "Single-use ERP sign-in and reset tokens; never exported.",
@@ -95,9 +106,8 @@ func PrivacyPlan() erpcontract.PrivacyPlan {
 			"erp.user_sessions":          "Transient ERP session state; never exported.",
 			"erp.user_preferences":       "Per-member ERP UI preferences; workspace settings are exported through ERP workspace portability.",
 			"erp.pos_push_subscriptions": "Browser push endpoints and delivery keys are transient device credentials.",
-			"erp.notifications":              "In-app ERP workspace notification inbox; underlying business records stay in workspace storage.",
-			"erp.inbound_webhook_deliveries": "Technical idempotency log for Core Platform domain event webhooks; contains no personal data.",
-			"erp.workflow_collaborators":     "Internal workspace workflow collaborator assignment.",
+			"erp.notifications":          "In-app ERP workspace notification inbox; underlying business records stay in workspace storage.",
+			"erp.workflow_collaborators": "Internal workspace workflow collaborator assignment.",
 		},
 	}
 }

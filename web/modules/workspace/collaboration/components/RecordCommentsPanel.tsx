@@ -111,6 +111,8 @@ export function RecordCommentsPanel({
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const shownLinked = useRef('');
+  const submittingNewRef = useRef(false);
+  const mutatingIdsRef = useRef(new Set<string>());
 
   const editingRow =
     editingId === null ? undefined : ordered.find((r) => String(r.id) === editingId);
@@ -197,7 +199,8 @@ export function RecordCommentsPanel({
     e.preventDefault();
     const sent = draft;
     const content = sent.trim();
-    if (!content || !entityId) return;
+    if (!content || !entityId || submitting || submittingNewRef.current) return;
+    submittingNewRef.current = true;
     setSubmitting(true);
     setFormError(null);
     try {
@@ -219,12 +222,15 @@ export function RecordCommentsPanel({
     } catch (err) {
       setFormError(errorText(err, 'Could not post comment.'));
     } finally {
+      submittingNewRef.current = false;
       setSubmitting(false);
     }
   };
 
   const togglePin = async (row: ErpRecord) => {
     const id = String(row.id);
+    if (mutatingIdsRef.current.has(id)) return;
+    mutatingIdsRef.current.add(id);
     const pin = row['is_pinned'] !== true;
     setBusyId(id);
     try {
@@ -235,6 +241,7 @@ export function RecordCommentsPanel({
     } catch (err) {
       toast.push(errorText(err, 'Could not update pin.'), 'error');
     } finally {
+      mutatingIdsRef.current.delete(id);
       setBusyId(null);
     }
   };
@@ -243,7 +250,8 @@ export function RecordCommentsPanel({
     e.preventDefault();
     const id = String(row.id);
     const content = editDraft.trim();
-    if (!content) return;
+    if (!content || mutatingIdsRef.current.has(id)) return;
+    mutatingIdsRef.current.add(id);
     setBusyId(id);
     try {
       await updateEntity(
@@ -257,12 +265,15 @@ export function RecordCommentsPanel({
     } catch (err) {
       toast.push(errorText(err, 'Could not edit comment.'), 'error');
     } finally {
+      mutatingIdsRef.current.delete(id);
       setBusyId(null);
     }
   };
 
   const removeComment = async (row: ErpRecord) => {
     const id = String(row.id);
+    if (mutatingIdsRef.current.has(id)) return;
+    mutatingIdsRef.current.add(id);
     setBusyId(id);
     try {
       await deleteEntity('Comment', id);
@@ -279,6 +290,7 @@ export function RecordCommentsPanel({
     } catch (err) {
       toast.push(errorText(err, 'Could not delete comment.'), 'error');
     } finally {
+      mutatingIdsRef.current.delete(id);
       setBusyId(null);
       setPendingDelete(null);
     }

@@ -139,13 +139,14 @@ func (s *defaultService) Assist(ctx context.Context, req types.AssistRequest) (*
 			"reason": "no_access", "feature": "ai",
 		})
 	}
-	if err := s.quota.Reserve(ctx, tenantID); err != nil {
+	period, err := s.reserveCall(ctx, tenantID)
+	if err != nil {
 		return nil, err
 	}
 
 	resp, tokens, err := s.runAssistant(ctx, conv, topics)
 	// A question that failed part-way still spent the tokens of its turns.
-	s.settleCall(ctx, tenantID, tokens, err != nil)
+	s.settleCall(ctx, tenantID, period, tokens, err != nil)
 	if err != nil {
 		observability.RecordSpanError(span, err)
 		return nil, err

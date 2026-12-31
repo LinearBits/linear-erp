@@ -116,6 +116,13 @@ func (r *Refusal) Error() string { return r.Reason }
 // and returns a *Refusal when the day is full. It works outside the caller's
 // transaction, so a text that left stays counted.
 func (s *Service) Take(ctx context.Context, perDay int) error {
+	_, err := s.TakeDay(ctx, perDay)
+	return err
+}
+
+// TakeDay counts one more text against the current UTC day and returns that
+// exact day so GiveBackDay refunds the period that was charged even across midnight.
+func (s *Service) TakeDay(ctx context.Context, perDay int) (time.Time, error) {
 	scope := tenant.FromContext(ctx)
 	day := s.now().UTC().Truncate(24 * time.Hour)
 	err := s.count(ctx, `
@@ -123,22 +130,31 @@ func (s *Service) Take(ctx context.Context, perDay int) error {
 		ON CONFLICT (tenant_id, company_id, day) DO UPDATE SET sent = d.sent + 1 WHERE d.sent + 1 <= $4::int
 		RETURNING sent`, scope.TenantID, scope.CompanyID, day, perDay)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return &Refusal{
+		return time.Time{}, &Refusal{
 			Reason: fmt.Sprintf("The company reached the %d texts it lets itself send in a day. Sending goes on after midnight UTC. To send more, raise the number in Settings, Text messages.", perDay),
 			Again:  day.Add(24 * time.Hour),
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("companytext: count the texts of the company: %w", err)
+		return time.Time{}, fmt.Errorf("companytext: count the texts of the company: %w", err)
 	}
-	return nil
+	return day, nil
 }
 
 // GiveBack takes back the count of a text that did not leave after all.
 func (s *Service) GiveBack(ctx context.Context) {
+	s.GiveBackDay(ctx, s.now().UTC().Truncate(24*time.Hour))
+}
+
+// GiveBackDay refunds one text from the exact UTC day returned by TakeDay.
+func (s *Service) GiveBackDay(ctx context.Context, day time.Time) {
 	scope := tenant.FromContext(ctx)
+	if day.IsZero() {
+		day = s.now()
+	}
+	day = day.UTC().Truncate(24 * time.Hour)
 	if err := s.count(ctx, `UPDATE company_text_days SET sent = GREATEST(sent - 1, 0) WHERE tenant_id = $1 AND company_id = $2 AND day = $3::date RETURNING sent`,
-		scope.TenantID, scope.CompanyID, s.now().UTC()); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		scope.TenantID, scope.CompanyID, day); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		logging.LogInfraFailure(ctx, "companytext.give_back_failed", "companytext.Service.GiveBack", "update", err)
 	}
 }

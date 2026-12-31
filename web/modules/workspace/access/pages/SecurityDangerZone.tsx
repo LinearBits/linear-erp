@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangleIcon, Trash2Icon } from 'lucide-react';
 import { Btn, TextConfirmDialog, useToast } from '@linearbits/sdk/ui';
@@ -17,12 +17,14 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
   const navigate = useNavigate();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const deletingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const restoreDays = useWorkspaceCopies().data?.restoreDays ?? 0;
   const name = workspaceName.trim();
 
   const handleDelete = async () => {
-    if (!name) return;
+    if (!name || busy || deletingRef.current) return;
+    deletingRef.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -37,6 +39,7 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
       setError(errorText(err, 'Could not delete workspace.'));
       setAsking(false);
     } finally {
+      deletingRef.current = false;
       setBusy(false);
     }
   };
@@ -58,7 +61,9 @@ export function DangerZoneSection({ workspaceName }: { readonly workspaceName: s
       </Btn>
       <TextConfirmDialog
         open={asking}
-        onClose={() => setAsking(false)}
+        onClose={() => {
+          if (!busy) setAsking(false);
+        }}
         onConfirm={() => void handleDelete()}
         title={`Delete ${name}?`}
         description={`Everyone loses access at once, in every company. ${restoreUntilText(restoreDays)}`}

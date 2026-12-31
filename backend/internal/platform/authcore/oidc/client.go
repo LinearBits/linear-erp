@@ -52,6 +52,8 @@ func (c Config) Label() string {
 type pendingLogin struct {
 	redirectURI     string
 	tenantWorkspace string
+	issuer          string
+	clientID        string
 	nonce           string
 	expiresAt       time.Time
 	elem            *list.Element
@@ -209,9 +211,13 @@ func (c *Client) BeginLogin(
 	}
 
 	now := time.Now()
+	issuer := strings.TrimRight(strings.TrimSpace(c.cfg.Issuer), "/")
+	clientID := strings.TrimSpace(c.cfg.ClientID)
 	pending := PendingState{
 		RedirectURI:     redirectURI,
 		TenantWorkspace: strings.TrimSpace(tenantWorkspace),
+		Issuer:          issuer,
+		ClientID:        clientID,
 		Nonce:           nonce,
 		ExpiresAt:       now.Add(stateTTL),
 	}
@@ -225,6 +231,8 @@ func (c *Client) BeginLogin(
 		c.putStateLocked(state, pendingLogin{
 			redirectURI:     pending.RedirectURI,
 			tenantWorkspace: pending.TenantWorkspace,
+			issuer:          pending.Issuer,
+			clientID:        pending.ClientID,
 			nonce:           pending.Nonce,
 			expiresAt:       pending.ExpiresAt,
 		}, now)
@@ -256,6 +264,16 @@ type ExchangeResult struct {
 
 // Exchange validates state and exchanges an authorization code for verified email/sub.
 func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeResult, error) {
+	return c.exchange(ctx, state, code, "", false)
+}
+
+// ExchangeForWorkspace validates state (including exact issuer, client_id, and
+// tenant_workspace binding) before exchanging the authorization code.
+func (c *Client) ExchangeForWorkspace(ctx context.Context, state, code, tenantWorkspace string) (*ExchangeResult, error) {
+	return c.exchange(ctx, state, code, tenantWorkspace, true)
+}
+
+func (c *Client) exchange(ctx context.Context, state, code, tenantWorkspace string, checkWorkspace bool) (*ExchangeResult, error) {
 	if !c.Enabled() {
 		return nil, fmt.Errorf("oidc is not configured")
 	}
@@ -288,12 +306,26 @@ func (c *Client) Exchange(ctx context.Context, state, code string) (*ExchangeRes
 		pending = PendingState{
 			RedirectURI:     inMem.redirectURI,
 			TenantWorkspace: inMem.tenantWorkspace,
+			Issuer:          inMem.issuer,
+			ClientID:        inMem.clientID,
 			Nonce:           inMem.nonce,
 			ExpiresAt:       inMem.expiresAt,
 		}
 	}
 	if !ok {
 		return nil, fmt.Errorf("invalid or expired oidc state")
+	}
+
+	expectedIssuer := strings.TrimRight(strings.TrimSpace(c.cfg.Issuer), "/")
+	expectedClientID := strings.TrimSpace(c.cfg.ClientID)
+	if strings.TrimRight(strings.TrimSpace(pending.Issuer), "/") != expectedIssuer || pending.Issuer == "" {
+		return nil, fmt.Errorf("oidc state issuer mismatch")
+	}
+	if strings.TrimSpace(pending.ClientID) != expectedClientID || pending.ClientID == "" {
+		return nil, fmt.Errorf("oidc state client_id mismatch")
+	}
+	if checkWorkspace && strings.TrimSpace(pending.TenantWorkspace) != strings.TrimSpace(tenantWorkspace) {
+		return nil, fmt.Errorf("oidc state tenant_workspace mismatch")
 	}
 
 	provider, oauth2Cfg, err := c.init(ctx, pending.RedirectURI)

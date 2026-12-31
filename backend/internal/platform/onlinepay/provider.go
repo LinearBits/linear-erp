@@ -87,6 +87,9 @@ type CheckoutRequest struct {
 	SuccessURL  string
 	CancelURL   string
 	ExpiresAt   time.Time
+	// ExpiresIn carries the relative lifetime derived from the service clock so
+	// duration-based providers (for example Revolut) stay deterministic in tests.
+	ExpiresIn time.Duration
 }
 
 // Checkout is a page to pay on, at the provider.

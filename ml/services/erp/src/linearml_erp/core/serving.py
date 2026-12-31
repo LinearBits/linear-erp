@@ -31,6 +31,7 @@ from linearml_erp.core.logging import get_logger
 from linearml_erp.core.registry_tasks import get_task
 from linearml_erp.core.schemas import Dataset
 from linearml_erp.core.tenancy import TenantCtx
+from linearml_erp.core.validation import validate_frame
 
 log = get_logger(__name__)
 
@@ -135,6 +136,20 @@ class Predictor:
         loaded = self._load(name, ctx)
         spec = getattr(loaded.task, "spec", None) or FeatureSpec()
         frame = pd.DataFrame(records)
+        required = [*spec.id_cols, *spec.all_features()]
+        missing = [col for col in dict.fromkeys(required) if col not in frame.columns]
+        if missing:
+            raise ValueError(f"Missing required columns for '{name}': {', '.join(missing)}")
+        for col in spec.numeric:
+            raw = frame[col]
+            coerced = pd.to_numeric(raw, errors="coerce")
+            if (raw.notna() & coerced.isna()).any() or raw.map(lambda v: isinstance(v, bool)).any():
+                raise ValueError(f"Invalid numeric values in column '{col}' for '{name}'")
+            frame[col] = coerced
+        try:
+            frame = validate_frame(frame, spec, strict=True)
+        except Exception as exc:
+            raise ValueError(f"Invalid feature records for '{name}': {exc}") from exc
         # ``kind`` is informational here — predict() keys off the spec/columns.
         ds = Dataset(frame=frame, spec=spec, kind="online")
         preds = loaded.task.predict(loaded.model, ds)

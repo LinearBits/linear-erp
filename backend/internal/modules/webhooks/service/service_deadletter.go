@@ -99,6 +99,10 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 	if req.LogID == "" {
 		return types.WebhookActionResponse{}, apperr.Validation("log_id is required")
 	}
+	if _, loaded := s.deadLetterInFlight.LoadOrStore(req.LogID, struct{}{}); loaded {
+		return types.WebhookActionResponse{}, apperr.Conflict("this dead-letter delivery is already being retried")
+	}
+	defer s.deadLetterInFlight.Delete(req.LogID)
 	logRec, err := s.crudPort.Get(ctx, webhookLogEntity, req.LogID)
 	if err != nil {
 		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.get_log_failed", "webhooks.service.RetryDeadLetter", "get_log", err)
@@ -133,7 +137,7 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 		return types.WebhookActionResponse{}, apperr.Validation("the dead-letter entry has no event or payload to resend")
 	}
 	hookURL := crud.Stringify(hook["url"])
-	secret, err := s.resolveHookSecret(crud.Stringify(hook["secret"]))
+	secret, err := s.resolveHookSecretForCtx(ctx, crud.Stringify(hook["secret"]))
 	if err != nil {
 		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.decrypt_secret_failed", "webhooks.service.RetryDeadLetter", "decrypt_secret", err)
 	}

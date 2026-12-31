@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { useErpBootstrap } from '@erp/hooks/useErpSession';
-import { localIsoDay } from '@erp/kit/days';
+import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
+import { companyTimeZone } from '@erp/kit/days';
+import { businessDay } from './endOfDay';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -39,8 +40,8 @@ const warehouseIdOf = (ctx: Record<string, unknown> | null | undefined): string 
 };
 
 /** Whether today is inside the coupon's valid_from..valid_to days in the company's time zone (the server's whole-day rule). */
-export function couponValidToday(coupon: Record<string, unknown>): boolean {
-  const today = localIsoDay();
+export function couponValidToday(coupon: Record<string, unknown>, timeZone?: string): boolean {
+  const today = businessDay(new Date(), timeZone ?? companyTimeZone());
   const from = typeof coupon['valid_from'] === 'string' ? coupon['valid_from'].slice(0, 10) : '';
   const to = typeof coupon['valid_to'] === 'string' ? coupon['valid_to'].slice(0, 10) : '';
   return (!from || today >= from) && (!to || today <= to);
@@ -156,6 +157,7 @@ export function useTillPricing({
     return parsed;
   });
   const bootstrap = useErpBootstrap();
+  const companyZone = useErpCompany()?.timezone;
   const loyaltyEnabled = !bootstrap.data || bootstrap.data.enabledModules.has('loyalty');
   const customer = useErpResource(customerId ? `pos:customer:${customerId}` : null, (signal) =>
     getEntity('Customer', customerId, signal),
@@ -190,9 +192,13 @@ export function useTillPricing({
     ),
   );
 
+  const priceCurrency = rates.data?.currency || companyCurrency || '';
   const lastPrices = useRef(new Map<string, number>());
+  useEffect(() => {
+    lastPrices.current.clear();
+  }, [registerId, priceCurrency]);
   const lastPriceKey = (line: CartLine) =>
-    `${customerId}:${line.productId}:${line.variantId ?? ''}:${reachedTier(line.packTiers, line.quantity)?.units ?? ''}`;
+    `${registerId}:${priceCurrency}:${customerId}:${line.productId}:${line.variantId ?? ''}:${reachedTier(line.packTiers, line.quantity)?.units ?? ''}`;
   const lastKnownPrice = (line: CartLine): number | undefined => {
     const tier = reachedTier(line.packTiers, line.quantity);
     return (
@@ -210,14 +216,14 @@ export function useTillPricing({
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prices.data]);
+  }, [prices.data, registerId, priceCurrency]);
   const offlinePrices = !prices.data && unreachable(prices);
   const priceRows = useMemo((): readonly PriceRow[] => {
     if (!offlinePrices) return prices.data?.items ?? [];
     const saved = catalogLines.map(lastKnownPrice);
     return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offlinePrices, prices.data, catalogLines, customerId]);
+  }, [offlinePrices, prices.data, catalogLines, customerId, registerId, priceCurrency]);
   const reads = [prices, rates, registerContext];
   const readsRef = useRef(reads);
   readsRef.current = reads;
@@ -330,7 +336,7 @@ export function useTillPricing({
       );
       if (trimmedCoupon && res.totalDiscount <= 0 && res.appliedPromotions.length === 0) {
         const couponPage = await listEntities('Coupon', {
-          filter: { code: trimmedCoupon },
+          filter: { code: trimmedCoupon.toUpperCase() },
           size: 5,
           signal,
         });
@@ -338,12 +344,19 @@ export function useTillPricing({
           (c) =>
             !c['archived'] &&
             String(c['status'] ?? '').toLowerCase() === 'active' &&
-            couponValidToday(c) &&
+            couponValidToday(c, companyZone) &&
             String(c['code'] ?? '')
               .trim()
               .toLowerCase() === trimmedCoupon.toLowerCase(),
         );
         if (match) {
+          const maxUses = Number(match['max_uses'] ?? 0);
+          if (maxUses > 0 && Number(match['current_uses'] ?? 0) >= maxUses) {
+            return { ...res, standaloneCouponDiscount: 0, problem: `Coupon "${trimmedCoupon}" has reached its usage limit.` };
+          }
+          if (Number(match['max_uses_per_customer'] ?? 0) > 0 && !customerId) {
+            return { ...res, standaloneCouponDiscount: 0, problem: `Coupon "${trimmedCoupon}" is limited per customer; add the customer to the sale.` };
+          }
           const minOrder = Number(match['min_order_amount'] ?? 0);
           if (minOrder > 0 && promoSubtotal < minOrder) {
             return {
@@ -396,11 +409,12 @@ export function useTillPricing({
         totalDiscount: 0,
         lineDiscounts: [] as readonly number[],
         standaloneCouponDiscount: 0,
-        problem: trimmedCoupon
-          ? err instanceof Error
+        problem:
+          err instanceof Error
             ? err.message
-            : 'Could not validate coupon.'
-          : null,
+            : trimmedCoupon
+              ? 'Could not validate coupon.'
+              : 'Could not check promotions.',
       };
     }
   });
@@ -451,20 +465,27 @@ export function useTillPricing({
   const totals = priced && 'totals' in priced ? priced.totals : null;
   const units = useMemo(() => (priced && 'units' in priced ? priced.units : []), [priced]);
 
+  const promoLineSig = (line: CartLine, unit: number | undefined) =>
+    `${line.key}x${line.quantity}@${unit ?? ''}${line.discount ? `-${line.discount.kind}${line.discount.value}` : ''}`;
   const lastPromo = useRef<{
     readonly customerId: string;
     readonly coupon: string;
+    readonly onlineOrder: boolean;
     readonly discount: number;
-    readonly lineKeys: readonly string[];
+    readonly lineSigs: readonly string[];
   } | null>(null);
   useEffect(() => {
-    if (promos.data)
+    if (promos.data) {
+      const answered = resolvedUnits && 'units' in resolvedUnits ? resolvedUnits.units : [];
       lastPromo.current = {
         customerId,
         coupon: trimmedCoupon,
+        onlineOrder,
         discount: promos.data.totalDiscount,
-        lineKeys: lines.map((line) => line.key),
+        lineSigs: lines.map((line, i) => promoLineSig(line, answered[i])),
       };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [promos.data]);
   const unsettled =
     lines.length > 0 &&
@@ -481,13 +502,14 @@ export function useTillPricing({
       return saved === undefined ? undefined : unitPriceOf(line, saved);
     });
     if (known.includes(undefined)) return { units: known, totals: null };
-    // The last promotions still count while the order they were worked out for only grew.
     const promo = lastPromo.current;
+    const currentSigs = new Set(lines.map((line, i) => promoLineSig(line, known[i])));
     const promoHolds =
       promo !== null &&
       promo.customerId === customerId &&
       promo.coupon === trimmedCoupon &&
-      promo.lineKeys.every((key) => lines.some((line) => line.key === key));
+      promo.onlineOrder === onlineOrder &&
+      promo.lineSigs.every((sig) => currentSigs.has(sig));
     return {
       units: known,
       totals: cartTotals(
@@ -517,6 +539,7 @@ export function useTillPricing({
     cartDiscount,
     customerId,
     trimmedCoupon,
+    onlineOrder,
     orderCharge,
   ]);
   const appliedPromotions = promos.data?.appliedPromotions ?? [];
@@ -527,6 +550,10 @@ export function useTillPricing({
     (rates.data && unreachable(rates) ? null : rates.error) ??
     (totals && unreachable(prices) ? null : prices.error) ??
     (registerContext.data && unreachable(registerContext) ? null : registerContext.error) ??
+    (customerId && !(customer.data && unreachable(customer)) ? customer.error : null) ??
+    (customerId && loyaltyEnabled && !(points.data && unreachable(points))
+      ? points.error
+      : null) ??
     (priced && 'problem' in priced ? priced.problem : null);
 
   return {

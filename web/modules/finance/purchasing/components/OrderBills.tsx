@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSection } from '@erp/components/PageKit';
@@ -11,6 +11,7 @@ import { localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { withPendingApproval } from '@erp/kit/pendingApprovals';
+import { createRetryKey } from '@erp/kit/retryKey';
 import { num, str } from '@erp/kit/supplyStock';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
@@ -192,6 +193,8 @@ function IssueForm({
   readonly onDone: () => void;
 }) {
   const toast = useToast();
+  const submittingRef = useRef(false);
+  const retry = useRef(createRetryKey());
   const [ref, setRef] = useState('');
   const [date, setDate] = useState(localIsoDay());
   const [due, setDue] = useState('');
@@ -201,19 +204,28 @@ function IssueForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy || submittingRef.current) return;
     const amount = Number(total);
     if (!ref.trim()) return setError("Enter the supplier's invoice number.");
+    if (date && due && due < date) {
+      return setError('Due date cannot be earlier than the invoice date.');
+    }
     if (!(amount > 0)) return setError("Enter the total on the supplier's invoice.");
+    const payload = {
+      purchase_order_id: orderId,
+      supplier_invoice_ref: ref.trim(),
+      invoice_date: date || undefined,
+      due_at: due || undefined,
+      total: amount,
+    };
+    submittingRef.current = true;
     setBusy(true);
     setError(null);
     try {
-      const result = await callErpFunction<BillResult>('billPurchaseOrder', {
-        purchase_order_id: orderId,
-        supplier_invoice_ref: ref.trim(),
-        invoice_date: date || undefined,
-        due_at: due || undefined,
-        total: amount,
+      const result = await callErpFunction<BillResult>('billPurchaseOrder', payload, undefined, {
+        idempotencyKey: retry.current.keyFor(JSON.stringify(payload)),
       });
+      retry.current.settle();
       const waiting = (result.bills ?? []).some((b) => b.status === 'draft');
       toast.push(
         waiting
@@ -224,8 +236,10 @@ function IssueForm({
       refreshPurchasing();
       onDone();
     } catch (cause) {
+      retry.current.settle(cause);
       setError(errorText(cause, 'The bills were not issued.'));
     } finally {
+      submittingRef.current = false;
       setBusy(false);
     }
   }
@@ -243,6 +257,7 @@ function IssueForm({
             placeholder="INV-20418"
             name="supplier_invoice_ref"
             value={ref}
+            disabled={busy}
             onChange={(e) => setRef(e.target.value)}
           />
         </Field>
@@ -251,6 +266,7 @@ function IssueForm({
             type="date"
             name="invoice_date"
             value={date}
+            disabled={busy}
             onChange={(e) => setDate(e.target.value)}
           />
         </Field>
@@ -258,7 +274,9 @@ function IssueForm({
           <TextInput
             type="date"
             name="due_at"
+            min={date || undefined}
             value={due}
+            disabled={busy}
             onChange={(e) => setDue(e.target.value)}
           />
         </Field>
@@ -267,6 +285,7 @@ function IssueForm({
             name="total"
             inputMode="decimal"
             value={total}
+            disabled={busy}
             onChange={(e) => setTotal(e.target.value)}
           />
         </Field>

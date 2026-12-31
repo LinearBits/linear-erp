@@ -16,7 +16,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { QrSvg } from '@erp/components/QrSvg';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
+import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
 import { revokePairingCode } from '../lib/posApi';
 import {
   formatPairingCode,
@@ -113,6 +113,8 @@ export function PairSheet({
   const [left, setLeft] = useState(0);
   const [status, setStatus] = useState('pending');
   const [busy, setBusy] = useState(false);
+  const revokingRef = useRef(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [writingNfc, setWritingNfc] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'register'>();
@@ -165,15 +167,19 @@ export function PairSheet({
   };
 
   const revoke = async () => {
-    if (!link) return;
+    if (!link || revokingRef.current) return;
+    revokingRef.current = true;
     setBusy(true);
     try {
       await revokePairingCode(link.linkId);
       setStatus('revoked');
+      setConfirmRevoke(false);
       toast.push('Pairing credential revoked', 'success');
     } catch (err) {
+      setConfirmRevoke(false);
       setError(errorText(err, 'The code was not revoked.'));
     } finally {
+      revokingRef.current = false;
       setBusy(false);
     }
   };
@@ -223,7 +229,7 @@ export function PairSheet({
           {!live ? <DialogShortcutHint label="to generate" className="me-auto" /> : null}
           <SheetCancel>Close</SheetCancel>
           {live ? (
-            <Btn variant="danger" onClick={() => void revoke()} loading={busy}>
+            <Btn variant="danger" onClick={() => setConfirmRevoke(true)} loading={busy}>
               Revoke
             </Btn>
           ) : (
@@ -411,6 +417,18 @@ export function PairSheet({
           </div>
         )}
       </form>
+      <ConfirmDialog
+        open={confirmRevoke && live}
+        title="Revoke this pairing credential?"
+        body="Any terminal that has not claimed it yet will no longer be able to pair with this code."
+        confirmLabel="Revoke"
+        tone="danger"
+        busy={busy}
+        onClose={() => {
+          if (!revokingRef.current) setConfirmRevoke(false);
+        }}
+        onConfirm={() => void revoke()}
+      />
     </Sheet>
   );
 }

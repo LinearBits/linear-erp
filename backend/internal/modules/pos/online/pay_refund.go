@@ -58,7 +58,7 @@ func (s *Service) refund(ctx context.Context, orderID string) error {
 	}
 	decimals := money.Decimals(o.Currency)
 	due, before := o.RefundDue, o.Refunded
-	key := fmt.Sprintf("order:%s:%d:%d", o.ID, money.ToMinor(before, decimals), money.ToMinor(due, decimals))
+	key := orderRefundKey(o.ID, before, due, decimals)
 	back, err := s.pay.Refund(ctx, onlinepay.RefundOrder{
 		Purpose: onlinepay.PurposeOrder, ReferenceID: o.ID, Key: key, Amount: decimal.NewFromFloat(due).Round(int32(decimals)),
 	})
@@ -207,7 +207,8 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 		FROM online_orders
 		WHERE `+unpaidSQL+` OR (refund_due_amount > 0
 			AND (refund_problem = '' OR updated_at < now() - interval '10 minutes'))
-		ORDER BY created_at LIMIT $1`, sweepBatch)
+		ORDER BY (refund_due_amount > 0 AND refund_problem <> '') ASC, updated_at ASC, created_at ASC
+		LIMIT $1`, sweepBatch)
 	if err != nil {
 		return fmt.Errorf("find the online orders whose money needs a look: %w", err)
 	}
@@ -240,7 +241,7 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 		var err error
 		switch {
 		case d.refund:
-			err = s.refund(ctx, d.id)
+			err = s.refundFromSweep(ctx, d.id)
 		default:
 			err = s.follow(ctx, d.id, d.createdAt)
 		}
@@ -249,6 +250,26 @@ func (s *Service) Sweep(ctx context.Context, pool db.Pool) error {
 		}
 	}
 	return s.pay.ProcessRefundJobs(bypassCtx, pool)
+}
+
+func orderRefundKey(orderID string, before, due float64, decimals int) string {
+	return fmt.Sprintf("order:%s:%d:%d", orderID, money.ToMinor(before, decimals), money.ToMinor(due, decimals))
+}
+
+func (s *Service) refundFromSweep(ctx context.Context, orderID string) error {
+	o, err := s.load(ctx, orderID, false)
+	if err != nil || o.RefundDue <= 0 {
+		return err
+	}
+	key := orderRefundKey(o.ID, o.Refunded, o.RefundDue, money.Decimals(o.Currency))
+	exhausted, err := s.pay.AutoRefundExhausted(ctx, key)
+	if err != nil {
+		return err
+	}
+	if exhausted {
+		return nil
+	}
+	return s.refund(ctx, orderID)
 }
 
 // follow moves an unpaid order on: called off when its time is over, else the

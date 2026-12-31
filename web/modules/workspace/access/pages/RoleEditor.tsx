@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SaveIcon } from 'lucide-react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -68,6 +68,7 @@ export function RoleEditor({
   const [draft, setDraft] = useState(settings);
   const [tab, setTab] = useState<Tab>('permissions');
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const dirty = !sameSettings(draft, initial);
 
@@ -77,6 +78,8 @@ export function RoleEditor({
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
   const save = async () => {
+    if (savingRef.current || saving) return;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -94,6 +97,7 @@ export function RoleEditor({
       const refused = refusedTab(err);
       if (refused) setTab(refused);
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

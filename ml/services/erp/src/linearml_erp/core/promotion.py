@@ -23,9 +23,7 @@ class PromotionDecision:
 
 def _finite_metric(metrics: Mapping[str, Any], name: str) -> float | None:
     raw = metrics.get(name)
-    if isinstance(raw, bool):
-        return float(raw)
-    if not isinstance(raw, (int, float)):
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
         return None
     value = float(raw)
     return value if math.isfinite(value) else None

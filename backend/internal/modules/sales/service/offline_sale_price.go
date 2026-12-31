@@ -97,16 +97,28 @@ func (q *queuedPrices) load(ctx context.Context) error {
 	for _, item := range q.p.Items {
 		ids = append(ids, item.ProductID)
 	}
-	rows, _, err := q.repo.List(ctx, "PriceHistory", map[string]any{
+	filter := map[string]any{
 		"tenant_id": q.p.TenantID, "company_id": q.p.CompanyID,
-		"product_id":   map[string]any{"$in": ids},
-		"effective_at": map[string]any{"$gte": q.p.QueuedAt.Add(-offlineTillWindow).UTC().Format(time.RFC3339)},
+		"product_id": map[string]any{"$in": ids},
+		"effective_at": map[string]any{
+			"$gte": q.p.QueuedAt.Add(-offlineTillWindow).UTC().Format(time.RFC3339),
+			"$lte": q.p.QueuedAt.UTC().Format(time.RFC3339),
+		},
 		"__skip_total": true,
-	}, 500, 0)
-	if err != nil {
-		return err
 	}
-	q.changes, q.loaded = rows, true
+	const pageSize int32 = 500
+	var all []map[string]any
+	for offset := int32(0); ; offset += pageSize {
+		rows, _, err := q.repo.List(ctx, "PriceHistory", filter, pageSize, offset)
+		if err != nil {
+			return err
+		}
+		all = append(all, rows...)
+		if int32(len(rows)) < pageSize {
+			break
+		}
+	}
+	q.changes, q.loaded = all, true
 	return nil
 }
 

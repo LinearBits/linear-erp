@@ -211,7 +211,7 @@ func (s *DefaultWebhookService) processDelivery(ctx context.Context, item map[st
 	effectiveMaxRetries := clampRetryBudget(conv.ToInt(item["max_retries"]))
 
 	// Decrypt the at-rest HMAC secret only at delivery time.
-	secret, err := s.crypto.decrypt(storedSecret)
+	secret, err := s.resolveHookSecretForCtx(ctx, storedSecret)
 	if err != nil {
 		// Bounded, recoverable failure: a decrypt error (rotated/missing key)
 		// must not wedge the row in an infinite poll loop. Advance the attempt

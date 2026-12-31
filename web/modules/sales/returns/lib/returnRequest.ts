@@ -245,9 +245,16 @@ export function checkReceive(
   const itemErrors: Record<string, string> = {};
   const remaining: Record<string, number> = {};
   let arrived = 0;
+  const sourceByLine = source ? new Map(source.map((line) => [line.line, line])) : null;
   const lines = items.map((item) => {
-    const units = unitsOf(item.sourceLine === null ? undefined : source?.[item.sourceLine]);
+    const units = unitsOf(
+      item.sourceLine === null ? undefined : sourceByLine?.get(item.sourceLine),
+    );
     const named = new Set<string>();
+    const batchAllocated = new Map<string, number>();
+    const batchAvailable = new Map(
+      (units?.batches ?? []).map((batch) => [batch.batchNumber, batch.quantity]),
+    );
     let total = 0;
     const parts = (draft[item.id] ?? []).flatMap((part) => {
       const key = `${item.id}:${part.key}`;
@@ -262,8 +269,18 @@ export function checkReceive(
       const wrong = units && chosen ? picksError(units, chosen, quantity) : null;
       const twice = chosen?.serials.find((serial) => named.has(serial));
       chosen?.serials.forEach((serial) => named.add(serial));
+      let overBatch: string | null = null;
+      for (const batch of chosen?.batches ?? []) {
+        const next = round((batchAllocated.get(batch.batch_number) ?? 0) + batch.quantity);
+        batchAllocated.set(batch.batch_number, next);
+        const most = batchAvailable.get(batch.batch_number);
+        if (!overBatch && most !== undefined && next > most + 0.00005) {
+          overBatch = `Only ${returnQuantity(most)} of batch ${batch.batch_number} can be taken across all parts.`;
+        }
+      }
       if (wrong) errors[key] = { units: wrong };
       else if (twice) errors[key] = { units: `${twice} is chosen for another part already.` };
+      else if (overBatch) errors[key] = { units: overBatch };
       return [
         {
           quantity,

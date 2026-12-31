@@ -87,3 +87,22 @@ func TestDocumentUpdateAcceptsTheStoredRecord(t *testing.T) {
 		t.Fatal("a new document must not carry a lock")
 	}
 }
+
+func TestDocumentNonAuthorEditResetsApproval(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Document", map[string]any{
+		"id": "d2", "tenant_id": "t1", "company_id": "c1", "title": "Approved Policy", "content": "original",
+		"status": "published", "approval_status": "approved", "author_id": "author", "created_by_id": "author",
+	})
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
+	docs := NewDocumentService(deps)
+	editor := tenant.WithScope(context.Background(), tenant.Scope{UserID: "other-editor", TenantID: "t1", CompanyID: "c1"})
+
+	updated, err := docs.Update(editor, "d2", map[string]any{"content": "tampered"})
+	if err != nil {
+		t.Fatalf("update document: %v", err)
+	}
+	if updated["approval_status"] != "pending_review" {
+		t.Fatalf("approval_status = %v, want pending_review after non-author edit", updated["approval_status"])
+	}
+}

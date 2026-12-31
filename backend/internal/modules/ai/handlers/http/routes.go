@@ -208,13 +208,37 @@ func (h *Routes) Mount(r interface {
 				return
 			}
 			q := req.URL.Query()
+			task := strings.TrimSpace(q.Get("task"))
+			entityType := strings.TrimSpace(q.Get("entity_type"))
+			if task != "" {
+				res, ok := aitypes.PredictionTaskResource(task)
+				if !ok {
+					platformhttp.RespondError(w, req, apperr.Forbidden("unknown or disallowed prediction task"))
+					return
+				}
+				if err := h.authz.CheckPermission(ctx, res, plugincaps.ActionView); err != nil {
+					platformhttp.RespondError(w, req, err)
+					return
+				}
+			}
+			if entityType != "" {
+				res, ok := aitypes.PredictionEntityResource(entityType)
+				if !ok {
+					platformhttp.RespondError(w, req, apperr.Forbidden("unknown or disallowed prediction entity type"))
+					return
+				}
+				if err := h.authz.CheckPermission(ctx, res, plugincaps.ActionView); err != nil {
+					platformhttp.RespondError(w, req, err)
+					return
+				}
+			}
 			limit := 50
 			if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
 				if n, err := strconv.Atoi(raw); err == nil && n > 0 && n <= 200 {
 					limit = n
 				}
 			}
-			rows, err := h.predictions.List(ctx, q.Get("task"), q.Get("entity_type"), q.Get("entity_id"), limit)
+			rows, err := h.predictions.List(ctx, task, entityType, q.Get("entity_id"), limit)
 			if err != nil {
 				platformhttp.RespondError(w, req, err)
 				return

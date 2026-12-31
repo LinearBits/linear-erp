@@ -131,7 +131,7 @@ function sessionUnsynced(entries: readonly OfflineQueueEntry[], sessionId: strin
  */
 async function queuedOffline(registerId: string, sessionId: string): Promise<QueuedOffline> {
   if (!registerId) return { waiting: 0, conflicts: 0 };
-  const rows = await listOfflineEntries(registerId).catch(() => []);
+  const rows = await listOfflineEntries(registerId);
   return sessionUnsynced(rows, sessionId);
 }
 
@@ -174,23 +174,33 @@ export function CloseTillSheet({
   const [recount, setRecount] = useState<boolean | null>(null);
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
+  const closingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const fields = useFieldErrors<'counted'>();
   const registerId = String(session['register_id'] ?? '');
-  const [queued, setQueued] = useState<QueuedOffline>({
-    waiting: 0,
-    conflicts: 0,
-  });
+  const [queued, setQueued] = useState<QueuedOffline | null>(null);
+  const [queueError, setQueueError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
-  const refreshQueued = useCallback(async () => {
-    const next = await queuedOffline(registerId, id);
-    setQueued(next);
-    return next;
+  const refreshQueued = useCallback(async (): Promise<QueuedOffline | null> => {
+    try {
+      const next = await queuedOffline(registerId, id);
+      setQueued(next);
+      setQueueError(null);
+      return next;
+    } catch (err) {
+      setQueued(null);
+      setQueueError(errorText(err, 'Could not read the offline queue on this device.'));
+      return null;
+    }
   }, [registerId, id]);
   useEffect(() => {
     void refreshQueued();
   }, [refreshQueued]);
-  const blocked = unsyncedCloseBlock(queued);
+  const blocked = queueError
+    ? `Could not verify offline queue on this device (${queueError}). Retry before closing.`
+    : queued
+      ? unsyncedCloseBlock(queued)
+      : null;
 
   const syncQueued = async () => {
     setSyncing(true);
@@ -236,8 +246,9 @@ export function CloseTillSheet({
   const money = (n: number) => formatMoney(n, currency);
 
   const submit = async (approvalToken?: string) => {
-    if (!id) return;
+    if (!id || closingRef.current) return;
     if (value === null) return fields.fail('counted', 'Enter the cash you counted in the drawer.');
+    closingRef.current = true;
     fields.clear();
     setBusy(true);
     setApproval(null);
@@ -245,7 +256,12 @@ export function CloseTillSheet({
     try {
       // A sale saved offline on this till books into its session when it syncs: closed
       // first, it books as a late sale outside the shift being counted.
-      const block = unsyncedCloseBlock(await refreshQueued());
+      const checked = await refreshQueued();
+      if (!checked) {
+        setError('Could not verify offline queue on this device. Retry before closing.');
+        return;
+      }
+      const block = unsyncedCloseBlock(checked);
       if (block) {
         setError(block);
         return;
@@ -284,6 +300,7 @@ export function CloseTillSheet({
         setError(errorText(err, 'The till did not close.'));
       }
     } finally {
+      closingRef.current = false;
       setBusy(false);
     }
   };
@@ -333,16 +350,28 @@ export function CloseTillSheet({
           className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-warn')}
         >
           <span className="min-w-0 flex-1">{blocked}</span>
-          {queued.waiting > 0 && (
+          {queueError ? (
             <Btn
               size="sm"
               variant="ghost"
               disabled={syncing || busy}
-              aria-busy={syncing}
-              onClick={() => void syncQueued()}
+              onClick={() => void refreshQueued()}
             >
-              Sync now
+              Retry
             </Btn>
+          ) : (
+            queued &&
+            queued.waiting > 0 && (
+              <Btn
+                size="sm"
+                variant="ghost"
+                disabled={syncing || busy}
+                aria-busy={syncing}
+                onClick={() => void syncQueued()}
+              >
+                Sync now
+              </Btn>
+            )
           )}
         </div>
       )}

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -122,6 +123,13 @@ func TestTheTimesheetRuleSetsLimitAndRate(t *testing.T) {
 	}
 	if got := rules.limitOf(map[string]any{}); *got.daily != 8 || got.multiplier != 1.5 {
 		t.Fatalf("a timesheet the rule did not decide keeps the settings: %+v", got)
+	}
+	// Negative, NaN, or Inf threshold hours fall back to settings instead of producing negative normal hours.
+	for _, bad := range []float64{-2, math.NaN(), math.Inf(1)} {
+		got := rules.limitOf(sheet(bad, 2))
+		if got.daily == nil || *got.daily != 8 || got.multiplier != 1.5 {
+			t.Fatalf("bad threshold %v was accepted: %+v", bad, got)
+		}
 	}
 }
 

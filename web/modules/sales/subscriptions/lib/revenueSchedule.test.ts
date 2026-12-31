@@ -73,6 +73,10 @@ describe('revenue schedule', () => {
       { day: '2027-03-31', amount: 83.33 },
     ]);
     expect(upcomingRecognition([line('2027-02-28', 1), line('2027-03-31', 1)], 1)).toHaveLength(1);
+    expect(upcomingRecognition([line('2027-02-28', 0.002)], 6, 3)).toEqual([
+      { day: '2027-02-28', amount: 0.002 },
+    ]);
+    expect(upcomingRecognition([line('2027-02-28', 0.4)], 6, 0)).toEqual([]);
   });
 
   it('shows the schedule only when there is spread revenue', () => {

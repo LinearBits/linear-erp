@@ -72,11 +72,28 @@ func (s *DefaultService) stampPaymentWithholding(ctx context.Context, doc map[st
 	}
 	amount := conv.ToFloat64(doc["amount"])
 	base, hasBase := conv.AsFloat64(doc["withholding_base"])
-	if !sent || !hasBase {
-		invoice, err := s.withholdingInvoice(ctx, resolved, doc["reference_type"], crud.Stringify(doc["reference_id"]))
+	var invoice map[string]any
+	if kind.MinimumAmount > 0 || !sent || !hasBase {
+		invoice, err = s.withholdingInvoice(ctx, resolved, doc["reference_type"], crud.Stringify(doc["reference_id"]))
 		if err != nil {
 			return err
 		}
+	}
+	if kind.MinimumAmount > 0 {
+		currency, whole, rate := crud.Stringify(doc["currency"]), amount, conv.ToFloat64(doc["exchange_rate"])
+		if invoice != nil {
+			currency, rate = crud.Stringify(invoice["currency"]), conv.ToFloat64(invoice["exchange_rate"])
+			whole = conv.ToFloat64(invoice["total"]) - conv.ToFloat64(invoice["tax"])
+		}
+		inBase, err := s.approvalAmount(ctx, resolved.TenantID, resolved.CompanyID, currency, whole, rate, "The payment")
+		if err != nil {
+			return err
+		}
+		if inBase < kind.MinimumAmount {
+			return apperr.Validation("The payment is below the minimum amount for this withholding type.").WithDetails(map[string]any{"field": "withholding_amount"})
+		}
+	}
+	if !sent || !hasBase {
 		quotedBase, quoted := withholdingOn(*kind, invoice, amount, decimals)
 		if !hasBase {
 			base = quotedBase
@@ -98,9 +115,13 @@ func (s *DefaultService) stampPaymentWithholding(ctx context.Context, doc map[st
 		return apperr.Validation("The amount before tax must be at least the tax deducted and at most the payment.").WithDetails(map[string]any{"field": "withholding_base"})
 	}
 	doc["withholding_rate"] = kind.Rate
-	if day := strings.TrimSpace(crud.Stringify(doc["withholding_certificate_date"])); day != "" && len(day) == len(time.DateOnly) {
-		if _, err := time.Parse(time.DateOnly, day); err != nil {
-			return apperr.Validation("withholding_certificate_date must be a YYYY-MM-DD date")
+	switch raw := doc["withholding_certificate_date"].(type) {
+	case nil, time.Time, *time.Time:
+	default:
+		if day := strings.TrimSpace(crud.Stringify(raw)); day != "" {
+			if _, err := time.Parse(time.DateOnly, day); err != nil {
+				return apperr.Validation("withholding_certificate_date must be a YYYY-MM-DD date")
+			}
 		}
 	}
 	return nil

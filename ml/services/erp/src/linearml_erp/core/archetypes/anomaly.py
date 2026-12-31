@@ -102,20 +102,45 @@ class AnomalyTask(BaseTask):
                 "evaluation_validation_rows": float(len(validation)),
                 "evaluation_test_rows": float(len(test)),
             }
-        x = self._numeric(ds)
-        model.get_layer("norm").adapt(x)
-        model.fit(x, x, epochs=cfg.epochs, batch_size=cfg.batch_size, verbose=0)
-        err = np.mean((model.predict(x, verbose=0) - x) ** 2, axis=1)
-        self._threshold = float(np.quantile(err, self.quantile))
-        return model, {"recon_mse": float(err.mean()), "threshold": self._threshold}
+        train, validation, test = _unsupervised_split(ds, cfg)
+        x_train = self._numeric(ds, train)
+        model.get_layer("norm").adapt(x_train)
+        x_val = self._numeric(ds, validation) if len(validation) else None
+        model.fit(
+            x_train,
+            x_train,
+            validation_data=(x_val, x_val) if x_val is not None else None,
+            epochs=cfg.epochs,
+            batch_size=cfg.batch_size,
+            verbose=0,
+        )
+        threshold_frame = validation if len(validation) else train
+        x_threshold = self._numeric(ds, threshold_frame)
+        thr_err = np.mean((model.predict(x_threshold, verbose=0) - x_threshold) ** 2, axis=1)
+        self._threshold = float(np.quantile(thr_err, self.quantile))
+        eval_frame = test if len(test) else validation if len(validation) else train
+        x_eval = self._numeric(ds, eval_frame)
+        err = np.mean((model.predict(x_eval, verbose=0) - x_eval) ** 2, axis=1)
+        return model, {
+            "recon_mse": float(err.mean()),
+            "threshold": self._threshold,
+            "training_rows": float(len(train)),
+            "evaluation_validation_rows": float(len(validation)),
+            "evaluation_test_rows": float(len(test)),
+        }
 
     def predict(self, model: Any, ds: Dataset) -> Predictions:
+        if not hasattr(self, "_threshold") or self._threshold is None:
+            raise RuntimeError(
+                f"Anomaly threshold is unset for '{self.name}'. "
+                "Fit or load the model before predicting."
+            )
+        thr = float(self._threshold)
         x = self._numeric(ds)
         if getattr(model, "_linearml_engine", None) == "sklearn-anomaly":
             err = self._anomaly_scores(model, x)
         else:
             err = np.mean((model.predict(x, verbose=0) - x) ** 2, axis=1)
-        thr = getattr(self, "_threshold", float(np.quantile(err, self.quantile)))
         out = _ids_frame(ds)
         out["anomaly_score"] = err
         out["is_anomaly"] = (err >= thr).astype(int)

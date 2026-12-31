@@ -22,6 +22,7 @@ import { DateText } from './ListParts';
 export interface Membership {
   readonly member: ErpRecord;
   readonly tier: ErpRecord | null;
+  readonly tierError?: string | undefined;
 }
 
 function Detail({ label, children }: { readonly label: string; readonly children: ReactNode }) {
@@ -84,7 +85,15 @@ function MembershipSection({
       ) : membership.data ? (
         <ErpGrid as="dl" min="7rem">
           <Detail label="Tier">
-            {membership.data.tier ? pickRecordLabel(membership.data.tier) : ''}
+            {membership.data.tier ? (
+              pickRecordLabel(membership.data.tier)
+            ) : membership.data.tierError ? (
+              <span role="alert" className="text-warn">
+                {membership.data.tierError}
+              </span>
+            ) : (
+              ''
+            )}
           </Detail>
           <Detail label="Status">
             <StatusChip option={optionFor(MEMBER_STATUSES, membership.data.member['status'])} />

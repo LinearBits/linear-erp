@@ -130,7 +130,10 @@ export function useEntityTableBulkAndExport({
   };
 
   const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
   const exportCsv = async (selection?: readonly ErpRecord[], format: ExportFormat = 'csv') => {
+    if (exportingRef.current) return;
+    exportingRef.current = true;
     setExporting(true);
     try {
       const records: ErpRecord[] = [];
@@ -234,11 +237,13 @@ export function useEntityTableBulkAndExport({
     } catch (err) {
       toast.push(errorText(err, 'Could not export.'), 'error');
     } finally {
+      exportingRef.current = false;
       setExporting(false);
     }
   };
 
   const [bulkBusy, setBulkBusy] = useState<string | null>(null);
+  const bulkRunningRef = useRef(false);
   const [bulkConfirm, setBulkConfirm] = useState<{
     readonly action: ErpEntityAction | null;
     /** Ticked rows the step's `when` leaves out. */
@@ -263,38 +268,44 @@ export function useEntityTableBulkAndExport({
     work: (record: ErpRecord) => Promise<unknown>,
     action?: ErpEntityAction | null,
   ) => {
-    const targets = bulkTargets(action);
-    const skipped = skippedNote(selectedRows.length - targets.length, action?.unavailableReason);
-    const succeeded = new Set<string>();
-    let done = 0;
-    const failures: string[] = [];
-    for (const [index, record] of targets.entries()) {
-      setBulkBusy(`${label}: ${index + 1} of ${targets.length}…`);
-      try {
-        await work(record);
-        succeeded.add(String(record.id));
-        done += 1;
-      } catch (err) {
-        failures.push(`${recordTitle(record)}: ${errorText(err, 'failed')}`);
+    if (bulkRunningRef.current) return;
+    bulkRunningRef.current = true;
+    try {
+      const targets = bulkTargets(action);
+      const skipped = skippedNote(selectedRows.length - targets.length, action?.unavailableReason);
+      const succeeded = new Set<string>();
+      let done = 0;
+      const failures: string[] = [];
+      for (const [index, record] of targets.entries()) {
+        setBulkBusy(`${label}: ${index + 1} of ${targets.length}…`);
+        try {
+          await work(record);
+          succeeded.add(String(record.id));
+          done += 1;
+        } catch (err) {
+          failures.push(`${recordTitle(record)}: ${errorText(err, 'failed')}`);
+        }
       }
+      invalidateAfterWrite();
+      if (selectionScopeRef.current === selectionScope) {
+        lastTick.current = null;
+        setSelected((current) => new Set([...current].filter((key) => !succeeded.has(key))));
+      }
+      if (failures.length === 0)
+        toast.push(
+          `${label}: ${done} ${done === 1 ? nounInSentence(surface.noun) : 'records'}${skipped ? `. ${skipped}` : ''}`,
+          'success',
+        );
+      else
+        toast.push(
+          `${label}: ${done} done, ${failures.length} not — ${failures[0]}${failures.length > 1 ? ` (+${failures.length - 1} more)` : ''}${skipped ? `. ${skipped}` : ''}`,
+          'error',
+        );
+    } finally {
+      bulkRunningRef.current = false;
+      setBulkBusy(null);
+      setBulkConfirm(null);
     }
-    setBulkBusy(null);
-    setBulkConfirm(null);
-    invalidateAfterWrite();
-    if (selectionScopeRef.current === selectionScope) {
-      lastTick.current = null;
-      setSelected((current) => new Set([...current].filter((key) => !succeeded.has(key))));
-    }
-    if (failures.length === 0)
-      toast.push(
-        `${label}: ${done} ${done === 1 ? nounInSentence(surface.noun) : 'records'}${skipped ? `. ${skipped}` : ''}`,
-        'success',
-      );
-    else
-      toast.push(
-        `${label}: ${done} done, ${failures.length} not — ${failures[0]}${failures.length > 1 ? ` (+${failures.length - 1} more)` : ''}${skipped ? `. ${skipped}` : ''}`,
-        'error',
-      );
   };
   const startBulkAction = (action: ErpEntityAction) => {
     const skipped = selectedRows.length - bulkTargets(action).length;

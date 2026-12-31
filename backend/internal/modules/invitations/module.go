@@ -40,6 +40,7 @@ func init() {
 			inviteAppBase(deps.Config.AppBaseURL, deps.Config.AppBaseDomain),
 		).WithWorkspaceAddresses(pluginkit.SystemLookupFromRegistry(deps.Registry), deps.Config.AppBaseURL, deps.Config.AppBaseDomain).
 			WithAudit(deps.Audit).
+			WithMailQueue(deps.Mail).
 			WithInviterAuthorization(pluginkit.AuthorizationFromRegistry(deps.Registry)).
 			WithAccountSetup(pluginkit.AuthServiceFromRegistry(deps.Registry))
 		return NewModule(deps, svc)

@@ -7,12 +7,15 @@ import (
 	aitypes "github.com/LinearBits/linear-erp/internal/modules/ai/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// PredictionReader exposes read-only access to erp.ml_predictions under RLS.
+// PredictionReader exposes read-only access to erp.ml_predictions under RLS
+// and per-task/per-entity RBAC enforcement.
 type PredictionReader struct {
-	pool db.Pool
+	pool  db.Pool
+	authz plugincaps.AuthorizationPort
 }
 
 // NewPredictionReader constructs a PredictionReader backed by pool.
@@ -21,6 +24,59 @@ func NewPredictionReader(pool db.Pool) *PredictionReader {
 		return nil
 	}
 	return &PredictionReader{pool: pool}
+}
+
+// WithAuthz attaches the authorization port used to enforce per-task and
+// per-entity RBAC checks on prediction reads.
+func (r *PredictionReader) WithAuthz(authz plugincaps.AuthorizationPort) *PredictionReader {
+	if r != nil {
+		r.authz = authz
+	}
+	return r
+}
+
+func isTenantWidePredictionScope(scope tenant.Scope) bool {
+	return scope.IsSuperAdmin() || tenant.IsPlatformAdminRole(scope.Role) || tenant.IsTenantAdminRole(scope.Role)
+}
+
+func (r *PredictionReader) authorizeTask(ctx context.Context, task string) error {
+	if r.authz == nil {
+		return apperr.Forbidden("predictions authorization is not configured")
+	}
+	res, ok := aitypes.PredictionTaskResource(task)
+	if !ok {
+		return apperr.Forbidden("unknown or disallowed prediction task")
+	}
+	return r.authz.CheckPermission(ctx, res, plugincaps.ActionView)
+}
+
+func (r *PredictionReader) authorizeEntity(ctx context.Context, entityType string) error {
+	if r.authz == nil {
+		return apperr.Forbidden("predictions authorization is not configured")
+	}
+	res, ok := aitypes.PredictionEntityResource(entityType)
+	if !ok {
+		return apperr.Forbidden("unknown or disallowed prediction entity type")
+	}
+	return r.authz.CheckPermission(ctx, res, plugincaps.ActionView)
+}
+
+func (r *PredictionReader) allowedTasks(ctx context.Context) ([]string, error) {
+	if r.authz == nil {
+		return nil, apperr.Forbidden("predictions authorization is not configured")
+	}
+	probe := plugincaps.WithSilentPermissionCheck(ctx)
+	var allowed []string
+	for _, task := range aitypes.KnownPredictionTasks() {
+		res, ok := aitypes.PredictionTaskResource(task)
+		if !ok {
+			continue
+		}
+		if r.authz.CheckPermission(probe, res, plugincaps.ActionView) == nil {
+			allowed = append(allowed, task)
+		}
+	}
+	return allowed, nil
 }
 
 // List returns recent predictions filtered by optional task, entity_type, and entity_id.
@@ -32,22 +88,49 @@ func (r *PredictionReader) List(ctx context.Context, task, entityType, entityID 
 	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
 		return nil, apperr.Forbidden("predictions require a company scope")
 	}
+	task = strings.TrimSpace(task)
+	entityType = strings.TrimSpace(entityType)
+	entityID = strings.TrimSpace(entityID)
+
+	var tasks []string
+	if task != "" {
+		if err := r.authorizeTask(ctx, task); err != nil {
+			return nil, err
+		}
+		tasks = []string{strings.ToLower(task)}
+	} else {
+		var err error
+		tasks, err = r.allowedTasks(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if entityType != "" {
+		if err := r.authorizeEntity(ctx, entityType); err != nil {
+			return nil, err
+		}
+	}
+	if len(tasks) == 0 {
+		return []aitypes.PredictionRecord{}, nil
+	}
+
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
+	tenantWide := isTenantWidePredictionScope(scope)
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, task, COALESCE(entity_type, ''), COALESCE(entity_id, ''), value, score, payload, created_at
 		FROM ml_predictions
 		WHERE tenant_id = $1::uuid
-		  AND (company_id IS NULL OR company_id = '' OR company_id = $2)
-		  AND ($3 = '' OR task = $3)
+		  AND (company_id = $2 OR ($6::boolean AND (company_id IS NULL OR company_id = '')))
+		  AND lower(task) = ANY($3::text[])
 		  AND ($4 = '' OR entity_type = $4)
 		  AND ($5 = '' OR entity_id = $5)
 		ORDER BY created_at DESC, id DESC
-		LIMIT $6`,
+		LIMIT $7`,
 		scope.TenantID, scope.CompanyID,
-		strings.TrimSpace(task), strings.TrimSpace(entityType), strings.TrimSpace(entityID),
-		limit,
+		tasks, entityType, entityID,
+		tenantWide, limit,
 	)
 	if err != nil {
 		return nil, err
@@ -73,6 +156,14 @@ func (r *PredictionReader) Summary(ctx context.Context) ([]aitypes.PredictionTas
 	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
 		return nil, apperr.Forbidden("prediction summary requires a company scope")
 	}
+	tasks, err := r.allowedTasks(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(tasks) == 0 {
+		return []aitypes.PredictionTaskSummary{}, nil
+	}
+	tenantWide := isTenantWidePredictionScope(scope)
 	rows, err := r.pool.Query(ctx, `
 		SELECT task,
 		       count(*)::bigint AS row_count,
@@ -82,11 +173,12 @@ func (r *PredictionReader) Summary(ctx context.Context) ([]aitypes.PredictionTas
 		       max(created_at) AS latest_at
 		FROM ml_predictions
 		WHERE tenant_id = $1::uuid
-		  AND (company_id IS NULL OR company_id = '' OR company_id = $2)
+		  AND (company_id = $2 OR ($4::boolean AND (company_id IS NULL OR company_id = '')))
+		  AND lower(task) = ANY($3::text[])
 		GROUP BY task
 		ORDER BY max(created_at) DESC, task ASC
 		LIMIT 50`,
-		scope.TenantID, scope.CompanyID,
+		scope.TenantID, scope.CompanyID, tasks, tenantWide,
 	)
 	if err != nil {
 		return nil, err

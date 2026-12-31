@@ -214,4 +214,21 @@ describe('CloseTillSheet', () => {
     expect(await screen.findByText(/was refused\. A supervisor resolves it/)).toBeTruthy();
     expect(closeTill).not.toHaveBeenCalled();
   });
+
+  it('blocks closing when the offline queue cannot be read from IndexedDB', async () => {
+    vi.mocked(fetchTillSummary).mockResolvedValue(summary);
+    vi.mocked(listOfflineEntries).mockRejectedValue(new Error('IndexedDB blocked'));
+    render(
+      <CloseTillSheet
+        session={{ id: 'sess-1', register_id: 'reg-1', register_name: 'Front till' }}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText(/Could not verify offline queue on this device.*IndexedDB blocked/),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/counted/i), { target: { value: '120' } });
+    fireEvent.submit(document.querySelector('form')!);
+    expect(closeTill).not.toHaveBeenCalled();
+  });
 });

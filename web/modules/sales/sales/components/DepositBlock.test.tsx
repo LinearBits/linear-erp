@@ -215,7 +215,12 @@ describe('the deposit of an order', () => {
     show({ paid: 0 });
     fireEvent.click(button('Use on its invoices'));
     await waitFor(() =>
-      expect(call).toHaveBeenCalledWith('applyOrderDeposits', { sales_order_id: 'so-1' }),
+      expect(call).toHaveBeenCalledWith(
+        'applyOrderDeposits',
+        { sales_order_id: 'so-1' },
+        undefined,
+        expect.objectContaining({ idempotencyKey: expect.any(String) }),
+      ),
     );
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('unpaid invoices'), 'success');
   });

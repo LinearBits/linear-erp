@@ -126,13 +126,13 @@ func (t mlPredictionsTool) Execute(ctx context.Context, input json.RawMessage) (
 	if limit <= 0 || limit > 50 {
 		limit = 20
 	}
-	summary, err := t.reader.Summary(ctx)
+	rows, err := t.reader.List(ctx, asked.Task, asked.EntityType, "", limit)
 	if err != nil {
 		failure := lookupFailure(err)
 		t.log.record(mlPredictionsToolName, input, lookupOutcome{failure: failure})
 		return nil, errors.New(failure)
 	}
-	rows, err := t.reader.List(ctx, asked.Task, asked.EntityType, "", limit)
+	summary, err := t.reader.Summary(ctx)
 	if err != nil {
 		failure := lookupFailure(err)
 		t.log.record(mlPredictionsToolName, input, lookupOutcome{failure: failure})

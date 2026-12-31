@@ -156,16 +156,18 @@ export default function AssetsHubPage() {
   const postedReadable = Boolean(scheduleId && scheduleAssetId) && canViewEntries;
   const projection = useMemo(
     () =>
-      scheduleProjection(
-        schedule,
-        scheduleAsset,
-        {
-          readable: postedReadable,
-          entries: entries.data?.truncated ? undefined : entries.data?.items,
-        },
-        decimals,
-      ),
-    [schedule, scheduleAsset, entries.data, postedReadable, decimals],
+      postedReadable && entries.error
+        ? null
+        : scheduleProjection(
+            schedule,
+            scheduleAsset,
+            {
+              readable: postedReadable,
+              entries: entries.data?.truncated ? undefined : entries.data?.items,
+            },
+            decimals,
+          ),
+    [schedule, scheduleAsset, entries.data, entries.error, postedReadable, decimals],
   );
   // The run posts every active schedule; past the schedules read, count them on the server.
   const schedulesCut = Boolean(schedules.data && schedules.data.total > scheduleList.length);
@@ -194,7 +196,10 @@ export default function AssetsHubPage() {
   const loadFailed = Boolean(assets.error && !assets.data);
   const panelReads = [schedules, activeCount, latest, entries];
   const reads = [assets, ...panelReads];
-  const refreshFailed = reads.filter((read) => read.error && read.data);
+  const failedReads = [
+    ...(assets.error && !loadFailed ? [assets] : []),
+    ...panelReads.filter((read) => read.error),
+  ];
   const newAssetTo = can('fixedasset:create')
     ? `${erpModulePath('assets', 'register')}?new=1`
     : undefined;
@@ -264,13 +269,13 @@ export default function AssetsHubPage() {
           </KpiRow>
         )}
 
-        {!loadFailed && refreshFailed.length > 0 && (
+        {!loadFailed && failedReads.length > 0 && (
           <RefreshFailed
             quiet
             what="the latest figures"
-            error={refreshFailed[0]?.error}
+            error={failedReads[0]?.error}
             onRetry={() => {
-              for (const read of refreshFailed) read.reload();
+              for (const read of failedReads) read.reload();
             }}
           />
         )}

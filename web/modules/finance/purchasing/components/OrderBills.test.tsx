@@ -97,6 +97,8 @@ describe('OrderBills', () => {
           due_at: '2026-12-31',
           total: 15,
         }),
+        undefined,
+        expect.objectContaining({ idempotencyKey: expect.any(String) }),
       ),
     );
     await waitFor(() =>

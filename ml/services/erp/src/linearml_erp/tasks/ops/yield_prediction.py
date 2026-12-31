@@ -12,27 +12,15 @@ from linearml_erp.core.task_types import TabularSupervisedTask
 SQL = """
 SELECT sm.id::text AS work_order_id,
        COALESCE(p.category_id, sm.raw_payload->>'product_line', 'default') AS product_line,
-       COALESCE(NULLIF(sm.raw_payload->>'input_quantity', '')::double precision, abs(sm.quantity))
- AS input_qty,
+       NULLIF(sm.raw_payload->>'input_quantity', '')::double precision AS input_qty,
        COALESCE(NULLIF(sm.raw_payload->>'machine_age_days', '')::double precision, 0)
            AS machine_age,
-       COALESCE(NULLIF(sm.raw_payload->>'temperature', '')::double precision, 0)          AS temp,
+       COALESCE(NULLIF(sm.raw_payload->>'temperature', '')::double precision, 0) AS temp,
        COALESCE(NULLIF(sm.raw_payload->>'humidity', '')::double precision, 0) AS humidity,
        COALESCE(NULLIF(sm.raw_payload->>'operator_experience_days', '')::double precision, 0)
            AS operator_exp,
-       CASE WHEN COALESCE(
-                NULLIF(sm.raw_payload->>'input_quantity', '')::double precision,
-                abs(sm.quantity)
-            ) > 0
-            THEN COALESCE(
-                     NULLIF(sm.raw_payload->>'output_quantity', '')::double precision,
-                     abs(sm.quantity)
-                 )
-                 / COALESCE(
-                     NULLIF(sm.raw_payload->>'input_quantity', '')::double precision,
-                     abs(sm.quantity)
-                 )
-            ELSE 0 END AS yield_pct
+       (NULLIF(sm.raw_payload->>'output_quantity', '')::double precision
+        / NULLIF(sm.raw_payload->>'input_quantity', '')::double precision) AS yield_pct
 FROM stock_movements sm
 LEFT JOIN products p
        ON p.id = sm.product_id
@@ -43,6 +31,8 @@ WHERE (CAST(:tenant_id AS uuid) IS NULL OR sm.tenant_id = CAST(:tenant_id AS uui
   AND (CAST(:company_id AS text) IS NULL OR sm.company_id = CAST(:company_id AS text))
   AND sm.deleted_at IS NULL
   AND sm.movement_type IN ('production', 'manufacturing')
+  AND NULLIF(sm.raw_payload->>'output_quantity', '')::double precision >= 0
+  AND NULLIF(sm.raw_payload->>'input_quantity', '')::double precision > 0
 """
 
 SPEC = FeatureSpec(
@@ -61,6 +51,7 @@ class YieldPrediction(TabularSupervisedTask):
     title: ClassVar[str] = "Manufacturing yield"
     description: ClassVar[str] = "Predict production yield to reduce waste and rework."
     output_target: ClassVar[str] = "erp.ml_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

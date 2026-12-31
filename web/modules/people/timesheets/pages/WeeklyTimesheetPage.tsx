@@ -14,6 +14,7 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { addDays, dayRangeLabel, localIsoDay } from '@erp/kit/days';
 import { countOf, formatCount, formatList, formatWeekday } from '@erp/kit/format';
+import { createRetryKey, type RetryKey } from '@erp/kit/retryKey';
 import { callErpFunction, createEntity, listEntities } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -66,6 +67,8 @@ export default function WeeklyTimesheetPage() {
   const can = useErpCan();
   const canCreate = can('timesheets:create');
   const formRef = useRef<HTMLElement>(null);
+  const savingRef = useRef(false);
+  const entryRetry = useRef(new Map<string, RetryKey>());
   const [projectId, setProjectId] = useState('');
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const [weeks, setWeeks] = useState<Record<string, string>>({});
@@ -169,21 +172,35 @@ export default function WeeklyTimesheetPage() {
   const sheetsLoading = sheets.loading && !sheets.data;
 
   const handleSaveHours = async () => {
-    if (!canLog) return;
+    if (!canLog || busy !== null || savingRef.current) return;
     if (invalidDay) {
       formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
       return;
     }
+    savingRef.current = true;
     setBusy('log');
     const logged: string[] = [];
     try {
       for (const day of toLog) {
-        await createEntity('TimesheetEntry', {
+        const slot = `${selectedSheetId}:${day.date}`;
+        const payload = {
           timesheet_id: selectedSheetId,
           work_date: day.date,
           hours: day.hours,
           ...(projectId ? { project_id: projectId } : {}),
-        });
+        };
+        let retry = entryRetry.current.get(slot);
+        if (!retry) {
+          retry = createRetryKey();
+          entryRetry.current.set(slot, retry);
+        }
+        try {
+          await createEntity('TimesheetEntry', payload, retry.keyFor(JSON.stringify(payload)));
+          entryRetry.current.delete(slot);
+        } catch (err) {
+          retry.settle(err);
+          throw err;
+        }
         logged.push(day.date);
       }
       // Hours typed on a hidden weekend were not saved, so they are kept for when it shows again.
@@ -214,6 +231,7 @@ export default function WeeklyTimesheetPage() {
         );
       }
     } finally {
+      savingRef.current = false;
       setBusy(null);
     }
   };

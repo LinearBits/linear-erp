@@ -1,8 +1,10 @@
-import { useEffect, useMemo } from 'react';
-import { ReceiptIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, Pager, TextInput } from '@linearbits/sdk/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { DownloadIcon, ReceiptIcon } from 'lucide-react';
+import { Btn, chromeText, cn, Field, Pager, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { csvFileName, toCsv } from '@erp/kit/csv';
 import { formatDate, formatDateTime, formatMoney, formatTime, showingOf } from '@erp/kit/format';
+import { saveBlob } from '@erp-platform/api/attachments';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -14,7 +16,6 @@ import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { Segments } from '@erp/components/Segments';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -58,8 +59,11 @@ const LIST_FIELDS = [
  * opens as its receipt, with the printed copy and a void.
  */
 export default function SalesLedgerPage() {
+  const toast = useToast();
   const currency = useErpCurrency();
   const zone = useErpCompany()?.timezone;
+  const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
   const [rawPeriod, setPeriod] = useQueryParam('period', '');
   const [from, setFrom] = useQueryParam('from', '');
   const [to, setTo] = useQueryParam('to', '');
@@ -175,6 +179,65 @@ export default function SalesLedgerPage() {
     setStatus(null, { resets: ['page', 'register', 'cashier'] });
   };
 
+  const exportSalesCsv = async () => {
+    if (exportingRef.current || invalidDates || list.loading || Boolean(list.error)) return;
+    exportingRef.current = true;
+    setExporting(true);
+    try {
+      const result = await loadPages(
+        'Sale',
+        {
+          filter,
+          q: q || undefined,
+          searchFields: salesSurface.searchFields,
+          sort: '-sale_date',
+          fields: LIST_FIELDS,
+        },
+        new AbortController().signal,
+      );
+      const header = [
+        'Sale',
+        'Date',
+        'Customer',
+        'Cashier',
+        'Paid by',
+        'Total',
+        'Currency',
+        'Status',
+      ];
+      const csv = toCsv(
+        header,
+        result.rows.map((r) => [
+          String(r['sale_number'] ?? ''),
+          String(r['sale_date'] ?? ''),
+          String(r['customer_name'] ?? ''),
+          String(r['cashier_name'] ?? ''),
+          tenderLabel(r['payment_method']),
+          Number(r['total']) || 0,
+          String(r['currency'] ?? currency ?? ''),
+          saleStatusOption(r['status']).label,
+        ]),
+      );
+      saveBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), csvFileName('Till sales'));
+      if (result.capped) {
+        toast.push(
+          `Exported the latest ${result.rows.length.toLocaleString()} of ${result.total.toLocaleString()} sales. Narrow the dates or filters to export the rest.`,
+          'warn',
+        );
+      } else {
+        toast.push(
+          `Exported ${result.rows.length.toLocaleString()} ${result.rows.length === 1 ? 'sale' : 'sales'}.`,
+          'success',
+        );
+      }
+    } catch {
+      toast.push('Could not export sales.', 'error');
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
+
   const columns: DataTableColumn<ErpRecord>[] = [
     {
       key: 'sale_number',
@@ -221,33 +284,18 @@ export default function SalesLedgerPage() {
       description="Every sale rung up on a till, by company day. Open one for its receipt; a completed sale with no returns can be voided."
       actions={
         <>
-          <ReportCsvButton
-            title="Till sales"
-            label="Export"
-            disabled={invalidDates || rows.length === 0 || list.loading || Boolean(list.error)}
-            header={[
-              'Sale',
-              'Date',
-              'Customer',
-              'Cashier',
-              'Paid by',
-              'Total',
-              'Currency',
-              'Status',
-            ]}
-            rows={() =>
-              rows.map((r) => [
-                String(r['sale_number'] ?? ''),
-                String(r['sale_date'] ?? ''),
-                String(r['customer_name'] ?? ''),
-                String(r['cashier_name'] ?? ''),
-                tenderLabel(r['payment_method']),
-                Number(r['total']) || 0,
-                String(r['currency'] ?? currency ?? ''),
-                saleStatusOption(r['status']).label,
-              ])
+          <Btn
+            variant="quiet"
+            icon={<DownloadIcon className="size-3.5" />}
+            loading={exporting}
+            disabled={
+              exporting || invalidDates || (list.data?.total ?? rows.length) === 0 || list.loading || Boolean(list.error)
             }
-          />
+            aria-label="Export Till sales as CSV"
+            onClick={() => void exportSalesCsv()}
+          >
+            Export
+          </Btn>
           <RecordAutomationBar entity="Sale" />
           <RefreshButton
             loading={list.loading || figures.loading}

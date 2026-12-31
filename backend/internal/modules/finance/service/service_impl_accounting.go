@@ -134,8 +134,15 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 		if len(lockedInvoices) == 0 || lockedInvoices[0] == nil {
 			return apperr.NotFound("Invoice", invoiceID)
 		}
-		if st := crud.Stringify(lockedInvoices[0]["status"]); !invoiceStatusPostable(st) {
-			return apperr.Validation(fmt.Sprintf("invoice status %q cannot be journaled; issue the invoice first", st))
+		invoiceRaw = lockedInvoices[0]
+		if invoiceIsPOSSale(invoiceRaw) || conv.ToBool(invoiceRaw["is_opening"]) {
+			return apperr.Conflict("invoice can no longer be journaled separately")
+		}
+		if err := conv.ToStruct(invoiceRaw, &invoice); err != nil {
+			return fmt.Errorf("convert locked invoice: %w", err)
+		}
+		if !invoiceStatusPostable(invoice.Status) {
+			return apperr.Validation(fmt.Sprintf("invoice status %q cannot be journaled; issue the invoice first", invoice.Status))
 		}
 
 		// Idempotency check: if a journal already exists for this invoice, reuse it and skip re-posting.
@@ -164,6 +171,35 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			return nil
 		}
 
+		// Re-derive totals, tax, FX, dates, budget checks, and journal lines
+		// from the locked invoice so concurrent updates between the initial
+		// read and FOR UPDATE cannot cause stale postings.
+		kind = invoicekind.Classify(invoice.InvoiceType)
+		invoiceNumber = invoice.InvoiceNumber
+		total = math.Abs(invoice.Total)
+		taxAmount = math.Abs(invoice.Tax)
+		if total <= 0 {
+			return apperr.Validation("invoice total must be non-zero to journal")
+		}
+		if taxAmount > total {
+			return apperr.Validation("invoice tax_amount cannot exceed total")
+		}
+		postingDate, explicitDate = invoicePostingDate(invoiceRaw, now)
+		journalDate = s.accountingDay(txCtx, companyID, postingDate, explicitDate)
+		fx, err = s.documentFXFor(txCtx, tenantID, companyID, invoice.Currency, journalDate, "Invoice "+invoiceNumber)
+		if err != nil {
+			return err
+		}
+		total = fx.toBase(total)
+		taxAmount = fx.toBase(taxAmount)
+		if kind == invoicekind.Purchase {
+			if budgetReqs, err = s.purchaseInvoiceBudgetRequests(txCtx, tenantID, companyID, invoiceID, invoiceRaw, journalDate, total-taxAmount); err != nil {
+				return err
+			}
+		} else {
+			budgetReqs = nil
+		}
+
 		budgetWarnings = nil
 		budgetCtx, decisions := logicinvoke.WithDecisions(txCtx)
 		for _, req := range budgetReqs {
@@ -173,25 +209,23 @@ func (s *DefaultService) ProcessInvoiceAccounting(
 			}
 			budgetWarnings = append(budgetWarnings, warnings...)
 		}
-		if raw, ok := payloadAfterChecks(lockedInvoices[0]["raw_payload"], decisions.List(), budgetWarnings); ok {
+		if raw, ok := payloadAfterChecks(invoiceRaw["raw_payload"], decisions.List(), budgetWarnings); ok {
 			if _, err := s.invoices.Repo().Update(txCtx, "Invoice", invoiceID, map[string]any{"raw_payload": raw}); err != nil {
 				return fmt.Errorf("keep the bill's budget check: %w", err)
 			}
 		}
-		// A receipt's bill clears what the receipt accrued less what its other
-		// posted bills cleared. Those are read again here, in the posting
-		// transaction: read before it, two bills of one receipt issued at once
-		// both found no earlier bill and both cleared the accrual in full.
-		if kind == invoicekind.Purchase && crud.Stringify(invoiceRaw["goods_receipt_id"]) != "" {
-			assets = nil
-			rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
-			if err != nil {
-				return err
-			}
-			ledgerEntries, journalTotal = rebuilt, 0
-			for _, e := range ledgerEntries {
-				journalTotal += e.Debit
-			}
+		// Rebuild journal lines inside the posting transaction using the locked
+		// invoice; for a receipt's or PO's bill this also re-reads accrued and
+		// prior-billed amounts under lock so concurrent bills cannot double-clear
+		// the accrual.
+		assets = nil
+		rebuilt, err := s.buildInvoiceJournalLines(txCtx, tenantID, companyID, kind, invoiceRaw, &invoice, fx, total, taxAmount, &assets)
+		if err != nil {
+			return err
+		}
+		ledgerEntries, journalTotal = rebuilt, 0
+		for _, e := range ledgerEntries {
+			journalTotal += e.Debit
 		}
 		if fx.Foreign {
 			ratePatch := map[string]any{"exchange_rate": fx.Rate}

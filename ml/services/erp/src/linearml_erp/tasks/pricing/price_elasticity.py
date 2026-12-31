@@ -9,40 +9,69 @@ from linearml_erp.core.registry_tasks import register
 from linearml_erp.core.schemas import TaskConfig
 from linearml_erp.core.task_types import TabularSupervisedTask
 
+# Grain: one row per (tenant_id, company_id, product_id, sale_day).
+# Uses an as-of LATERAL lookup for the single effective price row at sale_day
+# to avoid fan-out double-counting. price_histories stores the product's own
+# prior price (previous_price), not a competitor's price.
 SQL = """
-SELECT si.product_id::text                                      AS product_id,
+WITH daily_sales AS (
+    SELECT si.tenant_id,
+           si.company_id,
+           si.product_id,
+           date_trunc('day', si.created_at)::date AS sale_day,
+           sum(si.quantity) AS units_sold,
+           CASE WHEN sum(si.quantity) > 0
+                THEN sum(si.quantity * si.unit_price) / sum(si.quantity)
+                ELSE avg(si.unit_price) END AS realized_price
+    FROM sale_items si
+    WHERE (CAST(:tenant_id AS uuid) IS NULL OR si.tenant_id = CAST(:tenant_id AS uuid))
+      AND (CAST(:company_id AS text) IS NULL OR si.company_id = CAST(:company_id AS text))
+      AND si.deleted_at IS NULL
+    GROUP BY si.tenant_id, si.company_id, si.product_id, date_trunc('day', si.created_at)::date
+)
+SELECT ds.product_id::text                                      AS product_id,
        p.category_id::text                                      AS category,
-       COALESCE(ph.new_price, ph.price, si.unit_price)          AS price,
-       COALESCE(ph.old_price, ph.price, si.unit_price)          AS competitor_price,
+       ds.sale_day                                              AS as_of,
+       COALESCE(ph.new_price, ph.price, ds.realized_price)      AS price,
+       COALESCE(ph.old_price, ph.price, ds.realized_price)      AS previous_price,
        CASE WHEN COALESCE(ph.old_price, 0) > 0
             THEN GREATEST(0, (ph.old_price
                 - COALESCE(ph.new_price, ph.price, ph.old_price)) / ph.old_price)
             ELSE 0 END                                          AS discount_pct,
-       EXTRACT(DOW FROM si.created_at)                          AS day_of_week,
-       sum(si.quantity)                                         AS units_sold
-FROM sale_items si
+       EXTRACT(DOW FROM ds.sale_day)                            AS day_of_week,
+       ds.units_sold                                            AS units_sold
+FROM daily_sales ds
 JOIN products p
-  ON p.id = si.product_id
- AND p.tenant_id = si.tenant_id
- AND p.company_id = si.company_id
+  ON p.id = ds.product_id
+ AND p.tenant_id = ds.tenant_id
+ AND p.company_id = ds.company_id
  AND p.deleted_at IS NULL
-JOIN price_histories ph
-  ON ph.product_id = si.product_id
- AND ph.tenant_id = si.tenant_id
- AND ph.company_id = si.company_id
- AND ph.deleted_at IS NULL
- AND date_trunc('day', COALESCE(ph.effective_at, ph.created_at)) = date_trunc('day', si.created_at)
-WHERE (CAST(:tenant_id AS uuid) IS NULL OR si.tenant_id = CAST(:tenant_id AS uuid))
-  AND (CAST(:company_id AS text) IS NULL OR si.company_id = CAST(:company_id AS text))
-  AND si.deleted_at IS NULL
-GROUP BY 1, 2, 3, 4, 5, 6
+LEFT JOIN LATERAL (
+    SELECT ph2.old_price, ph2.new_price, ph2.price
+    FROM price_histories ph2
+    WHERE ph2.product_id = ds.product_id
+      AND ph2.tenant_id = ds.tenant_id
+      AND ph2.company_id = ds.company_id
+      AND ph2.deleted_at IS NULL
+      AND COALESCE(ph2.effective_at, ph2.created_at) < ds.sale_day + interval '1 day'
+      AND (CAST(:tenant_id AS uuid) IS NULL OR ph2.tenant_id = CAST(:tenant_id AS uuid))
+      AND (CAST(:company_id AS text) IS NULL OR ph2.company_id = CAST(:company_id AS text))
+    ORDER BY (ph2.variant_id IS NULL) DESC,
+             COALESCE(ph2.effective_at, ph2.created_at) DESC,
+             ph2.created_at DESC,
+             ph2.id DESC
+    LIMIT 1
+) ph ON true
+WHERE (CAST(:tenant_id AS uuid) IS NULL OR ds.tenant_id = CAST(:tenant_id AS uuid))
+  AND (CAST(:company_id AS text) IS NULL OR ds.company_id = CAST(:company_id AS text))
 """
 
 SPEC = FeatureSpec(
     id_cols=["product_id"],
-    numeric=["price", "competitor_price", "discount_pct", "day_of_week"],
+    numeric=["price", "previous_price", "discount_pct", "day_of_week"],
     categorical=["category"],
     label="units_sold",
+    date_col="as_of",
     cardinality={"category": 15},
 )
 
@@ -54,6 +83,7 @@ class PriceElasticity(TabularSupervisedTask):
     title: ClassVar[str] = "Price elasticity"
     description: ClassVar[str] = "Model demand as a function of price to find optimal pricing."
     output_target: ClassVar[str] = "erp.ml_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "regression"
     sql: ClassVar[str] = SQL

@@ -56,7 +56,11 @@ describe('InlineCreateSheet', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create customer' }));
     await waitFor(() =>
-      expect(createEntity).toHaveBeenCalledWith('Customer', { name: 'Oasis Bakery' }),
+      expect(createEntity).toHaveBeenCalledWith(
+        'Customer',
+        { name: 'Oasis Bakery' },
+        expect.any(String),
+      ),
     );
     expect(onCreated).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'cust-new-1', name: 'Oasis Bakery' }),
@@ -93,11 +97,15 @@ describe('InlineCreateSheet', () => {
     expect(screen.getByText('Also sets Terms: Net 30.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Create customer' }));
     await waitFor(() =>
-      expect(createEntity).toHaveBeenCalledWith('Customer', {
-        name: 'Oasis Bakery',
-        email: 'orders@example.com',
-        terms: 'Net 30',
-      }),
+      expect(createEntity).toHaveBeenCalledWith(
+        'Customer',
+        {
+          name: 'Oasis Bakery',
+          email: 'orders@example.com',
+          terms: 'Net 30',
+        },
+        expect.any(String),
+      ),
     );
   });
 
@@ -137,12 +145,16 @@ describe('InlineCreateSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Evening' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create event' }));
     await waitFor(() =>
-      expect(createEntity).toHaveBeenCalledWith('Event', {
-        name: 'Tasting',
-        starts_at: new Date('2027-01-09T17:00').toISOString(),
-        ends_at: new Date('2027-01-09T20:00').toISOString(),
-        places: 40,
-      }),
+      expect(createEntity).toHaveBeenCalledWith(
+        'Event',
+        {
+          name: 'Tasting',
+          starts_at: new Date('2027-01-09T17:00').toISOString(),
+          ends_at: new Date('2027-01-09T20:00').toISOString(),
+          places: 40,
+        },
+        expect.any(String),
+      ),
     );
   });
 

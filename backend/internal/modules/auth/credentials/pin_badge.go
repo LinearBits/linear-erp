@@ -340,27 +340,16 @@ func (s *Service) verifyEmployeeAccess(
 	}
 
 	// 4. Role Eligibility Check
-	// If linked to a user, they are eligible if the user role allows POS OR if the employee row has a terminal pos_role.
+	// If linked to a user, they are eligible ONLY if their account's roles/permissions
+	// allow POS (never fall back to standalone Employee.pos_role when revoked or errored).
 	// If standalone, they MUST have a terminal pos_role.
 	eligible := false
 	if linkedUser != nil {
-		// Try User Role first (allows Admins/Managers even if Employee.pos_role is empty)
 		if err := s.checkPOSRoleAccess(ctx, uid, registerID); err == nil {
 			eligible = true
 		}
-	}
-
-	if !eligible && employeeStandalonePOSEligible(employee) {
-		// The staff record does not open a till their account's roles leave to
-		// other branches.
-		elsewhere := false
-		if uid != "" {
-			var err error
-			if _, elsewhere, err = s.rolesAtRegister(ctx, uid, registerID); err != nil {
-				return nil, apperr.Internal("read the person's roles at the register", err)
-			}
-		}
-		eligible = !elsewhere
+	} else if employeeStandalonePOSEligible(employee) {
+		eligible = true
 	}
 
 	if !eligible {
@@ -546,7 +535,7 @@ func (s *Service) assertCanSetEmployeePIN(ctx context.Context, employeeID string
 	}
 	for _, role := range targetRoles {
 		role = strings.ToLower(strings.TrimSpace(role))
-		if approverTierRoles[role] && access.CallerRank(ctx) >= access.RoleRank(role, "") {
+		if (approverTierRoles[role] || managerOnlyRoles[role]) && access.CallerRank(ctx) >= access.RoleRank(role, "") {
 			return apperr.Forbidden("you cannot set the POS PIN of an employee with equal or higher authority")
 		}
 	}

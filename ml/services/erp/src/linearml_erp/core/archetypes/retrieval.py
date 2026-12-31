@@ -153,7 +153,7 @@ class RetrievalTask(BaseTask):
         else:
             for u in users:
                 rows.append({self.user_col: u, "recommendations": json.dumps(top)})
-        out = pd.DataFrame(rows)
+        out = pd.DataFrame(rows, columns=[self.user_col, "recommendations"])
         return Predictions(out, self.name, value_col="recommendations")
 
     def save_model(self, model: Any, path: Path) -> None:

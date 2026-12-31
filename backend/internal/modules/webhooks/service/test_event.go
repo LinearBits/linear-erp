@@ -66,7 +66,7 @@ func (s *DefaultWebhookService) SendTestWebhook(
 	if err != nil {
 		return types.TestWebhookResult{}, err
 	}
-	secret, err := s.resolveHookSecret(crud.Stringify(hook["secret"]))
+	secret, err := s.resolveHookSecretForCtx(ctx, crud.Stringify(hook["secret"]))
 	if err != nil {
 		return types.TestWebhookResult{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.test.decrypt_secret_failed", "webhooks.service.SendTestWebhook", "decrypt_secret", err)
 	}

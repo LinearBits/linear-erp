@@ -160,6 +160,7 @@ export function useCheckout({
   readonly onSavedOffline: () => void;
 }) {
   const attempt = useAttemptKey('sale');
+  const completingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   /** A step over the cashier's limit waiting on a manager, and how to retry it once approved. */
@@ -266,7 +267,8 @@ export function useCheckout({
     /** Approval tokens a manager gave for this sale (`discount_approval_token`). */
     approvals: Readonly<Record<string, string>> = {},
   ) => {
-    if (!session || !totals) return;
+    if (completingRef.current || !session || !totals) return;
+    completingRef.current = true;
     asked.current += 1;
     const given = heldRef.current;
     const tokens = given ? { [given.need.tokenField]: given.token, ...approvals } : approvals;
@@ -278,7 +280,10 @@ export function useCheckout({
       .filter(Boolean)
       .join(' · ');
     const payload = requestFor(entries, summary, saleNotes, tipAmount);
-    if (!payload) return;
+    if (!payload) {
+      completingRef.current = false;
+      return;
+    }
     // An approval changes the request, so it gets its own key: the refused one booked nothing.
     const idempotencyKey = attempt.keyFor(JSON.stringify({ ...payload, ...tokens }));
     setBusy(true);
@@ -510,6 +515,7 @@ export function useCheckout({
         setPayError(`${message} Try again: the same sale is never booked twice.`);
       }
     } finally {
+      completingRef.current = false;
       setBusy(false);
     }
   };

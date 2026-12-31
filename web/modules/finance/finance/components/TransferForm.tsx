@@ -159,7 +159,11 @@ export function TransferForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || submitting.current || blocked || saved || rate.trim()) return;
+    if (saving || submitting.current || blocked || saved) return;
+    if (rate.trim()) {
+      setError('Apply the exchange rate or clear it before recording the transfer.');
+      return;
+    }
     if ((draft.from && !from) || (draft.to && !to)) {
       setProblem({
         field: draft.from && !from ? 'from' : 'to',
@@ -272,9 +276,11 @@ export function TransferForm({
               <Field
                 label={`Exchange rate (1 ${currencies.from} in ${currencies.to})`}
                 hint={
-                  appliedRate
-                    ? `Using ${appliedRate} before fees. Edit the arrival to enter a statement amount.`
-                    : 'Apply the rate to the amount before fees.'
+                  rate.trim()
+                    ? 'Click "Apply rate" or clear this field before recording the transfer.'
+                    : appliedRate
+                      ? `Using ${appliedRate} before fees. Edit the arrival to enter a statement amount.`
+                      : 'Apply the rate to the amount before fees.'
                 }
                 className="min-w-0 flex-1"
               >

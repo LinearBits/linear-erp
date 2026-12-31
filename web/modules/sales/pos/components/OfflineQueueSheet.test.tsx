@@ -247,4 +247,12 @@ describe('OfflineQueueSheet sync', () => {
     expect(screen.queryByText(/Its kitchen tickets are still open/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Clear from list' })).toBeTruthy();
   });
+
+  it('confirms before clearing a synced record from the device', async () => {
+    queue.entries = [{ ...conflict('sale'), status: 'synced', syncedRecordId: 's-1' }];
+    render(<OfflineQueueSheet session={session} onClose={vi.fn()} />);
+    await settle();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear from list' }));
+    expect(await screen.findByText('Clear offline record from this device?')).toBeTruthy();
+  });
 });

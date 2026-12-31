@@ -16,7 +16,7 @@ N_QUEUES = 6
 SQL = """
 SELECT t.id::text AS ticket_id,
        COALESCE(t.subject, '') || ' ' || COALESCE(t.description, '') AS text,
-       (dense_rank() OVER (ORDER BY COALESCE(t.kind, t.priority, 'general')) - 1)::int AS category
+       COALESCE(NULLIF(t.kind, ''), 'general') AS category
 FROM tickets t
 WHERE (CAST(:tenant_id AS uuid) IS NULL OR t.tenant_id = CAST(:tenant_id AS uuid))
   AND (CAST(:company_id AS text) IS NULL OR t.company_id = CAST(:company_id AS text))
@@ -36,6 +36,7 @@ class TicketTriage(TextClassifierTask):
     title: ClassVar[str] = "Support ticket triage"
     description: ClassVar[str] = "Classify tickets into the right support queue."
     output_target: ClassVar[str] = "ai_predictions"
+    definition_version: ClassVar[int] = 2
 
     objective: ClassVar[str] = "multiclass"
     num_classes: ClassVar[int] = N_QUEUES  # fallback if frame has no labels

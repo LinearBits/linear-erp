@@ -52,7 +52,15 @@ func (s *DefaultService) salesOrderConfirmGate(ctx context.Context, order, patch
 		return err
 	}
 	id := conv.AsString(order["id"])
-	total := conv.ToFloat64(order["total"])
+	rate, known, err := s.documentRate(ctx, order)
+	if err != nil {
+		return err
+	}
+	if !known {
+		return apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s; add one under Finance > Exchange Rates before confirming this order",
+			strings.ToUpper(strings.TrimSpace(conv.AsString(order["currency"])))))
+	}
+	total := conv.ToFloat64(order["total"]) * rate
 	reasons, err := s.salesOrderApprovalReasons(ctx, order)
 	if err != nil {
 		return err
@@ -83,7 +91,7 @@ func (s *DefaultService) salesOrderConfirmGate(ctx context.Context, order, patch
 
 // salesOrderApprovalReasons are the order's exceptions, in plain words.
 func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order map[string]any) ([]string, error) {
-	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(order["company_id"]), "")
+	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(order["company_id"]), conv.AsString(order["currency"]))
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +331,7 @@ func (s *DefaultService) pricesTheRuleForbids(ctx context.Context, doc map[strin
 // refuseQuotationPrices stops a quotation from going out with a price the
 // company's own minimum-price rule does not allow.
 func (s *DefaultService) refuseQuotationPrices(ctx context.Context, quote map[string]any) error {
-	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(quote["company_id"]), "")
+	pricing, err := docpricing.CompanyPricing(ctx, s.Repo(), conv.AsString(quote["company_id"]), conv.AsString(quote["currency"]))
 	if err != nil {
 		return err
 	}
@@ -377,14 +385,13 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 	if err != nil {
 		return "", err
 	}
-	// Where the company has no rate for the order's currency, its total is
-	// compared as it is, and the company's own rule is not asked.
 	rate, known, err := s.documentRate(ctx, order)
 	if err != nil {
 		return "", err
 	}
 	if !known {
-		rate = 1
+		return "", apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s; add one under Finance > Exchange Rates before checking credit",
+			strings.ToUpper(strings.TrimSpace(conv.AsString(order["currency"])))))
 	}
 	total := conv.ToFloat64(order["total"]) * rate
 	if own {
@@ -417,7 +424,8 @@ func (s *DefaultService) salesOrderCreditReason(ctx context.Context, order map[s
 
 // openSalesOrderTotal is what the customer's confirmed orders, other than
 // exceptID, will invoice, in the company's currency: credit already promised
-// but not yet owed. An order in a currency without a rate counts as it is.
+// but not yet owed. A missing exchange rate for a foreign-currency order fails
+// closed.
 func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, companyID, exceptID string) (float64, error) {
 	filters := map[string]any{
 		"customer_id":          customerID,
@@ -447,8 +455,10 @@ func (s *DefaultService) openSalesOrderTotal(ctx context.Context, customerID, co
 				known := false
 				if rate, known, err = s.documentRate(ctx, row); err != nil {
 					return 0, err
-				} else if !known {
-					rate = 1
+				}
+				if !known {
+					return 0, apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s on open sales order %s; add one under Finance > Exchange Rates before checking credit",
+						currency, conv.AsString(row["id"])))
 				}
 				rates[currency] = rate
 			}

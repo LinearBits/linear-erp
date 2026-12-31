@@ -175,16 +175,27 @@ export function typedLinesOf(settlement: Settlement | null): readonly TypedLine[
   );
 }
 
-/** What is wrong with a typed line, or ''. */
-export function typedLineProblem(line: TypedLine, currency: string | undefined): string {
-  if (!line.name.trim()) return 'Say what it is.';
+export interface TypedLineErrors {
+  readonly name?: string | undefined;
+  readonly amount?: string | undefined;
+}
+
+/** What is wrong with each field of a typed line. */
+export function typedLineProblem(line: TypedLine, currency: string | undefined): TypedLineErrors {
+  const errors: { name?: string; amount?: string } = {};
+  if (!line.name.trim()) errors.name = 'Say what it is.';
   const amount = Number(line.amount);
-  if (!Number.isFinite(amount) || !(amount > 0)) return 'Enter an amount above zero.';
-  if (amount > 1e9) return 'Use an amount of no more than 1,000,000,000.';
-  const decimals = currencyDecimals(currency);
-  if (amount !== Number(amount.toFixed(decimals)))
-    return decimals === 0 ? 'Use whole amounts.' : `Use at most ${decimals} decimals.`;
-  return '';
+  if (!Number.isFinite(amount) || !(amount > 0)) {
+    errors.amount = 'Enter an amount above zero.';
+  } else if (amount > 1e9) {
+    errors.amount = 'Use an amount of no more than 1,000,000,000.';
+  } else {
+    const decimals = currencyDecimals(currency);
+    if (amount !== Number(amount.toFixed(decimals))) {
+      errors.amount = decimals === 0 ? 'Use whole amounts.' : `Use at most ${decimals} decimals.`;
+    }
+  }
+  return errors;
 }
 
 /** Only the lines entered here are known before the server recalculates leave and service. */
@@ -193,7 +204,8 @@ export function adjustmentTotals(lines: readonly TypedLine[], currency: string |
   let pay = 0;
   let deductions = 0;
   for (const line of lines) {
-    if (typedLineProblem(line, currency)) return null;
+    const problem = typedLineProblem(line, currency);
+    if (problem.name || problem.amount) return null;
     const amount = Math.round(Number(line.amount) * scale);
     if (line.type === 'other_pay') pay += amount;
     else deductions += amount;

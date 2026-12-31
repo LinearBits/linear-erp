@@ -774,6 +774,8 @@ describe('RequestLeavePage', () => {
     expect(call).toHaveBeenCalledWith(
       'createLeaveRequest',
       expect.objectContaining({ leave_type_id: 't2' }),
+      undefined,
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
     expect(call).not.toHaveBeenCalledWith(
       'createLeaveRequest',
@@ -791,6 +793,8 @@ describe('RequestLeavePage', () => {
     expect(call).toHaveBeenCalledWith(
       'createLeaveRequest',
       expect.objectContaining({ leave_type_id: 't1', start_date: `${soon}T00:00:00Z` }),
+      undefined,
+      expect.objectContaining({ idempotencyKey: expect.any(String) }),
     );
     expect(address()).toBe('/erp/hr/me');
     expect(toast).toHaveBeenCalledWith(

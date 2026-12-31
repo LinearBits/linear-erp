@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: mocks.call,
   fetchEntitiesById: mocks.rows,
+  fetchErpBootstrap: vi.fn(async () => null),
 }));
 vi.mock('@linearbits/sdk/ui', async (original) => ({
   ...(await original<object>()),

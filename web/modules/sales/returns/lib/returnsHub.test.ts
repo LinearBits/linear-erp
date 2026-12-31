@@ -112,6 +112,20 @@ describe('windowRefunds', () => {
     ]);
     expect(groups.groups.every((group) => group.summary.sampled)).toBe(true);
   });
+
+  it('keeps unknown-currency rows in a separate group when sale currency lookup fails', () => {
+    const groups = refundGroups(
+      [
+        { id: 'u', total: 10, raw_payload: { currency: 'USD' } },
+        { id: 'x', total: 5, sale_id: 's-missing' },
+      ],
+      { count: 2, refunded: 15, voided: 0 },
+      'USD',
+      undefined,
+      true,
+    );
+    expect(groups.groups.map((g) => g.currency)).toEqual(['USD', '']);
+  });
   const sample = summarizeRefunds([
     { id: 'r1', total: 10, restocking_fee: 1, payment_method_refunded: 'cash' },
     { id: 'r2', total: 5, voided: true },

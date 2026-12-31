@@ -113,9 +113,14 @@ func (r overtimeRules) limitOf(sheet map[string]any) overtimeLimit {
 // the settings' one, a rate without hours counts from the first hour, and a
 // rule that names neither leaves the settings.
 func decidedLimit(decided map[string]any, settings overtimeLimit) overtimeLimit {
-	after, multiplier := conv.ToFloat64(decided["overtime_threshold_hours"]), conv.ToFloat64(decided["overtime_multiplier"])
+	rawAfter, hasAfter := decided["overtime_threshold_hours"]
+	after, validAfter := conv.AsFloat64(rawAfter)
+	if hasAfter && rawAfter != nil && (!validAfter || after < 0) {
+		return settings
+	}
+	multiplier := conv.ToFloat64(decided["overtime_multiplier"])
 	if multiplier <= 0 {
-		if decided["overtime_threshold_hours"] == nil {
+		if !hasAfter || rawAfter == nil {
 			return settings
 		}
 		multiplier = settings.multiplier
@@ -144,7 +149,7 @@ func (r overtimeRules) split(day time.Time, hours float64, limit overtimeLimit, 
 	normal := hours
 	if s.OvertimeEnabled {
 		if limit.daily != nil {
-			normal = math.Min(normal, *limit.daily)
+			normal = math.Min(normal, math.Max(0, *limit.daily))
 		}
 		if limit.weekly != nil {
 			normal = math.Min(normal, math.Max(0, *limit.weekly-*week))

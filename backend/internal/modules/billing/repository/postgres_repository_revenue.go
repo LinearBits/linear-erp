@@ -47,8 +47,7 @@ SELECT
 FROM stripe_invoices si
 LEFT JOIN tenants t ON t.id = si.tenant_id
 WHERE ` + strings.Join(clauses, " AND ") + `
-ORDER BY COALESCE(si.paid_at, si.created_at) DESC, si.id DESC
-LIMIT 5000`
+ORDER BY COALESCE(si.paid_at, si.created_at) DESC, si.id DESC`
 
 	rows, err := r.Querier(ctx).Query(ctx, sqlQuery, args...)
 	if err != nil {

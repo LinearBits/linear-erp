@@ -109,9 +109,23 @@ export function CustomerVisit({
     }
     setParams(next);
   };
-  const leave = () => {
-    void leaveMyPage(session).catch(() => undefined);
-    onEnd('You have left your page. Ask for a new link to come back.');
+  const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const leave = async () => {
+    if (leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    setLeaveError(null);
+    try {
+      await leaveMyPage(session);
+      onEnd('You have left your page. Ask for a new link to come back.');
+    } catch (err) {
+      setLeaveError(said(err, 'Could not end your visit. Please try again.'));
+    } finally {
+      leavingRef.current = false;
+      setLeaving(false);
+    }
   };
 
   const shown = opened(params.get('open') ?? '');
@@ -172,13 +186,15 @@ export function CustomerVisit({
         <Btn
           variant="ghost"
           icon={<LogOutIcon aria-hidden="true" className="size-4" />}
-          onClick={leave}
+          loading={leaving}
+          disabled={leaving}
+          onClick={() => void leave()}
         >
           Leave
         </Btn>
       }
     >
-      {error && <ErpFormError>{error}</ErpFormError>}
+      {(leaveError ?? error) && <ErpFormError>{leaveError ?? error}</ErpFormError>}
       {parts.length > 1 && part && (
         <Segments<Part>
           label="What to see"

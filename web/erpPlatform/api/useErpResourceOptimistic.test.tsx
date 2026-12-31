@@ -56,4 +56,49 @@ describe('useErpResource optimistic updates', () => {
     await waitFor(() => expect(result.current.data).toBe('v2'));
     expect(load).toHaveBeenCalledTimes(2);
   });
+
+  it('revalidates instead of restoring a stale snapshot when a newer write won', async () => {
+    let loadCount = 0;
+    const load = vi.fn(async () => {
+      loadCount += 1;
+      return loadCount === 1 ? ['alpha'] : ['server-latest'];
+    });
+    const { result } = renderHook(() => useErpResource('items:race', load));
+    await waitFor(() => expect(result.current.data).toEqual(['alpha']));
+
+    let rejectFirst!: (err: Error) => void;
+    let resolveSecond!: () => void;
+    let first!: Promise<void>;
+    let second!: Promise<void>;
+    act(() => {
+      first = result.current.mutateOptimistic(
+        ['first'],
+        () =>
+          new Promise<void>((_res, rej) => {
+            rejectFirst = rej;
+          }),
+      );
+      second = result.current.mutateOptimistic(
+        ['second'],
+        () =>
+          new Promise<void>((res) => {
+            resolveSecond = res;
+          }),
+      );
+    });
+    expect(result.current.data).toEqual(['second']);
+
+    await act(async () => {
+      rejectFirst(new Error('first failed'));
+      await expect(first).rejects.toThrow('first failed');
+    });
+    expect(result.current.data).not.toEqual(['alpha']);
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+
+    await act(async () => {
+      resolveSecond();
+      await second;
+    });
+    await waitFor(() => expect(result.current.data).toEqual(['server-latest']));
+  });
 });

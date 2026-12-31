@@ -127,7 +127,10 @@ export function OrderCheckout({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !quote.current || !priced || priced.missing > 0) return;
-    if (needsCaptcha && !turnstileToken) return;
+    if (needsCaptcha && !turnstileToken) {
+      setCaptchaError('Complete the verification check before sending your order.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
