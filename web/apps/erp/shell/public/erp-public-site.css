@@ -1,0 +1,456 @@
+/*
+ * Public Linear ERP showcase stylesheet (`/erp/site`).
+ * Built exclusively on LinearBits Studio semantic tokens so Light, Dark,
+ * More-Contrast, and Color-Blind appearances stay sharp with zero raw color literals.
+ */
+
+.erp-site {
+  --erp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ── Hero Band & Panoramic Decision Engine Centerpiece ─────────────────── */
+
+.erp-site-hero {
+  position: relative;
+  overflow: clip;
+  padding-block: 2.25rem 3rem;
+  border-bottom: 1px solid var(--border-muted);
+  background:
+    radial-gradient(
+      52rem 28rem at 74% -6%,
+      color-mix(in oklab, var(--tint-amber) 12%, transparent),
+      transparent 66%
+    ),
+    radial-gradient(
+      34rem 22rem at 14% 18%,
+      color-mix(in oklab, var(--tint-emerald) 8%, transparent),
+      transparent 70%
+    ),
+    var(--studio);
+}
+
+@media (min-width: 768px) {
+  .erp-site-hero {
+    padding-block: 3rem 3.5rem;
+  }
+}
+
+.erp-site-hero__grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--border-default) 52%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--border-default) 52%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 3.5rem 3.5rem;
+  mask-image: radial-gradient(ellipse 84% 72% at 62% 24%, black 18%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 72% at 62% 24%, black 18%, transparent 82%);
+  opacity: 0.45;
+}
+
+.erp-site-hero__layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .erp-site-hero__layout {
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    gap: 2.5rem;
+  }
+}
+
+.erp-site-hero__title {
+  margin: 0;
+  font-size: clamp(2.125rem, 3.9vw, 3.35rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.erp-site-hero__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  margin: 0 0 0.875rem;
+  padding: 0.25rem 0.6875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+  color: var(--tint-amber);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.erp-site-hero__proof {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 1.25rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-muted);
+}
+
+.erp-site-hero__proof-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.erp-site-hero__proof-dt {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+
+.erp-site-hero__proof-dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── Studio Visual Plate Framing ───────────────────────────────────────── */
+
+.erp-plate {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--border-stronger) 78%, var(--tint-amber) 22%);
+  background: var(--surface-100);
+  box-shadow: var(--surface-rim), var(--shadow-floating);
+}
+
+.erp-plate__media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--surface-200);
+}
+
+.erp-plate__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 360ms var(--erp-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .erp-plate:hover .erp-plate__img {
+    transform: scale(1.018);
+  }
+}
+
+.erp-plate__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 0.75rem;
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-100);
+  padding: 0.75rem 1rem;
+}
+
+.erp-track-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.erp-track-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--erp-ease-out),
+    border-color 150ms var(--erp-ease-out),
+    color 150ms var(--erp-ease-out),
+    transform 120ms var(--erp-ease-out);
+}
+
+.erp-track-pill:active {
+  transform: scale(0.97);
+}
+
+.erp-track-pill:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.erp-track-pill[aria-pressed='true'][data-tone='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+  font-weight: 600;
+}
+
+.erp-track-pill[aria-pressed='true'][data-tone='amber'] {
+  border-color: var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+  color: var(--tint-amber);
+  font-weight: 600;
+}
+
+.erp-track-pill[aria-pressed='true'][data-tone='coral'] {
+  border-color: var(--tint-coral-line);
+  background: var(--tint-coral-bg);
+  color: var(--tint-coral);
+  font-weight: 600;
+}
+
+.erp-track-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.erp-track-dot--emerald {
+  background: var(--tint-emerald);
+}
+
+.erp-track-dot--amber {
+  background: var(--tint-amber);
+}
+
+.erp-track-dot--coral {
+  background: var(--tint-coral);
+}
+
+/* ── Decision & Dynamic Changes Interactive Lab ────────────────────────── */
+
+.erp-decision-lab {
+  display: grid;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .erp-decision-lab {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.5rem;
+  }
+}
+
+.erp-decision-lab > .lb-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+.erp-journal-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border-muted);
+  background: var(--surface-75);
+  padding: 0.4375rem 0.625rem;
+  font-size: 0.75rem;
+}
+
+.erp-rule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-muted);
+  background: var(--surface-75);
+  padding: 0.5625rem 0.75rem;
+  font-size: 0.75rem;
+  transition:
+    background-color 160ms var(--erp-ease-out),
+    border-color 160ms var(--erp-ease-out);
+}
+
+.erp-rule-row[data-matched='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+}
+
+.erp-rule-row[data-matched='amber'] {
+  border-color: var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+}
+
+.erp-rule-row[data-matched='coral'] {
+  border-color: var(--tint-coral-line);
+  background: var(--tint-coral-bg);
+}
+
+.erp-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  padding: 0.4375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  text-align: start;
+  transition:
+    background-color 150ms var(--erp-ease-out),
+    border-color 150ms var(--erp-ease-out),
+    transform 120ms var(--erp-ease-out);
+}
+
+.erp-toggle-btn:active {
+  transform: scale(0.98);
+}
+
+.erp-toggle-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.erp-toggle-btn[aria-pressed='true'] {
+  border-color: var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+}
+
+.erp-switch-track {
+  position: relative;
+  width: 2rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--border-stronger);
+  background: var(--surface-200);
+  transition:
+    background-color 160ms var(--erp-ease-out),
+    border-color 160ms var(--erp-ease-out);
+}
+
+.erp-toggle-btn[aria-pressed='true'] .erp-switch-track {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.erp-switch-thumb {
+  position: absolute;
+  top: 0.125rem;
+  inset-inline-start: 0.125rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: var(--surface-100);
+  transition: transform 160ms var(--erp-ease-out);
+}
+
+.erp-toggle-btn[aria-pressed='true'] .erp-switch-thumb {
+  transform: translateX(0.875rem);
+}
+
+/* ── Editorial Visual Feature Spreads ──────────────────────────────────── */
+
+.erp-feature-spread {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .erp-feature-spread {
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
+    gap: 2.25rem;
+  }
+}
+
+.erp-feature-pair {
+  display: grid;
+  gap: 1.25rem;
+}
+
+@media (min-width: 960px) {
+  .erp-feature-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+}
+
+.erp-feature-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-100);
+  box-shadow: var(--surface-rim), var(--shadow-md);
+  transition:
+    border-color 180ms var(--erp-ease-out),
+    box-shadow 180ms var(--erp-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .erp-feature-card:hover {
+    border-color: var(--border-control-hover);
+    box-shadow: var(--surface-rim), var(--shadow-lg);
+  }
+  .erp-feature-card:hover .erp-plate__img {
+    transform: scale(1.022);
+  }
+}
+
+/* ── Balanced Compact Module Directory ─────────────────────────────────── */
+
+.erp-module-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 640px) {
+  .erp-module-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .erp-module-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-plate__img,
+  .erp-track-pill,
+  .erp-rule-row,
+  .erp-toggle-btn,
+  .erp-switch-track,
+  .erp-switch-thumb,
+  .erp-feature-card {
+    transition: none;
+  }
+  .erp-plate:hover .erp-plate__img,
+  .erp-feature-card:hover .erp-plate__img {
+    transform: none;
+  }
+}

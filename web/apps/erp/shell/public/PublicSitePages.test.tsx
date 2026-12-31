@@ -171,6 +171,25 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
     expect(demo.getByText(/Stock Transfer #T-904/i)).toBeTruthy();
   });
 
+  it('evaluates dynamic rule threshold changes and hooks in the Decision Engine showcase', () => {
+    renderHome();
+    const rules = within(screen.getByTestId('erp-decision-rules-demo'));
+    expect(rules.getByText('record.purchase_order.create')).toBeTruthy();
+    // Default $7,800 is under the standard $10,000 limit
+    expect(rules.getByText(/Auto-approved · Fields populated/i)).toBeTruthy();
+
+    // Toggle the dynamic rule change ($10k -> $5k) and watch $7,800 route to Finance Director live
+    fireEvent.click(rules.getByRole('button', { name: /Director limit \(\$10k → \$5k\)/i }));
+    expect(rules.getByText(/Routed for Finance Director approval/i)).toBeTruthy();
+    expect(rules.getByText(/Draft queued in Changes to approve/i)).toBeTruthy();
+
+    // Switch hook to POS discount and verify atomic refusal above margin floor
+    fireEvent.click(rules.getByRole('tab', { name: 'POS discount' }));
+    expect(rules.getByText('action.pos.apply_discount')).toBeTruthy();
+    fireEvent.click(rules.getByRole('button', { name: '32% off' }));
+    expect(rules.getByText(/Refused \(422\) · Margin floor protected/i)).toBeTruthy();
+  });
+
   it('keeps all modules and 4 industry solutions reachable and aligned with productCatalog', () => {
     renderHome();
     const modulesSection = within(
