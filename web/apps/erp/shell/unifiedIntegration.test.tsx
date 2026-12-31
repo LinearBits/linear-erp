@@ -296,6 +296,7 @@ describe('Unified ERP shell integration', () => {
   it.each([
     ['/learn', 'c', '/learn/map'],
     ['/jobs/search', 'f', '/jobs/search'],
+    ['/jobs', 't', '/jobs/settings'],
   ])('gives every rail row on %s its own g shortcut', (path, key, href) => {
     window.history.replaceState(null, '', path);
     render(<ErpSidebarContent collapsed={false} />);
@@ -310,15 +311,20 @@ describe('Unified ERP shell integration', () => {
     expect(navMock.navigateToAppUrl).toHaveBeenCalledWith(href);
   });
 
-  it('shows suite coverage only inside a signed-in workspace', () => {
-    window.history.replaceState(null, '', '/erp');
+  it('keeps workspace navigation and screen filtering in the ERP rail across account states', () => {
+    window.history.replaceState(null, '', '/erp/workspace');
+    navMock.canLaunchPlatformAdmin = true;
     const { rerender } = render(<ErpSidebarContent collapsed={false} />);
-    expect(screen.getByLabelText('Workspace suite coverage')).toBeTruthy();
+    const rail = within(screen.getByRole('navigation', { name: 'Workspace apps' }));
+    expect(rail.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
+    expect(rail.queryByRole('link', { name: 'Apps' })).toBeNull();
+    expect(rail.queryByRole('link', { name: 'Platform Admin' })).toBeNull();
+    expect(screen.getByRole('searchbox', { name: 'Find a screen' })).toBeTruthy();
     navMock.guest = true;
     navMock.accountId = '';
     rerender(<ErpSidebarContent collapsed={false} />);
-    expect(screen.queryByLabelText('Workspace suite coverage')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Switch workspace/ })).toBeNull();
   });
 
   it('gives guests a Sign in row and switches between Tech Prep and Jobs only via ProductSwitcher', () => {
@@ -393,7 +399,6 @@ describe('Unified ERP shell integration', () => {
       '/jobs/search',
       '/jobs/resumes',
       '/jobs/employer',
-      '/jobs/settings',
     ]);
     expect(within(nav).getByRole('link', { name: 'Find jobs' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Apply Kit' })).toBeTruthy();
@@ -491,7 +496,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByText('Continue where you left off')).toBeNull();
   });
 
-  it('omits duplicate header utilities from the desktop rail and keeps them in the mobile drawer', () => {
+  it('keeps search and sign-in in the header while preserving the drawer search shortcut', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.guest = true;
     navMock.accountId = '';
@@ -501,7 +506,11 @@ describe('Unified ERP shell integration', () => {
     desktop.unmount();
 
     render(<ErpSidebarHost mobileOpen />);
-    fireEvent.click(screen.getByRole('button', { name: /Jump to/ }));
+    expect(screen.queryByRole('button', { name: /Jump to|Sign in/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Workspace navigation' }), {
+      key: 'k',
+      ctrlKey: true,
+    });
     expect(navMock.openGlobalSearch).toHaveBeenCalledTimes(1);
   });
 
@@ -730,7 +739,7 @@ describe('Unified ERP shell integration', () => {
     ['/learn/plans/plan-123', 'Plans'],
     ['/learn/dojo/duel', 'Game Dojos'],
     ['/learn/memory/rooms', 'Memory System'],
-    ['/learn/memory/code-to-pattern', 'Code to Pattern'],
+    ['/learn/memory/code-to-pattern', 'Memory System'],
     ['/learn/scratch', 'My Scratch'],
     ['/learn/analytics', 'Analytics'],
   ])('lights exactly one Tech Prep row at %s', (url, label) => {

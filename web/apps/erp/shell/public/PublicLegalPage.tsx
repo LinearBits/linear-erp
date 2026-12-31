@@ -25,7 +25,7 @@ export function PublicLegalPage() {
       <PublicSiteFrame
         level={3}
         crumbs={[
-          { label: 'LinearBits', href: '/' },
+          { label: 'LinearBits', href: '/company' },
           { label: 'Linear ERP', href: ERP_PATHS.publicSite },
           { label: 'Legal' },
         ]}
@@ -41,7 +41,7 @@ export function PublicLegalPage() {
     <PublicSiteFrame
       level={3}
       crumbs={[
-        { label: 'LinearBits', href: '/' },
+        { label: 'LinearBits', href: '/company' },
         { label: 'Linear ERP', href: ERP_PATHS.publicSite },
         { label: doc.title },
       ]}

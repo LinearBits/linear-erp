@@ -2,7 +2,7 @@ import { BookOpenIcon } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import type { NavItem } from '@/lib/chrome/navTypes';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
-import { visibleLearnRail } from './learnRail';
+import { learnRailBesideHeader, visibleLearnRail } from './learnRail';
 
 const page = (href: string) => ({ path: href, href, title: href });
 const PAGES = [
@@ -40,6 +40,28 @@ describe('visibleLearnRail', () => {
     expect(destinations.map(({ id, href, chord }) => ({ id, href, chord }))).toEqual([
       { id: 'memory-system', href: '/learn/memory', chord: 'm' },
     ]);
+  });
+
+  it('leaves the desktop rail with study spaces and deep links and restores the full drawer', () => {
+    const groups = rail();
+    const header = new Set([
+      'my-learning',
+      'courses',
+      'tech',
+      'memory',
+      'plans',
+      'dojo',
+      'scratch',
+      'analytics',
+      'certifications',
+    ]);
+    expect(ids(learnRailBesideHeader(groups, header))).toEqual([
+      'dsa-studio',
+      'system-design',
+      'company-prep',
+    ]);
+    expect(ids(learnRailBesideHeader(groups, new Set()))).toEqual(ids(groups));
+    expect(ids(learnRailBesideHeader(groups, new Set(['courses'])))).toContain('memory-system');
   });
 
   it('gives every row its own shortcut letter and address', () => {

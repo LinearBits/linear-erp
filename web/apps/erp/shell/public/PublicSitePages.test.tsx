@@ -87,7 +87,7 @@ describe('Unified ERP LandingShell navigation', () => {
         <PublicSiteFrame
           level={3}
           crumbs={[
-            { label: 'LinearBits', href: '/' },
+            { label: 'LinearBits', href: '/company' },
             { label: 'Linear ERP', href: '/erp/site' },
             { label: 'Solutions', href: '/erp/solutions/retail' },
             { label: 'Wholesale & distribution' },
@@ -99,7 +99,9 @@ describe('Unified ERP LandingShell navigation', () => {
     );
 
     const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe('/');
+    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe(
+      '/company',
+    );
     expect(breadcrumb.getByRole('link', { name: 'Linear ERP' }).getAttribute('href')).toBe(
       '/erp/site',
     );
@@ -128,17 +130,19 @@ describe('Unified ERP LandingShell navigation', () => {
     expect(screen.getByRole('main').id).toBe('main-content');
   });
 
-  it('routes cross-product pillar links through navigateToAppUrl', () => {
+  it('switches from ERP to Learn through navigateToAppUrl', async () => {
+    window.history.replaceState(null, '', '/erp/site');
     render(
       <MemoryRouter initialEntries={['/erp/site']}>
         <PublicSiteFrame>Body</PublicSiteFrame>
       </MemoryRouter>,
     );
     const header = within(screen.getByRole('banner'));
-    const learn = header.getByRole('link', { name: 'Learn' });
-    expect(learn.getAttribute('href')).toBe('/home');
+    fireEvent.click(header.getByRole('button', { name: /switch mode.*LinearBits ERP/i }));
+    const learn = await screen.findByRole('menuitem', { name: 'LinearBits Learn' });
+    expect(learn.getAttribute('href')).toBe('/');
     fireEvent.click(learn);
-    expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/home');
+    expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/');
   });
 });
 
@@ -156,6 +160,22 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
   beforeEach(resetState);
   afterEach(cleanup);
 
+  it('renders Prof. Quest leaning over the interactive Decision Engine React Flow canvas', async () => {
+    renderHome();
+    const character = screen.getByRole('img', { name: /Prof\. Quest, Big O City/i });
+    expect(character).toBeTruthy();
+    expect(screen.getByText('Prof. Quest · Big O City')).toBeTruthy();
+
+    const canvas = await screen.findByTestId('erp-decision-flow-canvas');
+    expect(canvas.getAttribute('data-active-track')).toBe('ledger');
+
+    fireEvent.click(screen.getByRole('button', { name: /Approval gate/i }));
+    expect(canvas.getAttribute('data-active-track')).toBe('approval');
+
+    fireEvent.click(screen.getByRole('button', { name: /Refuse & roll back/i }));
+    expect(canvas.getAttribute('data-active-track')).toBe('block');
+  });
+
   it('shows interactive live workflow sync preview with immediate transaction feedback', () => {
     renderHome();
     const demo = within(screen.getByTestId('erp-live-workflow-demo'));
@@ -165,6 +185,25 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
     expect(demo.getByText(/Double-entry revenue balanced/i)).toBeTruthy();
     fireEvent.click(demo.getByRole('button', { name: /Transfer Stock/i }));
     expect(demo.getByText(/Stock Transfer #T-904/i)).toBeTruthy();
+  });
+
+  it('evaluates dynamic rule threshold changes and hooks in the Decision Engine showcase', () => {
+    renderHome();
+    const rules = within(screen.getByTestId('erp-decision-rules-demo'));
+    expect(rules.getByText('record.purchase_order.create')).toBeTruthy();
+    // Default $7,800 is under the standard $10,000 limit
+    expect(rules.getByText(/Auto-approved · Fields populated/i)).toBeTruthy();
+
+    // Toggle the dynamic rule change ($10k -> $5k) and watch $7,800 route to Finance Director live
+    fireEvent.click(rules.getByRole('button', { name: /Director limit \(\$10k → \$5k\)/i }));
+    expect(rules.getByText(/Routed for Finance Director approval/i)).toBeTruthy();
+    expect(rules.getByText(/Draft queued in Changes to approve/i)).toBeTruthy();
+
+    // Switch hook to POS discount and verify atomic refusal above margin floor
+    fireEvent.click(rules.getByRole('tab', { name: 'POS discount' }));
+    expect(rules.getByText('action.pos.apply_discount')).toBeTruthy();
+    fireEvent.click(rules.getByRole('button', { name: '32% off' }));
+    expect(rules.getByText(/Refused \(422\) · Margin floor protected/i)).toBeTruthy();
   });
 
   it('keeps all modules and 4 industry solutions reachable and aligned with productCatalog', () => {

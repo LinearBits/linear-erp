@@ -10,7 +10,7 @@ is **Workspace apps**, and the phone drawer opens as **Workspace navigation**.
 
 The **app launcher** draws the same module registry as a grid of icon tiles (`shell/AppLauncher.tsx`,
 fed by `shell/launcherApps.ts`). It appears twice: as the **Apps** page at `/erp/apps` (linked from
-the rail, from Home, and from the ⌘K palette's **Apps** command), and as the **Apps** button beside
+workspace Home and from the ⌘K palette's **Apps** command), and as the **Apps** button beside
 the brand in the shell header (`shell/AppLauncherMenu.tsx`) on every Learn, Jobs and ERP page and in
 the admin console, which the host mounts through `AppLauncherEntry`. A tile opens its app in place;
 a host that must check before leaving (the admin console's unsaved-changes guard) passes `onOpen`.
@@ -31,6 +31,10 @@ appear directly); there is no launcher list to edit.
   keeps Tab inside itself and Escape returns focus to the button.
 
 `/` is the LinearBits Tech Prep landing page. Linear ERP opens at `/erp` (`shell/public/PublicSitePages.tsx` rendering `PublicHomePage`), keeping its SEO and navigation scoped to the ERP product suite. Signed-in business workspace home opens at `/erp/workspace`, while Tech Prep workspaces mount at `/learn` and `/jobs` (leaving the workspace sidebar focused on `TechPrepRail` outside `/erp/*`).
+
+The ERP rail keeps the active workspace, screen filter, pinned screens and module tree together.
+Record creation and waiting approvals live in the header. On narrow screens **Workspace actions**
+groups those commands with keyboard shortcuts.
 
 ## Session
 

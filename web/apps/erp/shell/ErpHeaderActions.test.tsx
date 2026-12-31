@@ -32,6 +32,7 @@ vi.mock('@erp/hooks/useErpViewerAccess', () => ({
 }));
 vi.mock('./waitingApprovals', () => ({ useWaitingApprovals: () => state.waiting }));
 vi.mock('./moduleMenu', async (importOriginal) => {
+  const { BoxIcon } = await import('lucide-react');
   const entity = (id: string, noun: string, allowCreate = true) => ({
     id,
     title: `${noun}s`,
@@ -43,6 +44,7 @@ vi.mock('./moduleMenu', async (importOriginal) => {
     id,
     title,
     category: 'Operations',
+    icon: BoxIcon,
     entities,
   });
   return {
@@ -96,6 +98,28 @@ describe('ErpHeaderActions', () => {
     openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: /New product/ }));
     expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/catalog/products?new=1');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('puts creation, pending approvals and shortcuts in one compact action menu', () => {
+    state.waiting = [
+      { id: 'leave', count: 1, href: '/erp/hr/approvals', label: '1 leave request' },
+    ];
+    const onOpenShortcuts = vi.fn();
+    render(<ErpHeaderActions compact onOpenShortcuts={onOpenShortcuts} />);
+    const trigger = screen.getByRole('button', { name: 'Workspace actions' });
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(trigger);
+    const menu = within(screen.getByRole('menu', { name: 'Workspace actions' }));
+    expect(menu.getByRole('menuitem', { name: /New product/ })).toBeTruthy();
+    fireEvent.click(menu.getByRole('menuitem', { name: '1 leave request' }));
+    expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/hr/approvals');
+    fireEvent.click(trigger);
+    const shortcuts = screen.getByRole('menuitem', { name: 'Keyboard shortcuts' });
+    fireEvent.keyDown(shortcuts, { key: 'End' });
+    expect(document.activeElement).toBe(shortcuts);
+    fireEvent.click(shortcuts);
+    expect(onOpenShortcuts).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
