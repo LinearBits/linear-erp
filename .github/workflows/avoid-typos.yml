@@ -2,7 +2,7 @@ name: Spelling
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -42,4 +42,3 @@ jobs:
             **/node_modules/*
             **/dist/*
             **/coverage/*
-            web/public/assets/*
