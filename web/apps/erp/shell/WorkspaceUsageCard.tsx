@@ -44,7 +44,7 @@ export function WorkspaceUsageCard({
   return (
     <aside
       aria-label="Account workspaces summary"
-      className="rounded-[var(--radius)] border border-border-default bg-surface-100 p-5"
+      className="rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] p-5 shadow-[var(--card-shadow,none)]"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">

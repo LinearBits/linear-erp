@@ -82,10 +82,10 @@ export function WorkspaceCard({
   return (
     <article
       className={cn(
-        'erp-workspace-card erp-directory__item flex min-w-0 flex-col overflow-hidden rounded-[var(--radius)] border bg-surface-100 transition-colors',
+        'erp-workspace-card erp-directory__item flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)] transition-[border-color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
         active
-          ? 'border-border-brand/70'
-          : 'border-border-default hover:border-border-control-hover hover:bg-surface-200/40',
+          ? 'border-border-brand/70 shadow-[var(--card-shadow-hover,none)]'
+          : 'border-border-default hover:border-border-control-hover hover:shadow-[var(--card-shadow-hover,none)]',
       )}
     >
       <div className={cn('flex min-w-0 flex-1 flex-col gap-3', isList ? 'px-5 py-4' : 'p-5')}>

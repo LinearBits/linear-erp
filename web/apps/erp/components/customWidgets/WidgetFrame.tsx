@@ -91,7 +91,7 @@ export function WidgetFrame({
     <section
       aria-labelledby={titleId}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100',
+        'flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)]',
         SPAN_CLASS[span],
       )}
     >

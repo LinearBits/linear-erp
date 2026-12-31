@@ -114,7 +114,7 @@ export function MobileEntityCardList({
                 : undefined
             }
             className={cn(
-              'erp-card-rich flex flex-col gap-2 rounded-[var(--radius)] border border-s-[3px] border-edge bg-panel p-3',
+              'erp-card-rich flex flex-col gap-2 rounded-[var(--erp-card-radius)] border border-s-[3px] border-edge bg-panel p-3.5',
               TONE_RULE[tone],
               ticked && 'bg-[var(--eh-soft)]',
             )}

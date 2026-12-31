@@ -21,80 +21,87 @@ export function ErpHomeModuleCard({
   readonly compact?: boolean | undefined;
 }) {
   const Icon = module.icon;
+  const iconTileCls = cn(
+    'erp-chip shrink-0 transition-[border-color,color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+    compact ? 'size-7' : 'size-9',
+    href
+      ? 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)] group-focus-visible:border-[var(--eh-line)] group-focus-visible:text-[var(--eh-ink)]'
+      : 'opacity-50',
+  );
+  const countLabel = href ? `${screens} ${screens === 1 ? 'screen' : 'screens'}` : 'Off';
   const body = compact ? (
     <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          'grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light',
-          !href && 'opacity-50',
-        )}
-      >
-        <Icon className="size-3.5" strokeWidth={1.5} />
+      <span aria-hidden="true" className={iconTileCls}>
+        <Icon className="size-3.5" strokeWidth={1.6} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="flex min-w-0 flex-1 items-center gap-1.5">
         <span
-          className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-foreground')}
+          className={cn(
+            chromeText.sm,
+            'min-w-0 truncate font-medium tracking-[-0.01em] text-foreground',
+          )}
         >
-          <span className="truncate">{module.title}</span>
-          <span
-            className={cn(
-              chromeText.xs,
-              'ms-auto shrink-0 font-mono text-foreground-lighter tabular-nums',
-            )}
-          >
-            {href ? `${screens}` : 'Off'}
-          </span>
-          {href && (
-            <ArrowRightIcon
-              aria-hidden="true"
-              className="size-3 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
-            />
-          )}
-        </span>
-      </span>
-    </>
-  ) : (
-    <>
-      <span
-        aria-hidden="true"
-        className={cn(
-          'grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light',
-          !href && 'opacity-50',
-        )}
-      >
-        <Icon className="size-[18px]" strokeWidth={1.5} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn(chromeText.sm, 'flex items-center gap-1 font-medium text-foreground')}>
-          <span className="truncate">{module.title}</span>
-          {href && (
-            <ArrowRightIcon
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-foreground-lighter opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100"
-            />
-          )}
-        </span>
-        <span className={cn(chromeText.xs, 'mt-0.5 line-clamp-2 block text-foreground-light')}>
-          {module.description}
+          {module.title}
         </span>
         <span
           className={cn(
             chromeText.xs,
-            'mt-1.5 block font-mono text-foreground-lighter tabular-nums',
+            'ms-auto shrink-0 rounded-full border border-border-muted bg-surface-75/80 px-1.5 py-px font-mono leading-4 text-foreground-lighter tabular-nums',
           )}
         >
-          {href
-            ? `${screens} ${screens === 1 ? 'screen' : 'screens'}`
-            : 'Not enabled for this workspace'}
+          {href ? screens : 'Off'}
+        </span>
+        {href && (
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="size-3 shrink-0 text-foreground-lighter opacity-0 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+          />
+        )}
+      </span>
+    </>
+  ) : (
+    <>
+      <span className="flex w-full items-start justify-between gap-3">
+        <span aria-hidden="true" className={iconTileCls}>
+          <Icon className="size-[18px]" strokeWidth={1.6} />
+        </span>
+        <span
+          className={cn(
+            chromeText.xs,
+            'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 font-mono leading-4 tabular-nums transition-colors duration-150',
+            href
+              ? 'border-border-muted bg-surface-75/80 text-foreground-lighter group-hover:border-[var(--eh-line)] group-hover:text-foreground-light'
+              : 'border-dashed border-border-default bg-transparent text-foreground-muted',
+          )}
+        >
+          {href ? countLabel : 'Not enabled'}
+        </span>
+      </span>
+      <span className="mt-3 flex w-full min-w-0 flex-1 flex-col gap-1">
+        <span
+          className={cn(
+            chromeText.sm,
+            'flex items-center justify-between gap-2 font-medium tracking-[-0.01em] text-foreground',
+          )}
+        >
+          <span className="min-w-0 truncate">{module.title}</span>
+          {href && (
+            <ArrowRightIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-foreground-lighter opacity-50 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+            />
+          )}
+        </span>
+        <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-foreground-light')}>
+          {module.description}
         </span>
       </span>
     </>
   );
   const className = cn(
-    'erp-card group flex h-full rounded-[var(--radius)] border border-border-default bg-surface-100 transition-colors active:scale-[0.99]',
-    compact ? 'items-center gap-2.5 px-3 py-2' : 'items-start gap-3 p-4',
-    href ? 'hover:border-border-control-hover hover:bg-surface-200' : 'border-dashed opacity-75',
+    'erp-card group flex h-full min-w-0 border',
+    compact ? 'items-center gap-2.5 px-3 py-2.5' : 'flex-col items-start p-4',
+    !href && 'border-dashed opacity-70',
   );
   if (!href) {
     return (

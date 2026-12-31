@@ -117,7 +117,7 @@ export function StatTile({
         {to && (
           <ChevronRightIcon
             aria-hidden="true"
-            className="size-3.5 shrink-0 text-foreground-lighter group-hover/stat:text-foreground rtl:-scale-x-100"
+            className="size-3.5 shrink-0 text-foreground-lighter transition-[color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/stat:translate-x-0.5 group-hover/stat:text-foreground motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover/stat:-translate-x-0.5"
           />
         )}
       </dt>
@@ -172,7 +172,7 @@ export function StatTile({
             to={to}
             aria-label={plainValue ? `${label}: ${value}` : undefined}
             aria-labelledby={plainValue ? undefined : `${labelId} ${valueId}`}
-            className={cn(focusRing, 'absolute inset-0 rounded-[var(--radius)]')}
+            className={cn(focusRing, 'absolute inset-0 rounded-[var(--erp-card-radius)]')}
           />
         )}
       </dd>
@@ -184,9 +184,9 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat group/stat relative flex min-w-0 flex-col gap-1 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5',
+        'erp-stat group/stat relative flex min-w-0 flex-col gap-1 border border-edge bg-panel px-3.5 py-3',
         to &&
-          'hover:border-[var(--eh,var(--border-strong))] focus-within:outline-2 focus-within:outline-[var(--ring)]',
+          'hover:border-border-control-hover hover:shadow-[var(--card-shadow-hover,none)] focus-within:outline-2 focus-within:outline-[var(--ring)]',
         className,
       )}
     >
@@ -198,7 +198,7 @@ export function StatTile({
 export function StatTileSkeleton() {
   return (
     <div
-      className="erp-stat flex min-w-0 flex-col gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5"
+      className="erp-stat flex min-w-0 flex-col gap-2 border border-edge bg-panel px-3.5 py-3"
       aria-hidden="true"
     >
       <Skeleton className="h-3 w-2/3" />

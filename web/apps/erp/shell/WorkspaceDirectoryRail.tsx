@@ -135,7 +135,7 @@ export function WorkspaceDirectoryRail({
             <RailLink
               label="Product site"
               icon={GlobeIcon}
-              href={ERP_PATHS.home}
+              href={ERP_PATHS.publicSite}
               exact
               hue="slate"
               collapsed={collapsed}
