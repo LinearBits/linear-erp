@@ -133,6 +133,7 @@ func (s *Service) AutoRefundExhausted(ctx context.Context, key string) (bool, er
 	err = db.Querier(ctx, s.pool).QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM online_payment_refunds
 		WHERE tenant_id = $1 AND company_id = $2
 			AND (refund_key = $3 OR starts_with(refund_key, $3 || ':'))
+			AND status <> 'done'
 			AND (status = 'failed' OR tries >= $4))`,
 		scope.TenantID, scope.CompanyID, strings.TrimSpace(key), MaxRefundTries).Scan(&stopped)
 	if err != nil {
