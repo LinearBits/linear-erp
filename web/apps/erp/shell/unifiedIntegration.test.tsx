@@ -296,6 +296,7 @@ describe('Unified ERP shell integration', () => {
   it.each([
     ['/learn', 'c', '/learn/map'],
     ['/jobs/search', 'f', '/jobs/search'],
+    ['/jobs', 't', '/jobs/settings'],
   ])('gives every rail row on %s its own g shortcut', (path, key, href) => {
     window.history.replaceState(null, '', path);
     render(<ErpSidebarContent collapsed={false} />);
@@ -393,7 +394,6 @@ describe('Unified ERP shell integration', () => {
       '/jobs/search',
       '/jobs/resumes',
       '/jobs/employer',
-      '/jobs/settings',
     ]);
     expect(within(nav).getByRole('link', { name: 'Find jobs' })).toBeTruthy();
     expect(within(nav).getByRole('link', { name: 'Apply Kit' })).toBeTruthy();
