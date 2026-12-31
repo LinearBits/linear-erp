@@ -128,14 +128,15 @@ describe('Unified ERP LandingShell navigation', () => {
     expect(screen.getByRole('main').id).toBe('main-content');
   });
 
-  it('routes cross-product pillar links through navigateToAppUrl', () => {
+  it('switches from ERP to Learn through navigateToAppUrl', async () => {
     render(
       <MemoryRouter initialEntries={['/erp/site']}>
         <PublicSiteFrame>Body</PublicSiteFrame>
       </MemoryRouter>,
     );
     const header = within(screen.getByRole('banner'));
-    const learn = header.getByRole('link', { name: 'Learn' });
+    fireEvent.click(header.getByRole('button', { name: /switch mode.*LinearBits ERP/i }));
+    const learn = await screen.findByRole('menuitem', { name: 'LinearBits Learn' });
     expect(learn.getAttribute('href')).toBe('/home');
     fireEvent.click(learn);
     expect(state.navigateToAppUrl).toHaveBeenCalledExactlyOnceWith('/home');
