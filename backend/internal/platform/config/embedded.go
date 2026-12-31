@@ -51,13 +51,19 @@ func LoadEmbedded(opts EmbeddedOptions) (Config, error) {
 
 	cfg := raw.asConfig()
 	cfg.EmbeddedMode = true
-	// Bound embedded ERP pool sizes when DB_MAX_CONNS is unset so Pad and ERP
-	// share Postgres max_connections safely without starving other pools.
-	if strings.TrimSpace(os.Getenv("DB_MAX_CONNS")) == "" && cfg.DBMaxConns > 20 {
-		cfg.DBMaxConns = 20
+	// Bound embedded ERP pool sizes when unset so multi-replica Pad + ERP
+	// share Postgres max_connections safely without pinning idle connections.
+	if strings.TrimSpace(os.Getenv("DB_MAX_CONNS")) == "" && cfg.DBMaxConns > 12 {
+		cfg.DBMaxConns = 12
 		if cfg.DBMinConns > cfg.DBMaxConns {
 			cfg.DBMinConns = cfg.DBMaxConns
 		}
+	}
+	if strings.TrimSpace(os.Getenv("DB_MIN_CONNS")) == "" && cfg.DBMinConns > 0 {
+		cfg.DBMinConns = 0
+	}
+	if strings.TrimSpace(os.Getenv("DATABASE_JOBS_MAX_CONNS")) == "" && cfg.DatabaseJobsMaxConns > 4 {
+		cfg.DatabaseJobsMaxConns = 4
 	}
 
 	// Resolve environment: the host's value wins, then APP_ENV. There is no

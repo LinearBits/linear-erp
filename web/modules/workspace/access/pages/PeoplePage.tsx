@@ -1,11 +1,20 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { KeyRoundIcon, ShieldCheckIcon, UsersIcon, WebhookIcon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, EmptyStatePresentational, INPUT_CLS } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  EmptyStatePresentational,
+  FilterPopover,
+  INPUT_CLS,
+} from '@linearbits/sdk/ui';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useQueryText } from '@erp/hooks/useQueryParam';
 import { CopyButton } from '@erp/components/CopyButton';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
@@ -226,6 +235,14 @@ export default function PeoplePage() {
     () => peopleColumns(rolesById).filter((column) => canSeeRoles || column.key !== 'role'),
     [canSeeRoles, rolesById],
   );
+  const [hiddenColumns, setHiddenColumns] = useScreenPref<string>(
+    `peopleHiddenColumns.${companyId ?? 'current'}`,
+    '',
+  );
+  const optionalColumns = tableColumns.filter((column) => column.key !== 'full_name');
+  const hidden = optionalColumns
+    .filter((column) => hiddenColumns.split(',').includes(column.key))
+    .map((column) => column.key);
   const firstVisit =
     people.data !== undefined &&
     !people.error &&
@@ -287,6 +304,17 @@ export default function PeoplePage() {
                 <p className={cn(chromeText.xs, 'erp-num text-ink3')} aria-live="polite">
                   {people.data ? showingOf(source.length, total, 'person', 'people') : ''}
                 </p>
+                {people.data && !firstVisit && (
+                  <FilterPopover
+                    name="Hide columns"
+                    title="Hide people columns"
+                    options={optionalColumns}
+                    activeOptions={hidden}
+                    labelKey="header"
+                    valueKey="key"
+                    onSaveFilters={(keys) => setHiddenColumns(keys.join(','))}
+                  />
+                )}
                 {canAdd && !firstVisit && (
                   <NewButton label="Invite a person" onClick={openInvite} />
                 )}
@@ -384,7 +412,7 @@ export default function PeoplePage() {
             (people.data || !people.error) && (
               <DataTable
                 label="People"
-                columns={tableColumns}
+                columns={tableColumns.filter((column) => !hidden.includes(column.key))}
                 rows={rows}
                 rowKey={(p) => p.id}
                 loading={people.loading}

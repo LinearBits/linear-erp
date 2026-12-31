@@ -1,5 +1,7 @@
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { canUseCanvas2d } from './canvasSupport';
+import { UPlotSeriesCanvas } from './UPlotSeriesCanvas';
 
 export interface ChartSeries {
   readonly id: string;
@@ -70,6 +72,7 @@ export function MultiSeriesChart({
 
   const active = focused ? Math.min(keyIndex, lastIndex) : hovered;
   const activeLabel = active === null ? undefined : labels[active];
+  const useInteractiveCanvas = canUseCanvas2d() && labels.length > 1;
 
   const toggle = (seriesId: string) => {
     setHidden((prev) => {
@@ -175,52 +178,66 @@ export function MultiSeriesChart({
             />
           )}
 
-          <svg
-            role="img"
-            aria-labelledby={`${id}-title`}
-            aria-describedby={`${id}-desc`}
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="absolute inset-0 size-full overflow-visible"
-          >
-            <title id={`${id}-title`}>{title}</title>
-            <desc id={`${id}-desc`}>{description}</desc>
-            {ticks.map((tick) => (
-              <line
-                key={tick.value}
-                x1={0}
-                x2={100}
-                y1={tick.y}
-                y2={tick.y}
-                vectorEffect="non-scaling-stroke"
-                strokeWidth={1}
-                strokeDasharray={tick.value === 0 ? undefined : '3 3'}
-                className={tick.value === 0 ? 'stroke-edge2' : 'stroke-edge'}
-              />
-            ))}
-            {visible.map((s) => {
-              const coords = labels.map((_, idx) => `${xFor(idx)},${yFor(s.values[idx] ?? 0)}`);
-              const linePath = coords.length > 0 ? `M ${coords.join(' L ')}` : '';
-              const areaPath =
-                s.fill && coords.length > 1
-                  ? `${linePath} L ${xFor(lastIndex)},94 L ${xFor(0)},94 Z`
-                  : '';
-              return (
-                <g key={s.id}>
-                  {areaPath && <path d={areaPath} style={{ fill: s.color }} opacity={0.1} />}
-                  <path
-                    d={linePath}
-                    fill="none"
-                    strokeWidth={2}
-                    strokeLinejoin="round"
-                    strokeLinecap="round"
-                    vectorEffect="non-scaling-stroke"
-                    style={{ stroke: s.color }}
-                  />
-                </g>
-              );
-            })}
-          </svg>
+          {useInteractiveCanvas ? (
+            <UPlotSeriesCanvas
+              labels={labels}
+              series={visible.map((s) => ({
+                label: s.label,
+                stroke: s.color,
+                values: s.values,
+              }))}
+              height={176}
+              ariaLabel={title}
+              formatAxis={formatAxis}
+            />
+          ) : (
+            <svg
+              role="img"
+              aria-labelledby={`${id}-title`}
+              aria-describedby={`${id}-desc`}
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              className="absolute inset-0 size-full overflow-visible"
+            >
+              <title id={`${id}-title`}>{title}</title>
+              <desc id={`${id}-desc`}>{description}</desc>
+              {ticks.map((tick) => (
+                <line
+                  key={tick.value}
+                  x1={0}
+                  x2={100}
+                  y1={tick.y}
+                  y2={tick.y}
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={1}
+                  strokeDasharray={tick.value === 0 ? undefined : '3 3'}
+                  className={tick.value === 0 ? 'stroke-edge2' : 'stroke-edge'}
+                />
+              ))}
+              {visible.map((s) => {
+                const coords = labels.map((_, idx) => `${xFor(idx)},${yFor(s.values[idx] ?? 0)}`);
+                const linePath = coords.length > 0 ? `M ${coords.join(' L ')}` : '';
+                const areaPath =
+                  s.fill && coords.length > 1
+                    ? `${linePath} L ${xFor(lastIndex)},94 L ${xFor(0)},94 Z`
+                    : '';
+                return (
+                  <g key={s.id}>
+                    {areaPath && <path d={areaPath} style={{ fill: s.color }} opacity={0.1} />}
+                    <path
+                      d={linePath}
+                      fill="none"
+                      strokeWidth={2}
+                      strokeLinejoin="round"
+                      strokeLinecap="round"
+                      vectorEffect="non-scaling-stroke"
+                      style={{ stroke: s.color }}
+                    />
+                  </g>
+                );
+              })}
+            </svg>
+          )}
 
           {active !== null && activeLabel !== undefined && (
             <>
