@@ -18,6 +18,7 @@ import {
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   hasExplicitAppSidebarBehavior,
@@ -25,6 +26,7 @@ import {
   useAppSidebarBehavior,
 } from '@/shell/chrome';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
+import { ERP_PATHS } from '@erp/erpPaths';
 import { usePageKeys } from '@erp/components/pageKeys';
 import {
   updateErpPrefs,
@@ -69,10 +71,13 @@ export function ErpSidebarHost({
   const runtime = useAppRuntime();
   useAutoWorkspaceConnect();
   const prefs = useErpPrefs();
+  const pathname = useAppPathname();
+  const isWorkspacesDirectory =
+    pathname === ERP_PATHS.workspaces || pathname.startsWith(`${ERP_PATHS.workspaces}/`);
   const [appBehavior, setSharedBehavior] = useAppSidebarBehavior();
   const persistentRailRef = useRef<HTMLElement>(null);
   const compactTablet = useCompactErpRail();
-  const autoCollapse = defaultCollapsed || compactTablet;
+  const autoCollapse = defaultCollapsed || compactTablet || isWorkspacesDirectory;
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const draggingRef = useRef<{ startX: number; startW: number; dir: number } | null>(null);
   const resizeStatusRef = useRef<HTMLSpanElement>(null);

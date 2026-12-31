@@ -847,11 +847,10 @@ tr:hover > td.erp-col-pinned {
 }
 
 @container erp-directory (min-width: 45rem) {
-  .erp-directory__list .erp-directory__item > div:first-child {
+  .erp-directory__list .erp-directory__item {
     display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
   }
 
   .erp-directory__list .erp-directory__open {

@@ -451,4 +451,26 @@ describe('WorkspacePicker', () => {
     fireEvent.click(link);
     expect(mocks.navigateToAppUrl).toHaveBeenCalledWith('/admin/erp');
   });
+
+  it('opens the create-workspace dialog from the toolbar and renders real account quotas when workspaces exist', () => {
+    renderPicker({
+      response: {
+        workspaces: [workspace],
+        invitations: [],
+        canCreateWorkspace: true,
+        ownedWorkspaceCount: 1,
+        maxOwnedWorkspaces: 5,
+        canLaunchPlatformAdmin: true,
+        moduleCount: 14,
+      },
+      activeTenantId: workspace.tenantId,
+      activeCompanyId: 'us',
+    });
+    expect(screen.getByText('Workspace summary')).toBeTruthy();
+    expect(screen.getByText('1 / 5')).toBeTruthy();
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'New workspace' }));
+    expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeTruthy();
+    expect(screen.getByLabelText('Business name')).toBeTruthy();
+  });
 });

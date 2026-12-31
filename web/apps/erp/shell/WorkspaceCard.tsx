@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import {
   ArrowRightIcon,
-  Building2Icon,
   CheckIcon,
   CopyIcon,
   ExternalLinkIcon,
@@ -21,6 +20,7 @@ export function WorkspaceCard({
   activeCompanyId,
   matchedCompanyId,
   baseDomain,
+  layout = 'cards',
   onOpen,
 }: {
   readonly workspace: ErpWorkspaceSummary;
@@ -28,6 +28,7 @@ export function WorkspaceCard({
   readonly activeCompanyId?: string | undefined;
   readonly matchedCompanyId?: string | undefined;
   readonly baseDomain?: string | undefined;
+  readonly layout?: 'cards' | 'list' | undefined;
   readonly onOpen: (selection: ErpWorkspaceSelection) => void;
 }) {
   const [choice, setChoice] = useState<{
@@ -66,54 +67,38 @@ export function WorkspaceCard({
     if (await writeTextToClipboard(workspace.tenantId)) setCopied(true);
     else toast.push('Could not copy the workspace ID.', 'error');
   };
-  const initials = workspace.tenantName
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+
+  const metadataLine = [
+    workspace.tenantType === 'personal' ? 'Personal' : 'Organization',
+    workspace.role ? humanize(workspace.role) : '',
+    workspace.industry ? humanize(workspace.industry) : '',
+    workspace.subscriptionPlan ? humanize(workspace.subscriptionPlan) : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const isList = layout === 'list';
+
   return (
     <article
       className={cn(
         'erp-workspace-card erp-directory__item flex min-w-0 flex-col overflow-hidden rounded-[var(--radius)] border bg-surface-100 transition-colors',
         active
-          ? 'border-border-brand'
+          ? 'border-border-brand/70'
           : 'border-border-default hover:border-border-control-hover hover:bg-surface-200/40',
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-col gap-4 p-5">
-        <header className="flex min-w-0 items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-xs font-medium text-foreground-light"
-          >
-            {initials || <Building2Icon className="size-4" strokeWidth={1.5} />}
-          </span>
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-3', isList ? 'px-5 py-4' : 'p-5')}>
+        <header className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <h2
-                className={cn(
-                  chromeText.sm,
-                  '[overflow-wrap:anywhere] font-medium text-foreground',
-                )}
-              >
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="m-0 text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
                 {workspace.tenantName}
               </h2>
-              <Chip tone={workspace.tenantType === 'personal' ? 'accent' : 'muted'}>
-                {workspace.tenantType === 'personal' ? 'Personal' : 'Organization'}
-              </Chip>
               {active && <Chip tone="accent">Active</Chip>}
             </div>
-            <p
-              className={cn(
-                chromeText.xs,
-                'mt-0.5 [overflow-wrap:anywhere] text-foreground-lighter',
-              )}
-            >
-              {[workspace.role, workspace.industry, workspace.subscriptionPlan]
-                .filter((v): v is string => Boolean(v))
-                .map(humanize)
-                .join(' · ')}
+            <p className="mt-0.5 mb-0 text-[12px] text-foreground-lighter [overflow-wrap:anywhere]">
+              {metadataLine}
             </p>
           </div>
           <button
@@ -131,6 +116,7 @@ export function WorkspaceCard({
             )}
           </button>
         </header>
+
         {companyHosts.length > 0 && (
           <ul className="grid gap-1.5" aria-label={`Companies in ${workspace.tenantName}`}>
             {companyHosts.map((c) => {
@@ -140,7 +126,7 @@ export function WorkspaceCard({
                 <li
                   key={c.id}
                   className={cn(
-                    'flex items-center justify-between gap-2 rounded-[var(--radius)] border px-2.5 py-1.5 text-xs transition-colors',
+                    'flex items-center justify-between gap-2 rounded-[var(--radius)] border px-2.5 py-1.5 text-[12px] transition-colors',
                     isCurrent
                       ? 'border-border-brand bg-surface-75'
                       : 'border-border-muted bg-surface-75/60 hover:border-border-control-hover hover:bg-surface-200',
@@ -175,63 +161,75 @@ export function WorkspaceCard({
             })}
           </ul>
         )}
+
         {companyHosts.length === 0 && subdomainUrl && (
           <a
             href={subdomainUrl}
-            className={cn(
-              chromeText.xs,
-              'inline-flex items-center gap-1 truncate font-mono text-foreground-light hover:text-accent-text hover:underline',
-            )}
+            className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[12px] text-foreground-light hover:text-accent-text hover:underline"
           >
-            {subdomainUrl.replace(/^https?:\/\//, '')}
+            <span className="truncate">{subdomainUrl.replace(/^https?:\/\//, '')}</span>
+            <ExternalLinkIcon
+              aria-hidden="true"
+              className="size-3 shrink-0 text-foreground-muted"
+            />
           </a>
         )}
-        <div className="grid min-w-0 gap-1.5">
-          <span className="heading-meta text-foreground-lighter tabular-nums">
-            {workspace.companies.length}{' '}
-            {workspace.companies.length === 1 ? 'company' : 'companies'}
-          </span>
-          {listedCompany && companyHosts.length === 0 && (
-            <p className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-foreground-light')}>
-              {currentCompany ? 'Current company: ' : ''}
-              {listedCompany.name}
-              {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
-            </p>
-          )}
-          {workspace.companies.length > 1 && (
-            <Field label="Company" dense>
-              <select
-                aria-label={`Company for ${workspace.tenantName}`}
-                className={cn(
-                  INPUT_CLS,
-                  'erp-select min-w-0 max-w-full border-border-control bg-field hover:border-border-control-hover',
+
+        {(listedCompany && companyHosts.length === 0) || workspace.companies.length > 1 ? (
+          <div className="grid min-w-0 gap-2">
+            {listedCompany && companyHosts.length === 0 && (
+              <p className="m-0 text-[12px] text-foreground-light [overflow-wrap:anywhere]">
+                {currentCompany ? 'Current company: ' : ''}
+                {listedCompany.name}
+                {listedCompany.currency ? ` · ${listedCompany.currency}` : ''}
+              </p>
+            )}
+            {workspace.companies.length > 1 && (
+              <Field label="Company" dense>
+                <select
+                  aria-label={`Company for ${workspace.tenantName}`}
+                  className={cn(
+                    INPUT_CLS,
+                    'erp-select min-w-0 max-w-full border-border-control bg-field hover:border-border-control-hover',
+                  )}
+                  value={companyId}
+                  onChange={(event) =>
+                    setChoice({
+                      companyId: event.target.value,
+                      hint: matchedCompanyId,
+                    })
+                  }
+                >
+                  {workspace.companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.currency ? ` (${c.currency})` : ''}
+                    </option>
+                  ))}
+                </select>
+                {matchedCompanyId && matchedCompanyId === companyId && (
+                  <span className={cn(chromeText.xs, 'text-foreground-lighter')}>
+                    Company matched your search.
+                  </span>
                 )}
-                value={companyId}
-                onChange={(event) =>
-                  setChoice({
-                    companyId: event.target.value,
-                    hint: matchedCompanyId,
-                  })
-                }
-              >
-                {workspace.companies.map((company) => (
-                  <option key={company.id} value={company.id}>
-                    {company.name}
-                    {company.currency ? ` (${company.currency})` : ''}
-                  </option>
-                ))}
-              </select>
-              {matchedCompanyId && matchedCompanyId === companyId && (
-                <span className={cn(chromeText.xs, 'text-foreground-lighter')}>
-                  Company matched your search.
-                </span>
-              )}
-            </Field>
-          )}
-        </div>
+              </Field>
+            )}
+          </div>
+        ) : workspace.companies.length === 0 ? (
+          <span className="text-[12px] text-foreground-lighter tabular-nums">0 companies</span>
+        ) : null}
       </div>
-      <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border-muted bg-surface-75 px-5 py-2.5">
+
+      <footer
+        className={cn(
+          'flex flex-wrap items-center justify-between gap-2 border-border-muted px-5 py-2.5',
+          isList
+            ? 'border-t bg-surface-75/70 @[45rem]/erp-directory:border-t-0 @[45rem]/erp-directory:bg-transparent @[45rem]/erp-directory:py-4'
+            : 'mt-auto border-t bg-surface-75/70',
+        )}
+      >
         <Btn
+          size="sm"
           variant={active ? 'primary' : 'quiet'}
           className="erp-directory__open"
           icon={<ArrowRightIcon className="size-3.5" />}
@@ -251,7 +249,7 @@ export function WorkspaceCard({
         {companyHost && (
           <a
             href={ownAddress(companyHost, ERP_PATHS.posTerminal) ?? ERP_PATHS.posTerminal}
-            className="inline-flex h-7 items-center gap-1 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
+            className="inline-flex h-7 items-center gap-1.5 rounded-[var(--radius)] border border-border-control bg-control px-2.5 text-[12px] font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-foreground"
           >
             <MonitorSmartphoneIcon aria-hidden="true" className="size-3.5" strokeWidth={1.5} />
             POS Terminal
