@@ -43,6 +43,7 @@ func mountStandaloneInternalAPI(mux *http.ServeMux, rt *Runtime, ports *Standalo
 	internalMux.HandleFunc("POST /api/internal/v1/privacy/erase", handleInternalPrivacyErase(rt))
 	internalMux.HandleFunc("POST /api/internal/v1/mcp/discover", handleInternalMCPDiscover(rt))
 	internalMux.HandleFunc("POST /api/internal/v1/mcp/invoke", handleInternalMCPInvoke(rt))
+	mountStandaloneHiringAPI(internalMux, rt)
 	mux.Handle("/api/internal/v1/", guard(internalMux))
 }
 
