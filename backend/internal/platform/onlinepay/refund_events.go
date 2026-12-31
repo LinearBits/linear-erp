@@ -132,35 +132,66 @@ func (s *Service) applyRefundFailed(ctx context.Context, provider string, event 
 			reasonText = "refund failed at " + s.title(provider)
 		}
 		q := db.Querier(ctx, s.pool)
-		var matchedMinor int64
+		var matchedMinor, reversedDoneMinor int64
 		if event.RefundID != "" {
-			rows, err := q.Query(ctx, `UPDATE online_payment_refunds
-				SET status = 'failed', problem = $4, updated_at = now()
-				WHERE tenant_id = $1 AND company_id = $2 AND attempt_id = $3 AND provider_refund_id = $5
-				RETURNING amount_minor`,
+			rows, err := q.Query(ctx, `WITH prev AS (
+					SELECT id, status, amount_minor
+					FROM online_payment_refunds
+					WHERE tenant_id = $1 AND company_id = $2 AND attempt_id = $3 AND provider_refund_id = $5
+					FOR UPDATE
+				), upd AS (
+					UPDATE online_payment_refunds r
+					SET status = 'failed', problem = $4, updated_at = now()
+					FROM prev
+					WHERE r.id = prev.id AND prev.status <> 'failed'
+					RETURNING prev.status, prev.amount_minor
+				)
+				SELECT status, amount_minor FROM upd`,
 				scope.TenantID, scope.CompanyID, a.ID, reasonText, event.RefundID)
 			if err != nil {
 				return fmt.Errorf("onlinepay: mark failed refund: %w", err)
 			}
-			amounts, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+			type prevRefund struct {
+				status string
+				amount int64
+			}
+			updated, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (prevRefund, error) {
+				var pr prevRefund
+				return pr, row.Scan(&pr.status, &pr.amount)
+			})
 			if err != nil {
 				return fmt.Errorf("onlinepay: mark failed refund: %w", err)
 			}
-			for _, amt := range amounts {
-				matchedMinor += amt
+			for _, pr := range updated {
+				matchedMinor += pr.amount
+				// Only 'done' rows were ever counted in refunded_minor; 'asked'
+				// rows were never added, so subtracting them would erase manual
+				// dashboard refunds already recorded on the attempt.
+				if pr.status == "done" {
+					reversedDoneMinor += pr.amount
+				}
 			}
-			if len(amounts) == 0 {
-				// Retry if an in-flight refund has not yet recorded its
-				// provider_refund_id so returning an error rolls back s.claim.
-				var inflight bool
+			if len(updated) == 0 {
+				var alreadyFailed bool
 				if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM online_payment_refunds
 					WHERE tenant_id = $1 AND company_id = $2 AND attempt_id = $3
-						AND status = 'asked' AND COALESCE(provider_refund_id, '') = '')`,
-					scope.TenantID, scope.CompanyID, a.ID).Scan(&inflight); err != nil {
-					return fmt.Errorf("onlinepay: check in-flight refund: %w", err)
+						AND provider_refund_id = $4 AND status = 'failed')`,
+					scope.TenantID, scope.CompanyID, a.ID, event.RefundID).Scan(&alreadyFailed); err != nil {
+					return fmt.Errorf("onlinepay: check failed refund row: %w", err)
 				}
-				if inflight {
-					return errors.New("onlinepay: refund failure arrived before provider refund id was recorded")
+				if !alreadyFailed {
+					// Retry if an in-flight refund has not yet recorded its
+					// provider_refund_id so returning an error rolls back s.claim.
+					var inflight bool
+					if err := q.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM online_payment_refunds
+						WHERE tenant_id = $1 AND company_id = $2 AND attempt_id = $3
+							AND status = 'asked' AND COALESCE(provider_refund_id, '') = '')`,
+						scope.TenantID, scope.CompanyID, a.ID).Scan(&inflight); err != nil {
+						return fmt.Errorf("onlinepay: check in-flight refund: %w", err)
+					}
+					if inflight {
+						return errors.New("onlinepay: refund failure arrived before provider refund id was recorded")
+					}
 				}
 			}
 		}
@@ -179,11 +210,12 @@ func (s *Service) applyRefundFailed(ctx context.Context, provider string, event 
 			reviewReason = a.ReviewReason
 			note = a.ReviewNote + " " + note
 		}
-		// Subtract only the failed refund amount (never lower than confirmed
-		// done refunds) so manual dashboard refunds are preserved.
+		// Subtract only amounts that transitioned from 'done' to 'failed' (never
+		// 'asked' rows and never below confirmed done refunds) so manual
+		// dashboard refunds are preserved intact.
 		saved, err = s.set(ctx, a.ID, `status = $4, refunded_minor = GREATEST($5::bigint, GREATEST(0::bigint, refunded_minor - $6::bigint)),
 			review_reason = $7, review_note = $8, reviewed_at = NULL, reviewed_by_id = NULL`,
-			`true`, StatusNeedsReview, done, failedMinor, reviewReason, note)
+			`true`, StatusNeedsReview, done, reversedDoneMinor, reviewReason, note)
 		return err
 	})
 	if err != nil {

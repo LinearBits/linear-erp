@@ -426,6 +426,9 @@ func TestRefundEventsOutOfOrderAndPreservesManualRefund(t *testing.T) {
 						return (&stubRows{data: [][]any{attemptStubRow("a1", "stub", "pi_1", "USD", 10000, 8000, StatusPaid, now)}}).NextAndScan(dest)
 					}}
 				}
+				if strings.Contains(sql, "AND status = 'failed'") {
+					return stubRow{scanFn: func(dest ...any) error { *dest[0].(*bool) = false; return nil }}
+				}
 				if strings.Contains(sql, "COALESCE(provider_refund_id, '') = ''") {
 					return stubRow{scanFn: func(dest ...any) error { *dest[0].(*bool) = true; return nil }}
 				}
@@ -445,7 +448,7 @@ func TestRefundEventsOutOfOrderAndPreservesManualRefund(t *testing.T) {
 		}
 	})
 
-	t.Run("applyRefundFailed subtracts only failedMinor preserving manual refunds", func(t *testing.T) {
+	t.Run("applyRefundFailed subtracts only done row preserving manual refunds", func(t *testing.T) {
 		var updateSQL string
 		var updateArgs []any
 		pool := &stubPool{
@@ -467,7 +470,7 @@ func TestRefundEventsOutOfOrderAndPreservesManualRefund(t *testing.T) {
 			},
 			queryFn: func(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
 				if strings.Contains(sql, "UPDATE online_payment_refunds") {
-					return &stubRows{data: [][]any{{int64(5000)}}}, nil
+					return &stubRows{data: [][]any{{"done", int64(5000)}}}, nil
 				}
 				return &stubRows{}, nil
 			},
@@ -490,7 +493,51 @@ func TestRefundEventsOutOfOrderAndPreservesManualRefund(t *testing.T) {
 			t.Fatalf("expected subtraction SQL preserving manual refunds, got: %s", updateSQL)
 		}
 		if updateArgs[4].(int64) != 0 || updateArgs[5].(int64) != 5000 {
-			t.Fatalf("unexpected args done=%v failedMinor=%v", updateArgs[4], updateArgs[5])
+			t.Fatalf("unexpected args done=%v reversedDoneMinor=%v", updateArgs[4], updateArgs[5])
+		}
+	})
+
+	t.Run("applyRefundFailed does not subtract asked row from manual dashboard refunds", func(t *testing.T) {
+		var updateArgs []any
+		pool := &stubPool{
+			queryRowFn: func(_ context.Context, sql string, _ ...any) pgx.Row {
+				switch {
+				case strings.Contains(sql, "FROM online_payment_attempts"):
+					return stubRow{scanFn: func(dest ...any) error {
+						return (&stubRows{data: [][]any{attemptStubRow("a1", "stub", "pi_1", "USD", 10000, 5000, StatusPaid, now)}}).NextAndScan(dest)
+					}}
+				case strings.Contains(sql, "sum(amount_minor)"):
+					return stubRow{scanFn: func(dest ...any) error {
+						*dest[0].(*int64) = 3000 // asked
+						*dest[1].(*int64) = 0    // done
+						return nil
+					}}
+				default:
+					return stubRow{scanFn: func(_ ...any) error { return pgx.ErrNoRows }}
+				}
+			},
+			queryFn: func(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
+				if strings.Contains(sql, "UPDATE online_payment_refunds") {
+					return &stubRows{data: [][]any{{"asked", int64(3000)}}}, nil
+				}
+				return &stubRows{}, nil
+			},
+			execFn: func(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+				if strings.Contains(sql, "UPDATE online_payment_attempts") {
+					updateArgs = args
+				}
+				return pgconn.NewCommandTag("INSERT 1"), nil
+			},
+		}
+		s, ctx := newStubService(pool, tx, &stubProvider{name: "stub"})
+		if err := s.applyRefundFailed(ctx, "stub", &Event{
+			ID: "evt_3b", Type: "refund.failed", Kind: EventRefundFailed,
+			PaymentID: "pi_1", RefundID: "re_30", RefundedMinor: 3000,
+		}); err != nil {
+			t.Fatalf("applyRefundFailed: %v", err)
+		}
+		if updateArgs[5].(int64) != 0 {
+			t.Fatalf("expected 0 subtracted for asked row, got %v", updateArgs[5])
 		}
 	})
 
