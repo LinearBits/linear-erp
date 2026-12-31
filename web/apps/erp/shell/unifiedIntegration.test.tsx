@@ -496,7 +496,7 @@ describe('Unified ERP shell integration', () => {
     expect(screen.queryByText('Continue where you left off')).toBeNull();
   });
 
-  it('omits duplicate header utilities from the desktop rail and keeps them in the mobile drawer', () => {
+  it('keeps search and sign-in in the header while preserving the drawer search shortcut', () => {
     window.history.replaceState(null, '', '/learn/courses');
     navMock.guest = true;
     navMock.accountId = '';
@@ -506,7 +506,11 @@ describe('Unified ERP shell integration', () => {
     desktop.unmount();
 
     render(<ErpSidebarHost mobileOpen />);
-    fireEvent.click(screen.getByRole('button', { name: /Jump to/ }));
+    expect(screen.queryByRole('button', { name: /Jump to|Sign in/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Workspace navigation' }), {
+      key: 'k',
+      ctrlKey: true,
+    });
     expect(navMock.openGlobalSearch).toHaveBeenCalledTimes(1);
   });
 

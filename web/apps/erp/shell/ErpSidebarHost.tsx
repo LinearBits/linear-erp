@@ -266,12 +266,8 @@ export function ErpSidebarHost({
         {(close) => (
           <ErpSidebarContent
             collapsed={false}
-            showUtilityControls
+            showUtilityControls={false}
             onNavigate={close}
-            onOpenPalette={() => {
-              close();
-              openGlobalSearch();
-            }}
             learnSection={learnSection}
           />
         )}
@@ -309,7 +305,6 @@ export function ErpSidebarHost({
           autoCollapsed={autoCollapse}
           onChangeBehavior={handleChangeBehavior}
           onPopoverOpenChange={handlePopoverOpenChange}
-          onOpenPalette={openGlobalSearch}
           learnSection={learnSection}
         />
         {isPinnedOpen && (
