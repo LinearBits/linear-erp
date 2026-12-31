@@ -6,8 +6,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 
 	"github.com/LinearBits/linear-bits/shared/erpcontract"
 	erphttpport "github.com/LinearBits/linear-bits/shared/erpcontract/httpport"
@@ -231,5 +236,33 @@ func TestRevenueWorkerClaimAndAckRoundTrip(t *testing.T) {
 	}
 	if ackedCount != 1 {
 		t.Fatalf("ackedCount = %d, want 1", ackedCount)
+	}
+}
+
+func TestStandaloneSPADistDirServesERPClientRoutes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><html><body>ERP SPA</body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SPA_DIST_DIR", dir)
+
+	r := chi.NewRouter()
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := BuildStandaloneHandler(&Runtime{appBaseDomain: "linearbits.com"}, r, platformcfg.Config{AppName: "Shop Ops"}, nil)
+
+	req := httptest.NewRequest(http.MethodGet, "/erp/workspace", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "ERP SPA") {
+		t.Fatalf("/erp/workspace status=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	reqAPI := httptest.NewRequest(http.MethodGet, "/api/v1/unknown", nil)
+	recAPI := httptest.NewRecorder()
+	handler.ServeHTTP(recAPI, reqAPI)
+	if recAPI.Code != http.StatusNotFound {
+		t.Fatalf("/api/v1/unknown status=%d, want 404", recAPI.Code)
 	}
 }

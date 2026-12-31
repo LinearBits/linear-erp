@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -27,6 +29,11 @@ func BuildStandaloneHandler(rt *Runtime, appRouter http.Handler, cfg platformcfg
 	mountStandaloneBridgeRoutes(mux, rt, ports)
 	mountCustomDomainRoutes(mux, rt, appRouter, cfg, ports)
 
+	spa := httputil.NewSPAHandler(
+		strings.TrimSpace(os.Getenv("SPA_DIST_DIR")),
+		"/api/", "/internal/", "/healthz", "/readyz", "/health", "/version", "/workerz", "/metrics", "/openapi.json", "/docs",
+	)
+
 	mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if !isPublicHealthPath(p) && ports != nil && !ports.FeatureEnabled(r.Context(), "erp") {
@@ -34,7 +41,17 @@ func BuildStandaloneHandler(rt *Runtime, appRouter http.Handler, cfg platformcfg
 			return
 		}
 		if appRouter != nil {
+			if spa != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+				if routes, ok := appRouter.(chi.Routes); ok && !routes.Match(chi.NewRouteContext(), r.Method, p) {
+					spa.ServeHTTP(w, r)
+					return
+				}
+			}
 			appRouter.ServeHTTP(w, r)
+			return
+		}
+		if spa != nil {
+			spa.ServeHTTP(w, r)
 			return
 		}
 		http.NotFound(w, r)
