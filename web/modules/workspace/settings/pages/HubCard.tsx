@@ -76,31 +76,35 @@ export function HubCard({
     <li>
       <Link
         to={to}
-        className={cn(
-          focusRing,
-          'group flex h-full min-w-0 items-start gap-3 rounded-[var(--radius)] border border-edge bg-panel p-[var(--erp-panel-pad,0.75rem)] transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)] motion-reduce:transition-none',
-        )}
+        className="erp-card group flex h-full min-w-0 flex-col gap-3 border p-4 active:scale-[0.99] motion-reduce:transition-none"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel2 text-ink2"
-        >
-          <Icon className="size-4" />
+        <span className="flex w-full items-start justify-between gap-2">
+          <span
+            aria-hidden="true"
+            className="erp-chip size-9 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
+          >
+            <Icon className="size-4" strokeWidth={1.6} />
+          </span>
+          {chevron}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span
+            className={cn(
+              chromeText.sm,
+              '[overflow-wrap:anywhere] font-medium tracking-[-0.01em] text-ink',
+            )}
+          >
             {title}
           </span>
-          <span className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-ink3')}>
+          <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-ink3')}>
             {description}
           </span>
           {summary !== undefined && (
-            <span className={cn(chromeText.xs, 'mt-1 font-medium text-[var(--eh-ink)]')}>
+            <span className={cn(chromeText.xs, 'mt-auto pt-1.5 font-medium text-[var(--eh-ink)]')}>
               {summary}
             </span>
           )}
         </span>
-        <span className="mt-0.5">{chevron}</span>
       </Link>
     </li>
   );

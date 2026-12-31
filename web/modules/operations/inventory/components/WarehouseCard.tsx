@@ -46,7 +46,7 @@ export function WarehouseCard({
   return (
     <li
       data-erp-hue={hueForName(row.name)}
-      className="erp-card flex min-w-0 flex-col gap-2.5 rounded-[var(--radius)] border p-[var(--erp-panel-pad,0.75rem)]"
+      className="erp-card flex min-w-0 flex-col gap-2.5 border p-[var(--erp-panel-pad,0.75rem)]"
     >
       <div className="flex items-start gap-2">
         <span aria-hidden="true" className="erp-chip erp-chip--solid size-8 text-sm font-semibold">

@@ -310,9 +310,11 @@ describe('CollectionsPage', () => {
     show();
     fireEvent.click(screen.getByText('Cairo Bakery'));
     fireEvent.click(screen.getByRole('button', { name: 'Send reminder' }));
-    expect(screen.getByLabelText<HTMLSelectElement>('Kind of reminder').value).toBe(
-      'second_notice',
-    );
+    expect(
+      within(
+        screen.getByRole('radiogroup', { name: 'Kind of reminder' }),
+      ).getByRole<HTMLInputElement>('radio', { name: 'Second notice' }).checked,
+    ).toBe(true);
     expect(screen.getByRole('region', { name: 'Invoices in EUR' }).textContent).toContain('90.00');
     fireEvent.click(screen.getByRole('button', { name: 'Send email' }));
     expect(screen.getByText('Enter an email address.')).toBeTruthy();

@@ -83,13 +83,13 @@ function InvitationCard({
     }
   };
   return (
-    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--radius)] border border-dashed border-border-brand bg-surface-100 p-4">
+    <article className="erp-workspace-card flex flex-col gap-3 rounded-[var(--erp-card-radius)] border border-dashed border-border-brand bg-surface-100 [background-image:var(--card-sheen,none)] p-4 shadow-[var(--card-shadow,none)]">
       <header className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] bg-accentbg text-ink"
+          className="erp-chip size-9 border-border-brand bg-accentbg text-ink"
         >
-          <MailOpenIcon className="size-4" />
+          <MailOpenIcon className="size-4" strokeWidth={1.6} />
         </span>
         <div className="min-w-0 flex-1">
           <p className={cn(chromeText.xs, 'm-0 font-medium text-ink2')}>Invitation</p>

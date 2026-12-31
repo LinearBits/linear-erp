@@ -227,7 +227,12 @@ describe('ApprovalsInboxPage', () => {
     expect(screen.getByText('Choose who stands in.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/Who stands in/), { target: { value: 'omar' } });
     fireEvent.change(screen.getByLabelText(/Last day/), { target: { value: '2027-01-03' } });
-    fireEvent.click(screen.getByLabelText('Purchase order'));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Which requests the stand-in covers' })).getByRole(
+        'button',
+        { name: 'Purchase order' },
+      ),
+    );
     await act(async () => {
       save();
       await Promise.resolve();

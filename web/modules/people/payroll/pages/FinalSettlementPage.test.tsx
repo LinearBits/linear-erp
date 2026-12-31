@@ -148,7 +148,11 @@ describe('FinalSettlementPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save for approval' }));
     expect(screen.getByText('Say what it is.')).toBeTruthy();
     expect(called).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'equipment' } });
+    fireEvent.click(
+      within(screen.getByRole('radiogroup', { name: 'Type' })).getByRole('radio', {
+        name: 'Equipment not returned',
+      }),
+    );
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '150.5' } });
     fireEvent.change(screen.getByLabelText(/^What it is/), { target: { value: 'Phone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save for approval' }));
