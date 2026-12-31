@@ -58,18 +58,14 @@ export function pillEnumOptions(field: ErpEntityField, currentValue: string | bo
   if (field.type !== 'enum') return null;
   const strVal = String(currentValue);
   const selectable =
-    field.options?.filter((option) => option.selectable !== false || option.value === strVal) ??
-    [];
+    field.options?.filter((option) => option.selectable !== false || option.value === strVal) ?? [];
   if (selectable.length < 2 || selectable.length > 5) return null;
   if (selectable.some((option) => option.label.length > 18)) return null;
   return selectable;
 }
 
 /** Inline clause/unit chip rendered beside an ERP entity field label. */
-export function erpFieldClauseChip(
-  field: ErpEntityField,
-  currency?: string | null,
-): ReactNode {
+export function erpFieldClauseChip(field: ErpEntityField, currency?: string | null): ReactNode {
   if (field.type === 'percent') return <SyntaxClauseChip>%</SyntaxClauseChip>;
   if (field.type === 'money') {
     return <SyntaxClauseChip>{currency?.trim() || 'money'}</SyntaxClauseChip>;
@@ -133,7 +129,11 @@ export function ErpPillField({
 }: {
   readonly idPrefix: string;
   readonly field: ErpEntityField;
-  readonly options: readonly { readonly value: string; readonly label: string; readonly tone?: string | undefined }[];
+  readonly options: readonly {
+    readonly value: string;
+    readonly label: string;
+    readonly tone?: string | undefined;
+  }[];
   readonly value: string;
   readonly currency?: string | null | undefined;
   readonly disabled: boolean;

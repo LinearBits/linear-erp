@@ -137,7 +137,10 @@ export function NewPrivacyRequestSheet({
                 const d = new Date(`${today}T00:00:00`);
                 d.setDate(d.getDate() + offset);
                 const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                return { label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '3d ago', value: iso };
+                return {
+                  label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '3d ago',
+                  value: iso,
+                };
               })}
             />
           }

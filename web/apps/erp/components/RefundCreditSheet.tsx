@@ -261,10 +261,13 @@ export function RefundCreditSheet({
               {`Refunds of ${formatMoney(Number(selected.awaiting_approval), selected.currency)} are waiting for approval and will use this credit when approved.`}
             </p>
           )}
-          {currencies.length > 1 && (
-            currencies.length <= 5 ? (
+          {currencies.length > 1 &&
+            (currencies.length <= 5 ? (
               <div className="flex flex-col gap-1">
-                <span id="refund-currency-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                <span
+                  id="refund-currency-label"
+                  className={cn(chromeText.xs, 'font-medium text-ink2')}
+                >
                   Currency
                 </span>
                 <PillChoiceGroup
@@ -296,8 +299,7 @@ export function RefundCreditSheet({
                   ))}
                 </select>
               </Field>
-            )
-          )}
+            ))}
           <Field
             label="Amount"
             required
@@ -383,7 +385,10 @@ export function RefundCreditSheet({
                   const d = new Date();
                   d.setDate(d.getDate() + offset);
                   const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                  return { label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago', value: iso };
+                  return {
+                    label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
+                    value: iso,
+                  };
                 })}
               />
             }

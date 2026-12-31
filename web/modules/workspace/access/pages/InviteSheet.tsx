@@ -231,7 +231,9 @@ export function InviteSheet({
           <FormProgressPill
             completed={requiredDone}
             total={2}
-            nextLabel={!emailValid ? 'Valid email' : picked.length === 0 ? 'At least one role' : undefined}
+            nextLabel={
+              !emailValid ? 'Valid email' : picked.length === 0 ? 'At least one role' : undefined
+            }
           />
           {choices.builtIn.length === 0 && (
             <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>

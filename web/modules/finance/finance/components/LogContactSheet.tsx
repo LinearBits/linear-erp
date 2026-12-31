@@ -110,7 +110,10 @@ export function LogContactSheet({
       >
         {error && <ErpFormError>{error}</ErpFormError>}
         <div className="flex flex-col gap-1">
-          <span id="log-contact-channel-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+          <span
+            id="log-contact-channel-label"
+            className={cn(chromeText.xs, 'font-medium text-ink2')}
+          >
             How you reached them
           </span>
           <PillChoiceGroup
@@ -122,7 +125,10 @@ export function LogContactSheet({
           />
         </div>
         <div className="flex flex-col gap-1">
-          <span id="log-contact-outcome-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+          <span
+            id="log-contact-outcome-label"
+            className={cn(chromeText.xs, 'font-medium text-ink2')}
+          >
             What came of it
           </span>
           <PillChoiceGroup

@@ -244,7 +244,10 @@ export function AdjustPointsSheet({
             />
           </Field>
           <div className="flex flex-col gap-1">
-            <span id="adjust-points-why-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            <span
+              id="adjust-points-why-label"
+              className={cn(chromeText.xs, 'font-medium text-ink2')}
+            >
               Why
             </span>
             <PillChoiceGroup

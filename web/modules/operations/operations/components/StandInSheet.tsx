@@ -178,7 +178,7 @@ function StandInForm({
               disabled={busy}
               onPick={(value) => onChange({ ...draft, to: value })}
               options={[3, 7, 14, 30].map((days) => {
-                const base = new Date(`${(draft.from || list.today)}T00:00:00`);
+                const base = new Date(`${draft.from || list.today}T00:00:00`);
                 base.setDate(base.getDate() + days);
                 const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
                 return { label: `+${days}d`, value: iso };

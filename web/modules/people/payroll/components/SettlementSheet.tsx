@@ -135,7 +135,10 @@ export function SettlementSheet({
             </legend>
             <div className="grid gap-2">
               <div className="flex flex-col gap-1">
-                <span id={`settlement-type-${line.key}`} className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                <span
+                  id={`settlement-type-${line.key}`}
+                  className={cn(chromeText.xs, 'font-medium text-ink2')}
+                >
                   Type
                 </span>
                 <PillChoiceGroup

@@ -182,7 +182,10 @@ export function PointsSimulatorSheet({
             />
           </Field>
           <div className="flex flex-col gap-1">
-            <span id="points-sim-channel-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+            <span
+              id="points-sim-channel-label"
+              className={cn(chromeText.xs, 'font-medium text-ink2')}
+            >
               Channel
             </span>
             <PillChoiceGroup

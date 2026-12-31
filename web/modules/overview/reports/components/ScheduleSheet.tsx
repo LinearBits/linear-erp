@@ -110,16 +110,12 @@ export function ScheduleSheet({
         onClose={saving ? () => undefined : close}
         title={draft.isNew ? 'New email schedule' : 'Change the schedule'}
         subtitle="The report goes out as an email with its tables attached as CSV files."
-      footer={
-        <>
-          <DialogShortcutHint label="to save" className="me-auto" />
-          <Btn
-            variant="quiet"
-            disabled={saving}
-            onClick={() => onKeep(draft)}
-          >
-            Save as template
-          </Btn>
+        footer={
+          <>
+            <DialogShortcutHint label="to save" className="me-auto" />
+            <Btn variant="quiet" disabled={saving} onClick={() => onKeep(draft)}>
+              Save as template
+            </Btn>
             <Btn variant="quiet" onClick={close} disabled={saving}>
               Cancel
             </Btn>
@@ -179,7 +175,10 @@ export function ScheduleSheet({
           <ErpGrid min="10rem">
             {draft.frequency === 'weekly' && (
               <div className="flex flex-col gap-1 sm:col-span-2">
-                <span id="schedule-weekday-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                <span
+                  id="schedule-weekday-label"
+                  className={cn(chromeText.xs, 'font-medium text-ink2')}
+                >
                   On
                 </span>
                 <PillChoiceGroup

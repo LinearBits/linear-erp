@@ -349,9 +349,7 @@ export function EntityTableSheets({
         isCreateForm={isCreateForm}
         record={sheet.kind === 'form' ? sheet.record : null}
         seed={sheet.kind === 'form' ? sheet.seed : null}
-        templateId={
-          sheet.kind === 'form' ? (railTemplatePick?.id ?? sheet.templateId) : undefined
-        }
+        templateId={sheet.kind === 'form' ? (railTemplatePick?.id ?? sheet.templateId) : undefined}
         railPickNonce={railTemplatePick?.nonce ?? 0}
         onPickRailTemplate={(id) =>
           setRailTemplatePick((prev) => ({ id, nonce: (prev?.nonce ?? 0) + 1 }))
@@ -572,7 +570,8 @@ function EntityFormSheetOpen({
       )}
       <EntityForm
         key={String(
-          record?.id ?? (seed ? 'duplicate' : templateId ? `new:${templateId}:${railPickNonce}` : 'new'),
+          record?.id ??
+            (seed ? 'duplicate' : templateId ? `new:${templateId}:${railPickNonce}` : 'new'),
         )}
         surface={surface}
         record={record}

@@ -250,11 +250,7 @@ export function ProvisionTenantSheet({
           onSubmit={(e) => void handleProvision(e)}
           className="flex flex-col gap-3.5"
         >
-          <FormProgressPill
-            completed={completedRequired}
-            total={4}
-            nextLabel={nextRequiredLabel}
-          />
+          <FormProgressPill completed={completedRequired} total={4} nextLabel={nextRequiredLabel} />
           <Field label="Store / workspace name" required>
             <TextInput
               value={storeName}

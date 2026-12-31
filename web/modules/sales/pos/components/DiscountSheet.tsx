@@ -1,13 +1,6 @@
 import { useId, useState } from 'react';
 import { Trash2Icon } from 'lucide-react';
-import {
-  Btn,
-  chromeText,
-  cn,
-  DialogShortcutHint,
-  Field,
-  TextInput,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, DialogShortcutHint, Field, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
