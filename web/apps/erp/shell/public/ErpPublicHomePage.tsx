@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, GitBranchIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
-import decisionEngineHeroArt from './art/erp-decision-engine-hero.webp';
+import profQuestHeroArt from './art/hero-prof-quest.webp';
+import type { ErpHeroTrackId } from './ErpDecisionFlowCanvas';
 import { ErpDecisionWorkflowShowcase } from './ErpDecisionWorkflowShowcase';
 import { ErpFeatureGallery } from './ErpFeatureGallery';
 import { ErpModuleExplorer } from './ErpModuleExplorer';
@@ -18,10 +19,14 @@ import {
 } from './PublicSiteFrame';
 import './erp-public-site.css';
 
-type HeroTrackId = 'ledger' | 'approval' | 'block';
+const LazyErpDecisionFlowCanvas = lazy(() =>
+  Promise.all([import('@xyflow/react/dist/style.css'), import('./ErpDecisionFlowCanvas')]).then(
+    ([, m]) => ({ default: m.ErpDecisionFlowCanvas }),
+  ),
+);
 
 const HERO_TRACKS: readonly {
-  readonly id: HeroTrackId;
+  readonly id: ErpHeroTrackId;
   readonly label: string;
   readonly tone: 'emerald' | 'amber' | 'coral';
   readonly caption: string;
@@ -53,7 +58,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
   useErpPageTitle('Linear ERP — Decision-driven workflows, stock, and finance', !embedded);
   const { signedIn, loading } = useErpSignedIn();
   const action = usePublicWorkspaceAction();
-  const [activeTrack, setActiveTrack] = useState<HeroTrackId>('ledger');
+  const [activeTrack, setActiveTrack] = useState<ErpHeroTrackId>('ledger');
 
   const track = HERO_TRACKS.find((item) => item.id === activeTrack) ?? HERO_TRACKS[0]!;
 
@@ -136,43 +141,67 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
               </dl>
             </div>
 
-            <figure className="erp-plate m-0">
-              <div className="erp-plate__media">
+            <div className="erp-hero-stage">
+              <div className="erp-hero-stage__frame">
+                <span className="erp-hero-stage__cast-tag">
+                  <span className="erp-hero-stage__cast-dot" aria-hidden="true" />
+                  <span>Prof. Quest · Big O City</span>
+                </span>
                 <img
-                  src={decisionEngineHeroArt}
-                  alt="Linear ERP Decision Engine routing incoming purchase orders, POS sales, and stock blocks through a live decision prism into a balanced general ledger, a two-person approval gate, or a policy stop shield"
-                  width={1440}
-                  height={810}
+                  src={profQuestHeroArt}
+                  alt="Prof. Quest, Big O City’s enthusiastic organizer, leaning over the interactive Linear ERP Decision Engine canvas"
+                  width={370}
+                  height={497}
                   fetchPriority="high"
                   decoding="async"
-                  className="erp-plate__img"
+                  className="erp-hero-stage__character"
                 />
-              </div>
-              <figcaption className="erp-plate__bar">
-                <div className="erp-track-pills" role="group" aria-label="Decision engine tracks">
-                  {HERO_TRACKS.map((item) => (
-                    <button
-                      key={item.id}
-                      tabIndex={0}
-                      type="button"
-                      aria-pressed={activeTrack === item.id}
-                      data-tone={item.tone}
-                      onClick={() => setActiveTrack(item.id)}
-                      className="erp-track-pill"
+                <figure className="erp-plate erp-plate--canvas m-0">
+                  <div className="erp-plate__canvas">
+                    <Suspense
+                      fallback={
+                        <div className="erp-flow-fallback" role="status">
+                          Loading Decision Engine canvas…
+                        </div>
+                      }
                     >
-                      <span
-                        className={`erp-track-dot erp-track-dot--${item.tone}`}
-                        aria-hidden="true"
+                      <LazyErpDecisionFlowCanvas
+                        activeTrack={activeTrack}
+                        onSelectTrack={setActiveTrack}
                       />
-                      <span>{item.label}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
-                  {track.caption}
-                </p>
-              </figcaption>
-            </figure>
+                    </Suspense>
+                  </div>
+                  <figcaption className="erp-plate__bar">
+                    <div
+                      className="erp-track-pills"
+                      role="group"
+                      aria-label="Decision engine tracks"
+                    >
+                      {HERO_TRACKS.map((item) => (
+                        <button
+                          key={item.id}
+                          tabIndex={0}
+                          type="button"
+                          aria-pressed={activeTrack === item.id}
+                          data-tone={item.tone}
+                          onClick={() => setActiveTrack(item.id)}
+                          className="erp-track-pill"
+                        >
+                          <span
+                            className={`erp-track-dot erp-track-dot--${item.tone}`}
+                            aria-hidden="true"
+                          />
+                          <span>{item.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
+                      {track.caption}
+                    </p>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
           </div>
         </section>
 

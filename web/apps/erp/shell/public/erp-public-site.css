@@ -446,11 +446,576 @@
   .erp-toggle-btn,
   .erp-switch-track,
   .erp-switch-thumb,
-  .erp-feature-card {
+  .erp-feature-card,
+  .erp-flow-node,
+  .erp-flow-prism,
+  .erp-flow-stage__aura {
     transition: none;
   }
   .erp-plate:hover .erp-plate__img,
-  .erp-feature-card:hover .erp-plate__img {
+  .erp-feature-card:hover .erp-plate__img,
+  .erp-flow-node:hover,
+  .erp-flow-prism:hover {
     transform: none;
   }
+  .erp-flow-prism__ring,
+  .erp-flow-edge__wire,
+  .erp-flow-edge__pulse {
+    animation: none;
+  }
+  .erp-flow-edge__pulse {
+    display: none;
+  }
+}
+
+/* ── Hero Character + Artistic React Flow Decision Canvas ──────────────── */
+
+.erp-hero-stage {
+  position: relative;
+  padding-top: clamp(8.5rem, 27vw, 11.25rem);
+}
+
+@media (min-width: 1024px) {
+  .erp-hero-stage {
+    padding-top: 9.75rem;
+  }
+}
+
+.erp-hero-stage__frame {
+  position: relative;
+}
+
+.erp-hero-stage__cast-tag {
+  position: absolute;
+  left: 0.75rem;
+  bottom: calc(100% + 0.5rem);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tint-amber-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-amber-bg) 14%);
+  color: var(--tint-amber);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm);
+}
+
+.erp-hero-stage__cast-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 9999px;
+  background: var(--tint-amber);
+  flex-shrink: 0;
+}
+
+.erp-hero-stage__character {
+  position: absolute;
+  left: 56%;
+  bottom: 100%;
+  z-index: 4;
+  display: block;
+  width: clamp(7.75rem, 25vw, 10rem);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, 14%);
+  filter: drop-shadow(0 12px 18px color-mix(in oklab, var(--text) 16%, transparent));
+}
+
+@media (min-width: 1024px) {
+  .erp-hero-stage__character {
+    left: 58%;
+    width: clamp(8.75rem, 11.5vw, 10.5rem);
+  }
+}
+
+@media (max-width: 479px) {
+  .erp-hero-stage__cast-tag {
+    left: 0.5rem;
+    bottom: calc(100% + 0.375rem);
+  }
+  .erp-hero-stage__character {
+    left: 72%;
+    width: 7.25rem;
+  }
+}
+
+:root.dark .erp-hero-stage__character {
+  filter: drop-shadow(0 14px 22px color-mix(in oklab, var(--studio) 72%, transparent));
+}
+
+.erp-plate--canvas {
+  border-color: color-mix(in oklab, var(--tint-amber) 34%, var(--border-stronger));
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 28px 72px -34px color-mix(in oklab, var(--tint-amber) 38%, transparent);
+}
+
+.erp-plate__canvas {
+  position: relative;
+  height: clamp(19.5rem, 32vw, 24.5rem);
+  background: var(--surface-75);
+}
+
+.erp-flow-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 0.8125rem;
+  color: var(--text-3);
+}
+
+.erp-flow-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      34rem 20rem at 50% 48%,
+      color-mix(in oklab, var(--tint-amber) 10%, transparent),
+      transparent 72%
+    ),
+    var(--surface-75);
+}
+
+.erp-flow-stage__aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    opacity 280ms var(--erp-ease-out),
+    background 280ms var(--erp-ease-out);
+  background: radial-gradient(
+    22rem 14rem at 50% 46%,
+    color-mix(in oklab, var(--tint-emerald) 16%, transparent),
+    transparent 74%
+  );
+}
+
+.erp-flow-stage[data-active-track='approval'] .erp-flow-stage__aura {
+  background: radial-gradient(
+    22rem 14rem at 50% 46%,
+    color-mix(in oklab, var(--tint-amber) 20%, transparent),
+    transparent 74%
+  );
+}
+
+.erp-flow-stage[data-active-track='block'] .erp-flow-stage__aura {
+  background: radial-gradient(
+    22rem 14rem at 50% 46%,
+    color-mix(in oklab, var(--tint-coral) 18%, transparent),
+    transparent 74%
+  );
+}
+
+.erp-flow-canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.erp-flow-dots {
+  color: color-mix(in oklab, var(--border-stronger) 75%, transparent);
+}
+
+.erp-flow-handle {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border: 1.5px solid var(--surface-100);
+  background: var(--border-stronger);
+}
+
+.erp-flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 10.75rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-default);
+  background: color-mix(in oklab, var(--surface-100) 92%, var(--studio) 8%);
+  color: var(--text);
+  text-align: start;
+  cursor: grab;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--surface-rim), var(--shadow-sm);
+  transition:
+    border-color 180ms var(--erp-ease-out),
+    box-shadow 180ms var(--erp-ease-out),
+    transform 180ms var(--erp-ease-out),
+    opacity 180ms var(--erp-ease-out);
+}
+
+.erp-flow-node:active {
+  cursor: grabbing;
+}
+
+.erp-flow-node:focus-visible,
+.erp-flow-prism:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.erp-flow-node[data-active='false'] {
+  opacity: 0.76;
+}
+
+.erp-flow-node:hover {
+  opacity: 1;
+  border-color: var(--border-control-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--surface-rim), var(--shadow-md);
+}
+
+.erp-flow-node[data-active='true'][data-tone='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: color-mix(in oklab, var(--surface-100) 84%, var(--tint-emerald-bg) 16%);
+  box-shadow:
+    var(--surface-rim),
+    0 12px 28px -14px color-mix(in oklab, var(--tint-emerald) 55%, transparent);
+}
+
+.erp-flow-node[data-active='true'][data-tone='amber'] {
+  border-color: var(--tint-amber-line);
+  background: color-mix(in oklab, var(--surface-100) 84%, var(--tint-amber-bg) 16%);
+  box-shadow:
+    var(--surface-rim),
+    0 12px 28px -14px color-mix(in oklab, var(--tint-amber) 55%, transparent);
+}
+
+.erp-flow-node[data-active='true'][data-tone='coral'] {
+  border-color: var(--tint-coral-line);
+  background: color-mix(in oklab, var(--surface-100) 84%, var(--tint-coral-bg) 16%);
+  box-shadow:
+    var(--surface-rim),
+    0 12px 28px -14px color-mix(in oklab, var(--tint-coral) 55%, transparent);
+}
+
+.erp-flow-node--event,
+.erp-flow-node--outcome {
+  min-width: 11rem;
+}
+
+.erp-flow-node__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.erp-flow-node__icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.4375rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  color: var(--text-2);
+}
+
+.erp-flow-node[data-tone='emerald'] .erp-flow-node__icon {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+}
+
+.erp-flow-node[data-tone='amber'] .erp-flow-node__icon {
+  border-color: var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+  color: var(--tint-amber);
+}
+
+.erp-flow-node[data-tone='coral'] .erp-flow-node__icon {
+  border-color: var(--tint-coral-line);
+  background: var(--tint-coral-bg);
+  color: var(--tint-coral);
+}
+
+.erp-flow-node__code,
+.erp-flow-node__badge {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.erp-flow-node[data-active='true'][data-tone='emerald'] .erp-flow-node__badge,
+.erp-flow-node[data-active='true'][data-tone='emerald'] .erp-flow-node__code {
+  color: var(--tint-emerald);
+}
+
+.erp-flow-node[data-active='true'][data-tone='amber'] .erp-flow-node__badge,
+.erp-flow-node[data-active='true'][data-tone='amber'] .erp-flow-node__code {
+  color: var(--tint-amber);
+}
+
+.erp-flow-node[data-active='true'][data-tone='coral'] .erp-flow-node__badge,
+.erp-flow-node[data-active='true'][data-tone='coral'] .erp-flow-node__code {
+  color: var(--tint-coral);
+}
+
+.erp-flow-node__title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.erp-flow-node__metric {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+/* ── Center Sculpted Decision Prism Node ───────────────────────────────── */
+
+.erp-flow-prism {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  min-width: 11.25rem;
+  padding: 0.875rem 0.9375rem;
+  border-radius: 1rem;
+  border: 1.5px solid var(--tint-amber-line);
+  background: color-mix(in oklab, var(--surface-100) 88%, var(--tint-amber-bg) 12%);
+  color: var(--text);
+  text-align: center;
+  cursor: grab;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-amber) 50%, transparent);
+  transition:
+    border-color 220ms var(--erp-ease-out),
+    background-color 220ms var(--erp-ease-out),
+    box-shadow 220ms var(--erp-ease-out),
+    transform 180ms var(--erp-ease-out);
+}
+
+.erp-flow-prism:active {
+  cursor: grabbing;
+}
+
+.erp-flow-prism:hover {
+  transform: translateY(-2px);
+}
+
+.erp-flow-prism[data-tone='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-emerald-bg) 14%);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-emerald) 55%, transparent);
+}
+
+.erp-flow-prism[data-tone='coral'] {
+  border-color: var(--tint-coral-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-coral-bg) 14%);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-coral) 55%, transparent);
+}
+
+.erp-flow-prism__ring {
+  position: absolute;
+  inset: -0.375rem;
+  border-radius: 1.25rem;
+  border: 1px dashed color-mix(in oklab, var(--tint-amber) 42%, transparent);
+  pointer-events: none;
+  animation: erp-prism-breathe 3.6s ease-in-out infinite;
+}
+
+.erp-flow-prism[data-tone='emerald'] .erp-flow-prism__ring {
+  border-color: color-mix(in oklab, var(--tint-emerald) 45%, transparent);
+}
+
+.erp-flow-prism[data-tone='coral'] .erp-flow-prism__ring {
+  border-color: color-mix(in oklab, var(--tint-coral) 45%, transparent);
+}
+
+@keyframes erp-prism-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.02);
+  }
+}
+
+.erp-flow-prism__core {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--tint-amber-line);
+  background: var(--tint-amber-bg);
+  color: var(--tint-amber);
+}
+
+.erp-flow-prism[data-tone='emerald'] .erp-flow-prism__core {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+}
+
+.erp-flow-prism[data-tone='coral'] .erp-flow-prism__core {
+  border-color: var(--tint-coral-line);
+  background: var(--tint-coral-bg);
+  color: var(--tint-coral);
+}
+
+.erp-flow-prism__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.erp-flow-prism__verdict {
+  font-size: 0.875rem;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.erp-flow-prism__hook {
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+/* ── Signal Edges & Floating HUD ───────────────────────────────────────── */
+
+.erp-flow-edge-group .erp-flow-edge__wire {
+  stroke: var(--border-stronger);
+  stroke-width: 1.75;
+  stroke-dasharray: 4 6;
+  opacity: 0.55;
+}
+
+.erp-flow-edge-group[data-active='true'] .erp-flow-edge__wire {
+  stroke-width: 2.4;
+  stroke-dasharray: 8 5;
+  opacity: 1;
+  animation: erp-signal-flow 1.3s linear infinite;
+}
+
+.erp-flow-edge-group[data-active='true'][data-tone='emerald'] .erp-flow-edge__wire,
+.erp-flow-edge-group[data-active='true'][data-tone='emerald'] .erp-flow-edge__glow {
+  stroke: var(--tint-emerald);
+}
+
+.erp-flow-edge-group[data-active='true'][data-tone='amber'] .erp-flow-edge__wire,
+.erp-flow-edge-group[data-active='true'][data-tone='amber'] .erp-flow-edge__glow {
+  stroke: var(--tint-amber);
+}
+
+.erp-flow-edge-group[data-active='true'][data-tone='coral'] .erp-flow-edge__wire,
+.erp-flow-edge-group[data-active='true'][data-tone='coral'] .erp-flow-edge__glow {
+  stroke: var(--tint-coral);
+}
+
+.erp-flow-edge__glow {
+  stroke-width: 7;
+  opacity: 0.18;
+  stroke-linecap: round;
+}
+
+.erp-flow-edge__pulse {
+  fill: var(--tint-emerald);
+}
+
+.erp-flow-edge-group[data-tone='amber'] .erp-flow-edge__pulse {
+  fill: var(--tint-amber);
+}
+
+.erp-flow-edge-group[data-tone='coral'] .erp-flow-edge__pulse {
+  fill: var(--tint-coral);
+}
+
+@keyframes erp-signal-flow {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.erp-flow-lanes {
+  display: flex;
+  justify-content: space-between;
+  left: 0;
+  right: 0;
+  margin: 0.5rem 0.75rem 0;
+  pointer-events: none;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  opacity: 0.72;
+}
+
+.erp-flow-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.5rem;
+}
+
+.erp-flow-hud__pill {
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: color-mix(in oklab, var(--surface-100) 86%, transparent);
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.erp-flow-hud__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-control);
+  background: var(--surface-100);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.erp-flow-hud__reset:hover {
+  border-color: var(--border-control-hover);
+  background: var(--surface-200);
 }

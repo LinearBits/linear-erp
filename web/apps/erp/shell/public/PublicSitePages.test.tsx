@@ -160,6 +160,22 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
   beforeEach(resetState);
   afterEach(cleanup);
 
+  it('renders Prof. Quest leaning over the interactive Decision Engine React Flow canvas', async () => {
+    renderHome();
+    const character = screen.getByRole('img', { name: /Prof\. Quest, Big O City/i });
+    expect(character).toBeTruthy();
+    expect(screen.getByText('Prof. Quest · Big O City')).toBeTruthy();
+
+    const canvas = await screen.findByTestId('erp-decision-flow-canvas');
+    expect(canvas.getAttribute('data-active-track')).toBe('ledger');
+
+    fireEvent.click(screen.getByRole('button', { name: /Approval gate/i }));
+    expect(canvas.getAttribute('data-active-track')).toBe('approval');
+
+    fireEvent.click(screen.getByRole('button', { name: /Refuse & roll back/i }));
+    expect(canvas.getAttribute('data-active-track')).toBe('block');
+  });
+
   it('shows interactive live workflow sync preview with immediate transaction feedback', () => {
     renderHome();
     const demo = within(screen.getByTestId('erp-live-workflow-demo'));
