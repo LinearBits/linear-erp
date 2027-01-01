@@ -205,24 +205,24 @@ export function PlatformTenantsTab({
               ]}
               label="Filter tenant status"
             />
-            <Segments
+            <select
+              aria-label="Filter tenant type"
               value={typeFilter}
-              onChange={setTypeFilter}
-              options={[
-                { value: 'all', label: 'All types' },
-                { value: 'organization', label: 'Org' },
-                { value: 'personal', label: 'Personal' },
-                { value: 'system', label: 'System' },
-              ]}
-              label="Filter tenant type"
-            />
+              onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}
+              className="erp-select h-8 w-auto shrink-0 rounded-[var(--radius)] border border-border-control bg-field px-2.5 text-[12px] text-ink hover:border-border-control-hover"
+            >
+              <option value="all">All types</option>
+              <option value="organization">Org</option>
+              <option value="personal">Personal</option>
+              <option value="system">System</option>
+            </select>
             <TextInput
               aria-label="Search tenants"
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Search name, host, owner…"
-              className="h-8 w-56"
+              placeholder="Search tenants…"
+              className="h-8 w-full min-w-[10rem] flex-1 sm:w-56 sm:flex-none"
             />
             <Btn
               size="xs"

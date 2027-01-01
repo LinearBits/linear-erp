@@ -221,23 +221,25 @@ export function PlatformHealthTab() {
       <ErpPanel
         title="Background jobs"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Segments<Filter>
-              label="Worker status"
-              value={mode}
-              onChange={setMode}
-              options={[
-                { value: 'all', label: 'All' },
-                { value: 'attention', label: 'Needs attention' },
-              ]}
-            />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="shrink-0">
+              <Segments<Filter>
+                label="Worker status"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: 'all', label: 'All' },
+                  { value: 'attention', label: 'Needs attention' },
+                ]}
+              />
+            </div>
             <TextInput
               type="search"
               aria-label="Filter jobs"
               placeholder="Filter jobs…"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              className="max-w-52"
+              className="w-44 max-w-full sm:w-52"
             />
             <Btn
               size="xs"
@@ -394,13 +396,15 @@ export function PlatformHealthTab() {
                   <details key={key} className="p-3">
                     <summary className="cursor-pointer text-sm font-medium text-ink">
                       {label}
-                      <span className="ml-2 text-xs font-normal text-ink3">
+                      <span className="ms-2 text-xs font-normal text-ink3">
                         {data == null ? 'Unavailable' : Array.isArray(data) ? data.length : ''}
                       </span>
                     </summary>
                     {data == null ? (
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink2">
-                        This telemetry source could not be read.
+                        {key === 'performance'
+                          ? 'Query statistics (pg_stat_statements) are not enabled on this database.'
+                          : 'This telemetry source could not be read.'}
                         <Btn
                           size="xs"
                           variant="quiet"

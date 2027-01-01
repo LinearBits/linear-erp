@@ -249,7 +249,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
           }}
           className={cn(
             chromeText.xs,
-            'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
+            'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[var(--z-toast)] flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
           )}
         >
           {errorText ? (

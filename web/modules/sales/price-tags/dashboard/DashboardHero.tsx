@@ -99,7 +99,7 @@ export function DashboardHero({
           </p>
         ) : (
           <p className="dash-hero__meta">
-            Free, private and offline-friendly — nothing to sign up for.
+            Pick a template or import a CSV from your product catalog to print.
           </p>
         )}
       </div>

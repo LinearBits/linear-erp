@@ -187,7 +187,7 @@ export function ErpSidebarHelpPopover({
               className={cn(
                 focusRing,
                 RADIUS_CTRL,
-                'flex w-full items-center gap-2 px-2 py-1.5 text-left text-[0.8125rem] text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
+                'flex w-full items-center gap-2 px-2 py-1.5 text-start text-[0.8125rem] text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
               )}
             >
               <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />

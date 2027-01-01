@@ -177,7 +177,7 @@ func (s *Service) RunExports(ctx context.Context) error {
 			UPDATE workspace_exports e SET status = 'running', attempts = attempts + 1, started_at = now(), updated_at = now()
 			 WHERE e.id = (
 				SELECT id FROM workspace_exports
-				 WHERE status IN ('queued', 'running') AND NOT (id = ANY($1::uuid[]))
+				 WHERE status IN ('queued', 'running') AND NOT (id = ANY($1::text[]))
 				 ORDER BY attempts, created_at
 				 LIMIT 1
 			 )

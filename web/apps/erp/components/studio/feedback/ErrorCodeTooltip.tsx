@@ -107,7 +107,7 @@ export function ErrorCodeTooltip({
 
       {open && (
         // The gap above the button is padding, so the pointer can cross it to the panel.
-        <div className="absolute start-0 bottom-full z-50 w-80 max-w-[calc(100vw-2rem)] pb-1.5">
+        <div className="absolute start-0 bottom-full z-[var(--z-popover)] w-80 max-w-[calc(100vw-2rem)] pb-1.5">
           <div
             id={panelId}
             role="dialog"

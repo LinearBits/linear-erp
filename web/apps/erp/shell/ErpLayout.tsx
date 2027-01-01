@@ -291,7 +291,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
           className={cn(
             focusRing,
             chromeText.xs,
-            'erp-focus-exit fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-border-overlay bg-overlay px-3 py-2 font-medium text-ink shadow-theme-lg transition-colors hover:border-border-control-hover',
+            'erp-focus-exit fixed bottom-[max(1rem,env(safe-area-inset-bottom))] start-4 z-[var(--z-chrome)] inline-flex items-center gap-1.5 rounded-full border border-border-overlay bg-overlay px-3 py-2 font-medium text-ink shadow-theme-lg transition-colors hover:border-border-control-hover',
           )}
         >
           <Minimize2Icon aria-hidden="true" className="size-3.5" />

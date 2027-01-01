@@ -73,7 +73,7 @@ export function PlatformResults<T>({
         <>
           {children(rows.slice(start, start + size))}
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
-            <span role="status" className="text-xs text-ink3 tabular-nums">
+            <span role="status" dir="ltr" className="text-xs text-ink3 tabular-nums">
               {pageCount > 1 ? `${start + 1}–${Math.min(start + size, rows.length)} of ` : ''}
               {rows.length.toLocaleString()} {rows.length === 1 ? 'result' : 'results'}
             </span>

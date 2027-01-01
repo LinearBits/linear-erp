@@ -236,7 +236,7 @@ export function RowContextMenu({
       }}
       className={cn(
         RADIUS_SHELL,
-        'erp-context-menu z-50 flex flex-col gap-0.5 overflow-y-auto border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg',
+        'erp-context-menu z-[var(--z-popover)] flex flex-col gap-0.5 overflow-y-auto border border-border-overlay bg-overlay p-1 text-ink shadow-theme-lg',
       )}
     >
       <p className="heading-meta truncate border-b border-border-muted px-2 py-1 text-foreground-lighter">

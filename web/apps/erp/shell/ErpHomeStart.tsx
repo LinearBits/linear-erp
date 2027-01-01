@@ -101,10 +101,16 @@ export function ErpHomeStart() {
                 <Icon className="size-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] leading-snug font-medium tracking-[-0.01em] text-foreground">
+                <span
+                  dir="auto"
+                  className="block text-[14px] leading-snug font-medium tracking-[-0.01em] text-foreground"
+                >
                   {title}
                 </span>
-                <span className={cn(chromeText.xs, 'line-clamp-2 text-foreground-light')}>
+                <span
+                  dir="auto"
+                  className={cn(chromeText.xs, 'line-clamp-2 text-foreground-light')}
+                >
                   {hint}
                 </span>
               </span>

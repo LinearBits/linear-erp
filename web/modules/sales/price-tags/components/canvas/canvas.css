@@ -406,7 +406,7 @@
 
 .erp-price-tags .element-layer__guide--vertical {
   width: calc(1px / var(--pt-canvas-zoom, 1));
-  margin-left: calc(-0.5px / var(--pt-canvas-zoom, 1));
+  margin-inline-start: calc(-0.5px / var(--pt-canvas-zoom, 1));
 }
 
 .erp-price-tags .element-layer__guide--horizontal {
@@ -417,7 +417,7 @@
 .erp-price-tags .element-layer__size {
   position: absolute;
   top: 100%;
-  left: 50%;
+  inset-inline-start: 50%;
   z-index: 5;
   margin-top: calc(7px / var(--pt-canvas-zoom, 1));
   padding: 2px 5px;

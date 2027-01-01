@@ -260,7 +260,7 @@ export function ProductSwitcher({
         className={cn(
           focusRing,
           RADIUS_CTRL,
-          'flex items-center gap-2 px-2 py-1.5 text-left transition-colors',
+          'flex items-center gap-2 px-2 py-1.5 text-start transition-colors',
           item.active
             ? 'bg-surface-200 font-medium text-ink'
             : 'text-ink2 hover:bg-surface-200 hover:text-ink',
@@ -337,7 +337,7 @@ export function ProductSwitcher({
           className={cn(
             focusRing,
             RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-left transition-colors hover:bg-surface-200',
+            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-start transition-colors hover:bg-surface-200',
             collapsed ? 'justify-center px-0' : 'px-1.5',
             open && 'bg-surface-200',
           )}

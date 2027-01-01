@@ -464,7 +464,7 @@ export default function SettingsHubPage() {
             <>
               <select
                 aria-label="Settings area"
-                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                className={cn(INPUT_CLS, 'erp-select w-auto max-w-full shrink-0')}
                 value={selected?.id ?? ''}
                 onChange={(event) => {
                   finder.setActive(0);
@@ -480,7 +480,7 @@ export default function SettingsHubPage() {
               </select>
               <select
                 aria-label="Card order"
-                className={cn(INPUT_CLS, 'erp-select')}
+                className={cn(INPUT_CLS, 'erp-select w-auto shrink-0')}
                 value={order === 'name' ? order : ''}
                 onChange={(event) => setOrder(event.target.value || null)}
               >

@@ -134,6 +134,8 @@ var platformSuperuserRoutesWithoutTenant = map[string]bool{
 	// Platform-admin curated page functions — cross-tenant by design.
 	"/functions/getSystemHealth":              true,
 	"/functions/getsystemhealth":              true,
+	"/functions/getPlatformMetricsSummary":    true,
+	"/functions/getplatformmetricssummary":    true,
 	"/functions/getPlatformTenants":           true,
 	"/functions/getplatformtenants":           true,
 	"/functions/getPlatformDeletedWorkspaces": true,

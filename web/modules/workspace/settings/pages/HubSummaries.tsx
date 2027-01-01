@@ -131,7 +131,7 @@ export function StockSummary() {
   return (
     <Summary resource={rows}>
       {v &&
-        `Below-zero sales ${v['negative_stock'] === true ? 'allowed' : 'refused'} · carts hold ${formatCount(Number(v['reservation_minutes']))} min`}
+        `Negative stock ${v['negative_stock'] === true ? 'allowed' : 'off'} · ${formatCount(Number(v['reservation_minutes']))} min hold`}
     </Summary>
   );
 }
@@ -243,7 +243,7 @@ export function HubKpis({
           label="Default accounts"
           value={
             posting.data
-              ? `${formatCount(posting.data.length - missing)} / ${formatCount(posting.data.length)}`
+              ? `${formatCount(posting.data.length - missing)}/${formatCount(posting.data.length)}`
               : '—'
           }
           hint={

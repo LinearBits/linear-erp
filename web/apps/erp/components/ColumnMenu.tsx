@@ -234,7 +234,7 @@ export function ColumnMenu({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'rounded px-1.5 py-1 text-left font-medium text-[var(--eh-ink)] hover:bg-surface-200',
+                'rounded px-1.5 py-1 text-start font-medium text-[var(--eh-ink)] hover:bg-surface-200',
               )}
             >
               Show all columns

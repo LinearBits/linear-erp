@@ -127,7 +127,7 @@ export function ErpHeaderActions({
           className={cn(BUTTON, 'text-ink')}
         >
           <ShieldCheckIcon aria-hidden="true" className="size-3.5 text-accent" />
-          {formatCount(total)} waiting
+          <span dir="ltr">{formatCount(total)} waiting</span>
         </button>
       )}
       {!compact && (

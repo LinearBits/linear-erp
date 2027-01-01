@@ -216,8 +216,9 @@ export function StatTile({
       </dt>
       <dd className="m-0 flex min-w-0 flex-col gap-1">
         <span
+          dir={/^[\d.,+\-\s/%]+$/.test(value.trim()) ? 'ltr' : undefined}
           className={cn(
-            'text-lg leading-tight font-semibold tabular-nums [overflow-wrap:anywhere]',
+            'text-lg leading-tight font-semibold tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
             TILE_VALUE_TONE[tone],
           )}
         >

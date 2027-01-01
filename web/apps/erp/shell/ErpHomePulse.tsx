@@ -78,7 +78,9 @@ export function ErpHomePulseCard({
       className="erp-card group flex h-full min-w-0 flex-col justify-between gap-2 border p-3 active:scale-[0.99]"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="heading-meta truncate text-foreground-lighter">{label}</span>
+        <span dir="auto" className="heading-meta truncate text-foreground-lighter">
+          {label}
+        </span>
         <span
           aria-hidden="true"
           className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]"
@@ -87,11 +89,17 @@ export function ErpHomePulseCard({
         </span>
       </div>
       <div className="min-w-0">
-        <span className="block text-xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums">
+        <span
+          dir="auto"
+          className="block text-xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums [unicode-bidi:isolate]"
+        >
           {value}
         </span>
         {hint && (
-          <span className={cn(chromeText.xs, 'mt-0.5 block truncate text-foreground-light')}>
+          <span
+            dir="auto"
+            className={cn(chromeText.xs, 'mt-0.5 block truncate text-foreground-light')}
+          >
             {hint}
           </span>
         )}
