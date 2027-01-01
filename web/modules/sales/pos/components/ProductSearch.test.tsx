@@ -365,12 +365,11 @@ describe('ProductSearch', () => {
 
     expect(await screen.findByText('2 options')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /بدله مارشيملو/ }));
-    expect(await screen.findByRole('list', { name: 'Variants of بدله مارشيملو' })).toBeTruthy();
-    expect(screen.getByRole('searchbox', { name: 'Search products' })).toBeTruthy();
-    expect(screen.getByRole('group', { name: 'Categories' })).toBeTruthy();
-    expect(screen.getByText(/Choose a variant for/)).toBeTruthy();
+    expect(await screen.findByRole('dialog', { name: /Choose variant/ })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Variants of بدله مارشيملو' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add & keep picking/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Compact list' }));
     expect(await screen.findByText('In the order:')).toBeTruthy();
     expect(screen.getByRole('button', { name: /بدله مارشيملو/ }).textContent).toContain(

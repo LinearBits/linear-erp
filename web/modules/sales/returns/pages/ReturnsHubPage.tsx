@@ -43,6 +43,7 @@ import {
   type ReturnWindowTotals,
 } from '../lib/returnsHub';
 import { LatestReturnsSection } from '../components/LatestReturnsSection';
+import { NewRmaDialog } from '../components/NewRmaDialog';
 import { loadPendingRefunds, PendingRefundsSection } from '../components/PendingRefundsSection';
 import { loadRmaBoard, RmaBoardSection } from '../components/RmaBoardSection';
 
@@ -134,6 +135,7 @@ export default function ReturnsHubPage() {
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
   const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
   const [methodFilter, setMethodFilter] = useState('');
+  const [newRmaOpen, setNewRmaOpen] = useState(false);
   const today = localIsoDay();
   const from = addDays(today, -(Number(span) - 1));
   const windowLabel = dayRangeLabel(from, today);
@@ -229,7 +231,7 @@ export default function ReturnsHubPage() {
             }}
           />
           {rmaOn && can('rma_requests:create') && (
-            <NewButton noun="RMA request" to={returnRequestPath()} />
+            <NewButton noun="RMA request" onClick={() => setNewRmaOpen(true)} />
           )}
         </>
       }
@@ -296,7 +298,7 @@ export default function ReturnsHubPage() {
                       id: 'new-rma',
                       label: 'New RMA',
                       icon: PackageXIcon,
-                      to: returnRequestPath(),
+                      onClick: () => setNewRmaOpen(true),
                     },
                   ]
                 : []),
@@ -503,6 +505,7 @@ export default function ReturnsHubPage() {
           />
         )}
       </ErpStack>
+      {newRmaOpen && <NewRmaDialog open onClose={() => setNewRmaOpen(false)} />}
     </ErpPage>
   );
 }

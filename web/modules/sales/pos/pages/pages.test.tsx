@@ -1509,13 +1509,12 @@ describe('Device pairing', () => {
 });
 
 describe('Sell', () => {
-  it('asks for an open till before ringing up', async () => {
+  it('auto-launches a sole open till and lets cashiers switch via the Till launcher dialog', async () => {
     state.reads.set('entity:CashierSession:pos-open', {
       data: { items: [SESSION], total: 1 },
     });
     show(<SellPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Front till · S-001 · Omar' }));
-    expect(search()).toBe('?till=sess-1');
+    await waitFor(() => expect(search()).toBe('?till=sess-1'));
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
     const body = screen.getByRole('region', { name: 'Products' }).parentElement!;
@@ -1538,6 +1537,24 @@ describe('Sell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave the register' }));
     expect(search()).toBe('');
     expect(document.documentElement.dataset['posRegister']).toBeUndefined();
+    expect(screen.getByRole('dialog', { name: 'Till launcher' })).toBeTruthy();
+  });
+
+  it('shows the centered Till launcher dialog when multiple tills are open', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: {
+        items: [
+          SESSION,
+          { ...SESSION, id: 'sess-2', register_id: 'reg-2', register_name: 'Back till', session_number: 'S-002' },
+        ],
+        total: 2,
+      },
+    });
+    show(<SellPage />);
+    const dialog = screen.getByRole('dialog', { name: 'Till launcher' });
+    expect(dialog).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Back till/ }));
+    expect(search()).toBe('?till=sess-2');
   });
 
   it('does not put a paired terminal back on the till it just left', () => {
