@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { UserPlusIcon } from 'lucide-react';
+import { KeyRoundIcon, RefreshCwIcon, UserPlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
   DialogStepFooter,
   DialogStepTabs,
+  DialogTemplateRail,
   dialogTabPanelProps,
   Field,
   FormProgressPill,
@@ -18,6 +19,7 @@ import {
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
+import { CopyButton } from '@erp/components/CopyButton';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -28,8 +30,15 @@ import { errorText } from '../lib/format';
 import { missingBranches, roleGrant, sameList, useRoleChoices } from '../lib/roleChoices';
 import { PairWarning } from '../components/PairWarning';
 import { BranchesField, RoleChecklist } from '../components/RoleChecklist';
+import {
+  generateStrongPassword,
+  INVITE_ROLE_PRESETS,
+  POS_CAPABLE_ROLE_TYPES,
+  toInviteTemplateRailItems,
+} from './invitePresets';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PIN_RE = /^\d{4,8}$/;
 
 export type InviteState =
   | { readonly kind: 'closed' }
@@ -37,9 +46,9 @@ export type InviteState =
   | { readonly kind: 'invited' | 'renewed'; readonly invitation: CreatedInvitation };
 
 /**
- * Invite a person with every role they need: creates their ERP account
- * (`createUserWithDetails`), or a company invitation when the email already
- * has one.
+ * Unified person provisioning dialog: creates an Admin, Manager, Employee, or
+ * Cashier account (`createUserWithDetails`) with linked HR employee details,
+ * optional immediate password + POS till PIN, and side-column role templates.
  */
 export function InviteSheet({
   state,
@@ -64,16 +73,35 @@ export function InviteSheet({
   const ownBranches = useOwnBranches();
   const [email, setEmail] = useState('');
   const [fullName, setFullName] = useState('');
+  const [position, setPosition] = useState('');
+  const [department, setDepartment] = useState('');
+  const [mobile, setMobile] = useState('');
+  const [password, setPassword] = useState('');
+  const [posPin, setPosPin] = useState('');
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [picked, setPicked] = useState<readonly string[]>([]);
   const [branches, setBranches] = useState<readonly string[]>([]);
   const [rolesError, setRolesError] = useState<string | null>(null);
   const [emailError, setEmailError] = useState<string | null>(null);
+  const [pinError, setPinError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const availablePresets = useMemo(
+    () => INVITE_ROLE_PRESETS.filter((preset) => Boolean(choices.find(preset.roleKey))),
+    [choices],
+  );
+  const railItems = useMemo(() => toInviteTemplateRailItems(availablePresets), [availablePresets]);
+
   const dirty =
     state.kind === 'form' &&
     (email.trim() !== '' ||
       fullName.trim() !== '' ||
+      position.trim() !== '' ||
+      department.trim() !== '' ||
+      mobile.trim() !== '' ||
+      password !== '' ||
+      posPin !== '' ||
       picked.length > 0 ||
       !sameList(branches, ownBranches));
   const { guard, prompt } = useUnsavedChanges(dirty);
@@ -81,16 +109,39 @@ export function InviteSheet({
   const tabIds = useMemo(() => ['person', 'access'] as const, []);
   const tabs = useDialogTabs(tabIds, { resetKey: state.kind });
 
+  const ownBranchesRef = useRef(ownBranches);
+  ownBranchesRef.current = ownBranches;
+  const ownBranchesKey = ownBranches.join(',');
   useEffect(() => {
     if (state.kind !== 'form') return;
     setEmail('');
     setFullName('');
+    setPosition('');
+    setDepartment('');
+    setMobile('');
+    setPassword('');
+    setPosPin('');
+    setActivePresetId(null);
     setPicked([]);
-    setBranches(ownBranches);
+    setBranches(ownBranchesRef.current);
     setRolesError(null);
     setEmailError(null);
+    setPinError(null);
     setError(null);
-  }, [state.kind, ownBranches]);
+  }, [state.kind, ownBranchesKey]);
+
+  const applyPreset = (presetId: string) => {
+    const preset = availablePresets.find((item) => item.id === presetId);
+    if (!preset) return;
+    setActivePresetId(preset.id);
+    setPicked([preset.roleKey]);
+    setPosition(preset.position);
+    setDepartment(preset.department);
+    setRolesError(null);
+  };
+
+  const pickedChoices = picked.flatMap((key) => choices.find(key) ?? []);
+  const hasPosRole = pickedChoices.some((choice) => POS_CAPABLE_ROLE_TYPES.has(choice.roleType));
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -116,28 +167,47 @@ export function InviteSheet({
       tabs.setActiveTab('access');
       return;
     }
+    const cleanPin = posPin.trim();
+    if (cleanPin && !PIN_RE.test(cleanPin)) {
+      setPinError('POS PIN must be 4 to 8 digits.');
+      tabs.setActiveTab('access');
+      return;
+    }
     setBusy(true);
     setRolesError(null);
     setEmailError(null);
+    setPinError(null);
     setError(null);
     try {
-      const created = await callErpFunction<{ readonly setup_email_sent?: boolean } | null>(
-        'createUserWithDetails',
-        {
-          email: address,
-          full_name: fullName.trim(),
-          roles,
-          company_id: companyId,
-        },
-      );
+      const activePreset = availablePresets.find((item) => item.id === activePresetId);
+      const created = await callErpFunction<{
+        readonly setup_email_sent?: boolean;
+        readonly pin_set?: boolean;
+      } | null>('createUserWithDetails', {
+        email: address,
+        full_name: fullName.trim(),
+        position: position.trim() || undefined,
+        department_name: department.trim() || undefined,
+        mobile: mobile.trim() || undefined,
+        password: !linearbits && password.trim() ? password.trim() : undefined,
+        pos_role: activePreset?.posRole !== undefined ? activePreset.posRole : undefined,
+        pos_pin: hasPosRole && cleanPin ? cleanPin : undefined,
+        roles,
+        company_id: companyId,
+      });
       invalidateErpResources('access:people');
+      invalidateErpResources('entity:Employee');
       if (linearbits) {
         toast.push(
-          `${address} is in. They open this workspace from their LinearBits account.`,
+          `${address} is in${created?.pin_set ? ' with a till PIN' : ''}. They open this workspace from their LinearBits account.`,
+          'success',
+        );
+      } else if (password.trim()) {
+        toast.push(
+          `${address} is ready to sign in${created?.pin_set ? ' (and use the till PIN)' : ''}.`,
           'success',
         );
       } else if (created?.setup_email_sent === false) {
-        // No mail provider (or no workspace address): nobody was emailed.
         toast.push(
           `${address} is in, but no setup email could be sent. Set their password from their page and share it with them.`,
           'warn',
@@ -163,28 +233,29 @@ export function InviteSheet({
     }
   };
 
-  const pickedChoices = picked.flatMap((key) => choices.find(key) ?? []);
   const invited = state.kind === 'invited' || state.kind === 'renewed' ? state.invitation : null;
   const emailValid = EMAIL_RE.test(email.trim().toLowerCase());
   const requiredDone = (emailValid ? 1 : 0) + (picked.length > 0 ? 1 : 0);
   const stepTabItems: readonly DialogStepTabItem<'person' | 'access'>[] = [
     {
       id: 'person',
-      label: 'Person',
+      label: 'Person & Employee',
       description: emailError ? '1 error' : emailValid ? email.trim() : 'Required',
       status: emailError ? 'error' : emailValid ? 'complete' : 'pending',
     },
     {
       id: 'access',
-      label: 'Roles & Branches',
-      description: rolesError
-        ? '1 error'
-        : picked.length > 0
-          ? `${picked.length} ${picked.length === 1 ? 'role' : 'roles'}`
-          : 'Select roles',
-      status: rolesError ? 'error' : picked.length > 0 ? 'complete' : 'pending',
+      label: 'Roles & Sign-in',
+      description:
+        rolesError || pinError
+          ? '1 error'
+          : picked.length > 0
+            ? `${picked.length} ${picked.length === 1 ? 'role' : 'roles'}`
+            : 'Select roles',
+      status: rolesError || pinError ? 'error' : picked.length > 0 ? 'complete' : 'pending',
     },
   ];
+
   return (
     <Sheet
       size="lg"
@@ -202,16 +273,33 @@ export function InviteSheet({
           ? 'Invitation renewed'
           : invited
             ? 'Invitation created'
-            : 'Invite a person'
+            : 'Add person & employee'
       }
-      subtitle={invited ? invited.email : 'They get the roles you tick, in this company.'}
+      subtitle={
+        invited
+          ? invited.email
+          : 'Creates their login, links an HR employee record, and assigns company roles.'
+      }
       scrollResetKey={!invited ? tabs.activeTab : undefined}
+      defaultSideRailOpen={!invited && railItems.length > 0}
+      sideRailCount={!invited ? railItems.length : 0}
+      sideRail={
+        !invited && railItems.length > 0 ? (
+          <DialogTemplateRail
+            title="Role templates"
+            items={railItems}
+            activeId={activePresetId}
+            searchPlaceholder="Search Admin, Cashier, Staff…"
+            onSelect={(item) => applyPreset(item.id)}
+          />
+        ) : undefined
+      }
       tabs={
         !invited ? (
           <DialogStepTabs
             idPrefix={formId}
             surface="overlay"
-            aria-label="Invite sections"
+            aria-label="Add person sections"
             items={stepTabItems}
             value={tabs.activeTab}
             onChange={tabs.setActiveTab}
@@ -228,12 +316,12 @@ export function InviteSheet({
           <DialogStepFooter
             stepIndex={tabs.stepIndex}
             stepCount={tabs.stepCount}
-            nextStepLabel={tabs.nextTabId === 'access' ? 'Roles & Branches' : undefined}
+            nextStepLabel={tabs.nextTabId === 'access' ? 'Roles & Sign-in' : undefined}
             onBack={tabs.goBack}
             onNext={tabs.goNext}
             onCancel={close}
             formId={formId}
-            submitLabel="Invite"
+            submitLabel="Add person"
             submitIcon={<UserPlusIcon className="size-3.5" />}
             submitDisabled={choices.builtIn.length === 0}
             submitting={busy}
@@ -289,8 +377,8 @@ export function InviteSheet({
                 error={emailError}
                 hint={
                   linearbits
-                    ? 'The address they sign in to LinearBits with. The workspace appears in their account.'
-                    : 'They get an email at this address to set up their sign-in.'
+                    ? 'The address they sign in to LinearBits with. Also linked to their HR Employee record.'
+                    : 'Used to sign in and automatically linked to their HR Employee record.'
                 }
               >
                 <TextInput
@@ -305,11 +393,40 @@ export function InviteSheet({
                   }}
                 />
               </Field>
-              <Field label="Name">
+              <Field label="Full name">
                 <TextInput
                   value={fullName}
                   autoComplete="off"
+                  placeholder="e.g. Sara Mahmoud"
                   onChange={(e) => setFullName(e.target.value)}
+                />
+              </Field>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Job title">
+                  <TextInput
+                    value={position}
+                    autoComplete="off"
+                    placeholder="e.g. POS Cashier"
+                    onChange={(e) => setPosition(e.target.value)}
+                  />
+                </Field>
+                <Field label="Department">
+                  <TextInput
+                    value={department}
+                    autoComplete="off"
+                    placeholder="e.g. Sales & POS"
+                    onChange={(e) => setDepartment(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field label="Mobile">
+                <TextInput
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="off"
+                  placeholder="Optional phone number"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
                 />
               </Field>
             </div>
@@ -325,6 +442,65 @@ export function InviteSheet({
                 who="They"
                 question={pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null}
               />
+              {!linearbits && (
+                <Field
+                  label="Initial password"
+                  afterLabel={
+                    <span className="inline-flex items-center gap-1.5">
+                      <SyntaxClauseChip tone="accent">optional</SyntaxClauseChip>
+                      <Btn
+                        type="button"
+                        size="xs"
+                        variant="quiet"
+                        onClick={() => setPassword(generateStrongPassword())}
+                        title="Generate strong password"
+                      >
+                        <RefreshCwIcon className="size-3" aria-hidden="true" />
+                        Generate
+                      </Btn>
+                      {password.trim() ? (
+                        <CopyButton value={password.trim()} label="Copy initial password" />
+                      ) : null}
+                    </span>
+                  }
+                  hint="Leave blank to email a setup link, or set one now for immediate sign-in."
+                >
+                  <TextInput
+                    type="text"
+                    autoComplete="new-password"
+                    placeholder="Leave blank for email setup, or generate"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="font-mono"
+                  />
+                </Field>
+              )}
+              {hasPosRole && (
+                <Field
+                  label="POS till PIN"
+                  afterLabel={
+                    <SyntaxClauseChip tone="good">
+                      <KeyRoundIcon className="me-1 inline size-3" aria-hidden="true" />
+                      4–8 digits
+                    </SyntaxClauseChip>
+                  }
+                  error={pinError}
+                  hint="Optional fast clock-in & cashier switch PIN for paired shop tills."
+                >
+                  <TextInput
+                    type="password"
+                    inputMode="numeric"
+                    autoComplete="new-password"
+                    maxLength={8}
+                    placeholder="e.g. 4829"
+                    value={posPin}
+                    onChange={(e) => {
+                      setPosPin(e.target.value.replace(/\D/g, '').slice(0, 8));
+                      if (pinError) setPinError(null);
+                    }}
+                  />
+                </Field>
+              )}
               <BranchesField
                 legend="Branches these roles cover"
                 picked={branches}

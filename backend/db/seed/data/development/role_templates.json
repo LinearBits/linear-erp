@@ -47,9 +47,6 @@
       "benefit_plans": {
         "view": true
       },
-      "billing": {
-        "view": true
-      },
       "booking_services": {
         "view": true
       },
@@ -405,9 +402,6 @@
         "view": true
       },
       "benefit_plans": {
-        "view": true
-      },
-      "billing": {
         "view": true
       },
       "booking_services": {
@@ -1006,9 +1000,6 @@
         "view": true
       },
       "benefit_plans": {
-        "view": true
-      },
-      "billing": {
         "view": true
       },
       "booking_services": {

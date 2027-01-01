@@ -219,6 +219,42 @@ func TestAuthFunctions_CreateUserWithDetailsSendsSetupEmail(t *testing.T) {
 	}
 }
 
+func TestAuthFunctions_CreateUserWithDetailsPosPin(t *testing.T) {
+	reg, svc := authFuncRegistry(t)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "admin", Role: "tenant_admin"})
+
+	// Rejects malformed PIN before creating user.
+	badPayload, _ := json.Marshal(map[string]any{"email": "cashier@example.com", "role": "cashier", "pos_pin": "12a"})
+	if _, err := reg.Dispatch(ctx, "createUserWithDetails", badPayload); err == nil {
+		t.Fatal("expected validation error for malformed pos_pin")
+	}
+
+	// Valid 4-8 digit PIN sets employee PIN atomically.
+	okPayload, _ := json.Marshal(map[string]any{
+		"email": "cashier@example.com", "password": "Secret!Pass2026", "role": "cashier", "pos_pin": "4829",
+	})
+	out, err := reg.Dispatch(ctx, "createUserWithDetails", okPayload)
+	if err != nil {
+		t.Fatalf("unexpected err: %v", err)
+	}
+	if out.(map[string]any)["pin_set"] != true {
+		t.Fatalf("expected pin_set=true, got %v", out)
+	}
+	if svc.lastPINChange != [3]string{"emp-new-user", "", "4829"} {
+		t.Fatalf("unexpected PIN change: %+v", svc.lastPINChange)
+	}
+
+	// Duplicate/rejected PIN cleans up the just-created user.
+	svc.lastDeletedUserID = ""
+	svc.pinDirectErr = context.DeadlineExceeded
+	if _, err := reg.Dispatch(ctx, "createUserWithDetails", okPayload); err == nil {
+		t.Fatal("expected error when PIN assignment fails")
+	}
+	if svc.lastDeletedUserID != "new-user" {
+		t.Fatalf("expected rollback delete of new-user, got %q", svc.lastDeletedUserID)
+	}
+}
+
 func TestAuthFunctions_GetUserRolesDispatch(t *testing.T) {
 	reg, _ := authFuncRegistry(t)
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", UserID: "admin", Role: "tenant_admin"})

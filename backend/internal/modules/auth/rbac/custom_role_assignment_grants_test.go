@@ -8,13 +8,57 @@ import (
 	"testing"
 
 	authtypes "github.com/LinearBits/linear-erp/internal/modules/auth/types"
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
+type delegatedAccessControlDB struct {
+	roleID string
+}
+
+type singleGrantRows struct {
+	done bool
+}
+
+func (r *singleGrantRows) Next() bool {
+	if r.done {
+		return false
+	}
+	r.done = true
+	return true
+}
+func (r *singleGrantRows) Scan(dest ...any) error {
+	*(dest[0].(*string)) = "accesscontrol"
+	*(dest[1].(*string)) = "manage"
+	*(dest[2].(*bool)) = true
+	return nil
+}
+func (r *singleGrantRows) Close() error { return nil }
+func (r *singleGrantRows) Err() error   { return nil }
+
+func (d delegatedAccessControlDB) QueryContext(_ context.Context, _ string, args ...any) (platformauth.Rows, error) {
+	if len(args) > 0 && args[0] == d.roleID {
+		return &singleGrantRows{}, nil
+	}
+	return &singleGrantRows{done: true}, nil
+}
+
+func managerWithAccessControl(t *testing.T, userID string) context.Context {
+	t.Helper()
+	const customID = "mgr-accesscontrol-custom"
+	platformauth.SetCustomRoleLoader(platformauth.NewCustomRoleLoader(delegatedAccessControlDB{roleID: customID}))
+	t.Cleanup(func() { platformauth.SetCustomRoleLoader(nil) })
+	return tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: userID,
+		Role: customID, RoleID: customID, BaseRoleType: "manager",
+	})
+}
+
 // A custom role built on cashier may grant more than a cashier has. A manager
-// can assign cashier, but must not hand out a grant they do not hold
-// themselves by assigning such a role; an administrator who holds it can.
+// delegated accesscontrol:manage can assign cashier, but must not hand out a
+// grant they do not hold themselves by assigning such a role; an administrator
+// who holds it can.
 func TestAssignUserRole_CustomRoleGrantsMustBeHeldByTheCaller(t *testing.T) {
 	svc, repo, _ := roleMutationService(t)
 	repo.Seed("Role", map[string]any{
@@ -28,7 +72,7 @@ func TestAssignUserRole_CustomRoleGrantsMustBeHeldByTheCaller(t *testing.T) {
 		UserID: "target", RoleType: "cashier", RoleID: "custom-cashier", TenantID: "t1", CompanyID: "c1",
 	}
 
-	manager := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "mgr", Role: "manager"})
+	manager := managerWithAccessControl(t, "mgr")
 	_, err := svc.AssignUserRole(manager, req)
 	if apperr.HTTPStatus(err) != http.StatusForbidden || !strings.Contains(err.Error(), "grants a permission") {
 		t.Fatalf("manager assigning a role with an unheld grant: err = %v, want 403", err)

@@ -47,6 +47,8 @@ type CreateUserWithDetailsRequest struct {
 	// PosRole is the dedicated POS terminal role for the employee (pos_role on Employee record).
 	// Not sent, it defaults to RoleType; sent empty ("No POS Access"), the employee gets none.
 	PosRole     *string `json:"pos_role"`
+	// PosPin optionally sets a 4-8 digit POS till PIN for the newly linked employee in the same step.
+	PosPin      string  `json:"pos_pin,omitempty"`
 	EmployeeID  string  `json:"employee_id"`
 	EmployeeNum string  `json:"employee_number"`
 	Mobile      string  `json:"mobile"`

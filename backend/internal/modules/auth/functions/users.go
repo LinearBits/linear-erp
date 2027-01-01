@@ -74,9 +74,31 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 		func(ctx context.Context, req types.CreateUserWithDetailsRequest) (any, error) {
 			req.RoleType = types.NamedRole(req.RoleType)
 			req.Role = stringutil.FirstNonEmpty(types.NamedRole(req.Role), req.RoleType)
+			pin := strings.TrimSpace(req.PosPin)
+			if pin != "" {
+				if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+					return nil, err
+				}
+				if err := validatePOSPinDigits(pin); err != nil {
+					return nil, err
+				}
+			}
 			user, err := d.Users.CreateUserWithDetails(ctx, req)
 			if err != nil {
 				return nil, err
+			}
+			pinSet := false
+			if pin != "" && strings.TrimSpace(user.EmployeeID) != "" {
+				if pinErr := d.Credentials.ChangeEmployeePINDirect(ctx, user.EmployeeID, "", pin); pinErr != nil {
+					// Avoid leaving an orphaned user account behind if the PIN collides or fails policy.
+					if delErr := d.Users.DeleteUser(ctx, user.ID); delErr != nil {
+						logging.InfraEvent(ctx, slog.LevelWarn, "auth.users.pin_rollback_delete_failed",
+							slog.String("user_id", user.ID),
+							logging.ErrorAttr(delErr))
+					}
+					return nil, pinErr
+				}
+				pinSet = true
 			}
 			// No password chosen: the person is invited to set their own,
 			// unless they sign in with their LinearBits account.
@@ -95,7 +117,7 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 					return nil, err
 				}
 			}
-			return map[string]any{"user": user, "setup_email_sent": setupEmailSent}, nil
+			return map[string]any{"user": user, "setup_email_sent": setupEmailSent, "pin_set": pinSet}, nil
 		},
 		functions.WithPermission("user", platformauth.ActionCreate),
 	)

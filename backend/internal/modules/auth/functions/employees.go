@@ -61,13 +61,8 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 				return nil, err
 			}
 			pin := strings.TrimSpace(req.PIN)
-			if len(pin) < 4 || len(pin) > 8 {
-				return nil, apperr.Validation("pin must be 4 to 8 digits")
-			}
-			for _, r := range pin {
-				if r < '0' || r > '9' {
-					return nil, apperr.Validation("pin must contain digits only")
-				}
+			if err := validatePOSPinDigits(pin); err != nil {
+				return nil, err
 			}
 			return d.Users.CreatePosStaff(ctx, req, func(ctx context.Context, employeeID string) error {
 				return d.Credentials.ChangeEmployeePINDirect(ctx, employeeID, "", pin)
@@ -114,6 +109,18 @@ func mayManageTillStaff(ctx context.Context, action platformauth.Action) error {
 	if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err != nil {
 		if _, staffErr := platformauth.VerifyAccess(ctx, "employee", action, "", ""); staffErr != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func validatePOSPinDigits(pin string) error {
+	if len(pin) < 4 || len(pin) > 8 {
+		return apperr.Validation("pin must be 4 to 8 digits")
+	}
+	for _, r := range pin {
+		if r < '0' || r > '9' {
+			return apperr.Validation("pin must contain digits only")
 		}
 	}
 	return nil

@@ -1,9 +1,12 @@
 import {
   ArrowRightIcon,
+  Building2Icon,
   CalendarCheckIcon,
   CircleUserIcon,
+  PackageIcon,
   ShieldCheckIcon,
   ShoppingBagIcon,
+  UsersIcon,
   WalletIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -19,7 +22,7 @@ interface StartTile {
   readonly icon: LucideIcon;
   readonly title: string;
   readonly hint: string;
-  readonly category: 'Sales' | 'People';
+  readonly category: 'Sales' | 'People' | 'Workspace' | 'Operations';
   /** Somebody is waiting for this. */
   readonly waiting?: boolean;
 }
@@ -29,7 +32,7 @@ const WAITING = {
   leave: { icon: CalendarCheckIcon, hint: 'Waiting for your decision', category: 'People' },
 } as const;
 
-/** Where this person's day starts: what waits for them, the till, and their own hours and leave. */
+/** Where this person's day starts: what waits for them, role-tailored work, the till, and their own hours and leave. */
 export function useStartTiles(): readonly StartTile[] {
   const open = useScreenOpen();
   const can = useErpCan();
@@ -56,6 +59,33 @@ export function useStartTiles(): readonly StartTile[] {
       title: 'Open tills',
       hint: 'Who is selling, and closing a drawer',
       category: 'Sales',
+    });
+  }
+  if (can('user:create') && open('access', 'people')) {
+    tiles.push({
+      href: erpModulePath('access', 'people'),
+      icon: UsersIcon,
+      title: 'People & roles',
+      hint: 'Add admins, employees, cashiers, and manage permissions',
+      category: 'Workspace',
+    });
+  }
+  if (can('user:create') && open('access', 'directory')) {
+    tiles.push({
+      href: erpModulePath('access', 'directory'),
+      icon: Building2Icon,
+      title: 'Companies',
+      hint: 'Switch between shops and review company profiles',
+      category: 'Workspace',
+    });
+  }
+  if (can('inventory:adjust') && !can('user:create') && open('catalog', '')) {
+    tiles.push({
+      href: erpModulePath('catalog'),
+      icon: PackageIcon,
+      title: 'Products & stock',
+      hint: 'Browse categories, variants, and inventory levels',
+      category: 'Operations',
     });
   }
   if (open('hr', 'me')) {
