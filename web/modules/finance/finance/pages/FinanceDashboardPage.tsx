@@ -107,6 +107,7 @@ export default function FinanceDashboardPage() {
 
   return (
     <ErpPage
+      size="large"
       icon={LandmarkIcon}
       eyebrow="Finance"
       title="Finance overview"
@@ -238,7 +239,7 @@ export default function FinanceDashboardPage() {
         </PanelBoundary>
 
         <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
-          <ErpStack className="min-w-0">
+          <div className="min-w-0">
             {canJournals && (
               <ErpSection
                 title="Revenue and costs"
@@ -304,43 +305,7 @@ export default function FinanceDashboardPage() {
                 </ErpStack>
               </ErpSection>
             )}
-            {canJournals && (
-              <ErpSection
-                title="Latest postings"
-                landmark
-                actions={
-                  <ButtonLink
-                    size="xs"
-                    variant="quiet"
-                    to={financePath('journals', { status: 'posted' })}
-                  >
-                    All journals
-                  </ButtonLink>
-                }
-              >
-                {journalError && (
-                  <LoadFailed
-                    bare
-                    quiet={Boolean(journals.data)}
-                    title={
-                      journals.data
-                        ? 'Could not refresh the journals'
-                        : 'Could not load the journals'
-                    }
-                    error={journalError}
-                    onRetry={journals.reload}
-                  />
-                )}
-                {(!journalError || journals.data) && (
-                  <LatestPostings
-                    journals={journals.data?.items ?? []}
-                    loading={journals.loading && !journals.data}
-                    money={money}
-                  />
-                )}
-              </ErpSection>
-            )}
-          </ErpStack>
+          </div>
           <ErpStack className="min-w-0">
             <ErpSection
               title="Needs attention"
@@ -373,28 +338,6 @@ export default function FinanceDashboardPage() {
                 </ul>
               )}
             </ErpSection>
-            {canInvoices &&
-              (o.salesInvoiceMetrics.data || o.purchaseInvoiceMetrics.data || invoiceError) && (
-                <ErpSection title="Invoice ledger summary">
-                  {invoiceError && (
-                    <LoadFailed
-                      title="Could not refresh invoice totals"
-                      bare
-                      quiet
-                      error={invoiceError.lastError || invoiceError.error}
-                      onRetry={() => {
-                        o.salesInvoiceMetrics.reload();
-                        o.purchaseInvoiceMetrics.reload();
-                      }}
-                    />
-                  )}
-                  <InvoiceLedgerSummary
-                    sales={o.salesInvoiceMetrics.data}
-                    purchase={o.purchaseInvoiceMetrics.data}
-                    money={money}
-                  />
-                </ErpSection>
-              )}
             {canInvoices && (
               <ErpSection
                 title="Aging"
@@ -464,6 +407,67 @@ export default function FinanceDashboardPage() {
                 </ErpStack>
               </ErpSection>
             )}
+          </ErpStack>
+        </ErpColumns>
+
+        <ErpColumns template="minmax(0, 1.45fr) minmax(0, 1fr)">
+          {canJournals && (
+            <ErpSection
+              title="Latest postings"
+              landmark
+              actions={
+                <ButtonLink
+                  size="xs"
+                  variant="quiet"
+                  to={financePath('journals', { status: 'posted' })}
+                >
+                  All journals
+                </ButtonLink>
+              }
+            >
+              {journalError && (
+                <LoadFailed
+                  bare
+                  quiet={Boolean(journals.data)}
+                  title={
+                    journals.data ? 'Could not refresh the journals' : 'Could not load the journals'
+                  }
+                  error={journalError}
+                  onRetry={journals.reload}
+                />
+              )}
+              {(!journalError || journals.data) && (
+                <LatestPostings
+                  journals={journals.data?.items ?? []}
+                  loading={journals.loading && !journals.data}
+                  money={money}
+                />
+              )}
+            </ErpSection>
+          )}
+          <ErpStack className="min-w-0">
+            {canInvoices &&
+              (o.salesInvoiceMetrics.data || o.purchaseInvoiceMetrics.data || invoiceError) && (
+                <ErpSection title="Invoice ledger summary">
+                  {invoiceError && (
+                    <LoadFailed
+                      title="Could not refresh invoice totals"
+                      bare
+                      quiet
+                      error={invoiceError.lastError || invoiceError.error}
+                      onRetry={() => {
+                        o.salesInvoiceMetrics.reload();
+                        o.purchaseInvoiceMetrics.reload();
+                      }}
+                    />
+                  )}
+                  <InvoiceLedgerSummary
+                    sales={o.salesInvoiceMetrics.data}
+                    purchase={o.purchaseInvoiceMetrics.data}
+                    money={money}
+                  />
+                </ErpSection>
+              )}
             {canInvoices && payables.data && (
               <ErpSection
                 title="Bills due this week"
@@ -501,11 +505,12 @@ export default function FinanceDashboardPage() {
                 )}
               </ErpSection>
             )}
-            <ErpSection title="Go to" defaultCollapsed>
-              <FinanceShortcuts />
-            </ErpSection>
           </ErpStack>
         </ErpColumns>
+
+        <ErpSection title="Go to" defaultCollapsed>
+          <FinanceShortcuts />
+        </ErpSection>
 
         <MlInsightsPanel title="Finance ML signals" taskPrefixes={['anomaly.', 'forecast.cash']} />
         <CustomWidgetsSection dashboardKey="finance" currency={currency} />

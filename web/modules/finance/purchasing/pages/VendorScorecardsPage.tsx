@@ -435,6 +435,7 @@ export default function VendorScorecardsPage() {
         )}
       </ErpStack>
       <Sheet
+        size="xl"
         open={comparing && selected.length === 2}
         onClose={() => setComparing(false)}
         title="Compare suppliers"
@@ -444,6 +445,7 @@ export default function VendorScorecardsPage() {
         )}
       </Sheet>
       <Sheet
+        size="lg"
         open={openCard !== undefined}
         onClose={() => setOpen(null)}
         title={openCard ? nameOf(openCard) : ''}

@@ -107,6 +107,7 @@ export default function BudgetingHubPage() {
 
   return (
     <ErpPage
+      size="large"
       icon={PiggyBankIcon}
       eyebrow="Budgeting"
       title="Budgeting"

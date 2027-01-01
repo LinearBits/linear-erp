@@ -125,6 +125,7 @@ export function RevisionsSheet({
     <>
       <Sheet
         open={open}
+        size="lg"
         onClose={() => {
           resetFilters();
           onClose();

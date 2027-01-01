@@ -14,18 +14,18 @@ export function PaymentFigures({
   return (
     <dl className="m-0 grid grid-cols-2 gap-2">
       {[
-        ['Paid', money(shown.paid), 'text-ink2'],
+        ['Paid', money(shown.paid), 'pos-money--change'],
         shown.change > 0
-          ? ['Change due', money(shown.change), 'text-good']
+          ? ['Change due', money(shown.change), 'pos-money--change']
           : [
               'Left to pay',
               money(shown.outstanding),
-              shown.outstanding > 0 ? 'text-ink' : 'text-good',
+              shown.outstanding > 0 ? 'pos-money--due' : 'pos-money--change',
             ],
       ].map(([label, value, tone]) => (
         <div
           key={label}
-          className="min-w-0 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2"
+          className="pos-elev-1 min-w-0 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5"
         >
           <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
           <dd

@@ -135,6 +135,7 @@ export default function TaxHubPage() {
 
   return (
     <ErpPage
+      size="large"
       icon={PercentIcon}
       eyebrow="Tax"
       title="Tax"

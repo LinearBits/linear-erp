@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import {
   CreditCardIcon,
   MailIcon,
+  PencilIcon,
   PhoneIcon,
+  ReceiptTextIcon,
   RotateCcwIcon,
   ShoppingCartIcon,
   SparklesIcon,
@@ -14,15 +16,22 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { Barcode } from '@erp/components/Barcode';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { RefPicker } from '@erp/components/RefPicker';
+import { useEditableEntitySurface } from '@erp/components/registryContext';
 import { errorText } from '../lib/errors';
 import { POS_PRODUCT_FIELDS, POS_VARIANT_FIELDS } from '../lib/posCatalogReads';
 import type { TillAccount } from '../lib/tillMethods';
 import type { TillLoyalty } from './PaymentSheet';
-import { saleStatusOption } from './ReceiptSheet';
+import { ReceiptSheet, saleStatusOption } from './ReceiptSheet';
 import type { ScannedItem } from './useScanToSale';
+
+const LazyInlineEditSheet = lazy(() =>
+  import('@erp/components/InlineEditSheet').then((m) => ({ default: m.InlineEditSheet })),
+);
 
 /**
  * Customer 360 Quick-Lookup & 1-Tap Reorder Dialog (`F2`):
@@ -51,8 +60,12 @@ export function Customer360Dialog({
   readonly onClose: () => void;
 }) {
   const toast = useToast();
+  const currency = useErpCurrency();
+  const editableCustomer = useEditableEntitySurface('Customer');
   const [tab, setTab] = useState<'sales' | 'returns'>('sales');
   const [reorderingId, setReorderingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [previewSaleId, setPreviewSaleId] = useState<string | null>(null);
 
   const customer = useErpResource(
     open && customerId ? `pos:c360:customer:${customerId}` : null,
@@ -159,6 +172,8 @@ export function Customer360Dialog({
     'Customer';
   const phone = String(c?.['phone'] ?? c?.['mobile'] ?? '').trim();
   const email = String(c?.['email'] ?? '').trim();
+  const customerBarcode = String(c?.['barcode'] ?? c?.['customer_number'] ?? '').trim();
+  const accountBalance = Number(c?.['account_balance'] ?? account?.owes ?? 0) || 0;
   const loyaltyValue = loyalty && loyalty.rate > 0 ? loyalty.points * loyalty.rate : 0;
 
   return (
@@ -209,11 +224,28 @@ export function Customer360Dialog({
           </p>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5">
-              <div className="min-w-0">
-                <p className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
-                  <bdi dir="auto">{fullName}</bdi>
-                </p>
+            <div className="pos-elev-1 flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
+                    <bdi dir="auto">{fullName}</bdi>
+                  </p>
+                  {Boolean(c?.['tax_exempt']) && (
+                    <span className={cn(chromeText.xs, 'rounded-full bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]')}>
+                      Tax-exempt
+                    </span>
+                  )}
+                  {editableCustomer && (
+                    <Btn
+                      size="xs"
+                      variant="ghost"
+                      icon={<PencilIcon className="size-3" />}
+                      onClick={() => setEditing(true)}
+                    >
+                      Edit
+                    </Btn>
+                  )}
+                </div>
                 <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   {phone && (
                     <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 text-ink3')}>
@@ -227,15 +259,13 @@ export function Customer360Dialog({
                   )}
                 </div>
               </div>
-              {Boolean(c?.['tax_exempt']) && (
-                <span className={cn(chromeText.xs, 'rounded-full bg-[var(--eh-soft)] px-2.5 py-0.5 font-medium text-[var(--eh-ink)]')}>
-                  Tax-exempt account
-                </span>
+              {customerBarcode && (
+                <Barcode value={customerBarcode} showText height={34} className="h-8 max-w-44" />
               )}
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="rounded-[var(--radius)] border border-edge bg-panel2/40 p-2.5">
+              <div className="pos-elev-1 rounded-[var(--radius)] border border-edge bg-panel p-2.5">
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
                   <SparklesIcon className="size-3" /> Loyalty
                 </p>
@@ -247,24 +277,48 @@ export function Customer360Dialog({
                   {loyaltyValue > 0 ? ` · Worth ${money(loyaltyValue)}` : ''}
                 </p>
               </div>
-              <div className="rounded-[var(--radius)] border border-edge bg-panel2/40 p-2.5">
+              <div className="pos-elev-1 rounded-[var(--radius)] border border-edge bg-panel p-2.5">
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
                   <WalletIcon className="size-3" /> Store credit
                 </p>
-                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
+                <p
+                  className={cn(
+                    chromeText.title,
+                    'm-0 mt-0.5 tabular-nums',
+                    storeCreditBalance > 0 ? 'pos-money--credit' : 'text-ink',
+                  )}
+                >
                   {money(storeCreditBalance)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>Ready at checkout</p>
               </div>
-              <div className="rounded-[var(--radius)] border border-edge bg-panel2/40 p-2.5">
+              <div className="pos-elev-1 rounded-[var(--radius)] border border-edge bg-panel p-2.5">
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
-                  <CreditCardIcon className="size-3" /> Account credit
+                  <CreditCardIcon className="size-3" /> Account balance
                 </p>
-                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
-                  {account ? (account.left !== null ? money(account.left) : 'Open') : '—'}
+                <p
+                  className={cn(
+                    chromeText.title,
+                    'm-0 mt-0.5 tabular-nums',
+                    accountBalance > 0.005
+                      ? 'pos-money--due'
+                      : accountBalance < -0.005
+                        ? 'pos-money--credit'
+                        : 'text-ink',
+                  )}
+                >
+                  {accountBalance > 0.005
+                    ? `Owes ${money(accountBalance)}`
+                    : accountBalance < -0.005
+                      ? `Credit ${money(Math.abs(accountBalance))}`
+                      : money(0)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-                  {account ? `Owes ${money(account.owes)}` : 'Not enabled'}
+                  {account
+                    ? account.left !== null
+                      ? `Available limit ${money(account.left)}`
+                      : 'Open credit'
+                    : 'Credit not enabled'}
                 </p>
               </div>
             </div>
@@ -309,10 +363,20 @@ export function Customer360Dialog({
                             {sale['payment_method'] ? ` · ${String(sale['payment_method'])}` : ''}
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <strong className={cn(chromeText.sm, 'erp-num text-ink')}>
+                        <div className="flex items-center gap-1.5">
+                          <strong className={cn(chromeText.sm, 'pos-money--price erp-num')}>
                             {money(total)}
                           </strong>
+                          <Btn
+                            size="xs"
+                            variant="quiet"
+                            title="Preview & print receipt"
+                            aria-label={`Preview receipt ${ref}`}
+                            icon={<ReceiptTextIcon className="size-3" />}
+                            onClick={() => setPreviewSaleId(sid)}
+                          >
+                            Receipt
+                          </Btn>
                           <Btn
                             size="xs"
                             variant="ghost"
@@ -374,6 +438,24 @@ export function Customer360Dialog({
           </>
         )}
       </div>
+      {editing && customerId && editableCustomer && (
+        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+          <LazyInlineEditSheet
+            open={editing}
+            surface={editableCustomer.surface}
+            recordId={customerId}
+            onClose={() => setEditing(false)}
+            onUpdated={() => customer.reload()}
+          />
+        </Suspense>
+      )}
+      {previewSaleId && (
+        <ReceiptSheet
+          saleId={previewSaleId}
+          currency={currency}
+          onClose={() => setPreviewSaleId(null)}
+        />
+      )}
     </ErpDialog>
   );
 }

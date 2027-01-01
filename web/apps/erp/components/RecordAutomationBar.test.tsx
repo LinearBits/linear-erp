@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { erpRequest, listEntities } from '@erp-platform/api/client';
@@ -75,12 +75,13 @@ describe('RecordAutomationBar', () => {
     const button = screen.getByRole('button', { name: 'Automations' });
     button.focus();
     fireEvent.click(button);
-    expect(await screen.findByRole('dialog', { name: 'Automations · SO-7' })).toBeTruthy();
+    const dialog = await screen.findByRole('dialog', { name: 'Automations · SO-7' });
+    expect(dialog).toBeTruthy();
     expect(erpRequest).toHaveBeenCalledWith(
       '/api/v1/workflow/tenants/t-1/logic-executions',
       expect.objectContaining({ query: { entityType: 'SalesOrder', entityId: 'o1', limit: 50 } }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close dialog' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(button);
   });

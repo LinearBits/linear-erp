@@ -541,6 +541,7 @@ export default function LedgerReviewPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={openFlag !== undefined}
         onClose={() => setOpen(null)}
         title={openFlag ? journalName(openFlag) : ''}

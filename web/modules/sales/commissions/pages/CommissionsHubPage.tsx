@@ -242,7 +242,7 @@ export default function CommissionsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={PercentIcon}
       eyebrow="Commissions"
       title="Commissions"

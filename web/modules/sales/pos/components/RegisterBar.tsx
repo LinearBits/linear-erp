@@ -322,7 +322,7 @@ export function RegisterBar({
 
   return (
     <>
-      <header className="flex min-h-11 shrink-0 items-center gap-1.5 border-b border-edge bg-panel px-2 sm:gap-2 sm:px-2.5">
+      <header className="pos-elev-1 relative z-10 flex min-h-11 shrink-0 items-center gap-1.5 border-b border-edge bg-panel px-2 sm:gap-2 sm:px-2.5">
         {!station && (
           <Btn
             size="xs"

@@ -18,7 +18,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpColumns, ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
@@ -446,8 +446,10 @@ export default function DashboardPage() {
         )}
         <StudioQuickActions actions={quickActions} label="Dashboard quick actions" />
         {body}
-        <MlInsightsPanel title="ML insights" />
-        <CustomWidgetsSection period={period} currency={currency} />
+        <ErpColumns cols={2}>
+          <MlInsightsPanel title="ML insights" />
+          <CustomWidgetsSection period={period} currency={currency} />
+        </ErpColumns>
       </ErpStack>
       <WidgetCatalogSheet
         open={customising}

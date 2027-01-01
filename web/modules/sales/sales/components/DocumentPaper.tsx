@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties, type ReactNode } from 'react';
 import type { OrderDeposits } from '@erp/kit/deposits';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { Barcode } from '@erp/components/Barcode';
 import { QrSvg } from '@erp/components/QrSvg';
 import {
   documentLines,
@@ -395,6 +396,30 @@ export const DocumentPaper = forwardRef<
       <p
         style={{ ...S.small, clear: 'both', marginTop: 28, textAlign: 'center' }}
       >{`Thank you for your business — ${company.name}`}</p>
+      {(() => {
+        const docNum = documentNumber(spec, record);
+        return docNum ? (
+          <div style={{ marginTop: 14, textAlign: 'center' }}>
+            <Barcode
+              value={docNum}
+              height={36}
+              style={{ display: 'block', margin: '0 auto', maxWidth: 220, height: 36 }}
+              title={`${spec.title} barcode ${docNum}`}
+            />
+            <p
+              style={{
+                margin: '4px 0 0',
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontSize: 10,
+                letterSpacing: 1,
+                color: MUTED,
+              }}
+            >
+              {docNum}
+            </p>
+          </div>
+        ) : null;
+      })()}
     </div>
   );
 });

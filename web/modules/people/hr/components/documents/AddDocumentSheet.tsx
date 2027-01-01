@@ -150,6 +150,7 @@ export function AddDocumentSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title="Add a document"

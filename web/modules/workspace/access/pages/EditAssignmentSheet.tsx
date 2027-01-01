@@ -153,6 +153,7 @@ export function EditAssignmentSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={busy ? () => undefined : close}
       title={personLabel(row)}

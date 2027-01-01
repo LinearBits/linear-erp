@@ -192,7 +192,7 @@ export default function B2bHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={Building2Icon}
       eyebrow="B2B"
       title="Trade customers"

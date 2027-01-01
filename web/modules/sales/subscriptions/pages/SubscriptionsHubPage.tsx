@@ -176,7 +176,7 @@ export default function SubscriptionsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={RepeatIcon}
       eyebrow="Subscriptions"
       title="Subscriptions"

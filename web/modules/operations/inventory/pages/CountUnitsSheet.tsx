@@ -350,6 +350,7 @@ export function CountUnitsSheet({
   const shared = { formId, onSave, onDirty: () => setDirty(true) };
   return (
     <Sheet
+      size="lg"
       open
       onClose={() => guard(onClose)}
       title={name}

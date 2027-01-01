@@ -274,7 +274,7 @@ export default function MembershipsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={BadgeCheckIcon}
       eyebrow="Memberships"
       title="Memberships"

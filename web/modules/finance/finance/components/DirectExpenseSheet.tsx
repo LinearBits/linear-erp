@@ -395,6 +395,7 @@ export function DirectExpenseSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open={mode !== null}
         onClose={() => guard(close)}
         scrollResetKey={tabs.activeTab}

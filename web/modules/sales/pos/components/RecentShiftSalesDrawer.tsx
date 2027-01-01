@@ -14,13 +14,14 @@ import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { StatusChip } from '@erp/components/CommerceBlocks';
+import { PrintPreviewPanel } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import {
   buildReceiptShareText,
-  printGiftReceipt,
   whatsappShareUrl,
   type ShareableReceipt,
 } from '../lib/receiptShare';
+import { GiftReceiptPreviewDialog } from './GiftReceiptPreviewDialog';
 import { PrintedReceipt } from './PrintedReceipt';
 import { saleStatusOption } from './ReceiptSheet';
 
@@ -67,6 +68,7 @@ export function RecentShiftSalesDrawer({
   const sessionId = String(session.id ?? '');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<ErpRecord | null>(null);
+  const [giftPreview, setGiftPreview] = useState<ShareableReceipt | null>(null);
   const [sharingBusy, setSharingBusy] = useState(false);
 
   const sales = useErpResource(
@@ -157,7 +159,7 @@ export function RecentShiftSalesDrawer({
     setSharingBusy(true);
     try {
       const data = await loadShareable(sale);
-      printGiftReceipt(data);
+      setGiftPreview(data);
     } catch {
       toast.push('Could not build gift receipt.', 'warn');
     } finally {
@@ -168,6 +170,7 @@ export function RecentShiftSalesDrawer({
   return (
     <Sheet
       open
+      size={selected ? 'xl' : 'md'}
       onClose={onClose}
       title={selected ? `Receipt · ${String(selected['invoice_number'] ?? selected['sale_number'] ?? '')}` : 'Recent shift sales'}
       subtitle={
@@ -209,37 +212,69 @@ export function RecentShiftSalesDrawer({
       }
     >
       {selected ? (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 p-2">
-            <Btn
-              size="xs"
-              variant="ghost"
-              loading={sharingBusy}
-              icon={<GiftIcon className="size-3.5" />}
-              onClick={() => void openGiftReceipt(selected)}
-            >
-              Gift receipt (no prices)
-            </Btn>
-            <Btn
-              size="xs"
-              variant="ghost"
-              loading={sharingBusy}
-              icon={<CopyIcon className="size-3.5" />}
-              onClick={() => void copyShare(selected)}
-            >
-              Copy text
-            </Btn>
-            <Btn
-              size="xs"
-              variant="ghost"
-              loading={sharingBusy}
-              icon={<MessageCircleIcon className="size-3.5" />}
-              onClick={() => void openWhatsapp(selected)}
-            >
-              WhatsApp
-            </Btn>
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="flex flex-col gap-3">
+            <div className="rounded-[var(--radius)] border border-edge bg-panel p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={cn(chromeText.sm, 'font-mono font-semibold text-ink')}>
+                  {String(selected['invoice_number'] ?? selected['sale_number'] ?? '')}
+                </span>
+                <StatusChip option={saleStatusOption(selected['status'])} />
+              </div>
+              <dl className={cn(chromeText.sm, 'mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5')}>
+                <dt className="text-ink3">Customer</dt>
+                <dd className="m-0 text-end text-ink">
+                  {String(selected['customer_name'] ?? '').trim() || 'Walk-in'}
+                </dd>
+                <dt className="text-ink3">Time</dt>
+                <dd className="m-0 text-end text-ink2">{formatTime(selected['created_at'])}</dd>
+                {selected['payment_method'] ? (
+                  <>
+                    <dt className="text-ink3">Tender</dt>
+                    <dd className="m-0 text-end text-ink2">
+                      {String(selected['payment_method'])}
+                    </dd>
+                  </>
+                ) : null}
+                <dt className="font-semibold text-ink">Total</dt>
+                <dd className="erp-num m-0 text-end font-semibold text-ink">
+                  {money(Number(selected['total']) || 0)}
+                </dd>
+              </dl>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 p-2">
+              <Btn
+                size="xs"
+                variant="ghost"
+                loading={sharingBusy}
+                icon={<GiftIcon className="size-3.5" />}
+                onClick={() => void openGiftReceipt(selected)}
+              >
+                Gift receipt (no prices)
+              </Btn>
+              <Btn
+                size="xs"
+                variant="ghost"
+                loading={sharingBusy}
+                icon={<CopyIcon className="size-3.5" />}
+                onClick={() => void copyShare(selected)}
+              >
+                Copy text
+              </Btn>
+              <Btn
+                size="xs"
+                variant="ghost"
+                loading={sharingBusy}
+                icon={<MessageCircleIcon className="size-3.5" />}
+                onClick={() => void openWhatsapp(selected)}
+              >
+                WhatsApp
+              </Btn>
+            </div>
           </div>
-          <PrintedReceipt saleId={String(selected.id ?? '')} />
+          <PrintPreviewPanel badge="Receipt">
+            <PrintedReceipt saleId={String(selected.id ?? '')} />
+          </PrintPreviewPanel>
         </div>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -302,6 +337,7 @@ export function RecentShiftSalesDrawer({
           )}
         </div>
       )}
+      <GiftReceiptPreviewDialog receipt={giftPreview} onClose={() => setGiftPreview(null)} />
     </Sheet>
   );
 }

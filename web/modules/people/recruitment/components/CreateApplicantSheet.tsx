@@ -235,6 +235,7 @@ export function CreateApplicantSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title="Create applicant"

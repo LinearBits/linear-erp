@@ -120,7 +120,9 @@ export function ShiftPulsePill({
         ) : (
           <ActivityIcon aria-hidden="true" className="size-3.5 shrink-0 text-good" />
         )}
-        <span>{overLimit ? 'Safe drop' : money(totalSales)}</span>
+        <span className={overLimit ? 'font-semibold' : 'pos-money--price font-semibold'}>
+          {overLimit ? 'Safe drop' : money(totalSales)}
+        </span>
         <span className="text-ink3">·</span>
         <span>{txCount}</span>
       </button>

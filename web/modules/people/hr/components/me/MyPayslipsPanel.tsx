@@ -7,6 +7,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpSection } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
+import { PrintHtmlPreview } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
@@ -29,18 +30,19 @@ export function MyPayslipsPanel({ name }: { readonly name: string }) {
   const money = (value: number, slip?: MyPayslip) => formatMoney(value, currency(slip));
   const rows = open ? statementRows(open) : [];
   const period = open ? dayRangeLabel(open.start, open.end) : '';
-  const print = () => {
-    if (!open) return;
-    printHtml(
-      payslipDocument({
+  const documentHtml = open
+    ? payslipDocument({
         company: company?.name ?? 'LinearBits',
         employee: name,
         period,
         status: optionOf(PAYSLIP_STATUS, open.status).label,
         rows,
         money: (value) => money(value, open),
-      }),
-    );
+      })
+    : '';
+  const print = () => {
+    if (!open) return;
+    printHtml(documentHtml);
   };
   return (
     <ErpSection
@@ -110,41 +112,57 @@ export function MyPayslipsPanel({ name }: { readonly name: string }) {
       )}
       <Sheet
         open={open !== null}
+        size="xl"
         onClose={() => setOpen(null)}
         title="Payslip"
         subtitle={period}
         footer={
-          <Btn variant="primary" icon={<PrinterIcon className="size-3.5" />} onClick={print}>
-            Print or save as PDF
-          </Btn>
+          <>
+            <Btn variant="quiet" onClick={() => setOpen(null)}>
+              Close
+            </Btn>
+            <Btn variant="primary" icon={<PrinterIcon className="size-3.5" />} onClick={print}>
+              Print or save as PDF
+            </Btn>
+          </>
         }
       >
-        <table className={cn(chromeText.sm, 'w-full')}>
-          <caption className="sr-only">{`Payslip ${period}`}</caption>
-          <tbody>
-            {rows.map((row, i) => (
-              <tr
-                key={row.key}
-                className={cn(
-                  'border-b border-edge',
-                  row.total && 'font-semibold text-ink',
-                  i > 0 && rows[i - 1]!.section !== row.section && 'border-t-2 border-t-edge2',
-                )}
-              >
-                <th
-                  scope="row"
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+          <table className={cn(chromeText.sm, 'w-full')}>
+            <caption className="sr-only">{`Payslip ${period}`}</caption>
+            <tbody>
+              {rows.map((row, i) => (
+                <tr
+                  key={row.key}
                   className={cn(
-                    'py-1.5 pe-2 text-start',
-                    row.total ? 'font-semibold' : 'font-normal',
+                    'border-b border-edge',
+                    row.total && 'font-semibold text-ink',
+                    i > 0 && rows[i - 1]!.section !== row.section && 'border-t-2 border-t-edge2',
                   )}
                 >
-                  {row.section === 'employer' && !row.total ? `${row.label} (employer)` : row.label}
-                </th>
-                <td className="erp-num py-1.5">{money(row.amount, open ?? undefined)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  <th
+                    scope="row"
+                    className={cn(
+                      'py-1.5 pe-2 text-start',
+                      row.total ? 'font-semibold' : 'font-normal',
+                    )}
+                  >
+                    {row.section === 'employer' && !row.total
+                      ? `${row.label} (employer)`
+                      : row.label}
+                  </th>
+                  <td className="erp-num py-1.5">{money(row.amount, open ?? undefined)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <PrintHtmlPreview
+            title={`Payslip ${period} print preview`}
+            badge="A4 / PDF"
+            html={documentHtml}
+            hint="Matches the printable payslip statement."
+          />
+        </div>
       </Sheet>
     </ErpSection>
   );

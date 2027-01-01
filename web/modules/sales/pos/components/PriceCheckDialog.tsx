@@ -11,6 +11,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { Barcode } from '@erp/components/Barcode';
+import { BarcodeScanButton } from '@erp/components/BarcodeScanDialog';
 import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { errorText } from '../lib/errors';
 import { lookupCode } from '../lib/posApi';
@@ -126,10 +128,10 @@ export function PriceCheckDialog({
     },
   );
 
-  const runScanLookup = async (e: FormEvent) => {
-    e.preventDefault();
-    const code = query.trim();
+  const runScanCode = async (rawCode: string) => {
+    const code = rawCode.trim();
     if (!code) return;
+    setQuery(code);
     setLookingUp(true);
     setLookupError(null);
     try {
@@ -156,6 +158,11 @@ export function PriceCheckDialog({
     } finally {
       setLookingUp(false);
     }
+  };
+
+  const runScanLookup = async (e: FormEvent) => {
+    e.preventDefault();
+    await runScanCode(query);
   };
 
   const priceOf = (item: InspectedItem): number | null => {
@@ -232,6 +239,12 @@ export function PriceCheckDialog({
           <Btn size="sm" variant="ghost" type="submit" loading={lookingUp}>
             Check
           </Btn>
+          <BarcodeScanButton
+            size="sm"
+            label="Scan"
+            title="Scan product barcode for price check"
+            onScanned={(code) => void runScanCode(code)}
+          />
         </form>
 
         {lookupError && (
@@ -260,7 +273,7 @@ export function PriceCheckDialog({
                 </p>
               </div>
               <div className="shrink-0 text-end">
-                <p className="erp-num m-0 text-xl font-bold text-ink">
+                <p className="pos-money--price erp-num m-0 text-xl font-bold">
                   {itemPrice !== null ? formatMoney(itemPrice, currency || undefined) : '—'}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
@@ -271,6 +284,21 @@ export function PriceCheckDialog({
                 </p>
               </div>
             </div>
+
+            {(() => {
+              const codeVal = String(
+                selected.variant?.['barcode'] ??
+                  selected.product['barcode'] ??
+                  selected.variant?.['sku'] ??
+                  selected.product['sku'] ??
+                  '',
+              ).trim();
+              return codeVal ? (
+                <div className="flex justify-center">
+                  <Barcode value={codeVal} showText height={38} className="h-9 max-w-56" />
+                </div>
+              ) : null;
+            })()}
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">

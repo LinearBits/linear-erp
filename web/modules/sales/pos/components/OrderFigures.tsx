@@ -6,15 +6,24 @@ function Figure({
   label,
   value,
   muted = false,
+  toneClass,
 }: {
   readonly label: string;
   readonly value: string;
   readonly muted?: boolean;
+  readonly toneClass?: string | undefined;
 }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
       <dt className="text-ink3">{label}</dt>
-      <dd className={cn('m-0 tabular-nums', muted ? 'text-ink3' : 'text-ink2')}>{value}</dd>
+      <dd
+        className={cn(
+          'm-0 tabular-nums',
+          muted ? 'text-ink3' : toneClass ?? 'font-medium text-ink2',
+        )}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
@@ -41,29 +50,41 @@ export function OrderFigures({
         label="Subtotal"
         value={empty ? '—' : totals ? money(totals.subtotal) : '…'}
         muted={empty}
+        toneClass="font-semibold text-ink"
       />
       {!empty && totals && totals.lineDiscounts > 0 && (
-        <Figure label="Line discounts" value={`−${money(totals.lineDiscounts)}`} />
+        <Figure
+          label="Line discounts"
+          value={`−${money(totals.lineDiscounts)}`}
+          toneClass="pos-money--discount font-semibold"
+        />
       )}
       {!empty && totals && cartDiscount && totals.cartDiscount > 0 && (
         <Figure
           label={`Discount ${cartDiscount.kind === 'percent' ? discountBadge(cartDiscount, money) : ''}`.trim()}
           value={`−${money(totals.cartDiscount)}`}
+          toneClass="pos-money--discount font-semibold"
         />
       )}
       {!empty && totals && (totals.promoDiscount ?? 0) > 0 && (
-        <Figure label="Promotions" value={`−${money(totals.promoDiscount ?? 0)}`} />
+        <Figure
+          label="Promotions"
+          value={`−${money(totals.promoDiscount ?? 0)}`}
+          toneClass="pos-money--discount font-semibold"
+        />
       )}
       {!empty && totals?.serviceCharge && (
         <Figure
           label={serviceChargeLabel(totals.serviceCharge.pct)}
           value={money(totals.serviceCharge.amount)}
+          toneClass="pos-money--tax font-medium"
         />
       )}
       <Figure
         label={pricesIncludeTax ? 'Tax included' : 'Tax'}
         value={empty ? '—' : totals ? money(totals.tax) : '…'}
         muted={empty}
+        toneClass="pos-money--tax font-medium"
       />
     </dl>
   );

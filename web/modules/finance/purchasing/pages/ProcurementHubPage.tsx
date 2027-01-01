@@ -362,7 +362,7 @@ export default function ProcurementHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={ClipboardListIcon}
       eyebrow="Purchasing"
       title="Purchasing"
@@ -513,16 +513,19 @@ export default function ProcurementHubPage() {
           }
         />
 
-        {topPanel && quotesPanel ? (
-          <>
-            <ErpColumns template="2fr 1fr">
-              {quotesPanel}
-              {topPanel}
-            </ErpColumns>
+        {quotesPanel && topPanel && deliveriesPanel ? (
+          <ErpColumns template="minmax(0, 1.35fr) minmax(0, 1fr) minmax(0, 1fr)">
+            {quotesPanel}
+            {topPanel}
             {deliveriesPanel}
-          </>
+          </ErpColumns>
+        ) : topPanel && quotesPanel ? (
+          <ErpColumns template="minmax(0, 1.5fr) minmax(0, 1fr)">
+            {quotesPanel}
+            {topPanel}
+          </ErpColumns>
         ) : (topPanel || quotesPanel) && deliveriesPanel ? (
-          <ErpColumns template="2fr 1fr">
+          <ErpColumns template="minmax(0, 1.5fr) minmax(0, 1fr)">
             {topPanel || quotesPanel}
             {deliveriesPanel}
           </ErpColumns>

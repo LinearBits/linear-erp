@@ -19,19 +19,20 @@ import {
 import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Segments } from '@erp/components/Segments';
+import { PrintHtmlPreview, PrintPreviewPanel } from '@erp/components/PrintHtmlPreview';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { lineQuantityLabel } from '../lib/measured';
-import { printOfflineReceipt } from '../lib/offlineReceipt';
+import { offlineReceiptPreviewHtml, printOfflineReceipt } from '../lib/offlineReceipt';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
 import {
   buildReceiptShareText,
-  printGiftReceipt,
   whatsappShareUrl,
+  type ShareableReceipt,
 } from '../lib/receiptShare';
 import type { TenderEntry } from '../lib/tender';
 import type { Method } from '../lib/tillMethods';
+import { GiftReceiptPreviewDialog } from './GiftReceiptPreviewDialog';
 import { PrintedReceipt } from './PrintedReceipt';
 import { errorText } from '../lib/errors';
 import { taxIsIncluded, type SaleReceipt } from '../lib/receiptTypes';
@@ -236,12 +237,7 @@ export function ReceiptView({
 }) {
   const toast = useToast();
   const company = useErpCompany();
-  const [view, setView] = useState<'summary' | 'printed'>(printRequest > 0 ? 'printed' : 'summary');
-  const [seenRequest, setSeenRequest] = useState(printRequest);
-  if (printRequest !== seenRequest) {
-    setSeenRequest(printRequest);
-    setView('printed');
-  }
+  const [giftPreview, setGiftPreview] = useState<ShareableReceipt | null>(null);
   const claimed = useRef(0);
   const claimPrint = useCallback(() => {
     if (printRequest <= claimed.current) return false;
@@ -262,7 +258,13 @@ export function ReceiptView({
       amount: l.amount,
     })),
   };
-  return (
+  const offlineHtml =
+    !receipt.saleId && receipt.offline
+      ? offlineReceiptPreviewHtml(receipt, company, currency)
+      : '';
+  const hasPreview = Boolean(receipt.saleId || offlineHtml);
+
+  const summaryBody = (
     <div className="flex flex-col gap-3">
       <div
         role="status"
@@ -283,12 +285,12 @@ export function ReceiptView({
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 px-2.5 py-2">
+      <div className="pos-elev-1 flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 px-2.5 py-2">
         <Btn
           size="xs"
           variant="ghost"
           icon={<GiftIcon className="size-3.5" />}
-          onClick={() => printGiftReceipt(sharePayload)}
+          onClick={() => setGiftPreview(sharePayload)}
         >
           Gift receipt (no prices)
         </Btn>
@@ -329,61 +331,39 @@ export function ReceiptView({
         </div>
       )}
       {extra}
-      {receipt.saleId && (
-        <Segments<'summary' | 'printed'>
-          label="Receipt view"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'summary', label: 'Summary' },
-            { value: 'printed', label: 'Printed receipt' },
-          ]}
-        />
-      )}
-      {view === 'printed' && receipt.saleId ? (
-        <PrintedReceipt saleId={receipt.saleId} receiptData={receipt} claimPrint={claimPrint} />
-      ) : (
-        <>
-          <p className={cn(chromeText.sm, 'text-ink3')}>{receipt.customer}</p>
-          <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
-            {receipt.lines.map((line, i) => (
-              <Row
-                key={i}
-                label={
-                  <>
-                    {`${lineQuantityLabel(line)} × `}
-                    <bdi>{line.name}</bdi>
-                  </>
-                }
-                value={money(line.amount)}
-              />
-            ))}
-          </dl>
-          <dl
-            className={cn(
-              chromeText.sm,
-              'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-edge pt-3',
-            )}
-          >
-            <Row label="Subtotal" value={money(receipt.subtotal)} />
-            {receipt.discount > 0 && (
-              <Row label="Discounts" value={`−${money(receipt.discount)}`} />
-            )}
-            <Row
-              label={taxIsIncluded(receipt) ? 'Tax included' : 'Tax'}
-              value={money(receipt.tax)}
-            />
-            {receipt.tip !== undefined && receipt.tip > 0 && (
-              <Row label="Tip" value={money(receipt.tip)} />
-            )}
-            <Row label="Total" value={money(receipt.total)} strong />
-            {receipt.tenders.map((t, i) => (
-              <Row key={i} label={t.label} value={money(t.amount)} />
-            ))}
-            {receipt.change > 0 && <Row label="Change" value={money(receipt.change)} strong />}
-          </dl>
-        </>
-      )}
+      <p className={cn(chromeText.sm, 'text-ink3')}>{receipt.customer}</p>
+      <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
+        {receipt.lines.map((line, i) => (
+          <Row
+            key={i}
+            label={
+              <>
+                {`${lineQuantityLabel(line)} × `}
+                <bdi>{line.name}</bdi>
+              </>
+            }
+            value={money(line.amount)}
+          />
+        ))}
+      </dl>
+      <dl
+        className={cn(
+          chromeText.sm,
+          'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-edge pt-3',
+        )}
+      >
+        <Row label="Subtotal" value={money(receipt.subtotal)} />
+        {receipt.discount > 0 && <Row label="Discounts" value={`−${money(receipt.discount)}`} />}
+        <Row label={taxIsIncluded(receipt) ? 'Tax included' : 'Tax'} value={money(receipt.tax)} />
+        {receipt.tip !== undefined && receipt.tip > 0 && (
+          <Row label="Tip" value={money(receipt.tip)} />
+        )}
+        <Row label="Total" value={money(receipt.total)} strong />
+        {receipt.tenders.map((t, i) => (
+          <Row key={i} label={t.label} value={money(t.amount)} />
+        ))}
+        {receipt.change > 0 && <Row label="Change" value={money(receipt.change)} strong />}
+      </dl>
       {receipt.tickets && receipt.tickets.length > 0 && (
         <section aria-label="Event tickets" className="flex flex-col gap-1">
           <p className={cn(chromeText.sm, 'font-semibold text-ink')}>Event tickets</p>
@@ -403,6 +383,37 @@ export function ReceiptView({
         </p>
       ))}
     </div>
+  );
+
+  if (!hasPreview) {
+    return (
+      <>
+        {summaryBody}
+        <GiftReceiptPreviewDialog receipt={giftPreview} onClose={() => setGiftPreview(null)} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        {summaryBody}
+        {receipt.saleId ? (
+          <PrintPreviewPanel badge="Receipt">
+            <PrintedReceipt saleId={receipt.saleId} receiptData={receipt} claimPrint={claimPrint} />
+          </PrintPreviewPanel>
+        ) : (
+          <PrintHtmlPreview
+            title="Offline receipt print preview"
+            badge="72 mm offline copy"
+            html={offlineHtml}
+            maxWidth="22rem"
+            hint="Temporary offline slip; final invoice number is assigned on sync."
+          />
+        )}
+      </div>
+      <GiftReceiptPreviewDialog receipt={giftPreview} onClose={() => setGiftPreview(null)} />
+    </>
   );
 }
 

@@ -63,7 +63,7 @@ describe('ProductSearch', () => {
     );
 
     expect(await screen.findByText('Green Tea')).toBeTruthy();
-    expect(screen.getByText(/12 left/)).toBeTruthy();
+    expect(screen.getByText(/In stock · 12/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Green Tea/ }).title).toContain('GT-001');
   });
 

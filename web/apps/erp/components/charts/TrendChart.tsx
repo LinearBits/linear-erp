@@ -107,19 +107,38 @@ export function TrendChart({
             />
           )}
           {useInteractiveCanvas ? (
-            <UPlotSeriesCanvas
-              labels={points.map((p) => p.label)}
-              series={[
-                {
-                  label: valueLabel,
-                  stroke: 'var(--eh-ink, var(--ink))',
-                  values: points.map((p) => p.value),
-                },
-              ]}
-              height={176}
-              ariaLabel={title}
-              formatAxis={formatAxis}
-            />
+            <>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                {geometry.ticks.map((tick) => (
+                  <span
+                    key={tick.value}
+                    className={cn(
+                      'absolute inset-x-0 border-t',
+                      tick.value === 0 ? 'border-edge2' : 'border-dashed border-edge',
+                    )}
+                    style={{ top: `${tick.y}%` }}
+                  />
+                ))}
+              </div>
+              <UPlotSeriesCanvas
+                bare
+                labels={points.map((p) => p.label)}
+                series={[
+                  {
+                    label: valueLabel,
+                    stroke: 'var(--eh-ink, var(--ink))',
+                    fill: 'color-mix(in srgb, var(--eh-ink, var(--ink)) 10%, transparent)',
+                    values: points.map((p) => p.value),
+                  },
+                ]}
+                yDomain={[
+                  geometry.ticks[0]?.value ?? 0,
+                  geometry.ticks[geometry.ticks.length - 1]?.value ?? 1,
+                ]}
+                ariaLabel={title}
+                formatAxis={formatAxis}
+              />
+            </>
           ) : (
             <svg
               role="img"

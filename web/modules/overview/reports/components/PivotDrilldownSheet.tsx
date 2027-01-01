@@ -120,6 +120,7 @@ export function PivotDrilldownSheet({
 
   return (
     <Sheet
+      size="xl"
       open={selection !== null}
       onClose={() => {
         setQuery('');

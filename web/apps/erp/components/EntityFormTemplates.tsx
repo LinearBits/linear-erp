@@ -245,6 +245,7 @@ export function EntityFormTemplates({
       {browsing && (
         <Sheet
           open
+          size="lg"
           onClose={() => setBrowsing(false)}
           title={`${surface.noun} templates`}
           subtitle={`Pick one to start the ${nounInSentence(surface.noun)}`}

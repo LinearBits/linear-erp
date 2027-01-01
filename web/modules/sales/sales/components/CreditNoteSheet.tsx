@@ -217,6 +217,7 @@ export function CreditNoteSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title="Issue credit note"

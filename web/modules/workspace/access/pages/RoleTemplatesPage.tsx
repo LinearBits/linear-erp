@@ -324,6 +324,7 @@ export default function RoleTemplatesPage() {
         </ErpStack>
       </ErpStack>
       <Sheet
+        size="lg"
         open={open !== null}
         onClose={closeTemplate}
         title={open?.name ?? ''}

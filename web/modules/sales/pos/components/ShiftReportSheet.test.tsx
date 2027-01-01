@@ -193,6 +193,9 @@ describe('ShiftReportSheet', () => {
       expect(screen.getByText('$75.00')).toBeTruthy();
       expect(screen.getByText('Returns after the close (1)')).toBeTruthy();
       expect(screen.getByText('−$7.00')).toBeTruthy();
+      const previewRegion = screen.getByRole('region', { name: 'Print preview' });
+      const previewFrame = previewRegion.querySelector('iframe');
+      expect(previewFrame?.getAttribute('srcdoc')).toContain('Returns after the close (1)');
       fireEvent.click(screen.getByRole('button', { name: 'Print' }));
       expect(written.join('')).toContain('Returns after the close (1)');
     } finally {

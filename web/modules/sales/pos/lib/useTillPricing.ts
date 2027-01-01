@@ -18,7 +18,7 @@ import {
 } from './checkout';
 import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, loyaltyBalance } from './posApi';
-import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
+import { loadRegisterContext, warehouseFromRegisterPayload } from './posRegisterApi';
 import { tillAccount } from './tillMethods';
 import type { ServiceChargeRule } from './tableService';
 import { useRegisterStock } from './useRegisterStock';
@@ -30,14 +30,7 @@ interface PriceRow {
   readonly error?: string | undefined;
 }
 
-const asObj = (v: unknown): Record<string, unknown> | null =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-
-const warehouseIdOf = (ctx: Record<string, unknown> | null | undefined): string => {
-  const reg = asObj(ctx?.['register']);
-  const id = reg?.['warehouse_id'] ?? ctx?.['warehouse_id'];
-  return typeof id === 'string' ? id : '';
-};
+const warehouseIdOf = warehouseFromRegisterPayload;
 
 /** Whether today is inside the coupon's valid_from..valid_to days in the company's time zone (the server's whole-day rule). */
 export function couponValidToday(coupon: Record<string, unknown>, timeZone?: string): boolean {
@@ -126,21 +119,7 @@ export function useTillPricing({
 }) {
   const registerContext = useErpResource(
     registerId ? `pos:register-context:${registerId}` : null,
-    async (signal) => {
-      const [ctxRes, initRes] = await Promise.allSettled([
-        resolvePosRegisterContext(registerId, signal),
-        fetchPosInitData(registerId, 'register_only', signal),
-      ]);
-      if (ctxRes.status === 'rejected' && initRes.status === 'rejected') {
-        throw ctxRes.reason instanceof Error
-          ? ctxRes.reason
-          : new Error('Could not initialize register context.');
-      }
-      return {
-        ctx: ctxRes.status === 'fulfilled' ? ctxRes.value : null,
-        init: initRes.status === 'fulfilled' ? initRes.value : null,
-      };
-    },
+    (signal) => loadRegisterContext(registerId, signal),
   );
   const rates = useErpResource('pos:tax-rates', async (signal) => {
     const parsed = parseSaleTaxRates(await callErpFunction('getSaleTaxRates', {}, signal));
@@ -160,13 +139,19 @@ export function useTillPricing({
   const tenders = useErpResource(registerId ? `pos:tenders:${registerId}` : null, (signal) =>
     acceptedTenders(registerId, signal),
   );
-  const warehouseId = warehouseIdOf(registerContext.data?.ctx);
+  const warehouseId =
+    warehouseIdOf(registerContext.data?.ctx) || warehouseIdOf(registerContext.data?.init);
   const catalogLines = useMemo(
     () => lines.filter((l) => !isGiftCardLine(l) && !l.isCustom),
     [lines],
   );
   const cartProducts = useMemo(() => catalogLines.map((l) => l.productId), [catalogLines]);
-  const stock = useRegisterStock(warehouseId, shownProducts, cartProducts);
+  const stock = useRegisterStock(
+    warehouseId,
+    shownProducts,
+    cartProducts,
+    Boolean(warehouseId || registerContext.data),
+  );
   const priceKey = catalogLines.length
     ? `pos:prices:${customerId}:${catalogLines.map((l) => `${l.key}x${l.quantity}`).join(',')}`
     : null;
@@ -563,8 +548,10 @@ export function useTillPricing({
     warehouseId,
     stockByProduct: stock.byProduct,
     stockByVariant: stock.byVariant,
+    stockCheckedIds: stock.checkedIds,
     stockOf: stock.stockOf,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
+    customerBalance: customerId ? Number(customer.data?.['account_balance'] ?? 0) || 0 : 0,
     storeCreditBalance,
     /** What the customer owes and may still charge, or null when they may not buy on account. */
     account,

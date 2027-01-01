@@ -241,6 +241,7 @@ export function SisterPaymentSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={`Payment for ${name}`}

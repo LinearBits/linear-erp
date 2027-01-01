@@ -185,7 +185,7 @@ export function ErpHome() {
   const activeHost = activeCompanyMeta?.host || (hasCompanyHosts ? undefined : workspace?.host);
   const displayName = company?.name ?? name;
   return (
-    <ErpPage size="default" icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
+    <ErpPage size="large" icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
       <div className="flex flex-col gap-5">
         <ErpHomeHero
           displayName={displayName}
@@ -221,7 +221,14 @@ export function ErpHome() {
         <ErpHomeStart />
 
         {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
-          <div ref={shortcuts} className="flex flex-col gap-2">
+          <div
+            ref={shortcuts}
+            className={
+              pinnedScreens.length > 0 && recentScreens.length > 0
+                ? 'grid grid-cols-1 gap-3 lg:grid-cols-2'
+                : 'flex flex-col gap-2'
+            }
+          >
             <ErpHomeScreenChips title="Pinned" icon={PinIcon} screens={pinnedScreens} />
             <ErpHomeScreenChips title="Continue" icon={ClockIcon} screens={recentScreens} />
           </div>

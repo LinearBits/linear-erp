@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { ArrowRightIcon } from 'lucide-react';
+import { ArrowRightIcon, Table2Icon } from 'lucide-react';
 import {
   Accordion,
   AccordionItem,
@@ -11,8 +11,8 @@ import {
   SyntaxClauseChip,
   TextInput,
 } from '@linearbits/sdk/ui';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpStack } from '@erp/components/PageKit';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { Alert } from '../components/Alert';
 import { ChoiceCards, type ChoiceCard } from '../components/ChoiceCards';
 import { DECISION_TABLE_STARTERS } from '../decision-table/starters';
@@ -77,16 +77,24 @@ export function CreateCustomTableSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <Table2Icon className="size-4" aria-hidden="true" />
+        </span>
+      }
       onClose={onClose}
       dirty={name.trim() !== '' || typedSlug !== null}
       onSubmitShortcut={() => formRef.current?.requestSubmit()}
       title="New table for workflows"
       subtitle="A workflow asks it a question, such as which carrier takes a parcel, and goes on with the answer."
+      className="md:max-w-[min(66rem,calc(100vw-2rem))]"
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn
             type="submit"
             form={formId}
@@ -98,8 +106,14 @@ export function CreateCustomTableSheet({
         </>
       }
     >
-      <form ref={formRef} id={formId} onSubmit={submit} noValidate>
-        <ErpStack>
+      <form
+        ref={formRef}
+        id={formId}
+        onSubmit={submit}
+        noValidate
+        className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default md:grid-cols-2 md:divide-x md:divide-y-0 md:overflow-hidden"
+      >
+        <ErpStack className="min-w-0 p-4 sm:p-5 md:overflow-y-auto">
           <Field
             label="What do you call it?"
             required
@@ -112,12 +126,6 @@ export function CreateCustomTableSheet({
               onChange={({ target }) => setName(target.value)}
             />
           </Field>
-          <ChoiceCards
-            label="What do you start from?"
-            value={starter}
-            choices={STARTS}
-            onChange={setStarter}
-          />
           {selectedStarter && (
             <LivePreviewBlock label="What it decides">
               <ol
@@ -153,7 +161,15 @@ export function CreateCustomTableSheet({
             <Alert tone="bad">{`The key under “For developers” cannot be used. ${slugProblem}`}</Alert>
           )}
         </ErpStack>
+        <div className="min-w-0 bg-surface-75/40 p-4 sm:p-5 md:overflow-y-auto">
+          <ChoiceCards
+            label="What do you start from?"
+            value={starter}
+            choices={STARTS}
+            onChange={setStarter}
+          />
+        </div>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

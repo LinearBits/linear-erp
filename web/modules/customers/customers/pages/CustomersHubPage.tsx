@@ -137,7 +137,7 @@ export default function CustomersHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={UsersIcon}
       eyebrow="Customers"
       title="Customers"

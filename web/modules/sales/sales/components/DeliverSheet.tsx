@@ -212,6 +212,7 @@ export function DeliverSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title={!delivery ? 'Deliver goods' : goodsOpen ? 'Change pick list' : 'Change delivery'}

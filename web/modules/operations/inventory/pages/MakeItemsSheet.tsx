@@ -294,6 +294,7 @@ export function MakeItemsSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={() => guard(onClose)}
         title={`Make ${item.name}`}

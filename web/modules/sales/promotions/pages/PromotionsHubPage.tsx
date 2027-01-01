@@ -117,6 +117,7 @@ export default function PromotionsHubPage() {
 
   return (
     <ErpPage
+      size="large"
       icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Promotions"

@@ -504,6 +504,7 @@ export default function OrderPromisingPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={openProduct !== undefined}
         onClose={() => setOpen(null)}
         title={openProduct ? productName(openProduct) : ''}

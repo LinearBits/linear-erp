@@ -1,7 +1,10 @@
-import { CopyIcon, PlusIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput } from '@linearbits/sdk/ui';
+import { useId, useState, type FormEvent } from 'react';
+import { CopyIcon, PlusIcon, ScanBarcodeIcon, Trash2Icon, Undo2Icon } from 'lucide-react';
+import { Btn, chromeText, cn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
 import { packLabel } from '@erp/kit/itemUnits';
+import { callErpFunction } from '@erp-platform/api/client';
+import { BarcodeScanButton } from '@erp/components/BarcodeScanDialog';
 import { ErpSection } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { UnitSelect, UnitsNote } from '@erp/components/UnitSelect';
@@ -23,6 +26,47 @@ export function ComposerLines({
   readonly money: (value: number) => string;
 }) {
   const { lines } = model;
+  const toast = useToast();
+  const scanInputId = useId();
+  const [scanCode, setScanCode] = useState('');
+  const [scanning, setScanning] = useState(false);
+
+  const lookupAndAdd = async (rawCode: string) => {
+    const code = rawCode.trim();
+    if (!code || scanning) return;
+    setScanning(true);
+    try {
+      const res = await callErpFunction<{
+        readonly matches?: readonly Record<string, unknown>[];
+      } | null>('lookupBarcode', { barcode: code, first_match: true });
+      const rows = Array.isArray(res?.matches) ? res.matches : [];
+      const variant = rows.find((m) => m['entityType'] === 'variant');
+      if (variant && typeof variant['product_id'] === 'string') {
+        model.addScanned(variant['product_id'], String(variant['entityId'] ?? ''));
+        setScanCode('');
+        toast.push(`Added ${String(variant['label'] ?? code)}`, 'success');
+        return;
+      }
+      const product = rows.find((m) => m['entityType'] === 'product');
+      if (product && typeof product['entityId'] === 'string') {
+        model.addScanned(product['entityId']);
+        setScanCode('');
+        toast.push(`Added ${String(product['label'] ?? code)}`, 'success');
+        return;
+      }
+      toast.push(`No product matched barcode “${code}”.`, 'warn');
+    } catch {
+      toast.push(`Could not look up barcode “${code}”.`, 'error');
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const onScanSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void lookupAndAdd(scanCode);
+  };
+
   return (
     <ErpSection
       title="Line items"
@@ -41,6 +85,11 @@ export function ComposerLines({
                 Undo remove
               </Btn>
             )}
+            <BarcodeScanButton
+              label="Scan"
+              title="Scan product barcode to add line item"
+              onScanned={(code) => void lookupAndAdd(code)}
+            />
             <Btn
               type="button"
               size="xs"
@@ -56,6 +105,50 @@ export function ComposerLines({
       bodyClassName="divide-y divide-edge"
       landmark
     >
+      {!locked && (
+        <div
+          role="search"
+          aria-label="Scan barcode to add line"
+          className="flex items-center gap-2 bg-panel2/35 px-[var(--erp-panel-pad,0.75rem)] py-2"
+        >
+          <div className="relative flex-1">
+            <ScanBarcodeIcon
+              aria-hidden="true"
+              className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+            />
+            <TextInput
+              id={scanInputId}
+              name="composer_barcode_scan"
+              value={scanCode}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Scan or type product barcode / SKU and press Enter to add line…"
+              aria-label="Scan product barcode to add line"
+              onChange={(e) => setScanCode(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void lookupAndAdd(scanCode);
+                }
+              }}
+              className="h-8 ps-8 font-mono text-xs"
+            />
+          </div>
+          <Btn
+            type="button"
+            size="xs"
+            variant="ghost"
+            loading={scanning}
+            disabled={!scanCode.trim()}
+            onClick={(e) => {
+              e.preventDefault();
+              void onScanSubmit(e);
+            }}
+          >
+            Add by code
+          </Btn>
+        </div>
+      )}
       {locked && (
         <p className={cn(chromeText.xs, 'p-[var(--erp-panel-pad,0.75rem)] text-ink2')}>
           These lines and prices come from the sales order. To bill something else, cancel this

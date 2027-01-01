@@ -42,15 +42,16 @@ export default defineModule({
     },
     {
       path: 'import-wizard',
-      title: 'Import wizard',
+      title: 'Imports',
       permission: 'importhistory:view',
       icon: UploadIcon,
-      load: () => import('./pages/ImportWizardPage'),
+      load: () => import('./pages/ImportsHubPage'),
     },
     {
       path: 'import-monitor',
       title: 'Import monitor',
       icon: ListChecksIcon,
+      nav: false,
       permission: 'importhistory:view',
       load: () => import('./pages/ImportMonitorPage'),
     },

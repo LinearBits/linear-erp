@@ -60,11 +60,10 @@ export default defineModule({
     },
     {
       path: 'leave-calendar',
-      title: 'Leave calendar',
+      title: 'Leave',
       group: 'Time & Leave',
-      permission: 'employees:view',
       icon: CalendarDaysIcon,
-      load: () => import('./pages/LeaveCalendarPage'),
+      load: () => import('./pages/LeaveHubPage'),
     },
     {
       path: 'onboarding',
@@ -77,7 +76,7 @@ export default defineModule({
     {
       path: 'request-leave',
       title: 'Request leave',
-      group: 'Self-service',
+      nav: false,
       icon: CalendarPlusIcon,
       load: () => import('./pages/RequestLeavePage'),
     },
@@ -92,8 +91,8 @@ export default defineModule({
     {
       path: 'approvals',
       title: 'Leave approvals',
-      group: 'Time & Leave',
       permission: 'leave_requests:approve',
+      nav: false,
       icon: CalendarCheckIcon,
       load: () => import('./pages/LeaveApprovalsPage'),
     },

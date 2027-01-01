@@ -78,7 +78,7 @@ const menus: readonly ErpModuleMenu[] = [
       { path: '', title: 'Overview', permission: 'customers:view', icon: LayoutDashboard },
       {
         path: 'insights',
-        title: 'Customer insights',
+        title: 'Insights & follow-ups',
         permission: 'customers:view',
         icon: Sparkles,
       },
@@ -107,6 +107,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'follow-ups',
         title: 'Follow-ups',
         permission: 'customerenquiry:view',
+        nav: false,
         icon: CalendarClock,
       },
       {
@@ -444,6 +445,7 @@ const menus: readonly ErpModuleMenu[] = [
       {
         path: 'notification-preferences',
         title: 'Notification preferences',
+        nav: false,
         icon: SlidersHorizontal,
       },
     ],

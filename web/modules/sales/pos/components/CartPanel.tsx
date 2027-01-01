@@ -43,6 +43,7 @@ export function CartPanel({
   cartDiscount,
   customerId,
   customerName,
+  customerBalance = 0,
   exempt,
   taxExemptOverride = null,
   orderNote = '',
@@ -103,6 +104,7 @@ export function CartPanel({
   readonly cartDiscount: CartDiscount | null;
   readonly customerId: string;
   readonly customerName?: string | undefined;
+  readonly customerBalance?: number | undefined;
   readonly exempt: boolean;
   readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
   readonly orderNote?: string | undefined;
@@ -203,6 +205,7 @@ export function CartPanel({
       <CartCustomerBar
         customerId={customerId}
         customerName={customerName}
+        customerBalance={customerBalance}
         exempt={exempt}
         taxExemptOverride={taxExemptOverride}
         loyalty={loyalty}
@@ -286,7 +289,7 @@ export function CartPanel({
           })}
         </ul>
       )}
-      <div className="flex shrink-0 flex-col gap-2 border-t border-edge bg-panel/40 px-2.5 py-2">
+      <div className="pos-elev-dock flex shrink-0 flex-col gap-2 border-t border-edge bg-panel/75 px-2.5 py-2.5">
         {problem && !empty && (
           <p role="alert" className={cn(chromeText.xs, 'm-0 text-bad')}>
             {problem}
@@ -469,7 +472,7 @@ export function CartPanel({
         )}
         <div
           aria-busy={(!empty && (updating || !settled)) || undefined}
-          className={cn('flex flex-col gap-1', !empty && (updating || !settled) && 'opacity-60')}
+          className={cn('flex flex-col gap-1.5', !empty && (updating || !settled) && 'opacity-60')}
         >
           <OrderFigures
             totals={empty ? null : shown}
@@ -478,7 +481,7 @@ export function CartPanel({
             pricesIncludeTax={pricesIncludeTax}
             money={money}
           />
-          <p className="m-0 flex items-baseline justify-between gap-3 border-t border-edge/70 pt-1.5">
+          <p className="pos-total-card m-0 flex items-baseline justify-between gap-3 rounded-[var(--radius)] px-3 py-2">
             <span className={cn(chromeText.sm, 'font-semibold text-ink')}>
               Total
               <span
@@ -494,8 +497,8 @@ export function CartPanel({
             </span>
             <strong
               className={cn(
-                'text-xl leading-tight font-semibold tracking-tight tabular-nums',
-                empty ? 'text-ink3' : 'text-ink',
+                'text-xl leading-tight font-bold tracking-tight tabular-nums',
+                empty ? 'text-ink3' : 'pos-money--total',
               )}
             >
               {empty ? money(0) : shown ? money(shown.total) : '…'}

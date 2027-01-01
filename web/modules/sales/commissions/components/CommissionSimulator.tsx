@@ -72,6 +72,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
       </Btn>
       <Sheet
         open={open}
+        size="lg"
         onClose={() => setOpen(false)}
         title="Commission simulator"
         subtitle="Preview the commission rule and payout for a sale or an invoice."

@@ -292,6 +292,7 @@ export function AllocateSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open={open}
         onClose={saving ? () => undefined : close}
         title={result ? 'Costs allocated' : 'Allocate landed costs'}

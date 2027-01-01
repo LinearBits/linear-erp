@@ -493,6 +493,7 @@ function LandedCosts() {
       )}
 
       <Sheet
+        size="lg"
         open={selected !== null}
         onClose={() => select(null)}
         dirty={reverseReason.trim() !== ''}

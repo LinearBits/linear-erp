@@ -162,6 +162,7 @@ export function VariantCompareSheet({
   return (
     <Sheet
       open={open}
+      size="xl"
       onClose={onClose}
       title={`Compare ${variants.length} variants`}
       subtitle={str(product['name']) || 'Product variants'}

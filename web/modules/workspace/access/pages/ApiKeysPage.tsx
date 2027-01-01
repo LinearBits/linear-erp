@@ -366,6 +366,7 @@ function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) 
       )}
 
       <Sheet
+        size="lg"
         open={sheet.kind !== 'closed'}
         onClose={creating ? () => undefined : closeSheet}
         title={sheet.kind === 'secret' ? `Copy the key for ${sheet.name}` : 'New API key'}

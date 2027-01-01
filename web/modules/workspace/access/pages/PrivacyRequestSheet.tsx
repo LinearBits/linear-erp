@@ -197,6 +197,7 @@ function Answer({
   return (
     <Sheet
       open
+      size="lg"
       onClose={onClose}
       dirty={reason.trim() !== ''}
       discardBody="The reason you wrote has not been saved."
@@ -239,100 +240,104 @@ function Answer({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        {error && <ErpFormError>{error}</ErpFormError>}
-        {readError && (
-          <LoadFailed
-            title="Could not refresh this request"
-            error={readError}
-            onRetry={reload}
-            bare
-          />
-        )}
-        <dl className="m-0 grid grid-cols-2 gap-3">
-          <Fact label="Status">
-            {open && answered ? 'Answered. Refresh to see the latest status.' : status}
-          </Fact>
-          <Fact label="Asked on">{formatDay(request.received_on)}</Fact>
-          <Fact label="Recorded by">{request.requested_by || '—'}</Fact>
-          {request.decided_at && (
-            <Fact label="Answered">
-              {[formatDay(request.decided_at), request.decided_by].filter(Boolean).join(' by ')}
-            </Fact>
-          )}
-        </dl>
-        {request.note && (
-          <p className={cn(chromeText.sm, 'm-0 whitespace-pre-line text-ink2')}>{request.note}</p>
-        )}
-        {request.decision_note && (
-          <p className={cn(chromeText.sm, 'm-0 whitespace-pre-line text-ink2')}>
-            Reason: {request.decision_note}
-          </p>
-        )}
-
-        {open && blocked && (
-          <section role="status" className="flex flex-col gap-1">
-            <h3 className={headingCls}>Settle this first</h3>
-            <ul className={cn(chromeText.sm, 'm-0 list-disc ps-5 text-warn')}>
-              {request.blockers.map((blocker) => (
-                <li key={blocker}>{blocker}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {open && request.held.length > 0 && (
-          <HeldList title="What you keep about them" rows={request.held} />
-        )}
-        {request.removed.length > 0 && <HeldList title="What was cleaned" rows={request.removed} />}
-
-        {open && erase && (
-          <div className={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}>
-            <p className="m-0">
-              Email, phone, address, notes, photos and bank details are removed. Sales, invoices and
-              pay stay with the same amounts.{' '}
-              {namesRule(request.keep_names_years, request.replacement)}
-            </p>
-            <p className="m-0">
-              A name somebody typed into another note, such as a product or an expense, is not
-              found. Search for it yourself. Copies you downloaded earlier are not changed.
-            </p>
-          </div>
-        )}
-        {request.names_kept_until && (
-          <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-            The name stays on invoices, payments and payslips until{' '}
-            {formatDay(request.names_kept_until)} at the latest, then it is replaced.
-          </p>
-        )}
-        {open && !erase && (
-          <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-            The copy is a ZIP file with one spreadsheet for each kind of record and the person’s
-            files. Details of other people and your own costs are left out.
-          </p>
-        )}
-
-        {canDecide && (
-          <Field
-            label="Reason"
-            hint={
-              erase && !request.can_approve
-                ? 'You recorded this request, so somebody else has to approve the erasure. You can refuse it with a reason.'
-                : request.needs_reason
-                  ? 'Nobody else here can check this, so write why you erase it yourself. To refuse, write why.'
-                  : 'Needed to refuse.'
-            }
-          >
-            <textarea
-              className={INPUT_CLS}
-              rows={2}
-              maxLength={1000}
-              disabled={busy || unavailable}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          {error && <ErpFormError>{error}</ErpFormError>}
+          {readError && (
+            <LoadFailed
+              title="Could not refresh this request"
+              error={readError}
+              onRetry={reload}
+              bare
             />
-          </Field>
-        )}
+          )}
+          <dl className="m-0 grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-surface-75 p-3">
+            <Fact label="Status">
+              {open && answered ? 'Answered. Refresh to see the latest status.' : status}
+            </Fact>
+            <Fact label="Asked on">{formatDay(request.received_on)}</Fact>
+            <Fact label="Recorded by">{request.requested_by || '—'}</Fact>
+            {request.decided_at && (
+              <Fact label="Answered">
+                {[formatDay(request.decided_at), request.decided_by].filter(Boolean).join(' by ')}
+              </Fact>
+            )}
+          </dl>
+          {request.note && (
+            <p className={cn(chromeText.sm, 'm-0 whitespace-pre-line text-ink2')}>{request.note}</p>
+          )}
+          {request.decision_note && (
+            <p className={cn(chromeText.sm, 'm-0 whitespace-pre-line text-ink2')}>
+              Reason: {request.decision_note}
+            </p>
+          )}
+
+          {open && blocked && (
+            <section role="status" className="flex flex-col gap-1">
+              <h3 className={headingCls}>Settle this first</h3>
+              <ul className={cn(chromeText.sm, 'm-0 list-disc ps-5 text-warn')}>
+                {request.blockers.map((blocker) => (
+                  <li key={blocker}>{blocker}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {canDecide && (
+            <Field
+              label="Reason"
+              hint={
+                erase && !request.can_approve
+                  ? 'You recorded this request, so somebody else has to approve the erasure. You can refuse it with a reason.'
+                  : request.needs_reason
+                    ? 'Nobody else here can check this, so write why you erase it yourself. To refuse, write why.'
+                    : 'Needed to refuse.'
+              }
+            >
+              <textarea
+                className={INPUT_CLS}
+                rows={3}
+                maxLength={1000}
+                disabled={busy || unavailable}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Field>
+          )}
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {open && request.held.length > 0 && (
+            <HeldList title="What you keep about them" rows={request.held} />
+          )}
+          {request.removed.length > 0 && <HeldList title="What was cleaned" rows={request.removed} />}
+
+          {open && erase && (
+            <div className={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}>
+              <p className="m-0">
+                Email, phone, address, notes, photos and bank details are removed. Sales, invoices and
+                pay stay with the same amounts.{' '}
+                {namesRule(request.keep_names_years, request.replacement)}
+              </p>
+              <p className="m-0">
+                A name somebody typed into another note, such as a product or an expense, is not
+                found. Search for it yourself. Copies you downloaded earlier are not changed.
+              </p>
+            </div>
+          )}
+          {request.names_kept_until && (
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              The name stays on invoices, payments and payslips until{' '}
+              {formatDay(request.names_kept_until)} at the latest, then it is replaced.
+            </p>
+          )}
+          {open && !erase && (
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              The copy is a ZIP file with one spreadsheet for each kind of record and the person’s
+              files. Details of other people and your own costs are left out.
+            </p>
+          )}
+        </div>
       </div>
       <TextConfirmDialog
         open={asking === 'erase'}

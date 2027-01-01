@@ -46,6 +46,109 @@
   background: var(--bg);
   color: var(--text);
   padding-block-end: env(safe-area-inset-bottom);
+
+  /* Semantic money color palette (WCAG AA in both light and dark modes) */
+  --pos-money-price: oklch(0.45 0.14 156);
+  --pos-money-total: oklch(0.41 0.16 156);
+  --pos-money-discount: oklch(0.55 0.16 52);
+  --pos-money-tax: oklch(0.48 0.12 242);
+  --pos-money-change: oklch(0.45 0.15 154);
+  --pos-money-due: oklch(0.52 0.17 26);
+  --pos-money-credit: oklch(0.46 0.14 176);
+
+  /* Tactile elevation tokens */
+  --pos-shadow-1: 0 1px 2px oklch(0 0 0 / 0.07), 0 1px 3px oklch(0 0 0 / 0.05);
+  --pos-shadow-2: 0 6px 16px -4px oklch(0 0 0 / 0.12), 0 2px 6px -2px oklch(0 0 0 / 0.07);
+  --pos-shadow-dock: 0 -4px 16px -6px oklch(0 0 0 / 0.1);
+}
+
+:root.dark .pos-register,
+:root.dark .erp-overlay {
+  --pos-money-price: oklch(0.79 0.14 156);
+  --pos-money-total: oklch(0.84 0.15 156);
+  --pos-money-discount: oklch(0.8 0.14 66);
+  --pos-money-tax: oklch(0.76 0.11 235);
+  --pos-money-change: oklch(0.81 0.15 154);
+  --pos-money-due: oklch(0.75 0.16 26);
+  --pos-money-credit: oklch(0.8 0.13 176);
+  --pos-shadow-1: 0 1px 2px oklch(0 0 0 / 0.28), 0 1px 3px oklch(0 0 0 / 0.2);
+  --pos-shadow-2: 0 10px 24px -6px oklch(0 0 0 / 0.42), 0 2px 6px -2px oklch(0 0 0 / 0.28);
+  --pos-shadow-dock: 0 -8px 20px -8px oklch(0 0 0 / 0.38);
+}
+
+.pos-money--price {
+  color: var(--pos-money-price, oklch(0.45 0.14 156));
+}
+
+.pos-money--total {
+  color: var(--pos-money-total, oklch(0.41 0.16 156));
+}
+
+.pos-money--discount {
+  color: var(--pos-money-discount, oklch(0.55 0.16 52));
+}
+
+.pos-money--tax {
+  color: var(--pos-money-tax, oklch(0.48 0.12 242));
+}
+
+.pos-money--change {
+  color: var(--pos-money-change, oklch(0.45 0.15 154));
+}
+
+.pos-money--due {
+  color: var(--pos-money-due, oklch(0.52 0.17 26));
+}
+
+.pos-money--credit {
+  color: var(--pos-money-credit, oklch(0.46 0.14 176));
+}
+
+.pos-elev-1 {
+  box-shadow: var(--pos-shadow-1);
+}
+
+.pos-elev-2 {
+  box-shadow: var(--pos-shadow-2);
+}
+
+.pos-elev-dock {
+  box-shadow: var(--pos-shadow-dock);
+}
+
+.pos-tile {
+  box-shadow: var(--pos-shadow-1);
+  transition:
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pos-tile:enabled:hover {
+    box-shadow: var(--pos-shadow-2);
+    transform: translateY(-2px);
+  }
+}
+
+.pos-tile:enabled:active {
+  transform: scale(0.985);
+}
+
+.pos-total-card {
+  background: color-mix(in oklab, var(--pos-money-total, var(--accent)) 9%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--pos-money-total, var(--accent)) 28%, var(--border));
+  box-shadow: var(--pos-shadow-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-tile,
+  .pos-tile:enabled:hover,
+  .pos-tile:enabled:active {
+    transition: none;
+    transform: none;
+  }
 }
 
 .pos-register__body {

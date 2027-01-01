@@ -465,6 +465,7 @@ export default function CollectionsPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={openAccount !== undefined && writing === null}
         onClose={() => setOpen(null)}
         title={openAccount ? nameOf(openAccount) : ''}

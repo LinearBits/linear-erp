@@ -187,6 +187,7 @@ export function InviteSheet({
   ];
   return (
     <Sheet
+      size="lg"
       open={state.kind !== 'closed'}
       onClose={busy ? () => undefined : close}
       onSubmitShortcut={

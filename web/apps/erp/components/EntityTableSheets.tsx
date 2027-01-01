@@ -184,6 +184,7 @@ export function EntityTableSheets({
     <>
       <Sheet
         open={sheet.kind === 'detail' || sheet.kind === 'action'}
+        size={acting ? 'md' : 'lg'}
         onClose={onCloseSheet}
         title={
           openRecord

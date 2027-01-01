@@ -14,7 +14,11 @@ export function canUseCanvas2d(): boolean {
 /** Resolves CSS token expressions like `var(--good, #16a34a)` against a mounted element. */
 export function resolveCssColor(token: string, element: HTMLElement | null): string {
   const trimmed = token.trim();
-  if (!trimmed.startsWith('var(') || !element || typeof getComputedStyle !== 'function') {
+  if (
+    (!trimmed.startsWith('var(') && !trimmed.startsWith('color-mix(')) ||
+    !element ||
+    typeof getComputedStyle !== 'function'
+  ) {
     return trimmed;
   }
   const probe = document.createElement('span');

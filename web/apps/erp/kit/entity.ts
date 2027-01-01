@@ -174,6 +174,34 @@ export function labelFields(entity: string): readonly string[] | undefined {
   return ENTITY_LABEL_FIELDS[entity];
 }
 
+/**
+ * Extra metadata columns `RefPicker` dropdowns read so rows can surface
+ * far-right context (such as a customer's owed/credit balance, phone, status,
+ * product price, or invoice balance due) without fetching full records.
+ */
+const ENTITY_PICKER_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  Customer: [
+    'full_name',
+    'email',
+    'phone',
+    'customer_number',
+    'account_balance',
+    'store_credit_balance',
+    'status',
+  ],
+  Product: ['name', 'sku', 'barcode', 'price', 'unit_of_measure'],
+  ProductVariant: ['name', 'sku', 'barcode', 'price'],
+  Invoice: ['invoice_number', 'customer_name', 'total', 'balance_due', 'status', 'currency'],
+  SalesOrder: ['order_number', 'customer_name', 'total', 'status', 'currency'],
+  Vendor: ['name', 'email', 'phone', 'contact_name'],
+  Employee: ['full_name', 'email', 'employee_number', 'phone'],
+};
+
+/** Columns `RefPicker` asks for in dropdown option lists. */
+export function pickerFields(entity: string): readonly string[] | undefined {
+  return ENTITY_PICKER_FIELDS[entity] ?? ENTITY_LABEL_FIELDS[entity];
+}
+
 /** The human label of a referenced record (a customer's name, an invoice's number). */
 export function pickRecordLabel(record: ErpRecord): string {
   for (const key of LABEL_KEYS) {

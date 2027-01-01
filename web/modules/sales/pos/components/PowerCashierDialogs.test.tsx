@@ -157,3 +157,4 @@ describe('PosCommandPalette & PosShortcutsDialog', () => {
     expect(screen.getByText('⌘K / Ctrl+K')).toBeTruthy();
   });
 });
+

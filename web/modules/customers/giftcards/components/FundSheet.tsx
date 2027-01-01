@@ -175,6 +175,7 @@ export function FundSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={saving ? () => undefined : close}
         title={target.kind === 'issue' ? 'Issue a gift card' : `Top up ${code}`}

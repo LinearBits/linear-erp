@@ -202,6 +202,7 @@ export function BatchCodesSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open={open}
         onClose={leave}
         title="Make a batch of codes"

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ChevronDownIcon,
+  PencilIcon,
   ShieldCheckIcon,
   SparklesIcon,
   UserIcon,
@@ -10,18 +11,25 @@ import {
 import { Btn, chromeText, cn, Field, focusRing } from '@linearbits/sdk/ui';
 import { countOf } from '@erp/kit/format';
 import { RefPicker } from '@erp/components/RefPicker';
+import { useEditableEntitySurface } from '@erp/components/registryContext';
 import type { TaxExemptOverride } from '../lib/cart';
 import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
 import type { TillLoyalty } from './PaymentSheet';
 
+const LazyInlineEditSheet = lazy(() =>
+  import('@erp/components/InlineEditSheet').then((m) => ({ default: m.InlineEditSheet })),
+);
+
 /**
  * Compact 1-line customer strip at the top of the cart pane: walk-in picker,
- * 1-click Customer 360 profile trigger, quick-create customer, loyalty/credit
- * chips, active tax-exempt override pill, and exchange credit strip.
+ * 1-click Customer 360 profile trigger, inline edit icon, quick-create customer,
+ * owed balance / loyalty / credit chips, active tax-exempt override pill, and
+ * exchange credit strip.
  */
 export function CartCustomerBar({
   customerId,
   customerName,
+  customerBalance = 0,
   exempt,
   taxExemptOverride,
   loyalty,
@@ -37,6 +45,7 @@ export function CartCustomerBar({
 }: {
   readonly customerId: string;
   readonly customerName?: string | undefined;
+  readonly customerBalance?: number | undefined;
   readonly exempt: boolean;
   readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
   readonly loyalty: TillLoyalty | null;
@@ -51,6 +60,8 @@ export function CartCustomerBar({
   readonly onClearExchange?: (() => void) | undefined;
 }) {
   const [customerOpen, setCustomerOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState(false);
+  const editableCustomer = useEditableEntitySurface('Customer');
   const customerInput = useRef<HTMLInputElement>(null);
   const customerTrigger = useRef<HTMLButtonElement>(null);
   const focusAfterToggle = useRef(false);
@@ -105,14 +116,31 @@ export function CartCustomerBar({
             </Field>
           )}
           {customerId && !customerOpen && (
-            <Btn
-              size="xs"
-              variant="ghost"
-              className="h-8 shrink-0"
-              onClick={() => setCustomerOpen(true)}
-            >
-              Change
-            </Btn>
+            <>
+              {editableCustomer && (
+                <button
+                  type="button"
+                  tabIndex={0}
+                  onClick={() => setEditingCustomer(true)}
+                  title={`Edit ${customerName || 'customer'}`}
+                  aria-label={`Edit ${customerName || 'customer'}`}
+                  className={cn(
+                    focusRing,
+                    'grid size-8 shrink-0 place-items-center rounded border border-edge bg-panel text-ink2 transition-colors hover:border-[var(--eh-line)] hover:bg-panel2 hover:text-ink',
+                  )}
+                >
+                  <PencilIcon aria-hidden="true" className="size-3.5" />
+                </button>
+              )}
+              <Btn
+                size="xs"
+                variant="ghost"
+                className="h-8 shrink-0"
+                onClick={() => setCustomerOpen(true)}
+              >
+                Change
+              </Btn>
+            </>
           )}
           <Btn
             size="xs"
@@ -178,8 +206,18 @@ export function CartCustomerBar({
 
       {soldBy}
 
-      {(exempt || loyalty || storeCreditBalance > 0 || taxExemptOverride) && (
-        <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2.5 gap-y-1 text-ink3')}>
+      {(exempt || loyalty || storeCreditBalance > 0 || Math.abs(customerBalance) > 0.005 || taxExemptOverride) && (
+        <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+          {customerBalance > 0.005 && (
+            <span className="pos-money--due rounded-full border border-bad/30 bg-badbg/80 px-2 py-0.5 font-semibold tabular-nums">
+              Owes {money(customerBalance)}
+            </span>
+          )}
+          {customerBalance < -0.005 && (
+            <span className="pos-money--credit rounded-full border border-good/30 bg-goodbg/80 px-2 py-0.5 font-semibold tabular-nums">
+              Credit {money(Math.abs(customerBalance))}
+            </span>
+          )}
           {taxExemptOverride ? (
             <span className="inline-flex items-center gap-1 rounded bg-warnbg px-1.5 py-0.5 font-medium text-warn">
               <ShieldCheckIcon aria-hidden="true" className="size-3" />
@@ -211,8 +249,8 @@ export function CartCustomerBar({
             </span>
           )}
           {storeCreditBalance > 0 && (
-            <span className="rounded bg-[var(--eh-soft)] px-1.5 py-0.5 font-medium tabular-nums text-[var(--eh-ink)]">
-              Credit {money(storeCreditBalance)}
+            <span className="pos-money--credit rounded-full border border-good/25 bg-goodbg/75 px-2 py-0.5 font-semibold tabular-nums">
+              Store credit {money(storeCreditBalance)}
             </span>
           )}
         </div>
@@ -222,12 +260,12 @@ export function CartCustomerBar({
         <div
           className={cn(
             chromeText.xs,
-            'flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2 py-1 text-ink',
+            'pos-elev-1 flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2 py-1 text-ink',
           )}
         >
           <span>
             Exchange credit ({exchangeCredit.returnNumber}):{' '}
-            <strong className="erp-num">{money(exchangeCredit.amount)}</strong>
+            <strong className="pos-money--credit erp-num">{money(exchangeCredit.amount)}</strong>
           </span>
           {onClearExchange && (
             <Btn
@@ -239,6 +277,16 @@ export function CartCustomerBar({
             />
           )}
         </div>
+      )}
+      {editingCustomer && customerId && editableCustomer && (
+        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+          <LazyInlineEditSheet
+            open={editingCustomer}
+            surface={editableCustomer.surface}
+            recordId={customerId}
+            onClose={() => setEditingCustomer(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

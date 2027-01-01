@@ -87,13 +87,7 @@ const menus: readonly ErpModuleMenu[] = [
         group: 'Directory',
         icon: Network,
       },
-      {
-        path: 'leave-calendar',
-        title: 'Leave calendar',
-        permission: 'employees:view',
-        group: 'Time & Leave',
-        icon: CalendarDays,
-      },
+      { path: 'leave-calendar', title: 'Leave', group: 'Time & Leave', icon: CalendarDays },
       {
         path: 'onboarding',
         title: 'Onboarding',
@@ -101,13 +95,13 @@ const menus: readonly ErpModuleMenu[] = [
         group: 'Directory',
         icon: ClipboardCheck,
       },
-      { path: 'request-leave', title: 'Request leave', group: 'Self-service', icon: CalendarPlus },
+      { path: 'request-leave', title: 'Request leave', nav: false, icon: CalendarPlus },
       { path: 'me', title: 'Me', group: 'Self-service', icon: CircleUser },
       {
         path: 'approvals',
         title: 'Leave approvals',
         permission: 'leave_requests:approve',
-        group: 'Time & Leave',
+        nav: false,
         icon: CalendarCheck,
       },
       {
@@ -299,7 +293,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'register',
         title: 'Payroll register',
         permission: 'payroll_runs:view',
-        group: 'Reporting & Tax',
+        nav: false,
         icon: TableProperties,
       },
       {
@@ -311,7 +305,7 @@ const menus: readonly ErpModuleMenu[] = [
       },
       {
         path: 'year-summary',
-        title: 'Year summary',
+        title: 'Payroll reports',
         permission: 'payroll_runs:view',
         group: 'Reporting & Tax',
         icon: CalendarRange,
@@ -320,7 +314,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'liability-calendar',
         title: 'Liabilities due',
         permission: 'payroll_runs:view',
-        group: 'Reporting & Tax',
+        nav: false,
         icon: CalendarClock,
       },
       {

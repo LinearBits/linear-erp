@@ -126,6 +126,7 @@ export function PointsSimulatorSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={close}
       title="Simulate loyalty points"
       subtitle="Preview points earned, active tier multiplier, and rate for a purchase."

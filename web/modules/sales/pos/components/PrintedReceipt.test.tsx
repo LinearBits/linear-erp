@@ -258,14 +258,11 @@ describe('the receipt after a sale', () => {
   it('prints from the footer in one press, and only once per press', async () => {
     render(sheet());
     expect(screen.getByText('Tax included')).toBeTruthy();
+    expect(await screen.findByTitle('Printed receipt')).toBeTruthy();
     expect(printReceipt).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Print receipt' }));
     await waitFor(() => expect(thermal.sendRaw).toHaveBeenCalledTimes(1));
     expect(thermal.data?.totals.taxIncluded).toBe(true);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Summary' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Printed receipt' }));
-    await screen.findByTitle('Printed receipt');
     expect(printReceipt).toHaveBeenCalledTimes(1);
   });
 

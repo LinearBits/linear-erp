@@ -157,6 +157,7 @@ export function ScheduleSheet({
     <>
       <Sheet
         open
+        size="lg"
         onClose={saving ? () => undefined : close}
         title={draft.isNew ? 'New email schedule' : 'Change the schedule'}
         subtitle="The report goes out as an email with its tables attached as CSV files."

@@ -321,6 +321,7 @@ export default function SellPage({
     onItem: add,
     onCustomer: order.changeCustomer,
     onCoupon: order.setCouponCode,
+    onSale: (saleId) => setPanel({ kind: 'receipt', saleId }),
     onScanned: () => setClearKey((n) => n + 1),
   });
 
@@ -538,8 +539,10 @@ export default function SellPage({
           inputRef={searchRef}
           clearKey={clearKey}
           scannerReady={!covered}
+          warehouseId={pricing.warehouseId}
           stockByProduct={pricing.stockByProduct}
           stockByVariant={pricing.stockByVariant}
+          stockCheckedIds={pricing.stockCheckedIds}
           inCart={inCart}
           oftenSold={usual}
           favoriteProducts={cockpit.prefs.favoriteProducts}

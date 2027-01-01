@@ -25,6 +25,7 @@ import { PaymentSheet } from './PaymentSheet';
 import { PosCommandPalette, type PosPaletteAction } from './PosCommandPalette';
 import { PosShortcutsDialog } from './PosShortcutsDialog';
 import { PriceCheckDialog } from './PriceCheckDialog';
+import { ReceiptSheet } from './ReceiptSheet';
 import { RecentShiftSalesDrawer } from './RecentShiftSalesDrawer';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 import { SplitCheckSheet } from './SplitCheckSheet';
@@ -77,6 +78,7 @@ export type SellPanel =
   | { readonly kind: 'customer-360' }
   | { readonly kind: 'tax-exempt' }
   | { readonly kind: 'shift-sales' }
+  | { readonly kind: 'receipt'; readonly saleId: string }
   | TillPanel;
 
 /** The price on the product (or its variant), shown while weighing; checkout prices the line itself. */
@@ -500,6 +502,9 @@ export function SellPanels({
           onStartReturn={onOpenReturn}
           onClose={close}
         />
+      )}
+      {panel?.kind === 'receipt' && (
+        <ReceiptSheet saleId={panel.saleId} currency={currency} onClose={close} />
       )}
       {panel && isTillPanel(panel) && session && (
         <TillPanels

@@ -12,8 +12,8 @@ import {
 } from '@erp/kit/roleAccess';
 import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
 import { useRegisteredModules } from './ErpRegistry';
+import { ErpDialog } from './ErpDialog';
 import { Segments } from './Segments';
-import { Sheet } from './Sheet';
 
 function ActionChip({ action, allowed }: { readonly action: string; readonly allowed: boolean }) {
   const Icon = allowed ? CheckIcon : XIcon;
@@ -134,15 +134,10 @@ function RoleAccessBody() {
               : 'No permission records loaded for this workspace yet.'}
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {groups.map((group) => (
-            <section key={group.category} aria-label={group.category}>
-              <h3
-                className={cn(
-                  chromeText.xs,
-                  'mb-1.5 font-semibold tracking-wide text-ink3 uppercase',
-                )}
-              >
+            <section key={group.category} aria-label={group.category} className="min-w-0">
+              <h3 className={cn(chromeText.xs, 'mb-1.5 font-semibold text-foreground-light')}>
                 {group.category}
               </h3>
               <ul className="divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel">
@@ -176,8 +171,8 @@ function RoleAccessBody() {
 }
 
 /**
- * Searchable, grouped inspector of the signed-in member's effective ERP role
- * and resource permissions (ported from archived linear-erp `HeaderRoleAccessSheet`).
+ * Searchable, two-column inspector of the signed-in member's effective ERP role
+ * and resource permissions.
  */
 export function RoleAccessSheet({
   open,
@@ -187,13 +182,20 @@ export function RoleAccessSheet({
   readonly onClose: () => void;
 }) {
   return (
-    <Sheet
+    <ErpDialog
       open={open}
+      size="xlarge"
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <ShieldIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
+      className="md:max-w-[min(68rem,calc(100vw-2rem))]"
       onClose={onClose}
       title="My roles & permissions"
       subtitle="Effective access in this workspace"
     >
       {open && <RoleAccessBody />}
-    </Sheet>
+    </ErpDialog>
   );
 }

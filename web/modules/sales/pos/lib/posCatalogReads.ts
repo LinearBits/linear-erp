@@ -27,6 +27,8 @@ export const POS_PRODUCT_FIELDS = [
   'image_url',
   'unit_of_measure',
   'packaging',
+  'track_inventory',
+  'description',
   'requires_age_verification',
   'min_age',
   'track_serial_numbers',

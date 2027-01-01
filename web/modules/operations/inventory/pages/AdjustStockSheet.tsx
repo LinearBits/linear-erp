@@ -18,6 +18,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { BarcodeScanButton } from '@erp/components/BarcodeScanDialog';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
@@ -26,6 +27,7 @@ import { useTracking } from '@erp/components/productTracking';
 import { useDefaultCost } from '../lib/useDefaultCost';
 import { useVariantsOf } from '../lib/useVariantsOf';
 import { ADJUSTMENT_TYPES, refreshStock } from '../lib/fields';
+import { lookupStockBarcode } from '../lib/stockBarcode';
 import { stockLevelsOf } from '../lib/stockReads';
 import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
 import { validateAdjustment, type AdjustmentProblem as Problem } from './adjustStockValidation';
@@ -315,21 +317,28 @@ function AdjustmentForm({
           </h3>
           <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="Product" required>
-              <RefPicker
-                entity="Product"
-                label="Product"
-                name="product_id"
-                required
-                value={productId}
-                onChange={(id) => {
-                  setProductId(id);
-                  autoVariantFor.current = '';
-                  setQuantity('');
-                  setUnitCost('');
-                  setVariantId('');
-                  resetTracking();
-                }}
-              />
+              <div className="flex items-center gap-1.5">
+                <div className="min-w-0 flex-1">
+                  <RefPicker
+                    entity="Product" label="Product" name="product_id" required value={productId}
+                    onChange={(id) => {
+                      setProductId(id); autoVariantFor.current = '';
+                      setQuantity(''); setUnitCost(''); setVariantId(''); resetTracking();
+                    }}
+                  />
+                </div>
+                <BarcodeScanButton
+                  size="sm" label="Scan" title="Scan product or variant barcode"
+                  onScanned={(code) => {
+                    void lookupStockBarcode(code).then((hit) => {
+                      if (!hit) return toast.push(`No product matched barcode “${code}”.`, 'warn');
+                      setProductId(hit.productId); setVariantId(hit.variantId);
+                      autoVariantFor.current = hit.variantId ? hit.productId : '';
+                      resetTracking(); toast.push(`Selected ${hit.label}`, 'success');
+                    }).catch(() => toast.push('Could not look up barcode.', 'error'));
+                  }}
+                />
+              </div>
             </Field>
             <Field label="Variant" required={variantRows.length > 0} error={fieldError('variant')}>
               <select

@@ -373,6 +373,7 @@ export default function InterviewsPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={creating}
         onClose={() => setCreating(false)}
         dirty={creating && newEdited}
@@ -404,6 +405,7 @@ export default function InterviewsPage() {
         )}
       </Sheet>
       <Sheet
+        size="lg"
         open={selectedId !== null}
         onClose={() => leaveDetail.guard(() => openSession(null))}
         title={selected?.title ?? 'Interview'}

@@ -43,6 +43,7 @@ export function TemplateDetailsSheet({
   return (
     <Sheet
       open
+      size="lg"
       onClose={onClose}
       title={title}
       subtitle={subtitle}

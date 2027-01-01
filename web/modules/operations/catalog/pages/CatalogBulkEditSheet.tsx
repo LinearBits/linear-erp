@@ -161,6 +161,7 @@ export function CatalogBulkEditSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title="Bulk update products"

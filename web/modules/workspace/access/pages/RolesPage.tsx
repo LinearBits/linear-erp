@@ -329,6 +329,7 @@ export default function RolesPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={open !== null && Boolean(roles.data)}
         onClose={close}
         title={open ? roleName(open) : ''}

@@ -26,11 +26,20 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     updatedAt: null,
   }),
 }));
-vi.mock('@erp-platform/api/client', () => ({
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   callErpFunction: vi.fn(async () => null),
   fetchEntitiesById: vi.fn(async () => []),
   getEntity: vi.fn(),
   listEntities: vi.fn(),
+}));
+vi.mock('../lib/posApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/posApi')>()),
+  previewReceipt: vi.fn(async () => ({
+    html: '<html><body><p>Receipt POS-1</p></body></html>',
+    kind: '',
+    copyNumber: 0,
+  })),
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),

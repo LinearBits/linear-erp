@@ -78,7 +78,7 @@ export function ErpHomeStart() {
       <h2 id="erp-home-start" className="heading-meta text-foreground-light">
         Start here
       </h2>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
         {tiles.map(({ href, icon: Icon, title, hint, category, waiting }) => (
           <li key={href}>
             <ErpScreenLink

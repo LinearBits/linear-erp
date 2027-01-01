@@ -139,6 +139,7 @@ export function AssignRoleSheet({
   const options = people.data?.items ?? [];
   return (
     <Sheet
+      size="lg"
       open={open}
       onClose={busy ? () => undefined : close}
       title={forPerson ? 'Add a role' : 'Give someone a role'}

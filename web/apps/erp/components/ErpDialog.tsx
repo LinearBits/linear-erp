@@ -6,6 +6,7 @@ import {
   useId,
   useMemo,
   useRef,
+  useState,
   type ComponentProps,
   type ReactNode,
   type RefObject,
@@ -14,6 +15,7 @@ import {
   Btn,
   chromeText,
   cn,
+  DialogDiscardBar,
   DialogFooter,
   DialogHeader,
   DialogShortcutHint,
@@ -127,6 +129,11 @@ export function ErpDialog({
   const density = erpDensity === 'compact' || erpDensity === 'spacious' ? erpDensity : undefined;
   const contentRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+
+  useEffect(() => {
+    if (!open || !dirty) setConfirmingDiscard(false);
+  }, [open, dirty]);
 
   useEffect(() => {
     if (scrollResetKey !== undefined && bodyRef.current) {
@@ -145,16 +152,29 @@ export function ErpDialog({
     }
   }, [onSubmitShortcut]);
 
+  const requestClose = useCallback(() => {
+    if (busy) return;
+    if (dirty) {
+      setConfirmingDiscard((showing) => !showing);
+      return;
+    }
+    onClose();
+  }, [busy, dirty, onClose]);
+
   const close = useCallback(
     (leave?: () => void) => {
       if (busy) return;
       if (leave) {
+        if (dirty) {
+          setConfirmingDiscard((showing) => !showing);
+          return;
+        }
         leave();
         return;
       }
-      onClose();
+      requestClose();
     },
-    [busy, onClose],
+    [busy, dirty, requestClose],
   );
   const closing = useMemo(() => ({ close, busy }), [close, busy]);
 
@@ -162,7 +182,7 @@ export function ErpDialog({
     <DialogCloseContext.Provider value={closing}>
       <SectionedDialog
         open={open}
-        onClose={onClose}
+        onClose={requestClose}
         size={size}
         role={role}
         labelledBy={titleId}
@@ -173,7 +193,7 @@ export function ErpDialog({
         sideRail={sideRail}
         sideRailOpen={sideRailOpen}
         sideRailClassName={sideRailClassName}
-        dirty={dirty}
+        dirty={false}
         busy={busy}
         discardMessage={discardBody ?? 'You have unsaved changes. Discard them?'}
         onSubmitShortcut={autoSubmit}
@@ -192,7 +212,7 @@ export function ErpDialog({
               description={subtitle}
               leading={leading}
               actions={headerActions}
-              onClose={busy ? undefined : onClose}
+              onClose={busy ? undefined : requestClose}
               closeLabel="Close dialog"
               className="px-4 py-2.5"
             />
@@ -213,7 +233,16 @@ export function ErpDialog({
           >
             {children}
           </div>
-          {footer ? (
+          {confirmingDiscard ? (
+            <DialogDiscardBar
+              message={discardBody ?? 'You have unsaved changes. Discard them?'}
+              onKeepEditing={() => setConfirmingDiscard(false)}
+              onDiscard={() => {
+                setConfirmingDiscard(false);
+                onClose();
+              }}
+            />
+          ) : footer ? (
             <DialogFooter className="flex-wrap gap-2 px-4 py-2.5">
               {shortcutHint !== undefined ? (
                 shortcutHint ? (

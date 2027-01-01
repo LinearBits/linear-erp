@@ -122,6 +122,7 @@ export function MembershipSaleSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title={renew ? 'Renew membership' : 'Sell a membership'}

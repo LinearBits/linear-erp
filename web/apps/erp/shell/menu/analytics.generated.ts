@@ -34,16 +34,12 @@ const menus: readonly ErpModuleMenu[] = [
     pages: [
       { path: '', title: 'Overview', permission: 'approvalworkflow:view', icon: LayoutDashboard },
       { path: 'inbox', title: 'Approvals inbox', permission: 'approvalworkflow:view', icon: Inbox },
-      {
-        path: 'import-wizard',
-        title: 'Import wizard',
-        permission: 'importhistory:view',
-        icon: Upload,
-      },
+      { path: 'import-wizard', title: 'Imports', permission: 'importhistory:view', icon: Upload },
       {
         path: 'import-monitor',
         title: 'Import monitor',
         permission: 'importhistory:view',
+        nav: false,
         icon: ListChecks,
       },
       { path: 'export', title: 'Export data', permission: 'reports:view', icon: FileDown },

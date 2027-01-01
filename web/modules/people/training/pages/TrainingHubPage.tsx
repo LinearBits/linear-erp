@@ -217,7 +217,7 @@ export default function TrainingHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={GraduationCapIcon}
       eyebrow="Training"
       title="Training hub"

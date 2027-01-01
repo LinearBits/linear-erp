@@ -190,6 +190,7 @@ export function SettleSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title="Settle the return"

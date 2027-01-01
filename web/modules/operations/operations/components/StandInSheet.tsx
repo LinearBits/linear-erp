@@ -302,6 +302,7 @@ export function StandInSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={busy ? () => undefined : close}
       title="Stand-ins"
       subtitle="Somebody else decides the approval requests that wait for you while you are away."

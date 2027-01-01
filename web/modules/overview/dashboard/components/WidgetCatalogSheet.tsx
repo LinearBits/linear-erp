@@ -3,11 +3,12 @@ import {
   ArrowDownIcon,
   ArrowUpIcon,
   GripVerticalIcon,
+  LayoutGridIcon,
   LayoutTemplateIcon,
   RotateCcwIcon,
 } from 'lucide-react';
 import { announce, Btn, chromeText, cn } from '@linearbits/sdk/ui';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { countOf, formatCount } from '@erp/kit/format';
 import {
@@ -29,8 +30,6 @@ import { announceMove, IconButton, SpanPicker } from './ArrangeControls';
 import { WIDGET_ICONS } from './widgetIcons';
 
 const DRAG_TYPE = 'application/x-erp-dashboard-widget';
-
-const GROUP_HEADING = cn(chromeText.xs, 'font-semibold tracking-wide text-ink3 uppercase');
 
 /**
  * The widget catalog (linear-erp WidgetCatalog / DashboardDesigner): how the
@@ -76,15 +75,24 @@ export function WidgetCatalogSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open={open}
       onClose={onClose}
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <LayoutGridIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       title="Customize the dashboard"
       subtitle={`${formatCount(shown)} of ${countOf(layout.order.length, 'widget')} shown`}
+      className="md:max-w-[min(70rem,calc(100vw-2rem))]"
       footer={
         <>
           <Btn
             variant="ghost"
+            className="me-auto"
             icon={<RotateCcwIcon className="size-3.5" />}
             disabled={isDefault}
             onClick={() => {
@@ -103,51 +111,53 @@ export function WidgetCatalogSheet({
         </>
       }
     >
-      <ErpStack>
-        {onTemplates && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2 p-[var(--erp-panel-pad,0.75rem)]">
-            <p className={cn(chromeText.sm, 'm-0 min-w-0 flex-1 basis-48 text-ink2')}>
-              Not sure where to begin? Pick a dashboard made for your work, then change it here.
-            </p>
-            <Btn
-              icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
-              onClick={onTemplates}
-            >
-              See templates
-            </Btn>
-          </div>
-        )}
-        <ErpStack
-          as="section"
-          aria-labelledby={displayId}
-          className="rounded-[var(--radius)] border border-edge bg-panel2 p-[var(--erp-panel-pad,0.75rem)]"
-        >
-          <h3 id={displayId} className={GROUP_HEADING}>
-            Display
-          </h3>
-          <ErpSwitch
-            label="Trend charts"
-            hint="Daily charts on the revenue and sales widgets, sparklines on the figures."
-            checked={display.charts}
-            onChange={display.setCharts}
-          />
-          <ErpSwitch
-            label="Compare with the previous period"
-            hint="The change since the period before, on the figures and the revenue widget."
-            checked={display.comparisons}
-            onChange={display.setComparisons}
-          />
-        </ErpStack>
-        <ErpStack as="section" tight aria-labelledby={widgetsId}>
-          <h3 id={widgetsId} className={GROUP_HEADING}>
+      <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:divide-x lg:divide-y-0 lg:overflow-hidden">
+        <div className="flex min-w-0 flex-col gap-4 bg-surface-75/40 p-4 sm:p-5 lg:overflow-y-auto">
+          {onTemplates && (
+            <div className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-edge bg-panel p-3.5">
+              <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+                Not sure where to begin? Pick a dashboard made for your work, then change it here.
+              </p>
+              <Btn
+                icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+                onClick={onTemplates}
+                className="self-start"
+              >
+                See templates
+              </Btn>
+            </div>
+          )}
+          <ErpStack
+            as="section"
+            aria-labelledby={displayId}
+            className="rounded-[var(--radius)] border border-edge bg-panel p-3.5"
+          >
+            <h3 id={displayId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
+              Display
+            </h3>
+            <ErpSwitch
+              label="Trend charts"
+              hint="Daily charts on the revenue and sales widgets, sparklines on the figures."
+              checked={display.charts}
+              onChange={display.setCharts}
+            />
+            <ErpSwitch
+              label="Compare with the previous period"
+              hint="The change since the period before, on the figures and the revenue widget."
+              checked={display.comparisons}
+              onChange={display.setComparisons}
+            />
+          </ErpStack>
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            Drag widgets into reading order and set each width: S is one column, M two, L the full
+            row. Each person arranges their own dashboard.
+          </p>
+        </div>
+        <ErpStack as="section" tight aria-labelledby={widgetsId} className="min-w-0 p-4 sm:p-5 lg:overflow-y-auto">
+          <h3 id={widgetsId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
             Widgets
           </h3>
-          <p className={cn(chromeText.sm, 'text-ink3')}>
-            Pick the widgets you want, drag them into the order you read them, and set each
-            one&rsquo;s width: S is one column, M two, L the full row. Each person arranges their
-            own; nobody else&rsquo;s dashboard changes.
-          </p>
-          <ol className="flex flex-col gap-1.5" aria-label="Dashboard widgets">
+          <ol className="grid grid-cols-1 gap-2 xl:grid-cols-2" aria-label="Dashboard widgets">
             {layout.order.map((id, index) => {
               const meta = widgetMeta(id);
               const Icon = WIDGET_ICONS[id];
@@ -175,7 +185,7 @@ export function WidgetCatalogSheet({
                   onDragLeave={() => setOver((current) => (current === id ? null : current))}
                   onDrop={(event) => drop(event, id)}
                   className={cn(
-                    'flex items-start gap-2 rounded-[var(--radius)] border px-2 py-2 transition-colors motion-reduce:transition-none',
+                    'flex items-start gap-2 rounded-[var(--radius)] border px-2.5 py-2 transition-colors motion-reduce:transition-none',
                     visible
                       ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]'
                       : 'border-edge bg-panel2 opacity-75',
@@ -201,7 +211,7 @@ export function WidgetCatalogSheet({
                     <span
                       className={cn(
                         chromeText.sm,
-                        'flex items-center gap-1.5 font-medium text-ink',
+                        'flex flex-wrap items-center gap-1.5 font-medium text-ink',
                       )}
                     >
                       {meta.title}
@@ -241,7 +251,7 @@ export function WidgetCatalogSheet({
             })}
           </ol>
         </ErpStack>
-      </ErpStack>
-    </Sheet>
+      </div>
+    </ErpDialog>
   );
 }

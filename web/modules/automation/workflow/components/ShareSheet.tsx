@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { CopyIcon, Link2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
+import { CopyIcon, Link2Icon, Share2Icon, Trash2Icon, UserPlusIcon } from 'lucide-react';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import {
   Btn,
@@ -14,6 +14,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { formatDateTime } from '@erp/kit/format';
@@ -21,7 +22,6 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/HubParts';
 import { ErpStack } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import {
   addShareMember,
   getSharing,
@@ -136,137 +136,159 @@ export function ShareSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open={workflow !== null}
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <Share2Icon className="size-4" aria-hidden="true" />
+        </span>
+      }
       onClose={onClose}
       dirty={email.trim() !== ''}
       busy={busy || adding}
       title={`Share ${workflow?.name ?? 'workflow'}`}
       subtitle="Sharing lets people see the workflow; running it still needs workflow access."
-      footer={<SheetCancel>Done</SheetCancel>}
+      className="md:max-w-[min(64rem,calc(100vw-2rem))]"
+      footer={<ErpDialogCancel>Done</ErpDialogCancel>}
     >
-      {error && <ErpFormError className="mb-3">{error}</ErpFormError>}
+      {error && (
+        <div className="border-b border-border-default px-4 py-2.5 sm:px-5">
+          <ErpFormError>{error}</ErpFormError>
+        </div>
+      )}
       {!settings ? (
-        loadError ? (
-          <LoadFailed
-            title="The sharing could not be read"
-            error={loadError}
-            onRetry={() => sharingQuery.reload()}
-          />
-        ) : (
-          <ErpStack tight aria-busy="true">
-            <Skeleton className="h-8" ariaLabel="Loading the sharing" />
-            <Skeleton className="h-24" />
-          </ErpStack>
-        )
-      ) : (
-        <ErpStack>
-          <ErpStack as="section" tight>
-            <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>Who can see it</h3>
-            <Segments<ShareVisibility>
-              label="Who can see it"
-              options={SHARE_VISIBILITIES.map((option) =>
-                option.value === 'public' && !mayPublish ? { ...option, disabled: true } : option,
-              )}
-              value={settings.visibility}
-              onChange={(next) => {
-                if (!busy) void apply(() => setShareVisibility(id, next), 'Sharing updated');
-              }}
+        <div className="p-4 sm:p-5">
+          {loadError ? (
+            <LoadFailed
+              title="The sharing could not be read"
+              error={loadError}
+              onRetry={() => sharingQuery.reload()}
             />
-            {settings.visibility !== 'public' && settings.linkEnabled === false && (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                {mayPublish
-                  ? 'A read-only link is available while anyone with the link may see it.'
-                  : 'Only a workflow manager can share it by link.'}
-              </p>
-            )}
-          </ErpStack>
-
-          {settings.visibility === 'public' && (
-            <ErpStack
-              as="section"
-              tight
-              className="rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
-            >
-              <h3 className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
-                <Link2Icon aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
-                Read-only link
-              </h3>
-              {settings.linkEnabled ? (
-                <>
-                  {link ? (
-                    <span className="flex gap-1.5">
-                      <TextInput
-                        readOnly
-                        value={link}
-                        aria-label="Share link"
-                        onFocus={(e) => e.target.select()}
-                      />
-                      <Btn
-                        variant="ghost"
-                        icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
-                        onClick={() => void copy()}
-                      >
-                        Copy
-                      </Btn>
-                    </span>
-                  ) : (
-                    <p className={cn(chromeText.xs, 'text-ink3')}>
-                      The link is on. Only editors see it.
-                    </p>
-                  )}
-                  <p className={cn(chromeText.xs, 'text-ink3')}>
-                    {settings.linkExpiresAt
-                      ? `Stops working ${formatDateTime(settings.linkExpiresAt) || settings.linkExpiresAt}.`
-                      : 'Works until it is turned off.'}{' '}
-                    Recipients sign in to LinearBits to open it.
-                  </p>
-                  <Btn
-                    variant="quiet"
-                    className="self-start"
-                    disabled={busy}
-                    onClick={() => void apply(() => setShareLink(id, false), 'Link turned off')}
-                  >
-                    Turn the link off
-                  </Btn>
-                </>
-              ) : !mayPublish ? (
-                <p className={cn(chromeText.xs, 'text-ink3')}>
-                  Only a workflow manager can turn the link on.
-                </p>
-              ) : (
-                <div className="flex flex-wrap items-end gap-2">
-                  <Field label="Link works for" dense>
-                    <select
-                      className={SELECT_CLS}
-                      value={lifetime}
-                      onChange={(e) => setLifetime(e.target.value as LinkLifetime)}
-                    >
-                      {LINK_LIFETIMES.map((l) => (
-                        <option key={l.value} value={l.value}>
-                          {l.label}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Btn
-                    variant="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void apply(
-                        () => setShareLink(id, true, linkExpiry(lifetime, new Date())),
-                        'Link turned on',
-                      )
-                    }
-                  >
-                    Create link
-                  </Btn>
-                </div>
-              )}
+          ) : (
+            <ErpStack tight aria-busy="true">
+              <Skeleton className="h-8" ariaLabel="Loading the sharing" />
+              <Skeleton className="h-24" />
             </ErpStack>
           )}
+        </div>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:divide-x md:divide-y-0 md:overflow-hidden">
+          <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5 md:overflow-y-auto">
+            <ErpStack as="section" tight>
+              <h3 className={cn(chromeText.sm, 'font-semibold text-ink')}>Who can see it</h3>
+              <Segments<ShareVisibility>
+                label="Who can see it"
+                options={SHARE_VISIBILITIES.map((option) =>
+                  option.value === 'public' && !mayPublish ? { ...option, disabled: true } : option,
+                )}
+                value={settings.visibility}
+                onChange={(next) => {
+                  if (!busy) void apply(() => setShareVisibility(id, next), 'Sharing updated');
+                }}
+              />
+              {settings.visibility !== 'public' && settings.linkEnabled === false && (
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  {mayPublish
+                    ? 'A read-only link is available while anyone with the link may see it.'
+                    : 'Only a workflow manager can share it by link.'}
+                </p>
+              )}
+            </ErpStack>
 
-          <ErpStack as="section" tight>
+            {settings.visibility === 'public' && (
+              <ErpStack
+                as="section"
+                tight
+                className="rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] p-3"
+              >
+                <h3
+                  className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}
+                >
+                  <Link2Icon aria-hidden="true" className="size-4 text-[var(--eh-ink)]" />
+                  Read-only link
+                </h3>
+                {settings.linkEnabled ? (
+                  <>
+                    {link ? (
+                      <span className="flex gap-1.5">
+                        <TextInput
+                          readOnly
+                          value={link}
+                          aria-label="Share link"
+                          onFocus={(e) => e.target.select()}
+                        />
+                        <Btn
+                          variant="ghost"
+                          icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
+                          onClick={() => void copy()}
+                        >
+                          Copy
+                        </Btn>
+                      </span>
+                    ) : (
+                      <p className={cn(chromeText.xs, 'text-ink3')}>
+                        The link is on. Only editors see it.
+                      </p>
+                    )}
+                    <p className={cn(chromeText.xs, 'text-ink3')}>
+                      {settings.linkExpiresAt
+                        ? `Stops working ${formatDateTime(settings.linkExpiresAt) || settings.linkExpiresAt}.`
+                        : 'Works until it is turned off.'}{' '}
+                      Recipients sign in to LinearBits to open it.
+                    </p>
+                    <Btn
+                      variant="quiet"
+                      className="self-start"
+                      disabled={busy}
+                      onClick={() => void apply(() => setShareLink(id, false), 'Link turned off')}
+                    >
+                      Turn the link off
+                    </Btn>
+                  </>
+                ) : !mayPublish ? (
+                  <p className={cn(chromeText.xs, 'text-ink3')}>
+                    Only a workflow manager can turn the link on.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Field label="Link works for" dense>
+                      <select
+                        className={SELECT_CLS}
+                        value={lifetime}
+                        onChange={(e) => setLifetime(e.target.value as LinkLifetime)}
+                      >
+                        {LINK_LIFETIMES.map((l) => (
+                          <option key={l.value} value={l.value}>
+                            {l.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Btn
+                      variant="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void apply(
+                          () => setShareLink(id, true, linkExpiry(lifetime, new Date())),
+                          'Link turned on',
+                        )
+                      }
+                    >
+                      Create link
+                    </Btn>
+                  </div>
+                )}
+              </ErpStack>
+            )}
+          </div>
+
+          <ErpStack
+            as="section"
+            tight
+            className="min-w-0 bg-surface-75/35 p-4 sm:p-5 md:overflow-y-auto"
+          >
             <h3
               ref={peopleHeading}
               tabIndex={-1}
@@ -318,7 +340,7 @@ export function ShareSheet({
                 {settings.members.map((member) => (
                   <li
                     key={member.userId}
-                    className="flex items-center gap-2 rounded-[var(--radius)] border border-edge px-2 py-1.5"
+                    className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-2.5 py-2"
                   >
                     <span className="min-w-0 flex-1">
                       <span className={cn(chromeText.sm, 'block truncate text-ink')}>
@@ -374,8 +396,8 @@ export function ShareSheet({
               </ul>
             )}
           </ErpStack>
-        </ErpStack>
+        </div>
       )}
-    </Sheet>
+    </ErpDialog>
   );
 }

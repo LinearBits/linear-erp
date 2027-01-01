@@ -147,7 +147,7 @@ export function OrderLine({
               </span>
             )}
             {badge && (
-              <span className="rounded bg-panel2 px-1 font-medium text-[var(--eh-ink)]">
+              <span className="pos-money--discount rounded bg-warnbg/70 px-1.5 font-semibold">
                 {badge}
               </span>
             )}
@@ -178,7 +178,7 @@ export function OrderLine({
             )}
           </span>
         </span>
-        <span className={cn(chromeText.sm, 'erp-num shrink-0 font-semibold text-ink')}>
+        <span className={cn(chromeText.sm, 'pos-money--price erp-num shrink-0 font-bold')}>
           {!amount ? (
             '…'
           ) : amount.lineDiscount > 0 ? (

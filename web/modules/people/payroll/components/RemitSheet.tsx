@@ -136,6 +136,7 @@ export function RemitSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={`Remit ${liabilityLabel(remitting.liability).toLowerCase()}`}

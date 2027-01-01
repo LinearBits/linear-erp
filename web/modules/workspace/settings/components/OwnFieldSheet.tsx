@@ -134,6 +134,7 @@ export function OwnFieldSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={() => guard(onClose)}
         title={

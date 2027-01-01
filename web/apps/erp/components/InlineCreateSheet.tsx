@@ -212,6 +212,7 @@ export function InlineCreateSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={onClose}
       dirty={Object.keys(draft).some((key) => draft[key] !== initial[key])}
       busy={saving}

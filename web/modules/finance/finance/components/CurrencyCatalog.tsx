@@ -196,6 +196,7 @@ export function CurrencyFormSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open={draft !== null}
         onClose={() => guard(onClose)}
         title={draft?.id ? `Edit currency ${draft.code}` : 'Add currency'}

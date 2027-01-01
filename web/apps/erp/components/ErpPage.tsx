@@ -1,5 +1,13 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
-import { PinIcon, PinOffIcon, Rows3Icon, Rows4Icon, type LucideIcon } from 'lucide-react';
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  BookOpenIcon,
+  PinIcon,
+  PinOffIcon,
+  Rows3Icon,
+  Rows4Icon,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ModuleHue } from '@linearbits/sdk';
 import {
   cn,
@@ -21,6 +29,7 @@ import {
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
 import { useErpSession } from '@erp/hooks/useErpSession';
+import { moduleDocsHref } from '@erp/kit/moduleDocs';
 import {
   createSectionRegistry,
   ErpSection,
@@ -29,11 +38,44 @@ import {
 } from '@erp/components/PageKit';
 import { ViewOptions } from '@erp/components/ViewOptions';
 
+const EmbeddedPageContext = createContext(false);
+
+/** Suppresses duplicate headers and page titles when mounting an existing `<ErpPage>` screen inside a tabbed parent page. */
+export function ErpEmbeddedPageProvider({ children }: { readonly children: ReactNode }) {
+  return <EmbeddedPageContext.Provider value={true}>{children}</EmbeddedPageContext.Provider>;
+}
+
 const HEADER_BUTTON = cn(
   focusRing,
   RADIUS_CTRL,
   'grid size-8 place-items-center text-ink3 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
 );
+
+const DOCS_BUTTON = cn(
+  focusRing,
+  RADIUS_CTRL,
+  'inline-flex h-8 shrink-0 items-center gap-1.5 border border-border-default bg-surface-75 px-2.5 text-[12px] font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink active:scale-[0.98] print:hidden pointer-coarse:h-11 pointer-coarse:px-3',
+);
+
+function ModuleDocsButton({
+  title,
+  hrefOverride,
+}: {
+  readonly title: string;
+  readonly hrefOverride?: string | null | undefined;
+}) {
+  const screen = useModuleScreen();
+  const href =
+    hrefOverride !== undefined ? hrefOverride : moduleDocsHref(screen?.moduleId, screen?.path);
+  if (!href) return null;
+  const label = screen?.moduleTitle ? `${screen.moduleTitle} documentation` : `${title} documentation`;
+  return (
+    <Link to={href} aria-label={label} title={label} className={DOCS_BUTTON}>
+      <BookOpenIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.6} />
+      <span className="hidden sm:inline">Docs</span>
+    </Link>
+  );
+}
 
 function PinButton({ title }: { readonly title: string }) {
   const screen = useModuleScreen();
@@ -78,6 +120,12 @@ export function ErpPage({
   title,
   description,
   meta,
+  tabs,
+  activeTab,
+  onTabChange,
+  tabsLabel,
+  subHeader,
+  docsHref,
   actions,
   children,
   bodyClassName,
@@ -91,6 +139,15 @@ export function ErpPage({
   readonly description?: string | undefined;
   /** Status badges beside the title, or under it on a phone. The actions move to a row of their own before these squeeze the title. */
   readonly meta?: ReactNode;
+  /** Optional single-row view switcher rendered in the page header. */
+  readonly tabs?: ReactNode;
+  readonly activeTab?: string | undefined;
+  readonly onTabChange?: ((tab: string) => void) | undefined;
+  readonly tabsLabel?: string | undefined;
+  /** Optional flush secondary bar rendered directly beneath the header (e.g. full-width tabbed view switchers). */
+  readonly subHeader?: ReactNode;
+  /** Override the contextual Docs button target (`null` hides it for this page). */
+  readonly docsHref?: string | null | undefined;
   readonly actions?: ReactNode;
   readonly children: ReactNode;
   readonly bodyClassName?: string | undefined;
@@ -101,6 +158,7 @@ export function ErpPage({
   /** Optional explicit hue override for pages outside a single module route. */
   readonly hue?: ModuleHue | undefined;
 }) {
+  const embedded = useContext(EmbeddedPageContext);
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
   const screen = useModuleScreen();
@@ -108,11 +166,41 @@ export function ErpPage({
   const density = useErpPrefsSlice((p) => p.density);
   const showLedes = useErpPrefsSlice((p) => p.showLedes);
   const [registry] = useState(createSectionRegistry);
-  useDocumentTitle(pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title));
+  useDocumentTitle(
+    embedded ? '' : pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title),
+  );
   const TileIcon = Icon ?? screen?.icon;
   const effectiveHue = hue ?? screen?.hue;
   const semanticSize: PageContainerSize = fill ? 'full' : size;
   const resolvedSize: PageContainerSize = fill || contentWidth === 'full' ? 'full' : semanticSize;
+
+  if (embedded) {
+    return (
+      <div
+        className={cn(
+          'erp-page__embedded flex min-h-0 min-w-0 flex-1 flex-col',
+          fill ? 'overflow-hidden' : 'gap-[var(--erp-section-gap,0.75rem)]',
+          bodyClassName,
+        )}
+        data-erp-hue={effectiveHue}
+      >
+        {(meta || actions) && (
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {meta ? <div className="flex min-w-0 flex-wrap items-center gap-1.5">{meta}</div> : null}
+            {actions ? (
+              <div className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
+                {actions}
+              </div>
+            ) : null}
+          </div>
+        )}
+        <div className={cn('min-h-0 min-w-0 flex-1', fill && 'flex flex-col overflow-hidden')}>
+          {children}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <section
       className="erp-page flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
@@ -131,10 +219,15 @@ export function ErpPage({
         title={title}
         subtitle={showLedes ? description : undefined}
         titleAccessory={meta}
-        identityClassName={meta ? 'sm:basis-auto' : undefined}
+        identityClassName={cn('sm:flex-nowrap', meta ? 'sm:basis-auto' : undefined)}
+        tabs={tabs}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+        tabsLabel={tabsLabel}
         actions={actions}
         tools={
           <>
+            <ModuleDocsButton title={title} hrefOverride={docsHref} />
             <button
               tabIndex={0}
               type="button"
@@ -154,6 +247,16 @@ export function ErpPage({
           </>
         }
       />
+      {subHeader ? (
+        <div
+          data-slot="erp-page-subheader"
+          className="w-full min-w-0 shrink-0 border-b border-border-default bg-studio px-[var(--erp-page-pad)]"
+        >
+          <PageContainer size={resolvedSize} className="px-0 sm:px-0">
+            {subHeader}
+          </PageContainer>
+        </div>
+      ) : null}
       <div
         ref={body}
         className={cn(

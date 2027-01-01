@@ -377,7 +377,7 @@ export default function SettingsHubPage() {
 
   return (
     <ErpPage
-      size="small"
+      size="large"
       icon={SettingsIcon}
       eyebrow="Settings"
       title="General settings"

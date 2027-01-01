@@ -206,7 +206,7 @@ export default function ReturnsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"

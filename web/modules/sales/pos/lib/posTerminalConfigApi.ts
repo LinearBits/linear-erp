@@ -65,3 +65,4 @@ export async function savePosTerminalConfig(
   });
   return { config: parseTerminalConfig(res?.['config']) };
 }
+

@@ -38,6 +38,7 @@ export function LogicRevisionDiffSheet({
   return (
     <Sheet
       open={revision !== null}
+      size="lg"
       onClose={onClose}
       title={`What version ${revision?.version ?? ''} changed`}
       subtitle={

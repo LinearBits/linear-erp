@@ -523,7 +523,7 @@ export default function TemplatesPage() {
         )}
       </ErpStack>
       {comparing && compared.length === 2 && (
-        <Sheet open title="Compare templates" onClose={() => setComparing(false)}>
+        <Sheet open size="xl" title="Compare templates" onClose={() => setComparing(false)}>
           <ErpGrid min="16rem">
             {compared.map(({ template, needs }) => {
               const values = Object.fromEntries(

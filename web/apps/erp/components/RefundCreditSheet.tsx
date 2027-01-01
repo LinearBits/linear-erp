@@ -250,6 +250,7 @@ export function RefundCreditSheet({
   return (
     <Sheet
       open
+      size="lg"
       onClose={close}
       title="Refund credit"
       subtitle={

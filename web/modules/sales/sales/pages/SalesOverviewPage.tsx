@@ -173,7 +173,7 @@ export default function SalesOverviewPage() {
       icon={TrendingUpIcon}
       eyebrow="Sales"
       title="Sales overview"
-      description="What is in the pipeline, how quotes become orders, invoices, and payments, and what customers still owe."
+      description="Pipeline, quote-to-cash conversion, billed sales, and overdue invoices."
       actions={
         <>
           <Segments<Span>
@@ -518,24 +518,26 @@ export default function SalesOverviewPage() {
             />
           </ErpSection>
 
-          <ErpSection title="Sales tools" bodyClassName="p-2">
-            <SalesToolLinks can={can} />
-          </ErpSection>
+          <ErpStack className="min-w-0">
+            {(orderMetrics.data || quoteMetrics.data || recentTillSales.data) && (
+              <ErpSection
+                title="Live commercial snapshot"
+                actions={<SeeAll to={erpModulePath('pos', 'sales')}>All till sales</SeeAll>}
+                padded
+              >
+                <CommercialSnapshot
+                  orders={orderMetrics.data ?? undefined}
+                  quotes={quoteMetrics.data ?? undefined}
+                  sales={tillSales}
+                  money={(value) => formatMoney(value, base)}
+                />
+              </ErpSection>
+            )}
 
-          {(orderMetrics.data || quoteMetrics.data || recentTillSales.data) && (
-            <ErpSection
-              title="Live commercial snapshot"
-              actions={<SeeAll to={erpModulePath('pos', 'sales')}>All till sales</SeeAll>}
-              padded
-            >
-              <CommercialSnapshot
-                orders={orderMetrics.data ?? undefined}
-                quotes={quoteMetrics.data ?? undefined}
-                sales={tillSales}
-                money={(value) => formatMoney(value, base)}
-              />
+            <ErpSection title="Sales tools" bodyClassName="p-2">
+              <SalesToolLinks can={can} />
             </ErpSection>
-          )}
+          </ErpStack>
         </ErpColumns>
 
         <CustomWidgetsSection dashboardKey="sales" currency={base} />

@@ -163,6 +163,7 @@ function RepeatInvoiceSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title="Make this invoice recurring"

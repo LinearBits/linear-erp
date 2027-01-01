@@ -34,6 +34,7 @@ vi.mock('@/lib/telemetry/crashReporter', () => ({ reportCrash: vi.fn() }));
 vi.mock('@erp-platform/api/client', () => ({
   listEntities: vi.fn(async () => ({ items: [] })),
   fetchEntitiesById: vi.fn(async () => [{ id: 'e-1', name: 'Mona Adel' }]),
+  fetchErpBootstrap: vi.fn(async () => null),
 }));
 
 beforeEach(() => {

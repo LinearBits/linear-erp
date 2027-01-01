@@ -398,6 +398,7 @@ function CompanyWebhooks() {
       </ErpStack>
 
       <Sheet
+        size="lg"
         open={sheetOpen}
         onClose={creating ? () => undefined : closeSheet}
         title="New webhook"

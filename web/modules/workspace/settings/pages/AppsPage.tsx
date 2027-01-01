@@ -539,7 +539,7 @@ export default function AppsPage() {
         onClose={() => setTurningOff(null)}
       />
       {review && seesWorkflows && data && (
-        <Sheet open title={`Workflows using ${review.title}`} onClose={() => setReview(null)}>
+        <Sheet size="lg" open title={`Workflows using ${review.title}`} onClose={() => setReview(null)}>
           {impactError ? (
             <LoadFailed
               title="Could not check workflows"

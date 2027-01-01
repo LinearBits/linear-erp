@@ -136,6 +136,7 @@ export function PayTaxReturnSheet({
   const items = accounts.data?.items ?? [];
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={due.refund ? `Refund for ${code}` : `Pay ${code}`}

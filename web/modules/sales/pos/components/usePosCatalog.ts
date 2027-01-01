@@ -5,6 +5,12 @@ import { loadPageVariants, loadPosCategories } from '../lib/posCatalogReads';
 export const INLINE_CATEGORIES = 60;
 const PAGE_VARIANTS = 200;
 
+export interface PickedItem {
+  readonly product: ErpRecord;
+  readonly variant: ErpRecord | null;
+  readonly quantity?: number | undefined;
+}
+
 export type StockLookup = ReadonlyMap<string, number> | Readonly<Record<string, number>>;
 
 export function lookupStock(source: StockLookup | undefined, id: string): number | undefined {
@@ -43,3 +49,4 @@ export function usePageVariants(products: readonly ErpRecord[]) {
     hasAny: (productId: string): boolean => seenIds.has(productId),
   };
 }
+

@@ -122,6 +122,41 @@ export function useComposerLines({
       focusLine.current = line.id;
       setLines((prev) => [...prev, line]);
     },
+    addScanned: (productId: string, variantId = '') => {
+      const existing = lines.find(
+        (l) => l.productId === productId && (l.variantId || '') === variantId && !l.unit,
+      );
+      if (existing) {
+        const nextQty = (Number(existing.quantity) || 0) + 1;
+        update(existing.id, { quantity: nextQty });
+        quote({ ...existing, quantity: nextQty }, customerId);
+        return;
+      }
+      const blank = lines.find((l) => !l.productId && !l.description.trim());
+      if (blank) {
+        const patch: Partial<LineDraft> = {
+          productId,
+          variantId,
+          unit: null,
+          productName: '',
+          manualPrice: false,
+          variantPending: false,
+          description: '',
+          quantity: 1,
+        };
+        update(blank.id, patch);
+        quote({ ...blank, ...patch }, customerId);
+        return;
+      }
+      const line: LineDraft = {
+        ...newLine(),
+        productId,
+        variantId,
+        quantity: 1,
+      };
+      setLines((prev) => [...prev, line]);
+      quote(line, customerId);
+    },
     duplicate: (index: number) => {
       const source = lines[index];
       if (!source) return;

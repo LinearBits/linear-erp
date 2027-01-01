@@ -76,6 +76,7 @@ export function TemplateUseSheet({
   return (
     <Sheet
       open
+      size="lg"
       onClose={onClose}
       title={template.name}
       subtitle={`${TEMPLATE_SOURCE_LABELS[template.source]} template`}

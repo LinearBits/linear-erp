@@ -101,6 +101,7 @@ export function ReceiveSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title="What arrived"

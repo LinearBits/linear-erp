@@ -1,12 +1,17 @@
 import type { ReactNode } from 'react';
 import { RotateCcwIcon } from 'lucide-react';
-import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
+import { getEntity } from '@erp-platform/api/client';
+import { useErpResource } from '@erp-platform/api/useErpResource';
+import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
+import { PrintPreviewPanel } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import { listOfflineEntries, unsyncedCount } from '../lib/offlineQueue';
 import { OfflineQueueSheet } from './OfflineQueueSheet';
 import { PrintedReceipt } from './PrintedReceipt';
+import { ReceiptSummary } from './ReceiptSheet';
 import type { TillTenders } from '../lib/posApi';
 import type { TillOrderRef } from '../lib/tillOrders';
 import { ReturnSheet, type ExchangeCreditSelection } from './ReturnSheet';
@@ -90,6 +95,38 @@ export function PanelGuard({
   );
 }
 
+function LastReceiptSheet({
+  saleId,
+  currency,
+  onClose,
+}: {
+  readonly saleId: string;
+  readonly currency: string;
+  readonly onClose: () => void;
+}) {
+  const sale = useErpResource(`entity:Sale:record:${saleId}`, (signal) =>
+    getEntity('Sale', saleId, signal),
+  );
+  return (
+    <Sheet open size="xl" onClose={onClose} title="Last receipt" subtitle="Preview or print a copy">
+      <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div>
+          {sale.error && !sale.data ? (
+            <LoadFailed what="this sale" error={sale.error} onRetry={sale.reload} />
+          ) : !sale.data ? (
+            <Skeleton className="h-72 w-full" ariaLabel="Loading the sale" />
+          ) : (
+            <ReceiptSummary sale={sale.data} currency={currency} />
+          )}
+        </div>
+        <PrintPreviewPanel badge="Receipt">
+          <PrintedReceipt saleId={saleId} />
+        </PrintPreviewPanel>
+      </div>
+    </Sheet>
+  );
+}
+
 /** The return, cash, close, last-receipt, and offline-queue panels of the till on `session`. */
 export function TillPanels({
   panel,
@@ -139,9 +176,7 @@ export function TillPanels({
       return <CloseTillSheet session={session} onClose={onClose} onClosed={onTillClosed} />;
     case 'last-receipt':
       return lastSaleId ? (
-        <Sheet open onClose={onClose} title="Last receipt" subtitle="Preview or print a copy">
-          <PrintedReceipt saleId={lastSaleId} />
-        </Sheet>
+        <LastReceiptSheet saleId={lastSaleId} currency={currency} onClose={onClose} />
       ) : null;
     case 'orders':
       return (

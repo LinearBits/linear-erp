@@ -68,6 +68,7 @@ export function SellCartPane({
       cartDiscount={order.discount}
       customerId={order.customerId}
       customerName={pricing.customerName}
+      customerBalance={pricing.customerBalance}
       exempt={pricing.exempt}
       taxExemptOverride={order.taxExemptOverride}
       orderNote={order.orderNote}

@@ -137,3 +137,4 @@ export function variantDeltaText(
   if (delta === 0) return '';
   return delta > 0 ? `+${format(delta)}` : `−${format(Math.abs(delta))}`;
 }
+

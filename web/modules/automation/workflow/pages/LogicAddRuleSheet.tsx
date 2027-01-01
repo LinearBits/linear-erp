@@ -1,10 +1,9 @@
 import { useId, useMemo, useState, type FormEvent } from 'react';
-import { ArrowRightIcon } from 'lucide-react';
+import { ArrowRightIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Field, Notice, TextInput } from '@linearbits/sdk/ui';
 import { fetchRulePlaces } from '@erp/components/automationIndex';
-import { ErpStack } from '@erp/components/PageKit';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { useModuleTitle } from '@erp/components/registryContext';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ChoiceCards, type ChoiceCard } from '../components/ChoiceCards';
 import { ChoicePicker } from '../components/ChoicePicker';
@@ -27,8 +26,8 @@ const SHAPES: readonly ChoiceCard[] = [
 ];
 
 /**
- * Adds a rule of the company's own: what it is about, at which moment it is
- * asked, and its name. A place that has a rule already leads to that rule.
+ * Adds a rule of the company's own in a two-column cockpit: choose what and
+ * when on the left, name and structure on the right.
  */
 export function LogicAddRuleSheet({
   place,
@@ -79,15 +78,23 @@ export function LogicAddRuleSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <SparklesIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       onClose={onClose}
       dirty={picked !== '' || name.trim() !== ''}
       title="Add a rule"
       subtitle="It refuses something, asks for a role, or fills in a field, at the moment you choose."
+      className="md:max-w-[min(66rem,calc(100vw-2rem))]"
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn
             type="submit"
             form={formId}
@@ -100,85 +107,89 @@ export function LogicAddRuleSheet({
         </>
       }
     >
-      <form id={formId} onSubmit={submit} noValidate>
+      <form id={formId} onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
         <ReadGate
           read={places}
           ready={places.data !== undefined}
           what="the places a rule can stand"
         >
-          <ErpStack>
-            {place && !linked && !picked && (
-              <Notice
-                compact
-                badge="Choose again"
-                badgeTone="warning"
-                title="No rule can stand at the place this link names"
-                description="Its app may be turned off. Choose another place below."
-              />
-            )}
-            <Field
-              label="What is it about?"
-              required
-              hint="A record, such as a sales order, or something somebody does, such as opening a till."
-              error={tried && !subject ? 'Choose what the rule is about.' : undefined}
-            >
-              <ChoicePicker
-                label="What is it about?"
-                placeholder="Search: sales order, customer, till…"
-                empty="Nothing by that name. Only apps that are turned on are listed."
-                value={subject?.id ?? ''}
-                choices={choices}
-                onChange={setPicked}
-              />
-            </Field>
-            {subject && (
-              <ChoiceCards
-                label="When is it asked?"
-                value={key}
-                choices={moments.map(({ key: at, when }) => {
-                  const rule = ruleAt(at);
-                  return {
-                    value: at,
-                    label: when,
-                    description: rule && `There is a rule here: ${rule.title}`,
-                  };
-                })}
-                onChange={setMoment}
-              />
-            )}
-            {taken ? (
-              <Notice
-                compact
-                badge="One for each moment"
-                badgeTone="default"
-                title={`“${taken.title}” is asked at this moment`}
-                description="Add what you need to it. One rule can hold many rows."
-              />
-            ) : (
-              <>
-                <Field
-                  label="What do you call it?"
-                  required
-                  hint="People read the name when the rule stops them."
-                  error={tried && !name.trim() ? 'Give the rule a name.' : undefined}
-                >
-                  <TextInput
-                    value={name}
-                    placeholder="Large orders need a manager"
-                    onChange={({ target }) => setName(target.value)}
-                  />
-                </Field>
-                <ChoiceCards
-                  label="How do you want to write it?"
-                  value={shape}
-                  choices={SHAPES}
-                  onChange={(next) => setShape(next === 'tree' ? 'tree' : 'table')}
+          <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5 md:overflow-y-auto">
+              {place && !linked && !picked && (
+                <Notice
+                  compact
+                  badge="Choose again"
+                  badgeTone="warning"
+                  title="No rule can stand at the place this link names"
+                  description="Its app may be turned off. Choose another place below."
                 />
-              </>
-            )}
-          </ErpStack>
+              )}
+              <Field
+                label="What is it about?"
+                required
+                hint="A record, such as a sales order, or something somebody does, such as opening a till."
+                error={tried && !subject ? 'Choose what the rule is about.' : undefined}
+              >
+                <ChoicePicker
+                  label="What is it about?"
+                  placeholder="Search: sales order, customer, till…"
+                  empty="Nothing by that name. Only apps that are turned on are listed."
+                  value={subject?.id ?? ''}
+                  choices={choices}
+                  onChange={setPicked}
+                />
+              </Field>
+              {subject && (
+                <ChoiceCards
+                  label="When is it asked?"
+                  value={key}
+                  choices={moments.map(({ key: at, when }) => {
+                    const rule = ruleAt(at);
+                    return {
+                      value: at,
+                      label: when,
+                      description: rule && `There is a rule here: ${rule.title}`,
+                    };
+                  })}
+                  onChange={setMoment}
+                />
+              )}
+            </div>
+            <div className="flex min-w-0 flex-col gap-4 bg-surface-75/40 p-4 sm:p-5 md:overflow-y-auto">
+              {taken ? (
+                <Notice
+                  compact
+                  badge="One for each moment"
+                  badgeTone="default"
+                  title={`“${taken.title}” is asked at this moment`}
+                  description="Add what you need to it. One rule can hold many rows."
+                />
+              ) : (
+                <>
+                  <Field
+                    label="What do you call it?"
+                    required
+                    hint="People read the name when the rule stops them."
+                    error={tried && !name.trim() ? 'Give the rule a name.' : undefined}
+                  >
+                    <TextInput
+                      value={name}
+                      placeholder="Large orders need a manager"
+                      onChange={({ target }) => setName(target.value)}
+                    />
+                  </Field>
+                  <ChoiceCards
+                    label="How do you want to write it?"
+                    value={shape}
+                    choices={SHAPES}
+                    onChange={(next) => setShape(next === 'tree' ? 'tree' : 'table')}
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </ReadGate>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

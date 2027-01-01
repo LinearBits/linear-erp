@@ -99,6 +99,7 @@ export function StarterSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={onClose}
       dirty={changed}
       discardBody="The settings you filled in will be lost."
@@ -142,53 +143,59 @@ export function StarterSheet({
           }}
           className={chromeText.sm}
         >
-          <section className="flex flex-col gap-1.5">
-            <h3
-              ref={headingRef}
-              tabIndex={-1}
-              className={cn(chromeText.sm, 'm-0 font-semibold text-ink outline-none')}
-            >
-              What it does
-            </h3>
-            <p className="m-0 text-ink2">{chosen.description}</p>
-            <ol className="m-0 flex list-decimal flex-col gap-0.5 ps-5 text-ink2">
-              {chosen.steps.map((step) => (
-                <li key={step}>{step}</li>
-              ))}
-            </ol>
-          </section>
-          {chosen.settings.length > 0 && (
-            <section className="flex flex-col gap-1.5">
-              <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>Your settings</h3>
-              <TemplateFields
-                variables={draft.variables}
-                resolved={draft.resolved}
-                onChange={draft.setValue}
-                onReset={draft.resetValue}
-                problems={tried ? problems : undefined}
-                idPrefix={idPrefix}
-              />
-            </section>
-          )}
-          <section className="flex flex-col gap-2">
-            <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>Example</h3>
-            <CodeBlock label="Sample input" code={chosen.sample} />
-            <CodeBlock
-              label={changed ? 'Result with the settings it came with' : 'Result'}
-              code={chosen.result}
-            />
-          </section>
-          <details>
-            <summary
-              tabIndex={0}
-              className={cn(chromeText.sm, 'cursor-pointer font-medium text-ink2')}
-            >
-              See the code
-            </summary>
-            <div className="mt-2">
-              <CodeBlock label="Handler source" code={filled.body} />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="flex min-w-0 flex-col gap-4">
+              <section className="flex flex-col gap-1.5">
+                <h3
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className={cn(chromeText.sm, 'm-0 font-semibold text-ink outline-none')}
+                >
+                  What it does
+                </h3>
+                <p className="m-0 text-ink2">{chosen.description}</p>
+                <ol className="m-0 flex list-decimal flex-col gap-0.5 ps-5 text-ink2">
+                  {chosen.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+              </section>
+              {chosen.settings.length > 0 && (
+                <section className="flex flex-col gap-1.5">
+                  <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>Your settings</h3>
+                  <TemplateFields
+                    variables={draft.variables}
+                    resolved={draft.resolved}
+                    onChange={draft.setValue}
+                    onReset={draft.resetValue}
+                    problems={tried ? problems : undefined}
+                    idPrefix={idPrefix}
+                  />
+                </section>
+              )}
             </div>
-          </details>
+            <div className="flex min-w-0 flex-col gap-4">
+              <section className="flex flex-col gap-2">
+                <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>Example</h3>
+                <CodeBlock label="Sample input" code={chosen.sample} />
+                <CodeBlock
+                  label={changed ? 'Result with the settings it came with' : 'Result'}
+                  code={chosen.result}
+                />
+              </section>
+              <details>
+                <summary
+                  tabIndex={0}
+                  className={cn(chromeText.sm, 'cursor-pointer font-medium text-ink2')}
+                >
+                  See the code
+                </summary>
+                <div className="mt-2">
+                  <CodeBlock label="Handler source" code={filled.body} />
+                </div>
+              </details>
+            </div>
+          </div>
           <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
             {replaces
               ? `This replaces the code of ${replaces} in the editor. Nothing changes for live runs until you save.`

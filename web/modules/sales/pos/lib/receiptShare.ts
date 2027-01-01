@@ -1,3 +1,4 @@
+import { code128SvgMarkup } from '@erp/kit/code128';
 import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { lineQuantityLabel } from './measured';
 
@@ -70,6 +71,8 @@ export function buildGiftReceiptHtml(receipt: ShareableReceipt): string {
         )}</td></tr>`,
     )
     .join('');
+  const refRaw = receipt.invoiceNumber?.trim() || '';
+  const barcodeSvg = refRaw ? code128SvgMarkup(refRaw, { height: 36, maxWidth: '240px' }) : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -84,7 +87,9 @@ export function buildGiftReceiptHtml(receipt: ShareableReceipt): string {
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 5px 0; border-bottom: 1px dotted #ccc; text-align: left; }
   th.qty, td.qty { text-align: right; white-space: nowrap; padding-left: 12px; }
-  .foot { margin-top: 14px; text-align: center; font-size: 12px; color: #555; }
+  .barcode { margin: 14px auto 4px; text-align: center; }
+  .barcode-code { font-size: 11px; letter-spacing: 0.08em; margin-top: 4px; color: #222; }
+  .foot { margin-top: 12px; text-align: center; font-size: 12px; color: #555; }
   @media print { body { padding: 0; } }
 </style>
 </head>
@@ -97,6 +102,7 @@ export function buildGiftReceiptHtml(receipt: ShareableReceipt): string {
       <thead><tr><th>Item</th><th class="qty">Qty</th></tr></thead>
       <tbody>${rows || '<tr><td colspan="2">No line items</td></tr>'}</tbody>
     </table>
+    ${barcodeSvg ? `<div class="barcode">${barcodeSvg}<div class="barcode-code">${ref}</div></div>` : ''}
     <div class="foot">Present this gift receipt for exchanges or store credit.<br/>Prices intentionally omitted.</div>
   </div>
 </body>

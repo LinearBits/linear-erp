@@ -30,3 +30,4 @@ describe('ErpDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+

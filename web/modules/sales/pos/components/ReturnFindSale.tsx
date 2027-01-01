@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ReceiptTextIcon, SearchIcon } from 'lucide-react';
 import {
   Btn,
@@ -14,6 +14,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { BarcodeScanButton } from '@erp/components/BarcodeScanDialog';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { saleStatusOption } from './ReceiptSheet';
 
@@ -94,6 +95,7 @@ export function FindSale({
   readonly currency: string;
   readonly onPick: (id: string) => void;
 }) {
+  const inputId = useId();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const autoPickedRef = useRef('');
@@ -146,6 +148,8 @@ export function FindSale({
       >
         <Field label="Receipt or invoice number" className="flex-1">
           <TextInput
+            id={inputId}
+            name="return_receipt_number"
             value={text}
             autoFocus
             autoComplete="off"
@@ -155,6 +159,16 @@ export function FindSale({
             onChange={(e) => setText(e.target.value)}
           />
         </Field>
+        <BarcodeScanButton
+          size="sm"
+          label="Scan"
+          title="Scan receipt barcode"
+          placeholder="Scan receipt or invoice barcode…"
+          onScanned={(scanned) => {
+            setText(scanned);
+            setQuery(scanned);
+          }}
+        />
         <Btn
           variant="primary"
           type="submit"

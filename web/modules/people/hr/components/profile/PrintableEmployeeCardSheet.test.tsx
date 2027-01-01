@@ -36,6 +36,10 @@ describe('PrintableEmployeeCardSheet', () => {
     expect(screen.getByText('Nadia Hassan')).toBeTruthy();
     expect(screen.getByText('Operations Lead')).toBeTruthy();
     expect(screen.getAllByText('EMP-042').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('region', { name: 'Print preview' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show work email' }));
+    expect(screen.queryByText('nadia@linearbits.com')).toBeNull();
 
     // The styled page prints: a bare frame would drop the card's look.
     const print = vi.fn();

@@ -323,7 +323,7 @@ export function PaymentSheet({
   return (
     <ErpDialog
       open
-      size={receipt ? 'large' : 'xlarge'}
+      size="xlarge"
       hue="emerald"
       padded={Boolean(receipt)}
       onClose={busy || (unsettled && !receipt) ? () => undefined : receipt ? onNewSale : back}
