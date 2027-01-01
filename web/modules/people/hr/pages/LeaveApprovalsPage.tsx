@@ -22,6 +22,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -336,6 +337,15 @@ export default function LeaveApprovalsPage() {
       description="Leave waiting for a decision, with what each request leaves of the balance and who else is away then. Drag a card, or use its buttons, to decide."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'hr.leave.policy',
+              title: 'Leave policy',
+            }}
+          >
+            Leave policy flow
+          </LogicFlowButton>
           <RecordAutomationBar entity="LeaveRequest" />
           <RefreshButton
             loading={loading}

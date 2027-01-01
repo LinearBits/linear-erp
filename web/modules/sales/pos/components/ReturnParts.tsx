@@ -4,6 +4,7 @@ import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@lin
 import { formatPercent, formatQuantity } from '@erp/kit/format';
 import { NO_PICKS } from '@erp/kit/trackingPicks';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { TrackingPicker } from '@erp/components/SellableTracking';
 import { parseAmount } from '../lib/checkout';
@@ -502,13 +503,25 @@ export function ReturnPolicyNote({ policy }: { readonly policy: ReturnPolicyResu
     return (
       <ErpFormError>
         {policy.rejectionReason ||
-          'Store return policy blocks this return — manager approval or override may be required.'}
+          'Store return policy blocks this return — manager approval or override may be required.'}{' '}
+        <LogicFlowInlineLink
+          target={{ kind: 'rule', id: 'pos.return.policy', title: 'POS return policy' }}
+        >
+          View rule flow
+        </LogicFlowInlineLink>
       </ErpFormError>
     );
   }
   return policy.restockingFeePct > 0 ? (
-    <p className={cn(chromeText.xs, 'text-ink3')}>
-      Return policy note: {formatPercent(policy.restockingFeePct, 2)} restocking fee applies.
+    <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+      <span>
+        Return policy note: {formatPercent(policy.restockingFeePct, 2)} restocking fee applies.
+      </span>
+      <LogicFlowInlineLink
+        target={{ kind: 'rule', id: 'pos.return.policy', title: 'POS return policy' }}
+      >
+        View rule flow
+      </LogicFlowInlineLink>
     </p>
   ) : null;
 }

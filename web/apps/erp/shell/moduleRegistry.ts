@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { moduleNeedsWorkspace, type PlatformModule } from '@linearbits/sdk';
+import type { LogicFlowDialogProps } from '@erp/components/logicFlowContext';
 import { NATIVE_PLATFORM_MODULES } from '@/lib/navigation/platformModules';
 import { installedErpModules } from '@/lib/extensions/erpContributions';
 import { ACTIVE_ERP_SUITES, filterErpModulesBySuites, mergeErpModules } from './moduleMenu';
@@ -44,6 +45,27 @@ const posTerminalLoaders = import.meta.glob<{ default: ComponentType }>(
 const posCustomerScreenLoaders = import.meta.glob<{ default: ComponentType }>(
   '../../../modules/sales/pos/pages/CustomerScreenPage.tsx',
 );
+const logicFlowDialogLoaders = import.meta.glob<{ default: ComponentType<LogicFlowDialogProps> }>(
+  '../../../modules/automation/workflow/components/LogicFlowDialog.tsx',
+);
+
+/**
+ * Resolves the shared Logic Flow & Decision Tree canvas dialog registered by
+ * the active workflow module through glob discovery so `apps/erp` never imports
+ * `modules/` directly.
+ */
+export async function loadLogicFlowDialog(): Promise<{
+  default: ComponentType<LogicFlowDialogProps>;
+}> {
+  const loader = Object.values(logicFlowDialogLoaders)[0];
+  if (!ERP_MODULES.some((m) => m.id === 'workflow')) {
+    return { default: () => null };
+  }
+  if (!loader) {
+    throw new Error('The Logic Flow dialog could not be loaded. Reload or restart the dev server.');
+  }
+  return loader();
+}
 
 /**
  * Resolves the guest shared-workflow page registered by the active workflow

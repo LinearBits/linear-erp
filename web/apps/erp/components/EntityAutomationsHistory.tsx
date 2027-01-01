@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { SparklesIcon } from 'lucide-react';
+import { GitForkIcon, SparklesIcon } from 'lucide-react';
 import { Btn, Chip, cn, focusRing } from '@linearbits/sdk/ui';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { usePolling } from '@erp/hooks/usePolling';
@@ -11,6 +10,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ruleStudioPath, workflowRunPath, workflowRunsPath } from './automationPaths';
 import { fetchRecordRuns, fetchRuleRuns, RULE_RUNS_READ, ruleDecisions } from './automationRecord';
 import { ButtonLink } from './ButtonLink';
+import { LogicFlowButton, LogicFlowLink } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationNote,
@@ -104,14 +104,32 @@ export function DecisionsSection({
               </>
             }
             actions={
-              <ButtonLink
-                size="xs"
-                to={ruleStudioPath(decision.key, decision.revision > 0 ? 'revisions' : undefined)}
-                aria-label={`Open ${decision.title}`}
-                icon={<SparklesIcon className="size-3" aria-hidden="true" />}
-              >
-                Open rule
-              </ButtonLink>
+              <span className="flex flex-wrap items-center gap-1.5">
+                <LogicFlowButton
+                  target={{
+                    kind: 'rule',
+                    id: decision.key,
+                    title: decision.title,
+                    subtitle: decision.when || undefined,
+                    executionId: decision.id !== decision.key ? decision.id : undefined,
+                    entityType: entity,
+                    entityId: recordId,
+                  }}
+                  label={`View decision flow for ${decision.title}`}
+                  icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+                >
+                  View flow
+                </LogicFlowButton>
+                <ButtonLink
+                  size="xs"
+                  variant="quiet"
+                  to={ruleStudioPath(decision.key, decision.revision > 0 ? 'revisions' : undefined)}
+                  aria-label={`Open ${decision.title}`}
+                  icon={<SparklesIcon className="size-3" aria-hidden="true" />}
+                >
+                  Open rule
+                </ButtonLink>
+              </span>
             }
           />
         ))}
@@ -188,12 +206,18 @@ export function RunsSection({
                   <AutomationRow
                     key={run.id}
                     title={
-                      <Link
-                        to={workflowRunPath(run.id)}
+                      <LogicFlowLink
+                        target={{
+                          kind: 'workflow',
+                          id: '',
+                          runId: run.id,
+                          title: run.name,
+                        }}
+                        fallbackTo={workflowRunPath(run.id)}
                         className={cn(focusRing, 'rounded-sm text-[var(--eh-ink)] hover:underline')}
                       >
                         {run.name}
-                      </Link>
+                      </LogicFlowLink>
                     }
                     chip={
                       <Chip tone={run.tone} icon={null}>

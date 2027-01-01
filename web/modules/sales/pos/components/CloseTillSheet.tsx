@@ -7,6 +7,7 @@ import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { currencyDecimals, parseAmount, roundMoney } from '../lib/checkout';
 import { breakdownOf, countedTotal, type DenominationCount } from '../lib/denominations';
@@ -371,9 +372,20 @@ export function CloseTillSheet({
 
           {closePolicy.data &&
             (closePolicy.data.requireRecount || closePolicy.data.rejectionReason) && (
-              <p className={cn(chromeText.xs, 'm-0 text-warn')}>
-                {closePolicy.data.rejectionReason ||
-                  `Close policy (${closePolicy.data.varianceAction || 'recount'}): confirm a second count if prompted.`}
+              <p className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-warn')}>
+                <span>
+                  {closePolicy.data.rejectionReason ||
+                    `Close policy (${closePolicy.data.varianceAction || 'recount'}): confirm a second count if prompted.`}
+                </span>
+                <LogicFlowInlineLink
+                  target={{
+                    kind: 'rule',
+                    id: 'pos.session.close',
+                    title: 'Till close policy',
+                  }}
+                >
+                  View rule flow
+                </LogicFlowInlineLink>
               </p>
             )}
 

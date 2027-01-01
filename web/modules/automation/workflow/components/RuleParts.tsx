@@ -2,6 +2,7 @@ import { ChevronRightIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import type { LogicRule } from '../lib/logicCatalog';
 import { ruleWhen, standingChips } from '../lib/ruleStanding';
 
@@ -16,7 +17,7 @@ export function RuleRow({
 }) {
   const when = ruleWhen(rule);
   return (
-    <li className="group relative flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5 transition-colors focus-within:bg-panel2/50 hover:bg-panel2/50 motion-reduce:transition-none">
+    <li className="group relative isolate flex flex-wrap items-center gap-x-4 gap-y-1.5 px-3 py-2.5 transition-colors focus-within:bg-panel2/50 hover:bg-panel2/50 motion-reduce:transition-none">
       <div className="min-w-0 flex-1 basis-64">
         <Link
           to={ruleStudioPath(rule.key)}
@@ -39,6 +40,14 @@ export function RuleRow({
             {chip.label}
           </Chip>
         ))}
+        <span className="relative z-10">
+          <LogicFlowButton
+            target={{ kind: 'rule', id: rule.key, title: rule.title, subtitle: when || undefined }}
+            label={`View logic flow for ${rule.title}`}
+          >
+            View flow
+          </LogicFlowButton>
+        </span>
       </span>
       <ChevronRightIcon
         aria-hidden="true"

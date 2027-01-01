@@ -1,8 +1,8 @@
-import { PlayIcon, Share2Icon, Trash2Icon } from 'lucide-react';
+import { GitForkIcon, PlayIcon, Share2Icon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { DataTableColumn } from '@erp/components/DataTable';
+import { LogicFlowButton, LogicFlowLink } from '@erp/components/LogicFlowButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { workflowRunPath } from '@erp/components/automationPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -18,22 +18,32 @@ import { WhenCell } from '../components/WhenCell';
 const NONE = <span className="text-ink3">—</span>;
 
 /** How the last run went, when, and how many of the last week's failed. */
-function LastRunCell({ lastRun, recent }: Pick<WorkflowSummary, 'lastRun' | 'recent'>) {
+function LastRunCell({
+  workflowId,
+  workflowName,
+  lastRun,
+  recent,
+}: Pick<WorkflowSummary, 'lastRun' | 'recent'> & {
+  readonly workflowId: string;
+  readonly workflowName: string;
+}) {
   if (!lastRun) return <span className="text-ink3">Never</span>;
   return (
     <span className="flex min-w-0 flex-col items-start gap-0.5">
-      <Link
-        to={workflowRunPath(lastRun.id)}
-        className={cn(focusRing, 'inline-flex items-center gap-1.5 rounded-full')}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <RunStatusChip status={lastRun.status} />
-        <span className={cn(chromeText.xs, 'text-ink3')}>
-          <Timestamp value={lastRun.at} show="relative" />
-          {lastRun.test && ', a test'}
-        </span>
-        <span className="sr-only">See the run</span>
-      </Link>
+      <span onClick={(event) => event.stopPropagation()}>
+        <LogicFlowLink
+          target={{ kind: 'workflow', id: workflowId, runId: lastRun.id, title: workflowName }}
+          fallbackTo={workflowRunPath(lastRun.id)}
+          className={cn(focusRing, 'inline-flex items-center gap-1.5 rounded-full')}
+        >
+          <RunStatusChip status={lastRun.status} />
+          <span className={cn(chromeText.xs, 'text-ink3')}>
+            <Timestamp value={lastRun.at} show="relative" />
+            {lastRun.test && ', a test'}
+          </span>
+          <span className="sr-only">See the run</span>
+        </LogicFlowLink>
+      </span>
       {recent.failed > 0 && (
         <span className={cn(chromeText.xs, 'text-bad')}>
           {`${formatCount(recent.failed)} of ${countOf(recent.runs, 'run')} failed this week`}
@@ -148,7 +158,14 @@ export function workflowColumns({
     {
       key: 'lastRun',
       header: 'Last run',
-      render: (row) => <LastRunCell lastRun={row.lastRun} recent={row.recent} />,
+      render: (row) => (
+        <LastRunCell
+          workflowId={row.id}
+          workflowName={row.name}
+          lastRun={row.lastRun}
+          recent={row.recent}
+        />
+      ),
     },
     {
       key: 'updatedAt',
@@ -163,6 +180,16 @@ export function workflowColumns({
       align: 'right',
       render: (row) => (
         <span className="inline-flex items-center gap-0.5" data-print="hide">
+          <LogicFlowButton
+            target={{ kind: 'workflow', id: row.id, title: row.name }}
+            variant="quiet"
+            size="xs"
+            label={`View ${row.name} flow`}
+            title="View flow"
+            icon={<GitForkIcon aria-hidden="true" className="size-3.5" />}
+          >
+            {null}
+          </LogicFlowButton>
           {may.run && startsByHand(row) && (
             <RowAction
               label={`Run ${row.name} now`}

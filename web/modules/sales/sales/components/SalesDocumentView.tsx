@@ -12,6 +12,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpColumns, SplitView } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -365,13 +366,40 @@ function DocumentScreen({
           onRetry={doc.reload}
         />
       )}
-      <RecordAutomationBar
-        entity={spec.entity}
-        recordId={id}
-        recordLabel={title}
-        record={record}
-        className="mb-[var(--erp-section-gap,0.75rem)]"
-      />
+      <div className="mb-[var(--erp-section-gap,0.75rem)] flex flex-wrap items-center gap-2">
+        <RecordAutomationBar
+          entity={spec.entity}
+          recordId={id}
+          recordLabel={title}
+          record={record}
+        />
+        {(spec.kind === 'order' || spec.kind === 'invoice') && (
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'sales.credit_check',
+              title: 'Sales credit check rule',
+              entityType: spec.entity,
+              entityId: id,
+            }}
+          >
+            Credit check flow
+          </LogicFlowButton>
+        )}
+        {spec.kind === 'credit-note' && (
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'finance.credit_note_policy',
+              title: 'Credit note policy',
+              entityType: spec.entity,
+              entityId: id,
+            }}
+          >
+            Credit note policy flow
+          </LogicFlowButton>
+        )}
+      </div>
       {companyRecord.error && (
         <LoadFailed
           quiet

@@ -5,6 +5,7 @@ import { useAutomationAccess } from '@erp/components/automationAccess';
 import { ruleStudioPath } from '@erp/components/automationIndex';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { formatList } from '@erp/kit/format';
 import { ChoicePicker } from '../components/ChoicePicker';
@@ -141,8 +142,13 @@ export function RulePicker({
               </span>
             )}
             {access.rules && (
-              <span className="mt-1.5 block">
-                <ButtonLink to={ruleStudioPath(rule.key)}>Open the rule</ButtonLink>
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <LogicFlowButton target={{ kind: 'rule', id: rule.key, title: rule.title }}>
+                  View logic flow
+                </LogicFlowButton>
+                <ButtonLink size="xs" variant="quiet" to={ruleStudioPath(rule.key)}>
+                  Open the rule
+                </ButtonLink>
               </span>
             )}
           </Hint>

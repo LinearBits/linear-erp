@@ -6,6 +6,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { Sheet } from '@erp/components/Sheet';
 import { Segments } from '@erp/components/Segments';
 import { previewBasis, type CommissionPreview, type SimulatedChannel } from '../lib/preview';
@@ -130,10 +131,24 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <ButtonLink to={ruleStudioPath('commissions.calculate')}>
+            <LogicFlowButton
+              target={{ kind: 'rule', id: 'commissions.calculate', title: 'Commission rule' }}
+            >
+              Commission rule flow
+            </LogicFlowButton>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'commissions.clawback_policy',
+                title: 'Clawback policy',
+              }}
+            >
+              Clawback flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.calculate')}>
               Edit commission rule
             </ButtonLink>
-            <ButtonLink to={ruleStudioPath('commissions.clawback_policy')}>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.clawback_policy')}>
               Edit clawback policy
             </ButtonLink>
           </div>

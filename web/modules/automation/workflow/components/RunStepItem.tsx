@@ -4,6 +4,7 @@ import { Chip, chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui
 import { ruleStudioPath, workflowRunPath } from '@erp/components/automationPaths';
 import { ruleName, versionWords } from '@erp/components/automationWords';
 import { CopyButton } from '@erp/components/CopyButton';
+import { LogicFlowButton, LogicFlowLink } from '@erp/components/LogicFlowButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { erpModulePath } from '@erp/erpPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -217,15 +218,50 @@ export function StepItem({
         </div>
         {result && <ResultLine result={result} people={people} mayDecide={mayDecide} />}
         {decision && (decision.ruleKey || table || version) && (
-          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-            {decision.ruleKey && (
-              <Link to={ruleStudioPath(decision.ruleKey)} className={cn(focusRing, LINK)}>
-                {rule?.title || ruleName(decision.ruleKey)}
-              </Link>
+          <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-2 text-ink3')}>
+            <span>
+              {decision.ruleKey && (
+                <LogicFlowLink
+                  target={{
+                    kind: 'rule',
+                    id: decision.ruleKey,
+                    title: rule?.title || ruleName(decision.ruleKey),
+                    trace: decision.steps.length > 0 ? decision.steps : undefined,
+                    duration: decision.duration || undefined,
+                  }}
+                  fallbackTo={ruleStudioPath(decision.ruleKey)}
+                  className={cn(focusRing, LINK)}
+                >
+                  {rule?.title || ruleName(decision.ruleKey)}
+                </LogicFlowLink>
+              )}
+              {!decision.ruleKey && table && `Decided by the table “${table.name}”`}
+              {version && `${decision.ruleKey || table ? ', ' : 'Decided by '}${version}`}
+            </span>
+            {(decision.ruleKey || decision.tableId) && (
+              <LogicFlowButton
+                target={
+                  decision.ruleKey
+                    ? {
+                        kind: 'rule',
+                        id: decision.ruleKey,
+                        title: rule?.title || ruleName(decision.ruleKey),
+                        trace: decision.steps.length > 0 ? decision.steps : undefined,
+                        duration: decision.duration || undefined,
+                      }
+                    : {
+                        kind: 'table',
+                        id: decision.tableId,
+                        title: table?.name || 'Decision table',
+                        trace: decision.steps.length > 0 ? decision.steps : undefined,
+                        duration: decision.duration || undefined,
+                      }
+                }
+              >
+                {decision.steps.length > 0 ? 'View decision path' : 'View flow'}
+              </LogicFlowButton>
             )}
-            {!decision.ruleKey && table && `Decided by the table “${table.name}”`}
-            {version && `${decision.ruleKey || table ? ', ' : 'Decided by '}${version}`}
-          </p>
+          </div>
         )}
         {rec?.skipReason && (
           <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{skipReasonLabel(rec.skipReason)}</p>
@@ -253,9 +289,13 @@ export function StepItem({
             {rec.reusedFrom && (
               <span>
                 Kept from{' '}
-                <Link className={cn(focusRing, LINK)} to={workflowRunPath(rec.reusedFrom)}>
+                <LogicFlowLink
+                  className={cn(focusRing, LINK)}
+                  target={{ kind: 'workflow', id: '', runId: rec.reusedFrom }}
+                  fallbackTo={workflowRunPath(rec.reusedFrom)}
+                >
                   the earlier run
-                </Link>
+                </LogicFlowLink>
               </span>
             )}
           </p>

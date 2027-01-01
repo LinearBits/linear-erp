@@ -25,6 +25,7 @@ import {
 } from './automationIndex';
 import { ButtonLink } from './ButtonLink';
 import { ApprovalChainRow, CHAINS_KEY } from './EntityAutomationsApprovals';
+import { LogicFlowButton } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationNote,
@@ -188,14 +189,27 @@ export function ModuleAutomations({
                           chip={<OnOffChip on={workflow.enabled} />}
                           note={workflow.inPublished ? '' : 'Not published yet'}
                           actions={
-                            <ButtonLink
-                              size="xs"
-                              to={workflowDesignerPath(workflow.workflowId)}
-                              aria-label={`Open ${workflow.name}`}
-                              icon={<WorkflowIcon className="size-3" aria-hidden="true" />}
-                            >
-                              Open
-                            </ButtonLink>
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <LogicFlowButton
+                                target={{
+                                  kind: 'workflow',
+                                  id: workflow.workflowId,
+                                  title: workflow.name,
+                                }}
+                                label={`View flow for ${workflow.name}`}
+                              >
+                                View flow
+                              </LogicFlowButton>
+                              <ButtonLink
+                                size="xs"
+                                variant="quiet"
+                                to={workflowDesignerPath(workflow.workflowId)}
+                                aria-label={`Open ${workflow.name}`}
+                                icon={<WorkflowIcon className="size-3" aria-hidden="true" />}
+                              >
+                                Open
+                              </ButtonLink>
+                            </span>
                           }
                         />
                       ))}

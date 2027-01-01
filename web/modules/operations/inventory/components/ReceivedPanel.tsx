@@ -6,6 +6,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { focusLanding, rescueFocus } from '@erp/components/focusRescue';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { CardLink } from './links';
 
 /**
@@ -90,6 +91,11 @@ export function ReceivedPanel({
               Open supplier bill
             </CardLink>
           )}
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'receiving.variance_policy', title: 'Receiving variance policy' }}
+          >
+            Variance policy flow
+          </LogicFlowButton>
           <CardLink to={ruleStudioPath('receiving.variance_policy')}>Variance policy</CardLink>
           <Btn variant="quiet" onClick={onAgain}>
             {againLabel}

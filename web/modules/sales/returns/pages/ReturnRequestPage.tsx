@@ -25,6 +25,7 @@ import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -422,8 +423,23 @@ function Facts({ row, children }: { readonly row: ErpRecord; readonly children: 
       </Fact>
       {policy && (
         <Fact label="Return policy">
-          {policy.label}
-          {policy.reason ? ` — ${policy.reason}` : ''}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              {policy.label}
+              {policy.reason ? ` — ${policy.reason}` : ''}
+            </span>
+            <LogicFlowInlineLink
+              target={{
+                kind: 'rule',
+                id: 'rma.eligibility_policy',
+                title: 'Return eligibility policy',
+                entityType: 'ReturnRequest',
+                entityId: typeof row['id'] === 'string' ? row['id'] : undefined,
+              }}
+            >
+              View rule flow
+            </LogicFlowInlineLink>
+          </span>
         </Fact>
       )}
       {str(row['rejection_reason']) && (

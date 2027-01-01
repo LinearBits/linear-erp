@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import { PlusIcon, SparklesIcon, WorkflowIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { AutomationAccess } from '@erp/components/automationAccess';
 import {
@@ -11,6 +10,8 @@ import {
 } from '@erp/components/automationIndex';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { OnOffChip } from '@erp/components/EntityAutomationsParts';
+import { LogicFlowLink } from '@erp/components/LogicFlowButton';
+import type { LogicFlowTarget } from '@erp/components/logicFlowContext';
 import type { Happening } from '../lib/connections';
 import { newWorkflowOnPath } from '../lib/paths';
 import { lastRunFailed, type WorkflowRow } from '../lib/workflowList';
@@ -20,12 +21,14 @@ function Acting({
   kind,
   title,
   to,
+  target,
   on,
   note,
 }: {
   readonly kind: 'Rule' | 'Workflow';
   readonly title: string;
   readonly to: string;
+  readonly target: LogicFlowTarget;
   readonly on: boolean;
   readonly note: string;
 }) {
@@ -36,15 +39,16 @@ function Acting({
         <Icon className="size-3.5" aria-hidden="true" />
         {kind}
       </span>
-      <Link
-        to={to}
+      <LogicFlowLink
+        target={target}
+        fallbackTo={to}
         className={cn(
           focusRing,
           'min-w-0 font-medium wrap-anywhere text-accent underline-offset-2 hover:underline',
         )}
       >
         {title}
-      </Link>
+      </LogicFlowLink>
       <OnOffChip on={on} />
       {note && <span className={cn(chromeText.xs, 'text-ink3')}>{note}</span>}
     </li>
@@ -63,6 +67,7 @@ export function ActingWorkflow({
       kind="Workflow"
       title={workflow.name}
       to={workflowDesignerPath(workflow.id)}
+      target={{ kind: 'workflow', id: workflow.id, title: workflow.name }}
       on={workflow.enabled}
       note={[note, lastRunFailed(workflow) ? 'Its last run failed' : ''].filter(Boolean).join('. ')}
     />
@@ -140,6 +145,7 @@ export function HappeningItem({
                 kind="Rule"
                 title={rule.title === when ? 'Your rule' : rule.title}
                 to={ruleStudioPath(rule.key)}
+                target={{ kind: 'rule', id: rule.key, title: rule.title, subtitle: when }}
                 on={on}
                 note={note}
               />

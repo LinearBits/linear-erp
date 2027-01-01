@@ -23,6 +23,7 @@ import { KpiStripSkeleton, LoadFailed as StripLoadFailed } from '@erp/components
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, NoMatches } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ErpStack, ErpSwitch, ErpToolbar, SplitView, ViewToggle } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
@@ -327,6 +328,15 @@ export default function ApprovalsInboxPage() {
       description="Requests waiting for a decision, where each stands in its chain. j / k to move, a to approve, r to reject, o to open the record."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'approval.route',
+              title: 'Approval routing rule',
+            }}
+          >
+            Routing rule flow
+          </LogicFlowButton>
           <RefreshButton
             loading={reads.some((read) => read.loading)}
             onClick={reloadAll}

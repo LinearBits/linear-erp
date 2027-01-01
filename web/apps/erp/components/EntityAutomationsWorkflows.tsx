@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PencilIcon, PlayIcon, PlusIcon, WorkflowIcon } from 'lucide-react';
+import { GitForkIcon, PencilIcon, PlayIcon, PlusIcon, WorkflowIcon } from 'lucide-react';
 import { Btn, EmptyState, useToast } from '@linearbits/sdk/ui';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { useErpCompanyId } from '@erp/hooks/useErpSession';
@@ -14,6 +14,7 @@ import {
 import { startWorkflow } from './automationRecord';
 import { runWords, triggerWords } from './automationWords';
 import { ButtonLink } from './ButtonLink';
+import { LogicFlowButton } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationRead,
@@ -111,6 +112,13 @@ export function WorkflowsSection({
                     note={workflowNote(workflow, entity)}
                     actions={
                       <>
+                        <LogicFlowButton
+                          target={{ kind: 'workflow', id: workflow.id, title: workflow.name }}
+                          label={`View flow for ${workflow.name}`}
+                          icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+                        >
+                          View flow
+                        </LogicFlowButton>
                         {recordId && workflow.enabled && access.runWorkflows && (
                           <Btn
                             size="xs"
@@ -124,6 +132,7 @@ export function WorkflowsSection({
                         )}
                         <ButtonLink
                           size="xs"
+                          variant="quiet"
                           to={workflowDesignerPath(workflow.id)}
                           aria-label={`${mayEdit ? 'Edit' : 'Open'} ${workflow.name}`}
                           icon={

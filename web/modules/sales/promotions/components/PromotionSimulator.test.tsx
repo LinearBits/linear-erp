@@ -6,7 +6,10 @@ import { PromotionSimulator } from './PromotionSimulator';
 
 const callErpFunction = vi.hoisted(() => vi.fn());
 
-vi.mock('@erp-platform/api/client', () => ({ callErpFunction }));
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
+  callErpFunction,
+}));
 vi.mock('@erp/hooks/useRefLabels', () => ({
   useRefLabels: () => new Map([['promo-1', 'Winter sale']]),
 }));

@@ -17,6 +17,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { CopyButton } from '@erp/components/CopyButton';
 import { useAutomationAccess } from '@erp/components/automationAccess';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText, formatPoints } from '../lib/loyaltyHub';
@@ -251,8 +252,22 @@ export function PointsSimulatorSheet({
         </div>
         {editRules && (
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <ButtonLink to={ruleStudioPath('loyalty.calculate')}>Edit earn rule</ButtonLink>
-            <ButtonLink to={ruleStudioPath('loyalty.validate_redemption')}>
+            <LogicFlowButton target={{ kind: 'rule', id: 'loyalty.calculate', title: 'Loyalty earn rule' }}>
+              Earn rule flow
+            </LogicFlowButton>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'loyalty.validate_redemption',
+                title: 'Loyalty redemption rule',
+              }}
+            >
+              Redemption flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.calculate')}>
+              Edit earn rule
+            </ButtonLink>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.validate_redemption')}>
               Edit redemption rule
             </ButtonLink>
           </div>

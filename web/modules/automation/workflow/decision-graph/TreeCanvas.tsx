@@ -1,19 +1,26 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Controls,
   MarkerType,
+  MiniMap,
+  Panel,
   ReactFlow,
+  useReactFlow,
   type Edge,
   type EdgeChange,
   type NodeChange,
 } from '@xyflow/react';
+import { LayoutGridIcon, Maximize2Icon } from 'lucide-react';
+import { Btn, cn } from '@linearbits/sdk/ui';
 import { CanvasDotBackground } from '@erp/components/workflowCanvas/canvasDotGrid';
 import type { RuleVocabulary } from '../lib/ruleFields';
+import { layoutDecisionGraph } from './flowLayout';
 import type { DecisionGraph } from './graph';
 import { canRemove, connect, removeNode, replaceNode } from './graphEdit';
 import { STEP_NODE_TYPES, type StepCard } from './GraphNodes';
 import { EMPTY_PATH, type TracePath, type TraceStep } from './trace';
 import type { StepProblem } from './treeProblems';
+import '@xyflow/react/dist/style.css';
 import '@erp/components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
@@ -31,6 +38,69 @@ const sameSizes = (was: Sizes, sized: Sizes) =>
     ([id, size]) => was[id]?.width === size.width && was[id]?.height === size.height,
   );
 
+function TreeCanvasActions({
+  graph,
+  onLayout,
+  fitKey,
+}: {
+  readonly graph: DecisionGraph;
+  readonly onLayout?: ((next: DecisionGraph) => void) | undefined;
+  readonly fitKey?: string | number | undefined;
+}) {
+  const { fitView } = useReactFlow();
+  const [layingOut, setLayingOut] = useState(false);
+
+  useEffect(() => {
+    if (fitKey === undefined) return;
+    const frame = requestAnimationFrame(() => {
+      void fitView(FIT_OPTIONS);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [fitKey, fitView]);
+
+  const arrange = async () => {
+    if (!onLayout || layingOut) return;
+    setLayingOut(true);
+    try {
+      const next = await layoutDecisionGraph(graph);
+      onLayout(next);
+      requestAnimationFrame(() => {
+        void fitView(FIT_OPTIONS);
+      });
+    } finally {
+      setLayingOut(false);
+    }
+  };
+
+  return (
+    <Panel position="top-right" className="flex items-center gap-1">
+      {onLayout && graph.nodes.length > 1 && (
+        <Btn
+          type="button"
+          size="xs"
+          variant="ghost"
+          loading={layingOut}
+          aria-label="Clean up layout"
+          icon={<LayoutGridIcon className="size-3" aria-hidden="true" />}
+          onClick={() => void arrange()}
+        >
+          Auto-layout
+        </Btn>
+      )}
+      <Btn
+        type="button"
+        size="xs"
+        variant="ghost"
+        aria-label="Fit tree to view"
+        icon={<Maximize2Icon className="size-3" aria-hidden="true" />}
+        onClick={() => void fitView(FIT_OPTIONS)}
+      >
+        Fit
+      </Btn>
+    </Panel>
+  );
+}
+
 /** The tree as a picture whose steps can be moved, linked and taken away. */
 export function TreeCanvas({
   graph,
@@ -41,6 +111,9 @@ export function TreeCanvas({
   selectedId = null,
   onSelect,
   onChange,
+  onAutoLayout,
+  fitKey,
+  className,
 }: {
   readonly graph: DecisionGraph;
   readonly words: RuleVocabulary;
@@ -52,6 +125,11 @@ export function TreeCanvas({
   readonly onSelect?: ((id: string | null) => void) | undefined;
   /** Absent where the picture is only looked at. */
   readonly onChange?: ((next: DecisionGraph) => void) | undefined;
+  /** Optional handler to tidy positions on the canvas (editable or local view layout). */
+  readonly onAutoLayout?: ((next: DecisionGraph) => void) | undefined;
+  /** Changes trigger a smooth fit-view pass. */
+  readonly fitKey?: string | number | undefined;
+  readonly className?: string | undefined;
 }) {
   const editable = onChange !== undefined;
   // The canvas measures each card once; handing it back keeps the library from
@@ -134,7 +212,10 @@ export function TreeCanvas({
 
   return (
     <div
-      className="h-[28rem] overflow-hidden rounded-[var(--radius)] border border-edge bg-panel2"
+      className={cn(
+        'h-[28rem] overflow-hidden rounded-[var(--radius)] border border-edge bg-panel2',
+        className,
+      )}
       data-testid="decision-tree-canvas"
     >
       <ReactFlow<StepCard, Edge>
@@ -148,6 +229,7 @@ export function TreeCanvas({
         onConnect={(link) =>
           onChange?.(connect(graph, link.source, link.target, link.sourceHandle))
         }
+        onNodeClick={(_event, node) => onSelect?.(node.id)}
         onPaneClick={() => onSelect?.(null)}
         fitView
         fitViewOptions={FIT_OPTIONS}
@@ -164,6 +246,19 @@ export function TreeCanvas({
       >
         <CanvasDotBackground />
         <Controls showInteractive={false} position="bottom-left" />
+        {graph.nodes.length > 4 && (
+          <MiniMap
+            position="bottom-right"
+            pannable
+            zoomable
+            className="!bg-panel !border !border-edge !rounded-[var(--radius)] max-sm:hidden"
+          />
+        )}
+        <TreeCanvasActions
+          graph={graph}
+          onLayout={onAutoLayout ?? (editable ? onChange : undefined)}
+          fitKey={fitKey}
+        />
       </ReactFlow>
     </div>
   );

@@ -22,6 +22,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -245,6 +246,24 @@ export default function CollectionsPage() {
       description="Who to chase for payment first."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'finance.payment_terms',
+              title: 'Payment terms rule',
+            }}
+          >
+            Payment terms flow
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'finance.payment_allocation',
+              title: 'Payment allocation rule',
+            }}
+          >
+            Allocation flow
+          </LogicFlowButton>
           <ButtonLink size="sm" variant="quiet" to={financePath('ar-aging')}>
             Receivables aging
           </ButtonLink>

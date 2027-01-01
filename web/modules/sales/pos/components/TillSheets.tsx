@@ -22,6 +22,7 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import { currencyDecimals, parseAmount } from '../lib/checkout';
 import { countedTotal, type DenominationCount } from '../lib/denominations';
@@ -258,11 +259,24 @@ export function OpenTillSheet({
         <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {openPolicy.data && (!openPolicy.data.allowed || openPolicy.data.requireManager) && (
-        <p className={cn(chromeText.xs, openPolicy.data.allowed ? 'text-warn' : 'text-bad')}>
-          {openPolicy.data.rejectionReason ||
-            (openPolicy.data.requireManager
-              ? 'Opening policy requires manager verification for this float.'
-              : 'Session opening is restricted by store policy.')}
+        <p
+          className={cn(
+            chromeText.xs,
+            'flex flex-wrap items-center gap-x-2 gap-y-1',
+            openPolicy.data.allowed ? 'text-warn' : 'text-bad',
+          )}
+        >
+          <span>
+            {openPolicy.data.rejectionReason ||
+              (openPolicy.data.requireManager
+                ? 'Opening policy requires manager verification for this float.'
+                : 'Session opening is restricted by store policy.')}
+          </span>
+          <LogicFlowInlineLink
+            target={{ kind: 'rule', id: 'pos.session.open', title: 'Till open policy' }}
+          >
+            View rule flow
+          </LogicFlowInlineLink>
         </p>
       )}
     </SheetForm>

@@ -5,6 +5,7 @@ import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import { currencyDecimals, parseAmount } from '../lib/checkout';
@@ -222,11 +223,24 @@ export function TillCommandOpenForm({
           )}
         </div>
         {openPolicy.data && (!openPolicy.data.allowed || openPolicy.data.requireManager) && (
-          <p className={cn(chromeText.xs, openPolicy.data.allowed ? 'text-warn' : 'text-bad')}>
-            {openPolicy.data.rejectionReason ||
-              (openPolicy.data.requireManager
-                ? 'Opening policy requires manager PIN verification for this float.'
-                : 'Session opening is restricted by store policy.')}
+          <p
+            className={cn(
+              chromeText.xs,
+              'flex flex-wrap items-center gap-x-2 gap-y-1',
+              openPolicy.data.allowed ? 'text-warn' : 'text-bad',
+            )}
+          >
+            <span>
+              {openPolicy.data.rejectionReason ||
+                (openPolicy.data.requireManager
+                  ? 'Opening policy requires manager PIN verification for this float.'
+                  : 'Session opening is restricted by store policy.')}
+            </span>
+            <LogicFlowInlineLink
+              target={{ kind: 'rule', id: 'pos.session.open', title: 'Till open policy' }}
+            >
+              View rule flow
+            </LogicFlowInlineLink>
           </p>
         )}
         <Field label="Shift note" dense>

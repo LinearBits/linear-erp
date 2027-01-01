@@ -2,6 +2,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SlidersHorizontalIcon } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { AdjustStockSheet, type AdjustStockSheetProps } from './AdjustStockSheet';
 
@@ -23,7 +24,20 @@ export default function AdjustStockPage() {
       eyebrow="Inventory"
       title="Adjust stock"
       description="Add stock or write it off by hand. Physical recounts go through stock counts instead."
-      actions={<RecordAutomationBar entity="StockAdjustment" />}
+      actions={
+        <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'inventory.adjustment_policy',
+              title: 'Stock adjustment policy',
+            }}
+          >
+            Adjustment policy flow
+          </LogicFlowButton>
+          <RecordAutomationBar entity="StockAdjustment" />
+        </>
+      }
     >
       <AdjustStockSheet
         open

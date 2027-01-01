@@ -23,6 +23,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { StatusMix } from '@erp/components/charts/StatusMix';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { NewButton } from '@erp/components/NewButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -183,6 +184,15 @@ export default function SubscriptionsHubPage() {
       description="Recurring revenue, renewals coming up, and who paused or left."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'subscriptions.dunning_policy',
+              title: 'Subscription dunning policy',
+            }}
+          >
+            Dunning policy flow
+          </LogicFlowButton>
           <RefreshButton loading={data.loading} onClick={data.reload} updatedAt={data.updatedAt} />
           {can('customer_subscriptions:create') && (
             <NewButton noun="subscription" to={`${list}?new=1`} />

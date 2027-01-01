@@ -1,8 +1,16 @@
 import { memo, useContext } from 'react';
 import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
-import { CheckCircle2Icon, Loader2Icon, LockIcon, TriangleAlertIcon } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  GitForkIcon,
+  Loader2Icon,
+  LockIcon,
+  TriangleAlertIcon,
+} from 'lucide-react';
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
+import { useAutomationAccess } from '@erp/components/automationAccess';
+import { useLogicFlow, type LogicFlowTarget } from '@erp/components/logicFlowContext';
 import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
 import type { WorkflowNode } from '../lib/types';
@@ -13,6 +21,31 @@ import { StepFlagsContext } from './stepFlags';
 
 /** Entry and plain exit sit level with the header icon, like n8n's ports. */
 const HEADER_PORT = { top: 30 } as const;
+
+function NodeFlowLink({ target, title }: { readonly target: LogicFlowTarget; readonly title: string }) {
+  const access = useAutomationAccess();
+  const flow = useLogicFlow();
+  if (!flow.available || !access.rules) return null;
+  return (
+    <div className="border-t border-edge px-3 py-1.5">
+      <button
+        type="button"
+        className={cn(
+          nodeText.xs,
+          'nodrag nopan inline-flex items-center gap-1 font-medium text-[var(--eh-ink)] hover:underline',
+        )}
+        aria-label={`View logic flow for ${title}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          flow.openLogicFlow(target);
+        }}
+      >
+        <GitForkIcon aria-hidden="true" className="size-3 shrink-0" />
+        <span>{target.kind === 'table' ? 'View decision tree' : 'View rule flow'}</span>
+      </button>
+    </div>
+  );
+}
 
 /**
  * One workflow step (`.panel-node` in `@erp/components/canvas.css`: soft shadow, a
@@ -27,6 +60,21 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   const kind = stepKindLabel(type, data);
   useExitHandles(id, `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`);
   const flag = useContext(StepFlagsContext).get(id);
+  const flow = useLogicFlow();
+  const rawRuleKey =
+    data.actionType === 'business_rule' && typeof data.params?.['ruleKey'] === 'string'
+      ? data.params['ruleKey'].trim()
+      : '';
+  const rawTableId =
+    data.actionType === 'decision_table' && typeof data.params?.['tableId'] === 'string'
+      ? data.params['tableId'].trim()
+      : '';
+  const linkedTarget: LogicFlowTarget | null =
+    flow.available && rawRuleKey
+      ? { kind: 'rule', id: rawRuleKey, title }
+      : flow.available && rawTableId
+        ? { kind: 'table', id: rawTableId, title }
+        : null;
 
   return (
     <div
@@ -106,6 +154,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
       >
         <span className="line-clamp-2">{stepSummary(type, data)}</span>
       </p>
+      {linkedTarget && <NodeFlowLink target={linkedTarget} title={title} />}
       {exits.plain && (
         <Handle
           type="source"

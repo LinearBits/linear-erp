@@ -12,6 +12,7 @@ function Page() {
 
 vi.mock('@erp/shell/moduleRegistry', () => ({
   ERP_MODULES: [],
+  loadLogicFlowDialog: vi.fn(),
   loadPosCustomerScreenPage: vi.fn(),
   loadPosTerminalPage: vi.fn(),
   loadSharedWorkflowPage: vi.fn(),

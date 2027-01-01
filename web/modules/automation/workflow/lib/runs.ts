@@ -5,7 +5,7 @@ import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import type { RunStart } from './runSubject';
 import { startWords } from './startEvents';
 import { MANUAL_EVENT } from './stepKinds';
-import type { BackendNode } from './types';
+import type { BackendEdge, BackendNode } from './types';
 import { finiteNumber, objects, record, text } from './value';
 import { tenantPath } from './workflowApi';
 
@@ -201,6 +201,7 @@ export interface WorkflowRun {
   /** List rows carry no steps; `GET /executions/{id}` does. */
   readonly steps: readonly RunStepRecord[];
   readonly definition: readonly BackendNode[];
+  readonly definitionEdges?: readonly BackendEdge[] | undefined;
 }
 
 function nonEmpty(value: unknown): Readonly<Record<string, unknown>> | null {
@@ -266,6 +267,9 @@ export function parseRun(value: unknown): WorkflowRun | null {
       .filter((step): step is RunStepRecord => step !== null),
     definition: objects<BackendNode>(record(row['workflowDefinition'])['nodes']).filter(
       (node) => text(node.id) !== '',
+    ),
+    definitionEdges: objects<BackendEdge>(record(row['workflowDefinition'])['edges']).filter(
+      (edge) => text(edge.source) !== '' && text(edge.target) !== '',
     ),
   };
 }

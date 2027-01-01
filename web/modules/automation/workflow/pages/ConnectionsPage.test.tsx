@@ -45,6 +45,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+  useErpSession: () => ({ status: 'idle', epoch: 0 }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

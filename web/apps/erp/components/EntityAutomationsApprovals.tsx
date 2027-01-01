@@ -13,6 +13,7 @@ import {
 } from './automationIndex';
 import { withArticle } from './automationWords';
 import { ButtonLink } from './ButtonLink';
+import { LogicFlowInlineLink } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationNote,
@@ -100,7 +101,17 @@ export function ApprovalsSection({
         {(list) =>
           list.length === 0 ? (
             <AutomationNote>
-              {`No chain covers ${records}. The built-in rule “Approval routing” says who approves one.`}
+              {`No chain covers ${records}. The built-in rule “`}
+              <LogicFlowInlineLink
+                target={{
+                  kind: 'rule',
+                  id: 'approval.route',
+                  title: 'Approval routing',
+                }}
+              >
+                Approval routing
+              </LogicFlowInlineLink>
+              {`” says who approves one.`}
             </AutomationNote>
           ) : (
             <AutomationList label="Approval chains">

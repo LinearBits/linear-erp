@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -132,14 +133,16 @@ describe('CartDiscountSheet', () => {
   it('asks before Cancel drops a changed discount', () => {
     const onClose = vi.fn();
     render(
-      <CartDiscountSheet
-        discount={null}
-        left={50}
-        currency="USD"
-        decimals={2}
-        onApply={vi.fn()}
-        onClose={onClose}
-      />,
+      <MemoryRouter>
+        <CartDiscountSheet
+          discount={null}
+          left={50}
+          currency="USD"
+          decimals={2}
+          onApply={vi.fn()}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
     );
     fireEvent.change(screen.getByRole('textbox', { name: 'Percent off' }), {
       target: { value: '5' },

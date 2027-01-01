@@ -9,6 +9,7 @@ import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useAutomationAccess } from '@erp/components/automationAccess';
 import { fetchRuleIndex } from '@erp/components/automationIndex';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
 
 const LOYALTY = ['loyalty'] as const;
@@ -79,13 +80,22 @@ export function MoveMembersUpButton({ tiersAskPoints }: { readonly tiersAskPoint
 
   return (
     <>
-      <Btn
-        variant="quiet"
-        icon={<TrendingUpIcon aria-hidden="true" className="size-3.5" />}
-        onClick={() => setOpen(true)}
-      >
-        {ownRule ? 'Move members' : 'Move members up'}
-      </Btn>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <Btn
+          variant="quiet"
+          icon={<TrendingUpIcon aria-hidden="true" className="size-3.5" />}
+          onClick={() => setOpen(true)}
+        >
+          {ownRule ? 'Move members' : 'Move members up'}
+        </Btn>
+        {ownRule && (
+          <LogicFlowInlineLink
+            target={{ kind: 'rule', id: TIER_RULE, title: 'Membership tier policy' }}
+          >
+            View tier rule
+          </LogicFlowInlineLink>
+        )}
+      </span>
       <ConfirmDialog
         open={open}
         title={ownRule ? 'Move members by your tier rule?' : 'Move members up by their points?'}

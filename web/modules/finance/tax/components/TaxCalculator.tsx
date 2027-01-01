@@ -6,6 +6,7 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import type { TaxCalculatorInputs } from '../hooks/useTaxCalculatorInputs';
 import { formatPercent } from '../lib/format';
 import { quoteTax, type TaxRuleRow, type ZoneCoverage } from '../lib/taxCoverage';
@@ -259,7 +260,12 @@ export function TaxCalculator({
                 `Total with tax: ${money(quote.gross)}`,
               ].join('\n')}
             />
-            <ButtonLink to={ruleStudioPath('tax.determine_rate')}>Tax policy</ButtonLink>
+            <LogicFlowButton target={{ kind: 'rule', id: 'tax.determine_rate', title: 'Tax rate policy' }}>
+              Tax policy flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('tax.determine_rate')}>
+              Tax policy
+            </ButtonLink>
           </div>
         </dl>
       ) : zones.length === 0 ? (

@@ -20,6 +20,7 @@ import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/C
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useListCursor } from '@erp/components/pageKeys';
@@ -154,6 +155,15 @@ export default function BudgetVsActualPage() {
       description="Each approved budget line against what the ledger shows for its account over its period, and what purchase orders have committed."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'budgeting.overage_policy',
+              title: 'Budget overage policy',
+            }}
+          >
+            Overage policy flow
+          </LogicFlowButton>
           <ButtonLink size="sm" variant="quiet" to={budgetingPath('budgets')}>
             Budgets
           </ButtonLink>

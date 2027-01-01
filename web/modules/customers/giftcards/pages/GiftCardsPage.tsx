@@ -18,6 +18,7 @@ import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { LoadFailed as SectionFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { useListCursor } from '@erp/components/pageKeys';
@@ -263,6 +264,7 @@ export default function GiftCardsPage() {
       description="Cards sold or given, what is still owed on them, and every top up. A card’s value moves only through its ledger."
       actions={
         <>
+          <LogicFlowButton target={{ kind: 'rule', id: 'promotions.gift_card.rules', title: 'Gift card rules' }}>Gift card rules flow</LogicFlowButton>
           <ButtonLink
             to={erpModulePath('giftcards', 'ledger')}
             variant="quiet"

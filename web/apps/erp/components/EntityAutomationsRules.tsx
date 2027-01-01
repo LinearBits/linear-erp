@@ -1,4 +1,4 @@
-import { PlusIcon, SparklesIcon } from 'lucide-react';
+import { GitForkIcon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Accordion, AccordionItem, chromeText, cn } from '@linearbits/sdk/ui';
 import { RECORD_AUTOMATION_KEY } from '@erp/hooks/automationSync';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -15,6 +15,7 @@ import {
   type RulePlace,
 } from './automationIndex';
 import { ButtonLink } from './ButtonLink';
+import { LogicFlowButton } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationNote,
@@ -35,14 +36,29 @@ export function RuleRow({ rule }: { readonly rule: RuleIndexEntry }) {
       chip={<OnOffChip on={state.on} />}
       note={state.note}
       actions={
-        <ButtonLink
-          size="xs"
-          to={ruleStudioPath(rule.key)}
-          aria-label={`Open ${rule.title}`}
-          icon={<SparklesIcon className="size-3" aria-hidden="true" />}
-        >
-          Open
-        </ButtonLink>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: rule.key,
+              title: rule.title,
+              subtitle: rule.when || undefined,
+            }}
+            label={`View logic flow for ${rule.title}`}
+            icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+          >
+            View flow
+          </LogicFlowButton>
+          <ButtonLink
+            size="xs"
+            variant="quiet"
+            to={ruleStudioPath(rule.key)}
+            aria-label={`Open ${rule.title}`}
+            icon={<SparklesIcon className="size-3" aria-hidden="true" />}
+          >
+            Open
+          </ButtonLink>
+        </span>
       }
     />
   );

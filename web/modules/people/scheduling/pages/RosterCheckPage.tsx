@@ -18,6 +18,7 @@ import { RosterCoverSheet } from '../components/RosterCoverSheet';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -205,11 +206,22 @@ export default function RosterCheckPage() {
       title="Roster check"
       description="Rest, hours and leave across a schedule, and who can cover a shift."
       actions={
-        <RefreshButton
-          loading={check.loading || schedules.loading}
-          onClick={refresh}
-          updatedAt={check.updatedAt}
-        />
+        <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'scheduling.roster_policy',
+              title: 'Roster policy',
+            }}
+          >
+            Roster policy flow
+          </LogicFlowButton>
+          <RefreshButton
+            loading={check.loading || schedules.loading}
+            onClick={refresh}
+            updatedAt={check.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>

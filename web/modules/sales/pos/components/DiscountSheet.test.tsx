@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ApprovalNeed } from '../lib/approval';
 import { LineSheet } from './DiscountSheet';
 
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpRole: () => 'cashier' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpRole: () => 'cashier',
+  useErpCan: () => () => true,
+}));
 const policy = vi.hoisted(() => ({
   data: null as { requiresManagerPin: boolean; rule?: ApprovalNeed['rule'] } | null,
 }));
@@ -31,18 +35,20 @@ afterEach(cleanup);
 function openLine(askRemoval: boolean) {
   const onRemove = vi.fn();
   render(
-    <LineSheet
-      line={{ key: 'l-1', productId: 'p-1', name: 'Tea', quantity: 2, tax: null }}
-      unitPrice={50}
-      session={{ id: 'sess-1' }}
-      currency="USD"
-      decimals={2}
-      pricesIncludeTax
-      askRemoval={askRemoval}
-      onApply={vi.fn()}
-      onRemove={onRemove}
-      onClose={vi.fn()}
-    />,
+    <MemoryRouter>
+      <LineSheet
+        line={{ key: 'l-1', productId: 'p-1', name: 'Tea', quantity: 2, tax: null }}
+        unitPrice={50}
+        session={{ id: 'sess-1' }}
+        currency="USD"
+        decimals={2}
+        pricesIncludeTax
+        askRemoval={askRemoval}
+        onApply={vi.fn()}
+        onRemove={onRemove}
+        onClose={vi.fn()}
+      />
+    </MemoryRouter>,
   );
   return onRemove;
 }

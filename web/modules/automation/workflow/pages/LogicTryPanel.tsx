@@ -54,6 +54,7 @@ export function LogicTryPanel({
   mayEdit,
   busy,
   onShow,
+  onViewFlow,
   onSave,
   onExecute,
 }: {
@@ -72,6 +73,8 @@ export function LogicTryPanel({
   readonly mayEdit: boolean;
   readonly busy: boolean;
   readonly onShow: (row?: DecidingRow) => void;
+  /** Optional in-place flow jump when rendered inside LogicFlowDialog. */
+  readonly onViewFlow?: (() => void) | undefined;
   readonly onSave: () => void;
   readonly onExecute: (told: Readonly<Record<string, unknown>>) => Promise<boolean>;
 }) {
@@ -206,11 +209,13 @@ export function LogicTryPanel({
             <Alert tone="bad">{error}</Alert>
           ) : last ? (
             <LogicTryOutcome
+              ruleKey={ruleKey}
               last={last}
               words={words}
               ruleWords={ruleWords}
               stale={stale}
               onShow={onShow}
+              onViewFlow={onViewFlow}
             />
           ) : (
             <p className={cn(chromeText.sm, 'm-0 text-ink3')}>

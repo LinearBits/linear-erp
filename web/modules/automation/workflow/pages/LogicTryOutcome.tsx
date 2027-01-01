@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
-import { ArrowRightIcon, CheckCircle2Icon, CircleSlashIcon, UserCheckIcon } from 'lucide-react';
+import { ArrowRightIcon, CheckCircle2Icon, CircleSlashIcon, GitForkIcon, UserCheckIcon } from 'lucide-react';
 import { Accordion, AccordionItem, Btn, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { formatList } from '@erp/kit/format';
 import { JsonBlock } from '../components/JsonBlock';
@@ -191,12 +192,15 @@ function OnlyTheTable({ answer }: { readonly answer: RuleAnswer }) {
 
 /** What the last try said, in words: the decision, the row that made it, and what it was told. */
 export function LogicTryOutcome({
+  ruleKey,
   last,
   words,
   ruleWords,
   stale,
   onShow,
+  onViewFlow,
 }: {
+  readonly ruleKey?: string | undefined;
   readonly last: RuleTry;
   readonly words: RuleVocabulary;
   /** The words of the rule as a whole, for a try of all its steps. */
@@ -205,6 +209,8 @@ export function LogicTryOutcome({
   readonly stale: boolean;
   /** Shows the rule at the row that decided, or where it starts. */
   readonly onShow: (row?: DecidingRow) => void;
+  /** When inside LogicFlowDialog, switches the current frame to Flow with this trace instead of pushing a duplicate frame. */
+  readonly onViewFlow?: (() => void) | undefined;
 }) {
   const { trial, answer, trace, doc, graph, whole } = last;
   const matched = useMemo(() => matchedRows(trace), [trace]);
@@ -230,14 +236,38 @@ export function LogicTryOutcome({
       {!graph && <DecidingRows doc={doc} matched={matched} words={words} />}
       {graph && trace.length > 0 && <TraceSteps trace={trace} graph={graph} words={words} />}
       {!stale && (rows.length > 0 || (graph !== null && trace.length > 0)) && (
-        <Btn
-          size="xs"
-          variant="ghost"
-          icon={<ArrowRightIcon aria-hidden="true" className="size-3 rtl:rotate-180" />}
-          onClick={() => onShow(rows[0])}
-        >
-          Show it in the rule
-        </Btn>
+        <div className="flex flex-wrap items-center gap-2">
+          <Btn
+            size="xs"
+            variant="ghost"
+            icon={<ArrowRightIcon aria-hidden="true" className="size-3 rtl:rotate-180" />}
+            onClick={() => onShow(rows[0])}
+          >
+            Show it in the rule
+          </Btn>
+          {ruleKey && trace.length > 0 &&
+            (onViewFlow ? (
+              <Btn
+                size="xs"
+                variant="ghost"
+                icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+                onClick={onViewFlow}
+              >
+                View path on canvas
+              </Btn>
+            ) : (
+              <LogicFlowButton
+                icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+                target={{
+                  kind: 'rule',
+                  id: ruleKey,
+                  trace,
+                }}
+              >
+                View path on canvas
+              </LogicFlowButton>
+            ))}
+        </div>
       )}
       {trial && (
         <Accordion>

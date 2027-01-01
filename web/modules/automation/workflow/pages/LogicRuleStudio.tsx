@@ -7,6 +7,7 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { Segments, type SegmentOption } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -241,6 +242,18 @@ export function LogicRuleStudio({
           <ButtonLink to={erpModulePath('workflow', 'logic')}>All rules</ButtonLink>
           {bundle && !read.error && !read.lastError && (
             <>
+              <LogicFlowButton
+                target={{
+                  kind: 'rule',
+                  id: ruleKey,
+                  title,
+                  subtitle: when || undefined,
+                  trace:
+                    trying.last && trying.last.trace.length > 0 ? trying.last.trace : undefined,
+                }}
+              >
+                View flow canvas
+              </LogicFlowButton>
               <CopyButton value={ruleKey} text="Copy rule key" />
               {mayTry && Object.keys(bundle.sample).length > 0 && (
                 <CopyButton
@@ -354,6 +367,7 @@ export function LogicRuleStudio({
           )}
           {words && shown === 'revisions' && (
             <RevisionsTab
+              ruleKey={ruleKey}
               versions={reads.revisions.data}
               read={reads.revisions}
               words={words}

@@ -4,7 +4,7 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { linePicksText } from '@erp/kit/trackingPicks';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpApiError } from '@erp-platform/api/http';
-import { ruleBehind } from '@erp-platform/api/ruleRefusal';
+import { noticeRuleRefusal, ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import {
   approvalNeedFrom,
@@ -362,9 +362,13 @@ export function useCheckout({
         paymentAmounts: paymentAmounts(entries, summary.change, decimals),
       });
       if (policy && !policy.valid) {
-        setPayError(
-          policy.rejectionReason || 'Checkout blocked by POS checkout validation policy.',
-        );
+        const message =
+          policy.rejectionReason || 'Checkout blocked by POS checkout validation policy.';
+        noticeRuleRefusal(message, {
+          rule: 'pos.checkout.validate',
+          rule_title: 'Checkout validation policy',
+        });
+        setPayError(message);
         return;
       }
       if (!scopeIsCurrent(scope))

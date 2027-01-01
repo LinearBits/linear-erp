@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -48,7 +49,11 @@ afterEach(() => {
 
 const show = () => {
   const onChanged = vi.fn();
-  render(<CancellationPanel recordId="a1" onChanged={onChanged} />);
+  render(
+    <MemoryRouter>
+      <CancellationPanel recordId="a1" onChanged={onChanged} />
+    </MemoryRouter>,
+  );
   return onChanged;
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));

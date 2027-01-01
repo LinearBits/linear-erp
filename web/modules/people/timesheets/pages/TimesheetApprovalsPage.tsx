@@ -23,6 +23,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -219,6 +220,15 @@ export default function TimesheetApprovalsPage() {
       description="Submitted timesheets week by week, with their hours. Approved hours pay hourly staff in the next payroll run."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'timesheets.overtime_policy',
+              title: 'Overtime policy',
+            }}
+          >
+            Overtime policy flow
+          </LogicFlowButton>
           {actionable.length > 0 && (
             <Btn
               variant="primary"

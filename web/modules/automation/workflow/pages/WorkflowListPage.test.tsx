@@ -61,6 +61,7 @@ vi.mock('../lib/runs', async (importOriginal) => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+  useErpSession: () => ({ status: 'idle', epoch: 0 }),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({

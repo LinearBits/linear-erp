@@ -17,6 +17,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpDialog } from '@erp/components/ErpDialog';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 
 const PROMOTION_REF: readonly ErpEntityField[] = [
   { key: 'promotion_id', label: 'Promotion', type: 'ref', refEntity: 'Promotion' },
@@ -313,8 +314,24 @@ export function PromotionSimulator({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2.5 text-xs">
-            <ButtonLink to={ruleStudioPath('promotions.apply')}>Edit apply policy</ButtonLink>
-            <ButtonLink to={ruleStudioPath('promotions.stack_policy')}>Edit stack policy</ButtonLink>
+            <LogicFlowButton target={{ kind: 'rule', id: 'promotions.apply', title: 'Promotions apply policy' }}>
+              Apply policy flow
+            </LogicFlowButton>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'promotions.stack_policy',
+                title: 'Promotions stack policy',
+              }}
+            >
+              Stack policy flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('promotions.apply')}>
+              Edit apply policy
+            </ButtonLink>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('promotions.stack_policy')}>
+              Edit stack policy
+            </ButtonLink>
           </div>
         </div>
       </form>

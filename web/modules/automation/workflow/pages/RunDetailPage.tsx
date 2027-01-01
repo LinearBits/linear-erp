@@ -16,6 +16,7 @@ import { CopyButton } from '@erp/components/CopyButton';
 import { ErpLoading } from '@erp/components/ErpLoading';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -225,6 +226,17 @@ export default function RunDetailPage() {
       actions={
         <>
           {back}
+          <LogicFlowButton
+            variant="ghost"
+            target={{
+              kind: 'workflow',
+              id: run.workflowId,
+              runId: run.id,
+              title: name,
+            }}
+          >
+            View on canvas
+          </LogicFlowButton>
           {run.workflowId && (
             <ButtonLink
               to={workflowDesignerPath(run.workflowId)}

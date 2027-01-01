@@ -78,9 +78,16 @@ export function ErpFormError({
           <Link
             data-rule-link
             to={rule.to}
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Opens in a new tab"
+            target={rule.open ? undefined : '_blank'}
+            rel={rule.open ? undefined : 'noopener noreferrer'}
+            title={rule.open ? 'View logic flow' : 'Opens in a new tab'}
+            onClick={(event) => {
+              if (!rule.open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                return;
+              }
+              event.preventDefault();
+              rule.open();
+            }}
             className={cn(focusRing, 'rounded-sm font-medium underline underline-offset-2')}
           >
             {rule.named ? 'See the rule' : `See the rule “${rule.title}”`}

@@ -1,5 +1,6 @@
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { workflowDesignerPath } from '@erp/components/automationPaths';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { Timestamp } from '@erp/components/Timestamp';
 import { TextLink } from '../components/links';
 import { changeWords } from '../components/RevisionList';
@@ -25,17 +26,22 @@ export function WorkflowWaitingVersion({
   const sender = mine ? 'You' : revision.submittedByName;
   return (
     <li data-row-key={revision.id} className="space-y-2 px-3 py-3">
-      <div>
-        <h3 className={cn(chromeText.sm, 'm-0 font-medium wrap-anywhere text-ink')}>
-          <TextLink to={`${workflowDesignerPath(workflowId)}?versions=1`}>{name}</TextLink>
-        </h3>
-        <p className={cn(chromeText.xs, 'm-0 mt-0.5 text-ink3')}>
-          Version {revision.version} · {sender ? `${sender} sent it` : 'Sent'}{' '}
-          <Timestamp value={revision.createdAt} />
-        </p>
-        {summary && (
-          <p className={cn(chromeText.sm, 'm-0 mt-1 wrap-anywhere text-ink')}>“{summary}”</p>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className={cn(chromeText.sm, 'm-0 font-medium wrap-anywhere text-ink')}>
+            <TextLink to={`${workflowDesignerPath(workflowId)}?versions=1`}>{name}</TextLink>
+          </h3>
+          <p className={cn(chromeText.xs, 'm-0 mt-0.5 text-ink3')}>
+            Version {revision.version} · {sender ? `${sender} sent it` : 'Sent'}{' '}
+            <Timestamp value={revision.createdAt} />
+          </p>
+          {summary && (
+            <p className={cn(chromeText.sm, 'm-0 mt-1 wrap-anywhere text-ink')}>“{summary}”</p>
+          )}
+        </div>
+        <LogicFlowButton target={{ kind: 'workflow', id: workflowId, title: name }}>
+          View on canvas
+        </LogicFlowButton>
       </div>
       <VersionChange
         workflowId={workflowId}
