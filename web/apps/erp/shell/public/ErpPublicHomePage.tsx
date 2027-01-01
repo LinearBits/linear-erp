@@ -55,7 +55,11 @@ const HERO_TRACKS: readonly {
 ];
 
 export function PublicHomePage({ embedded = false }: { readonly embedded?: boolean | undefined }) {
-  useErpPageTitle('Linear ERP — Decision-driven workflows, stock, and finance', !embedded);
+  useErpPageTitle(
+    'Linear ERP — Decision-driven workflows, stock, and finance',
+    !embedded,
+    'Put live decision tables, branching approval chains, and visual workflows in front of every order, till sale, stock move, and payroll run—backed by one double-entry ledger.',
+  );
   const { signedIn, loading } = useErpSignedIn();
   const action = usePublicWorkspaceAction();
   const [activeTrack, setActiveTrack] = useState<ErpHeroTrackId>('ledger');
@@ -132,7 +136,7 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 </div>
                 <div className="erp-site-hero__proof-item">
                   <dt className="erp-site-hero__proof-dt">Modular suites</dt>
-                  <dd className="erp-site-hero__proof-dd">19 modules · 1 ledger</dd>
+                  <dd className="erp-site-hero__proof-dd">19 module groups · 43 apps</dd>
                 </div>
                 <div className="erp-site-hero__proof-item">
                   <dt className="erp-site-hero__proof-dt">Isolation</dt>
@@ -143,13 +147,9 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
 
             <div className="erp-hero-stage">
               <div className="erp-hero-stage__frame">
-                <span className="erp-hero-stage__cast-tag">
-                  <span className="erp-hero-stage__cast-dot" aria-hidden="true" />
-                  <span>Prof. Quest · Big O City</span>
-                </span>
                 <img
                   src={profQuestHeroArt}
-                  alt="Prof. Quest, Big O City’s enthusiastic organizer, leaning over the interactive Linear ERP Decision Engine canvas"
+                  alt="Illustrated guide leaning over the interactive Linear ERP Decision Engine canvas"
                   width={370}
                   height={497}
                   fetchPriority="high"

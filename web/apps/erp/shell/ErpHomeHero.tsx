@@ -109,33 +109,33 @@ export function ErpHomeHero({
         <div
           role="group"
           aria-label="Workspace totals"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+          className="flex flex-wrap items-center gap-x-10 gap-y-4"
         >
           <Link
             to={ERP_PATHS.apps}
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3.5 rounded-[var(--radius)]',
+              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)]',
             )}
           >
-            <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
               <LayoutGridIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Modules on</span>
-              <span className="block text-lg leading-tight font-medium text-foreground tabular-nums">
-                {formatCount(modulesOnCount)}
-              </span>
-              {categorySegments.length > 1 && (
-                <span className="mt-1 block">
+              <span className="flex items-center gap-2.5">
+                <span className="text-lg leading-tight font-medium text-foreground tabular-nums">
+                  {formatCount(modulesOnCount)}
+                </span>
+                {categorySegments.length > 1 && (
                   <SegmentedBarSvg
                     segments={categorySegments}
-                    width={112}
-                    height={3}
+                    width={72}
+                    height={4}
                     title="Enabled modules by suite group"
                   />
-                </span>
-              )}
+                )}
+              </span>
             </span>
           </Link>
           <button
@@ -143,14 +143,14 @@ export function ErpHomeHero({
             type="button"
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3.5 rounded-[var(--radius)] text-start',
+              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)] text-start',
             )}
             onClick={onOpenPalette}
           >
-            <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
               <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Screens</span>
               <span className="block text-lg leading-tight font-medium text-foreground tabular-nums">
                 {formatCount(totalScreens)}
@@ -162,18 +162,25 @@ export function ErpHomeHero({
             type="button"
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3.5 rounded-[var(--radius)] text-start disabled:opacity-60',
+              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)] text-start disabled:opacity-75',
             )}
             disabled={pinnedCount === 0}
             onClick={onFocusPinned}
           >
-            <span className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
               <PinIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Pinned</span>
-              <span className="block text-lg leading-tight font-medium text-foreground tabular-nums">
-                {formatCount(pinnedCount)}
+              <span className="flex items-baseline gap-1.5">
+                <span className="text-lg leading-tight font-medium text-foreground tabular-nums">
+                  {formatCount(pinnedCount)}
+                </span>
+                {pinnedCount === 0 && (
+                  <span className={cn(chromeText.xs, 'text-foreground-lighter')}>
+                    Pin any screen
+                  </span>
+                )}
               </span>
             </span>
           </button>

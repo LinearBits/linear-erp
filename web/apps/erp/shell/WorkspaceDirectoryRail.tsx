@@ -3,6 +3,7 @@ import {
   BriefcaseBusinessIcon,
   Building2Icon,
   GlobeIcon,
+  HomeIcon,
   ServerCogIcon,
   SettingsIcon,
 } from 'lucide-react';
@@ -105,6 +106,18 @@ export function WorkspaceDirectoryRail({
     >
       <SidebarGroup label="Directory" collapsed={collapsed} hideLabel>
         <ul aria-label="Workspace directory" className="flex flex-col gap-0.5">
+          <li>
+            <RailLink
+              label="Home"
+              icon={HomeIcon}
+              href={ERP_PATHS.workspace}
+              exact
+              hue="indigo"
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onSelect={onSelect}
+            />
+          </li>
           <li>
             <RailLink
               label="Workspaces"

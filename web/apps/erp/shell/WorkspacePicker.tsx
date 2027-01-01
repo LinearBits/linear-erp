@@ -12,7 +12,6 @@ import {
   Btn,
   DialogHeader,
   DialogSection,
-  EmptyState,
   Field,
   Notice,
   PageContainer,
@@ -21,6 +20,7 @@ import {
   chromeText,
   cn,
 } from '@linearbits/sdk/ui';
+import { NoWorkspacesEmptyState } from './NoWorkspacesEmptyState';
 import { platformAdminUrl } from '@/lib/adminUrl';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useWorkspaceCreation } from './erpRuntime';
@@ -314,12 +314,14 @@ export function WorkspaceOnboardingCards({
   response,
   onOpen,
   onCreated,
+  onRetry,
   showEmptyState = true,
   className,
 }: {
   readonly response: ErpWorkspacesResponse | undefined;
   readonly onOpen: (selection: ErpWorkspaceSelection) => void;
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
+  readonly onRetry?: (() => void) | undefined;
   readonly showEmptyState?: boolean | undefined;
   readonly className?: string | undefined;
 }) {
@@ -357,14 +359,7 @@ export function WorkspaceOnboardingCards({
         response &&
         workspaces.length === 0 &&
         invitations.length === 0 &&
-        !canCreateWorkspace && (
-          <EmptyState
-            className="mt-6"
-            icon={<Building2Icon />}
-            title="No ERP workspace is linked to this account"
-            hint="Ask a workspace owner to invite the email you sign in to LinearBits with."
-          />
-        )}
+        !canCreateWorkspace && <NoWorkspacesEmptyState onRetry={onRetry} />}
     </>
   );
 }
@@ -402,7 +397,7 @@ export function WorkspacePicker({
 
   useEffect(() => {
     const previous = document.title;
-    document.title = 'Workspaces · Linear ERP';
+    document.title = 'Workspaces · LinearBits';
     return () => {
       document.title = previous;
     };
@@ -410,14 +405,25 @@ export function WorkspacePicker({
 
   return (
     <PageContainer size="default" className="py-6 sm:py-8">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="m-0 text-[22px] font-medium tracking-tight text-foreground">Workspaces</h1>
-          {workspaces.length === 0 ? (
-            <p className="mt-1 mb-0 text-[13px] text-foreground-lighter">
-              Choose a workspace or accept an invitation to open its apps and team.
-            </p>
-          ) : null}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-border-default pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="grid size-10 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light"
+          >
+            <Building2Icon className="size-4.5" strokeWidth={1.6} />
+          </span>
+          <div className="min-w-0">
+            <p className="heading-meta m-0 text-foreground-lighter">Linear ERP</p>
+            <h1 className="m-0 text-[22px] leading-tight font-medium tracking-tight text-foreground">
+              Workspaces
+            </h1>
+            {workspaces.length === 0 ? (
+              <p className="mt-0.5 mb-0 text-[13px] text-foreground-lighter">
+                Choose a workspace or accept an invitation to open its apps and team.
+              </p>
+            ) : null}
+          </div>
         </div>
         {response?.canLaunchPlatformAdmin && (
           <a
@@ -519,6 +525,7 @@ export function WorkspacePicker({
               response={response}
               onOpen={onOpen}
               onCreated={onCreated}
+              onRetry={onRetry}
               showEmptyState
             />
             <DeletedWorkspaces workspaces={response?.deletedWorkspaces ?? []} />

@@ -1,5 +1,6 @@
-import { Suspense, lazy, type ReactNode } from 'react';
+import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Loader2Icon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import '@erp/platform/rbacAliases';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
@@ -83,11 +84,12 @@ const PublicCustomerSignupPage = lazy(() =>
 function ShellLoading() {
   return (
     <div
-      className="flex flex-1 items-center justify-center bg-studio p-8 text-center text-sm text-ink3"
+      className="flex min-h-dvh flex-1 flex-col items-center justify-center gap-2.5 bg-studio p-8 text-center text-sm text-ink3"
       role="status"
       data-route-skeleton=""
     >
-      Loading…
+      <Loader2Icon aria-hidden="true" className="size-5 animate-spin text-accent" />
+      <span>Loading Linear ERP…</span>
     </div>
   );
 }
@@ -131,6 +133,12 @@ function ErpIndexRoute() {
   const { search, hash } = useLocation();
   const runtimeMounted = useErpRuntimeMounted();
   const { signedIn, loading } = useErpSignedIn();
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.title || document.title.startsWith('LinearBits Learn')) {
+      document.title = 'Linear ERP · LinearBits';
+    }
+  }, []);
   const params = new URLSearchParams(search);
   if (params.has(ERP_LAUNCH_PARAMS.tenant) || params.has(ERP_LAUNCH_PARAMS.company)) {
     return <Navigate to={{ pathname: ERP_PATHS.workspace, search, hash }} replace />;

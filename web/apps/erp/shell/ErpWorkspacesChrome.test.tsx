@@ -131,6 +131,7 @@ describe('ERP workspace directory chrome', () => {
 
   it('renders clean directory links instead of record modules on /erp/workspaces', () => {
     render(<ErpSidebarContent collapsed={false} />);
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/erp/workspace');
     expect(screen.getByRole('link', { name: 'Workspaces' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Product site' }).getAttribute('href')).toBe(
       '/erp/site',

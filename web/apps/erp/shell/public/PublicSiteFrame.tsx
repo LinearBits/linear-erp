@@ -40,16 +40,43 @@ export function solutionIcon(slug: string) {
   return SOLUTION_ICONS.get(slug) ?? ShapesIcon;
 }
 
-/** Lightweight ERP public page title setter (avoids host-internal @/hooks import). */
-export function useErpPageTitle(title: string, enabled = true): void {
+/** Lightweight ERP public page title & social meta updater (avoids host-internal @/hooks import). */
+export function useErpPageTitle(title: string, enabled = true, description?: string): void {
   useEffect(() => {
     if (!enabled || typeof document === 'undefined') return;
-    const prev = document.title;
-    document.title = `${title} · LinearBits`;
-    return () => {
-      document.title = prev;
+    const prevTitle = document.title;
+    const fullTitle = `${title} · LinearBits`;
+    document.title = fullTitle;
+
+    const updates: Array<{ el: Element; attr: 'content' | 'href'; prev: string | null }> = [];
+    const setAttr = (selector: string, attr: 'content' | 'href', next: string) => {
+      const el = document.head.querySelector(selector);
+      if (!el) return;
+      updates.push({ el, attr, prev: el.getAttribute(attr) });
+      el.setAttribute(attr, next);
     };
-  }, [title, enabled]);
+
+    const pageUrl = `${window.location.origin}${window.location.pathname}`;
+    setAttr('meta[property="og:title"]', 'content', fullTitle);
+    setAttr('meta[name="twitter:title"]', 'content', fullTitle);
+    setAttr('meta[property="og:url"]', 'content', pageUrl);
+    setAttr('link[rel="canonical"]', 'href', pageUrl);
+    setAttr('meta[property="og:image:alt"]', 'content', 'Linear ERP — decision-driven operations');
+    setAttr('meta[name="twitter:image:alt"]', 'content', 'Linear ERP — decision-driven operations');
+    if (description) {
+      setAttr('meta[name="description"]', 'content', description);
+      setAttr('meta[property="og:description"]', 'content', description);
+      setAttr('meta[name="twitter:description"]', 'content', description);
+    }
+
+    return () => {
+      document.title = prevTitle;
+      for (const { el, attr, prev } of updates) {
+        if (prev === null) el.removeAttribute(attr);
+        else el.setAttribute(attr, prev);
+      }
+    };
+  }, [title, enabled, description]);
 }
 
 /** True when a verified LinearBits member is signed in (from either Pad or ERP session). */
@@ -157,7 +184,7 @@ export function PublicSiteFrame({
       level={level}
       pillar="erp"
       crumbs={defaultCrumbs}
-      subNav={subNav}
+      subNav={level === 3 ? subNav : undefined}
       onNavigate={onNavigate}
       className="erp-root"
       testId="erp-public-shell"
@@ -196,11 +223,12 @@ export function ErpSignedInActionBand({
       aria-label="Open ERP workspace"
       className="lb-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
     >
-      <div className="max-w-xl">
+      <div className="max-w-2xl">
         <h2 className="text-base font-bold text-foreground">{heading}</h2>
         <p className="mt-1 text-xs text-foreground-light">
-          You’re signed in with your LinearBits account. Open your workspace or set up a company
-          directly.
+          {selfServe
+            ? 'You’re signed in with your LinearBits account. Open your workspace or set up a company directly.'
+            : 'You’re signed in with your LinearBits account. Open your workspace or check invitations in Workspaces.'}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">

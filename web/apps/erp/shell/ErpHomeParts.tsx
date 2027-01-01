@@ -92,7 +92,7 @@ export function ErpHomeModuleCard({
             />
           )}
         </span>
-        <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-foreground-light')}>
+        <span className={cn(chromeText.xs, 'leading-[1.45] text-foreground-light')}>
           {module.description}
         </span>
       </span>

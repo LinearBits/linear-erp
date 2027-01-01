@@ -167,6 +167,8 @@ describe('ErpHome', () => {
     renderHome();
     const search = screen.getByRole('searchbox', { name: 'Find a module or screen' });
     const category = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Module category' });
+    expect(category.id).toBe('erp-module-category');
+    expect(category.name).toBe('module-category');
     fireEvent.keyDown(document.body, { key: '/' });
     expect(document.activeElement).toBe(search);
     fireEvent.change(category, { target: { value: 'Automation' } });

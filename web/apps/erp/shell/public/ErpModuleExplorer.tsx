@@ -28,8 +28,8 @@ export function ErpModuleExplorer() {
           <LandingSectionHeader
             titleId="erp-modules-heading"
             eyebrow="Modular architecture"
-            title={`All ${PUBLIC_MODULES.length} Linear ERP modules`}
-            subtitle="Turn on only the suites you need—every module shares one ledger, one permissions model, one decision engine, and one database."
+            title={`All ${PUBLIC_MODULES.length} Linear ERP module groups`}
+            subtitle="Turn on only the suites you need—19 curated product areas covering 43 workspace apps on one ledger, one permissions model, and one database."
             action={
               <Link
                 to={ERP_PATHS.publicProduct}
@@ -144,7 +144,7 @@ export function ErpModuleExplorer() {
                 <ul className="space-y-1 border-t border-border-muted pt-2 text-xs text-foreground-light">
                   <li className="flex items-center gap-1.5 truncate">
                     <CheckIcon className="size-3 shrink-0 text-accent" aria-hidden="true" />
-                    <span className="truncate">All 19 modules &amp; feature specs</span>
+                    <span className="truncate">All 19 module groups &amp; feature specs</span>
                   </li>
                   <li className="flex items-center gap-1.5 truncate font-semibold text-accent">
                     <ArrowRightIcon className="size-3 shrink-0" aria-hidden="true" />

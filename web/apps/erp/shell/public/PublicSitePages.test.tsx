@@ -160,11 +160,11 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
   beforeEach(resetState);
   afterEach(cleanup);
 
-  it('renders Prof. Quest leaning over the interactive Decision Engine React Flow canvas', async () => {
+  it('renders the leaning guide over the interactive Decision Engine React Flow canvas', async () => {
     renderHome();
-    const character = screen.getByRole('img', { name: /Prof\. Quest, Big O City/i });
+    const character = screen.getByRole('img', { name: /Illustrated guide leaning over/i });
     expect(character).toBeTruthy();
-    expect(screen.getByText('Prof. Quest · Big O City')).toBeTruthy();
+    expect(screen.queryByText('Prof. Quest · Big O City')).toBeNull();
 
     const canvas = await screen.findByTestId('erp-decision-flow-canvas');
     expect(canvas.getAttribute('data-active-track')).toBe('ledger');
@@ -209,7 +209,9 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
   it('keeps all modules and 4 industry solutions reachable and aligned with productCatalog', () => {
     renderHome();
     const modulesSection = within(
-      screen.getByRole('region', { name: `All ${PUBLIC_MODULES.length} Linear ERP modules` }),
+      screen.getByRole('region', {
+        name: `All ${PUBLIC_MODULES.length} Linear ERP module groups`,
+      }),
     );
     const moduleHrefs = modulesSection
       .getAllByRole('link')
