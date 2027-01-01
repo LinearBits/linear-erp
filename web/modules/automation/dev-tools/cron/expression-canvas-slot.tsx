@@ -49,6 +49,8 @@ function Fallback(props: ExpressionCanvasProps) {
       </div>
       <div className={`cv-input is-fallback ${props.invalid ? 'is-invalid' : ''}`}>
         <input
+          id="cron-expression-fallback"
+          name="cron-expression"
           ref={inputRef}
           className="cv-ifield is-visible"
           value={props.expression}

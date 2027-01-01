@@ -111,6 +111,8 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
       </div>
       {epoch.mounted && epoch.zoneOptions.length > 0 && (
         <select
+          id="epoch-add-city"
+          name="epoch-add-city"
           ref={addCityRef}
           className="nodrag mt-2 h-8 w-full cursor-pointer rounded-lg border border-dashed border-edge bg-transparent px-2 font-sans text-[12px] font-semibold text-ink3 outline-none transition hover:border-good hover:text-good"
           defaultValue=""
@@ -231,6 +233,8 @@ export function RelativeCard({ epoch, onFocus }: CardProps) {
         </span>
       </div>
       <input
+        id="epoch-relative-hours"
+        name="epoch-relative-hours"
         className="time-range mt-4 h-1 w-full cursor-pointer accent-warn"
         type="range"
         min="-168"

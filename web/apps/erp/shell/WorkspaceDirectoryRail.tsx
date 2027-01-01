@@ -145,7 +145,7 @@ export function WorkspaceDirectoryRail({
               <RailLink
                 label="Account"
                 icon={SettingsIcon}
-                href="/account"
+                href="/profile"
                 hue="slate"
                 collapsed={collapsed}
                 showTooltips={showTooltips}

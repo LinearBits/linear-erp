@@ -1036,3 +1036,11 @@
 .erp-flow-canvas .react-flow__attribution:hover {
   opacity: 0.9;
 }
+
+.lb-card.erp-pricing-card--featured {
+  border-color: color-mix(in oklab, var(--accent) 72%, var(--border-default));
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--accent) 32%, transparent),
+    var(--surface-rim),
+    var(--shadow-md);
+}

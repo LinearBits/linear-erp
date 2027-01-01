@@ -360,6 +360,7 @@ const ROOT_ROUTE_PREFIXES = [
   '/ext',
   '/plans',
   '/home',
+  '/profile',
   '/account',
 ];
 

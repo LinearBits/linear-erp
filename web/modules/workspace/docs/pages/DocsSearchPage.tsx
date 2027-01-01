@@ -267,7 +267,7 @@ export default function DocsSearchPage() {
           <EmptyState
             icon={<SearchIcon />}
             title="Search the ERP docs"
-            hint="Type a word or phrase. Results match titles, headings, and text; use ↑ ↓ and Enter to open one."
+            hint={'Type a word or phrase. Results match titles, headings, and text; use ↑\u00a0↓ and Enter to open one.'}
             action={<TextLink to={docsPaths.home}>Browse the library</TextLink>}
           />
         )}
