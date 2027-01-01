@@ -182,6 +182,11 @@ func (r *provisioningSystemRepo) SeedCoreTenantModules(ctx context.Context, _, _
 	return nil
 }
 
+func (r *provisioningSystemRepo) EnableStarterTenantModules(ctx context.Context, _ string, _ []string, _ string) error {
+	r.record(ctx, "enable_starter_modules")
+	return nil
+}
+
 func (r *provisioningSystemRepo) SeedCompanyModules(ctx context.Context, _, _, _ string) error {
 	r.record(ctx, "seed_company_modules")
 	return nil
@@ -239,7 +244,7 @@ func TestProvisionTenantCreatesTheWorkspaceInOneTransaction(t *testing.T) {
 		"attach_owner", "tenant_role", "company_role", "link_owner_profile",
 		"load_owner_account", "ensure_owner_employee", "link_owner_employee",
 		"create_warehouse", "create_register", "create_chart", "create_tax_zone",
-		"apply_plan_modules", "seed_core_modules", "seed_company_modules",
+		"apply_plan_modules", "enable_starter_modules", "seed_core_modules", "seed_company_modules",
 	}
 	if !slices.Equal(repo.calls, want) {
 		t.Fatalf("calls = %v, want %v", repo.calls, want)
@@ -270,7 +275,7 @@ func TestProvisionTenantWithoutDomainSuites(t *testing.T) {
 	want := []string{
 		"lock_owner", "find_owner_workspace", "create_workspace",
 		"attach_owner", "tenant_role", "company_role", "link_owner_profile",
-		"apply_plan_modules", "seed_core_modules", "seed_company_modules",
+		"apply_plan_modules", "enable_starter_modules", "seed_core_modules", "seed_company_modules",
 	}
 	if !slices.Equal(repo.calls, want) || !repo.allCallsInTx {
 		t.Fatalf("calls = %v (all in tx %v), want %v", repo.calls, repo.allCallsInTx, want)

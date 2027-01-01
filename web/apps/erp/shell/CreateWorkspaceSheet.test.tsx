@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   provisionErpWorkspace: vi.fn(),
   checkTenantHostAvailability: vi.fn(),
+  sendJson: vi.fn(),
 }));
 
 vi.mock('@erp/platform/bridgeApi', async (importOriginal) => ({
@@ -17,6 +18,11 @@ vi.mock('@erp/platform/bridgeApi', async (importOriginal) => ({
 vi.mock('@erp/platform/publicApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/platform/publicApi')>()),
   checkTenantHostAvailability: mocks.checkTenantHostAvailability,
+}));
+
+vi.mock('@erp-platform/api/http', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/http')>()),
+  sendJson: mocks.sendJson,
 }));
 
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
@@ -95,7 +101,7 @@ describe('CreateWorkspaceSheet', () => {
     const onCreated = vi.fn();
     render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={onCreated} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show templates' }));
+    expect(screen.getByRole('button', { name: 'Hide templates' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /B2B Wholesale/i }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe(
@@ -171,5 +177,51 @@ describe('CreateWorkspaceSheet', () => {
     view.rerender(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={vi.fn()} />);
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe('');
     expect(screen.getByLabelText<HTMLInputElement>('Company country').value).toBe('');
+  });
+
+  it('submits custom starter modules and sends initial teammate invitations after creation', async () => {
+    mocks.sendJson.mockResolvedValue({ ok: true });
+    const onCreated = vi.fn();
+    render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={onCreated} />);
+
+    fireEvent.change(screen.getByLabelText('Business name'), {
+      target: { value: 'Oasis Market' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
+    // Pick Retail business model -> pre-selects promotions, loyalty, giftcards
+    fireEvent.click(screen.getByRole('radio', { name: /Retail/i }));
+    // Toggle Bookings ON (customizes starter modules)
+    fireEvent.click(screen.getByRole('button', { name: /^Bookings/i }));
+
+    // Queue an initial teammate invitation
+    fireEvent.change(screen.getByLabelText(/Teammate email/i), {
+      target: { value: 'cashier@oasis.test' },
+    });
+    fireEvent.change(screen.getByLabelText('Teammate role'), {
+      target: { value: 'cashier' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(screen.getByText('cashier@oasis.test')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+
+    await waitFor(() =>
+      expect(onCreated).toHaveBeenCalledWith({ tenantId: 'tenant-1', companyId: 'company-1' }),
+    );
+    expect(mocks.provisionErpWorkspace).toHaveBeenCalledWith({
+      storeName: 'Oasis Market',
+      host: 'oasis-market',
+      country: 'Egypt',
+      industry: 'retail',
+      enabledModules: ['promotions', 'loyalty', 'giftcards', 'bookings'],
+    });
+    expect(mocks.sendJson).toHaveBeenCalledWith('/api/v1/companies/company-1/invitations', {
+      method: 'POST',
+      headers: {
+        'X-Tenant-ID': 'tenant-1',
+        'X-Company-ID': 'company-1',
+      },
+      body: { email: 'cashier@oasis.test', role: 'cashier' },
+    });
   });
 });

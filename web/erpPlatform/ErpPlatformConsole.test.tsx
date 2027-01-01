@@ -130,13 +130,16 @@ describe('ERP platform administration', () => {
     expect(screen.queryByText('Member 201')).toBeNull();
   });
 
-  it('keeps archive disabled for a manager without ownership', () => {
+  it('keeps archive, tenant admin grant, and customer workspace links restricted for a manager without ownership', () => {
     reads.set('platform:tenants', { data: tenants });
-    render(<ErpPlatformConsole tab="tenants" canManage />);
+    const view = render(<ErpPlatformConsole tab="tenants" canManage />);
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Alpine' }));
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Archive tenant' }).disabled).toBe(
       true,
     );
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Grant' }).disabled).toBe(true);
+    expect(screen.queryByRole('link', { name: 'Open workspace' })).toBeNull();
+    view.rerender(<ErpPlatformConsole tab="tenants" canManage isOwner />);
     expect(screen.getByRole('link', { name: 'Open workspace' }).getAttribute('href')).toBe(
       '/erp?tenant=a',
     );
@@ -213,7 +216,7 @@ describe('ERP platform administration', () => {
   it('grants tenant admin on a tenant picked by name, and offers a retry when the list fails', async () => {
     reads.set('platform:users', { data: users });
     reads.set('platform:tenants', { error: 'Tenants unavailable' });
-    const view = render(<ErpPlatformConsole tab="users" canManage />);
+    const view = render(<ErpPlatformConsole tab="users" canManage isOwner />);
     fireEvent.click(screen.getByRole('button', { name: 'Inspect Maya Chen' }));
     const sheet = within(screen.getByRole('dialog', { name: 'Maya Chen' }));
     const grant = sheet.getByRole<HTMLButtonElement>('button', { name: 'Grant' });
@@ -222,7 +225,7 @@ describe('ERP platform administration', () => {
     expect(reload).toHaveBeenCalledOnce();
 
     reads.set('platform:tenants', { data: tenants });
-    view.rerender(<ErpPlatformConsole tab="users" canManage />);
+    view.rerender(<ErpPlatformConsole tab="users" canManage isOwner />);
     const picker = sheet.getByRole('combobox', { name: 'Tenant to grant' });
     expect(within(picker).getByRole('option', { name: 'Beach (beach.example)' })).toBeTruthy();
     fireEvent.change(picker, { target: { value: 'b' } });
@@ -340,7 +343,7 @@ describe('ERP platform administration', () => {
   it('follows a tenant from its details into Users, Logs and Modules without switching workspace', () => {
     reads.set('platform:tenants', { data: tenants });
     reads.set('platform:users', { data: users });
-    reads.set('platform:logs-console:24h', {
+    reads.set('platform:logs-console:a:24h', {
       data: [
         { id: 'log1', tenant_id: 'a', action: 'invoice.sent' },
         { id: 'log2', tenant_id: 'b', action: 'invoice.paid' },
@@ -409,7 +412,7 @@ describe('ERP platform administration', () => {
 });
 
 describe('Audit logs', () => {
-  const key = 'platform:logs-console:24h';
+  const key = 'platform:logs-console::24h';
   const entry = {
     id: 'evt-1',
     action: 'invoice.sent',
@@ -1017,7 +1020,7 @@ describe('Template registries', () => {
         },
       ],
     });
-    render(<ErpPlatformConsole tab="templates" />);
+    const view = render(<ErpPlatformConsole tab="templates" isOwner />);
     fireEvent.click(screen.getByRole('button', { name: 'System settings' }));
     const search = screen.getByRole('searchbox', { name: 'Search settings' });
     fireEvent.change(search, { target: { value: 'policy-note' } });
@@ -1027,6 +1030,9 @@ describe('Template registries', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'View settings entry' }));
     expect(dialog.getByDisplayValue(/policy-note/).closest('fieldset')?.disabled).toBe(true);
     expect(dialog.queryByRole('button', { name: 'Format JSON' })).toBeNull();
+    // Non-owner delegates must not see owner-only System settings tab.
+    view.rerender(<ErpPlatformConsole tab="templates" canManage />);
+    expect(screen.queryByRole('button', { name: 'System settings' })).toBeNull();
   });
 });
 

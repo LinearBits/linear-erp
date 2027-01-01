@@ -75,8 +75,8 @@ make -C ../linear-bits community-dev
 ```
 
 1. Open `http://127.0.0.1:4431` and sign in as `community-admin@localhost.example`. The generated password is in `../linear-bits/.local/community/admin-password`.
-2. Open `http://127.0.0.1:4431/erp/workspaces` and create a company workspace.
-3. The new company opens on **Settings → Getting started**, which lists the first steps.
+2. When the sibling `../linear-private` repository is checked out, `make -C ../linear-bits community-dev`, `make -C ../linear-bits start`, and `make -C ../linear-bits seed-owner-erp` automatically ingest the default `LINEARBITS` owner workspace (**Noor Shop**, **Totsy Joy**, and **LinearBits Platform**) with full products, inventory, POS, HR, CRM, and finance data for the platform owner and delegated `erp-platform` admins. Open `http://127.0.0.1:4431/erp` to work directly in those default owner companies (or create a fresh workspace from `/erp/workspaces` in open-source checkouts).
+3. A newly created company opens on **Settings → Getting started**, which lists the first steps.
 
 Press Ctrl+C to stop. The database is kept for the next run.
 

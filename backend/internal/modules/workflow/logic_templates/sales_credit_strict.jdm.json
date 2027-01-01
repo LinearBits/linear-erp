@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "e1000003-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Credit context"
+    },
+    {
+      "id": "e1000003-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Strict credit check",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "order_total", "id": "inpTotal", "name": "Order total", "type": "expression" },
+          { "field": "available_credit", "id": "inpAvailable", "name": "Available credit", "type": "expression" },
+          { "field": "risk_tier", "id": "inpRisk", "name": "Risk tier", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "approved", "id": "outApproved", "name": "Approved", "type": "expression" },
+          { "field": "limit_remaining", "id": "outRemaining", "name": "Limit remaining", "type": "expression" },
+          { "field": "rejection_reason", "id": "outReason", "name": "Rejection reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-over-limit",
+            "inpTotal": "> available_credit",
+            "inpAvailable": "",
+            "inpRisk": "",
+            "outApproved": "false",
+            "outRemaining": "0",
+            "outReason": "\"Order exceeds available credit\""
+          },
+          {
+            "_id": "rule-high-risk-blocked",
+            "inpTotal": "> 1000",
+            "inpAvailable": "",
+            "inpRisk": "== \"high\"",
+            "outApproved": "false",
+            "outRemaining": "available_credit",
+            "outReason": "\"High-risk account capped at 1000 without manager override\""
+          },
+          {
+            "_id": "rule-medium-risk-cap",
+            "inpTotal": "> 5000",
+            "inpAvailable": "",
+            "inpRisk": "== \"medium\"",
+            "outApproved": "false",
+            "outRemaining": "available_credit",
+            "outReason": "\"Medium-risk orders above 5000 require credit review\""
+          },
+          {
+            "_id": "rule-approve",
+            "inpTotal": "",
+            "inpAvailable": "",
+            "inpRisk": "",
+            "outApproved": "true",
+            "outRemaining": "available_credit - order_total",
+            "outReason": "\"\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e1000003-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "e1000003-0001-4000-8000-000000000001", "type": "edge", "targetId": "e1000003-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "e1000003-0001-4000-8000-000000000002", "type": "edge", "targetId": "e1000003-0001-4000-8000-000000000003" }
+  ]
+}

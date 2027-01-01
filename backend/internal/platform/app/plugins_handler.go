@@ -86,11 +86,12 @@ func (h *pluginsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 		platformhttp.RespondError(w, r, err)
 		return
 	}
-	tenantID := tenant.FromContext(ctx).TenantID
-	superAdmin := tenant.FromContext(ctx).IsSuperAdmin()
+	scope := tenant.FromContext(ctx)
+	tenantID := scope.TenantID
+	unrestricted := scope.IsSuperAdmin() || scope.PlatformOwner || tenant.IsSystemTenant(tenantID)
 
 	planModules := map[string]struct{}{}
-	if h.pool != nil && !superAdmin {
+	if h.pool != nil && !unrestricted {
 		var err error
 		if planModules, err = entitlements.PlanModules(ctx, h.pool, tenantID); err != nil {
 			platformhttp.RespondError(w, r, err)
@@ -117,7 +118,7 @@ func (h *pluginsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 			Manifest:  m,
 			Enabled:   on,
 			ShopRole:  pluginkit.ShopRole(m),
-			CanEnable: superAdmin || inPlan || h.tenantMayEnable(m.ID),
+			CanEnable: unrestricted || inPlan || h.tenantMayEnable(m.ID),
 		})
 	}
 

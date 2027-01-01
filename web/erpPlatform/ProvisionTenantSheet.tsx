@@ -86,10 +86,12 @@ export function ProvisionTenantSheet({
   open,
   onClose,
   onDraftGuard,
+  baseDomain,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly onDraftGuard?: RegisterPlatformDraft | undefined;
+  readonly baseDomain?: string | undefined;
 }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -350,7 +352,7 @@ export function ProvisionTenantSheet({
             lockedHint="Use options above to edit"
             lines={[
               `workspace  "${storeName.trim() || 'your-store'}"`,
-              `url        https://${host.trim().toLowerCase() || 'subdomain'}.linearbits.app`,
+              `url        https://${host.trim().toLowerCase() || 'subdomain'}.${baseDomain?.trim() || (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' ? window.location.hostname : 'linearbits.com')}`,
               `owner      ${ownerEmail.trim().toLowerCase() || 'owner@example.com'}`,
               `template   ${selectedIndustry.title}`,
             ]}

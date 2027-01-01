@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEventHandler, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
@@ -11,15 +11,18 @@ export function TextLink({
   children,
   size = 'xs',
   className,
+  onClick,
 }: {
   readonly to: string;
   readonly children: ReactNode;
   readonly size?: 'xs' | 'sm';
   readonly className?: string | undefined;
+  readonly onClick?: MouseEventHandler<HTMLAnchorElement> | undefined;
 }) {
   return (
     <Link
       to={to}
+      onClick={onClick}
       className={cn(
         chromeText[size],
         focusRing,

@@ -141,7 +141,7 @@ export function PlatformTenantsTab({
 
   const handleAssignAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || busy || tenants.loading || !selected || !adminEmail.trim()) return;
+    if (!canManage || !isOwner || busy || tenants.loading || !selected || !adminEmail.trim()) return;
     setBusy(true);
     try {
       await assignPlatformTenantAdmin(selected.id, adminEmail.trim());
@@ -205,28 +205,29 @@ export function PlatformTenantsTab({
               ]}
               label="Filter tenant status"
             />
-            <Segments
+            <select
+              aria-label="Filter tenant type"
               value={typeFilter}
-              onChange={setTypeFilter}
-              options={[
-                { value: 'all', label: 'All types' },
-                { value: 'organization', label: 'Org' },
-                { value: 'personal', label: 'Personal' },
-                { value: 'system', label: 'System' },
-              ]}
-              label="Filter tenant type"
-            />
+              onChange={(e) => setTypeFilter(e.target.value as typeof typeFilter)}
+              className="erp-select h-8 w-auto shrink-0 rounded-[var(--radius)] border border-border-control bg-field px-2.5 text-[12px] text-ink hover:border-border-control-hover"
+            >
+              <option value="all">All types</option>
+              <option value="organization">Org</option>
+              <option value="personal">Personal</option>
+              <option value="system">System</option>
+            </select>
             <TextInput
               aria-label="Search tenants"
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              placeholder="Search name, host, owner…"
-              className="h-8 w-56"
+              placeholder="Search tenants…"
+              className="h-8 w-full min-w-[10rem] flex-1 sm:w-56 sm:flex-none"
             />
             <Btn
               size="xs"
               variant="primary"
+              className="min-h-11 sm:min-h-8 pointer-coarse:min-h-11"
               icon={<PlusIcon className="size-3.5" />}
               {...manageControl(canManage)}
               onClick={() => setProvisionOpen(true)}
@@ -237,7 +238,7 @@ export function PlatformTenantsTab({
         }
       >
         <PlatformResults
-          key={JSON.stringify([filter, statusFilter, typeFilter])}
+          resetKey={JSON.stringify([filter, statusFilter, typeFilter])}
           rows={filtered}
           read={tenants}
           label="tenants"
@@ -256,7 +257,7 @@ export function PlatformTenantsTab({
             <div className="erp-directory erp-directory--tenants">
               <DataTable
                 label="Tenants"
-                columns={tenantColumns(openTenant)}
+                columns={tenantColumns(openTenant, isOwner)}
                 rows={visible}
                 rowKey={(tenant) => tenant.id}
                 empty={{ title: 'No tenants to display' }}
@@ -296,7 +297,7 @@ export function PlatformTenantsTab({
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-panel2/50 p-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-panel2/50 p-3 text-[12px]">
               <div>
                 <div className="text-ink3">Tenant ID</div>
                 <div className="mt-1 font-mono text-ink">{selected.id}</div>
@@ -344,26 +345,28 @@ export function PlatformTenantsTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                asChild
-                variant="primary"
-                size="sm"
-                className="shared-btn shared-btn--primary shared-btn--sm"
-              >
-                <a
-                  href={workspaceUrl(selected)}
-                  onClick={(e) => {
-                    if (!plainClick(e)) return;
-                    e.preventDefault();
-                    guard(() => navigateToAppUrl(workspaceUrl(selected)));
-                  }}
+              {(isOwner || (selected.tenant_type ?? '').toLowerCase() === 'system') && (
+                <Button
+                  asChild
+                  variant="primary"
+                  size="sm"
+                  className="shared-btn shared-btn--primary shared-btn--sm"
                 >
-                  <span className="shared-btn__icon">
-                    <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
-                  </span>
-                  Open workspace
-                </a>
-              </Button>
+                  <a
+                    href={workspaceUrl(selected)}
+                    onClick={(e) => {
+                      if (!plainClick(e)) return;
+                      e.preventDefault();
+                      guard(() => navigateToAppUrl(workspaceUrl(selected)));
+                    }}
+                  >
+                    <span className="shared-btn__icon">
+                      <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                    </span>
+                    Open workspace
+                  </a>
+                </Button>
+              )}
               <Btn
                 size="sm"
                 variant={isTenantActive(selected) ? 'ghost' : 'primary'}
@@ -397,14 +400,16 @@ export function PlatformTenantsTab({
                   onChange={(e) => setAdminEmail(e.target.value)}
                   placeholder="member@company.com"
                   className="flex-1"
-                  disabled={!canManage}
+                  disabled={!canManage || !isOwner}
                   required
                 />
                 <Btn
                   type="submit"
                   size="sm"
                   variant="primary"
-                  {...manageControl(canManage, busy || tenants.loading)}
+                  {...(canManage
+                    ? ownerControl(isOwner, busy || tenants.loading)
+                    : manageControl(canManage))}
                   icon={<ShieldPlusIcon className="size-3.5" />}
                 >
                   Grant
@@ -414,7 +419,7 @@ export function PlatformTenantsTab({
 
             <div className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3">
               <div className="text-sm font-medium text-bad">Archive tenant</div>
-              <p className="text-xs text-ink2">
+              <p className="text-[12px] text-ink2">
                 Every member loses access at once. The workspace moves to the deleted workspaces,
                 where it can be restored for a while.
               </p>

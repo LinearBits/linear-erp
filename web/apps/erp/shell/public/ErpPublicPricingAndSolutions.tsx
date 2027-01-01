@@ -149,7 +149,7 @@ export function PublicPricingPage() {
               role="region"
               aria-label="Pricing comparison"
             >
-              <table className="w-full min-w-[32rem] text-left text-sm">
+              <table className="w-full min-w-[32rem] text-start text-sm">
                 <thead className="border-b border-border-default bg-surface-75 text-xs uppercase text-foreground-lighter">
                   <tr>
                     <th scope="col" className="min-w-[11rem] px-4 py-3">

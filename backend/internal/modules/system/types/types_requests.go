@@ -149,6 +149,10 @@ type ProvisionTenantRequest struct {
 	// they sign in with LinearBits under this address. Required from an
 	// operator, ignored from anyone else (the caller is the owner).
 	OwnerEmail string `json:"owner_email"`
+	// EnabledModules optionally specifies the optional ERP modules to activate
+	// at workspace creation (overriding the industry preset defaults when
+	// non-nil).
+	EnabledModules []string `json:"enabled_modules,omitempty"`
 
 	salesTaxRateDefaulted bool
 	// currencyGuessed: the country is not one we know and no currency came with it.

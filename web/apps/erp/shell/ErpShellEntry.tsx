@@ -108,7 +108,9 @@ export function AppContextIdentityEntry({
 /** The current app's sections as header tabs. */
 export function AppContextSectionsEntry() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={<span aria-hidden="true" className="inline-block h-6 w-24 rounded-md bg-panel2" />}
+    >
       <LazyAppContextSections />
     </Suspense>
   );
@@ -117,7 +119,7 @@ export function AppContextSectionsEntry() {
 /** Lazy-loaded platform module palette publisher for the unified `⌘K` dialog. */
 export function PlatformPaletteEntry() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<span aria-hidden="true" className="sr-only" />}>
       <LazyPlatformPaletteSync />
     </Suspense>
   );

@@ -246,7 +246,7 @@ export function ErpHome() {
             <div className="relative min-w-0 flex-[1_1_16rem] sm:max-w-md">
               <SearchIcon
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-ink3"
+                className="pointer-events-none absolute top-1/2 start-2.5 size-4 -translate-y-1/2 text-ink3"
               />
               <TextInput
                 ref={searchRef}
@@ -255,7 +255,7 @@ export function ErpHome() {
                 type="search"
                 aria-label="Find a module or screen"
                 placeholder="Find a module or screen"
-                className="border-border-control bg-field pl-8 hover:border-border-control-hover"
+                className="border-border-control bg-field ps-8 hover:border-border-control-hover"
                 value={moduleQuery}
                 onChange={(event) => setModuleQuery(event.target.value)}
                 onKeyDown={(event) => {
@@ -418,61 +418,78 @@ export function ErpHome() {
         {!query &&
           (() => {
             const visibleGroups = selectedGroup ? [selectedGroup] : groupedOn;
-            return (
-              <div
-                className={
-                  compactCategoryGrid
-                    ? cn(
-                        'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
-                        visibleGroups.length >= 3 && 'lg:grid-cols-3',
-                      )
-                    : 'flex flex-col gap-4'
-                }
+            const renderGroup = (group: (typeof visibleGroups)[number], compact: boolean) => (
+              <section
+                key={group.category}
+                data-erp-hue={hueForCategory(group.category)}
+                aria-labelledby={`erp-cat-${group.category}`}
+                className={cn(
+                  'flex h-full flex-col gap-2',
+                  !compact && 'border-t border-border-muted pt-4',
+                )}
               >
-                {visibleGroups.map((group) => (
-                  <section
-                    key={group.category}
-                    data-erp-hue={hueForCategory(group.category)}
-                    aria-labelledby={`erp-cat-${group.category}`}
+                <h2
+                  id={`erp-cat-${group.category}`}
+                  className="heading-meta flex items-center gap-2 text-foreground-light"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="size-1.5 shrink-0 rounded-full bg-[var(--eh-ink)]"
+                  />
+                  <span>{group.category}</span>
+                  <span className="rounded-full border border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-[var(--eh-ink)] normal-case tabular-nums">
+                    {group.modules.length}
+                  </span>
+                </h2>
+                <div
+                  className={
+                    compact
+                      ? 'grid flex-1 grid-cols-1 gap-2'
+                      : moduleView === 'compact'
+                        ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2'
+                        : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-2.5'
+                  }
+                >
+                  {group.modules.map((module) => (
+                    <ErpHomeModuleCard
+                      key={module.id}
+                      module={module}
+                      href={openable.get(module.id)?.href}
+                      screens={openable.get(module.id)?.count ?? 1}
+                      compact={moduleView === 'compact'}
+                    />
+                  ))}
+                </div>
+              </section>
+            );
+            if (compactCategoryGrid) {
+              return (
+                <div
+                  className={cn(
+                    'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
+                    visibleGroups.length >= 3 && 'lg:grid-cols-3',
+                  )}
+                >
+                  {visibleGroups.map((group) => renderGroup(group, true))}
+                </div>
+              );
+            }
+            const multiGroups = visibleGroups.filter((group) => group.modules.length > 1);
+            const singleGroups = visibleGroups.filter((group) => group.modules.length === 1);
+            return (
+              <div className="flex flex-col gap-4">
+                {multiGroups.map((group) => renderGroup(group, false))}
+                {singleGroups.length === 1 && renderGroup(singleGroups[0]!, false)}
+                {singleGroups.length > 1 && (
+                  <div
                     className={cn(
-                      'flex h-full flex-col gap-2',
-                      !compactCategoryGrid && 'border-t border-border-muted pt-4',
+                      'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
+                      singleGroups.length >= 3 && 'lg:grid-cols-3',
                     )}
                   >
-                    <h2
-                      id={`erp-cat-${group.category}`}
-                      className="heading-meta flex items-center gap-2 text-foreground-light"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="size-1.5 shrink-0 rounded-full bg-[var(--eh-ink)]"
-                      />
-                      <span>{group.category}</span>
-                      <span className="rounded-full border border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-[var(--eh-ink)] normal-case tabular-nums">
-                        {group.modules.length}
-                      </span>
-                    </h2>
-                    <div
-                      className={
-                        compactCategoryGrid
-                          ? 'grid flex-1 grid-cols-1 gap-2'
-                          : moduleView === 'compact'
-                            ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2'
-                            : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-2.5'
-                      }
-                    >
-                      {group.modules.map((module) => (
-                        <ErpHomeModuleCard
-                          key={module.id}
-                          module={module}
-                          href={openable.get(module.id)?.href}
-                          screens={openable.get(module.id)?.count ?? 1}
-                          compact={moduleView === 'compact'}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))}
+                    {singleGroups.map((group) => renderGroup(group, true))}
+                  </div>
+                )}
               </div>
             );
           })()}

@@ -122,19 +122,19 @@ export function PlatformMetricsPanel() {
                 </p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
+                  <table className="w-full border-collapse text-start text-xs">
                     <thead>
                       <tr className="border-b border-edge text-ink3">
-                        <th scope="col" className="py-1 pr-2 font-medium">
+                        <th scope="col" className="py-1 pe-2 font-medium">
                           Route
                         </th>
-                        <th scope="col" className="py-1 px-2 text-right font-medium">
+                        <th scope="col" className="px-2 py-1 text-end font-medium">
                           p95
                         </th>
-                        <th scope="col" className="py-1 px-2 text-right font-medium">
+                        <th scope="col" className="px-2 py-1 text-end font-medium">
                           Count
                         </th>
-                        <th scope="col" className="py-1 pl-2 text-right font-medium">
+                        <th scope="col" className="py-1 ps-2 text-end font-medium">
                           5xx
                         </th>
                       </tr>
@@ -142,17 +142,17 @@ export function PlatformMetricsPanel() {
                     <tbody className="divide-y divide-edge/60">
                       {m.top_slow_routes.slice(0, 8).map((r) => (
                         <tr key={`${r.method} ${r.path}`}>
-                          <td className="py-1.5 pr-2 font-mono text-ink">
-                            <span className="mr-1.5 text-ink3">{r.method}</span>
+                          <td className="py-1.5 pe-2 font-mono text-ink" dir="ltr">
+                            <span className="me-1.5 text-ink3">{r.method}</span>
                             {r.path}
                           </td>
-                          <td className="py-1.5 px-2 text-right tabular-nums text-ink">
+                          <td className="px-2 py-1.5 text-end tabular-nums text-ink">
                             {fmtMs(r.p95_ms)}
                           </td>
-                          <td className="py-1.5 px-2 text-right tabular-nums text-ink2">
+                          <td className="px-2 py-1.5 text-end tabular-nums text-ink2">
                             {r.count.toLocaleString()}
                           </td>
-                          <td className="py-1.5 pl-2 text-right tabular-nums">
+                          <td className="py-1.5 ps-2 text-end tabular-nums">
                             {r.errors_5xx > 0 ? (
                               <Chip tone="bad">{r.errors_5xx}</Chip>
                             ) : (

@@ -261,7 +261,7 @@ export default function ReceiptPreviewPage() {
         )}
       </SplitView>
       {choosing && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading receipt starters…</span>}>
           <ReceiptStarterSheet
             taken={rows.map((row) => String(row['name'] ?? ''))}
             hasDefault={rows.some((row) => row['is_default'] === true)}

@@ -39,7 +39,7 @@ func (r *Runtime) ProvisionWorkspaceForPadUser(ctx context.Context, req Provisio
 		return nil, fmt.Errorf("erp system service does not implement ProvisionTenant")
 	}
 
-	erpUserID, err := r.ensureUnscopedUserForProvisioning(ctx, req.ProfileID, email, req.DisplayName, req.Host)
+	erpUserID, err := r.ensureUnscopedUserForProvisioning(ctx, req.ProfileID, email, req.DisplayName, req.Host, req.IsPlatformOwner)
 	if err != nil {
 		return nil, err
 	}
@@ -64,6 +64,7 @@ func (r *Runtime) ProvisionWorkspaceForPadUser(ctx context.Context, req Provisio
 		SalesTaxRate:     req.SalesTaxRate,
 		PricesIncludeTax: req.PricesIncludeTax,
 		OwnerPOSPIN:      req.OwnerPOSPIN,
+		EnabledModules:   req.EnabledModules,
 	})
 	if err != nil {
 		if st := apperr.HTTPStatus(err); st >= 400 && st < 500 {
@@ -109,6 +110,19 @@ func (r *Runtime) CanCreateWorkspaceForProfile(ctx context.Context, profileID, e
 }
 
 func (r *Runtime) WorkspaceCreationQuotaForProfile(ctx context.Context, profileID, email string) (WorkspaceCreationQuota, error) {
+	return r.workspaceCreationQuota(ctx, profileID, email, false)
+}
+
+// WorkspaceCreationQuotaForIdentity applies identity-aware workspace creation
+// rules: Platform Owners are never capped by defaultMaxOwnedWorkspaces.
+func (r *Runtime) WorkspaceCreationQuotaForIdentity(ctx context.Context, id *PadIdentity) (WorkspaceCreationQuota, error) {
+	if id == nil {
+		return WorkspaceCreationQuota{}, nil
+	}
+	return r.workspaceCreationQuota(ctx, id.ProfileID, id.Email, id.IsPlatformOwner)
+}
+
+func (r *Runtime) workspaceCreationQuota(ctx context.Context, profileID, email string, isPlatformOwner bool) (WorkspaceCreationQuota, error) {
 	limit := r.ownedWorkspaceLimit()
 	baseDomain := ""
 	if r != nil {
@@ -120,6 +134,15 @@ func (r *Runtime) WorkspaceCreationQuotaForProfile(ctx context.Context, profileI
 	owned, _, err := countOwnedWorkspaces(bctx, r.app.DBPool(), normalized, padProfile, "")
 	if err != nil {
 		return WorkspaceCreationQuota{Limit: limit, BaseDomain: baseDomain}, err
+	}
+	if isPlatformOwner {
+		return WorkspaceCreationQuota{
+			Owned:      owned,
+			Limit:      0,
+			CanCreate:  true,
+			Unlimited:  true,
+			BaseDomain: baseDomain,
+		}, nil
 	}
 	canCreate := owned < limit
 	if canCreate {
@@ -230,7 +253,7 @@ func unownableAccountConflict() *ClientError {
 	return &ClientError{Status: http.StatusConflict, Message: "An older ERP account with your email cannot own a new workspace. Ask an ERP platform administrator to close it, then try again."}
 }
 
-func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName, requestedHost string) (string, error) {
+func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profileID, email, displayName, requestedHost string, isPlatformOwner bool) (string, error) {
 	var userID string
 	padProfile := nullableUUID(profileID)
 	limit := r.ownedWorkspaceLimit()
@@ -260,15 +283,17 @@ func (r *Runtime) ensureUnscopedUserForProvisioning(ctx context.Context, profile
 			}
 			return nil
 		}
-		operator, err := emailHasOperatorAccount(ctx, tx, email)
-		if err != nil {
-			return err
-		}
-		if operator {
-			return operatorEmailConflict()
-		}
-		if owned >= limit {
-			return workspaceLimitConflict(limit)
+		if !isPlatformOwner {
+			operator, err := emailHasOperatorAccount(ctx, tx, email)
+			if err != nil {
+				return err
+			}
+			if operator {
+				return operatorEmailConflict()
+			}
+			if owned >= limit {
+				return workspaceLimitConflict(limit)
+			}
 		}
 		candidateID, err := findUnscopedOwnableUser(ctx, tx, email, padProfile)
 		if err != nil {

@@ -1,4 +1,4 @@
-import { ArrowRightIcon, MoonIcon, PlusIcon, SunIcon, SunriseIcon, UploadIcon } from 'lucide-react';
+import { ArrowRightIcon, MoonIcon, SunIcon, SunriseIcon, UploadIcon } from 'lucide-react';
 import { formatDateTime } from '@erp/kit/format';
 import type { ProjectSettings, ProjectSummary } from '../lib/types';
 import { tooltipProps } from '../components/app/useTooltip';
@@ -46,12 +46,11 @@ export function DashboardHero({
         </p>
         <div className="dash-hero__actions">
           <a
-            className="button button--primary dash-cta"
+            className="button dash-cta dash-cta--secondary"
             aria-keyshortcuts="N"
             {...appLink('templates')}
           >
-            <PlusIcon size={16} strokeWidth={2.4} aria-hidden="true" />
-            New design
+            Browse templates
             <kbd className="dash-cta__kbd" aria-hidden="true">
               N
             </kbd>
@@ -99,7 +98,7 @@ export function DashboardHero({
           </p>
         ) : (
           <p className="dash-hero__meta">
-            Free, private and offline-friendly — nothing to sign up for.
+            Pick a template or import a CSV from your product catalog to print.
           </p>
         )}
       </div>

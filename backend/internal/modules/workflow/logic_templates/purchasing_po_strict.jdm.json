@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "e1000002-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Purchase order policy input"
+    },
+    {
+      "id": "e1000002-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Strict purchase order policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "total_amount", "id": "inpTotal", "name": "Order total", "type": "expression" },
+          { "field": "requester_role", "id": "inpRole", "name": "Requester role", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_rfq", "id": "outRfq", "name": "Requires RFQ", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-negative-total",
+            "inpTotal": "< 0",
+            "inpRole": "",
+            "outAllowed": "false",
+            "outRfq": "false",
+            "outAuto": "false",
+            "outReason": "\"negative_total\""
+          },
+          {
+            "_id": "rule-rfq-required",
+            "inpTotal": ">= 5000",
+            "inpRole": "",
+            "outAllowed": "true",
+            "outRfq": "true",
+            "outAuto": "false",
+            "outReason": "\"rfq_required_above_5000\""
+          },
+          {
+            "_id": "rule-small-admin-auto",
+            "inpTotal": "< 500",
+            "inpRole": "\"company_admin\"",
+            "outAllowed": "true",
+            "outRfq": "false",
+            "outAuto": "true",
+            "outReason": "\"auto_approved_small_order\""
+          },
+          {
+            "_id": "rule-default-review",
+            "inpTotal": "",
+            "inpRole": "",
+            "outAllowed": "true",
+            "outRfq": "false",
+            "outAuto": "false",
+            "outReason": "\"approval_required\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e1000002-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "e1000002-0001-4000-8000-000000000001", "type": "edge", "targetId": "e1000002-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "e1000002-0001-4000-8000-000000000002", "type": "edge", "targetId": "e1000002-0001-4000-8000-000000000003" }
+  ]
+}

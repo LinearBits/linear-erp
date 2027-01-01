@@ -167,9 +167,13 @@ export default function FinanceSettingsPage() {
             <StatTile
               label="Default accounts"
               value={
-                posting.data
-                  ? `${formatCount(rows.length - missing)} / ${formatCount(rows.length)}`
-                  : '—'
+                posting.data ? (
+                  <span dir="ltr" className="inline-block">
+                    {`${formatCount(rows.length - missing)} / ${formatCount(rows.length)}`}
+                  </span>
+                ) : (
+                  '—'
+                )
               }
               hint={
                 !canViewAccounts

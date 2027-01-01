@@ -4,7 +4,8 @@ import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCompanyId, useErpRole } from '@erp/hooks/useErpSession';
+import { isWorkspaceOwner } from '../lib/workspaceAdmin';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpStack } from '@erp/components/PageKit';
@@ -109,17 +110,29 @@ export function RoleDetail({
   readonly guard?: ((leave: () => void) => void) | undefined;
 }) {
   const can = useErpCan();
+  const callerRole = useErpRole();
+  const activeCompanyId = useErpCompanyId();
   const toast = useToast();
   const system = isSystemRole(role);
   const roleId = String(role.id ?? '');
-  const canEdit = !system && can('roles:edit');
-  const canDelete = !system && can('roles:delete');
+  const base = text(role['base_role_type']);
+  const roleCompanyId = text(role['company_id']);
+  const callerOwnsWorkspace = isWorkspaceOwner(callerRole);
+  // A company_admin can manage only custom roles scoped to their own company
+  // and based on a non-admin role (matching backend custom_roles_validate.go).
+  const inCallerScope =
+    callerOwnsWorkspace ||
+    (Boolean(roleCompanyId) &&
+      roleCompanyId === activeCompanyId &&
+      !isWorkspaceOwner(base) &&
+      base.toLowerCase() !== 'company_admin');
+  const canEdit = !system && inCallerScope && can('roles:edit');
+  const canDelete = !system && inCallerScope && can('roles:delete');
   const access = useReviewResource(`access:role:${roleId}`, (signal) => loadAccess(role, signal));
   const error = access.lastError || access.error;
   const ready = !blocked && !access.loading && !error && Boolean(access.data);
   const settings = access.data?.settings ?? null;
   const lines = access.data?.lines ?? [];
-  const base = text(role['base_role_type']);
   const baseLabel = base ? roleLabel(base) : 'an empty role';
   const description = text(role['description']);
 

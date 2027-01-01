@@ -253,6 +253,7 @@ func companyAdminRole() *RolePermissions {
 		Name: "company_admin",
 		Permissions: map[string]map[Action]bool{
 			"*":             allActions,
+			"company":       {ActionView: true, ActionEdit: true},
 			"systemsetting": {ActionView: true, ActionConfigure: true, ActionEdit: true, ActionCreate: true},
 		},
 	}
@@ -320,7 +321,6 @@ func managerRole() *RolePermissions {
 			"invitation":       {ActionView: true},
 			"auditlog":         {ActionView: true},
 			"usersession":      {ActionView: true},
-			"billing":          {ActionView: true},
 			"batch":            crud,
 			"workflow":         {ActionView: true, ActionCreate: true, ActionEdit: true, ActionDelete: true},
 			"workflowlogic":    {ActionView: true},
@@ -336,7 +336,7 @@ func managerRole() *RolePermissions {
 			// B3-18: tax rules and tax entries CRUD for manager role.
 			"taxrule":       {ActionView: true, ActionCreate: true, ActionEdit: true},
 			"taxentries":    {ActionView: true, ActionCreate: true, ActionEdit: true},
-			"accesscontrol": {ActionView: true, ActionManage: true},
+			"accesscontrol": {ActionView: true},
 			// Equipment maps to fixedasset permission key (see entity_handler_permission_fallbacks.go).
 			// Managers need view+CRUD access for Equipment lifecycle and filter endpoints.
 			"fixedasset": {ActionView: true, ActionCreate: true, ActionEdit: true, ActionExport: true, ActionArchive: true, ActionRestore: true},

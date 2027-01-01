@@ -73,7 +73,7 @@ export function PlatformSections({
           onChange={(event) => {
             if (isErpPlatformTab(event.target.value)) onChange(event.target.value);
           }}
-          className={cn(INPUT_CLS, 'min-h-11 w-full')}
+          className={cn(INPUT_CLS, 'erp-select min-h-11 w-full')}
         >
           {SECTIONS.map(({ title, tabs }) => (
             <optgroup key={title} label={title}>

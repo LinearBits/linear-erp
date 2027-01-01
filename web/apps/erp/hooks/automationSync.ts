@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { erpRequest } from '@erp-platform/api/client';
 import { ErpApiError, unwrapData } from '@erp-platform/api/http';
 import { currentSelection, currentTerminalBearerToken } from '@erp-platform/api/session';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useErpSession } from './useErpSession';
 
 export const AUTOMATION_CATALOG_KEY = 'workflow:automation-catalog';
 export const AUTOMATION_LOGIC_KEY = 'workflow:logic:';
@@ -207,16 +208,27 @@ function startAutomationEventStream(
  * another backend replica (via authenticated fetch SSE).
  */
 export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) => void): void {
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+  const session = useErpSession();
+  const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
+  const companyId = session.status === 'ready' ? session.selection.companyId : '';
+
   useEffect(() => {
     const invalidateFor = (ev: AutomationChangeEvent) => {
-      invalidateErpResources(AUTOMATION_CATALOG_KEY);
+      const prefixes = [
+        AUTOMATION_CATALOG_KEY,
+        'workflow:dependencies:',
+        RECORD_AUTOMATION_KEY,
+      ];
       if (ev.kind === 'logic' || ev.kind === 'decision_table' || ev.kind === 'module') {
-        invalidateErpResources(LOGIC_CATALOG_KEY);
-        invalidateErpResources(DECISION_TABLES_ALL_KEY);
+        prefixes.push(AUTOMATION_LOGIC_KEY);
       }
-      invalidateErpResources('workflow:dependencies:');
-      invalidateErpResources(RECORD_AUTOMATION_KEY);
-      onEvent?.(ev);
+      if (ev.kind === 'workflow' || ev.kind === 'module') {
+        prefixes.push('workflow:documents');
+      }
+      invalidateErpResources(...prefixes);
+      onEventRef.current?.(ev);
     };
 
     let bc: BroadcastChannel | null = null;
@@ -247,5 +259,5 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
       stopStream();
       bc?.close();
     };
-  }, [onEvent]);
+  }, [tenantId, companyId]);
 }

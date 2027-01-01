@@ -126,7 +126,7 @@ export function PlatformDataToolsTab() {
   };
 
   const handleExport = async () => {
-    if (!allowed || !canManage || exportBusy) return;
+    if (!allowed || !isOwner || !canManage || exportBusy) return;
     const request = new AbortController();
     exportRequest.current = request;
     setExportBusy(true);
@@ -219,9 +219,7 @@ export function PlatformDataToolsTab() {
                 variant="quiet"
                 {...(!canManage
                   ? manageControl(canManage)
-                  : isPlatformEntityName(entityName)
-                    ? manageControl(canManage, exportBusy || !allowed)
-                    : ownerControl(isOwner, exportBusy || !allowed))}
+                  : ownerControl(isOwner, exportBusy || !allowed))}
                 icon={<DownloadIcon className="size-3.5" />}
                 onClick={() => void handleExport()}
               >

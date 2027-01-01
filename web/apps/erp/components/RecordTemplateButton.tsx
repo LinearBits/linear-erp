@@ -26,7 +26,7 @@ export function RecordTemplateButton({
         onClick={() => setOpen(true)}
       />
       {open && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading template saver…</span>}>
           <RecordTemplateSave surface={surface} record={record} onClose={() => setOpen(false)} />
         </Suspense>
       )}

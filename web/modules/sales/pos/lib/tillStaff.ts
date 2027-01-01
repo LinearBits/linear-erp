@@ -92,6 +92,16 @@ function accountRoleNames(value: unknown): readonly string[] {
   return [...new Set(names.filter(Boolean))];
 }
 
+function nameFromEmail(email: string): string {
+  const local = email.split('@')[0]?.trim() ?? '';
+  if (!local) return '';
+  return local
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((part) => part[0]!.toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
 export function tillStaffMember(row: ErpRecord, now: number = Date.now()): TillStaffMember {
   const read = (key: string) => (typeof row[key] === 'string' ? row[key].trim() : '');
   const lockedUntil = read('pin_locked_until');
@@ -102,6 +112,7 @@ export function tillStaffMember(row: ErpRecord, now: number = Date.now()): TillS
     name:
       read('full_name') ||
       [read('first_name'), read('last_name')].filter(Boolean).join(' ') ||
+      nameFromEmail(read('email')) ||
       'Unnamed',
     employeeNumber: read('employee_number'),
     role,

@@ -136,7 +136,7 @@ export function UnitValuePicker({
         </button>
       )}
       {creating && creatable && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading unit form…</span>}>
           <LazyInlineCreateSheet
             open={creating}
             surface={creatable.surface}

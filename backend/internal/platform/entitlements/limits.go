@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/identity"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // PlanLimits is how much of a workspace its platform plan covers; nil is no
@@ -65,9 +66,17 @@ func limitsOf(ctx context.Context, q db.DBTX, tenantID string) (string, PlanLimi
 
 // UseOf counts what the workspace uses. tills may be nil.
 func UseOf(ctx context.Context, q db.DBTX, tenantID string, tills TillCounter) (WorkspaceUse, error) {
-	plan, limits, err := limitsOf(ctx, q, tenantID)
-	if err != nil {
-		return WorkspaceUse{}, err
+	scope := tenant.FromContext(ctx)
+	var (
+		plan   string
+		limits PlanLimits
+		err    error
+	)
+	if !tenant.IsSystemTenant(tenantID) && !scope.IsSuperAdmin() && !scope.PlatformOwner {
+		plan, limits, err = limitsOf(ctx, q, tenantID)
+		if err != nil {
+			return WorkspaceUse{}, err
+		}
 	}
 	out := WorkspaceUse{Plan: plan, People: Use{Limit: limits.People}, Companies: Use{Limit: limits.Companies}}
 	open, err := openCompanies(ctx, q, tenantID)
@@ -254,7 +263,9 @@ func limitReached(kind string, used, limit int, message string) error {
 // outside a transaction, and nothing is checked.
 func withLimits(ctx context.Context, tenantID string, check func(q db.DBTX, limits PlanLimits) error) error {
 	tx := db.TxFromContext(ctx)
-	if free, _ := ctx.Value(unlimited{}).(bool); free || tx == nil || strings.TrimSpace(tenantID) == "" {
+	scope := tenant.FromContext(ctx)
+	if free, _ := ctx.Value(unlimited{}).(bool); free || tx == nil || strings.TrimSpace(tenantID) == "" ||
+		tenant.IsSystemTenant(tenantID) || scope.IsSuperAdmin() || scope.PlatformOwner || scope.ImpersonatorID != "" {
 		return nil
 	}
 	_, limits, err := limitsOf(ctx, tx, tenantID)

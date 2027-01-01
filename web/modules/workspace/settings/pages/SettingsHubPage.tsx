@@ -404,7 +404,7 @@ export default function SettingsHubPage() {
       <ErpStack>
         {company?.id && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-1.5">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink3">
               <span className="inline-flex items-center gap-1">
                 Company ID
                 <CopyButton value={company.id} label="Copy company ID" />
@@ -461,10 +461,10 @@ export default function SettingsHubPage() {
             />
           }
           end={
-            <>
+            <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
               <select
                 aria-label="Settings area"
-                className={cn(INPUT_CLS, 'erp-select max-w-full')}
+                className={cn(INPUT_CLS, 'erp-select w-full max-w-full sm:w-auto sm:shrink-0')}
                 value={selected?.id ?? ''}
                 onChange={(event) => {
                   finder.setActive(0);
@@ -480,22 +480,26 @@ export default function SettingsHubPage() {
               </select>
               <select
                 aria-label="Card order"
-                className={cn(INPUT_CLS, 'erp-select')}
+                className={cn(INPUT_CLS, 'erp-select w-full sm:w-auto sm:shrink-0')}
                 value={order === 'name' ? order : ''}
                 onChange={(event) => setOrder(event.target.value || null)}
               >
                 <option value="">Default order</option>
                 <option value="name">A–Z</option>
               </select>
-              <CopyButton value={link.href} label="Copy settings link" />
-              <ErpSwitch label="Current values" checked={showValues} onChange={setShowValues} />
-              <ViewToggle
-                label="Layout"
-                options={LAYOUT_OPTIONS}
-                value={layout}
-                onChange={setLayout}
-              />
-            </>
+              <div className="col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:justify-start">
+                <div className="flex items-center gap-2">
+                  <CopyButton value={link.href} label="Copy settings link" />
+                  <ErpSwitch label="Current values" checked={showValues} onChange={setShowValues} />
+                </div>
+                <ViewToggle
+                  label="Layout"
+                  options={LAYOUT_OPTIONS}
+                  value={layout}
+                  onChange={setLayout}
+                />
+              </div>
+            </div>
           }
         />
         {!q && !selected && (

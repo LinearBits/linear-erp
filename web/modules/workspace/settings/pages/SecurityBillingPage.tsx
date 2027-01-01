@@ -24,7 +24,13 @@ import { unwrapData } from '@erp-platform/api/http';
 import { currentAccountScope, currentSessionScope } from '@erp-platform/api/session';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
-import { useErpCan, useErpRole, useErpSession } from '@erp/hooks/useErpSession';
+import {
+  useErpCan,
+  useErpIsPlatformOwner,
+  useErpIsSystemWorkspace,
+  useErpRole,
+  useErpSession,
+} from '@erp/hooks/useErpSession';
 import { humanize } from '@erp/kit/entity';
 import { countOf, formatList } from '@erp/kit/format';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -90,9 +96,15 @@ export default function SecurityBillingPage() {
 function SecurityBilling({ tenantId }: { readonly tenantId: string }) {
   const toast = useToast();
   const can = useErpCan();
+  const isPlatformOwner = useErpIsPlatformOwner();
+  const isSystemWorkspace = useErpIsSystemWorkspace();
+  const isPlatformFullAccess = isPlatformOwner || isSystemWorkspace;
+  const platformAccessTitle = isPlatformOwner
+    ? 'Platform Owner · Full access'
+    : 'LinearBits Platform · Full access';
   const owner = ownsWorkspace([useErpRole() ?? '']);
   const canEdit = owner && can('settings:update');
-  const canManage = owner && can('billing:update');
+  const canManage = owner && can('billing:update') && !isPlatformFullAccess;
   const account = currentAccountScope();
   const session = currentSessionScope();
   const mounted = useRef(true);
@@ -116,7 +128,7 @@ function SecurityBilling({ tenantId }: { readonly tenantId: string }) {
     (signal) => fetchTenantIpAllowlist(tenantId, signal),
   );
   const billing = useReviewResource(
-    tenantId ? `settings:billing:${tenantId}` : null,
+    tenantId && !isPlatformFullAccess ? `settings:billing:${tenantId}` : null,
     loadBillingOverview,
   );
 
@@ -409,47 +421,56 @@ function SecurityBilling({ tenantId }: { readonly tenantId: string }) {
           title="Subscription & plans"
           domId="subscription-plans"
           className={cn(SETTINGS_COLUMN, 'scroll-mt-6')}
-          count={billing.data ? plans.length : undefined}
+          count={!isPlatformFullAccess && billing.data ? plans.length : undefined}
           landmark
           padded
           actions={
-            <div className="flex items-center gap-1.5">
-              {hasDualCycle && (
-                <Segments
-                  label="Billing cycle"
-                  value={selectedCycle}
-                  onChange={setSelectedCycle}
-                  options={[
-                    { value: 'monthly', label: 'Monthly' },
-                    { value: 'yearly', label: 'Yearly' },
-                  ]}
-                />
-              )}
-              <Btn
-                size="xs"
-                variant="ghost"
-                icon={<CreditCardIcon className="size-3.5" />}
-                disabled={!billingReady || !sub}
-                title={
-                  !owner
-                    ? 'Only the workspace owner can open the billing portal.'
-                    : !sub
-                      ? 'No active Stripe subscription yet.'
-                      : undefined
-                }
-                loading={billingBusy === 'portal'}
-                onClick={() =>
-                  void openBilling('portal', () =>
-                    openBillingPortal(window.location.origin + window.location.pathname),
-                  )
-                }
-              >
-                Billing portal
-              </Btn>
-            </div>
+            !isPlatformFullAccess ? (
+              <div className="flex items-center gap-1.5">
+                {hasDualCycle && (
+                  <Segments
+                    label="Billing cycle"
+                    value={selectedCycle}
+                    onChange={setSelectedCycle}
+                    options={[
+                      { value: 'monthly', label: 'Monthly' },
+                      { value: 'yearly', label: 'Yearly' },
+                    ]}
+                  />
+                )}
+                <Btn
+                  size="xs"
+                  variant="ghost"
+                  icon={<CreditCardIcon className="size-3.5" />}
+                  disabled={!billingReady || !sub}
+                  title={
+                    !owner
+                      ? 'Only the workspace owner can open the billing portal.'
+                      : !sub
+                        ? 'No active Stripe subscription yet.'
+                        : undefined
+                  }
+                  loading={billingBusy === 'portal'}
+                  onClick={() =>
+                    void openBilling('portal', () =>
+                      openBillingPortal(window.location.origin + window.location.pathname),
+                    )
+                  }
+                >
+                  Billing portal
+                </Btn>
+              </div>
+            ) : undefined
           }
         >
-          {billing.error && !billing.data ? (
+          {isPlatformFullAccess ? (
+            <Notice
+              badge="Full access"
+              badgeTone="default"
+              title={platformAccessTitle}
+              description="All ERP modules and workspace limits are unlocked for your platform account. No subscription or trial plan is required."
+            />
+          ) : billing.error && !billing.data ? (
             <LoadFailed
               bare
               title="Could not load the billing plans"

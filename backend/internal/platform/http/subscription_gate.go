@@ -71,7 +71,7 @@ func SubscriptionWriteGate(lookup TenantSubscriptionLookup, isReadOnlyFunction f
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			scope := tenant.FromContext(r.Context())
 			tenantID := strings.TrimSpace(scope.TenantID)
-			if tenantID == "" || tenant.IsSystemTenant(tenantID) || scope.ImpersonatorID != "" || scope.IsPlatformSuperUser() ||
+			if tenantID == "" || tenant.IsSystemTenant(tenantID) || scope.ImpersonatorID != "" || scope.IsPlatformSuperUser() || scope.IsSuperAdmin() || scope.PlatformOwner ||
 				!subscriptionGatedWrite(r, isReadOnlyFunction) {
 				next.ServeHTTP(w, r)
 				return

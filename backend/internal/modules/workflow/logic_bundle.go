@@ -8,10 +8,22 @@ import (
 	workflowbundle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/bundle"
 	workflowlifecycle "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/lifecycle"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+func (s *Service) notifyLogicChange(ctx context.Context, logicKey string) {
+	scope := tenant.FromContext(ctx)
+	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
+		Kind:      changenotify.KindLogic,
+		TenantID:  scope.TenantID,
+		CompanyID: scope.CompanyID,
+		ID:        logicKey,
+	})
+}
 
 // GetLogicBundle returns what the editor works on for a logic key: the company
 // draft (or the inherited template) with its publication state.
@@ -105,6 +117,7 @@ func (s *Service) UpsertLogicGraph(ctx context.Context, logicKey string, req wor
 	}); err != nil {
 		return nil, err
 	}
+	s.notifyLogicChange(ctx, logicKey)
 	return s.GetLogicBundle(ctx, logicKey)
 }
 
@@ -167,6 +180,7 @@ func (s *Service) UpdateLogicEntityLinks(ctx context.Context, logicKey string, e
 	}); err != nil {
 		return nil, err
 	}
+	s.notifyLogicChange(ctx, logicKey)
 	return s.GetLogicBundle(ctx, logicKey)
 }
 

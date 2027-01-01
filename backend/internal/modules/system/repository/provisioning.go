@@ -62,6 +62,8 @@ type Provisioning interface {
 	LinkOwnerEmployee(ctx context.Context, userID, employeeID string) error
 	// SeedCoreTenantModules inserts tenant_modules rows for every is_core module (idempotent).
 	SeedCoreTenantModules(ctx context.Context, tenantID, createdBy string) error
+	// EnableStarterTenantModules activates explicit/industry optional modules at provisioning time (idempotent).
+	EnableStarterTenantModules(ctx context.Context, tenantID string, moduleCodes []string, createdBy string) error
 	SeedCompanyModules(ctx context.Context, tenantID, companyID, createdBy string) error
 	// ApplyPlanModules enables modules listed on a subscription plan's included_modules (idempotent).
 	ApplyPlanModules(ctx context.Context, tenantID, planCode, createdBy string) error
@@ -142,7 +144,8 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 		SELECT EXISTS (
 		  SELECT 1 FROM workspace_members u
 		   WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
-		     AND (u.is_platform_operator OR (u.tenant_id IS NULL AND u.linearbits_member)
+		     AND NOT u.is_platform_operator
+		     AND ((u.tenant_id IS NULL AND u.linearbits_member)
 		          OR EXISTS (SELECT 1 FROM user_roles op
 		                      WHERE op.member_id = u.id AND op.tenant_id IS NULL
 		                        AND op.role_type = 'platform_admin' AND op.deleted_at IS NULL)))`,
@@ -457,6 +460,37 @@ func (r *PostgresRepository) SeedCoreTenantModules(ctx context.Context, tenantID
 	), tenantID, createdBy, offCodes)
 	if err != nil {
 		return fmt.Errorf("seed core tenant modules: %w", err)
+	}
+	return nil
+}
+
+// EnableStarterTenantModules turns on the chosen optional modules (from the
+// selected industry preset or workspace creation picker) before core seeding
+// writes disabled rows for remaining optional apps.
+func (r *PostgresRepository) EnableStarterTenantModules(ctx context.Context, tenantID string, moduleCodes []string, createdBy string) error {
+	if len(moduleCodes) == 0 {
+		return nil
+	}
+	_, err := r.Querier(ctx).Exec(ctx, `
+		INSERT INTO tenant_modules (
+			id, tenant_id, company_id, module_id, module_code,
+			enabled, status, subscription_type, activated_date,
+			created_by_id, created_at, updated_at, raw_payload
+		)
+		SELECT gen_random_uuid()::text, $1, NULL, m.id, m.code,
+		       true, 'active', 'included', NOW(),
+		       NULLIF($2, ''), NOW(), NOW(), '{}'
+		  FROM modules m
+		 WHERE m.deleted_at IS NULL
+		   AND COALESCE(m.is_active, true)
+		   AND m.code = ANY($3::text[])
+		   AND NOT EXISTS (
+		     SELECT 1 FROM tenant_modules tm
+		      WHERE tm.tenant_id = $1 AND tm.module_id = m.id
+		        AND tm.company_id IS NULL AND tm.deleted_at IS NULL)`,
+		tenantID, createdBy, moduleCodes)
+	if err != nil {
+		return fmt.Errorf("enable starter tenant modules: %w", err)
 	}
 	return nil
 }

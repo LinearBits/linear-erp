@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Btn, EmptyState, Pager, Select, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpResource } from './api/useErpResource';
 
@@ -37,6 +37,7 @@ export function PlatformResults<T>({
   read,
   label,
   empty,
+  resetKey,
   onClear,
   children,
 }: {
@@ -44,17 +45,20 @@ export function PlatformResults<T>({
   read: Read;
   label: string;
   empty: string;
+  resetKey?: string | undefined;
   onClear?: (() => void) | undefined;
   children: (rows: readonly T[]) => ReactNode;
 }) {
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(25);
+  useEffect(() => {
+    setPage(0);
+  }, [resetKey]);
   const pageCount = Math.ceil(rows.length / size);
   const current = Math.max(0, Math.min(page, pageCount - 1));
   const start = current * size;
   if (!read.data && (read.error || read.loading))
     return <PlatformReadNotice read={read} label={label} />;
-  if (page !== current) setPage(current);
   return (
     <>
       <PlatformReadNotice read={read} label={label} />
@@ -73,7 +77,7 @@ export function PlatformResults<T>({
         <>
           {children(rows.slice(start, start + size))}
           <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-2">
-            <span role="status" className="text-xs text-ink3 tabular-nums">
+            <span role="status" dir="ltr" className="text-xs text-ink3 tabular-nums">
               {pageCount > 1 ? `${start + 1}–${Math.min(start + size, rows.length)} of ` : ''}
               {rows.length.toLocaleString()} {rows.length === 1 ? 'result' : 'results'}
             </span>

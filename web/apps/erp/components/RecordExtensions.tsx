@@ -211,7 +211,13 @@ function ActionBody({
 }) {
   const Body = lazyOnce(extension, extension.load);
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div role="status" className="p-3 text-[12px] text-ink3">
+          Loading action…
+        </div>
+      }
+    >
       <Body {...props} />
     </Suspense>
   );

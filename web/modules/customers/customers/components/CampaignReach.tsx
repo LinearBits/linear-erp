@@ -73,7 +73,7 @@ export function CampaignReach({
           </p>
         )}
         {left.length > 0 && (
-          <ul className="m-0 flex flex-col gap-0.5 pl-4">
+          <ul className="m-0 flex flex-col gap-0.5 ps-4">
             {left.map((l) => (
               <li key={l.why}>{`${formatCount(l.count)} ${l.why}`}</li>
             ))}

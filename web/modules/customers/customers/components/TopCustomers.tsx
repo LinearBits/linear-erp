@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { CrownIcon } from 'lucide-react';
-import { chromeText, cn, EmptyState, Meter } from '@linearbits/sdk/ui';
+import { chromeText, cn, EmptyState, INPUT_CLS, Meter } from '@linearbits/sdk/ui';
 import { addDays } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
@@ -146,15 +146,26 @@ export function TopCustomers({
         <ErpToolbar
           label="Ranking"
           start={
-            <>
-              <Segments<RankBy>
-                label="Rank by"
-                value={rankBy}
-                onChange={setRankBy}
-                options={RANKS}
-              />
-              <Segments<Window> label="Window" value={span} onChange={setSpan} options={WINDOWS} />
-            </>
+            <Segments<RankBy>
+              label="Rank by"
+              value={rankBy}
+              onChange={setRankBy}
+              options={RANKS}
+            />
+          }
+          end={
+            <select
+              aria-label="Time window"
+              value={span}
+              onChange={(event) => setSpan(event.target.value as Window)}
+              className={cn(INPUT_CLS, 'erp-select h-8 w-auto shrink-0 text-[12px]')}
+            >
+              {WINDOWS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
           }
         />
       )}

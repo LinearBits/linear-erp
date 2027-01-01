@@ -26,12 +26,14 @@ const (
 )
 
 type sessionKey struct {
-	kind      sessionKind
-	email     string
-	profileID string
-	tenantID  string
-	companyID string
-	delegated bool
+	kind          sessionKind
+	email         string
+	profileID     string
+	tenantID      string
+	companyID     string
+	delegated     bool
+	platformOwner bool
+	roleHint      string
 }
 
 type cachedSessionClaims struct {

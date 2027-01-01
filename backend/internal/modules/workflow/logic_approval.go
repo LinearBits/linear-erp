@@ -48,13 +48,19 @@ func (s *Service) SetLogicApprovalGate(ctx context.Context, enabled bool) error 
 	if err := tenantsettings.SetApprovalGateEnabled(ctx, s.repo.Pool(), tctx, enabled); err != nil {
 		return err
 	}
-	if before != enabled && s.audit != nil {
-		action := logicApprovalGateOff
-		if enabled {
-			action = logicApprovalGateOn
+	if before != enabled {
+		if s.audit != nil {
+			action := logicApprovalGateOff
+			if enabled {
+				action = logicApprovalGateOn
+			}
+			s.audit.Write(ctx, logicApprovalGateAuditEntity, tenant.FromContext(ctx).TenantID, action,
+				map[string]any{"enabled": enabled, "previous": before})
 		}
-		s.audit.Write(ctx, logicApprovalGateAuditEntity, tenant.FromContext(ctx).TenantID, action,
-			map[string]any{"enabled": enabled, "previous": before})
+		changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
+			Kind:     changenotify.KindLogic,
+			TenantID: tctx,
+		})
 	}
 	return nil
 }

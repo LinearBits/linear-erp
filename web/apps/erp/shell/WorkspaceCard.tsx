@@ -86,8 +86,16 @@ export function WorkspaceCard({
       ...(companyId ? { companyId } : {}),
     });
 
+  const isSystem = workspace.tenantType === 'system';
+  const normalizedRole = (workspace.role ?? '').trim().toLowerCase();
+  const isOwnerRole =
+    normalizedRole === 'tenant_admin' ||
+    normalizedRole === 'owner' ||
+    normalizedRole === 'admin' ||
+    normalizedRole === 'platform_admin';
+
   const metadataLine = [
-    workspace.tenantType === 'personal' ? 'Personal' : 'Organization',
+    isSystem ? 'Platform' : workspace.tenantType === 'personal' ? 'Personal' : 'Organization',
     workspace.role ? humanize(workspace.role) : '',
     workspace.industry ? humanize(workspace.industry) : '',
   ]
@@ -127,8 +135,13 @@ export function WorkspaceCard({
                   {workspace.tenantName}
                 </h2>
                 {active && <Chip tone="accent">Active</Chip>}
-                {workspace.subscriptionPlan && (
-                  <Chip tone="muted">{humanize(workspace.subscriptionPlan)}</Chip>
+                {isSystem ? (
+                  <Chip tone="accent">Full access</Chip>
+                ) : (
+                  isOwnerRole &&
+                  workspace.subscriptionPlan && (
+                    <Chip tone="muted">{humanize(workspace.subscriptionPlan)}</Chip>
+                  )
                 )}
               </div>
               <p className="mt-0.5 mb-0 text-[12px] text-foreground-lighter [overflow-wrap:anywhere]">

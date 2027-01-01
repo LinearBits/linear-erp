@@ -239,6 +239,10 @@ func TestBuiltinTemplates_RunOnTheirSamples(t *testing.T) {
 		"erp-rma-eligibility-triage":    {wftypes.StatusCompleted, []string{"Task"}, 0},
 		"erp-payment-failed-dunning":    {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
 		"erp-vip-customer-welcome":      {wftypes.StatusCompleted, []string{"Notification"}, 0},
+		"erp-ticket-sla-triage":         {wftypes.StatusCompleted, []string{"Task"}, 0},
+		"erp-po-policy-check":           {wftypes.StatusCompleted, nil, 0},
+		"erp-credit-note-policy-check":  {wftypes.StatusCompleted, []string{"Notification", "Task"}, 0},
+		"erp-expense-policy-triage":     {wftypes.StatusCompleted, nil, 0},
 
 		"erp-large-discount-check":         {wftypes.StatusCompleted, nil, 0},
 		"erp-voided-sale-review":           {wftypes.StatusWaiting, nil, 0},

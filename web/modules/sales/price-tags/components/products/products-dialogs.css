@@ -409,7 +409,7 @@
   background: var(--pt-surface-sunken);
   color: var(--pt-muted);
   font-weight: 600;
-  font-size: 10px;
+  font-size: var(--pt-text-xs);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -451,7 +451,7 @@
 }
 
 .erp-price-tags .product-compact-row__discount {
-  font-size: 10px;
+  font-size: var(--pt-text-xs);
   padding: 0 4px;
   flex-shrink: 0;
 }
@@ -460,7 +460,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 10px;
+  font-size: var(--pt-text-xs);
   color: var(--pt-muted);
   flex-shrink: 0;
 }
@@ -469,13 +469,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 32px;
+  height: 32px;
   border: none;
   border-radius: var(--pt-radius-xs);
   background: transparent;
   color: var(--pt-faint);
   cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .erp-price-tags .product-compact-row__dialog-btn {
+    width: 44px;
+    height: 44px;
+  }
 }
 
 .erp-price-tags .product-compact-row:hover .product-compact-row__dialog-btn {

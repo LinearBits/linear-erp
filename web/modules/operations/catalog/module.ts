@@ -240,7 +240,7 @@ export default defineModule({
           key: 'track_inventory',
           label: 'Track stock',
           type: 'boolean',
-          column: false,
+          column: true,
           defaultValue: true,
         },
         ...TRACKING_FIELDS,
@@ -249,7 +249,7 @@ export default defineModule({
           key: 'available_in_pos',
           label: 'Sold at the till',
           type: 'boolean',
-          column: false,
+          column: true,
           defaultValue: true,
         },
         {

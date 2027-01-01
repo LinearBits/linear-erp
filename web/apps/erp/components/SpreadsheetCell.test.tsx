@@ -19,6 +19,7 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 }));
 vi.mock('@erp/hooks/useErpUndo', () => ({
   useErpUndo: () => ({ pushUndo: mocks.pushUndo, versions: new Map() }),
+  useErpUndoActions: () => ({ pushUndo: mocks.pushUndo, versions: new Map() }),
 }));
 
 const surface: ErpEntitySurface = {
@@ -102,5 +103,41 @@ describe('SpreadsheetCell', () => {
         'error',
       ),
     );
+  });
+
+  it('renders boolean fields as 1-click toggle switches that persist and push Undo', async () => {
+    mocks.updateEntity.mockResolvedValue({
+      id: 'p1',
+      is_active: false,
+      updated_at: '2026-12-29T03:00:00Z',
+    });
+    const onSaved = vi.fn();
+    const boolField = { key: 'is_active', label: 'Active', type: 'boolean' as const };
+    render(
+      <SpreadsheetCell
+        surface={{ ...surface, fields: [boolField] }}
+        field={boolField}
+        record={{ id: 'p1', is_active: true, updated_at: '2026-12-29T01:00:00Z' }}
+        mayEdit
+        rowsHeld={false}
+        onSaved={onSaved}
+      >
+        <span>Yes</span>
+      </SpreadsheetCell>,
+    );
+
+    const toggle = screen.getByRole('switch', { name: 'Toggle Active' });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(toggle);
+
+    await waitFor(() => expect(mocks.updateEntity).toHaveBeenCalledTimes(1));
+    expect(mocks.updateEntity).toHaveBeenCalledWith(
+      'Product',
+      'p1',
+      { is_active: false },
+      '2026-12-29T01:00:00Z',
+    );
+    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(mocks.pushUndo).toHaveBeenCalledTimes(1);
   });
 });

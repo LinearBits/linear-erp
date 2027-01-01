@@ -516,6 +516,7 @@ function EntityFormSheetOpen({
             : `New ${nounInSentence(surface.noun)}`
       }
       subtitle={surface.title}
+      defaultSideRailOpen
       sideRailCount={templateRailItems.length}
       sideRail={
         templateRailItems.length > 0 ? (
@@ -577,6 +578,7 @@ function EntityFormSheetOpen({
         record={record}
         seed={seed}
         templateId={templateId}
+        hideInlineTemplates={templateRailItems.length > 0}
         formId={formId}
         error={formError}
         onChangedCountChange={(count) => onSetFormDirty(count > 0, count)}

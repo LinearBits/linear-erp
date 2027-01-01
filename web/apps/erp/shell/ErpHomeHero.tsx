@@ -207,10 +207,11 @@ export function ErpHomeHero({
           )}
         >
           <CommandIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.5} />
-          Jump to…
+          <span dir="auto">Jump to…</span>
           <kbd
+            dir="ltr"
             aria-hidden="true"
-            className="ms-1 rounded border border-current/25 bg-black/10 px-1 py-0.5 font-mono text-[12px]"
+            className="ms-1 hidden rounded border border-current/25 bg-black/10 px-1 py-0.5 font-mono text-[12px] sm:inline-flex pointer-coarse:hidden"
           >
             {shortcutHint('K')}
           </kbd>

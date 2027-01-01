@@ -44,7 +44,7 @@ export function SmartButtonsBar({
     cn(
       focusRing,
       RADIUS_CTRL,
-      'group inline-flex min-w-0 items-center gap-2 border border-edge/80 bg-panel px-2.5 py-1.5 text-left transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
+      'group inline-flex min-w-0 items-center gap-2 border border-edge/80 bg-panel px-2.5 py-1.5 text-start transition-colors hover:border-[var(--eh-line)] hover:bg-[var(--eh-soft)]',
       muted && 'opacity-65',
     );
 

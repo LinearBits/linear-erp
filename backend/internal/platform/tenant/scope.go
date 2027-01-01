@@ -115,6 +115,9 @@ type Scope struct {
 	// delegate acting via the platform console, so handlers can block
 	// owner-only or credential-takeover mutations.
 	DelegatedPlatformOperator bool
+	// PlatformOwner marks the signed-in LinearBits Platform Owner acting inside
+	// a tenant workspace so plan/module/subscription paywalls never apply.
+	PlatformOwner bool
 }
 
 const (

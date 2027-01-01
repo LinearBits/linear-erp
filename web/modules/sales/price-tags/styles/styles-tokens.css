@@ -73,8 +73,8 @@
     0 0 0 1px var(--pt-surface), 0 0 0 3px var(--focus-ring, var(--pt-accent-text));
   --pt-shadow-focus-danger: 0 0 0 1px var(--pt-surface), 0 0 0 3px var(--pt-red);
 
-  --pt-text-2xs: 10px;
-  --pt-text-xs: 11px;
+  --pt-text-2xs: 12px;
+  --pt-text-xs: 12px;
   --pt-text-sm: 12px;
   --pt-text-base: 13px;
   --pt-text-md: 14px;

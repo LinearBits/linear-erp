@@ -30,6 +30,7 @@ function Sparkline({
   if (values.length < 2) return null;
   const max = Math.max(...values);
   const min = Math.min(...values);
+  if (max === 0 && min === 0) return null;
   const span = max - min || 1;
   const step = 100 / (values.length - 1);
   const points = values.map((v, i) => [i * step, 28 - ((v - min) / span) * 24] as const);
@@ -126,8 +127,9 @@ export function StatTile({
           <div className="@container flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             <span
               id={valueId}
+              dir={plainValue && /^[\d.,+\-\s/%]+$/.test(String(value).trim()) ? 'ltr' : undefined}
               className={cn(
-                'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere]',
+                'max-w-full text-2xl leading-tight font-medium tracking-tight tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
                 TILE_VALUE_TONE[tone],
               )}
               style={plainValue ? { fontSize: figureSize(String(value)) } : undefined}

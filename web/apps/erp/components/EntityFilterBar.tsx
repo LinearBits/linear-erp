@@ -63,7 +63,7 @@ function useOptionCounts(field: ErpEntityField | null, scope: FilterCountScope |
 const ROW = cn(
   chromeText.sm,
   focusRing,
-  'flex w-full items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
+  'flex w-full items-center gap-2 rounded px-1.5 py-1 text-start text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
 );
 
 /**
@@ -315,7 +315,7 @@ export function EntityFilterChips({
                 className={cn(
                   chromeText.xs,
                   RADIUS_CTRL,
-                  'inline-flex items-center gap-1.5 border border-[var(--eh-line)] bg-[var(--eh-soft)] py-0.5 pr-0.5 pl-2 text-ink',
+                  'inline-flex items-center gap-1.5 border border-[var(--eh-line)] bg-[var(--eh-soft)] py-0.5 pe-0.5 ps-2 text-ink',
                 )}
               >
                 <span className="text-ink3">{field.label}</span>

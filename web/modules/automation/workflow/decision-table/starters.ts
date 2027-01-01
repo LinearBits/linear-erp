@@ -366,4 +366,54 @@ export const DECISION_TABLE_STARTERS: readonly DecisionTableStarter[] = [
       ],
     ),
   },
+  {
+    id: 'credit-note-approval',
+    name: 'Credit note approval',
+    description: 'Decides whether a customer credit note needs a supervisor, by amount and invoice age.',
+    category: 'finance',
+    sampleInput: { credit_amount: 750, days_since_invoice: 45 },
+    doc: table(
+      ['credit_amount', 'days_since_invoice'],
+      ['allowed', 'requires_approval'],
+      [
+        ['Too old', ['', '> 90'], ['false', 'true']],
+        ['Large credit', ['>= 500', ''], ['true', 'true']],
+        ['Late credit', ['', '> 30'], ['true', 'true']],
+        ['Small recent credit', ['', ''], ['true', 'false']],
+      ],
+    ),
+  },
+  {
+    id: 'booking-cancellation-fee',
+    name: 'Booking cancellation fee',
+    description: 'Sets the refund percent and fee when a customer cancels a booking.',
+    category: 'sales',
+    sampleInput: { hours_before_start: 12, booking_amount: 200 },
+    doc: table(
+      ['hours_before_start', 'booking_amount'],
+      ['refund_percent', 'cancellation_fee'],
+      [
+        ['Too late (under 2 hours)', ['< 2', ''], ['0', '50']],
+        ['Same day (under 24 hours)', ['< 24', ''], ['50', '25']],
+        ['In advance', ['', ''], ['100', '0']],
+      ],
+    ),
+  },
+  {
+    id: 'subscription-dunning',
+    name: 'Subscription dunning steps',
+    description: 'Decides whether to remind, pause, or cancel an overdue subscription.',
+    category: 'finance',
+    sampleInput: { days_overdue: 18, failed_attempts: 2 },
+    doc: table(
+      ['days_overdue', 'failed_attempts'],
+      ['action', 'notify_customer'],
+      [
+        ['Long overdue', ['>= 30', ''], ['cancel', 'true']],
+        ['Two weeks overdue', ['>= 14', ''], ['suspend', 'true']],
+        ['Recently overdue', ['> 0', ''], ['retry', 'true']],
+        ['Current', ['', ''], ['grace', 'false']],
+      ],
+    ),
+  },
 ];

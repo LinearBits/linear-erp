@@ -326,6 +326,7 @@ export default function DashboardPage() {
             refreshOnStart={false}
             intervalMs={30_000}
             label={live ? 'Live (30s)' : 'Live'}
+            className="text-[12px]"
           />
           <RefreshButton
             loading={
@@ -361,7 +362,7 @@ export default function DashboardPage() {
             </>
           }
           end={
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
               <span
                 title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
                 className={cn(
@@ -376,7 +377,7 @@ export default function DashboardPage() {
                   strokeWidth={2}
                   tone={hiddenCount === 0 ? 'good' : 'accent'}
                 />
-                <span>
+                <span dir="ltr">
                   {formatCount(shown.length)}/{formatCount(shown.length + hiddenCount)} widgets
                 </span>
               </span>

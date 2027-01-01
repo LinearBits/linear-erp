@@ -224,12 +224,14 @@ func (h *bootstrapHandler) handleContext(w http.ResponseWriter, r *http.Request)
 		"permissionRevision":   permissionRevision,
 		// The role this session acts as in its workspace and company, so a
 		// client's role checks read the server's answer, not a copy of it.
-		"role":         scope.Role,
-		"roles":        bootstrapRoles(scope, userRoleRows),
-		"baseRoleType": scope.BaseRoleType,
-		"authMode":     h.authMode(),
-		"lateBackup":   h.lateBackup(ctx),
-		"companyId":    bootstrapCompanyID(scope),
+		"role":              scope.Role,
+		"roles":             bootstrapRoles(scope, userRoleRows),
+		"baseRoleType":      scope.BaseRoleType,
+		"authMode":          h.authMode(),
+		"lateBackup":        h.lateBackup(ctx),
+		"companyId":         bootstrapCompanyIDWithFallback(scope, companies),
+		"isPlatformOwner":   scope.PlatformOwner || (scope.IsSuperAdmin() && !scope.DelegatedPlatformOperator),
+		"isSystemWorkspace": tenant.IsSystemTenant(tenantID),
 	})
 }
 
@@ -247,6 +249,29 @@ func (h *bootstrapHandler) loadCustomFields(ctx context.Context) (customfields.F
 // company shows this one as open instead of guessing.
 func bootstrapCompanyID(scope tenant.Scope) string {
 	return tenant.SanitizeID(strings.TrimSpace(scope.CompanyID))
+}
+
+func bootstrapCompanyIDWithFallback(scope tenant.Scope, companies []map[string]any) string {
+	if id := bootstrapCompanyID(scope); id != "" {
+		return id
+	}
+	if !scope.PlatformOwner && strings.TrimSpace(scope.ImpersonatorID) == "" {
+		return ""
+	}
+	var fallback string
+	for _, row := range companies {
+		cid := tenant.SanitizeID(strings.TrimSpace(convString(row["company_id"])))
+		if cid == "" {
+			continue
+		}
+		if fallback == "" {
+			fallback = cid
+		}
+		if def, _ := row["is_default"].(bool); def {
+			return cid
+		}
+	}
+	return fallback
 }
 
 func bootstrapRoleSubjectIDs(scope tenant.Scope) []string {
@@ -368,6 +393,10 @@ func (h *bootstrapHandler) loadTenants(
 }
 
 func (h *bootstrapHandler) loadCompanies(ctx context.Context, userID string) ([]map[string]any, error) {
+	scope := tenant.FromContext(ctx)
+	if scope.ImpersonatorID != "" && scope.TenantID != "" && h.pool != nil {
+		return h.loadTenantCompaniesForOperator(ctx, scope.TenantID)
+	}
 	if h.auth == nil || strings.TrimSpace(userID) == "" {
 		return []map[string]any{}, nil
 	}
@@ -400,6 +429,40 @@ func (h *bootstrapHandler) loadCompanies(ctx context.Context, userID string) ([]
 			}
 		}
 		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (h *bootstrapHandler) loadTenantCompaniesForOperator(ctx context.Context, tenantID string) ([]map[string]any, error) {
+	const q = `SELECT jsonb_build_object(
+		'id', c.id,
+		'company_id', c.id,
+		'name', c.name,
+		'company_name', c.name,
+		'code', COALESCE(c.code, ''),
+		'currency', COALESCE(c.currency, ''),
+		'timezone', COALESCE(c.timezone, ''),
+		'role', 'platform_admin',
+		'is_default', false,
+		'is_active', COALESCE(c.is_active, true),
+		'archived', COALESCE(c.archived, false)
+	) FROM companies c
+	 WHERE c.tenant_id = $1::uuid
+	   AND c.deleted_at IS NULL
+	   AND COALESCE(c.is_active, true) = true
+	   AND NOT COALESCE(c.archived, false)
+	 ORDER BY c.name ASC`
+	rows, err := h.pool.Query(ctx, q, tenantID)
+	if err != nil {
+		return nil, apperr.Internal("load tenant companies for operator", err)
+	}
+	defer rows.Close()
+	out, err := scanJSONRows(ctx, "app.bootstrapHandler.loadTenantCompaniesForOperator", "scan_companies", rows)
+	if err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		out[0]["is_default"] = true
 	}
 	return out, nil
 }
@@ -489,11 +552,12 @@ func (h *bootstrapHandler) loadPluginSummaries(ctx context.Context, tenantID, su
 		enabled = mergeCompanyEnablementOverrides(enabled, overrides)
 	}
 
+	isSystem := tenant.IsSystemTenant(tenantID)
 	out := make([]bootstrapPluginSummary, 0, len(mans))
 	for _, m := range mans {
 		out = append(out, bootstrapPluginSummary{
 			ID:       m.ID,
-			Enabled:  resolvePluginEnabled(m, enabled),
+			Enabled:  resolvePluginEnabledForTenant(m, enabled, isSystem),
 			Core:     pluginkit.IsEssentialShopModule(m),
 			ShopRole: pluginkit.ShopRole(m),
 		})

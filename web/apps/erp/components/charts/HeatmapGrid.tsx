@@ -51,17 +51,17 @@ export function HeatmapGrid({
     <figure className={cn('m-0 flex min-w-0 flex-col gap-2', className)}>
       <figcaption className={cn(chromeText.xs, 'font-medium text-ink2')}>{title}</figcaption>
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-1 text-left">
+        <table className="w-full border-separate border-spacing-1 text-start">
           <thead>
             <tr>
-              <th className={cn(chromeText.xs, 'pr-2 font-medium text-ink3')}>Item</th>
+              <th className={cn(chromeText.xs, 'pe-2 font-medium text-ink3')}>Item</th>
               {columns.map((col) => (
                 <th
                   key={col}
                   scope="col"
                   className={cn(
                     chromeText.xs,
-                    'min-w-[4.5rem] px-1 text-right font-medium text-ink3',
+                    'min-w-[4.5rem] px-1 text-end font-medium text-ink3',
                   )}
                 >
                   {col}
@@ -74,7 +74,7 @@ export function HeatmapGrid({
               <tr key={row.id}>
                 <th
                   scope="row"
-                  className={cn(chromeText.xs, 'max-w-[12rem] truncate pr-2 font-medium text-ink')}
+                  className={cn(chromeText.xs, 'max-w-[12rem] truncate pe-2 font-medium text-ink')}
                 >
                   {row.label}
                 </th>
@@ -99,7 +99,7 @@ export function HeatmapGrid({
                           style={{ backgroundColor: bg }}
                           className={cn(
                             chromeText.tight,
-                            'block w-full rounded-[var(--radius-sm)] border border-edge/60 px-2 py-1.5 text-right font-medium tabular-nums text-ink transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-[var(--eh-ink,var(--ink))] motion-reduce:transition-none',
+                            'block w-full rounded-[var(--radius-sm)] border border-edge/60 px-2 py-1.5 text-end font-medium tabular-nums text-ink transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-[var(--eh-ink,var(--ink))] motion-reduce:transition-none',
                           )}
                         >
                           {val > 0 ? formatValue(val) : '—'}
@@ -111,7 +111,7 @@ export function HeatmapGrid({
                           style={{ backgroundColor: bg }}
                           className={cn(
                             chromeText.tight,
-                            'rounded-[var(--radius-sm)] border border-edge/60 px-2 py-1.5 text-right font-medium tabular-nums text-ink',
+                            'rounded-[var(--radius-sm)] border border-edge/60 px-2 py-1.5 text-end font-medium tabular-nums text-ink',
                           )}
                         >
                           {val > 0 ? formatValue(val) : '—'}

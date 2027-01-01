@@ -285,14 +285,39 @@ export default function ReadBillPage() {
                 label="Bill (PDF or picture)"
                 hint="A PDF up to 10 MB, or a PNG, JPEG, WebP or GIF up to 5 MB."
               >
-                <input
-                  ref={picker}
-                  type="file"
-                  accept={BILL_FILE_ACCEPT}
-                  aria-label="Bill (PDF or picture)"
-                  disabled={busy !== null}
-                  onChange={onPick}
-                />
+                <label
+                  className={cn(
+                    'flex min-h-[4.5rem] cursor-pointer flex-wrap items-center gap-3 rounded-[var(--radius)] border border-dashed border-border-control bg-surface-75 px-4 py-3 transition-colors hover:border-border-control-hover hover:bg-surface-100',
+                    busy !== null && 'pointer-events-none opacity-60',
+                  )}
+                >
+                  <FileScanIcon aria-hidden="true" className="size-5 shrink-0 text-ink3" />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
+                      {file ? file.name : 'Choose a bill file'}
+                    </span>
+                    <span className={cn(chromeText.xs, 'block text-ink3')}>
+                      {file ? 'Click to replace file' : 'PDF, PNG, JPEG, WebP, or GIF'}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      chromeText.xs,
+                      'shrink-0 rounded-[var(--radius)] border border-border-control bg-panel px-2.5 py-1.5 font-medium text-ink',
+                    )}
+                  >
+                    {file ? 'Change file' : 'Browse'}
+                  </span>
+                  <input
+                    ref={picker}
+                    type="file"
+                    accept={BILL_FILE_ACCEPT}
+                    aria-label="Bill (PDF or picture)"
+                    className="sr-only"
+                    disabled={busy !== null}
+                    onChange={onPick}
+                  />
+                </label>
               </Field>
               {problem && (
                 <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>

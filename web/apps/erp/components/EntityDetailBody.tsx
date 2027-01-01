@@ -269,7 +269,7 @@ export function EntityDetailBody({
 
       {fullRecordHasData && !recordLoading && !!onStartAction && eligibleActions.length > 0 && (
         <RecordActionReview
-          key={openRecord.id}
+          key={`action-review-${openRecord.id}`}
           title={recordTitle(openRecord)}
           actions={eligibleActions}
           busy={busyAction !== null}
@@ -277,7 +277,7 @@ export function EntityDetailBody({
         />
       )}
       <RecordProperties
-        key={openRecord.id}
+        key={`props-${openRecord.id}`}
         surface={properties}
         record={openRecord}
         context={context}
@@ -365,14 +365,14 @@ export function EntityDetailBody({
             )}
           </div>
           <EntityRevisionsPanel
-            key={openRecord.id}
+            key={`revisions-${openRecord.id}`}
             entity={surface.entity}
             recordId={openRecord.id}
           />
         </div>
       )}
       {keeping && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading template saver…</span>}>
           <RecordTemplateSave
             surface={surface}
             record={openRecord}

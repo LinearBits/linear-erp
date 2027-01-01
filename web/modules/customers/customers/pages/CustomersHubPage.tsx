@@ -117,7 +117,7 @@ export default function CustomersHubPage() {
 
   const c = counts.data;
   const segmentRows = segments.data?.items ?? [];
-  const segmentMax = Math.max(0, ...segmentRows.map((s) => num(s['customer_count'])));
+  const segmentTotal = segmentRows.reduce((sum, s) => sum + num(s['customer_count']), 0);
   const newRows = newest.data?.items ?? [];
   const visibleNew = missingOnly
     ? newRows.filter((row) => !text(row['email']).trim() && !text(row['phone']).trim())
@@ -347,11 +347,6 @@ export default function CustomersHubPage() {
                 icon={<UserPlusIcon />}
                 title="Nobody new yet this month"
                 hint="Customers added at the till or in the directory appear here."
-                action={
-                  mayCreate ? (
-                    <NewButton noun="customer" to={createPath} shortcut={false} />
-                  ) : undefined
-                }
               />
             ) : (
               <>
@@ -446,13 +441,16 @@ export default function CustomersHubPage() {
                 <>
                   <BreakdownList
                     label="Customers per segment"
-                    rows={segmentRows.map((s) => ({
-                      key: String(s.id),
-                      name: text(s['name']) || 'Segment',
-                      value: formatCount(num(s['customer_count'])),
-                      detail: `Avg. lifetime value ${s['avg_ltv'] == null ? '—' : formatMoney(num(s['avg_ltv']), currency)} · ${s['avg_order_frequency'] == null ? '—' : formatDecimal(num(s['avg_order_frequency']), 1)} orders`,
-                      share: segmentMax > 0 ? num(s['customer_count']) / segmentMax : 0,
-                    }))}
+                    rows={segmentRows.map((s) => {
+                      const denom = c?.all && c.all > 0 ? c.all : segmentTotal;
+                      return {
+                        key: String(s.id),
+                        name: text(s['name']) || 'Segment',
+                        value: formatCount(num(s['customer_count'])),
+                        detail: `Avg. lifetime value ${s['avg_ltv'] == null ? '—' : formatMoney(num(s['avg_ltv']), currency)} · ${s['avg_order_frequency'] == null ? '—' : formatDecimal(num(s['avg_order_frequency']), 1)} orders`,
+                        share: denom > 0 ? Math.min(1, num(s['customer_count']) / denom) : 0,
+                      };
+                    })}
                   />
                   <CappedNote
                     shown={segmentRows.length}
@@ -499,34 +497,43 @@ export default function CustomersHubPage() {
               ) : (
                 <>
                   <ErpGrid as="ul" min="13rem" label="Customer groups">
-                    {groupRows.map((g) => (
-                      <li
-                        key={String(g.id)}
-                        className="flex items-center gap-2 rounded-[calc(var(--radius)-2px)] border border-edge px-2.5 py-2"
-                      >
-                        <span className="min-w-0 flex-1">
-                          <Link
-                            to={`${groupsPath}?record=${encodeURIComponent(String(g.id))}`}
-                            className={cn(chromeText.sm, 'block truncate text-ink hover:underline')}
-                          >
-                            {text(g['name']) || 'Group'}
-                          </Link>
-                          {text(g['description']) && (
-                            <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                              {text(g['description'])}
-                            </span>
-                          )}
-                        </span>
-                        <span
-                          className={cn(
-                            chromeText.xs,
-                            'erp-num shrink-0 rounded-full bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
-                          )}
+                    {groupRows.map((g) => {
+                      const discount = num(g['discount_percentage']);
+                      return (
+                        <li
+                          key={String(g.id)}
+                          className="flex items-center gap-2 rounded-[calc(var(--radius)-2px)] border border-edge px-2.5 py-2"
                         >
-                          {formatPercent(num(g['discount_percentage']), 2)} off
-                        </span>
-                      </li>
-                    ))}
+                          <span className="min-w-0 flex-1">
+                            <Link
+                              to={`${groupsPath}?record=${encodeURIComponent(String(g.id))}`}
+                              className={cn(
+                                chromeText.sm,
+                                'block truncate text-ink hover:underline',
+                              )}
+                            >
+                              {text(g['name']) || 'Group'}
+                            </Link>
+                            {text(g['description']) && (
+                              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                                {text(g['description'])}
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={cn(
+                              chromeText.xs,
+                              'erp-num shrink-0 rounded-full px-2 py-0.5 font-medium',
+                              discount > 0
+                                ? 'bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                                : 'bg-surface-200 text-ink2',
+                            )}
+                          >
+                            {formatPercent(discount, 2)} off
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ErpGrid>
                   <CappedNote
                     shown={groupRows.length}

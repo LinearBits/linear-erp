@@ -10,6 +10,7 @@ import (
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	decisiontable "github.com/LinearBits/linear-erp/internal/modules/workflow/service/decision_table"
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
+	"github.com/LinearBits/linear-erp/internal/platform/changenotify"
 	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/logic"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -153,13 +154,27 @@ func (s *Service) GetDecisionTable(ctx context.Context, id string) (*decisiontab
 	return s.decisionTableSvc().GetDecisionTable(ctx, id)
 }
 
+func (s *Service) notifyDecisionTableChange(ctx context.Context, id string) {
+	scope := tenant.FromContext(ctx)
+	changenotify.Publish(ctx, s.repoPool(), changenotify.Event{
+		Kind:      changenotify.KindDecisionTable,
+		TenantID:  scope.TenantID,
+		CompanyID: scope.CompanyID,
+		ID:        id,
+	})
+}
+
 // CreateDecisionTable adds a draft table to a rule. A rule that runs a graph
 // gets its company draft first (the inherited graph and tables): a table
 // added to a rule the company never edited would otherwise be its whole
 // draft, tables without steps, which cannot be published.
 func (s *Service) CreateDecisionTable(ctx context.Context, logicKey string, req decisiontable.UpsertDecisionTableRequest) (*decisiontable.DecisionTable, error) {
 	if LogicCatalogOrCustomEntry(logicKey) == nil || !catalogUsesGraph(logicKey) {
-		return s.decisionTableSvc().CreateDecisionTable(ctx, logicKey, req)
+		created, err := s.decisionTableSvc().CreateDecisionTable(ctx, logicKey, req)
+		if err == nil && created != nil {
+			s.notifyDecisionTableChange(ctx, created.ID)
+		}
+		return created, err
 	}
 	var created *decisiontable.DecisionTable
 	err := s.writeLogicDraft(ctx, logicKey, func(txCtx context.Context, materialized bool) error {
@@ -181,6 +196,9 @@ func (s *Service) CreateDecisionTable(ctx context.Context, logicKey string, req 
 		created, err = tables.CreateDecisionTable(txCtx, logicKey, req)
 		return err
 	})
+	if err == nil && created != nil {
+		s.notifyDecisionTableChange(ctx, created.ID)
+	}
 	return created, err
 }
 
@@ -194,16 +212,23 @@ func (s *Service) UpdateDecisionTable(ctx context.Context, id string, req decisi
 		updated, err = s.decisionTableSvc().UpdateDecisionTable(txCtx, id, req)
 		return err
 	})
+	if err == nil && updated != nil {
+		s.notifyDecisionTableChange(ctx, updated.ID)
+	}
 	return updated, err
 }
 
 func (s *Service) DeleteDecisionTable(ctx context.Context, id string) error {
-	return s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context, logicKey string) error {
+	err := s.withRuleOfTableLocked(ctx, id, func(txCtx context.Context, logicKey string) error {
 		if err := s.decisionTableSvc().DeleteDecisionTable(txCtx, id); err != nil {
 			return err
 		}
 		return s.releaseStepsOfTable(txCtx, logicKey, id)
 	})
+	if err == nil {
+		s.notifyDecisionTableChange(ctx, id)
+	}
+	return err
 }
 
 // releaseStepsOfTable lets the steps of a rule's draft that name a deleted

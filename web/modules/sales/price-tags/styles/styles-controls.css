@@ -669,7 +669,7 @@
 
 .erp-price-tags .editor.is-compact-mode .button--small {
   height: 24px;
-  font-size: 11px;
+  font-size: var(--pt-text-xs);
   padding: 0 8px;
 }
 

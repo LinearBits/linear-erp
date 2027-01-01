@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon } from 'lucide-react';
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon, ServerCogIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -11,6 +11,7 @@ import {
   SidebarRowIcon,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
+import { platformAdminUrl } from '@/lib/adminUrl';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
@@ -126,9 +127,10 @@ export function ErpSidebarContent({
     isGuest ? screens.filter((s) => !isErpOnlyHref(s.href)) : screens;
   const needle = collapsed ? '' : query.trim();
   useEffect(() => {
-    const nav = navRef.current;
     const key = JSON.stringify([currentPath, collapsed, needle]);
-    if (!nav?.clientHeight || lastReveal.current === key) return;
+    if (lastReveal.current === key) return;
+    const nav = navRef.current;
+    if (!nav?.clientHeight) return;
     if (needle) {
       nav.scrollTop = 0;
       lastReveal.current = key;
@@ -144,7 +146,7 @@ export function ErpSidebarContent({
     if (nav.closest('dialog')) nav.scrollTop += row.top - viewport.top - 48;
     else if (row.top < viewport.top) nav.scrollTop += row.top - viewport.top - 8;
     else nav.scrollTop += row.bottom - viewport.bottom + 8;
-  });
+  }, [currentPath, collapsed, needle]);
   const matches = needle
     ? guestSafe(searchScreens(visible, can, enabled, needle, viewerAccess.canViewPage))
     : [];
@@ -234,8 +236,8 @@ export function ErpSidebarContent({
                         <li key={section.group} className={idx === 0 ? undefined : 'pt-1.5'}>
                           <div
                             className={cn(
-                              chromeText.tight,
-                              'px-2 pb-0.5 font-semibold tracking-wider text-ink3 uppercase',
+                              chromeText.xs,
+                              'px-2 pb-0.5 text-[12px] font-semibold tracking-wider text-ink3 uppercase',
                             )}
                           >
                             {section.group}
@@ -393,6 +395,17 @@ export function ErpSidebarContent({
             showTooltips={showTooltips}
             onSelect={handleSelect}
           />
+          {!isGuest && directory.data?.canLaunchPlatformAdmin === true && (
+            <RailLink
+              label="Platform Admin"
+              icon={ServerCogIcon}
+              href={platformAdminUrl()}
+              hue="amber"
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onSelect={handleSelect}
+            />
+          )}
           <PinnedScreens
             collapsed={collapsed}
             showTooltips={showTooltips}

@@ -68,6 +68,11 @@ type Claims struct {
 	// resolves a non-owner erp-platform delegate into platform_admin claims.
 	// It is never serialized into JWTs.
 	DelegatedPlatformOperator bool `json:"-"`
+	// PlatformOwner is an in-process marker set when the signed-in LinearBits
+	// Platform Owner acts inside an ERP workspace via their host session,
+	// bypassing workspace plan/module/subscription restrictions without lifting
+	// tenant isolation. Never serialized into JWTs.
+	PlatformOwner bool `json:"-"`
 	// SignInMethod and SignedInAt are how and when the person signed in to the
 	// host. They describe this request's session and are never in a JWT, so a
 	// token says neither.

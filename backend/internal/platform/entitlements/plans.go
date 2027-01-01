@@ -33,6 +33,13 @@ func ApplyPlanModules(ctx context.Context, q db.DBTX, tenantID, planCode, create
 			return nil
 		}
 	}
+	// The trial plan lists every optional module as eligible to activate via
+	// Settings -> Apps (PlanIncludes/PlanModules) rather than turning all of
+	// them on automatically at provisioning time; starter modules are chosen by
+	// industry preset or explicit onboarding selection instead.
+	if planCode == "trial" {
+		return nil
+	}
 
 	var raw []byte
 	err := q.QueryRow(ctx,
