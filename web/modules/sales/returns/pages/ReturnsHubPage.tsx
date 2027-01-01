@@ -19,7 +19,6 @@ import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
-import { returnRequestPath } from '@erp/hooks/useReturnRequestPath';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -236,7 +235,7 @@ export default function ReturnsHubPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {refundsOn && (
           <ErpToolbar
             label="Returns view"

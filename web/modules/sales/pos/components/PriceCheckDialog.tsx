@@ -9,7 +9,7 @@ import {
 import { Btn, chromeText, cn, focusRing, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
-import { listEntities } from '@erp-platform/api/client';
+import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { errorText } from '../lib/errors';
@@ -134,10 +134,16 @@ export function PriceCheckDialog({
     setLookupError(null);
     try {
       const res = await lookupCode(code);
-      const match = scanMatchOf(res);
-      if (match?.kind === 'product') {
-        setSelected({ product: match.product, variant: match.variant });
-        return;
+      const match = scanMatchOf(res, code);
+      if (match.kind === 'product') {
+        const [product, variant] = await Promise.all([
+          getEntity('Product', match.productId),
+          match.variantId ? getEntity('ProductVariant', match.variantId) : Promise.resolve(null),
+        ]);
+        if (product) {
+          setSelected({ product, variant });
+          return;
+        }
       }
       const first = searchResults.data?.items[0];
       if (first) {

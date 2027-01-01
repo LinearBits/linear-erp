@@ -232,7 +232,7 @@ export default function ReturnRequestPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <Link
           to={REQUESTS}
           className={cn(

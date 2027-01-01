@@ -150,7 +150,7 @@ export default function OnlineOrderingPage() {
       ) : !saved || !draft ? (
         <Skeleton className="h-72 w-full max-w-3xl" />
       ) : (
-        <ErpStack as="form" onSubmit={(e) => void save(e)} className="max-w-3xl">
+        <ErpStack tight as="form" onSubmit={(e) => void save(e)} className="max-w-3xl">
           {page.data && page.lastError && (
             <RefreshFailed
               quiet

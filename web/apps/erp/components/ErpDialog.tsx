@@ -6,6 +6,7 @@ import {
   useId,
   useMemo,
   useRef,
+  type ComponentProps,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -19,7 +20,6 @@ import {
   LoadingLine,
   SectionedDialog,
   useModuleScreen,
-  type ButtonProps,
   type DialogSize,
 } from '@linearbits/sdk/ui';
 
@@ -28,13 +28,15 @@ const DialogCloseContext = createContext<{
   readonly busy: boolean;
 } | null>(null);
 
+export type ErpDialogSize = DialogSize;
+
 /** Cancel button wired to the enclosing `ErpDialog` dirty guard and busy lock. */
 export function ErpDialogCancel({
   size = 'sm',
   onLeave,
   children = 'Cancel',
 }: {
-  readonly size?: ButtonProps['size'] | undefined;
+  readonly size?: ComponentProps<typeof Btn>['size'] | undefined;
   readonly onLeave?: (() => void) | undefined;
   readonly children?: ReactNode;
 }) {

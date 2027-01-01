@@ -62,7 +62,6 @@ export function CustomItemDialog({
         unitPrice: parsedPrice,
         quantity: qty,
         taxable,
-        tax: taxable && defaultTaxRate !== null ? { rate: defaultTaxRate, category: '' } : { rate: 0, category: '' },
         note: note.trim() || undefined,
       }),
     );

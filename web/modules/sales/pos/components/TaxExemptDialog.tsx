@@ -164,7 +164,7 @@ export function TaxExemptDialog({
                 onApproved={(token) => {
                   onApply({
                     reason: reason.trim(),
-                    ...(certificate.trim() ? { certificate: certificate.trim() } : {}),
+                    certificate: certificate.trim(),
                     approvalToken: token,
                   });
                   onClose();

@@ -407,7 +407,7 @@ export default function TillApprovalsPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Till request options"
           sticky

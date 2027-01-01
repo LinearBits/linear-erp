@@ -9,6 +9,7 @@ import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { erpModulePath } from '@erp/erpPaths';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
@@ -195,6 +196,12 @@ export default function EndOfDayPage() {
               ])
             }
           />
+          <ButtonLink variant="quiet" to={erpModulePath('pos', 'tills')}>
+            Open tills
+          </ButtonLink>
+          <ButtonLink variant="quiet" to={erpModulePath('pos', 'reconciliation')}>
+            Reconciliation
+          </ButtonLink>
           <RefreshButton
             loading={report.loading || sales.loading}
             onClick={() => {
@@ -206,7 +213,7 @@ export default function EndOfDayPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Day and register"
           align="end"

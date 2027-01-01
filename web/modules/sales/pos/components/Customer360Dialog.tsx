@@ -56,7 +56,7 @@ export function Customer360Dialog({
 
   const customer = useErpResource(
     open && customerId ? `pos:c360:customer:${customerId}` : null,
-    (signal) => getEntity('Customer', customerId, { signal }),
+    (signal) => getEntity('Customer', customerId, signal),
   );
   const recentSales = useErpResource(
     open && customerId ? `pos:c360:sales:${customerId}` : null,
@@ -264,14 +264,13 @@ export function Customer360Dialog({
                   {account ? (account.left !== null ? money(account.left) : 'Open') : '—'}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-                  {account ? `Balance ${money(account.balance)}` : 'Not enabled'}
+                  {account ? `Owes ${money(account.owes)}` : 'Not enabled'}
                 </p>
               </div>
             </div>
 
             <DialogStepTabs
               aria-label="Customer history"
-              surface="plain"
               value={tab}
               onChange={(v) => setTab(v as 'sales' | 'returns')}
               items={[
@@ -355,7 +354,7 @@ export function Customer360Dialog({
                             option={{
                               value: String(ret['status'] ?? 'completed'),
                               label: String(ret['status'] ?? 'Completed'),
-                              tone: 'info',
+                              tone: 'accent',
                             }}
                           />
                         </div>

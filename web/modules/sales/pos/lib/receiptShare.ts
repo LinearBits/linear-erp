@@ -38,7 +38,7 @@ export function buildReceiptShareText(receipt: ShareableReceipt): string {
       : '',
   ].filter(Boolean);
   const items = receipt.lines.map((line) => {
-    const qty = lineQuantityLabel(line.quantity, line.unit);
+    const qty = lineQuantityLabel({ quantity: line.quantity, unit: line.unit });
     const amount = line.amount !== undefined ? ` — ${money(line.amount)}` : '';
     return `• ${qty} × ${line.name}${amount}`;
   });
@@ -66,7 +66,7 @@ export function buildGiftReceiptHtml(receipt: ShareableReceipt): string {
     .map(
       (line) =>
         `<tr><td class="item">${escapeHtml(line.name)}</td><td class="qty">${escapeHtml(
-          lineQuantityLabel(line.quantity, line.unit),
+          lineQuantityLabel({ quantity: line.quantity, unit: line.unit }),
         )}</td></tr>`,
     )
     .join('');

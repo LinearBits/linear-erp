@@ -315,7 +315,9 @@ export default function CustomerDisplayPage() {
                             Live cart · {formatCount(itemCount(cart.lines))} items
                           </span>
                           <strong className={cn(chromeText.sm, 'erp-num text-ink')}>
-                            {formatMoney(cart.total, cart.currency || currency)}
+                            {cart.total !== null
+                              ? formatMoney(cart.total, cart.currency || currency)
+                              : '—'}
                           </strong>
                         </div>
                       ) : (

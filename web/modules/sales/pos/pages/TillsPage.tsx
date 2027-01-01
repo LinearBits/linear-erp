@@ -4,18 +4,21 @@ import {
   ArrowUpFromLineIcon,
   FileSpreadsheetIcon,
   LockIcon,
+  PlayIcon,
   PlusIcon,
   ShoppingCartIcon,
   VaultIcon,
   WalletIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatDateTime, formatMoney } from '@erp/kit/format';
 import { sortRowsBy } from '@erp/kit/sort';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { StatTile } from '@erp/components/charts/StatParts';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -155,6 +158,16 @@ export default function TillsPage() {
       align: 'right',
       render: (r) => (
         <span data-print="hide" className="flex flex-wrap justify-end gap-1">
+          {holdOf(r) === 'run' && typeof r.id === 'string' && (
+            <ButtonLink
+              size="xs"
+              variant="primary"
+              to={`${erpModulePath('pos', 'sell')}?session=${encodeURIComponent(r.id)}`}
+              icon={<PlayIcon className="size-3" />}
+            >
+              Sell
+            </ButtonLink>
+          )}
           {actionsFor(r).move && (
             <>
               <Btn
@@ -223,11 +236,18 @@ export default function TillsPage() {
             onClick={tills.reload}
             updatedAt={tills.updatedAt}
           />
+          <ButtonLink
+            variant="ghost"
+            to={erpModulePath('pos', 'sell')}
+            icon={<ShoppingCartIcon className="size-3.5" />}
+          >
+            Sell
+          </ButtonLink>
           {mayOpen && <NewButton label="Open a till" onClick={openTill} />}
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {(tills.lastError || tills.error) && (
           <LoadFailed
             title={

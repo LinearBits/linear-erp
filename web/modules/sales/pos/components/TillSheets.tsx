@@ -235,7 +235,7 @@ export function OpenTillSheet({
         </div>
         <FloatPresets
           currency={currency}
-          selected={parsedFloat}
+          active={parsedFloat}
           onPick={(amount) => {
             setFloat(String(amount));
             setDenoms({});

@@ -5,7 +5,7 @@ import { listEntities } from '@erp-platform/api/client';
 import type { CartLine, CartTotals } from '../lib/cart';
 import { errorText } from '../lib/errors';
 import { printerManager } from '../lib/hardware/printerManager';
-import { playPosCue, type PosSoundCue } from '../lib/posSound';
+import { playPosCue, type PosCue } from '../lib/posSound';
 import { cartLineOf } from '../lib/saleLine';
 import { summarizeTenders, type TenderEntry } from '../lib/tender';
 import { usePosTerminalPrefs } from '../lib/usePosTerminalPrefs';
@@ -70,7 +70,7 @@ export function useSellCockpit({
   const fastCashPendingRef = useRef(false);
   const lastReceiptRef = useRef<unknown>(null);
 
-  const playCue = (cue: PosSoundCue) => {
+  const playCue = (cue: PosCue) => {
     playPosCue(cue, prefs.soundEnabled);
   };
 
@@ -160,7 +160,7 @@ export function useSellCockpit({
     if (!line || !line.productId || line.isCustom) return;
     try {
       const [prodRes, variants] = await Promise.all([
-        listEntities('Product', { filter: { id: line.productId }, limit: 1 }),
+        listEntities('Product', { filter: { id: line.productId }, size: 1 }),
         variantsOf(line.productId),
       ]);
       if (variants.length <= 1) {
