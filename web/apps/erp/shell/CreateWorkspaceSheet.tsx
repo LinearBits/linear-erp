@@ -360,7 +360,7 @@ export function CreateWorkspaceSheet({
       size="large"
       expandable
       title="New workspace"
-      description="Create an isolated company with its own ledger, staff access, and dedicated subdomain."
+      description="Isolated company with its own ledger, staff access, and subdomain."
       leading={
         <span aria-hidden="true" className="erp-chip size-9 text-accent">
           <Building2Icon className="size-4" strokeWidth={1.6} />

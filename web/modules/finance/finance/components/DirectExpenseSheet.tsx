@@ -51,7 +51,13 @@ const MODES: readonly { readonly value: DirectExpenseMode; readonly label: strin
 ];
 
 /** What a booked expense changes, so the screens reading it refresh. */
-export const EXPENSE_INVALIDATES = ['entity:Expense:', ...LEDGER_CACHES] as const;
+export const EXPENSE_INVALIDATES = [
+  'entity:Expense:',
+  'entity:ApprovalWorkflow:',
+  'operations:inbox',
+  'operations:hub',
+  ...LEDGER_CACHES,
+] as const;
 
 interface BookedExpense {
   readonly expense?: { readonly id?: unknown } | undefined;
@@ -395,6 +401,7 @@ export function DirectExpenseSheet({
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Expense sections"
             items={stepTabItems}
             value={tabs.activeTab}

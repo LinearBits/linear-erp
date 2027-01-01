@@ -27,6 +27,7 @@ import {
   type ErpRecord,
 } from '@erp/kit/entity';
 import { splitAdvanced } from '@erp/kit/advancedFields';
+import { FULL_WIDTH_FIELD_KEYS } from '@erp/kit/entityFormGroups';
 import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
 import { movingWording, resolveRecordValues, type RecordValues } from '@erp/kit/recordTemplates';
@@ -243,7 +244,7 @@ export function EntityForm({
   const revealAdvanced = advanced.some((field) => field.key === valueError?.key)
     ? valueError
     : advanced.some((field) => draft[field.key] !== defaults[field.key]);
-  const renderField = (field: ErpEntityField) => {
+  const renderField = (field: ErpEntityField, inGrid = false) => {
     const disabled = !isFieldEditable(surface, field, record);
     const hint = lockHint(field) ?? field.hint;
     const problem = valueError?.key === field.key ? valueError.message : undefined;
@@ -255,10 +256,17 @@ export function EntityForm({
       setDraft((prev) => ({ ...prev, [field.key]: value }));
     };
     const pills = pillEnumOptions(field, currentValue);
+    const spanFull =
+      inGrid &&
+      (field.type === 'longtext' ||
+        field.type === 'json' ||
+        Boolean(rowsSpec(field)) ||
+        FULL_WIDTH_FIELD_KEYS.has(field.key) ||
+        Boolean(pills && pills.length >= 4));
     return (
       <div
         key={field.key}
-        className="erp-record-field"
+        className={cn('erp-record-field', spanFull && '@[34rem]:col-span-2')}
         data-field-key={field.key}
         data-changed={changed || undefined}
       >
@@ -410,25 +418,36 @@ export function EntityForm({
         }
       />
       {tabbed && activeSection ? (
-        <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, activeSection.id)}>
-          {activeSection.fields.map(renderField)}
+        <div
+          className={
+            activeSection.columns === 2
+              ? 'erp-record-form__grid grid grid-cols-1 gap-x-5 gap-y-0.5 @[34rem]:grid-cols-2'
+              : 'flex flex-col gap-1'
+          }
+          {...dialogTabPanelProps(formId, activeSection.id)}
+        >
+          {activeSection.fields.map((field) => renderField(field, activeSection.columns === 2))}
         </div>
       ) : split ? (
         <>
-          <div>{shown.slice(0, optionalStart).map(renderField)}</div>
+          <div>{shown.slice(0, optionalStart).map((field) => renderField(field))}</div>
           <fieldset className="erp-record-form__optional">
             <legend>Optional fields</legend>
-            {shown.slice(optionalStart).map(renderField)}
+            {shown.slice(optionalStart).map((field) => renderField(field))}
           </fieldset>
           {advanced.length > 0 && (
-            <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+            <AdvancedOptions reveal={revealAdvanced}>
+              {advanced.map((field) => renderField(field))}
+            </AdvancedOptions>
           )}
         </>
       ) : (
         <>
-          {shown.map(renderField)}
+          {shown.map((field) => renderField(field))}
           {advanced.length > 0 && (
-            <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+            <AdvancedOptions reveal={revealAdvanced}>
+              {advanced.map((field) => renderField(field))}
+            </AdvancedOptions>
           )}
         </>
       )}

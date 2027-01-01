@@ -171,6 +171,7 @@ function RepeatInvoiceSheet({
       tabs={
         <DialogStepTabs
           idPrefix={FORM_ID}
+            surface="overlay"
           aria-label="Recurring invoice sections"
           items={stepTabItems}
           value={tabs.activeTab}

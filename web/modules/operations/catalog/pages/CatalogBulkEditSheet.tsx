@@ -169,6 +169,7 @@ export function CatalogBulkEditSheet({
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Bulk update sections"
             items={stepTabItems}
             value={tabs.activeTab}

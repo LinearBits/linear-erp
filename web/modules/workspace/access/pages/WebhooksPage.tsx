@@ -406,6 +406,7 @@ function CompanyWebhooks() {
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Webhook sections"
             items={
               [

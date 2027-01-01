@@ -476,6 +476,35 @@ describe('LeaveApprovalsPage', () => {
     expect(within(queue).getByText('Approved')).toBeTruthy();
   });
 
+  it('keeps a multi-stage approval-chain request waiting when decideApprovalRequest returns pending', async () => {
+    call.mockResolvedValueOnce({ id: 'ap1', status: 'pending' });
+    reads.set(
+      'hr:leave-review:',
+      new Map([
+        [
+          'p1',
+          {
+            id: 'p1',
+            decision: 'workflow',
+            approvalId: 'ap1',
+            years: [{ year: 2026, days: 1, available: 10 }],
+          },
+        ],
+      ]),
+    );
+    show(<LeaveApprovalsPage />);
+    const queue = screen.getByRole('list', { name: 'Leave requests' });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve Ada Lovelace’s leave' }));
+    });
+    expect(call).toHaveBeenCalledWith('decideApprovalRequest', {
+      approval_id: 'ap1',
+      decision: 'approved',
+    });
+    expect(within(queue).getByText('Waiting')).toBeTruthy();
+    expect(within(queue).queryByText('Approved')).toBeNull();
+  });
+
   it('approves a request and keeps focus on its card in the new column', async () => {
     show(<LeaveApprovalsPage />);
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
@@ -660,7 +689,7 @@ describe('RequestLeavePage', () => {
     show(<RequestLeavePage />, '/request?from=me');
     fireEvent.change(screen.getByLabelText(/First day/), { target: { value: soon } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    const confirm = screen.getByRole('alertdialog', { name: 'Discard this request?' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard changes?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
     expect(address()).toBe('/erp/hr/me');
   });
@@ -671,7 +700,7 @@ describe('RequestLeavePage', () => {
     if (!employee) throw new Error('no employee picker');
     fireEvent.change(employee, { target: { value: 'e2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    const confirm = screen.getByRole('alertdialog', { name: 'Discard this request?' });
+    const confirm = screen.getByRole('alertdialog', { name: 'Discard changes?' });
     fireEvent.click(within(confirm).getByRole('button', { name: 'Discard changes' }));
     expect(address()).toBe('/erp/hr/profile?id=e1&tab=leave');
   });

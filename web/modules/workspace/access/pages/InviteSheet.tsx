@@ -209,6 +209,7 @@ export function InviteSheet({
         !invited ? (
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Invite sections"
             items={stepTabItems}
             value={tabs.activeTab}

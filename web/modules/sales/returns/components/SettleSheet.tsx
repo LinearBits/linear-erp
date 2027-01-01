@@ -199,6 +199,7 @@ export function SettleSheet({
           refunding ? (
             <DialogStepTabs
               idPrefix={formId}
+            surface="overlay"
               aria-label="Return settlement sections"
               items={stepTabItems}
               value={tabs.activeTab}

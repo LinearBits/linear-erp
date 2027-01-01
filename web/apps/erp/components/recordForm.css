@@ -24,6 +24,10 @@
   padding-block: 0.75rem;
 }
 
+.erp-record-form__grid > .erp-record-field {
+  padding-block: 0.5rem;
+}
+
 .erp-record-field .shared-field__label {
   padding-inline-end: 2rem;
   overflow-wrap: anywhere;

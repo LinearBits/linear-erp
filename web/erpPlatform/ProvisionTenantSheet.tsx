@@ -245,6 +245,7 @@ export function ProvisionTenantSheet({
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Provision tenant sections"
             items={stepTabItems}
             value={tabs.activeTab}

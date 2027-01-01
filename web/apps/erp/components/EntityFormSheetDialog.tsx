@@ -13,7 +13,11 @@ import { formFields, nounInSentence, type ErpEntitySurface, type ErpRecord } fro
 import { EditPaginationBar } from './EditPaginationBar';
 import type { SheetPagination } from './EntityDetailBody';
 import { EntityForm } from './EntityForm';
-import { buildErpFormSections, type ErpFormTabsSummary } from './entityFormSections';
+import {
+  buildErpFormSections,
+  erpEntitySheetSize,
+  type ErpFormTabsSummary,
+} from './entityFormSections';
 import { Sheet } from './Sheet';
 import { useRecordTemplates } from './useRecordTemplates';
 
@@ -73,9 +77,14 @@ function EntityFormSheetOpen({
   const formKey = String(
     record?.id ?? (seed ? 'duplicate' : templateId ? `new:${templateId}:${railPickNonce}` : 'new'),
   );
+  const editableFields = useMemo(() => formFields(surface, record === null), [record, surface]);
   const sections = useMemo(
-    () => buildErpFormSections(surface, formFields(surface, record === null)),
-    [record, surface],
+    () => buildErpFormSections(surface, editableFields),
+    [editableFields, surface],
+  );
+  const sheetSize = useMemo(
+    () => erpEntitySheetSize(surface, editableFields),
+    [editableFields, surface],
   );
   const tabbed = sections.length >= 2;
   const sectionIds = useMemo(
@@ -121,6 +130,7 @@ function EntityFormSheetOpen({
   return (
     <Sheet
       open
+      size={sheetSize}
       onClose={onClose}
       title={
         record
@@ -130,11 +140,23 @@ function EntityFormSheetOpen({
             : `New ${nounInSentence(surface.noun)}`
       }
       subtitle={surface.title}
+      headerActions={
+        record && pagination ? (
+          <EditPaginationBar
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            disabled={saving}
+          />
+        ) : undefined
+      }
       scrollResetKey={tabbed ? tabs.activeTab : undefined}
       tabs={
         tabbed ? (
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label={`${surface.noun} form sections`}
             items={tabItems}
             value={tabs.activeTab}
@@ -184,17 +206,6 @@ function EntityFormSheetOpen({
         )
       }
     >
-      {record && pagination && (
-        <div className="mb-2 flex justify-end">
-          <EditPaginationBar
-            currentIndex={pagination.currentIndex}
-            total={pagination.total}
-            onPrev={pagination.onPrev}
-            onNext={pagination.onNext}
-            disabled={saving}
-          />
-        </div>
-      )}
       <EntityForm
         key={formKey}
         surface={surface}

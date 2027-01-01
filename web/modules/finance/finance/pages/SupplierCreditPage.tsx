@@ -6,8 +6,19 @@ import {
   type FormEvent,
   type SetStateAction,
 } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { ReceiptTextIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, SkeletonText, TextArea, TextInput } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  Field,
+  Sheet,
+  SheetCancel,
+  SkeletonText,
+  TextArea,
+  TextInput,
+} from '@linearbits/sdk/ui';
 import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -65,6 +76,7 @@ function SupplierCreditForm({
   readonly setBillId: (id: string) => void;
 }) {
   const can = useErpCan();
+  const navigate = useNavigate();
   const [initial] = useState<CreditForm>(emptyForm);
   const [form, setForm] = useState(initial);
   const [saving, setSaving] = useState<'issue' | 'draft' | null>(null);
@@ -105,53 +117,75 @@ function SupplierCreditForm({
         </ButtonLink>
       }
     >
-      <ErpStack>
-        <ErpPanel padded title="The bill" collapsible={false}>
-          <Field label="Supplier bill" required>
-            <fieldset disabled={saving !== null} className="m-0 min-w-0 border-0 p-0">
-              <RefPicker
-                name="bill_id"
-                label="Supplier bill"
-                entity="Invoice"
-                filter={{ invoice_type: 'purchase' }}
-                value={billId}
-                allowCreate={false}
-                onChange={choose}
+      <Sheet
+        open
+        size="lg"
+        title="Enter a supplier credit note"
+        subtitle="Price correction, rebate, or charge taken back against a supplier bill."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <ReceiptTextIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        headerActions={
+          <ButtonLink size="sm" variant="quiet" to={financePath('supplier-credits')}>
+            Supplier credit notes
+          </ButtonLink>
+        }
+        dirty={dirty && saving === null}
+        busy={saving !== null}
+        discardBody="The credit note has not been saved."
+        onClose={() => void navigate(financePath('supplier-credits'))}
+        footer={<SheetCancel>{result ? 'Close' : 'Cancel'}</SheetCancel>}
+      >
+        <ErpStack>
+          <ErpPanel padded title="The bill" collapsible={false}>
+            <Field label="Supplier bill" required>
+              <fieldset disabled={saving !== null} className="m-0 min-w-0 border-0 p-0">
+                <RefPicker
+                  name="bill_id"
+                  label="Supplier bill"
+                  entity="Invoice"
+                  filter={{ invoice_type: 'purchase' }}
+                  value={billId}
+                  allowCreate={false}
+                  onChange={choose}
+                />
+              </fieldset>
+            </Field>
+          </ErpPanel>
+          {result ? (
+            <CreditRecorded result={result} onAnother={() => choose('')} />
+          ) : refreshError && !preview.data ? (
+            <LoadFailed what="the bill" error={refreshError} onRetry={preview.reload} />
+          ) : billId && !preview.data ? (
+            <div role="status" aria-label="Loading the bill">
+              <SkeletonText lines={5} />
+            </div>
+          ) : preview.data ? (
+            <>
+              {refreshError && (
+                <LoadFailed
+                  what="the latest bill balance"
+                  error={refreshError}
+                  onRetry={preview.reload}
+                />
+              )}
+              {!canCreate && <Notice>You need permission to create supplier credit notes.</Notice>}
+              <CreditEntry
+                preview={preview.data}
+                form={form}
+                setForm={setForm}
+                saving={saving}
+                setSaving={setSaving}
+                canSave={canCreate && !refreshError && !preview.loading}
+                onRecorded={setResult}
               />
-            </fieldset>
-          </Field>
-        </ErpPanel>
-        {result ? (
-          <CreditRecorded result={result} onAnother={() => choose('')} />
-        ) : refreshError && !preview.data ? (
-          <LoadFailed what="the bill" error={refreshError} onRetry={preview.reload} />
-        ) : billId && !preview.data ? (
-          <div role="status" aria-label="Loading the bill">
-            <SkeletonText lines={5} />
-          </div>
-        ) : preview.data ? (
-          <>
-            {refreshError && (
-              <LoadFailed
-                what="the latest bill balance"
-                error={refreshError}
-                onRetry={preview.reload}
-              />
-            )}
-            {!canCreate && <Notice>You need permission to create supplier credit notes.</Notice>}
-            <CreditEntry
-              preview={preview.data}
-              form={form}
-              setForm={setForm}
-              saving={saving}
-              setSaving={setSaving}
-              canSave={canCreate && !refreshError && !preview.loading}
-              onRecorded={setResult}
-            />
-          </>
-        ) : null}
-        {prompt}
-      </ErpStack>
+            </>
+          ) : null}
+          {prompt}
+        </ErpStack>
+      </Sheet>
     </ErpPage>
   );
 }

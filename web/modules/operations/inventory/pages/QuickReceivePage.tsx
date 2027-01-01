@@ -1,6 +1,21 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PackagePlusIcon, PlusIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
+  Field,
+  Sheet,
+  SheetCancel,
+  TextInput,
+  useDialogTabs,
+  useToast,
+} from '@linearbits/sdk/ui';
+import { erpModulePath } from '@erp/erpPaths';
 import { formatMoney } from '@erp/kit/format';
 import { priceIn, useItemUnits } from '@erp/kit/itemUnits';
 import { num } from '@erp/kit/supplyStock';
@@ -9,8 +24,6 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpGrid, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ReceivedPanel } from '../components/ReceivedPanel';
 import { refreshStock } from '../lib/fields';
@@ -50,6 +63,8 @@ const newLine = (): QuickLine => ({
  */
 export default function QuickReceivePage() {
   const toast = useToast();
+  const navigate = useNavigate();
+  const formId = useId();
   const company = useErpCompany();
   const today = companyReceiptDay(company?.timezone);
   const currency = company?.currency;
@@ -73,10 +88,12 @@ export default function QuickReceivePage() {
   const [result, setResult] = useState<QuickResult | null>(null);
   const attempt = useRef(crypto.randomUUID());
   const submitting = useRef(false);
-  const formRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const addLineRef = useRef<HTMLButtonElement>(null);
   const focusKey = useRef<string | null>(null);
   const itemInputs = useRef(new Map<string, HTMLInputElement>());
+  const tabIds = useMemo(() => ['header', 'items'] as const, []);
+  const tabs = useDialogTabs(tabIds);
   const dirty =
     !result &&
     Boolean(
@@ -95,7 +112,6 @@ export default function QuickReceivePage() {
           l.entry.batch.trim(),
       ),
     );
-  const { prompt } = useUnsavedChanges(dirty);
   const problemAt = (field: ReceiveField, line?: string) =>
     problem?.field === field && problem.line === line ? problem.error : undefined;
   const clearProblem = (field: ReceiveField | null, line?: string) => {
@@ -147,6 +163,7 @@ export default function QuickReceivePage() {
     setNotes('');
     setResult(null);
     setProblem(null);
+    tabs.setActiveTab('header');
     focusKey.current = 'form';
   };
   const addLine = () => {
@@ -211,7 +228,11 @@ export default function QuickReceivePage() {
     if (!built.ok) {
       setProblem(built.field ? built : null);
       setError(built.field ? null : built.error);
-      if (built.field) setFailedTries((n) => n + 1);
+      if (built.field) {
+        if (built.field === 'supplier') tabs.setActiveTab('header');
+        else tabs.setActiveTab('items');
+        setFailedTries((n) => n + 1);
+      }
       return;
     }
     submitting.current = true;
@@ -237,6 +258,33 @@ export default function QuickReceivePage() {
     }
   };
 
+  const filledItems = lines.filter((l) => Boolean(l.productId)).length;
+  const stepTabItems = [
+    {
+      id: 'header' as const,
+      label: 'From & into',
+      description: supplierId ? 'Supplier ready' : '1 required',
+      status:
+        problem?.field === 'supplier'
+          ? ('error' as const)
+          : supplierId
+            ? ('complete' as const)
+            : ('pending' as const),
+    },
+    {
+      id: 'items' as const,
+      label: 'Items',
+      description: `${filledItems} of ${lines.length} picked`,
+      status:
+        problem && problem.field !== 'supplier'
+          ? ('error' as const)
+          : filledItems > 0
+            ? ('complete' as const)
+            : ('pending' as const),
+    },
+  ];
+  const back = () => void navigate(erpModulePath('inventory', 'receipts'));
+
   return (
     <ErpPage
       size="default"
@@ -245,7 +293,61 @@ export default function QuickReceivePage() {
       title="Receive without an order"
       description="Receive stock at the costs you enter. Your purchasing settings determine whether a draft bill is created."
     >
-      <ErpStack className="max-w-4xl">
+      <Sheet
+        open
+        size="lg"
+        title="Receive without an order"
+        subtitle="Receive stock at the costs you enter; optionally creates a draft supplier bill."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <PackagePlusIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        scrollResetKey={result ? 'done' : tabs.activeTab}
+        tabs={
+          result ? undefined : (
+            <DialogStepTabs
+              idPrefix={formId}
+              surface="overlay"
+              aria-label="Quick receive sections"
+              items={stepTabItems}
+              value={tabs.activeTab}
+              onChange={tabs.setActiveTab}
+            />
+          )
+        }
+        dirty={dirty}
+        busy={saving}
+        onClose={back}
+        footer={
+          result ? (
+            <SheetCancel>Close</SheetCancel>
+          ) : (
+            <DialogStepFooter
+              stepIndex={tabs.stepIndex}
+              stepCount={tabs.stepCount}
+              nextStepLabel={tabs.nextTabId === 'items' ? 'Items' : undefined}
+              onBack={tabs.goBack}
+              onNext={tabs.goNext}
+              cancel={<SheetCancel />}
+              formId={formId}
+              leading={
+                <span className={cn(chromeText.sm, 'text-ink2')}>
+                  Total{' '}
+                  <span className="erp-num font-semibold text-ink">
+                    {formatMoney(total, currency)}
+                  </span>
+                </span>
+              }
+              submitLabel="Receive goods"
+              submittingLabel="Receiving…"
+              submitDisabled={!tracking}
+              submitting={saving}
+              allowEarlySubmit={Boolean(tracking && supplierId && filledItems > 0)}
+            />
+          )
+        }
+      >
         {result ? (
           <ReceivedPanel
             message={`${result.receipt_number || 'Goods receipt'} posted for ${formatMoney(num(result.total), currency)}.`}
@@ -255,66 +357,75 @@ export default function QuickReceivePage() {
             onAgain={reset}
           />
         ) : (
-          <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
+          <form
+            id={formId}
+            ref={formRef}
+            onSubmit={(e) => void submit(e)}
+            className="flex flex-col gap-4"
+          >
             {error && <ErpFormError>{error}</ErpFormError>}
             {trackingFailed}
             {!tracking && !trackingFailed && (
               <p role="status">Checking serial and batch requirements…</p>
             )}
             <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
-              <ErpStack>
-                <ErpSection title="From and into" padded collapsible={false}>
-                  <ErpGrid min="20rem">
-                    <Field label="Supplier" required error={problemAt('supplier')}>
-                      <RefPicker
-                        entity="Vendor"
-                        name="supplier_id"
-                        label="Supplier"
-                        required
-                        value={supplierId}
-                        onChange={(id) => {
-                          setSupplierId(id);
-                          clearProblem('supplier');
-                        }}
-                      />
-                    </Field>
-                    <Field
-                      label="Warehouse"
-                      hint="Leave blank to use the company’s receiving warehouse."
-                    >
-                      <RefPicker
-                        entity="Warehouse"
-                        name="warehouse_id"
-                        value={warehouseId}
-                        onChange={setWarehouseId}
-                      />
-                    </Field>
-                    <Field label="Received on">
-                      <TextInput
-                        type="date"
-                        value={date}
-                        max={today}
-                        onChange={(e) => setDate(e.target.value)}
-                      />
-                    </Field>
-                    <Field label="Supplier reference" hint="Their delivery note or invoice number.">
-                      <TextInput
-                        placeholder="Delivery note 4471"
-                        value={reference}
-                        onChange={(e) => setReference(e.target.value)}
-                      />
-                    </Field>
-                    <Field label="Note" className="col-span-full">
-                      <TextInput
-                        placeholder="One carton was wet."
-                        value={notes}
-                        onChange={(e) => setNotes(e.target.value)}
-                      />
-                    </Field>
-                  </ErpGrid>
-                </ErpSection>
-
-                <ErpSection title="Items" count={lines.length} collapsible={false}>
+              {tabs.activeTab === 'header' ? (
+                <div
+                  className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2"
+                  {...dialogTabPanelProps(formId, 'header')}
+                >
+                  <Field label="Supplier" required error={problemAt('supplier')}>
+                    <RefPicker
+                      entity="Vendor"
+                      name="supplier_id"
+                      label="Supplier"
+                      required
+                      value={supplierId}
+                      onChange={(id) => {
+                        setSupplierId(id);
+                        clearProblem('supplier');
+                      }}
+                    />
+                  </Field>
+                  <Field
+                    label="Warehouse"
+                    hint="Leave blank to use the company’s receiving warehouse."
+                  >
+                    <RefPicker
+                      entity="Warehouse"
+                      name="warehouse_id"
+                      value={warehouseId}
+                      onChange={setWarehouseId}
+                    />
+                  </Field>
+                  <Field label="Received on">
+                    <TextInput
+                      type="date"
+                      value={date}
+                      max={today}
+                      onChange={(e) => setDate(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Supplier reference" hint="Their delivery note or invoice number.">
+                    <TextInput
+                      placeholder="Delivery note 4471"
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Note" className="sm:col-span-2">
+                    <TextInput
+                      placeholder="One carton was wet."
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <div
+                  className="flex flex-col overflow-hidden rounded-md border border-edge bg-surface-75"
+                  {...dialogTabPanelProps(formId, 'items')}
+                >
                   <ul className="divide-y divide-edge" aria-label="Items received">
                     {lines.map((line, index) => (
                       <QuickLineRow
@@ -342,7 +453,7 @@ export default function QuickReceivePage() {
                       />
                     ))}
                   </ul>
-                  <div className="flex flex-wrap gap-2 border-t border-edge px-[var(--erp-panel-pad,0.75rem)] py-2">
+                  <div className="flex flex-wrap gap-2 border-t border-edge px-3 py-2">
                     <Btn
                       ref={addLineRef}
                       variant="ghost"
@@ -358,30 +469,12 @@ export default function QuickReceivePage() {
                       </Btn>
                     )}
                   </div>
-                </ErpSection>
-              </ErpStack>
+                </div>
+              )}
             </fieldset>
-
-            <ErpToolbar
-              label="Receipt total"
-              end={
-                <>
-                  <span className={cn(chromeText.sm, 'self-center text-ink2')}>
-                    Total{' '}
-                    <span className="erp-num font-semibold text-ink">
-                      {formatMoney(total, currency)}
-                    </span>
-                  </span>
-                  <Btn variant="primary" type="submit" loading={saving} disabled={!tracking}>
-                    {saving ? 'Receiving…' : 'Receive goods'}
-                  </Btn>
-                </>
-              }
-            />
-          </ErpStack>
+          </form>
         )}
-      </ErpStack>
-      {prompt}
+      </Sheet>
     </ErpPage>
   );
 }

@@ -144,6 +144,7 @@ export function OwnFieldSheet({
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Custom field sections"
             items={stepTabItems}
             value={tabs.activeTab}

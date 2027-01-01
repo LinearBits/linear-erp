@@ -262,6 +262,7 @@ export function RefundCreditSheet({
         selected ? (
           <DialogStepTabs
             idPrefix={FORM_ID}
+            surface="overlay"
             aria-label="Refund credit sections"
             items={stepTabItems}
             value={tabs.activeTab}

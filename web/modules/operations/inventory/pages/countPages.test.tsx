@@ -294,6 +294,7 @@ describe('CountStartPage', () => {
 
   it('lists the counts people are working on', async () => {
     show('/erp/inventory/count');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     const link = await screen.findByRole('link', { name: 'Continue counting SC-7' });
     expect(link.getAttribute('href')).toBe('/erp/inventory/count/c1');
     expect(screen.getByText('SC-7 · Main store')).toBeTruthy();
@@ -301,13 +302,16 @@ describe('CountStartPage', () => {
 
   it('finds an existing count by bin and narrows it to the selected warehouse', async () => {
     show('/erp/inventory/count?warehouse=w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     const search = await screen.findByRole('searchbox', { name: 'Search open counts' });
     fireEvent.change(search, { target: { value: 'bin A-' } });
     expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Selected warehouse only' }));
     expect(screen.getByText('No matching counts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /New count/i }));
     fireEvent.change(screen.getByLabelText('Warehouse'), { target: { value: 'w1' } });
     expect(screen.getByText('A count is already underway in this warehouse.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
   });
 
@@ -316,6 +320,7 @@ describe('CountStartPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Only bins that start with/ }), {
       target: { value: 'B-' },
     });
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     fireEvent.click(await screen.findByRole('link', { name: 'Continue counting SC-7' }));
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(where()).toBe('/erp/inventory/count');

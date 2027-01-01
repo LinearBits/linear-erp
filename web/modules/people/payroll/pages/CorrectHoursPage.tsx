@@ -1,7 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ClockIcon, ListPlusIcon } from 'lucide-react';
-import { Btn, Button, Field, Notice, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Button,
+  Field,
+  Notice,
+  Sheet,
+  SheetCancel,
+  Skeleton,
+  TextInput,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { dayMediumLabel, isIsoDay } from '@erp/kit/days';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -9,7 +19,6 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
-import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { loadFailureKind } from '../lib/failure';
@@ -73,6 +82,7 @@ function readPaidDay(payload: unknown): PaidDay {
 
 /** `/erp/payroll/correct-hours`: settles a day whose hours were wrong when payroll paid them. */
 export default function CorrectHoursPage() {
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const timesheet = params.get('timesheet') ?? '';
   const dayParam = params.get('day') ?? '';
@@ -121,94 +131,112 @@ export default function CorrectHoursPage() {
         </Button>
       }
     >
-      <ErpStack>
-        {done && (
-          <Notice
-            badge="Done"
-            badgeTone="success"
-            title={`${done.employeeName}: ${dayMediumLabel(done.day)} is now ${hoursOf(done.hours)}`}
-            description={`A draft pay item ${done.kind === 'deduction' ? 'takes back' : 'adds'} ${formatMoney(done.amount, done.currency)}. Someone else approves it on Pay items, then the next payroll run includes it.`}
-          />
-        )}
-        <ErpSection
-          title="Which day"
-          icon={ClockIcon}
-          landmark
-          padded
-          description="Choose an approved timesheet that payroll has paid. One it has not paid yet is reopened instead."
-        >
-          <ErpToolbar
-            label="Paid day"
-            align="end"
-            start={
-              <fieldset
-                disabled={busy}
-                className="m-0 flex min-w-0 flex-wrap items-end gap-2 border-0 p-0"
-              >
-                <Field label="Timesheet" required className="w-72 max-w-full">
-                  <RefPicker
-                    entity="Timesheet"
-                    name="timesheet_id"
-                    label="Timesheet"
-                    filter={APPROVED}
-                    allowCreate={false}
-                    value={timesheet}
-                    onChange={(id) => changeDay('timesheet', id)}
-                  />
-                </Field>
-                <Field label="Day" required>
-                  <TextInput
-                    type="date"
-                    value={day}
-                    onChange={(e) => changeDay('day', e.target.value)}
-                  />
-                </Field>
-              </fieldset>
-            }
-          />
-        </ErpSection>
-        {key && (
-          <ErpSection
-            title={paid.data?.employeeName || 'Hours paid'}
-            landmark
-            padded
-            description={dayMediumLabel(day)}
-          >
-            <SectionLoadFailed
-              kind={loadFailureKind([{ data: paid.data, error: readError }])}
-              what="the hours paid for this day"
-              error={readError}
-              onRetry={paid.reload}
+      <Sheet
+        open
+        size="lg"
+        title="Correct paid hours"
+        subtitle="Fix a day that was paid with the wrong hours. The next payroll run adjusts the difference."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <ClockIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        headerActions={
+          <Button asChild variant="quiet" size="sm">
+            <Link to={PAY_ITEMS_PATH}>
+              <ListPlusIcon aria-hidden="true" className="size-3.5" />
+              Pay items
+            </Link>
+          </Button>
+        }
+        dirty={dirty}
+        busy={busy}
+        discardBody="The correction for this day has not been saved."
+        onClose={() => void navigate(PAY_ITEMS_PATH)}
+        footer={<SheetCancel>{done ? 'Close' : 'Cancel'}</SheetCancel>}
+      >
+        <div className="flex flex-col gap-5">
+          {done && (
+            <Notice
+              badge="Done"
+              badgeTone="success"
+              title={`${done.employeeName}: ${dayMediumLabel(done.day)} is now ${hoursOf(done.hours)}`}
+              description={`A draft pay item ${done.kind === 'deduction' ? 'takes back' : 'adds'} ${formatMoney(done.amount, done.currency)}. Someone else approves it on Pay items, then the next payroll run includes it.`}
             />
-            {paid.data ? (
-              <CorrectionForm
-                key={key}
-                timesheet={timesheet}
-                day={day}
-                paid={paid.data}
-                suggested={suggested}
-                stale={paid.loading || Boolean(readError)}
-                onRefresh={paid.reload}
-                busy={busy}
-                onBusy={setBusy}
-                onDirty={setDirty}
-                onSaved={(result) => {
-                  setDone(result);
-                  invalidateErpResources('entity:PayrollPayItem:');
-                  invalidateErpResources('entity:Attendance:');
-                  paid.reload();
-                }}
+          )}
+          <section className="flex flex-col gap-3">
+            <p className="m-0 text-xs text-ink3">
+              Choose an approved timesheet that payroll has paid. One it has not paid yet is
+              reopened instead.
+            </p>
+            <fieldset
+              disabled={busy}
+              className="m-0 grid min-w-0 grid-cols-1 gap-x-5 gap-y-4 border-0 p-0 sm:grid-cols-2"
+            >
+              <Field label="Timesheet" required>
+                <RefPicker
+                  entity="Timesheet"
+                  name="timesheet_id"
+                  label="Timesheet"
+                  filter={APPROVED}
+                  allowCreate={false}
+                  value={timesheet}
+                  onChange={(id) => changeDay('timesheet', id)}
+                />
+              </Field>
+              <Field label="Day" required>
+                <TextInput
+                  type="date"
+                  value={day}
+                  onChange={(e) => changeDay('day', e.target.value)}
+                />
+              </Field>
+            </fieldset>
+          </section>
+          {key && (
+            <section className="flex flex-col gap-3 border-t border-edge pt-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="m-0 text-xs font-semibold uppercase tracking-wide text-ink3">
+                  {paid.data?.employeeName || 'Hours paid'}
+                </h3>
+                <span className="text-xs text-ink3">{dayMediumLabel(day)}</span>
+              </div>
+              <SectionLoadFailed
+                kind={loadFailureKind([{ data: paid.data, error: readError }])}
+                what="the hours paid for this day"
+                error={readError}
+                onRetry={paid.reload}
               />
-            ) : (
-              !readError && (
-                <div role="status" aria-label="Loading the hours paid">
-                  <Skeleton className="h-24 w-full" />
-                </div>
-              )
-            )}
-          </ErpSection>
-        )}
-      </ErpStack>
+              {paid.data ? (
+                <CorrectionForm
+                  key={key}
+                  timesheet={timesheet}
+                  day={day}
+                  paid={paid.data}
+                  suggested={suggested}
+                  stale={paid.loading || Boolean(readError)}
+                  onRefresh={paid.reload}
+                  busy={busy}
+                  onBusy={setBusy}
+                  onDirty={setDirty}
+                  onSaved={(result) => {
+                    setDone(result);
+                    invalidateErpResources('entity:PayrollPayItem:');
+                    invalidateErpResources('entity:Attendance:');
+                    paid.reload();
+                  }}
+                />
+              ) : (
+                !readError && (
+                  <div role="status" aria-label="Loading the hours paid">
+                    <Skeleton className="h-24 w-full" />
+                  </div>
+                )
+              )}
+            </section>
+          )}
+        </div>
+      </Sheet>
       {prompt}
     </ErpPage>
   );

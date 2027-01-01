@@ -164,6 +164,7 @@ export function ScheduleSheet({
         tabs={
           <DialogStepTabs
             idPrefix={formId}
+            surface="overlay"
             aria-label="Schedule sections"
             items={stepTabItems}
             value={tabs.activeTab}

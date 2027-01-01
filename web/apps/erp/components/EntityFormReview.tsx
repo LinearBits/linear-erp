@@ -44,11 +44,14 @@ export function EntityFormReview({
   const next = missing[0];
   if (!requiredFields.length && !changed.length && !onUndo) return null;
   if (!next && !changed.length && !onUndo && requiredFields.length < 2) return null;
+  const hasActions = changed.length > 0 || Boolean(onUndo);
   return (
     <div
       className={cn(
         chromeText.sm,
-        'mb-2 rounded-[var(--radius)] border border-border-default bg-surface-75 p-1.5',
+        hasActions
+          ? 'mb-3 rounded-[var(--radius)] border border-border-default bg-surface-75 p-2'
+          : 'mb-2.5',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">

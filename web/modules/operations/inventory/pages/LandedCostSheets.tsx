@@ -305,6 +305,7 @@ export function AllocateSheet({
           !result ? (
             <DialogStepTabs
               idPrefix="landed-cost-form"
+              surface="overlay"
               aria-label="Landed cost sections"
               items={stepTabItems}
               value={tabs.activeTab}

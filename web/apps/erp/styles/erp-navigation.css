@@ -752,11 +752,11 @@
   background: var(--overlay, var(--surface));
   border-color: var(--border-overlay, var(--border));
 }
-.erp-sheet > header {
+.erp-sheet > div > div > header {
   background: var(--overlay, var(--studio-rail, var(--surface)));
   border-block-end: 1px solid var(--border-default, var(--border));
 }
-.erp-sheet > footer {
+.erp-sheet > div > footer {
   background: var(--surface-75, var(--surface));
   border-block-start: 1px solid var(--border-default, var(--border));
 }

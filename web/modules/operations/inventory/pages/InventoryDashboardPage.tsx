@@ -45,6 +45,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { RefusedStockPanel } from '../components/RefusedStockPanel';
+import { AdjustStockSheet } from './AdjustStockSheet';
 import { refreshStock } from '../lib/fields';
 import {
   DASHBOARD_RANGES,
@@ -137,6 +138,7 @@ export default function InventoryDashboardPage() {
       : (ownBranches[0] ?? '');
   const [pickedWarehouse, setPickedWarehouse] = useState(false);
   const [allShortcutsOpen, setAllShortcutsOpen] = useScreenPref<boolean>('shortcutsAll', false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const canSeeWarehouses = can('warehouse:view');
   const canSeeMovements = can('stockmovement:view');
   const flow = useMovementPreview(range, warehouseId, canSeeMovements);
@@ -271,7 +273,9 @@ export default function InventoryDashboardPage() {
                 id: l.path,
                 label: l.label,
                 icon: l.icon,
-                to: erpModulePath('inventory', l.path),
+                ...(l.path === 'adjust'
+                  ? { onClick: () => setAdjustOpen(true) }
+                  : { to: erpModulePath('inventory', l.path) }),
                 primary: l.path === 'count',
               })) satisfies StudioQuickAction[]
             }
@@ -435,6 +439,15 @@ export default function InventoryDashboardPage() {
         />
         <CustomWidgetsSection dashboardKey="inventory" currency={currency} />
       </ErpStack>
+      <AdjustStockSheet
+        open={adjustOpen}
+        initialWarehouse={warehouseId}
+        onClose={() => setAdjustOpen(false)}
+        onSaved={() => {
+          setAdjustOpen(false);
+          refreshStock();
+        }}
+      />
     </ErpPage>
   );
 }

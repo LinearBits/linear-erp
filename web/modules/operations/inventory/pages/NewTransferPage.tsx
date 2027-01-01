@@ -1,7 +1,21 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRightIcon, PlusIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, Skeleton, TextArea, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
+  Field,
+  Sheet,
+  SheetCancel,
+  Skeleton,
+  TextArea,
+  useDialogTabs,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
@@ -14,11 +28,10 @@ import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { SearchField } from '@erp/components/HubParts';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { ErpGrid, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
+import { ErpSwitch } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ConfirmDialog } from '@erp/components/Sheet';
-import { readTransferLink, type TransferDraft } from '@erp/kit/transferDraft';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { readTransferLink } from '@erp/kit/transferDraft';
 import { PRODUCT_REF, refreshStock, VARIANT_REF } from '../lib/fields';
 import {
   availableQuantity,
@@ -29,42 +42,14 @@ import {
 import { TRACKING_UNKNOWN, useTracking } from '@erp/components/productTracking';
 import { text } from './tracking';
 import { TransferLineRow, type TransferLine, type TransferProblem } from './TransferLineRow';
+import {
+  blankTransferLine as blankLine,
+  FIRST_TRANSFER_LINE as FIRST_LINE,
+  transferLinesAskedFor as linesAskedFor,
+} from './transferHelpers';
 
 const STOCK_PAGES = 10;
 const LINE_REFS = [PRODUCT_REF, VARIANT_REF];
-
-const blankLine = (key: number): TransferLine => ({
-  key,
-  stockId: '',
-  quantity: '',
-  serials: [],
-  batch: '',
-});
-const FIRST_LINE: readonly TransferLine[] = [blankLine(0)];
-
-/** The items another page asked to move, as lines from what the warehouse has; and how many it lacks. */
-function linesAskedFor(
-  asked: TransferDraft['items'],
-  stockRows: readonly ErpRecord[],
-): { readonly lines: readonly TransferLine[]; readonly missing: number; readonly reduced: number } {
-  let reduced = 0;
-  const lines = asked.flatMap(({ productId, variantId, quantity }, key) => {
-    const row = stockRows.find(
-      (r) => text(r, 'product_id') === productId && text(r, 'product_variant_id') === variantId,
-    );
-    if (!row) return [];
-    const available = availableQuantity(row);
-    if (quantity > available) reduced++;
-    return [
-      {
-        ...blankLine(key),
-        stockId: String(row.id),
-        quantity: String(Math.min(quantity, available)),
-      },
-    ];
-  });
-  return { lines, missing: asked.length - lines.length, reduced };
-}
 
 /**
  * A transfer's header and lines, sent as one `createStockTransfer`; the server
@@ -95,8 +80,10 @@ export default function NewTransferPage() {
   const idBase = useId();
   // Kept across retries: a retry of a transfer already recorded returns it.
   const attempt = useRef(crypto.randomUUID());
-  const formRef = useRef<HTMLElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const addLineRef = useRef<HTMLButtonElement>(null);
+  const tabIds = useMemo(() => ['route', 'items', 'notes'] as const, []);
+  const tabs = useDialogTabs(tabIds);
   const dirty = Boolean(
     from !== autoFrom ||
     to !== autoTo ||
@@ -105,7 +92,7 @@ export default function NewTransferPage() {
     lines.length > 1 ||
     lines.some((l) => l.stockId || l.quantity.trim() || l.serials.length || l.batch),
   );
-  const { guard, prompt } = useUnsavedChanges(dirty);
+  const back = () => void navigate(erpModulePath('inventory', 'transfers'));
 
   useEffect(() => {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
@@ -320,6 +307,8 @@ export default function NewTransferPage() {
     if (!Array.isArray(items)) {
       setInvalid(items.field ? items : null);
       setError(items.field ? null : items.message);
+      if (items.field === 'to') tabs.setActiveTab('route');
+      else if (items.field) tabs.setActiveTab('items');
       if (items.field) setFailedTries((n) => n + 1);
       return;
     }
@@ -347,6 +336,41 @@ export default function NewTransferPage() {
     }
   };
 
+  const routeReady = Boolean(from && to && from !== to);
+  const pickedCount = lines.filter((l) => Boolean(l.stockId)).length;
+  const stepTabItems = [
+    {
+      id: 'route' as const,
+      label: 'Route',
+      description: routeReady ? 'Ready' : from === to && from ? 'Must differ' : '2 required',
+      status:
+        invalid?.field === 'to'
+          ? ('error' as const)
+          : routeReady
+            ? ('complete' as const)
+            : ('pending' as const),
+    },
+    {
+      id: 'items' as const,
+      label: 'Items',
+      description: `${pickedCount} of ${lines.length} picked`,
+      status:
+        invalid && invalid.field !== 'to'
+          ? ('error' as const)
+          : pickedCount > 0
+            ? ('complete' as const)
+            : ('pending' as const),
+    },
+    {
+      id: 'notes' as const,
+      label: 'Notes',
+      description: receiveNow ? 'Receive now' : notes.trim() ? 'Note added' : 'Optional',
+      status: receiveNow || notes.trim() ? ('complete' as const) : ('optional' as const),
+    },
+  ];
+  const nextLabel =
+    tabs.nextTabId === 'items' ? 'Items' : tabs.nextTabId === 'notes' ? 'Notes' : undefined;
+
   return (
     <ErpPage
       size="default"
@@ -355,172 +379,199 @@ export default function NewTransferPage() {
       title="New transfer"
       description="Move stock from one warehouse to another. It leaves the source when shipped and arrives when received."
     >
-      <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)} className="max-w-3xl">
-        {error && <ErpFormError>{error}</ErpFormError>}
-        <ErpSection title="Route" padded collapsible={false}>
-          <ErpGrid min="16rem">
-            <Field label="From warehouse" required>
-              <RefPicker
-                entity="Warehouse"
-                name="from_warehouse_id"
-                label="From warehouse"
-                required
-                value={from}
-                onChange={changeFrom}
-              />
-            </Field>
-            <Field
-              label="To warehouse"
-              required
-              error={invalid?.field === 'to' ? invalid.message : undefined}
+      <Sheet
+        open
+        size="lg"
+        title="New transfer"
+        subtitle="Move stock from one warehouse to another. Stock is held in the source until it ships."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <ArrowLeftRightIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        scrollResetKey={tabs.activeTab}
+        tabs={
+          <DialogStepTabs
+            idPrefix={idBase}
+            surface="overlay"
+            aria-label="Transfer sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        }
+        dirty={dirty}
+        busy={saving}
+        onClose={back}
+        footer={
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={nextLabel}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            cancel={<SheetCancel />}
+            formId={idBase}
+            submitLabel="Create transfer"
+            submittingLabel="Creating…"
+            submitting={saving}
+            allowEarlySubmit={routeReady && pickedCount > 0}
+          />
+        }
+      >
+        <form
+          id={idBase}
+          ref={formRef}
+          onSubmit={(e) => void submit(e)}
+          className="flex flex-col gap-4"
+        >
+          {error && <ErpFormError>{error}</ErpFormError>}
+          {tabs.activeTab === 'route' ? (
+            <div
+              className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2"
+              {...dialogTabPanelProps(idBase, 'route')}
             >
-              <RefPicker
-                entity="Warehouse"
-                name="to_warehouse_id"
+              <Field label="From warehouse" required>
+                <RefPicker
+                  entity="Warehouse"
+                  name="from_warehouse_id"
+                  label="From warehouse"
+                  required
+                  value={from}
+                  onChange={changeFrom}
+                />
+              </Field>
+              <Field
                 label="To warehouse"
                 required
-                value={to}
-                onChange={(id) => {
-                  setTo(id);
-                  if (invalid?.field === 'to') setInvalid(null);
-                }}
-              />
-            </Field>
-          </ErpGrid>
-        </ErpSection>
-
-        <ErpSection
-          title="Items"
-          count={from ? lines.length : undefined}
-          padded
-          collapsible={false}
-        >
-          <ErpStack tight>
-            {!from && (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                Pick the source warehouse to see what it has.
-              </p>
-            )}
-            {from && stock.error && !stock.data && (
-              <LoadFailed
-                what="what this warehouse holds"
-                error={stock.error}
-                onRetry={stock.reload}
-                retryLabel="Retry"
-              />
-            )}
-            {from && trackingFailed}
-            {from && !stock.data && !stock.error && (
-              <Skeleton className="h-9" ariaLabel="Loading what this warehouse holds" />
-            )}
-            {suggestions.missing > 0 && (
-              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
-                {`${countOf(suggestions.missing, 'suggested item')} no longer available here, so left out.`}
-              </p>
-            )}
-            {suggestions.reduced > 0 && (
-              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
-                {`Reduced ${countOf(suggestions.reduced, 'suggested quantity', 'suggested quantities')} to the available stock.`}
-              </p>
-            )}
-            {from && stockRows.length > 1 && (
-              <SearchField
-                label="Search transfer items"
-                placeholder="Product or variant"
-                value={search}
-                onChange={setSearch}
-                onClear={() => setSearch('')}
-              />
-            )}
-            {from && term && stockRows.length > 0 && matches.length === 0 && (
-              <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
-                No matching items in the loaded stock.
-              </p>
-            )}
-            {from && stock.data && stockRows.length === 0 && (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                Nothing is available in this warehouse.
-              </p>
-            )}
-            {from &&
-              lines.map((line, index) => {
-                const row = stockById.get(line.stockId);
-                return (
-                  <TransferLineRow
-                    key={line.key}
-                    line={line}
-                    index={index}
-                    idBase={idBase}
-                    warehouseId={from}
-                    row={row}
-                    bin={row ? binOf(text(row, 'product_id'), text(row, 'product_variant_id')) : ''}
-                    tracked={trackingOf(row)}
-                    stockRows={matches}
-                    otherQuantity={(totals.get(line.stockId) ?? 0) - (requested[index] ?? 0)}
-                    stockLabel={stockLabel}
-                    problem={lineProblem(line.key)}
-                    canRemove={lines.length > 1}
-                    onChange={(patch) => updateLine(line.key, patch)}
-                    onRemove={() => removeLine(line.key)}
-                  />
-                );
-              })}
-            {from && (
-              <div>
-                <Btn
-                  ref={addLineRef}
-                  variant="ghost"
-                  icon={<PlusIcon className="size-3.5" />}
-                  onClick={addLine}
-                >
-                  Add item
-                </Btn>
-              </div>
-            )}
-            {stock.data?.truncated && (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                {`${showingOf(stockRows.length, stock.data?.total ?? 0, 'stocked item')} of this warehouse.`}
-              </p>
-            )}
-          </ErpStack>
-        </ErpSection>
-
-        <ErpSection title="Notes and arrival" padded collapsible={false}>
-          <ErpStack tight>
-            <Field label="Notes">
-              <TextArea
-                placeholder="Stock for the weekend market."
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </Field>
-            <ErpSwitch
-              label="It has already arrived: ship and receive it now"
-              hint="The stock leaves the source and lands in the destination in one step."
-              checked={receiveNow}
-              onChange={setReceiveNow}
-            />
-          </ErpStack>
-        </ErpSection>
-        <ErpToolbar
-          label="Transfer actions"
-          end={
-            <>
-              <Btn
-                variant="quiet"
-                disabled={saving}
-                onClick={() => guard(() => void navigate(erpModulePath('inventory', 'transfers')))}
+                error={invalid?.field === 'to' ? invalid.message : undefined}
               >
-                Cancel
-              </Btn>
-              <Btn variant="primary" type="submit" loading={saving}>
-                {saving ? 'Creating…' : 'Create transfer'}
-              </Btn>
-            </>
-          }
-        />
-      </ErpStack>
+                <RefPicker
+                  entity="Warehouse"
+                  name="to_warehouse_id"
+                  label="To warehouse"
+                  required
+                  value={to}
+                  onChange={(id) => {
+                    setTo(id);
+                    if (invalid?.field === 'to') setInvalid(null);
+                  }}
+                />
+              </Field>
+            </div>
+          ) : tabs.activeTab === 'items' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(idBase, 'items')}>
+              {!from && (
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Pick the source warehouse to see what it has.
+                </p>
+              )}
+              {from && stock.error && !stock.data && (
+                <LoadFailed
+                  what="what this warehouse holds"
+                  error={stock.error}
+                  onRetry={stock.reload}
+                  retryLabel="Retry"
+                />
+              )}
+              {from && trackingFailed}
+              {from && !stock.data && !stock.error && (
+                <Skeleton className="h-9" ariaLabel="Loading what this warehouse holds" />
+              )}
+              {suggestions.missing > 0 && (
+                <p
+                  role="status"
+                  className={cn(chromeText.xs, 'text-ink3')}
+                >{`${countOf(suggestions.missing, 'suggested item')} no longer available here, so left out.`}</p>
+              )}
+              {suggestions.reduced > 0 && (
+                <p
+                  role="status"
+                  className={cn(chromeText.xs, 'text-ink3')}
+                >{`Reduced ${countOf(suggestions.reduced, 'suggested quantity', 'suggested quantities')} to the available stock.`}</p>
+              )}
+              {from && stockRows.length > 1 && (
+                <SearchField
+                  label="Search transfer items"
+                  placeholder="Product or variant"
+                  value={search}
+                  onChange={setSearch}
+                  onClear={() => setSearch('')}
+                />
+              )}
+              {from && term && stockRows.length > 0 && matches.length === 0 && (
+                <p role="status" className={cn(chromeText.xs, 'text-ink3')}>
+                  No matching items in the loaded stock.
+                </p>
+              )}
+              {from && stock.data && stockRows.length === 0 && (
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Nothing is available in this warehouse.
+                </p>
+              )}
+              {from &&
+                lines.map((line, index) => {
+                  const row = stockById.get(line.stockId);
+                  return (
+                    <TransferLineRow
+                      key={line.key}
+                      line={line}
+                      index={index}
+                      idBase={idBase}
+                      warehouseId={from}
+                      row={row}
+                      bin={
+                        row ? binOf(text(row, 'product_id'), text(row, 'product_variant_id')) : ''
+                      }
+                      tracked={trackingOf(row)}
+                      stockRows={matches}
+                      otherQuantity={(totals.get(line.stockId) ?? 0) - (requested[index] ?? 0)}
+                      stockLabel={stockLabel}
+                      problem={lineProblem(line.key)}
+                      canRemove={lines.length > 1}
+                      onChange={(patch) => updateLine(line.key, patch)}
+                      onRemove={() => removeLine(line.key)}
+                    />
+                  );
+                })}
+              {from && (
+                <div>
+                  <Btn
+                    ref={addLineRef}
+                    variant="ghost"
+                    icon={<PlusIcon className="size-3.5" />}
+                    onClick={addLine}
+                  >
+                    Add item
+                  </Btn>
+                </div>
+              )}
+              {stock.data?.truncated && (
+                <p
+                  className={cn(chromeText.xs, 'text-ink3')}
+                >{`${showingOf(stockRows.length, stock.data?.total ?? 0, 'stocked item')} of this warehouse.`}</p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-4" {...dialogTabPanelProps(idBase, 'notes')}>
+              <Field label="Notes">
+                <TextArea
+                  placeholder="Stock for the weekend market."
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </Field>
+              <ErpSwitch
+                label="It has already arrived: ship and receive it now"
+                hint="The stock leaves the source and lands in the destination in one step."
+                checked={receiveNow}
+                onChange={setReceiveNow}
+              />
+            </div>
+          )}
+        </form>
+      </Sheet>
       <ConfirmDialog
         open={pendingFrom !== null}
         title="Change the source warehouse?"
@@ -533,7 +584,6 @@ export default function NewTransferPage() {
         }}
         onClose={() => setPendingFrom(null)}
       />
-      {prompt}
     </ErpPage>
   );
 }

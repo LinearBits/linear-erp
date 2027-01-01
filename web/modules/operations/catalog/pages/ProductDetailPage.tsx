@@ -291,7 +291,7 @@ export default function ProductDetailPage() {
           </ButtonLink>
           {stockVisible && can('stocklevel:edit') && (
             <ButtonLink
-              to={erpModulePath('inventory', 'adjust')}
+              to={`${erpModulePath('inventory', 'adjust')}?product=${encodeURIComponent(id)}`}
               icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
             >
               Adjust stock

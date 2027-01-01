@@ -355,6 +355,7 @@ export function PlatformBillingTab({
           editing ? (
             <DialogStepTabs
               idPrefix={planFormId}
+            surface="overlay"
               aria-label="Billing plan sections"
               items={planTabItems}
               value={planTabs.activeTab}

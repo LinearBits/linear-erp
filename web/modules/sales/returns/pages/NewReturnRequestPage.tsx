@@ -8,6 +8,8 @@ import {
   EmptyState,
   Field,
   INPUT_CLS,
+  Sheet,
+  SheetCancel,
   Skeleton,
   TextArea,
   TextInput,
@@ -45,6 +47,7 @@ const NOTHING: AskDraft = { quantity: '', condition: 'opened' };
  * invoice or till sale, with what is still left to return of each line.
  */
 export default function NewReturnRequestPage() {
+  const navigate = useNavigate();
   const [invoice, setInvoice] = useQueryParam('invoice', '');
   const [sale, setSale] = useQueryParam('sale', '');
   const [kind, setKind] = useState<PickedSource['kind']>(sale ? 'sale' : 'invoice');
@@ -58,6 +61,7 @@ export default function NewReturnRequestPage() {
     setInvoice(next.kind === 'invoice' ? next.id : '');
     setSale(next.kind === 'sale' ? next.id : '');
   };
+  const back = () => void navigate(erpModulePath('returns', 'rma-requests'));
 
   return (
     <ErpPage
@@ -72,24 +76,47 @@ export default function NewReturnRequestPage() {
         </ButtonLink>
       }
     >
-      <ErpStack>
-        <ErpSection title="What it was bought on" padded collapsible={false}>
-          <SourcePicker value={picked} onChange={pick} />
-        </ErpSection>
-        {picked.id && source.error && !source.data && (
-          <LoadFailed
-            title="Could not read what can come back."
-            error={source.error}
-            onRetry={source.reload}
-          />
-        )}
-        {picked.id && !source.data && !source.error && (
-          <Skeleton className="h-48" ariaLabel="Loading what can come back" />
-        )}
-        {source.data && (
-          <RequestForm key={`${picked.kind}:${picked.id}`} source={source.data} picked={picked} />
-        )}
-      </ErpStack>
+      <Sheet
+        open
+        size="lg"
+        title="New RMA request"
+        subtitle="Which goods come back, and why. Once approved, record what arrived and settle it."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <PackageXIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        headerActions={
+          <ButtonLink
+            size="sm"
+            variant="quiet"
+            to={`${erpModulePath('returns', 'rma-requests')}?new=1`}
+          >
+            Without a sale
+          </ButtonLink>
+        }
+        onClose={back}
+        footer={source.data ? undefined : <SheetCancel />}
+      >
+        <ErpStack>
+          <ErpSection title="What it was bought on" padded collapsible={false}>
+            <SourcePicker value={picked} onChange={pick} />
+          </ErpSection>
+          {picked.id && source.error && !source.data && (
+            <LoadFailed
+              title="Could not read what can come back."
+              error={source.error}
+              onRetry={source.reload}
+            />
+          )}
+          {picked.id && !source.data && !source.error && (
+            <Skeleton className="h-48" ariaLabel="Loading what can come back" />
+          )}
+          {source.data && (
+            <RequestForm key={`${picked.kind}:${picked.id}`} source={source.data} picked={picked} />
+          )}
+        </ErpStack>
+      </Sheet>
     </ErpPage>
   );
 }

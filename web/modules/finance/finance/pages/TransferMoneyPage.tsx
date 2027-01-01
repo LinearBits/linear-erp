@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeftRightIcon } from 'lucide-react';
+import { Sheet } from '@linearbits/sdk/ui';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
-import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
+import { ErpPage } from '@erp/components/ErpPage';
 import { financePath, reconciliationReturnPath } from '../lib/links';
 import { companyDay } from '../lib/periods';
 import type { TransferDraft } from '../lib/transferForm';
@@ -41,7 +42,18 @@ export default function TransferMoneyPage() {
       title="Transfer money"
       description="Move money between your own accounts: cash taken to the bank, one bank to another, or a company card paid off."
     >
-      <ErpPanel className="max-w-3xl">
+      <Sheet
+        open
+        size="lg"
+        title="Transfer money"
+        subtitle="Move money between your own accounts: cash, bank accounts, or company cards."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <ArrowLeftRightIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        onClose={() => void navigate(back)}
+      >
         <TransferForm
           key={params.toString()}
           initial={initial}
@@ -50,7 +62,7 @@ export default function TransferMoneyPage() {
           onCancel={() => void navigate(back)}
           onSaved={() => void navigate(back)}
         />
-      </ErpPanel>
+      </Sheet>
     </ErpPage>
   );
 }

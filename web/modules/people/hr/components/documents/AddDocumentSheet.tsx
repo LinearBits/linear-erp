@@ -162,6 +162,7 @@ export function AddDocumentSheet({
       tabs={
         <DialogStepTabs
           idPrefix={FORM_ID}
+            surface="overlay"
           aria-label="Form sections"
           items={stepTabItems}
           value={tabs.activeTab}
