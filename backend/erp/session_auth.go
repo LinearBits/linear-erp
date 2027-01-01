@@ -208,7 +208,10 @@ func (r *Runtime) resolveRequestSessionClaims(req *http.Request) (*claims.Claims
 		if !identity.HasPlatformAccess() {
 			return nil, apperr.Forbidden("no active membership in requested ERP workspace")
 		}
-		return signedIn(r.resolveSystemWorkspaceSessionClaims(req.Context(), identity, companyID))
+		return signedIn(r.resolvePlatformWorkspaceSessionClaims(req.Context(), identity, tenant.SystemTenantID, companyID))
+	}
+	if identity.HasPlatformAccess() && r.isPlatformWorkspaceTenant(req.Context(), tenantID) {
+		return signedIn(r.resolvePlatformWorkspaceSessionClaims(req.Context(), identity, tenantID, companyID))
 	}
 	// Platform access opens the operator routes and internal system workspace
 	// without a verified email (AccessError), and Platform Owner may open their

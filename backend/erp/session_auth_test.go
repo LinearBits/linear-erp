@@ -520,4 +520,16 @@ func TestSystemWorkspaceRoleMappingAndAccessGate(t *testing.T) {
 	if _, err := rt.resolveRequestSessionClaims(req); err == nil || apperr.HTTPStatus(err) != http.StatusForbidden {
 		t.Fatalf("customer requesting system workspace err = %v, want 403", err)
 	}
+
+	gotDefault := defaultPlatformCompanyID([]CompanySummary{
+		{ID: "c-plat", Code: "LB-PLATFORM", Name: "LinearBits Platform"},
+		{ID: "c-noor", Code: "NOOR-SHOP", Name: "Noor Shop"},
+		{ID: "c-totsy", Code: "TOTSY-JOY", Name: "Totsy Joy"},
+	}, "fallback")
+	if gotDefault != "c-noor" {
+		t.Fatalf("defaultPlatformCompanyID = %q, want c-noor", gotDefault)
+	}
+	if got := defaultPlatformCompanyID([]CompanySummary{{ID: "c-sys", Code: "SYSTEM"}}, "fallback"); got != "c-sys" {
+		t.Fatalf("defaultPlatformCompanyID(system only) = %q, want c-sys", got)
+	}
 }
