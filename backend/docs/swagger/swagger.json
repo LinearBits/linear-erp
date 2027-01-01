@@ -47877,6 +47877,7 @@
     "saveOnlinePayments",
     "saveOpeningBalances",
     "savePermissionPair",
+    "savePosTerminalConfig",
     "savePrivacySettings",
     "saveReportSchedule",
     "saveStockCountLines",

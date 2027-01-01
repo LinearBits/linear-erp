@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
+  BriefcaseIcon,
   Building2Icon,
   HistoryIcon,
   KeyRoundIcon,
@@ -8,9 +9,11 @@ import {
   MonitorSmartphoneIcon,
   ShieldCheckIcon,
   ShieldPlusIcon,
+  ShoppingBagIcon,
   UserCogIcon,
   UserRoundIcon,
 } from 'lucide-react';
+import { hueForCategory } from '@linearbits/sdk';
 import { Btn, Chip, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
@@ -29,6 +32,7 @@ import { RecordLoadFailed } from '@erp/components/RecordLoadFailed';
 import { ErpSection, ErpStack, SplitView } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog } from '@erp/components/Sheet';
+import { SmartButtonsBar, type SmartButtonItem } from '@erp/components/SmartButtonsBar';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { assignmentState, type AssignmentRow } from '../lib/assignments';
 import { administersCompany } from '../lib/roles';
@@ -130,6 +134,74 @@ function Member({ userId }: { readonly userId: string }) {
   const everywhere = !sessions.data?.truncated && targets.length === activeSessions.length;
   const now = new Date();
   const activeRoles = roleRows.filter((r) => assignmentState(r, now) === 'active').length;
+  const employeeId = user.data?.employee_id?.trim() ?? '';
+  const positionLine = [user.data?.position, user.data?.department_name].filter(Boolean).join(' · ');
+  const relatedLinks: SmartButtonItem[] = user.data
+    ? [
+        ...(can('employees:view')
+          ? [
+              {
+                key: 'hr-profile',
+                icon: BriefcaseIcon,
+                label: employeeId ? 'HR Profile' : 'HR Directory',
+                value: user.data.position || (employeeId ? 'Linked' : 'Browse'),
+                to: employeeId
+                  ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employeeId)}`
+                  : `${erpModulePath('hr', 'employees')}?q=${encodeURIComponent(email)}`,
+                hue: hueForCategory('People'),
+              },
+            ]
+          : []),
+        ...(canRoles && email
+          ? [
+              {
+                key: 'role-grants',
+                icon: ShieldCheckIcon,
+                label: 'Role grants',
+                value: roles.data ? formatCount(activeRoles) : '…',
+                to: assignmentsLink,
+                hue: hueForCategory('Workspace'),
+              },
+            ]
+          : []),
+        ...(can('pos:view') || can('pos:manage')
+          ? [
+              {
+                key: 'pos-tills',
+                icon: ShoppingBagIcon,
+                label: 'POS Tills',
+                value: 'Cashiers',
+                to: erpModulePath('pos', 'tills'),
+                hue: hueForCategory('Sales'),
+              },
+            ]
+          : []),
+        ...(can('company:view')
+          ? [
+              {
+                key: 'companies',
+                icon: Building2Icon,
+                label: 'Companies',
+                value: companies.data ? formatCount(companyRows.length) : '…',
+                to: erpModulePath('access', 'directory'),
+                hue: hueForCategory('Workspace'),
+              },
+            ]
+          : []),
+        ...(canAudit && email
+          ? [
+              {
+                key: 'audit-log',
+                icon: HistoryIcon,
+                label: 'Activity',
+                value: '30d log',
+                to: `${erpModulePath('reports', 'audit-log')}?q=${encodeURIComponent(email)}&period=30d`,
+                hue: hueForCategory('Overview'),
+              },
+            ]
+          : []),
+      ]
+    : [];
   const sessionsRef = useRef<HTMLDivElement>(null);
   const rescue = useFocusRescue(sessionsRef);
   const lastActive = sessionRows
@@ -354,7 +426,9 @@ function Member({ userId }: { readonly userId: string }) {
               <Monogram name={name} />
               <div className="min-w-0 flex-1">
                 <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{name}</p>
-                <p className={cn(chromeText.xs, 'truncate text-ink3')}>{email}</p>
+                <p className={cn(chromeText.xs, 'truncate text-ink3')}>
+                  {[email, positionLine].filter(Boolean).join(' · ')}
+                </p>
               </div>
               <Chip
                 tone={(user.data.status ?? 'active') === 'active' ? 'good' : 'muted'}
@@ -367,6 +441,9 @@ function Member({ userId }: { readonly userId: string }) {
             <Skeleton className="h-9 w-64 max-w-full" />
           )}
         </div>
+        {relatedLinks.length > 0 && (
+          <SmartButtonsBar items={relatedLinks} label="Related modules for this member" className="mb-0" />
+        )}
         {linearbits && (
           <p className={cn(chromeText.xs, 'text-ink3')}>
             Sign-in is managed by {user.data ? `${name}'s` : 'their'} LinearBits account, so there

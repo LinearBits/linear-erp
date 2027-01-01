@@ -10,6 +10,9 @@ interface UserRecord {
   readonly full_name?: string;
   readonly avatar_url?: string;
   readonly status?: string;
+  readonly employee_id?: string | null;
+  readonly position?: string | null;
+  readonly department_name?: string | null;
 }
 
 export async function loadPersonRoles(userId: string, email: string, signal: AbortSignal) {

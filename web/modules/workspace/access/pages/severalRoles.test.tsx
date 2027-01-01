@@ -145,12 +145,12 @@ describe('inviting somebody with several jobs', () => {
   it('sends every ticked role, with the branches they cover', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     tick(/^Cashier/);
     tick(/^Accountant/);
     tick(/^Night shift/);
     tick('Harbour');
-    await press('Invite');
+    await press('Add person');
     const [, body] = mocks.call.mock.calls.find(([fn]) => fn === 'createUserWithDetails') ?? [];
     expect(body.roles).toEqual([
       { role_type: 'cashier', warehouse_ids: ['w-2'] },
@@ -163,10 +163,10 @@ describe('inviting somebody with several jobs', () => {
   it('starts with no role ticked and asks for one before sending anything', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').filter((box) => box.checked);
     expect(ticked).toEqual([]);
-    await press('Invite');
+    await press('Add person');
     expect(screen.getByRole('alert').textContent).toBe('Tick at least one role.');
     expect(mocks.call).not.toHaveBeenCalled();
   });
@@ -369,9 +369,9 @@ describe('a role that works only in chosen branches', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
-    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     tick(/^Night shift/);
-    await press('Invite');
+    await press('Add person');
     expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);
     expect(mocks.call).not.toHaveBeenCalled();
   });

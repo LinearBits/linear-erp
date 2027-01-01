@@ -29,6 +29,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { Segments } from '@erp/components/Segments';
+import { EntitySmartButtons } from '@erp/components/SmartButtonsBar';
 import { listedHealth, lowItem } from '../lib/lowStock';
 import { holdsStock, isBundle, productTab, PRODUCT_TABS } from '../lib/product';
 import {
@@ -332,6 +333,7 @@ export default function ProductDetailPage() {
 
         <ArchivedRibbon record={p} />
         <RecordAutomationBar entity="Product" recordId={id} recordLabel={name} record={p} />
+        <EntitySmartButtons entity="Product" id={id} />
         <ProductSummary
           product={p}
           categoryName={refs.data?.get('Category')}

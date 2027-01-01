@@ -8,6 +8,7 @@ import {
   NetworkIcon,
   PencilIcon,
   ScrollTextIcon,
+  ShieldCheckIcon,
   StarIcon,
   UserRoundIcon,
 } from 'lucide-react';
@@ -27,6 +28,7 @@ import { RefPicker } from '@erp/components/RefPicker';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { Segments } from '@erp/components/Segments';
+import { EntitySmartButtons } from '@erp/components/SmartButtonsBar';
 import { StatTile } from '@erp/components/charts/StatParts';
 import {
   KpiStrip,
@@ -186,6 +188,7 @@ function Profile({ id }: { readonly id: string }) {
 
   const people = useMemo(() => staff.data?.rows ?? [], [staff.data]);
   const name = record ? text(record['full_name']) || 'Employee' : 'Employee';
+  const linkedUserId = record ? text(record['user_id']) : '';
   const departmentId = record ? text(record['department_id']) : '';
   const department = (departments.data ?? []).find((d) => d.id === departmentId);
 
@@ -242,6 +245,15 @@ function Profile({ id }: { readonly id: string }) {
           >
             Org chart
           </ButtonLink>
+          {linkedUserId && can('users:view') && (
+            <ButtonLink
+              to={erpModulePath('access', `person/${encodeURIComponent(linkedUserId)}`)}
+              variant="quiet"
+              icon={<ShieldCheckIcon className="size-3.5" />}
+            >
+              Access &amp; roles
+            </ButtonLink>
+          )}
           {record && !isErased(record) && on('templates') && can('templates:view') && (
             <ButtonLink
               to={`${erpModulePath('templates', 'letters')}?employee=${encodeURIComponent(id)}`}
@@ -341,6 +353,7 @@ function Profile({ id }: { readonly id: string }) {
             canSettle={can('payroll_runs:view')}
             onChanged={refresh}
           />
+          <EntitySmartButtons entity="Employee" id={id} />
 
           <KpiStrip
             label="At a glance"
