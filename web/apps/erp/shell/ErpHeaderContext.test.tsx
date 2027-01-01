@@ -3,6 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpHeaderContext, ErpMobileCompanyPicker } from './ErpHeaderContext';
 
 const state = vi.hoisted(() => ({
@@ -80,7 +81,11 @@ beforeEach(() => {
   navigateToAppUrl.mockClear();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+  window.localStorage.clear();
+});
 
 describe('ErpHeaderContext', () => {
   it('renders calm Linear ERP / Workspaces breadcrumb without pickers on the directory route', () => {
@@ -97,13 +102,19 @@ describe('ErpHeaderContext', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Workspace: LinearBits/ }));
     const wsMenu = within(screen.getByRole('menu', { name: 'Switch workspace' }));
-    fireEvent.click(wsMenu.getByRole('menuitem', { name: /Acme Corp/ }));
+    expect(
+      wsMenu.getByRole('menuitemradio', { name: /LinearBits/ }).getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(wsMenu.getByRole('menuitemradio', { name: /Acme Corp/ }));
     expect(openWorkspace).toHaveBeenCalledWith({ tenantId: 't-2', companyId: 'c-9' });
     expect(navigateToAppUrl).toHaveBeenCalledWith('/erp/workspace');
 
     fireEvent.click(screen.getByRole('button', { name: /Company: Noor Shop/ }));
     const coMenu = within(screen.getByRole('menu', { name: 'Switch company' }));
-    fireEvent.click(coMenu.getByRole('menuitem', { name: /Totsy Joy/ }));
+    expect(
+      coMenu.getByRole('menuitemradio', { name: /Noor Shop/ }).getAttribute('aria-checked'),
+    ).toBe('true');
+    fireEvent.click(coMenu.getByRole('menuitemradio', { name: /Totsy Joy/ }));
     expect(openWorkspace).toHaveBeenCalledWith({ tenantId: 't-1', companyId: 'c-2' });
   });
 
@@ -132,11 +143,21 @@ describe('ErpHeaderContext', () => {
     expect(onSelected).toHaveBeenCalledOnce();
   });
 
-  it('shows the active screen as the terminal breadcrumb crumb inside a module', () => {
+  it('shows the active screen as the terminal breadcrumb crumb and toggles pinning', () => {
     state.pathname = '/erp/sales/orders';
     render(<ErpHeaderContext isWorkspacesDirectory={false} />);
     const nav = screen.getByRole('navigation', { name: 'Workspace breadcrumb' });
     expect(within(nav).getByRole('link', { name: 'Sales' })).toBeTruthy();
     expect(within(nav).getByText('Sales orders').closest('[aria-current="page"]')).toBeTruthy();
+    const pin = within(nav).getByRole('button', { name: 'Pin Sales orders to sidebar' });
+    expect(pin.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(pin);
+    expect(
+      within(nav)
+        .getByRole('button', { name: 'Unpin Sales orders from sidebar' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    // Unpin back so subsequent tests start clean.
+    fireEvent.click(within(nav).getByRole('button', { name: 'Unpin Sales orders from sidebar' }));
   });
 });

@@ -13,6 +13,7 @@ import {
   resetAppSidebarPrefsForTests,
   setAppSidebarBehavior,
 } from '@/shell/chrome';
+import { publishErpWsStatus } from '@erp/hooks/erpEvents';
 import {
   DEFAULT_ERP_PREFS,
   readErpPrefs,
@@ -761,5 +762,50 @@ describe('Unified ERP shell integration', () => {
       expect(screen.queryByRole('link', { name })).toBeNull();
     }
     expect(screen.getByRole('link', { name: 'Certifications' })).toBeTruthy();
+  });
+
+  it('reflects live sync status in ErpRailPulse and deduplicates RecentScreens against pinned and current paths', () => {
+    try {
+      connectErpWorkspace({ tenantId: 't1', companyId: 'c1' }, 'user-1');
+      navMock.workspaces = [
+        {
+          tenantId: 't1',
+          tenantName: 'Acme',
+          role: 'owner',
+          defaultCompanyId: 'c1',
+          companies: [{ id: 'c1', name: 'Main Co', currency: 'USD' }],
+        } as unknown as ErpWorkspaceSummary,
+      ];
+      updateErpPrefs((prev) => ({
+        ...prev,
+        pinned: {
+          ...prev.pinned,
+          t1: [{ path: '/erp/sales/orders', label: 'Sales orders', moduleId: 'sales' }],
+        },
+        recents: {
+          ...prev.recents,
+          t1: [
+            { path: '/sales/orders', label: 'Sales orders', moduleId: 'sales' },
+            { path: '/erp/sales/quotes', label: 'Quotations', moduleId: 'sales' },
+            { path: '/erp/sales/invoices', label: 'Invoices', moduleId: 'sales' },
+            { path: '/sales/invoices/', label: 'Invoices dup', moduleId: 'sales' },
+          ],
+        },
+      }));
+      window.history.replaceState(null, '', '/erp/sales/quotes');
+
+      render(<ErpSidebarContent collapsed={false} />);
+      expect(screen.getByLabelText('Live sync connected')).toBeTruthy();
+      act(() => publishErpWsStatus(false));
+      expect(screen.getByLabelText('Live sync reconnecting')).toBeTruthy();
+
+      const recentList = screen.getByRole('list', { name: 'Recent screens' });
+      const recentLabels = within(recentList)
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+      expect(recentLabels).toEqual(['Invoices']);
+    } finally {
+      publishErpWsStatus(true);
+    }
   });
 });

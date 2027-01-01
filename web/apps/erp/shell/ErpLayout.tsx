@@ -10,7 +10,11 @@ import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { useRegisteredModules } from '@erp/components/ErpRegistry';
 import { isBehindModal, isPopupOpen } from '@erp/components/pageKeys';
 import { RoleAccessSheet } from '@erp/components/RoleAccessSheet';
-import { subscribeErpRoleAccess, subscribeErpShortcuts } from '@erp/hooks/erpEvents';
+import {
+  publishErpWsStatus,
+  subscribeErpRoleAccess,
+  subscribeErpShortcuts,
+} from '@erp/hooks/erpEvents';
 import { nextDensity, updateErpPrefs, useErpPrefs, type ErpPrefs } from '@erp/hooks/useErpPrefs';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { usePlatformHostValue } from '@erp/hooks/useErpHost';
@@ -123,6 +127,10 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
 
   useEffect(() => subscribeErpRoleAccess(() => setRoleAccessOpen(true)), []);
   useEffect(() => subscribeErpShortcuts(() => setShortcutsOpen(true)), []);
+  useEffect(() => {
+    publishErpWsStatus(!wsDisconnected);
+    return () => publishErpWsStatus(true);
+  }, [wsDisconnected]);
 
   const activeTenantId = session.status === 'ready' ? session.selection.tenantId : null;
   const activeCompanyId = session.status === 'ready' ? session.selection.companyId : undefined;

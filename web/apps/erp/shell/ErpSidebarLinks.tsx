@@ -30,7 +30,8 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
+import { getErpWsConnected, subscribeErpWsStatus } from '@erp/hooks/erpEvents';
+import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
@@ -373,19 +374,32 @@ export function RecentScreens({
   const can = useErpCan();
   const viewerAccess = useErpViewerAccess();
   const prefs = useErpPrefs();
+  const currentPath = useSyncExternalStore(
+    subscribeAppLocation,
+    () => normalizePath(window.location.pathname),
+    () => '/',
+  );
   if (collapsed) return null;
   const enabled = bootstrap.data?.enabledModules;
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
-  const pinnedPaths = new Set((prefs.pinned[scopeKey] ?? []).map((screen) => screen.path));
+  const pinnedHrefs = new Set(
+    (prefs.pinned[scopeKey] ?? []).map((screen) => normalizePath(resolvePinnedHref(screen.path))),
+  );
+  const seenHrefs = new Set<string>();
   const recents = (prefs.recents[scopeKey] ?? [])
     .filter((screen) => {
-      if (pinnedPaths.has(screen.path)) return false;
+      const href = normalizePath(resolvePinnedHref(screen.path));
+      if (pinnedHrefs.has(href) || seenHrefs.has(href) || href === currentPath) return false;
       const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
       if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod))
         return false;
-      if (!bootstrap.data) return true;
-      const pathname = resolvePinnedHref(screen.path).split(/[?#]/, 1)[0] ?? '';
-      return savedScreenAvailable(mod, pathname, can, enabled, viewerAccess.canViewPage);
+      if (!bootstrap.data) {
+        seenHrefs.add(href);
+        return true;
+      }
+      const allowed = savedScreenAvailable(mod, href, can, enabled, viewerAccess.canViewPage);
+      if (allowed) seenHrefs.add(href);
+      return allowed;
     })
     .slice(0, 4);
   if (recents.length === 0) return null;
@@ -429,19 +443,36 @@ export function ErpRailPulse() {
   const session = useErpSession();
   const bootstrap = useErpBootstrap();
   const workspace = useErpCurrentWorkspace();
-  const roles =
-    session.status === 'ready'
-      ? sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role)
-      : [];
-  const roleLabel = roles.length > 0 ? roles[0] : 'Workspace';
+  const activeCompany = useErpCompany();
+  const wsConnected = useSyncExternalStore(subscribeErpWsStatus, getErpWsConnected, () => true);
+  const isReady = session.status === 'ready';
+  const roles = isReady
+    ? sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role)
+    : [];
+  const companySummary =
+    isReady && activeCompany
+      ? workspace?.companies.find((company) => company.id === activeCompany.id)
+      : undefined;
+  const metaParts = [roles[0] ?? 'Workspace', companySummary?.currency].filter(Boolean);
+  const metaLabel = metaParts.join(' · ');
   const triggerJump = () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
   };
 
   return (
     <div className="flex items-center justify-between gap-2 text-xs text-ink3">
-      <span className="min-w-0 truncate font-medium text-foreground-light" title={roleLabel}>
-        {roleLabel}
+      <span className="flex min-w-0 items-center gap-1.5" title={metaLabel}>
+        {isReady ? (
+          <span
+            aria-label={wsConnected ? 'Live sync connected' : 'Live sync reconnecting'}
+            title={wsConnected ? 'Live sync connected' : 'Reconnecting live updates…'}
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              wsConnected ? 'bg-ok' : 'bg-warn animate-pulse motion-reduce:animate-none',
+            )}
+          />
+        ) : null}
+        <span className="min-w-0 truncate font-medium text-foreground-light">{metaLabel}</span>
       </span>
       <button
         type="button"
@@ -451,7 +482,7 @@ export function ErpRailPulse() {
         title="Press g to jump between modules"
         className={cn(
           focusRing,
-          'inline-flex shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-1.5 py-0.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
+          'inline-flex shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-1.5 py-0.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink pointer-coarse:hidden',
         )}
       >
         <KeyboardIcon aria-hidden="true" className="size-3 shrink-0" />

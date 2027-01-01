@@ -8,6 +8,7 @@ import { DEFAULT_ERP_PREFS, readErpPrefs, updateErpPrefs } from '@erp/hooks/useE
 import { ErpSidebarHost } from './ErpSidebarHost';
 
 vi.mock('@erp/hooks/useAutoWorkspaceConnect', () => ({ useAutoWorkspaceConnect: () => undefined }));
+vi.mock('@erp/hooks/useErpWorkspaces', () => ({ useErpWorkspaces: () => ({ data: undefined }) }));
 vi.mock('./ErpRailSkeleton', () => ({
   ERP_RAIL_EXPANDED_W: '13.5rem',
   useCompactErpRail: () => false,

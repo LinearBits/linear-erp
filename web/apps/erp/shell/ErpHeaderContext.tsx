@@ -1,4 +1,10 @@
-import { Building2Icon, CheckIcon, ChevronsUpDownIcon, LayoutGridIcon } from 'lucide-react';
+import {
+  Building2Icon,
+  CheckIcon,
+  ChevronsUpDownIcon,
+  LayoutGridIcon,
+  PinIcon,
+} from 'lucide-react';
 import {
   PopoverMenuPanel,
   popoverMenuItemClass,
@@ -11,6 +17,12 @@ import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useIsMobile } from '@/lib/utils/useMediaQuery';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
+import {
+  erpPrefsScopeKey,
+  updateErpPrefs,
+  useErpPrefs,
+  withPinToggled,
+} from '@erp/hooks/useErpPrefs';
 import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
@@ -22,7 +34,7 @@ const ERP_MODULES = filterModulesForProductMode(ERP_MENU, 'erp');
 const PICKER_TRIGGER = cn(
   focusRing,
   RADIUS_CTRL,
-  'inline-flex h-[var(--app-header-control)] max-w-44 min-w-0 shrink items-center gap-1.5 px-1.5 text-[length:var(--studio-nav-font)] font-medium text-ink transition-colors hover:bg-panel2 aria-expanded:bg-panel2 motion-reduce:transition-none',
+  'inline-flex h-[var(--app-header-control)] max-w-44 min-w-0 shrink items-center gap-1.5 px-1.5 text-[length:var(--studio-nav-font)] font-medium text-ink transition-colors hover:bg-panel2 aria-expanded:bg-panel2 motion-reduce:transition-none pointer-coarse:min-h-11',
 );
 
 function normalizePath(path: string): string {
@@ -81,6 +93,7 @@ function WorkspaceBreadcrumbPicker() {
         type="button"
         tabIndex={0}
         aria-label={`Workspace: ${label}. Switch workspace`}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={menu.open}
         aria-controls={menu.open ? menu.panelId : undefined}
@@ -105,9 +118,9 @@ function WorkspaceBreadcrumbPicker() {
               key={item.tenantId}
               type="button"
               tabIndex={0}
-              role="menuitem"
-              aria-current={active ? 'true' : undefined}
-              className={popoverMenuItemClass()}
+              role="menuitemradio"
+              aria-checked={active}
+              className={popoverMenuItemClass(active)}
               onClick={() => {
                 menu.close();
                 if (!active) {
@@ -174,6 +187,7 @@ function CompanyBreadcrumbPicker() {
         type="button"
         tabIndex={0}
         aria-label={`Company: ${companyName}. Switch company`}
+        title={companyName}
         aria-haspopup="menu"
         aria-expanded={menu.open}
         aria-controls={menu.open ? menu.panelId : undefined}
@@ -191,9 +205,9 @@ function CompanyBreadcrumbPicker() {
               key={company.id}
               type="button"
               tabIndex={0}
-              role="menuitem"
-              aria-current={active ? 'true' : undefined}
-              className={popoverMenuItemClass()}
+              role="menuitemradio"
+              aria-checked={active}
+              className={popoverMenuItemClass(active)}
               onClick={() => {
                 menu.close();
                 if (!active) {
@@ -262,6 +276,8 @@ export function ErpHeaderContext({
 }) {
   const pathname = useAppPathname();
   const isPhone = useIsMobile();
+  const session = useErpSession();
+  const prefs = useErpPrefs();
   const can = useErpCan();
   const enabled = useErpBootstrap().data?.enabledModules;
   const viewerAccess = useErpViewerAccess();
@@ -301,6 +317,27 @@ export function ErpHeaderContext({
         cleanPath === normalizePath(erpModulePath(activeModule.id)))
     : cleanPath === ERP_PATHS.workspace || cleanPath === ERP_PATHS.home;
 
+  const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
+  const pinTarget = activeModule
+    ? {
+        path:
+          (showScreenCrumb && activeScreen ? activeScreen.href : moduleHref).replace(
+            /^\/erp(?=\/|$)/,
+            '',
+          ) || '/',
+        label: showScreenCrumb && activeScreen ? activeScreen.label : activeModule.title,
+        moduleId: activeModule.id,
+      }
+    : null;
+  const normalizedTargetPath = pinTarget ? normalizePath(pinTarget.path) : null;
+  const isPinned = Boolean(
+    normalizedTargetPath &&
+    (prefs.pinned[scopeKey] ?? []).some(
+      (screen) =>
+        normalizePath(screen.path.replace(/^\/erp(?=\/|$)/, '') || '/') === normalizedTargetPath,
+    ),
+  );
+
   return (
     <nav aria-label="Workspace breadcrumb" className="app-header__crumbs flex min-w-0 items-center">
       <WorkspaceBreadcrumbPicker />
@@ -314,7 +351,7 @@ export function ErpHeaderContext({
             className={cn(
               focusRing,
               RADIUS_CTRL,
-              'app-header__crumb inline-flex h-[var(--app-header-control)] min-w-0 max-w-44 items-center px-1.5 text-[length:var(--studio-nav-font)] font-medium no-underline transition-colors hover:bg-panel2 hover:text-ink',
+              'app-header__crumb inline-flex h-[var(--app-header-control)] min-w-0 max-w-44 items-center px-1.5 text-[length:var(--studio-nav-font)] font-medium no-underline transition-colors hover:bg-panel2 hover:text-ink pointer-coarse:min-h-11',
               atModuleHome ? 'text-ink' : 'text-ink2',
             )}
             onClick={(event) => {
@@ -343,6 +380,28 @@ export function ErpHeaderContext({
                 <span className="truncate">{activeScreen.label}</span>
               </span>
             </span>
+          ) : null}
+          {pinTarget ? (
+            <button
+              type="button"
+              tabIndex={0}
+              aria-pressed={isPinned}
+              aria-label={
+                isPinned
+                  ? `Unpin ${pinTarget.label} from sidebar`
+                  : `Pin ${pinTarget.label} to sidebar`
+              }
+              title={isPinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
+              onClick={() => updateErpPrefs((p) => withPinToggled(p, scopeKey, pinTarget))}
+              className={cn(
+                focusRing,
+                RADIUS_CTRL,
+                'ms-0.5 inline-flex size-7 shrink-0 items-center justify-center transition-colors hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+                isPinned ? 'text-accent' : 'text-ink3',
+              )}
+            >
+              <PinIcon aria-hidden="true" className={cn('size-3.5', isPinned && 'fill-current')} />
+            </button>
           ) : null}
         </>
       )}
