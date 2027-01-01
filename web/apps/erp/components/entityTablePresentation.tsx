@@ -18,7 +18,7 @@ import type { DataTableColumn } from './DataTable';
 import type { ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { PendingApprovalLink } from './PendingApprovalLink';
-import { SpreadsheetCell } from './SpreadsheetCell';
+import { BooleanCellToggle, SpreadsheetCell } from './SpreadsheetCell';
 import { errorText, NUMERIC, OTHER_BOARD_STATUS } from './useEntityTableParams';
 
 const ARCHIVED = { kind: 'archived', label: 'Archived', tone: 'warn' } as const;
@@ -104,12 +104,28 @@ export function useEntityTablePresentation({
     </>
   );
 
+  const editableBooleans = shownFields.filter((f) => f.type === 'boolean' && !f.readOnly);
+  const floatBooleanCluster = editableBooleans.length >= 2;
+  const singleFloatingBoolKey =
+    !floatBooleanCluster && editableBooleans.length === 1 && actions.length === 0
+      ? editableBooleans[0]!.key
+      : null;
+  const regularFields = floatBooleanCluster
+    ? shownFields.filter((f) => !(f.type === 'boolean' && !f.readOnly))
+    : singleFloatingBoolKey
+      ? [
+          ...shownFields.filter((f) => f.key !== singleFloatingBoolKey),
+          ...shownFields.filter((f) => f.key === singleFloatingBoolKey),
+        ]
+      : shownFields;
+
   const columns: DataTableColumn<ErpRecord>[] = [
-    ...shownFields.map((field, index) => ({
+    ...regularFields.map((field, index) => ({
       key: field.key,
       header: field.label,
       align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
       sortable: isSortable(surface.entity, field.key),
+      sticky: field.key === singleFloatingBoolKey ? ('right' as const) : undefined,
       render: (record: ErpRecord) => {
         const value =
           index === 0 && record.archived === true ? (
@@ -134,14 +150,53 @@ export function useEntityTablePresentation({
         );
       },
     })),
+    ...(floatBooleanCluster && actions.length === 0
+      ? [
+          {
+            key: '__flags',
+            header: 'Flags',
+            sticky: 'right' as const,
+            render: (record: ErpRecord) => (
+              <span className="inline-flex flex-nowrap items-center gap-3">
+                {editableBooleans.map((flag) => (
+                  <BooleanCellToggle
+                    key={flag.key}
+                    surface={surface}
+                    field={flag}
+                    record={record}
+                    mayEdit={mayEdit}
+                    rowsHeld={rowsHeld}
+                    onSaved={invalidateAfterWrite}
+                    showLabel
+                  />
+                ))}
+              </span>
+            ),
+          },
+        ]
+      : []),
     ...(actions.length
       ? [
           {
             key: '__actions',
-            header: 'Actions',
-            headerHidden: true,
+            header: floatBooleanCluster ? 'Flags & actions' : 'Actions',
+            headerHidden: !floatBooleanCluster,
+            sticky: 'right' as const,
             render: (record: ErpRecord) => (
-              <span className="flex flex-nowrap justify-end gap-1">
+              <span className="inline-flex flex-nowrap items-center justify-end gap-2">
+                {floatBooleanCluster &&
+                  editableBooleans.map((flag) => (
+                    <BooleanCellToggle
+                      key={flag.key}
+                      surface={surface}
+                      field={flag}
+                      record={record}
+                      mayEdit={mayEdit}
+                      rowsHeld={rowsHeld}
+                      onSaved={invalidateAfterWrite}
+                      showLabel
+                    />
+                  ))}
                 {actionButtons(record, 'xs', rowsHeld)}
               </span>
             ),

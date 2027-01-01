@@ -325,6 +325,7 @@ export function CreateWorkspaceSheet({
         </span>
       }
       headerActions={quotaPill}
+      defaultSideRailOpen
       sideRailToggleLabel="Templates"
       sideRailCount={INDUSTRY_PRESETS.length}
       sideRail={

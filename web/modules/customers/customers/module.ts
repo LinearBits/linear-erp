@@ -165,7 +165,7 @@ export default defineModule({
           ],
         },
         { key: 'tax_id', label: 'Tax ID', type: 'text', column: false, placeholder: '123-456-789' },
-        { key: 'tax_exempt', label: 'Tax exempt', type: 'boolean', column: false },
+        { key: 'tax_exempt', label: 'Tax exempt', type: 'boolean', column: true },
         {
           key: 'withholding_type_id',
           label: 'Withholding tax',
@@ -197,7 +197,7 @@ export default defineModule({
           suggestions: COUNTRY_OPTIONS,
           hint: 'An electronic invoice needs it.',
         },
-        { key: 'allow_credit', label: 'Can buy on account', type: 'boolean', column: false },
+        { key: 'allow_credit', label: 'Can buy on account', type: 'boolean', column: true },
         {
           key: 'credit_limit',
           label: 'Credit limit',

@@ -10,11 +10,12 @@ import {
   TagsIcon,
   UploadIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyStatePresentational, Pager, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, EmptyStatePresentational, Pager, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
-import { listEntities } from '@erp-platform/api/client';
+import { listEntities, updateEntity } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { collectPages } from '@erp/kit/collectPages';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -71,6 +72,7 @@ function count(entity: string, filter: Record<string, unknown> = {}) {
  */
 export default function CatalogHubPage() {
   const navigate = useNavigate();
+  const toast = useToast();
   const can = useErpCan();
   const currency = useErpCurrency();
   const enabled = useErpBootstrap().data?.enabledModules;
@@ -403,6 +405,23 @@ export default function CatalogHubPage() {
             empty={{ icon: <PackageSearchIcon />, title: 'No products on this page' }}
             activeKey={activeKey}
             onOpen={openProduct}
+            onToggleActive={
+              can('product:edit')
+                ? async (item, next) => {
+                    try {
+                      await updateEntity('Product', item.id, { is_active: next });
+                      invalidateErpResources('entity:Product:');
+                      reloadAll();
+                      toast.push(`${item.name}: ${next ? 'Active' : 'Inactive'}`, 'success');
+                    } catch (err) {
+                      toast.push(
+                        err instanceof Error ? err.message : 'Could not update product status.',
+                        'error',
+                      );
+                    }
+                  }
+                : undefined
+            }
           />
         ) : pending ? (
           <ErpGrid as="ul" min={CARD_MIN} label="Loading products" aria-busy>

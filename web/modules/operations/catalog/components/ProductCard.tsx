@@ -193,6 +193,7 @@ export function ProductTable({
   empty,
   activeKey,
   onOpen,
+  onToggleActive,
 }: {
   readonly views: readonly ProductView[];
   /** On-hand per product id (`null` when not known); undefined while stock is loading. */
@@ -210,6 +211,7 @@ export function ProductTable({
   /** The row under the keyboard cursor. */
   readonly activeKey: string | null;
   readonly onOpen: (view: ProductView) => void;
+  readonly onToggleActive?: ((view: ProductView, next: boolean) => Promise<void>) | undefined;
 }) {
   const columns: DataTableColumn<ProductView>[] = [
     {
@@ -267,9 +269,41 @@ export function ProductTable({
       : []),
     {
       key: 'status',
-      header: 'Status',
+      header: 'Active',
+      sticky: 'right',
       render: (view) =>
-        view.active ? (
+        onToggleActive ? (
+          <button
+            tabIndex={0}
+            type="button"
+            role="switch"
+            aria-checked={view.active}
+            aria-label={`Toggle Active for ${view.name}`}
+            title={view.active ? 'Active — click to deactivate' : 'Inactive — click to activate'}
+            onClick={(e) => {
+              e.stopPropagation();
+              void onToggleActive(view, !view.active);
+            }}
+            className={cn(focusRing, 'inline-flex cursor-pointer items-center rounded-full py-0.5')}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none',
+                view.active
+                  ? 'border-[var(--eh-line,var(--accent))] bg-[var(--eh,var(--accent))]'
+                  : 'border-edge2 bg-panel2',
+              )}
+            >
+              <span
+                className={cn(
+                  'pointer-events-none block size-3.5 rounded-full bg-white shadow-xs transition-transform duration-150 motion-reduce:transition-none',
+                  view.active ? 'translate-x-[1.125rem]' : 'translate-x-0.5',
+                )}
+              />
+            </span>
+          </button>
+        ) : view.active ? (
           <Chip tone="good" icon={null}>
             Active
           </Chip>

@@ -149,7 +149,9 @@ describe('ShiftReportSheet', () => {
       />,
     );
 
-    expect(await screen.findByText('$150.00')).toBeTruthy();
+    // Gross sales is pre-discount ($100 + $50 + $2 discount = $152), so
+    // Gross ($152) − Discounts ($2) − Refunds ($50) = Net ($100).
+    expect(await screen.findByText('$152.00')).toBeTruthy();
     expect(screen.getByText('−$50.00')).toBeTruthy();
     expect(screen.getByText('$100.00')).toBeTruthy();
     expect(screen.getByText('$15.00')).toBeTruthy();

@@ -1,5 +1,13 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutTemplateIcon, Share2Icon, Trash2Icon, UsersIcon, XIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  LayoutTemplateIcon,
+  Share2Icon,
+  Trash2Icon,
+  UsersIcon,
+  XIcon,
+} from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, RADIUS_CTRL, useToast } from '@linearbits/sdk/ui';
 import { nounInSentence, type ErpEntityField, type ErpEntitySurface } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
@@ -22,15 +30,18 @@ export function EntityFormTemplates({
   activeId,
   startWith,
   kept,
+  headless = false,
   onPick,
   onReplaceKept,
 }: {
   readonly surface: ErpEntitySurface;
   readonly activeId: string | null;
-  /** Chosen as the form opens, from a link. */
+  /** Chosen as the form opens, from a link or side rail. */
   readonly startWith?: string | undefined;
   /** Fields that kept what was typed when the template was applied. */
   readonly kept: readonly ErpEntityField[];
+  /** When true, applies `startWith` and renders only the kept-fields notice (side rail owns the picker UI). */
+  readonly headless?: boolean | undefined;
   readonly onPick: (template: RecordTemplate | null) => void;
   readonly onReplaceKept: () => void;
 }) {
@@ -50,6 +61,7 @@ export function EntityFormTemplates({
     updateServerTemplate,
   } = useRecordTemplates(surface);
   const { push } = useToast();
+  const [expanded, setExpanded] = useState(true);
   const [browsing, setBrowsing] = useState(false);
   const [editing, setEditing] = useState<RecordTemplate | null>(null);
   const active = ranked.find((item) => item.id === activeId) ?? null;
@@ -67,6 +79,29 @@ export function EntityFormTemplates({
     view.library.markUsed(wanted.id);
     onPick(wanted);
   }, [onPick, ranked, startWith, view.library]);
+  if (headless) {
+    if (!active || (leftOut.length === 0 && kept.length === 0)) return null;
+    return (
+      <div
+        role="status"
+        className="mb-2 rounded-[var(--radius)] border border-edge bg-panel2/60 px-2.5 py-1.5"
+      >
+        {leftOut.length > 0 && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            {elsewhereNote(`the records picked in ${formatList([...leftOut])}`)}
+          </p>
+        )}
+        {kept.length > 0 && (
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            Kept what you typed in {formatList(kept.map((field) => field.label))}.{' '}
+            <button tabIndex={0} type="button" onClick={onReplaceKept} className={LINK_BTN}>
+              Use the template’s instead
+            </button>
+          </p>
+        )}
+      </div>
+    );
+  }
   if (ranked.length === 0) {
     // Holds the bar's place, so the fields do not jump when its chunk arrives.
     return loading ? (
@@ -88,10 +123,23 @@ export function EntityFormTemplates({
       aria-label="Templates"
       className="mb-2 rounded-[var(--radius)] border border-edge bg-panel2/60 p-2.5"
     >
-      <div className="mb-1.5 flex min-h-6 items-center justify-between gap-2">
-        <span
-          className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink2')}
+      <div className={cn('flex min-h-6 items-center justify-between gap-2', expanded && 'mb-1.5')}>
+        <button
+          tabIndex={0}
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className={cn(
+            chromeText.xs,
+            focusRing,
+            'inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-medium text-ink2 hover:text-ink',
+          )}
         >
+          {expanded ? (
+            <ChevronDownIcon aria-hidden="true" className="size-3.5 text-ink3" />
+          ) : (
+            <ChevronRightIcon aria-hidden="true" className="size-3.5 text-ink3" />
+          )}
           <LayoutTemplateIcon aria-hidden="true" className="size-3.5 text-[var(--eh-ink)]" />
           Start from a template
           {sharedCount > 0 && (
@@ -100,7 +148,7 @@ export function EntityFormTemplates({
               {sharedCount} shared
             </Chip>
           )}
-        </span>
+        </button>
         <div className="flex items-center gap-1.5">
           {personalCount > 0 && (
             <button
@@ -143,36 +191,38 @@ export function EntityFormTemplates({
           </button>
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {chips.map((template) => {
-          const selected = template.id === activeId;
-          return (
-            <button
-              tabIndex={0}
-              key={template.id}
-              type="button"
-              aria-pressed={selected}
-              title={template.description}
-              onClick={() => pick(selected ? null : template)}
-              className={cn(
-                chromeText.xs,
-                RADIUS_CTRL,
-                focusRing,
-                'inline-flex max-w-full items-center gap-1 border px-2.5 py-1 font-medium transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
-                selected
-                  ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
-                  : 'border-edge bg-panel text-ink2 hover:border-edge2 hover:text-ink',
-              )}
-            >
-              <span className="truncate">{template.title}</span>
-              {template.visibility === 'company' && (
-                <UsersIcon aria-hidden="true" className="size-3 shrink-0 opacity-70" />
-              )}
-              {selected && <XIcon aria-hidden="true" className="size-3 shrink-0" />}
-            </button>
-          );
-        })}
-      </div>
+      {expanded && (
+        <div className="flex flex-wrap gap-1.5">
+          {chips.map((template) => {
+            const selected = template.id === activeId;
+            return (
+              <button
+                tabIndex={0}
+                key={template.id}
+                type="button"
+                aria-pressed={selected}
+                title={template.description}
+                onClick={() => pick(selected ? null : template)}
+                className={cn(
+                  chromeText.xs,
+                  RADIUS_CTRL,
+                  focusRing,
+                  'inline-flex max-w-full items-center gap-1 border px-2.5 py-1 font-medium transition-colors motion-reduce:transition-none pointer-coarse:min-h-11',
+                  selected
+                    ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                    : 'border-edge bg-panel text-ink2 hover:border-edge2 hover:text-ink',
+                )}
+              >
+                <span className="truncate">{template.title}</span>
+                {template.visibility === 'company' && (
+                  <UsersIcon aria-hidden="true" className="size-3 shrink-0 opacity-70" />
+                )}
+                {selected && <XIcon aria-hidden="true" className="size-3 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <div role="status">
         {leftOut.length > 0 && (
           <p className={cn(chromeText.xs, 'mt-1.5 mb-0 text-ink3')}>

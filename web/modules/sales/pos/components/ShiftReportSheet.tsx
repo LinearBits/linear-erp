@@ -197,7 +197,7 @@ export function ShiftReportSheet({
       txCount: summary?.transactions ?? activeCount,
       voidCount,
       refundCount,
-      grossSales: blind ? null : totalSales,
+      grossSales: blind ? null : totalSales + discounts,
       discounts,
       tax: blind ? null : (summary?.totalTax ?? tax),
       tips,

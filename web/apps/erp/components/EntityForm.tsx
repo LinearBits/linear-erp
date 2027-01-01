@@ -254,9 +254,12 @@ export function EntityForm({
   error,
   seed,
   templateId,
+  hideInlineTemplates = false,
 }: {
   readonly surface: ErpEntitySurface;
   readonly record: ErpRecord | null;
+  /** Hide the inline template strip when the surrounding Sheet renders `DialogTemplateRail`. */
+  readonly hideInlineTemplates?: boolean | undefined;
   /** Starting values for a new record (a duplicate of another). */
   readonly seed?: ErpRecord | null | undefined;
   /** A new record's template, chosen before the form opened. */
@@ -497,6 +500,7 @@ export function EntityForm({
           activeId={template?.id ?? null}
           startWith={templateId}
           kept={kept}
+          headless={hideInlineTemplates}
           onPick={applyTemplate}
           onReplaceKept={() => {
             setReset(null);
