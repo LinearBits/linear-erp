@@ -25,7 +25,7 @@
 /* The host's connection notice sits over the products, never over the ways to pay. */
 @media (min-width: 768px) {
   :root[data-pos-register='true'] .connection-notice-frame {
-    inset-inline-end: auto;
+    inset-inline-start: auto;
     max-width: 26rem;
   }
 }
@@ -51,7 +51,7 @@
 .pos-register__body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) clamp(21rem, 30vw, 27rem);
+  grid-template-columns: clamp(23rem, 31vw, 28rem) minmax(0, 1fr);
   min-height: 0;
 }
 
@@ -64,12 +64,48 @@
 }
 
 .pos-register__order {
-  border-inline-start: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--surface);
+}
+
+.pos-register__products {
+  background: var(--bg);
 }
 
 .pos-register__switch {
   display: none;
+}
+
+/* Keep auto-focused scan search crisp without overpowering the register toolbar. */
+.pos-register .erp-search .shared-input:focus,
+.pos-register .erp-search .shared-input:focus-visible {
+  outline: none;
+  border-color: var(--eh-line);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+/* Thin, visible scrollbars so overflowing products and categories stay discoverable. */
+.pos-scroll,
+.pos-rail {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--text) 24%, transparent) transparent;
+}
+
+.pos-scroll::-webkit-scrollbar,
+.pos-rail::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pos-scroll::-webkit-scrollbar-thumb,
+.pos-rail::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--text) 24%, transparent);
+  border-radius: 999px;
+}
+
+.pos-scroll::-webkit-scrollbar-track,
+.pos-rail::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .pos-catalog {
@@ -84,11 +120,12 @@
   flex-direction: column;
   flex-shrink: 0;
   gap: 2px;
-  width: 9.5rem;
+  width: 10.5rem;
   padding: 0.75rem 0.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-inline-end: 1px solid var(--border);
+  background: color-mix(in oklab, var(--surface) 45%, var(--bg));
 }
 
 .pos-rail__item {
@@ -144,14 +181,14 @@
   }
 }
 
-/* A phone: the products or the order, with a switch between them at the thumb. */
+/* A phone: the order or the products, with a switch between them at the thumb. */
 @media (max-width: 767px) {
   .pos-register__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .pos-register__order {
-    border-inline-start: 0;
+    border-inline-end: 0;
   }
 
   .pos-register[data-view='products'] .pos-register__order,
@@ -161,7 +198,7 @@
 
   .pos-register__switch {
     display: grid;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 2fr 1fr;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     border-block-start: 1px solid var(--border);
@@ -171,6 +208,10 @@
 
 /* A short window keeps the order's lines in view before the number pad. */
 @media (max-height: 620px) {
+  .pos-order__pad-label {
+    display: none;
+  }
+
   .pos-order__pad {
     grid-template-columns: 1fr;
   }

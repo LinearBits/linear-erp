@@ -138,13 +138,29 @@ func (r *PostgresEntityRepository) validateGroupedQueryField(
 	if !safeColumn.MatchString(groupBy) || entitypolicy.IsSecretField(groupBy) {
 		return apperr.BadRequest("invalid group_by field")
 	}
-	if r.tableHasColumn(ctx, table, groupBy) {
+	exists, err := r.columnExistsErr(ctx, table, groupBy)
+	if err != nil {
+		return err
+	}
+	if exists {
 		return nil
 	}
 	// Virtual keys are grouped from metadata / raw_payload and stay allowlisted.
-	if isAllowedGroupByField(groupBy) &&
-		(r.tableHasColumn(ctx, table, "metadata") || r.tableHasColumn(ctx, table, "raw_payload")) {
-		return nil
+	if isAllowedGroupByField(groupBy) {
+		hasMeta, err := r.columnExistsErr(ctx, table, "metadata")
+		if err != nil {
+			return err
+		}
+		if hasMeta {
+			return nil
+		}
+		hasPayload, err := r.columnExistsErr(ctx, table, "raw_payload")
+		if err != nil {
+			return err
+		}
+		if hasPayload {
+			return nil
+		}
 	}
 	return apperr.BadRequest(fmt.Sprintf("invalid group_by field: %q", groupBy))
 }

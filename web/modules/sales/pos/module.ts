@@ -42,9 +42,10 @@ import {
  * manager: their PIN or sign-in at the till, or a remote request a manager
  * answers on Till approvals (`lib/approval.ts`).
  * Sell and the paired terminal share one full-window register
- * (`components/RegisterScreen.tsx`): products on one side, the order, number
- * pad and ways to pay on the other; goods with a weight, volume or length unit
- * sell by the amount (`lib/measured.ts`). Without a connection it prices from
+ * (`components/RegisterScreen.tsx`): the order, number pad and ways to pay on
+ * the start side (left in LTR), products on the other; goods with a weight,
+ * volume or length unit sell by the amount (`lib/measured.ts`). Without a
+ * connection it prices from
  * the last server price, else the catalog's, and queues the sale; the server
  * prices it again when it syncs (`lib/useTillPricing.ts`).
  * The customer display follows a Sell screen in the same browser over a

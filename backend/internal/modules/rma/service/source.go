@@ -169,7 +169,11 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 		return nil, apperr.Validation("id must be a UUID")
 	}
 	var out map[string]any
-	err = s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	source := getRmaSourceRequest{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
+	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(txCtx context.Context, _ db.Tx) error {
+		if err := lockSource(txCtx, plugincaps.ReturnSource{SaleID: source.SaleID, InvoiceID: source.InvoiceID}); err != nil {
+			return err
+		}
 		saved, _, err := s.deps.CRUD.List(txCtx, rmatypes.EntityRmaRequest, companyFilter(txCtx, map[string]any{"id": id}), 1, 0)
 		if err != nil {
 			return err
@@ -177,10 +181,6 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 		if len(saved) > 0 {
 			out = saved[0]
 			return nil
-		}
-		source := getRmaSourceRequest{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
-		if err := lockSource(txCtx, plugincaps.ReturnSource{SaleID: source.SaleID, InvoiceID: source.InvoiceID}); err != nil {
-			return err
 		}
 		doc, err := s.GetRmaSource(txCtx, source)
 		if err != nil {

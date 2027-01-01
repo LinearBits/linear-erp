@@ -85,7 +85,7 @@ export function PlatformMetricsPanel() {
                   {
                     id: 'primary',
                     label: '2xx/3xx · Sales · Jobs',
-                    color: 'var(--good, #3ecf8e)',
+                    color: 'var(--good, #4acd8b)',
                     values: [
                       Math.max(0, m.http_requests_total - m.http_4xx_total - m.http_5xx_total),
                       m.job_failures_total,

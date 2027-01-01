@@ -75,15 +75,19 @@ func userRoleRequiresAuthUserID(payload map[string]any) bool {
 
 // unknownPayloadColumns returns the payload keys the target table has no
 // column for; callers reject the write rather than lose the fields.
-func (r *PostgresEntityRepository) unknownPayloadColumns(ctx context.Context, table string, payload map[string]any) []string {
+func (r *PostgresEntityRepository) unknownPayloadColumns(ctx context.Context, table string, payload map[string]any) ([]string, error) {
 	var unknown []string
 	for key := range payload {
-		if !r.tableHasColumn(ctx, table, key) {
+		exists, err := r.columnExistsErr(ctx, table, key)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
 			unknown = append(unknown, key)
 		}
 	}
 	sort.Strings(unknown)
-	return unknown
+	return unknown, nil
 }
 
 func validateWriteScope(entityKey string, scope tenant.Scope) error {

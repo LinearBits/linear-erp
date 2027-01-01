@@ -174,7 +174,7 @@ func (s *DefaultService) approveLockedLeave(ctx context.Context, rec leaveRecord
 		return nil, apperr.Validation("the leave request has no valid dates")
 	}
 	// Serializes balance provisioning with the employee's other approvals.
-	if err := lockKey(ctx, leaveRequestLockKey(rec.employeeID)); err != nil {
+	if err := lockEmployeeWrites(ctx, leaveRequestLockKey(rec.employeeID), rec.employeeID); err != nil {
 		return nil, err
 	}
 	if err := s.checkLeaveEmployment(ctx, rec.employeeID, rec.start, rec.end, true); err != nil {

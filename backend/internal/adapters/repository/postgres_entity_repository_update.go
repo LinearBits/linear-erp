@@ -17,6 +17,7 @@ import (
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
@@ -121,7 +122,11 @@ func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id
 		return w, nil
 	}
 	r.applyWriteDefaults(ctx, table, entityKey, payload, false)
-	if unknown := r.unknownPayloadColumns(ctx, table, payload); len(unknown) > 0 {
+	unknown, err := r.unknownPayloadColumns(ctx, table, payload)
+	if err != nil {
+		return nil, err
+	}
+	if len(unknown) > 0 {
 		return nil, apperr.BadRequest(
 			fmt.Sprintf("entity %s has no field(s): %s", entity, strings.Join(unknown, ", ")),
 		)
@@ -149,7 +154,10 @@ func (r *PostgresEntityRepository) prepareUpdate(ctx context.Context, entity, id
 	// Every write moves the row's version, not only one that names the
 	// version it expects: a domain write checking version would otherwise
 	// pass over a generic edit made in between.
-	hasVersion := r.tableHasColumn(ctx, table, "version")
+	hasVersion, err := r.columnExistsErr(ctx, table, "version")
+	if err != nil {
+		return nil, err
+	}
 	if expectedVersion != nil && !hasVersion {
 		return nil, apperr.BadRequest(fmt.Sprintf("entity %s keeps no version to compare", entity))
 	}
@@ -235,7 +243,11 @@ func (r *PostgresEntityRepository) UpdateMany(
 	}
 	r.applyWriteDefaults(ctx, table, entityKey, patch, false)
 
-	if unknown := r.unknownPayloadColumns(ctx, table, patch); len(unknown) > 0 {
+	unknown, err := r.unknownPayloadColumns(ctx, table, patch)
+	if err != nil {
+		return 0, err
+	}
+	if len(unknown) > 0 {
 		return 0, apperr.BadRequest(
 			fmt.Sprintf("entity %s has no field(s): %s", entity, strings.Join(unknown, ", ")),
 		)
@@ -254,17 +266,35 @@ func (r *PostgresEntityRepository) UpdateMany(
 
 	var updated int64
 	chunkSize := pagination.InternalScanBatch
-	for start := 0; start < len(cleanIDs); start += chunkSize {
-		end := start + chunkSize
-		if end > len(cleanIDs) {
-			end = len(cleanIDs)
+	hasVersion, err := r.columnExistsErr(ctx, table, "version")
+	if err != nil {
+		return 0, err
+	}
+	run := func(execCtx context.Context) error {
+		for start := 0; start < len(cleanIDs); start += chunkSize {
+			end := start + chunkSize
+			if end > len(cleanIDs) {
+				end = len(cleanIDs)
+			}
+			chunk := cleanIDs[start:end]
+			n, err := r.execUpdateManyChunk(execCtx, table, entityKey, scope, keys, patch, chunk, hasVersion)
+			if err != nil {
+				return err
+			}
+			updated += n
 		}
-		chunk := cleanIDs[start:end]
-		n, err := r.execUpdateManyChunk(ctx, table, entityKey, scope, keys, patch, chunk)
-		if err != nil {
-			return updated, err
+		return nil
+	}
+	if len(cleanIDs) > chunkSize && r.db != nil {
+		if err := typedrepo.WithTx(ctx, r.db, func(tx pgx.Tx) error {
+			return run(db.ContextWithTx(ctx, tx))
+		}); err != nil {
+			return 0, err
 		}
-		updated += n
+		return updated, nil
+	}
+	if err := run(ctx); err != nil {
+		return updated, err
 	}
 	return updated, nil
 }
@@ -276,12 +306,16 @@ func (r *PostgresEntityRepository) execUpdateManyChunk(
 	keys []string,
 	patch map[string]any,
 	ids []string,
+	hasVersion bool,
 ) (int64, error) {
 	assignments := make([]string, 0, len(keys)+2)
 	args := make([]any, 0, len(keys)+4)
 	for _, k := range keys {
-		args = append(args, patch[k])
+		args = append(args, coerceWholeNumber(patch[k]))
 		assignments = append(assignments, assignColumn(k, len(args)))
+	}
+	if hasVersion {
+		assignments = append(assignments, "version = version + 1")
 	}
 	args = append(args, ids)
 	where := fmt.Sprintf("id = ANY($%d::text[])", len(args))

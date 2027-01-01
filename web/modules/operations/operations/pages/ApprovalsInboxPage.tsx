@@ -30,7 +30,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { Segments } from '@erp/components/Segments';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { mayDecideApproval } from '../lib/approvals';
+import { invalidationPrefixesForApprovalType, mayDecideApproval } from '../lib/approvals';
 import { recordPath, requestLabel } from '../lib/approvalChain';
 import {
   filterRequests,
@@ -236,9 +236,9 @@ export default function ApprovalsInboxPage() {
         decision,
         ...(reason ? { reason } : {}),
       });
-      invalidateErpResources('operations:inbox');
-      invalidateErpResources('operations:hub');
-      invalidateErpResources('entity:ApprovalWorkflow');
+      for (const prefix of invalidationPrefixesForApprovalType(request.type)) {
+        invalidateErpResources(prefix);
+      }
       setRejection((previous) => (previous?.id === request.id ? null : previous));
       rescueAfterDecision();
       toast.push(

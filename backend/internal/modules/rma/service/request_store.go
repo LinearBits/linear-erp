@@ -43,7 +43,7 @@ func (s *Service) withLockedRequest(ctx context.Context, id string, fn func(ctx 
 	if id == "" {
 		return apperr.Validation("RMA request is required")
 	}
-	return s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	return db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(txCtx context.Context, _ db.Tx) error {
 		rows, _, err := s.deps.CRUD.ListForUpdate(txCtx, rmatypes.EntityRmaRequest, companyFilter(txCtx, map[string]any{"id": id}), 1, 0)
 		if err != nil {
 			return err

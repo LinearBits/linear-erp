@@ -84,7 +84,7 @@ func (s *DefaultService) ApproveStockCount(ctx context.Context, req types.Approv
 func (s *DefaultService) postStockCount(ctx context.Context, resolved tenant.ResolvedScope, countID, approvedBy string, limits *plugincaps.RoleLimits) (policyApproval, error) {
 	repo := s.deps.CRUD
 	var asked policyApproval
-	err := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	err := db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		// The count is read under a row lock: two approvals racing must not
 		// both post the variances.
 		locked, _, lockErr := repo.ListForUpdate(txCtx, "StockCount", scopedEntityFilter(resolved, countID), 1, 0)

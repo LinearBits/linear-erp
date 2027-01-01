@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { localIsoDay } from '@erp/kit/days';
+import { localDayStart, localIsoDay } from '@erp/kit/days';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { isBackendOn, str } from '@erp/kit/supplyStock';
@@ -80,7 +80,7 @@ export default function ProcurementHubPage() {
   const [movingOrder, setMovingOrder] = useState<string | null>(null);
   const enabled = useErpBootstrap().data?.enabledModules;
   const today = localIsoDay();
-  const monthStart = `${today.slice(0, 7)}-01T00:00:00Z`;
+  const monthStart = localDayStart(`${today.slice(0, 7)}-01`);
   const canReceive = can('purchaseorder:receive') && isBackendOn(enabled, 'receiving');
   const canEmail = can('purchaseorder:edit');
   const canSeeSuppliers = can('vendor:view');

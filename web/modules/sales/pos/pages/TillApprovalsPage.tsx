@@ -22,6 +22,7 @@ import {
 import { useAuth } from '@/platform/session/authContext';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -361,6 +362,7 @@ export default function TillApprovalsPage() {
   const status = useRef<HTMLParagraphElement>(null);
   /** The decided card leaves the list; focus goes to the waiting count, which says what is left. */
   const decided = () => {
+    invalidateErpResources('entity:ApprovalWorkflow:');
     if (status.current) focusLanding(status.current);
     reload();
   };

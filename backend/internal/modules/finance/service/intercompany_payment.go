@@ -159,12 +159,7 @@ func (s *DefaultService) RecordSisterPayment(ctx context.Context, req types.Reco
 	if !repeated {
 		s.afterSisterPayment(ctx, both, p, "record_sister_payment")
 	}
-	out, err := s.sisterPaymentViews(ctx, own, []types.IntercompanyPayment{*p})
-	if err != nil {
-		return nil, err
-	}
-	out[0].AlreadyRecorded = repeated
-	return &out[0], nil
+	return s.sisterPaymentViewOrFallback(ctx, own, p, repeated), nil
 }
 
 func (s *DefaultService) afterSisterPayment(ctx context.Context, both sides, p *types.IntercompanyPayment, action string) {

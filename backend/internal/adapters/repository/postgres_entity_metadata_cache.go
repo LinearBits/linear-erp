@@ -156,6 +156,18 @@ func (r *PostgresEntityRepository) columnExists(ctx context.Context, table, colu
 	return exists, true
 }
 
+func (r *PostgresEntityRepository) columnExistsErr(ctx context.Context, table, column string) (bool, error) {
+	entry, err := r.loadTableColumnMetadata(ctx, table)
+	if err != nil {
+		return false, err
+	}
+	if entry == nil {
+		return false, nil
+	}
+	_, exists := entry.names[column]
+	return exists, nil
+}
+
 func splitQualifiedTable(table string) (schema, bareTable string, qualified bool) {
 	if s, t, ok := strings.Cut(table, "."); ok && s != "" && t != "" {
 		return s, t, true

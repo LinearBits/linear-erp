@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Pager, Skeleton } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
-import { formatMoney } from '@erp/kit/format';
+import { countOf, formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -68,10 +68,18 @@ function usePageVariants(products: readonly ErpRecord[]) {
   );
   const items = page.data?.items;
   const complete = !!items && !page.loading && (page.data?.total ?? items.length) <= items.length;
-  return (productId: string): readonly ErpRecord[] | undefined =>
-    complete
-      ? items.filter((v) => v['product_id'] === productId && v['is_active'] !== false)
-      : undefined;
+  const seenIds = new Set(
+    (items ?? [])
+      .filter((v) => v['is_active'] !== false)
+      .map((v) => String(v['product_id'] ?? '')),
+  );
+  return {
+    exact: (productId: string): readonly ErpRecord[] | undefined =>
+      complete
+        ? items.filter((v) => v['product_id'] === productId && v['is_active'] !== false)
+        : undefined,
+    hasAny: (productId: string): boolean => seenIds.has(productId),
+  };
 }
 
 /** Stock map accepted by ProductSearch (`Map` in unit tests or plain object from `useTillPricing`). */
@@ -222,7 +230,7 @@ export function ProductSearch({
   const pick = async (product: ErpRecord) => {
     const id = String(product.id ?? '');
     setError(null);
-    const known = pageVariants(id);
+    const known = pageVariants.exact(id);
     if (known) return take(product, known);
     setBusyId(id);
     try {
@@ -259,52 +267,6 @@ export function ProductSearch({
   });
 
   const unitOf = (product: ErpRecord) => measuredUnit(product['unit_of_measure'])?.id;
-  if (choosing) {
-    const label = pickRecordLabel(choosing.product);
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-        <div className="flex items-center gap-2">
-          <Btn
-            variant="ghost"
-            className="min-h-11"
-            icon={<ArrowLeftIcon className="size-4 rtl:-scale-x-100" />}
-            onClick={() => setChoosing(null)}
-          >
-            Back
-          </Btn>
-          <p className={cn(chromeText.title, 'min-w-0 truncate text-ink')}>
-            <bdi>{label}</bdi>: choose a variant
-          </p>
-        </div>
-        <ul
-          aria-label={`Variants of ${label}`}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-1.5"
-        >
-          {choosing.variants.map((variant) => (
-            <ResultButton
-              key={String(variant.id)}
-              title={pickRecordLabel(variant)}
-              detail={typeof variant['sku'] === 'string' ? variant['sku'] : ''}
-              price={
-                variant['price'] == null || variant['price'] === ''
-                  ? price(choosing.product)
-                  : price(variant)
-              }
-              unit={unitOf(choosing.product)}
-              stock={lookupStock(stockByVariant, String(variant.id ?? ''))}
-              framed
-              onClick={() => {
-                onPick({ product: choosing.product, variant });
-                setChoosing(null);
-                setText('');
-              }}
-            />
-          ))}
-        </ul>
-      </div>
-    );
-  }
-
   const chips = categories.data?.items ?? [];
   const picker =
     !!categories.error ||
@@ -316,6 +278,7 @@ export function ProductSearch({
   const chooseCategory = (id: string) => {
     enterFor.current = null;
     setCursor(null);
+    setChoosing(null);
     onCategory(id);
   };
   return (
@@ -344,7 +307,7 @@ export function ProductSearch({
         <div
           role="search"
           aria-label="Product search"
-          className="flex shrink-0 items-center gap-2 p-3 pb-2"
+          className="flex shrink-0 items-center gap-2 border-b border-edge bg-panel/40 px-3 py-2.5"
         >
           <SearchField
             id="pos-product-search"
@@ -356,6 +319,7 @@ export function ProductSearch({
             onChange={(value) => {
               setCursor(null);
               setPicks(0);
+              setChoosing(null);
               setText(value);
             }}
             slashFocus
@@ -365,6 +329,7 @@ export function ProductSearch({
             size="lg"
             onClear={() => {
               setPicks(0);
+              setChoosing(null);
               setText('');
             }}
             className="min-w-0 flex-1"
@@ -401,11 +366,15 @@ export function ProductSearch({
             }
             className={cn(
               chromeText.xs,
-              'hidden shrink-0 items-center gap-1 lg:inline-flex',
-              scannerReady ? 'text-[var(--eh-ink)]' : 'text-ink3',
+              'hidden shrink-0 items-center gap-1.5 rounded-full border border-edge bg-panel px-2.5 py-1.5 font-medium lg:inline-flex',
+              scannerReady ? 'text-ink2' : 'text-ink3',
             )}
           >
-            <ScanBarcodeIcon aria-hidden="true" className="size-4" />
+            <span
+              aria-hidden="true"
+              className={cn('size-1.5 rounded-full', scannerReady ? 'bg-accent' : 'bg-ink3/50')}
+            />
+            <ScanBarcodeIcon aria-hidden="true" className="size-3.5 text-ink3" />
             {scannerReady ? 'Scanner on' : 'Scanner paused'}
           </span>
           <ViewToggle
@@ -415,117 +384,185 @@ export function ProductSearch({
             onChange={setBrowse}
           />
         </div>
-        <div
-          ref={scroller}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-3"
-        >
-          {error && (
-            <p role="alert" className={cn(chromeText.sm, 'px-1 text-bad')}>
-              {error}
-            </p>
-          )}
-          {results.error && (
-            <LoadFailed
-              bare
-              title="Could not load the products."
-              error={results.error}
-              onRetry={results.reload}
-            />
-          )}
-          {results.error && products.length === 0 ? null : results.loading &&
-            products.length === 0 ? (
-            <ErpGrid min="8.5rem" aria-busy="true">
-              {Array.from({ length: 8 }, (_, i) => (
-                <Skeleton
-                  key={i}
-                  className="aspect-[4/5] w-full"
-                  {...(i === 0 ? { ariaLabel: 'Searching products' } : {})}
-                />
-              ))}
-            </ErpGrid>
-          ) : products.length === 0 && (query || category) ? (
-            <NoMatches
-              bare
-              query={query}
-              {...(query
-                ? { hint: 'Try the SKU or barcode, or scan the item.' }
-                : {
-                    title: 'No product in this category',
-                    hint: 'Add products in the catalog, then sell them here.',
-                  })}
-              clearLabel={query ? 'Clear the search' : 'Show every category'}
-              onClear={() => (query ? setText('') : onCategory(''))}
-            />
-          ) : products.length === 0 ? (
-            <EmptyState
-              className="py-8"
-              icon={<PackageSearchIcon />}
-              title="No active products yet"
-              hint="Add products in the catalog, then sell them here."
-            />
-          ) : tiles ? (
-            <ErpGrid
-              as="ul"
-              min="8.5rem"
-              label="Quick keys"
-              aria-busy={results.loading || undefined}
-              className={cn(results.loading && 'opacity-60')}
-            >
-              {products.map((product, i) => (
-                <ProductTile
-                  key={String(product.id)}
-                  product={product}
-                  price={price(product)}
-                  unit={unitOf(product)}
-                  inCart={inCart?.get(String(product.id ?? ''))}
-                  stock={lookupStock(stockByProduct, String(product.id ?? ''))}
-                  quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
-                  busy={busyId === product.id}
-                  disabled={busyId !== null || !settled}
-                  onClick={() => void pick(product)}
-                />
-              ))}
-            </ErpGrid>
-          ) : (
+        {choosing ? (
+          <div className="pos-scroll flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
+            <div className="flex flex-wrap items-center gap-2 border-b border-edge pb-2.5">
+              <Btn
+                variant="ghost"
+                className="min-h-10 border border-edge bg-panel pointer-coarse:min-h-11"
+                icon={<ArrowLeftIcon className="size-4 rtl:-scale-x-100" />}
+                onClick={() => setChoosing(null)}
+              >
+                Back
+              </Btn>
+              <p className={cn(chromeText.title, 'm-0 min-w-0 flex-1 truncate text-ink')}>
+                Choose a variant for <bdi dir="auto">{pickRecordLabel(choosing.product)}</bdi>
+              </p>
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'shrink-0 rounded-full bg-panel2 px-2 py-0.5 font-medium tabular-nums text-ink2',
+                )}
+              >
+                {countOf(choosing.variants.length, 'option')}
+              </span>
+            </div>
             <ul
-              aria-label="Products"
-              aria-busy={results.loading || undefined}
-              className={cn('flex flex-col', results.loading && 'opacity-60')}
+              aria-label={`Variants of ${pickRecordLabel(choosing.product)}`}
+              className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-2 p-0"
             >
-              {products.map((product, i) => (
+              {choosing.variants.map((variant) => (
                 <ResultButton
-                  key={String(product.id)}
-                  title={pickRecordLabel(product)}
-                  quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
-                  detail={[product['sku'], product['barcode']]
-                    .filter((v): v is string => typeof v === 'string' && v !== '')
-                    .join(' · ')}
-                  price={busyId === product.id ? 'Loading…' : price(product)}
-                  unit={unitOf(product)}
-                  stock={lookupStock(stockByProduct, String(product.id ?? ''))}
-                  disabled={busyId !== null || !settled}
-                  onClick={() => void pick(product)}
+                  key={String(variant.id)}
+                  title={pickRecordLabel(variant)}
+                  detail={typeof variant['sku'] === 'string' ? variant['sku'] : ''}
+                  price={
+                    variant['price'] == null || variant['price'] === ''
+                      ? price(choosing.product)
+                      : price(variant)
+                  }
+                  unit={unitOf(choosing.product)}
+                  stock={lookupStock(stockByVariant, String(variant.id ?? ''))}
+                  framed
+                  onClick={() => {
+                    onPick({ product: choosing.product, variant });
+                    setChoosing(null);
+                    setText('');
+                  }}
                 />
               ))}
             </ul>
-          )}
-        </div>
-        {pageCount > 1 && !results.error && (
-          <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-1.5">
-            <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
-              {page * RESULT_COUNT + 1}–{Math.min(total, (page + 1) * RESULT_COUNT)} of {total}{' '}
-              products
-            </span>
-            <Pager
-              label="Product pages"
-              page={Math.min(page, pageCount - 1)}
-              pageCount={pageCount}
-              onPageChange={(next) => {
-                enterFor.current = null;
-                setCursor({ key: pageKey, page: next });
-              }}
-            />
           </div>
+        ) : (
+          <>
+            <div
+              ref={scroller}
+              className="pos-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-3"
+            >
+              {error && (
+                <p role="alert" className={cn(chromeText.sm, 'px-1 text-bad')}>
+                  {error}
+                </p>
+              )}
+              {results.error && (
+                <LoadFailed
+                  bare
+                  title="Could not load the products."
+                  error={results.error}
+                  onRetry={results.reload}
+                />
+              )}
+              {results.error && products.length === 0 ? null : results.loading &&
+                products.length === 0 ? (
+                <ErpGrid min="8.5rem" aria-busy="true">
+                  {Array.from({ length: 8 }, (_, i) => (
+                    <Skeleton
+                      key={i}
+                      className="aspect-[4/5] w-full"
+                      {...(i === 0 ? { ariaLabel: 'Searching products' } : {})}
+                    />
+                  ))}
+                </ErpGrid>
+              ) : products.length === 0 && (query || category) ? (
+                <NoMatches
+                  bare
+                  query={query}
+                  {...(query
+                    ? { hint: 'Try the SKU or barcode, or scan the item.' }
+                    : {
+                        title: 'No product in this category',
+                        hint: 'Add products in the catalog, then sell them here.',
+                      })}
+                  clearLabel={query ? 'Clear the search' : 'Show every category'}
+                  onClear={() => (query ? setText('') : onCategory(''))}
+                />
+              ) : products.length === 0 ? (
+                <EmptyState
+                  className="py-8"
+                  icon={<PackageSearchIcon />}
+                  title="No active products yet"
+                  hint="Add products in the catalog, then sell them here."
+                />
+              ) : tiles ? (
+                <ErpGrid
+                  as="ul"
+                  min="8.5rem"
+                  label="Quick keys"
+                  aria-busy={results.loading || undefined}
+                  className={cn(results.loading && 'opacity-60')}
+                >
+                  {products.map((product, i) => {
+                    const id = String(product.id ?? '');
+                    return (
+                      <ProductTile
+                        key={id}
+                        product={product}
+                        price={price(product)}
+                        unit={unitOf(product)}
+                        inCart={inCart?.get(id)}
+                        variantCount={pageVariants.exact(id)?.length}
+                        hasVariants={pageVariants.hasAny(id)}
+                        stock={lookupStock(stockByProduct, id)}
+                        quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
+                        busy={busyId === product.id}
+                        disabled={busyId !== null || !settled}
+                        onClick={() => void pick(product)}
+                      />
+                    );
+                  })}
+                </ErpGrid>
+              ) : (
+                <ul
+                  aria-label="Products"
+                  aria-busy={results.loading || undefined}
+                  className={cn(
+                    'm-0 flex list-none flex-col divide-y divide-edge/50 p-0',
+                    results.loading && 'opacity-60',
+                  )}
+                >
+                  {products.map((product, i) => {
+                    const id = String(product.id ?? '');
+                    return (
+                      <ResultButton
+                        key={id}
+                        title={pickRecordLabel(product)}
+                        inCart={inCart?.get(id)}
+                        variantCount={pageVariants.exact(id)?.length}
+                        hasVariants={pageVariants.hasAny(id)}
+                        quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
+                        reserveQuickKey={browsing}
+                        detail={[product['sku'], product['barcode']]
+                          .filter((v): v is string => typeof v === 'string' && v !== '')
+                          .join(' · ')}
+                        price={busyId === product.id ? 'Loading…' : price(product)}
+                        unit={unitOf(product)}
+                        stock={lookupStock(stockByProduct, id)}
+                        disabled={busyId !== null || !settled}
+                        onClick={() => void pick(product)}
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            {pageCount > 1 && !results.error && (
+              <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-edge bg-panel/60 px-3 py-2">
+                <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
+                  {page * RESULT_COUNT + 1}–{Math.min(total, (page + 1) * RESULT_COUNT)} of {total}{' '}
+                  products
+                </span>
+                <Pager
+                  label="Product pages"
+                  page={Math.min(page, pageCount - 1)}
+                  pageCount={pageCount}
+                  onPageChange={(next) => {
+                    enterFor.current = null;
+                    setCursor({ key: pageKey, page: next });
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>

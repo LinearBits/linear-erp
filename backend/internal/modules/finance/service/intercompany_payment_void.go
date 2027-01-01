@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -78,12 +79,7 @@ func (s *DefaultService) VoidSisterPayment(ctx context.Context, req types.VoidSi
 	if !repeated {
 		s.afterSisterPayment(ctx, sides{payer: both.payer.in(ctx), receiver: both.receiver.in(ctx)}, p, "void_sister_payment")
 	}
-	out, err := s.sisterPaymentViews(ctx, own, []types.IntercompanyPayment{*p})
-	if err != nil {
-		return nil, err
-	}
-	out[0].AlreadyRecorded = repeated
-	return &out[0], nil
+	return s.sisterPaymentViewOrFallback(ctx, own, p, repeated), nil
 }
 
 func (s *DefaultService) voidIntercompanyPayment(ctx context.Context, both sides, p *types.IntercompanyPayment, reason string) error {
@@ -174,6 +170,32 @@ func (s *DefaultService) GetSisterPayments(ctx context.Context, req types.Sister
 	}
 	out.Items, err = s.sisterPaymentViews(ctx, own, rows)
 	return out, err
+}
+
+// sisterPaymentViewOrFallback returns the committed payment view, falling
+// back to the persisted row if enriching names/permissions fails after commit.
+func (s *DefaultService) sisterPaymentViewOrFallback(ctx context.Context, own companyDesk, p *types.IntercompanyPayment, repeated bool) *types.SisterPayment {
+	out, err := s.sisterPaymentViews(ctx, own, []types.IntercompanyPayment{*p})
+	if err == nil && len(out) > 0 {
+		out[0].AlreadyRecorded = repeated
+		return &out[0]
+	}
+	slog.WarnContext(ctx, "finance.intercompany_payment.view_failed",
+		slog.String("payment_id", p.ID),
+		slog.Any("err", err),
+	)
+	paid := p.CompanyID == own.id
+	view := types.SisterPayment{
+		ID: p.ID, Paid: paid, Kind: p.Kind, Status: p.Status,
+		Date: p.Date.Format(time.DateOnly), Amount: p.Amount, Currency: p.Currency,
+		Reference: p.Reference, Notes: p.Notes, VoidReason: p.VoidReason,
+		Number: p.Number, JournalID: p.JournalID,
+		AlreadyRecorded: repeated,
+	}
+	if !paid {
+		view.Number, view.JournalID, view.BillID = p.PartnerNumber, p.PartnerJournalID, p.BillID
+	}
+	return &view
 }
 
 // sisterPaymentViews are payments as the company at the desk sees them.

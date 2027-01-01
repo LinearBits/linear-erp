@@ -1,4 +1,5 @@
 import { collectPages } from '@erp/kit/collectPages';
+import { localDayStart } from '@erp/kit/days';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import {
   erpRequest,
@@ -79,7 +80,7 @@ export function useGiftCardFigures(monthStart: string) {
         listEntities('GiftCard', { filter: { status: 'ACTIVE' }, size: 1, fields: ['id'], signal }),
         readGiftCardOutstanding(signal),
         listEntities('GiftCard', {
-          filter: { created_at: { $gte: monthStart } },
+          filter: { created_at: { $gte: localDayStart(monthStart) } },
           size: 1,
           fields: ['id'],
           signal,

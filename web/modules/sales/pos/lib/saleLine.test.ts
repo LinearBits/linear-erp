@@ -33,4 +33,19 @@ describe('cartLineOf', () => {
     });
     expect(line.tax).toEqual({ rate: null, category: 'food' });
   });
+
+  it('omits the repeated product prefix when the variant label already starts with it', () => {
+    expect(
+      cartLineOf({
+        product: { id: 'p1', name: 'بدله مارشيملو' },
+        variant: { id: 'v1', name: 'بدله مارشيملو 6013 - اسود*رصاصى / 5' },
+      }).name,
+    ).toBe('بدله مارشيملو 6013 - اسود*رصاصى / 5');
+    expect(
+      cartLineOf({
+        product: { id: 'p2', name: 'Tea' },
+        variant: { id: 'v2', name: 'Teapot' },
+      }).name,
+    ).toBe('Tea · Teapot');
+  });
 });

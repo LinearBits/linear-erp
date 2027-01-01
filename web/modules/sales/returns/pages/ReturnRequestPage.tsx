@@ -53,7 +53,7 @@ import { errorText } from '../components/shared';
 const REQUESTS = erpModulePath('returns', 'rma-requests');
 const LINK = 'rounded text-[var(--eh-ink,var(--accent))] hover:underline';
 /** What settling a request changes, for the screens that show it. */
-const TOUCHED = ['Invoice', 'Return', 'Payment', 'SalesOrder', 'Customer', 'Sale', 'Stock'];
+const TOUCHED = ['Invoice', 'Return', 'Payment', 'SalesOrder', 'Customer', 'Sale', 'Stock', 'RmaItem'];
 
 const str = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
@@ -119,6 +119,7 @@ export default function ReturnRequestPage() {
     setOpen(null);
     setError(null);
     invalidateErpResources('entity:RmaRequest:');
+    invalidateErpResources('entity:RmaItem:');
   };
 
   const run = async (action: ErpEntityAction, reason = '') => {

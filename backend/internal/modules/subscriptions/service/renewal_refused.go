@@ -138,7 +138,7 @@ func (j *RenewalJob) keepBillingProblem(ctx context.Context, ref subscriptionRef
 	if err != nil || before == nil {
 		return err
 	}
-	stored, _ := before["raw_payload"].(map[string]any)
+	stored, _ := conv.JSONObject(before["raw_payload"])
 	if stored[billingProblemField] == nil {
 		untold.add(scope, before, problem)
 	}

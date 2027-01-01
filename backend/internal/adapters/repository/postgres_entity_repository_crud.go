@@ -205,7 +205,11 @@ func (r *PostgresEntityRepository) prepareCreate(ctx context.Context, entity str
 		return nil, err
 	}
 	r.applyWriteDefaults(ctx, table, entityKey, payload, true)
-	if unknown := r.unknownPayloadColumns(ctx, table, payload); len(unknown) > 0 {
+	unknown, err := r.unknownPayloadColumns(ctx, table, payload)
+	if err != nil {
+		return nil, err
+	}
+	if len(unknown) > 0 {
 		return nil, apperr.BadRequest(
 			fmt.Sprintf("entity %s has no field(s): %s", entity, strings.Join(unknown, ", ")),
 		)

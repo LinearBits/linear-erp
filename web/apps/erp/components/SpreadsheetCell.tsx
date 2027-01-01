@@ -117,6 +117,9 @@ export const BooleanCellToggle = memo(function BooleanCellToggle({
         { [field.key]: next },
         expected,
       );
+      if (saved && field.key in saved && saved[field.key] !== next) {
+        setOptimistic(null);
+      }
       onSaved();
       const label = `${field.label}: ${next ? 'On' : 'Off'}`;
       pushUndo({

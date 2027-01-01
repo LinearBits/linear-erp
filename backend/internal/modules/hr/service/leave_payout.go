@@ -137,7 +137,7 @@ func (s *DefaultService) leaveBookedAfter(ctx context.Context, employeeID, leave
 // after the employee's last working day, ends on that day the one that goes on
 // past it, and returns the days not taken to the balance.
 func (s *DefaultService) releaseLeaveAfterLastDay(ctx context.Context, employeeID, leaveTypeID string) error {
-	if err := lockKey(ctx, leaveRequestLockKey(employeeID)); err != nil {
+	if err := lockEmployeeWrites(ctx, leaveRequestLockKey(employeeID), employeeID); err != nil {
 		return err
 	}
 	employee, err := s.employeeInScope(ctx, employeeID)

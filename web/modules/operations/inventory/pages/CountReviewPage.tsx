@@ -190,6 +190,8 @@ function CountReview({ id }: { readonly id: string }) {
       invalidateErpResources('entity:StockCount:');
       if (result?.status === 'pending_approval') {
         invalidateErpResources('entity:ApprovalWorkflow:');
+        invalidateErpResources('operations:inbox');
+        invalidateErpResources('operations:hub');
         toast.push(`Sent for approval. ${result.approval_note ?? ''}`.trim(), 'info');
         return;
       }

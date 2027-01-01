@@ -40,10 +40,10 @@ function PayButton({
       onClick={onClick}
       className={cn(
         focusRing,
-        'flex min-h-11 min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-[var(--radius)] border px-2 py-1 transition-colors disabled:opacity-40 motion-reduce:transition-none',
+        'flex min-h-11 min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-[var(--radius)] border px-2.5 py-1.5 transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:active:scale-[0.98] motion-reduce:transition-none',
         primary
-          ? 'border-brand-500/80 bg-primary-solid text-primary-solid-foreground enabled:hover:bg-primary-solid-hover'
-          : 'border-border-control bg-control text-ink enabled:hover:border-[var(--eh-ink)] enabled:hover:bg-surface-200',
+          ? 'border-brand-500/80 bg-primary-solid text-primary-solid-foreground enabled:hover:bg-primary-solid-hover disabled:border-edge disabled:bg-panel2 disabled:text-ink3 disabled:opacity-75'
+          : 'border-border-control bg-control text-ink enabled:hover:border-[var(--eh-line)] enabled:hover:bg-surface-200 disabled:border-edge disabled:bg-panel/60 disabled:text-ink3 disabled:opacity-65',
       )}
     >
       <span className={cn(chromeText.title, 'inline-flex max-w-full items-center gap-2')}>
@@ -54,7 +54,7 @@ function PayButton({
         <span
           className={cn(
             chromeText.sm,
-            'max-w-full truncate font-medium',
+            'max-w-full truncate font-medium tabular-nums',
             detailDimmed && 'opacity-60',
           )}
         >
@@ -68,6 +68,7 @@ function PayButton({
 /** The foot of the order: the number pad for the selected line and the ways to pay. */
 export function OrderPay({
   total,
+  empty = false,
   updating = false,
   settled,
   accepted,
@@ -78,6 +79,7 @@ export function OrderPay({
 }: {
   /** What is to pay, formatted; empty while it is worked out. */
   readonly total: string;
+  readonly empty?: boolean;
   /** `total` is an estimate while the server prices the order; payment waits for the answer. */
   readonly updating?: boolean;
   /** How the order is already paid in full, e.g. "Paid online": one button completes it. */
@@ -144,25 +146,38 @@ export function OrderPay({
     return <div className="grid auto-cols-fr grid-flow-col gap-1.5">{buttons}</div>;
   }
   return (
-    <NumberPad
-      label={keypad.line ? `Quantity of ${keypad.line}` : 'Quantity'}
-      disabled={!keypad.enabled}
-      decimals={keypad.decimals}
-      onKey={keypad.press}
-      className="pos-order__pad"
-    >
-      <div
-        className={cn(
-          'pos-order__pay grid gap-1.5',
-          settled
-            ? 'grid-rows-1'
-            : accepted.cash && accepted.card
-              ? 'grid-rows-[2fr_1fr_1fr]'
-              : 'grid-rows-[2fr_1fr]',
+    <div className="flex flex-col gap-1.5">
+      <p className={cn(chromeText.xs, 'pos-order__pad-label m-0 truncate text-ink3')}>
+        {keypad.enabled && keypad.line ? (
+          <>
+            Quantity for <bdi dir="auto">{keypad.line}</bdi>
+          </>
+        ) : empty ? (
+          'Quantity pad'
+        ) : (
+          'Select a line to change quantity'
         )}
+      </p>
+      <NumberPad
+        label={keypad.line ? `Quantity of ${keypad.line}` : 'Quantity'}
+        disabled={!keypad.enabled}
+        decimals={keypad.decimals}
+        onKey={keypad.press}
+        className="pos-order__pad"
       >
-        {buttons}
-      </div>
-    </NumberPad>
+        <div
+          className={cn(
+            'pos-order__pay grid gap-1.5',
+            settled
+              ? 'grid-rows-1'
+              : accepted.cash && accepted.card
+                ? 'grid-rows-[2fr_1fr_1fr]'
+                : 'grid-rows-[2fr_1fr]',
+          )}
+        >
+          {buttons}
+        </div>
+      </NumberPad>
+    </div>
   );
 }

@@ -1518,6 +1518,9 @@ describe('Sell', () => {
     expect(search()).toBe('?till=sess-1');
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
+    const body = screen.getByRole('region', { name: 'Products' }).parentElement!;
+    expect(body.firstElementChild?.className).toContain('pos-register__order');
+    expect(body.lastElementChild?.className).toContain('pos-register__products');
     expect(screen.getByRole('heading', { level: 1, name: 'Front till' })).toBeTruthy();
     expect(document.documentElement.dataset['posRegister']).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Order 0' }));

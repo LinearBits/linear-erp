@@ -203,8 +203,8 @@ func validateExpenseReplay(existing map[string]any, amount, tax float64, decimal
 		strings.TrimSpace(crud.Stringify(existing["description"])) != description {
 		return conflict()
 	}
-	raw, ok := existing["raw_payload"].(map[string]any)
-	if !ok {
+	raw, err := conv.JSONObject(existing["raw_payload"])
+	if err != nil || raw == nil {
 		return conflict()
 	}
 	for field, want := range fields {

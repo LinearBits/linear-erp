@@ -379,6 +379,7 @@ export function useErpResource<T>(
       try {
         const result = await commit();
         if (opts.revalidate !== false) {
+          cancelRead(store, full);
           store.stale.add(full);
           start(store, full, loadRef.current);
         }
@@ -387,12 +388,17 @@ export function useErpResource<T>(
         if (store.revisions.get(full) === optimisticRev) {
           if (snapshot) {
             write(store, full, snapshot);
+            if (snapshot.loading) {
+              store.stale.add(full);
+              start(store, full, loadRef.current);
+            }
           } else {
             store.entries.delete(full);
             store.revisions.delete(full);
             for (const listener of store.listeners.get(full) ?? []) listener();
           }
         } else {
+          cancelRead(store, full);
           store.stale.add(full);
           start(store, full, loadRef.current);
         }

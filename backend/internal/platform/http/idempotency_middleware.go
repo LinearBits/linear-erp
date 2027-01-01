@@ -113,7 +113,7 @@ func newIdempotencyMiddleware(store idempotencyStore) func(http.Handler) http.Ha
 			}
 
 			ctx := r.Context()
-			storeKey := idempotencyStoreKey(tenant.FromContext(ctx), r.Method, r.URL.Path, key)
+			storeKey := idempotencyStoreKey(tenant.FromContext(ctx), r.Method, r.URL.Path, r.URL.RawQuery, key)
 			bodyHash := hashIdempotentBody(body)
 			pending, err := json.Marshal(idempotencyRecord{State: idempotencyStatePending, Owner: newIdempotencyOwner(), BodyHash: bodyHash})
 			if err != nil {
@@ -123,6 +123,24 @@ func newIdempotencyMiddleware(store idempotencyStore) func(http.Handler) http.Ha
 
 			existing, claimed, err := store.claim(ctx, storeKey, pending, idempotencyInFlightTTL)
 			if err != nil {
+				if errors.Is(err, context.Canceled) {
+					logging.InfraEvent(
+						ctx, slog.LevelInfo, "http.idempotency.claim_canceled",
+						logging.ErrorAttr(err),
+						slog.String(logging.FieldFailureStep, "claim"),
+					)
+					RespondError(w, r, err)
+					return
+				}
+				if errors.Is(err, context.DeadlineExceeded) {
+					logging.InfraEvent(
+						ctx, slog.LevelWarn, "http.idempotency.claim_timeout",
+						logging.ErrorAttr(err),
+						slog.String(logging.FieldFailureStep, "claim"),
+					)
+					RespondError(w, r, err)
+					return
+				}
 				logging.InfraEvent(
 					ctx, slog.LevelWarn, "http.idempotency.store_unavailable",
 					logging.ErrorAttr(err),
@@ -179,10 +197,15 @@ func newIdempotencyMiddleware(store idempotencyStore) func(http.Handler) http.Ha
 				return
 			}
 			if err := store.complete(context.WithoutCancel(ctx), storeKey, pending, done, idempotencyResultTTL); err != nil {
+				level := slog.LevelWarn
+				if status >= 200 && status < 300 {
+					level = slog.LevelError
+				}
 				logging.InfraEvent(
-					ctx, slog.LevelWarn, "http.idempotency.store_unavailable",
+					ctx, level, "http.idempotency.store_unavailable",
 					logging.ErrorAttr(err),
 					slog.String(logging.FieldFailureStep, "complete"),
+					slog.Int("status", status),
 				)
 				return
 			}
@@ -257,9 +280,14 @@ func readIdempotentRequestBody(r *http.Request) ([]byte, error) {
 	return body, nil
 }
 
-func idempotencyStoreKey(scope tenant.Scope, method, path, key string) string {
+func idempotencyStoreKey(scope tenant.Scope, method, path, rawQuery, key string) string {
 	h := sha256.New()
-	for _, part := range []string{scope.TenantID, scope.CompanyID, scope.UserID, method, path, key} {
+	parts := []string{scope.TenantID, scope.CompanyID, scope.UserID, method, path}
+	if rawQuery != "" {
+		parts = append(parts, rawQuery)
+	}
+	parts = append(parts, key)
+	for _, part := range parts {
 		h.Write([]byte(part))
 		h.Write([]byte{0})
 	}

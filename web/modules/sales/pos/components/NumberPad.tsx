@@ -9,7 +9,7 @@ const KEY_CLASS = cn(
   chromeText.title,
   focusRing,
   'grid min-h-11 place-items-center rounded-[var(--radius)] border border-edge bg-panel tabular-nums text-ink',
-  'transition-colors hover:border-[var(--eh-line)] hover:bg-panel2 active:bg-panel2 disabled:opacity-40 motion-reduce:transition-none',
+  'transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] enabled:hover:border-[var(--eh-line)] enabled:hover:bg-panel2 enabled:active:scale-[0.96] disabled:bg-panel/60 disabled:opacity-45 motion-reduce:transition-none',
 );
 
 /**

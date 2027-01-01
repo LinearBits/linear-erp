@@ -61,18 +61,29 @@ function OrderTabs({
   const tab = cn(
     chromeText.sm,
     focusRing,
-    'flex min-h-10 min-w-0 max-w-44 touch-manipulation items-center gap-2 rounded-[var(--radius)] border px-3 font-medium transition-colors pointer-coarse:min-h-11 motion-reduce:transition-none',
+    'flex min-h-10 min-w-0 max-w-44 touch-manipulation items-center gap-2 rounded-[var(--radius)] border px-3 font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] pointer-coarse:min-h-11 motion-reduce:transition-none',
   );
   return (
     <nav aria-label="Open orders" className="flex min-w-0 flex-1 items-center gap-1.5">
-      <ul className="m-0 flex min-w-0 list-none items-center gap-1.5 overflow-x-auto p-0.5">
+      <ul className="pos-scroll m-0 flex min-w-0 list-none items-center gap-1.5 overflow-x-auto p-0.5">
         <li className="shrink-0">
           <span
             aria-current="true"
-            className={cn(tab, 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-ink')}
+            className={cn(tab, 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-ink')}
           >
-            <bdi className="truncate">{title}</bdi>
-            {count > 0 && <span className="shrink-0 text-ink2">{formatCount(count)}</span>}
+            <bdi dir="auto" className="truncate">
+              {title}
+            </bdi>
+            {count > 0 && (
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'min-w-5 shrink-0 rounded-full bg-[var(--eh-soft-2)] px-1.5 py-0.5 text-center leading-none font-semibold tabular-nums text-[var(--eh-ink)]',
+                )}
+              >
+                {formatCount(count)}
+              </span>
+            )}
           </span>
         </li>
         {carts.map((cart) => {
@@ -94,10 +105,12 @@ function OrderTabs({
                 onClick={() => onResume(cart.id)}
                 className={cn(
                   tab,
-                  'rounded-e-none border-edge bg-panel text-ink2 hover:border-[var(--eh-ink)] hover:text-ink',
+                  'rounded-e-none border-edge bg-panel text-ink2 hover:border-[var(--eh-line)] hover:text-ink active:scale-[0.98]',
                 )}
               >
-                <bdi className="truncate">{name}</bdi>
+                <bdi dir="auto" className="truncate">
+                  {name}
+                </bdi>
               </button>
               <button
                 tabIndex={0}
@@ -107,7 +120,7 @@ function OrderTabs({
                 onClick={() => onDrop(cart)}
                 className={cn(
                   focusRing,
-                  'grid min-h-10 min-w-9 touch-manipulation place-items-center rounded-e-[var(--radius)] border border-s-0 border-edge bg-panel text-ink3 hover:text-bad pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                  'grid min-h-10 min-w-9 touch-manipulation place-items-center rounded-e-[var(--radius)] border border-s-0 border-edge bg-panel text-ink3 transition-[color,background-color,border-color,transform] duration-150 hover:bg-badbg/40 hover:text-bad active:scale-[0.96] pointer-coarse:min-h-11 pointer-coarse:min-w-11 motion-reduce:transition-none',
                 )}
               >
                 <Trash2Icon aria-hidden="true" className="size-3.5" />
@@ -368,12 +381,15 @@ export function RegisterBar({
           onClick={onExit}
         />
       )}
-      <div className="min-w-0 max-w-40 shrink-0 max-sm:sr-only">
-        <h1 className={cn(chromeText.title, 'm-0 truncate text-ink')}>{register}</h1>
+      <div className="min-w-0 max-w-44 shrink-0 max-sm:sr-only">
+        <h1 className={cn(chromeText.title, 'm-0 truncate text-ink')}>
+          <bdi dir="auto">{register}</bdi>
+        </h1>
         <p className={cn(chromeText.xs, 'm-0 truncate text-ink3')}>
-          {station ? station.cashier : detail}
+          <bdi dir="auto">{station ? station.cashier : detail}</bdi>
         </p>
       </div>
+      <span aria-hidden="true" className="h-6 w-px shrink-0 bg-edge max-sm:hidden" />
       <OrderTabs
         carts={carts}
         title={orderTitle}

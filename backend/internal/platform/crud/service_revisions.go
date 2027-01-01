@@ -52,8 +52,17 @@ func (s *CRUDService) Rollback(ctx context.Context, revisionID string) (map[stri
 	// 2. Extract the target state (previous_data)
 	targetData, ok := rev["previous_data"].(map[string]any)
 	if !ok {
-		// Try to unmarshal if it's stored as a string or raw message
-		if raw, ok := rev["previous_data"].([]byte); ok {
+		// Try to unmarshal if it's stored as a string, []byte, or raw message.
+		var raw []byte
+		switch v := rev["previous_data"].(type) {
+		case []byte:
+			raw = v
+		case string:
+			raw = []byte(v)
+		case json.RawMessage:
+			raw = v
+		}
+		if len(raw) > 0 {
 			if err := json.Unmarshal(raw, &targetData); err != nil {
 				logging.InfraEvent(
 					ctx, slog.LevelWarn, "crud.revision.unmarshal_previous_data_failed",

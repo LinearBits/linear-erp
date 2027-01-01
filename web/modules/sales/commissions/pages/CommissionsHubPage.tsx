@@ -233,6 +233,7 @@ export default function CommissionsHubPage() {
     } finally {
       // An earlier batch may have been approved before a later one failed.
       invalidateErpResources('entity:CommissionEntry:');
+      invalidateErpResources('entity:JournalEntry:');
       reload();
       setApprovingAll(false);
       setConfirming(false);
@@ -466,6 +467,7 @@ export default function CommissionsHubPage() {
           money={money}
           onPaid={() => {
             invalidateErpResources('entity:CommissionEntry:');
+            invalidateErpResources('entity:JournalEntry:');
             reload();
           }}
           onClose={() => setPayingOut(null)}

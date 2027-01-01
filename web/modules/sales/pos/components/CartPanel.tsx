@@ -227,7 +227,8 @@ export function CartPanel({
               </div>
               <Btn
                 size="sm"
-                variant="quiet"
+                variant="ghost"
+                className="min-h-10 shrink-0 border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)] pointer-coarse:min-h-11"
                 icon={<UserPlusIcon className="size-3.5" />}
                 title="Create a new customer"
                 aria-label="New customer"
@@ -243,7 +244,7 @@ export function CartPanel({
                   aria-label="Collapse customer picker"
                   className={cn(
                     focusRing,
-                    'grid size-7 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
+                    'grid size-8 shrink-0 place-items-center rounded border border-edge text-ink3 hover:border-[var(--eh-line)] hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
                   )}
                 >
                   <XIcon aria-hidden="true" className="size-3.5" />
@@ -252,7 +253,7 @@ export function CartPanel({
             </div>
           </Field>
         ) : (
-          <div className="flex items-center justify-between gap-1.5 rounded-[var(--radius)] border border-edge ps-2.5">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               tabIndex={0}
@@ -262,7 +263,7 @@ export function CartPanel({
               className={cn(
                 chromeText.sm,
                 focusRing,
-                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded text-start font-medium text-ink pointer-coarse:min-h-11',
+                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-2.5 text-start font-medium text-ink transition-[color,background-color,border-color,transform] duration-150 hover:border-[var(--eh-line)] hover:bg-panel2 active:scale-[0.99] pointer-coarse:min-h-11 motion-reduce:transition-none',
               )}
             >
               <UserIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
@@ -271,7 +272,8 @@ export function CartPanel({
             </button>
             <Btn
               size="sm"
-              variant="quiet"
+              variant="ghost"
+              className="min-h-10 shrink-0 border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)] pointer-coarse:min-h-11"
               icon={<UserPlusIcon className="size-3.5" />}
               title="Create a new customer"
               aria-label="New customer"
@@ -339,7 +341,7 @@ export function CartPanel({
       ) : (
         <ul
           aria-label="Cart"
-          className="m-0 min-h-24 flex-1 list-none overflow-y-auto overscroll-contain p-0"
+          className="pos-scroll m-0 min-h-24 flex-1 list-none overflow-y-auto overscroll-contain p-0"
         >
           {lines.map((line, i) => {
             const amount =
@@ -381,7 +383,7 @@ export function CartPanel({
           })}
         </ul>
       )}
-      <div className="flex shrink-0 flex-col gap-2 border-t border-edge p-3">
+      <div className="flex shrink-0 flex-col gap-2.5 border-t border-edge bg-panel/40 p-3">
         {problem && !empty && (
           <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
             {problem}
@@ -507,38 +509,43 @@ export function CartPanel({
             {promoProblem}
           </p>
         )}
-        {!empty && (
-          <div
-            aria-busy={updating || !settled || undefined}
-            className={cn((updating || !settled) && 'opacity-60')}
-          >
-            <OrderFigures
-              totals={shown}
-              cartDiscount={cartDiscount}
-              pricesIncludeTax={pricesIncludeTax}
-              money={money}
-            />
-            <p className="m-0 flex items-baseline justify-between gap-3">
-              <span className={cn(chromeText.title, 'text-ink')}>
-                Total
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    chromeText.xs,
-                    'ms-2 font-normal text-ink3 transition-opacity motion-reduce:transition-none',
-                    updating ? 'opacity-100 delay-150' : 'opacity-0',
-                  )}
-                >
-                  updating…
-                </span>
+        <div
+          aria-busy={(!empty && (updating || !settled)) || undefined}
+          className={cn('flex flex-col gap-1.5', !empty && (updating || !settled) && 'opacity-60')}
+        >
+          <OrderFigures
+            totals={empty ? null : shown}
+            empty={empty}
+            cartDiscount={cartDiscount}
+            pricesIncludeTax={pricesIncludeTax}
+            money={money}
+          />
+          <p className="m-0 flex items-baseline justify-between gap-3 border-t border-edge/70 pt-2">
+            <span className={cn(chromeText.title, 'text-ink')}>
+              Total
+              <span
+                aria-hidden="true"
+                className={cn(
+                  chromeText.xs,
+                  'ms-2 font-normal text-ink3 transition-opacity motion-reduce:transition-none',
+                  updating ? 'opacity-100 delay-150' : 'opacity-0',
+                )}
+              >
+                updating…
               </span>
-              <strong className="text-2xl leading-tight font-semibold tabular-nums text-ink">
-                {shown ? money(shown.total) : '…'}
-              </strong>
-            </p>
-          </div>
-        )}
+            </span>
+            <strong
+              className={cn(
+                'text-2xl leading-tight font-semibold tracking-tight tabular-nums',
+                empty ? 'text-ink3' : 'text-ink',
+              )}
+            >
+              {empty ? money(0) : shown ? money(shown.total) : '…'}
+            </strong>
+          </p>
+        </div>
         <OrderPay
+          empty={empty}
           total={
             !shown || empty
               ? ''

@@ -76,14 +76,14 @@ export function CategoryRail({
             className={cn(
               chromeText.sm,
               focusRing,
-              'pos-rail__item touch-manipulation rounded-[var(--radius)] border px-2.5 py-1.5 text-start font-medium transition-colors motion-reduce:transition-none',
+              'pos-rail__item touch-manipulation rounded-[var(--radius)] border px-2.5 py-1.5 text-start font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none',
               item.depth > 0 && 'pos-rail__item--child',
               active
-                ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
                 : 'border-transparent text-ink2 hover:bg-panel2 hover:text-ink',
             )}
           >
-            <bdi>{item.name}</bdi>
+            <bdi dir="auto">{item.name}</bdi>
           </button>
         );
       })}

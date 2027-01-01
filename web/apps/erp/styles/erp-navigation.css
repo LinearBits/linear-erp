@@ -386,11 +386,11 @@
   color: var(--text-2);
 }
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] {
-  background: color-mix(in oklab, var(--accent) 10%, var(--dash-sidebar, var(--surface)));
+  background: var(--surface-200, var(--surface-2));
   color: var(--text);
 }
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] > svg:first-child {
-  color: var(--accent-text, var(--text));
+  color: var(--text);
 }
 .erp-rail:not([data-collapsed='true'])
   [data-slot='sidebar-nav']

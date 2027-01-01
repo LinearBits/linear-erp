@@ -39,7 +39,7 @@ func (s *DefaultService) CreateLeaveRequest(
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		// Serialize an employee's requests so the overlap check below reports
 		// a clash readably; leave_requests_employee_no_overlap is the backstop.
-		if err := lockKey(txCtx, leaveRequestLockKey(req.EmployeeID)); err != nil {
+		if err := lockEmployeeWrites(txCtx, leaveRequestLockKey(req.EmployeeID), req.EmployeeID); err != nil {
 			return err
 		}
 		if err := s.checkLeaveEmployment(txCtx, req.EmployeeID, start, end, false); err != nil {

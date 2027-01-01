@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComponentProps, Ref } from 'react';
 import { giftCardLine } from '../lib/giftCardSale';
@@ -241,5 +241,34 @@ describe('CartPanel gift cards', () => {
     render(cart({ customerId: 'c1', loyalty: { points: 300, tier: '', rate: 0 } }));
     expect(screen.getByText(/can’t be redeemed right now/)).toBeTruthy();
     expect(screen.queryByText(/worth/)).toBeNull();
+  });
+
+  it('keeps receipt total rows visible when empty and labels the active keypad target', () => {
+    const { rerender } = render(
+      cart({
+        keypad: { enabled: false, decimals: false, press: vi.fn() },
+      }),
+    );
+    expect(screen.getByText('Subtotal')).toBeTruthy();
+    expect(screen.getByText('Total').parentElement?.querySelector('strong')?.textContent).toBe(
+      '$0.00',
+    );
+    expect(screen.getByText('Quantity pad')).toBeTruthy();
+
+    rerender(
+      cart({
+        lines: [{ key: 'p1', productId: 'p1', name: 'Mug', quantity: 1, tax: null }],
+        units: [10],
+        selectedKey: 'p1',
+        keypad: { enabled: true, decimals: false, press: vi.fn() },
+      }),
+    );
+    expect(screen.getByText(/Quantity for/)).toBeTruthy();
+    expect(screen.getByText(/Quantity for/).textContent).toContain('Mug');
+    const titleBdi = within(screen.getByRole('list', { name: 'Cart' })).getByText('Mug', {
+      selector: 'bdi',
+    });
+    expect(titleBdi.getAttribute('dir')).toBe('auto');
+    expect(titleBdi.className).not.toContain('block');
   });
 });
