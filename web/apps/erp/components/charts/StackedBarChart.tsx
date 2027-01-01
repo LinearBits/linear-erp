@@ -154,7 +154,7 @@ export function StackedBarChart({
                     onFocus={() => setActive(ci)}
                     onBlur={() => setActive(null)}
                     onClick={() => onSelectCategory(ci, category)}
-                    className="w-full rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1 text-left transition-colors hover:border-edge hover:bg-panel2/50 focus-visible:border-edge2 focus-visible:outline-none"
+                    className="w-full rounded-[var(--radius-sm)] border border-transparent px-1.5 py-1 text-start transition-colors hover:border-edge hover:bg-panel2/50 focus-visible:border-edge2 focus-visible:outline-none"
                   >
                     {rowContent}
                   </button>

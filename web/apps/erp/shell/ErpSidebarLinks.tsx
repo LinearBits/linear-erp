@@ -254,7 +254,7 @@ export function WorkspaceSwitcher({
           <span
             aria-hidden="true"
             data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
-            className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
+            className={cn(chromeText.xs, 'erp-chip size-7 shrink-0 font-bold')}
           >
             {isPersonal ? <Building2Icon className="size-3.5" /> : initialsOf(name)}
           </span>

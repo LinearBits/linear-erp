@@ -347,11 +347,6 @@ export default function CustomersHubPage() {
                 icon={<UserPlusIcon />}
                 title="Nobody new yet this month"
                 hint="Customers added at the till or in the directory appear here."
-                action={
-                  mayCreate ? (
-                    <NewButton noun="customer" to={createPath} shortcut={false} />
-                  ) : undefined
-                }
               />
             ) : (
               <>

@@ -480,7 +480,7 @@ export function RefPicker({
                 className={cn(
                   chromeText.xs,
                   focusRing,
-                  'flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-left font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft)]',
+                  'flex w-full items-center gap-1.5 rounded px-2 py-1.5 text-start font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft)]',
                 )}
               >
                 <PlusIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -493,7 +493,7 @@ export function RefPicker({
         </div>
       )}
       {creating && creatable && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading form…</span>}>
           <LazyInlineCreateSheet
             open={creating}
             surface={creatable.surface}

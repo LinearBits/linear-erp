@@ -326,7 +326,7 @@ export function EntityTableBoardAndGrid({
                   onClick={() => onOpenDetail(record)}
                   className={cn(
                     chromeText.sm,
-                    'block w-full truncate text-left font-medium text-ink hover:text-[var(--eh-ink)] focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none',
+                    'block w-full truncate text-start font-medium text-ink hover:text-[var(--eh-ink)] focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none',
                   )}
                 >
                   {onRecordTitle(record)}

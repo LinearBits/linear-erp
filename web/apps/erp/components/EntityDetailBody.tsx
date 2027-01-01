@@ -372,7 +372,7 @@ export function EntityDetailBody({
         </div>
       )}
       {keeping && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading template saver…</span>}>
           <RecordTemplateSave
             surface={surface}
             record={openRecord}

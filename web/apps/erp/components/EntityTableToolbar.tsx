@@ -288,14 +288,18 @@ export function EntityTableToolbar({
             <span className="max-sm:sr-only">Archived</span>
           </button>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 sm:ms-auto">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 max-sm:w-full sm:ms-auto">
           <p
             className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
             aria-live="polite"
           >
-            {summaryText}
+            <span dir="ltr" className="inline-block">
+              {summaryText}
+            </span>
           </p>
-          <div className="inline-flex max-w-full flex-wrap items-center gap-0.5">
+          <div className="flex min-w-0 max-sm:flex-1 items-center gap-1">
+            <ScrollFade className="max-w-full min-w-0 max-sm:flex-1 sm:overflow-visible">
+              <div className="inline-flex w-max flex-nowrap items-center gap-0.5 sm:w-auto sm:flex-wrap">
             <div
               role="group"
               aria-label="Layout"
@@ -354,7 +358,7 @@ export function EntityTableToolbar({
                       className={cn(
                         chromeText.sm,
                         focusRing,
-                        'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
+                        'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
                         groupBy === null && 'bg-surface-200 font-medium text-foreground',
                       )}
                     >
@@ -373,7 +377,7 @@ export function EntityTableToolbar({
                         className={cn(
                           chromeText.sm,
                           focusRing,
-                          'rounded px-1.5 py-1 text-left text-ink2 hover:bg-surface-200 hover:text-ink',
+                          'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
                           groupBy === field.key && 'bg-surface-200 font-medium text-foreground',
                         )}
                       >
@@ -513,12 +517,14 @@ export function EntityTableToolbar({
                 <span className="max-sm:sr-only">Automations</span>
               </button>
             )}
-            <DownloadResultsButton
-              title={surface.title}
-              disabled={emptyExport}
-              busy={exporting}
-              onExport={(format) => void onExportCsv(undefined, format)}
-            />
+            </div>
+          </ScrollFade>
+          <DownloadResultsButton
+            title={surface.title}
+            disabled={emptyExport}
+            busy={exporting}
+            onExport={(format) => void onExportCsv(undefined, format)}
+          />
           </div>
         </div>
         {onCreate && (
@@ -537,7 +543,7 @@ export function EntityTableToolbar({
             className={cn(
               chromeText.xs,
               RADIUS_CTRL,
-              'inline-flex items-center gap-1.5 border border-warn/35 bg-warnbg py-0.5 pr-0.5 pl-2 text-ink',
+              'inline-flex items-center gap-1.5 border border-warn/35 bg-warnbg py-0.5 pe-0.5 ps-2 text-ink',
             )}
           >
             <ArchiveIcon aria-hidden="true" className="size-3 text-warn" />

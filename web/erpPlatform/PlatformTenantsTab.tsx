@@ -227,6 +227,7 @@ export function PlatformTenantsTab({
             <Btn
               size="xs"
               variant="primary"
+              className="min-h-11 sm:min-h-8 pointer-coarse:min-h-11"
               icon={<PlusIcon className="size-3.5" />}
               {...manageControl(canManage)}
               onClick={() => setProvisionOpen(true)}
@@ -296,7 +297,7 @@ export function PlatformTenantsTab({
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-panel2/50 p-3 text-xs">
+            <div className="grid grid-cols-2 gap-3 rounded-[var(--radius)] border border-edge bg-panel2/50 p-3 text-[12px]">
               <div>
                 <div className="text-ink3">Tenant ID</div>
                 <div className="mt-1 font-mono text-ink">{selected.id}</div>
@@ -418,7 +419,7 @@ export function PlatformTenantsTab({
 
             <div className="space-y-2 rounded-[var(--radius)] border border-bad/30 bg-bad/5 p-3">
               <div className="text-sm font-medium text-bad">Archive tenant</div>
-              <p className="text-xs text-ink2">
+              <p className="text-[12px] text-ink2">
                 Every member loses access at once. The workspace moves to the deleted workspaces,
                 where it can be restored for a while.
               </p>

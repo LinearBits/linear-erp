@@ -146,8 +146,16 @@ export function ProductCard({
           ) : null}
         </div>
       </div>
-      <div className="product-card__actions" onClick={(event) => event.stopPropagation()}>
-        <button tabIndex={0} type="button" className="button button--small" onClick={onOpenDialog}>
+      <div className="product-card__actions">
+        <button
+          tabIndex={0}
+          type="button"
+          className="button button--small"
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpenDialog();
+          }}
+        >
           Edit
         </button>
         <button
@@ -156,7 +164,10 @@ export function ProductCard({
           aria-label="Duplicate product"
           tabIndex={0}
           {...tooltipProps('Duplicate')}
-          onClick={onDuplicate}
+          onClick={(event) => {
+            event.stopPropagation();
+            onDuplicate();
+          }}
         >
           <CopyIcon size={12} />
         </button>

@@ -235,8 +235,8 @@ export function ErpSidebarContent({
                         <li key={section.group} className={idx === 0 ? undefined : 'pt-1.5'}>
                           <div
                             className={cn(
-                              chromeText.tight,
-                              'px-2 pb-0.5 font-semibold tracking-wider text-ink3 uppercase',
+                              chromeText.xs,
+                              'px-2 pb-0.5 text-[12px] font-semibold tracking-wider text-ink3 uppercase',
                             )}
                           >
                             {section.group}

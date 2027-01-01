@@ -345,7 +345,7 @@ export function ProductSwitcher({
           <span
             aria-hidden="true"
             data-erp-hue={current.hue}
-            className={cn(chromeText.tight, 'erp-chip size-7 shrink-0 font-bold')}
+            className={cn(chromeText.xs, 'erp-chip size-7 shrink-0 font-bold')}
           >
             <CurrentIcon className="size-3.5" />
           </span>

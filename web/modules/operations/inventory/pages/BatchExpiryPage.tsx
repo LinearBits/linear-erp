@@ -245,13 +245,12 @@ export default function BatchExpiryPage() {
       key: 'trace',
       header: 'History',
       render: (b) => (
-        <span onClick={(e) => e.stopPropagation()} role="presentation">
-          <TextLink
-            to={`${erpModulePath('inventory', 'batch-trace')}?id=${encodeURIComponent(String(b.id))}`}
-          >
-            Trace
-          </TextLink>
-        </span>
+        <TextLink
+          to={`${erpModulePath('inventory', 'batch-trace')}?id=${encodeURIComponent(String(b.id))}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          Trace
+        </TextLink>
       ),
     },
   ];
@@ -326,7 +325,7 @@ export default function BatchExpiryPage() {
                       <span className="sr-only">{`${dayRangeLabel(w.start, addDays(w.start, 6))}: ${formatQuantity(w.quantity)} ${plural(w.quantity, 'unit')} in ${countOf(w.batches, 'batch', 'batches')}`}</span>
                       <span
                         aria-hidden="true"
-                        className={cn(chromeText.tight, 'text-ink3 tabular-nums')}
+                        className={cn(chromeText.xs, 'text-ink3 tabular-nums')}
                       >
                         {w.quantity > 0 ? formatQuantity(w.quantity) : ''}
                       </span>
@@ -341,7 +340,7 @@ export default function BatchExpiryPage() {
                           opacity: w.quantity > 0 ? 0.9 : 0.2,
                         }}
                       />
-                      <span aria-hidden="true" className={cn(chromeText.tight, 'text-ink3')}>
+                      <span aria-hidden="true" className={cn(chromeText.xs, 'text-ink3')}>
                         {i === 0 ? 'This wk' : dayShortLabel(w.start)}
                       </span>
                     </li>

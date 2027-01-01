@@ -131,7 +131,7 @@ export const DOCUMENT_SURFACES = [
     initialStatus: '',
     actions: SALES_ORDER_ACTIONS,
     fields: [
-      { key: 'order_number', label: 'Order #', type: 'text', column: true },
+      { key: 'order_number', label: 'Order #\u200E', type: 'text', column: true },
       { key: 'customer_name', label: 'Customer', type: 'text', column: true },
       {
         key: 'customer_id',
@@ -224,7 +224,7 @@ export const DOCUMENT_SURFACES = [
     actions: SALES_DELIVERY_ACTIONS,
     fields: [
       { key: 'delivery_number', label: 'Delivery #', type: 'text', column: true },
-      { key: 'order_number', label: 'Order #', type: 'text', column: true },
+      { key: 'order_number', label: 'Order #\u200E', type: 'text', column: true },
       { key: 'customer_name', label: 'Customer', type: 'text', column: true },
       { key: 'created_at', label: 'Created', type: 'date', column: true },
       { key: 'dispatched_at', label: 'Sent', type: 'date', column: true },

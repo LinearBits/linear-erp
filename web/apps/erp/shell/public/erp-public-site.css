@@ -196,6 +196,12 @@
   transform: scale(0.97);
 }
 
+@media (max-width: 40rem), (pointer: coarse) {
+  .erp-track-pill {
+    min-height: 2.75rem;
+  }
+}
+
 .erp-track-pill:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;

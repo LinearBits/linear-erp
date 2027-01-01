@@ -39,7 +39,7 @@ export function StatusMix({
                 key={part.key}
                 data-tone={part.tone}
                 style={{ width: `${(part.count / total) * 100}%` }}
-                className="h-full first:rounded-l-full last:rounded-r-full"
+                className="h-full first:rounded-s-full last:rounded-e-full"
               />
             ))}
       </div>

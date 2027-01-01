@@ -22,7 +22,7 @@ export function AutomationsSheet({
   });
   return (
     <PanelBoundary what="the automations" bare resetKeys={[target.entity, target.recordId]}>
-      <Suspense fallback={null}>
+      <Suspense fallback={<span role="status" className="sr-only">Loading automations…</span>}>
         <Body open onClose={onClose} {...target} />
       </Suspense>
     </PanelBoundary>

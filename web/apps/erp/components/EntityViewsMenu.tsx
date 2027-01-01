@@ -281,7 +281,7 @@ function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenu
                   className={cn(
                     chromeText.sm,
                     focusRing,
-                    'flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-left text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
+                    'flex min-w-0 flex-1 items-center gap-2 rounded px-1.5 py-1 text-start text-ink2 transition-colors hover:bg-surface-200 hover:text-ink',
                     view.search === current && 'font-medium text-ink',
                   )}
                   onClick={() => {

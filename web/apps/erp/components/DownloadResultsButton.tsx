@@ -152,7 +152,7 @@ export function DownloadResultsButton({
                 }}
                 className={cn(
                   focusRing,
-                  'flex w-full items-start gap-2 rounded-[calc(var(--radius)-2px)] px-2 py-1.5 text-left hover:bg-panel2',
+                  'flex w-full items-start gap-2 rounded-[calc(var(--radius)-2px)] px-2 py-1.5 text-start hover:bg-panel2',
                 )}
               >
                 <Icon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-ink3" />

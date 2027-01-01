@@ -639,7 +639,51 @@ button.erp-pipeline__step:not(:disabled):hover {
   }
 }
 
+.erp-scroll-fade[data-scroll-end]:not([data-scroll-start]) {
+  mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    #000 calc(100% - var(--erp-fade-size)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    #000 calc(100% - var(--erp-fade-size)),
+    transparent
+  );
+}
+.erp-scroll-fade[data-scroll-start]:not([data-scroll-end]) {
+  mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    transparent,
+    #000 var(--erp-fade-size)
+  );
+  -webkit-mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    transparent,
+    #000 var(--erp-fade-size)
+  );
+}
+.erp-scroll-fade[data-scroll-start][data-scroll-end] {
+  mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    transparent,
+    #000 var(--erp-fade-size),
+    #000 calc(100% - var(--erp-fade-size)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to var(--erp-fade-dir),
+    transparent,
+    #000 var(--erp-fade-size),
+    #000 calc(100% - var(--erp-fade-size)),
+    transparent
+  );
+}
+
 @keyframes erp-reveal-fade-start {
+  from {
+    --erp-fade-start: 0px;
+  }
   to {
     --erp-fade-start: var(--erp-fade-size);
   }
@@ -648,6 +692,9 @@ button.erp-pipeline__step:not(:disabled):hover {
 @keyframes erp-hide-fade-end {
   from {
     --erp-fade-end: var(--erp-fade-size);
+  }
+  to {
+    --erp-fade-end: 0px;
   }
 }
 

@@ -335,7 +335,7 @@ export function PlatformHealthTab() {
               <h3 className="text-sm font-medium text-ink">Last error</h3>
               <pre
                 tabIndex={0}
-                className="mt-2 max-h-[45dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-xs whitespace-pre-wrap text-ink"
+                className="mt-2 max-h-[45dvh] overflow-auto rounded-[var(--radius)] border border-edge bg-panel2 p-3 font-mono text-[12px] whitespace-pre-wrap text-ink"
               >
                 {selected.lastError || 'No error reported'}
               </pre>
@@ -396,12 +396,12 @@ export function PlatformHealthTab() {
                   <details key={key} className="p-3">
                     <summary className="cursor-pointer text-sm font-medium text-ink">
                       {label}
-                      <span className="ms-2 text-xs font-normal text-ink3">
+                      <span className="ms-2 text-[12px] font-normal text-ink3">
                         {data == null ? 'Unavailable' : Array.isArray(data) ? data.length : ''}
                       </span>
                     </summary>
                     {data == null ? (
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-ink2">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink2">
                         {key === 'performance'
                           ? 'Query statistics (pg_stat_statements) are not enabled on this database.'
                           : 'This telemetry source could not be read.'}
@@ -415,12 +415,12 @@ export function PlatformHealthTab() {
                         </Btn>
                       </div>
                     ) : Array.isArray(data) && !data.length ? (
-                      <p className="mt-2 text-xs text-ink2">No entries reported</p>
+                      <p className="mt-2 text-[12px] text-ink2">No entries reported</p>
                     ) : (
                       <pre
                         tabIndex={0}
                         aria-label={label}
-                        className="mt-2 max-h-80 overflow-auto font-mono text-xs whitespace-pre-wrap text-ink2"
+                        className="mt-2 max-h-80 overflow-auto font-mono text-[12px] whitespace-pre-wrap text-ink2"
                       >
                         {JSON.stringify(data, null, 2)}
                       </pre>

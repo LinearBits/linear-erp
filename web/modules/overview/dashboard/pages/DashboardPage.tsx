@@ -326,6 +326,7 @@ export default function DashboardPage() {
             refreshOnStart={false}
             intervalMs={30_000}
             label={live ? 'Live (30s)' : 'Live'}
+            className="text-[12px]"
           />
           <RefreshButton
             loading={

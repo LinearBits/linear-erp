@@ -343,7 +343,7 @@ describe('ERP platform administration', () => {
   it('follows a tenant from its details into Users, Logs and Modules without switching workspace', () => {
     reads.set('platform:tenants', { data: tenants });
     reads.set('platform:users', { data: users });
-    reads.set('platform:logs-console:24h', {
+    reads.set('platform:logs-console:a:24h', {
       data: [
         { id: 'log1', tenant_id: 'a', action: 'invoice.sent' },
         { id: 'log2', tenant_id: 'b', action: 'invoice.paid' },
@@ -412,7 +412,7 @@ describe('ERP platform administration', () => {
 });
 
 describe('Audit logs', () => {
-  const key = 'platform:logs-console:24h';
+  const key = 'platform:logs-console::24h';
   const entry = {
     id: 'evt-1',
     action: 'invoice.sent',

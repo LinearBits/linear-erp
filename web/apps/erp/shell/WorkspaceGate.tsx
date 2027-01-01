@@ -144,7 +144,7 @@ export function WorkspaceGate({
   return (
     <Fragment key={account.id}>
       {gate && (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading account notice…</span>}>
           <ErpEmailGateNotice gate={gate} variant="banner" onRetry={directory.reload} />
         </Suspense>
       )}

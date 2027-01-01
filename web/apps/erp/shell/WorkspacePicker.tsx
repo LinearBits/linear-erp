@@ -98,7 +98,7 @@ export function WorkspacePicker({
       </header>
 
       {gate ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<span role="status" className="sr-only">Loading account notice…</span>}>
           <ErpEmailGateNotice gate={gate} onRetry={onRetry} />
         </Suspense>
       ) : error ? (

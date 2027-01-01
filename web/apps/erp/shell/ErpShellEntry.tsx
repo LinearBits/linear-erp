@@ -119,7 +119,7 @@ export function AppContextSectionsEntry() {
 /** Lazy-loaded platform module palette publisher for the unified `⌘K` dialog. */
 export function PlatformPaletteEntry() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<span aria-hidden="true" className="sr-only" />}>
       <LazyPlatformPaletteSync />
     </Suspense>
   );
