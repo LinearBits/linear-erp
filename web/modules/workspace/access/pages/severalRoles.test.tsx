@@ -145,6 +145,7 @@ describe('inviting somebody with several jobs', () => {
   it('sends every ticked role, with the branches they cover', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
     tick(/^Cashier/);
     tick(/^Accountant/);
     tick(/^Night shift/);
@@ -162,6 +163,7 @@ describe('inviting somebody with several jobs', () => {
   it('starts with no role ticked and asks for one before sending anything', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
     const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').filter((box) => box.checked);
     expect(ticked).toEqual([]);
     await press('Invite');
@@ -367,6 +369,7 @@ describe('a role that works only in chosen branches', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Roles & Branches/ }));
     tick(/^Night shift/);
     await press('Invite');
     expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);

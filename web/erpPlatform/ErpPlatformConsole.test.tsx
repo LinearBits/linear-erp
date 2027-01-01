@@ -880,6 +880,7 @@ describe('Billing plan access', () => {
     );
     const overview = within(dialog.getByLabelText('Plan overview'));
     expect(overview.getByText('—')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: /Next: Pricing/ }));
     fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
     expect(overview.getAllByText('—')).toHaveLength(3);
   });
@@ -896,10 +897,12 @@ describe('Billing plan access', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     open();
+    fireEvent.click(editor().getByRole('tab', { name: /Modules & Limits/ }));
     fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
     fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
+    fireEvent.click(editor().getByRole('tab', { name: /^Plan/ }));
     fireEvent.change(editor().getByDisplayValue('Growth'), { target: { value: 'Scale' } });
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
@@ -921,6 +924,7 @@ describe('Billing plan access', () => {
     render(<ErpPlatformConsole tab="billing" canManage isOwner />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
     const editor = within(screen.getByRole('dialog', { name: 'Edit plan · pro' }));
+    fireEvent.click(editor.getByRole('button', { name: /Next: Pricing/ }));
     const monthly = editor.getByRole<HTMLInputElement>('textbox', { name: 'Monthly price' });
     expect(monthly.value).toBe('12.00');
     expect(editor.queryByRole('checkbox', { name: 'Core' })).toBeNull();
@@ -929,6 +933,8 @@ describe('Billing plan access', () => {
     fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
     expect(savePlatformPlan).not.toHaveBeenCalled();
     fireEvent.change(monthly, { target: { value: '19.99' } });
+    fireEvent.click(editor.getByRole('button', { name: /Next: Modules & Limits/ }));
+    expect(editor.queryByRole('checkbox', { name: 'Core' })).toBeNull();
     fireEvent.click(editor.getByRole('checkbox', { name: 'Point of sale' }));
     fireEvent.click(editor.getByRole('checkbox', { name: 'Customers' }));
     fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));

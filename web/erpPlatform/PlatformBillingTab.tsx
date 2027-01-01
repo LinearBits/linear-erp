@@ -375,6 +375,7 @@ export function PlatformBillingTab({
               formId={planFormId}
               submitLabel="Save plan"
               submittingLabel="Saving…"
+              submitDisabled={!canEdit}
               submitting={saving}
               submitAction={
                 <Btn
@@ -389,7 +390,7 @@ export function PlatformBillingTab({
                   {saving ? 'Saving…' : 'Save plan'}
                 </Btn>
               }
-              allowEarlySubmit={canEdit && !saving}
+              allowEarlySubmit
             />
           ) : undefined
         }
@@ -400,7 +401,7 @@ export function PlatformBillingTab({
             onSubmit={(e) => void handleSave(e)}
             className="erp-platform-details space-y-4"
           >
-            {!editing.isNew && planTabs.isFirst && (
+            {!editing.isNew && (
               <dl className="erp-platform-fields" aria-label="Plan overview">
                 <div>
                   <dt>Monthly</dt>

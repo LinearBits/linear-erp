@@ -426,7 +426,7 @@ export function DirectExpenseSheet({
             submittingLabel="Posting…"
             submitDisabled={pettyBlocked}
             submitting={busy}
-            allowEarlySubmit={!pettyBlocked}
+            allowEarlySubmit
           />
         }
       >

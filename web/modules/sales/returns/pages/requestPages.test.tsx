@@ -340,6 +340,7 @@ describe('return request', () => {
     fireEvent.click(within(settle).getByRole('button', { name: 'Settle and close' }));
     expect(within(settle).getByText('Choose how this return ends.')).toBeTruthy();
     fireEvent.click(within(settle).getByRole('radio', { name: /^Refund/ }));
+    fireEvent.click(within(settle).getByRole('button', { name: /Next: Payout Details/ }));
     await within(settle).findByLabelText(/^Paid from/);
     fireEvent.click(within(settle).getByRole('button', { name: 'Settle and close' }));
     expect(within(settle).getByText('Choose the account the money leaves from.')).toBeTruthy();

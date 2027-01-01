@@ -270,7 +270,7 @@ export function SisterPaymentSheet({
           submittingLabel="Recording…"
           submitDisabled={!data || !ready}
           submitting={busy}
-          allowEarlySubmit={Boolean(data && ready)}
+          allowEarlySubmit
         />
       }
     >

@@ -171,7 +171,7 @@ export function InviteSheet({
     {
       id: 'person',
       label: 'Person',
-      description: emailError ? '1 error' : emailValid ? email.trim() : 'Email required',
+      description: emailError ? '1 error' : emailValid ? email.trim() : 'Required',
       status: emailError ? 'error' : emailValid ? 'complete' : 'pending',
     },
     {
@@ -235,7 +235,7 @@ export function InviteSheet({
             submitIcon={<UserPlusIcon className="size-3.5" />}
             submitDisabled={choices.builtIn.length === 0}
             submitting={busy}
-            allowEarlySubmit={emailValid && picked.length > 0 && choices.builtIn.length > 0}
+            allowEarlySubmit={choices.builtIn.length > 0}
           />
         )
       }

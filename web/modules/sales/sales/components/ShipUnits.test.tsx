@@ -267,6 +267,7 @@ describe('choosing the serials and batches a document ships', () => {
     });
     expect(screen.getByText('Choose 1 serial number; 0 chosen.')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'P2' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Reason & Summary/ }));
     fireEvent.change(screen.getByRole('textbox', { name: /Reason/ }), {
       target: { value: 'broken' },
     });

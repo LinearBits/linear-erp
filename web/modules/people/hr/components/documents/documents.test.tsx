@@ -74,6 +74,7 @@ describe('AddDocumentSheet', () => {
     save();
     expect(sheet.getByText('Name the document.')).toBeTruthy();
     set(/^Document/, 'passport');
+    fireEvent.click(sheet.getByRole('button', { name: /Next: Dates & File/ }));
     set(/^Issued/, '2026-05-01');
     set(/^Expires/, '2026-04-01');
     save();
@@ -85,6 +86,7 @@ describe('AddDocumentSheet', () => {
     const { sheet, set, save, onClose } = open();
     set(/^Document/, 'work_permit');
     set(/^Number/, ' WP-1 ');
+    fireEvent.click(sheet.getByRole('button', { name: /Next: Dates & File/ }));
     set(/^Expires/, '2027-01-20');
     fireEvent.change(sheet.getByLabelText(/^Scan/), { target: { files: [scan] } });
     save();
@@ -102,6 +104,7 @@ describe('AddDocumentSheet', () => {
     attached.mockRejectedValueOnce(new Error('too large'));
     const { sheet, set, save, onClose } = open();
     set(/^Document/, 'passport');
+    fireEvent.click(sheet.getByRole('button', { name: /Next: Dates & File/ }));
     fireEvent.change(sheet.getByLabelText(/^Scan/), { target: { files: [scan] } });
     save();
     await waitFor(() => expect(onClose).toHaveBeenCalled());
