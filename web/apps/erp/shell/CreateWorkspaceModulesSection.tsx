@@ -59,24 +59,30 @@ export async function sendInitialWorkspaceInvites(
   companyId: string,
   invites: readonly InitialTeamInvite[],
 ): Promise<{ readonly sent: number; readonly failed: number }> {
-  let sent = 0;
-  let failed = 0;
-  for (const invite of invites) {
-    const email = invite.email.trim().toLowerCase();
-    if (!email || !email.includes('@')) continue;
-    try {
-      await sendJson(`/api/v1/companies/${encodeURIComponent(companyId)}/invitations`, {
+  const valid = invites
+    .map((invite) => ({
+      email: invite.email.trim().toLowerCase(),
+      role: invite.role,
+    }))
+    .filter((invite) => invite.email && invite.email.includes('@'));
+  if (valid.length === 0) return { sent: 0, failed: 0 };
+  const results = await Promise.allSettled(
+    valid.map((invite) =>
+      sendJson(`/api/v1/companies/${encodeURIComponent(companyId)}/invitations`, {
         method: 'POST',
         headers: {
           'X-Tenant-ID': tenantId,
           'X-Company-ID': companyId,
         },
-        body: { email, role: invite.role },
-      });
-      sent += 1;
-    } catch {
-      failed += 1;
-    }
+        body: { email: invite.email, role: invite.role },
+      }),
+    ),
+  );
+  let sent = 0;
+  let failed = 0;
+  for (const res of results) {
+    if (res.status === 'fulfilled') sent += 1;
+    else failed += 1;
   }
   return { sent, failed };
 }

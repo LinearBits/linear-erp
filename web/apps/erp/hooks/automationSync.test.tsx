@@ -60,8 +60,10 @@ it('listens on the API address and passes a change on', async () => {
   const { unmount } = renderHook(() => useAutomationChangeSync(onEvent));
   await waitFor(() => expect(onEvent).toHaveBeenCalledWith({ kind: 'workflow', id: 'w1' }));
   await waitFor(() => expect(onEvent).toHaveBeenCalledWith({ kind: 'decision_table', id: 'dt1' }));
-  expect(invalidateSpy).toHaveBeenCalledWith('workflow:documents');
-  expect(invalidateSpy).toHaveBeenCalledWith(AUTOMATION_LOGIC_KEY);
+  expect(invalidateSpy).toHaveBeenCalledTimes(2);
+  const invalidated = invalidateSpy.mock.calls.flat();
+  expect(invalidated).toContain('workflow:documents');
+  expect(invalidated).toContain(AUTOMATION_LOGIC_KEY);
   expect(fetched.mock.calls[0]?.[0]).toBe(
     'https://api.example.test/api/v1/workflow/tenants/t1/events/stream',
   );

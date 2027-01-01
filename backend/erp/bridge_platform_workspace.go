@@ -16,10 +16,14 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
-// ownerWorkspaceTenantCode is the tenant code of the platform owner's
-// operational workspace seeded from the private overlay (holding the owner's
-// shops such as NOOR-SHOP and TOTSY-JOY alongside LB-PLATFORM).
-const ownerWorkspaceTenantCode = "LINEARBITS"
+const (
+	// ownerWorkspaceTenantCode is the tenant code of the platform owner's
+	// operational workspace seeded from the private overlay (holding the owner's
+	// shops such as NOOR-SHOP and TOTSY-JOY alongside LB-PLATFORM).
+	ownerWorkspaceTenantCode   = "LINEARBITS"
+	platformTenantCacheTTL     = 30 * time.Second
+	platformMemberSyncCacheTTL = 60 * time.Second
+)
 
 // platformWorkspaceTenantID returns the tenant ID that backs the Platform
 // Owner and delegated erp-platform admins' default workspace. When the private
@@ -30,6 +34,15 @@ func (r *Runtime) platformWorkspaceTenantID(ctx context.Context) (string, error)
 	if r == nil || r.app == nil || r.app.DBPool() == nil {
 		return tenant.SystemTenantID, nil
 	}
+	now := time.Now()
+	r.platformCacheMu.RLock()
+	if r.platformTenantIDCache != "" && now.Before(r.platformTenantExp) {
+		cached := r.platformTenantIDCache
+		r.platformCacheMu.RUnlock()
+		return cached, nil
+	}
+	r.platformCacheMu.RUnlock()
+
 	var ownerTenantID string
 	err := r.app.DBPool().QueryRow(tenant.BypassContext(ctx), `
 		SELECT t.id::text
@@ -47,13 +60,17 @@ func (r *Runtime) platformWorkspaceTenantID(ctx context.Context) (string, error)
 		   )
 		 ORDER BY t.created_at ASC
 		 LIMIT 1`, ownerWorkspaceTenantCode).Scan(&ownerTenantID)
+	resolved := tenant.SystemTenantID
 	if err == nil && ownerTenantID != "" {
-		return ownerTenantID, nil
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		resolved = ownerTenantID
+	} else if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", fmt.Errorf("resolve platform workspace tenant: %w", err)
 	}
-	return tenant.SystemTenantID, nil
+	r.platformCacheMu.Lock()
+	r.platformTenantIDCache = resolved
+	r.platformTenantExp = time.Now().Add(platformTenantCacheTTL)
+	r.platformCacheMu.Unlock()
+	return resolved, nil
 }
 
 // isPlatformWorkspaceTenant reports whether tenantID is the active platform
@@ -115,6 +132,13 @@ func (r *Runtime) ensurePlatformWorkspaceMember(ctx context.Context, id *PadIden
 	if roleType == "" {
 		return "", "", nil
 	}
+	cacheKey := targetTenantID + "\x00" + email + "\x00" + roleType + "\x00" + id.ProfileID
+	r.platformCacheMu.RLock()
+	if entry, ok := r.platformMemberCache[cacheKey]; ok && time.Now().Before(entry.expiresAt) {
+		r.platformCacheMu.RUnlock()
+		return entry.memberID, entry.roleType, nil
+	}
+	r.platformCacheMu.RUnlock()
 	derivedMemberID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.platform_workspace.member:"+targetTenantID+":"+email)).String()
 	tenantRoleID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.platform_workspace.tenant_role:"+targetTenantID+":"+email)).String()
 	viewerRoleID := uuid.NewSHA1(uuid.NameSpaceOID, []byte("linearbits.platform_workspace.viewer_role:"+targetTenantID+":"+email)).String()
@@ -380,6 +404,18 @@ func (r *Runtime) ensurePlatformWorkspaceMember(ctx context.Context, id *PadIden
 	if err != nil {
 		return "", "", err
 	}
+	if memberID != "" {
+		r.platformCacheMu.Lock()
+		if r.platformMemberCache == nil {
+			r.platformMemberCache = make(map[string]platformMemberCacheEntry)
+		}
+		r.platformMemberCache[cacheKey] = platformMemberCacheEntry{
+			memberID:  memberID,
+			roleType:  roleType,
+			expiresAt: time.Now().Add(platformMemberSyncCacheTTL),
+		}
+		r.platformCacheMu.Unlock()
+	}
 	return memberID, roleType, nil
 }
 
@@ -548,17 +584,18 @@ func (r *Runtime) ensurePlatformAdminUser(ctx context.Context, profileID, email,
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('erp:platform_admin:' || lower($1), 0))`, email); err != nil {
 			return fmt.Errorf("lock platform operator sync: %w", err)
 		}
+		var existingUserID string
 		err := tx.QueryRow(ctx, `
-			SELECT u.id, u.email
+			SELECT u.id, u.email, COALESCE(u.user_id::text, '')
 			  FROM workspace_members u
 			 WHERE (u.id = $1 OR (lower(u.email) = $2 AND u.is_platform_operator))
 			   AND u.tenant_id IS NULL
 			   AND u.deleted_at IS NULL
 			   AND `+operatorAccountSQL+`
 			 ORDER BY (u.id = $1) DESC
-			 LIMIT 1`, derivedID, email).Scan(&userID, &operatorEmail)
+			 LIMIT 1`, derivedID, email).Scan(&userID, &operatorEmail, &existingUserID)
 		if err == nil {
-			if operatorEmail != email || padProfile != nil {
+			if operatorEmail != email || (padProfile != nil && existingUserID != profileID) {
 				if _, err := tx.Exec(ctx, `
 					UPDATE workspace_members
 					   SET email = $2,

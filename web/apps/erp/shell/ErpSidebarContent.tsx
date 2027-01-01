@@ -127,9 +127,10 @@ export function ErpSidebarContent({
     isGuest ? screens.filter((s) => !isErpOnlyHref(s.href)) : screens;
   const needle = collapsed ? '' : query.trim();
   useEffect(() => {
-    const nav = navRef.current;
     const key = JSON.stringify([currentPath, collapsed, needle]);
-    if (!nav?.clientHeight || lastReveal.current === key) return;
+    if (lastReveal.current === key) return;
+    const nav = navRef.current;
+    if (!nav?.clientHeight) return;
     if (needle) {
       nav.scrollTop = 0;
       lastReveal.current = key;
@@ -145,7 +146,7 @@ export function ErpSidebarContent({
     if (nav.closest('dialog')) nav.scrollTop += row.top - viewport.top - 48;
     else if (row.top < viewport.top) nav.scrollTop += row.top - viewport.top - 8;
     else nav.scrollTop += row.bottom - viewport.bottom + 8;
-  });
+  }, [currentPath, collapsed, needle]);
   const matches = needle
     ? guestSafe(searchScreens(visible, can, enabled, needle, viewerAccess.canViewPage))
     : [];

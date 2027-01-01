@@ -101,7 +101,7 @@ describe('CreateWorkspaceSheet', () => {
     const onCreated = vi.fn();
     render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={onCreated} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show templates' }));
+    expect(screen.getByRole('button', { name: 'Hide templates' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /B2B Wholesale/i }));
 
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe(

@@ -357,7 +357,7 @@ export function PlatformUsersTab({
         }
       >
         <PlatformResults
-          key={JSON.stringify([query, roleFilter, tenantId])}
+          resetKey={JSON.stringify([query, roleFilter, tenantId])}
           rows={filtered}
           read={users}
           label="platform users"

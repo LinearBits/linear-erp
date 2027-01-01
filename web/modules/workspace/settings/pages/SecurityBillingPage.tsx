@@ -97,7 +97,8 @@ function SecurityBilling({ tenantId }: { readonly tenantId: string }) {
   const toast = useToast();
   const can = useErpCan();
   const isPlatformOwner = useErpIsPlatformOwner();
-  const isPlatformFullAccess = isPlatformOwner || useErpIsSystemWorkspace();
+  const isSystemWorkspace = useErpIsSystemWorkspace();
+  const isPlatformFullAccess = isPlatformOwner || isSystemWorkspace;
   const platformAccessTitle = isPlatformOwner
     ? 'Platform Owner · Full access'
     : 'LinearBits Platform · Full access';

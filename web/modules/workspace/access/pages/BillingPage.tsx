@@ -65,7 +65,8 @@ export default function BillingPage() {
   const can = useErpCan();
   const role = useErpRole();
   const isPlatformOwner = useErpIsPlatformOwner();
-  const isPlatformFullAccess = isPlatformOwner || useErpIsSystemWorkspace();
+  const isSystemWorkspace = useErpIsSystemWorkspace();
+  const isPlatformFullAccess = isPlatformOwner || isSystemWorkspace;
   const platformAccessTitle = isPlatformOwner
     ? 'Platform Owner · Full access'
     : 'LinearBits Platform · Full access';

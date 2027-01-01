@@ -44,6 +44,18 @@ export interface ErpUndoContextValue {
   readonly versions?: CurrentVersions | undefined;
 }
 
+export interface ErpUndoActionsValue {
+  readonly pushUndo: (action: UndoableErpAction) => string;
+  /** What `undoableEdit` shares between the edits of this stack. */
+  readonly versions?: CurrentVersions | undefined;
+}
+
+const NOOP_UNDO_ACTIONS: ErpUndoActionsValue = {
+  pushUndo: () => '',
+};
+
+const ErpUndoActionsContext = createContext<ErpUndoActionsValue>(NOOP_UNDO_ACTIONS);
+
 const NOOP_UNDO: ErpUndoContextValue = {
   pushUndo: () => '',
   triggerUndo: async () => undefined,
@@ -219,6 +231,14 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
 
   const activeItem = visibleId ? (stack.find((item) => item.id === visibleId) ?? null) : null;
 
+  const actionsValue = useMemo<ErpUndoActionsValue>(
+    () => ({
+      pushUndo,
+      versions,
+    }),
+    [pushUndo, versions],
+  );
+
   const value = useMemo<ErpUndoContextValue>(
     () => ({
       pushUndo,
@@ -232,7 +252,8 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
   );
 
   return (
-    <ErpUndoContext.Provider value={value}>
+    <ErpUndoActionsContext.Provider value={actionsValue}>
+      <ErpUndoContext.Provider value={value}>
       {children}
       {activeItem && (
         <div
@@ -318,8 +339,14 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
           </button>
         </div>
       )}
-    </ErpUndoContext.Provider>
+      </ErpUndoContext.Provider>
+    </ErpUndoActionsContext.Provider>
   );
+}
+
+/** Stable write-only undo context (`pushUndo`, `versions`); does not re-render when the stack changes. */
+export function useErpUndoActions(): ErpUndoActionsValue {
+  return useContext(ErpUndoActionsContext);
 }
 
 /** Accesses the workspace undo stack (safely degrades to a no-op outside `ErpUndoProvider`). */

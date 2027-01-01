@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -32,6 +32,77 @@ interface ProductView {
   readonly reorderLevel: number;
   /** Its lowest item on the low stock list; `undefined` when that is not known. */
   readonly low: LowItem | null | undefined;
+}
+
+function ProductActiveSwitch({
+  view,
+  onToggleActive,
+}: {
+  readonly view: ProductView;
+  readonly onToggleActive: (view: ProductView, next: boolean) => Promise<void> | void;
+}) {
+  const [pending, setPending] = useState(false);
+  const [optimistic, setOptimistic] = useState<{
+    readonly id: string;
+    readonly base: boolean;
+    readonly value: boolean;
+  } | null>(null);
+  const checked =
+    optimistic !== null && optimistic.id === view.id && optimistic.base === view.active
+      ? optimistic.value
+      : view.active;
+
+  const handleToggle = async () => {
+    if (pending) return;
+    const next = !checked;
+    setPending(true);
+    setOptimistic({ id: view.id, base: view.active, value: next });
+    try {
+      await onToggleActive(view, next);
+    } catch {
+      setOptimistic(null);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <button
+      tabIndex={0}
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-busy={pending || undefined}
+      disabled={pending}
+      aria-label={`Toggle Active for ${view.name}`}
+      title={checked ? 'Active — click to deactivate' : 'Inactive — click to activate'}
+      onClick={(e) => {
+        e.stopPropagation();
+        void handleToggle();
+      }}
+      className={cn(
+        focusRing,
+        'inline-flex cursor-pointer items-center rounded-full py-0.5 disabled:opacity-60',
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none',
+          checked
+            ? 'border-[var(--eh-line,var(--accent))] bg-[var(--eh,var(--accent))]'
+            : 'border-edge2 bg-panel2',
+        )}
+      >
+        <span
+          className={cn(
+            'pointer-events-none block size-3.5 rounded-full bg-white shadow-xs transition-transform duration-150 motion-reduce:transition-none',
+            checked ? 'translate-x-[1.125rem]' : 'translate-x-0.5',
+          )}
+        />
+      </span>
+    </button>
+  );
 }
 
 /** The fields a catalog card or row shows, read once from the record. */
@@ -273,36 +344,7 @@ export function ProductTable({
       sticky: 'right',
       render: (view) =>
         onToggleActive ? (
-          <button
-            tabIndex={0}
-            type="button"
-            role="switch"
-            aria-checked={view.active}
-            aria-label={`Toggle Active for ${view.name}`}
-            title={view.active ? 'Active — click to deactivate' : 'Inactive — click to activate'}
-            onClick={(e) => {
-              e.stopPropagation();
-              void onToggleActive(view, !view.active);
-            }}
-            className={cn(focusRing, 'inline-flex cursor-pointer items-center rounded-full py-0.5')}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors duration-150 motion-reduce:transition-none',
-                view.active
-                  ? 'border-[var(--eh-line,var(--accent))] bg-[var(--eh,var(--accent))]'
-                  : 'border-edge2 bg-panel2',
-              )}
-            >
-              <span
-                className={cn(
-                  'pointer-events-none block size-3.5 rounded-full bg-white shadow-xs transition-transform duration-150 motion-reduce:transition-none',
-                  view.active ? 'translate-x-[1.125rem]' : 'translate-x-0.5',
-                )}
-              />
-            </span>
-          </button>
+          <ProductActiveSwitch view={view} onToggleActive={onToggleActive} />
         ) : view.active ? (
           <Chip tone="good" icon={null}>
             Active

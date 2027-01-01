@@ -139,10 +139,9 @@ export function EntityTablePage({
   };
 
   const prefix = `entity:${surface.entity}:`;
-  const invalidateAfterWrite = () => {
-    invalidateErpResources(prefix);
-    for (const extra of surface.invalidates ?? []) invalidateErpResources(extra);
-  };
+  const invalidateAfterWrite = useCallback(() => {
+    invalidateErpResources(prefix, ...(surface.invalidates ?? []));
+  }, [prefix, surface.invalidates]);
 
   const filter = useMemo(
     () => ({ ...listFilters, ...(status ? { [statusKey]: status } : {}), ...surface.baseFilter }),

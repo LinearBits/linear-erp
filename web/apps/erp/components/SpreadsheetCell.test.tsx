@@ -19,6 +19,7 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
 }));
 vi.mock('@erp/hooks/useErpUndo', () => ({
   useErpUndo: () => ({ pushUndo: mocks.pushUndo, versions: new Map() }),
+  useErpUndoActions: () => ({ pushUndo: mocks.pushUndo, versions: new Map() }),
 }));
 
 const surface: ErpEntitySurface = {

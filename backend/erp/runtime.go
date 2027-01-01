@@ -57,6 +57,17 @@ type Runtime struct {
 
 	trainingOnce sync.Once
 	training     *trainingservice.Service
+
+	platformCacheMu       sync.RWMutex
+	platformTenantIDCache string
+	platformTenantExp     time.Time
+	platformMemberCache   map[string]platformMemberCacheEntry
+}
+
+type platformMemberCacheEntry struct {
+	memberID  string
+	roleType  string
+	expiresAt time.Time
 }
 
 // Open boots the in-process Linear ERP runtime. The host has migrated the

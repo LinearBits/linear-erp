@@ -259,7 +259,7 @@ export function PlatformHealthTab() {
         }
       >
         <PlatformResults
-          key={JSON.stringify([mode, filter])}
+          resetKey={JSON.stringify([mode, filter])}
           read={health}
           rows={jobs}
           label="background jobs"

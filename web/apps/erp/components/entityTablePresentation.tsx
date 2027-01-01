@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import {
   recordStatus,
@@ -12,7 +12,7 @@ import { formatMoneyTotal } from '@erp/kit/format';
 import { isSortable } from '@erp/kit/sortFields';
 import { updateEntity } from '@erp-platform/api/client';
 import { undoableEdit } from '@erp/hooks/undoableEdit';
-import { useErpUndo } from '@erp/hooks/useErpUndo';
+import { useErpUndoActions } from '@erp/hooks/useErpUndo';
 import { ArchivedBadge } from './ArchivedRibbon';
 import type { DataTableColumn } from './DataTable';
 import type { ErpBoardColumn } from './ErpBoard';
@@ -81,111 +81,88 @@ export function useEntityTablePresentation({
   invalidateAfterWrite,
 }: UseEntityTablePresentationArgs) {
   const toast = useToast();
-  const { pushUndo, versions } = useErpUndo();
+  const { pushUndo, versions } = useErpUndoActions();
 
   // A record waiting for its approval request links to it in place of the decisions it holds back.
-  const actionButtons = (record: ErpRecord, size: 'xs' | 'sm', off = false) => (
-    <>
-      {actionsFor(record).map((action) => (
-        <Btn
-          key={action.id}
-          size={size}
-          variant={action.danger ? 'danger' : 'ghost'}
-          disabled={off || busyAction !== null}
-          onClick={(event) => {
-            event.stopPropagation();
-            startAction(record, action);
-          }}
-        >
-          {busyAction === `${String(record.id)}:${action.id}` ? 'Working…' : action.label}
-        </Btn>
-      ))}
-      <PendingApprovalLink record={record} size={size} />
-    </>
+  const actionButtons = useCallback(
+    (record: ErpRecord, size: 'xs' | 'sm', off = false) => (
+      <>
+        {actionsFor(record).map((action) => (
+          <Btn
+            key={action.id}
+            size={size}
+            variant={action.danger ? 'danger' : 'ghost'}
+            disabled={off || busyAction !== null}
+            onClick={(event) => {
+              event.stopPropagation();
+              startAction(record, action);
+            }}
+          >
+            {busyAction === `${String(record.id)}:${action.id}` ? 'Working…' : action.label}
+          </Btn>
+        ))}
+        <PendingApprovalLink record={record} size={size} />
+      </>
+    ),
+    [actionsFor, busyAction, startAction],
   );
 
-  const editableBooleans = shownFields.filter((f) => f.type === 'boolean' && !f.readOnly);
-  const floatBooleanCluster = editableBooleans.length >= 2;
-  const singleFloatingBoolKey =
-    !floatBooleanCluster && editableBooleans.length === 1 && actions.length === 0
-      ? editableBooleans[0]!.key
-      : null;
-  const regularFields = floatBooleanCluster
-    ? shownFields.filter((f) => !(f.type === 'boolean' && !f.readOnly))
-    : singleFloatingBoolKey
-      ? [
-          ...shownFields.filter((f) => f.key !== singleFloatingBoolKey),
-          ...shownFields.filter((f) => f.key === singleFloatingBoolKey),
-        ]
-      : shownFields;
+  const columns = useMemo<DataTableColumn<ErpRecord>[]>(() => {
+    const editableBooleans = shownFields.filter((f) => f.type === 'boolean' && !f.readOnly);
+    const floatBooleanCluster = editableBooleans.length >= 2;
+    const singleFloatingBoolKey =
+      !floatBooleanCluster && editableBooleans.length === 1 && actions.length === 0
+        ? editableBooleans[0]!.key
+        : null;
+    const regularFields = floatBooleanCluster
+      ? shownFields.filter((f) => !(f.type === 'boolean' && !f.readOnly))
+      : singleFloatingBoolKey
+        ? [
+            ...shownFields.filter((f) => f.key !== singleFloatingBoolKey),
+            ...shownFields.filter((f) => f.key === singleFloatingBoolKey),
+          ]
+        : shownFields;
 
-  const columns: DataTableColumn<ErpRecord>[] = [
-    ...regularFields.map((field, index) => ({
-      key: field.key,
-      header: field.label,
-      align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
-      sortable: isSortable(surface.entity, field.key),
-      sticky: field.key === singleFloatingBoolKey ? ('right' as const) : undefined,
-      render: (record: ErpRecord) => {
-        const value =
-          index === 0 && record.archived === true ? (
-            <span className="inline-flex max-w-full items-center gap-1.5">
-              <FieldValue field={field} record={record} context={context} />
-              <ArchivedBadge state={ARCHIVED} />
-            </span>
-          ) : (
-            <FieldValue field={field} record={record} context={context} />
-          );
-        return (
-          <SpreadsheetCell
-            surface={surface}
-            field={field}
-            record={record}
-            mayEdit={mayEdit}
-            rowsHeld={rowsHeld}
-            onSaved={invalidateAfterWrite}
-          >
-            {value}
-          </SpreadsheetCell>
-        );
-      },
-    })),
-    ...(floatBooleanCluster && actions.length === 0
-      ? [
-          {
-            key: '__flags',
-            header: 'Flags',
-            sticky: 'right' as const,
-            render: (record: ErpRecord) => (
-              <span className="inline-flex flex-nowrap items-center gap-3">
-                {editableBooleans.map((flag) => (
-                  <BooleanCellToggle
-                    key={flag.key}
-                    surface={surface}
-                    field={flag}
-                    record={record}
-                    mayEdit={mayEdit}
-                    rowsHeld={rowsHeld}
-                    onSaved={invalidateAfterWrite}
-                    showLabel
-                  />
-                ))}
+    return [
+      ...regularFields.map((field, index) => ({
+        key: field.key,
+        header: field.label,
+        align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
+        sortable: isSortable(surface.entity, field.key),
+        sticky: field.key === singleFloatingBoolKey ? ('right' as const) : undefined,
+        render: (record: ErpRecord) => {
+          const value =
+            index === 0 && record.archived === true ? (
+              <span className="inline-flex max-w-full items-center gap-1.5">
+                <FieldValue field={field} record={record} context={context} />
+                <ArchivedBadge state={ARCHIVED} />
               </span>
-            ),
-          },
-        ]
-      : []),
-    ...(actions.length
-      ? [
-          {
-            key: '__actions',
-            header: floatBooleanCluster ? 'Flags & actions' : 'Actions',
-            headerHidden: !floatBooleanCluster,
-            sticky: 'right' as const,
-            render: (record: ErpRecord) => (
-              <span className="inline-flex flex-nowrap items-center justify-end gap-2">
-                {floatBooleanCluster &&
-                  editableBooleans.map((flag) => (
+            ) : (
+              <FieldValue field={field} record={record} context={context} />
+            );
+          return (
+            <SpreadsheetCell
+              surface={surface}
+              field={field}
+              record={record}
+              mayEdit={mayEdit}
+              rowsHeld={rowsHeld}
+              onSaved={invalidateAfterWrite}
+            >
+              {value}
+            </SpreadsheetCell>
+          );
+        },
+      })),
+      ...(floatBooleanCluster && actions.length === 0
+        ? [
+            {
+              key: '__flags',
+              header: 'Flags',
+              sticky: 'right' as const,
+              render: (record: ErpRecord) => (
+                <span className="inline-flex flex-nowrap items-center gap-3">
+                  {editableBooleans.map((flag) => (
                     <BooleanCellToggle
                       key={flag.key}
                       surface={surface}
@@ -197,13 +174,50 @@ export function useEntityTablePresentation({
                       showLabel
                     />
                   ))}
-                {actionButtons(record, 'xs', rowsHeld)}
-              </span>
-            ),
-          },
-        ]
-      : []),
-  ];
+                </span>
+              ),
+            },
+          ]
+        : []),
+      ...(actions.length
+        ? [
+            {
+              key: '__actions',
+              header: floatBooleanCluster ? 'Flags & actions' : 'Actions',
+              headerHidden: !floatBooleanCluster,
+              sticky: 'right' as const,
+              render: (record: ErpRecord) => (
+                <span className="inline-flex flex-nowrap items-center justify-end gap-2">
+                  {floatBooleanCluster &&
+                    editableBooleans.map((flag) => (
+                      <BooleanCellToggle
+                        key={flag.key}
+                        surface={surface}
+                        field={flag}
+                        record={record}
+                        mayEdit={mayEdit}
+                        rowsHeld={rowsHeld}
+                        onSaved={invalidateAfterWrite}
+                        showLabel
+                      />
+                    ))}
+                  {actionButtons(record, 'xs', rowsHeld)}
+                </span>
+              ),
+            },
+          ]
+        : []),
+    ];
+  }, [
+    actionButtons,
+    actions.length,
+    context,
+    invalidateAfterWrite,
+    mayEdit,
+    rowsHeld,
+    shownFields,
+    surface,
+  ]);
 
   // Board: drag (or "Move to") saves the status when the form owns it.
   const statusOptionOf = (value: string) => statusOptions.find((o) => o.value === value);
@@ -290,7 +304,7 @@ export function useEntityTablePresentation({
   };
   const footer =
     totals.length > 0 && rows.length > 1 ? (
-      <tr className="sticky bottom-0 z-[2] border-t border-edge2 bg-panel/95 backdrop-blur-sm">
+      <tr className="sticky bottom-0 z-[2] border-t border-edge2 bg-panel">
         <th
           scope="row"
           className={cn(

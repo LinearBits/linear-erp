@@ -238,7 +238,7 @@ export function PlatformTenantsTab({
         }
       >
         <PlatformResults
-          key={JSON.stringify([filter, statusFilter, typeFilter])}
+          resetKey={JSON.stringify([filter, statusFilter, typeFilter])}
           rows={filtered}
           read={tenants}
           label="tenants"

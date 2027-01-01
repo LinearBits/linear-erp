@@ -411,7 +411,6 @@ export default function CatalogHubPage() {
                     try {
                       await updateEntity('Product', item.id, { is_active: next });
                       invalidateErpResources('entity:Product:');
-                      reloadAll();
                       toast.push(`${item.name}: ${next ? 'Active' : 'Inactive'}`, 'success');
                     } catch (err) {
                       toast.push(

@@ -128,7 +128,7 @@ func TestPermissionPairsAreTheAdministratorsToChange(t *testing.T) {
 	w := newAccessWorld(t)
 	admin, manager, cashier := w.member("company_admin"), w.member("manager"), w.member("cashier")
 	own := map[string]any{"first": "coupon:create", "second": "sale:create", "mode": "warn", "reason": "Could give away stock."}
-	w.refused(manager, "manager", "savePermissionPair", own, "only an administrator")
+	w.refused(manager, "manager", "savePermissionPair", own, "insufficient permissions")
 	w.refused(cashier, "cashier", "listPermissionPairs", nil, "")
 	w.refused(cashier, "cashier", "getAccessReview", nil, "")
 	w.refused(cashier, "cashier", "previewPermissionPairs", map[string]any{"user_id": manager}, "cannot give")
@@ -190,7 +190,7 @@ func TestAccessReviewIsSignedOffAsItWasSeen(t *testing.T) {
 	}
 
 	seen := map[string]any{"fingerprint": review["fingerprint"], "note": "Checked with the owner"}
-	w.refused(manager, "manager", "signOffAccessReview", seen, "only an administrator")
+	w.refused(manager, "manager", "signOffAccessReview", seen, "insufficient permissions")
 	second := w.give(cashier, "inventory_staff", "")
 	w.refused(admin, "company_admin", "signOffAccessReview", seen, "changed since")
 	w.exec(`DELETE FROM user_roles WHERE id = $1`, second)

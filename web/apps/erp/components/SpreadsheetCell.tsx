@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { cn, focusRing, useToast } from '@linearbits/sdk/ui';
 import {
   isFieldEditable,
@@ -9,7 +9,7 @@ import {
 } from '@erp/kit/entity';
 import { updateEntity } from '@erp-platform/api/client';
 import { undoableEdit } from '@erp/hooks/undoableEdit';
-import { useErpUndo } from '@erp/hooks/useErpUndo';
+import { useErpUndoActions } from '@erp/hooks/useErpUndo';
 import { errorText } from './useEntityTableParams';
 
 const INLINE_EDIT_TYPES = new Set([
@@ -69,7 +69,7 @@ function parseDraft(
  * Compact inline toggle switch for boolean table cells with single-click
  * optimistic persistence, updated_at concurrency check, and Undo toast.
  */
-export function BooleanCellToggle({
+export const BooleanCellToggle = memo(function BooleanCellToggle({
   surface,
   field,
   record,
@@ -87,24 +87,27 @@ export function BooleanCellToggle({
   readonly showLabel?: boolean | undefined;
 }) {
   const toast = useToast();
-  const { pushUndo, versions } = useErpUndo();
+  const { pushUndo, versions } = useErpUndoActions();
   const editable = canInlineEditField(surface, field, record, mayEdit, rowsHeld);
   const current = record[field.key] === true;
-  const [optimistic, setOptimistic] = useState<boolean | null>(null);
+  const [optimistic, setOptimistic] = useState<{
+    readonly recordId: unknown;
+    readonly base: boolean;
+    readonly value: boolean;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const committingRef = useRef(false);
 
-  useEffect(() => {
-    setOptimistic(null);
-  }, [record.id, current]);
-
-  const checked = optimistic ?? current;
+  const checked =
+    optimistic !== null && optimistic.recordId === record.id && optimistic.base === current
+      ? optimistic.value
+      : current;
 
   const toggle = async () => {
     if (!editable || committingRef.current || saving || typeof record.id !== 'string') return;
     const next = !checked;
     committingRef.current = true;
-    setOptimistic(next);
+    setOptimistic({ recordId: record.id, base: current, value: next });
     setSaving(true);
     try {
       const expected = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
@@ -194,23 +197,9 @@ export function BooleanCellToggle({
       </span>
     </button>
   );
-}
+});
 
-/**
- * Spreadsheet-grade inline quick-edit wrapper for table cells.
- * Boolean fields render directly as 1-click toggle switches; other editable
- * fields open an inline editor on double-click or `e`/`F2` with optimistic
- * version check (412), rule-refusal messaging, and undo toast.
- */
-export function SpreadsheetCell({
-  surface,
-  field,
-  record,
-  mayEdit,
-  rowsHeld,
-  onSaved,
-  children,
-}: {
+interface SpreadsheetCellProps {
   readonly surface: ErpEntitySurface;
   readonly field: ErpEntityField;
   readonly record: ErpRecord;
@@ -218,10 +207,43 @@ export function SpreadsheetCell({
   readonly rowsHeld: boolean;
   readonly onSaved: () => void;
   readonly children: ReactNode;
-}) {
+}
+
+/**
+ * Spreadsheet-grade inline quick-edit wrapper for table cells.
+ * Boolean fields render directly as 1-click toggle switches; non-editable
+ * cells bypass all hooks; other editable fields open an inline editor on
+ * double-click or `e`/`F2` with optimistic version check (412), rule-refusal
+ * messaging, and undo toast.
+ */
+export function SpreadsheetCell(props: SpreadsheetCellProps) {
+  if (props.field.type === 'boolean') {
+    return (
+      <BooleanCellToggle
+        surface={props.surface}
+        field={props.field}
+        record={props.record}
+        mayEdit={props.mayEdit}
+        rowsHeld={props.rowsHeld}
+        onSaved={props.onSaved}
+      />
+    );
+  }
+  if (!canInlineEditField(props.surface, props.field, props.record, props.mayEdit, props.rowsHeld)) {
+    return <>{props.children}</>;
+  }
+  return <EditableSpreadsheetCell {...props} />;
+}
+
+const EditableSpreadsheetCell = memo(function EditableSpreadsheetCell({
+  surface,
+  field,
+  record,
+  onSaved,
+  children,
+}: SpreadsheetCellProps) {
   const toast = useToast();
-  const { pushUndo, versions } = useErpUndo();
-  const editable = canInlineEditField(surface, field, record, mayEdit, rowsHeld);
+  const { pushUndo, versions } = useErpUndoActions();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const committingRef = useRef(false);
@@ -231,21 +253,6 @@ export function SpreadsheetCell({
   useEffect(() => {
     if (editing) inputRef.current?.focus();
   }, [editing]);
-
-  if (field.type === 'boolean') {
-    return (
-      <BooleanCellToggle
-        surface={surface}
-        field={field}
-        record={record}
-        mayEdit={mayEdit}
-        rowsHeld={rowsHeld}
-        onSaved={onSaved}
-      />
-    );
-  }
-
-  if (!editable) return <>{children}</>;
 
   const start = () => {
     setDraft(initialDraft(field, record[field.key]));
@@ -397,4 +404,4 @@ export function SpreadsheetCell({
       {children}
     </span>
   );
-}
+});
