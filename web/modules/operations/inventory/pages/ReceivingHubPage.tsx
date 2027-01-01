@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { PackageOpenIcon, PackagePlusIcon } from 'lucide-react';
 import { ErpTabbedPage } from '@erp/components/ErpTabbedPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 
 const ReceiveOrderPage = lazy(() => import('./ReceiveOrderPage'));
 const QuickReceivePage = lazy(() => import('./QuickReceivePage'));
@@ -13,6 +14,17 @@ export default function ReceivingHubPage() {
       eyebrow="Inventory"
       description="Receive goods from an approved purchase order or book direct stock receipts."
       icon={PackageOpenIcon}
+      actions={
+        <LogicFlowButton
+          target={{
+            kind: 'rule',
+            id: 'receiving.variance_policy',
+            title: 'Receiving variance policy',
+          }}
+        >
+          Variance policy flow
+        </LogicFlowButton>
+      }
       tabsLabel="Receiving views"
       tabs={[
         {

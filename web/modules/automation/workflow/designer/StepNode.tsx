@@ -10,6 +10,7 @@ import {
 import { cn, nodeText, RADIUS_CTRL, RADIUS_SHELL } from '@linearbits/sdk/ui';
 import { HANDLE_DOT_CLASS } from '@linearbits/design/canvasMetrics';
 import { useAutomationAccess } from '@erp/components/automationAccess';
+import { LogicFlowLink } from '@erp/components/LogicFlowButton';
 import { useLogicFlow, type LogicFlowTarget } from '@erp/components/logicFlowContext';
 import { KIND_TITLES } from '../lib/graph';
 import { exitsOf } from '../lib/stepKinds';
@@ -27,22 +28,18 @@ function NodeFlowLink({ target, title }: { readonly target: LogicFlowTarget; rea
   const flow = useLogicFlow();
   if (!flow.available || !access.rules) return null;
   return (
-    <div className="border-t border-edge px-3 py-1.5">
-      <button
-        type="button"
+    <div className="border-t border-edge px-3 py-1.5" onClick={(event) => event.stopPropagation()}>
+      <LogicFlowLink
+        target={target}
         className={cn(
           nodeText.xs,
           'nodrag nopan inline-flex items-center gap-1 font-medium text-[var(--eh-ink)] hover:underline',
         )}
         aria-label={`View logic flow for ${title}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          flow.openLogicFlow(target);
-        }}
       >
         <GitForkIcon aria-hidden="true" className="size-3 shrink-0" />
         <span>{target.kind === 'table' ? 'View decision tree' : 'View rule flow'}</span>
-      </button>
+      </LogicFlowLink>
     </div>
   );
 }

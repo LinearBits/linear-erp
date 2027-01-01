@@ -102,7 +102,11 @@ export default function LogicFlowDialog({
             onClick={onClose}
             icon={<ExternalLinkIcon className="size-3" aria-hidden="true" />}
           >
-            {active.kind === 'workflow' ? 'Open designer' : 'Open studio'}
+            {active.kind === 'workflow'
+              ? active.runId
+                ? 'Open run'
+                : 'Open designer'
+              : 'Open studio'}
           </ButtonLink>
         </div>
       }

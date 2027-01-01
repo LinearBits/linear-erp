@@ -28,6 +28,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -398,6 +399,20 @@ export default function TillApprovalsPage() {
       description="What cashiers asked a manager for at the till. Approving sends it to that till alone, for exactly the amount shown."
       actions={
         <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pos.overring.policy', title: 'POS overring policy' }}
+          >
+            Overring policy
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'sales.discount_approval',
+              title: 'Discount approval policy',
+            }}
+          >
+            Discount rule
+          </LogicFlowButton>
           <RecordAutomationBar entity="Sale" />
           <RefreshButton
             loading={requests.loading}
