@@ -400,6 +400,9 @@ func (s *DefaultService) GetPosInitData(ctx context.Context, req types.GetPosIni
 		payload.Register = reg
 	}
 	if mode == posModeRegisterOnly {
+		if whID, whErr := s.registerWarehouseID(ctx, resolved, payload.Register); whErr == nil {
+			payload.StockWarehouseID = whID
+		}
 		return &types.PosInitResponse{Success: true, Data: payload}, nil
 	}
 

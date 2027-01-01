@@ -71,3 +71,4 @@ func TestSavePosTerminalConfigCreatesAndMergesPreferences(t *testing.T) {
 		t.Fatal("negative safe_drop_threshold must be rejected")
 	}
 }
+

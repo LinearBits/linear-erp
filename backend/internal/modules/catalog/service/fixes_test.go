@@ -426,12 +426,14 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 		want      []string
 		listCalls int
 	}{
-		{"SHARED", false, []string{"product", "customer", "coupon"}, 6},
+		{"SHARED", false, []string{"product", "customer", "coupon"}, 9},
 		{"SHARED", true, []string{"product"}, 0},
-		{"CARD", false, []string{"customer"}, 6},
+		{"CARD", false, []string{"customer"}, 9},
 		{"CARD", true, []string{"customer"}, 2},
 		{"SN-7", true, []string{"serial"}, 1},
-		{"NOTHING", true, nil, 7},
+		{"SL-1001", true, []string{"sale"}, 8},
+		{"INV-2027-01", true, []string{"invoice"}, 10},
+		{"NOTHING", true, nil, 10},
 	} {
 		repo := &countingCatalogRepo{stubCatalogEntityRepo: &stubCatalogEntityRepo{list: map[string][]map[string]any{
 			"Customer": {
@@ -440,6 +442,8 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 			},
 			"Coupon":       {{"id": "co1", "code": "SHARED", "company_id": "c1"}},
 			"SerialNumber": {{"id": "s1", "serial": "SN-7", "status": "available", "product_id": "p1", "product_variant_id": "v1", "company_id": "c1"}},
+			"Sale":         {{"id": "sale-1", "sale_number": "SL-1001", "customer_name": "Mona", "company_id": "c1"}},
+			"Invoice":      {{"id": "inv-1", "invoice_number": "INV-2027-01", "customer_name": "Omar", "company_id": "c1"}},
 		}}}
 		svc := newFixesTestService(repo.stubCatalogEntityRepo, nil).(*DefaultService)
 		svc.repo, svc.authz = repo, viewOnly{}

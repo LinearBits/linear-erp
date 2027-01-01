@@ -250,6 +250,9 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 			return nil, err
 		}
 		if customer != nil {
+			if strings.TrimSpace(crud.Stringify(party["name"])) == "" {
+				party["name"] = strings.TrimSpace(crud.Stringify(conv.FirstNonNil(customer["full_name"], customer["name"], customer["company_name"])))
+			}
 			party["tax_id"] = crud.Stringify(conv.FirstNonNil(customer["tax_id"], customer["tax_number"]))
 		}
 	}

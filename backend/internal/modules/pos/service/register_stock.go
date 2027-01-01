@@ -19,6 +19,9 @@ func (s *DefaultService) registerWarehouseID(ctx context.Context, resolved tenan
 	if reg != nil && strings.TrimSpace(reg.WarehouseID) != "" {
 		return strings.TrimSpace(reg.WarehouseID), nil
 	}
+	if s.inventoryLookup == nil {
+		return "", nil
+	}
 	id, err := defaultwarehouse.ID(ctx, resolved.CompanyID, s.inventoryLookup.ListWarehouses)
 	if err != nil {
 		return "", logging.LogInfraErrorAndReturn(ctx, "pos.register_stock.warehouse_failed", "pos.service", "list_warehouses", err)
