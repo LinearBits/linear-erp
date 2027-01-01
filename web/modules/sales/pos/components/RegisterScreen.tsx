@@ -15,6 +15,7 @@ export function RegisterScreen({
   busy,
   view,
   onView,
+  cartSide = 'left',
   bar,
   above,
   products,
@@ -32,6 +33,7 @@ export function RegisterScreen({
   readonly busy: boolean;
   readonly view: RegisterView;
   readonly onView: (view: RegisterView) => void;
+  readonly cartSide?: 'left' | 'right' | undefined;
   readonly bar: ReactNode;
   /** A strip across the top of the screen (a table and its kitchen tickets). */
   readonly above?: ReactNode;
@@ -60,6 +62,7 @@ export function RegisterScreen({
       className="pos-register"
       data-erp-hue="emerald"
       data-view={view}
+      data-cart-side={cartSide}
       inert={busy}
       aria-busy={busy}
     >

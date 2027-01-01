@@ -18,6 +18,7 @@ import {
   type CartLine,
   type CartTotals,
   type LineTracks,
+  type TaxExemptOverride,
 } from '../lib/cart';
 import { newIdempotencyKey, roundMoney } from '../lib/checkout';
 import { isGiftCardLine, issuedGiftCards, type IssuedGiftCard } from '../lib/giftCardSale';
@@ -111,6 +112,8 @@ export function useCheckout({
   orderType,
   salesRepId = '',
   onlineOrder = null,
+  orderNote = '',
+  taxExemptOverride = null,
   kitchen,
   onCompleted,
   onRefused,
@@ -144,6 +147,10 @@ export function useCheckout({
   readonly salesRepId?: string | undefined;
   /** The online order this sale pays for. */
   readonly onlineOrder?: OnlineOrderRef | null | undefined;
+  /** Optional inline order note typed in the cart. */
+  readonly orderNote?: string | undefined;
+  /** Manager-approved order-level tax-exempt override. */
+  readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
   /** A hospitality order's tickets and table, kept with a sale that is queued offline. */
   readonly kitchen?: KitchenSettlement | undefined;
   /** Invoked once a sale is booked on the server with its confirmed `saleId`. */
@@ -211,6 +218,7 @@ export function useCheckout({
           orderType,
           salesRepId,
           onlineOrderId: onlineOrder?.id,
+          taxExemptOverride,
           formatAmount: money,
           idempotencyKey: '',
         })
@@ -275,6 +283,7 @@ export function useCheckout({
     const saleNotes = [
       onlineOrder ? `Online order ${onlineOrder.number}` : '',
       cartDiscount?.reason.trim() ? `Cart discount: ${cartDiscount.reason.trim()}` : '',
+      orderNote.trim(),
       notes.trim(),
     ]
       .filter(Boolean)

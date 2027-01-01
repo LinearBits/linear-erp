@@ -22,6 +22,7 @@ export interface CartDraft {
   readonly discount: CartDiscount | null;
   readonly customerId: string;
   readonly couponCode: string;
+  readonly note?: string | undefined;
   readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
@@ -48,6 +49,7 @@ export function serializeCartDraft(
     discount: draft.discount,
     customerId: draft.customerId,
     couponCode: draft.couponCode,
+    ...(draft.note?.trim() ? { note: draft.note.trim() } : {}),
     ...(draft.exchangeCredit ? { exchangeCredit: draft.exchangeCredit } : {}),
     ...(draft.table ? { table: draft.table } : {}),
     ...(draft.ticketIds && draft.ticketIds.length > 0 ? { ticketIds: draft.ticketIds } : {}),
@@ -112,6 +114,7 @@ export function useCartDraft({
     discount,
     customerId,
     couponCode,
+    note,
     exchangeCredit,
     table,
     ticketIds,
@@ -147,6 +150,7 @@ export function useCartDraft({
             discount,
             customerId,
             couponCode,
+            note,
             exchangeCredit,
             table,
             ticketIds,
@@ -169,6 +173,7 @@ export function useCartDraft({
     discount,
     customerId,
     couponCode,
+    note,
     exchangeCredit,
     table,
     ticketIds,

@@ -55,6 +55,8 @@ export interface ParkedCart {
   readonly discount: CartDiscount | null;
   /** The coupon typed on the sale, checked again when the cart is resumed. */
   readonly couponCode?: string | undefined;
+  /** Optional cashier note saved with the order or hold. */
+  readonly note?: string | undefined;
   /** The exchange this order is paid with; the server refuses credit spent meanwhile. */
   readonly exchangeCredit?: ParkedExchangeCredit | undefined;
   /** The table the order is on, so paying it after a resume still closes the table's check. */
@@ -175,6 +177,8 @@ function parseLine(raw: unknown): CartLine | null {
   const tracks =
     row['tracks'] === 'serial' || row['tracks'] === 'batch' ? row['tracks'] : undefined;
   const picks = tracks ? parsePicks(row['picks']) : undefined;
+  const isCustom = row['isCustom'] === true;
+  const taxable = typeof row['taxable'] === 'boolean' ? row['taxable'] : undefined;
   return {
     key: text(row['key']) || `${productId}:${variantId ?? ''}`,
     productId,
@@ -199,6 +203,8 @@ function parseLine(raw: unknown): CartLine | null {
     ...(bookingPrice !== undefined ? { bookingPrice } : {}),
     ...(tracks ? { tracks } : {}),
     ...(picks ? { picks } : {}),
+    ...(isCustom ? { isCustom: true } : {}),
+    ...(taxable !== undefined ? { taxable } : {}),
   };
 }
 
@@ -252,6 +258,7 @@ export function parkedOrderContext(
 ): Pick<
   ParkedCart,
   | 'couponCode'
+  | 'note'
   | 'exchangeCredit'
   | 'table'
   | 'ticketIds'
@@ -262,6 +269,7 @@ export function parkedOrderContext(
   if (!raw || typeof raw !== 'object') return {};
   const row = raw as Readonly<Record<string, unknown>>;
   const couponCode = text(row['couponCode']).trim();
+  const note = text(row['note']).trim();
   const exchangeCredit = parseExchangeCredit(row['exchangeCredit']);
   const table = parseTable(row['table']);
   const ticketIds = Array.isArray(row['ticketIds'])
@@ -272,6 +280,7 @@ export function parkedOrderContext(
   const onlineOrder = parseOnlineOrder(row['onlineOrder']);
   return {
     ...(couponCode ? { couponCode } : {}),
+    ...(note ? { note } : {}),
     ...(exchangeCredit ? { exchangeCredit } : {}),
     ...(table ? { table } : {}),
     ...(ticketIds.length > 0 ? { ticketIds } : {}),

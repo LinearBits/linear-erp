@@ -97,24 +97,14 @@ function lineDiscountsOf(
   ).lineDiscounts;
 }
 
-/**
- * What the till reads to price the sale in hand: the register's context, the
- * tax rates, the customer and their points/store credit, stock levels, active
- * promotions, the accepted tenders, and the server's price for every line,
- * folded into the cart's totals. A gift card line is priced at the amount it
- * loads: it is not a catalog product, and no promotion or discount touches it.
- * With the server out of reach a line keeps the last price the server gave it
- * here, else its catalog price, so the shop goes on selling (`offlinePrices`);
- * the server prices the sale again when it syncs and holds one that differs.
- * While a changed cart is priced, `estimate` holds its figures at those same
- * last known prices, to look at; only `totals` and `units` are ever charged.
- */
+/** Prices the active till cart from register context, tax rates, customer rules, stock, and promos. */
 export function useTillPricing({
   registerId,
   customerId,
   lines,
   cartDiscount,
   couponCode = '',
+  taxExemptOverride = false,
   onlineOrder = false,
   serviceCharge = null,
   companyCurrency,
@@ -125,6 +115,7 @@ export function useTillPricing({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
+  readonly taxExemptOverride?: boolean | undefined;
   /** The cart came from the online page, which a rule on promotions may treat on its own. */
   readonly onlineOrder?: boolean | undefined;
   /** What this order's type adds (`serviceChargeOn`). */
@@ -170,7 +161,10 @@ export function useTillPricing({
     acceptedTenders(registerId, signal),
   );
   const warehouseId = warehouseIdOf(registerContext.data?.ctx);
-  const catalogLines = useMemo(() => lines.filter((l) => !isGiftCardLine(l)), [lines]);
+  const catalogLines = useMemo(
+    () => lines.filter((l) => !isGiftCardLine(l) && !l.isCustom),
+    [lines],
+  );
   const cartProducts = useMemo(() => catalogLines.map((l) => l.productId), [catalogLines]);
   const stock = useRegisterStock(warehouseId, shownProducts, cartProducts);
   const priceKey = catalogLines.length
@@ -238,7 +232,7 @@ export function useTillPricing({
   const taxRates: SaleTaxRates | undefined = rates.data;
   const currency = taxRates?.currency || companyCurrency || '';
   const decimals = currencyDecimals(currency);
-  const exempt = customer.data?.['tax_exempt'] === true;
+  const exempt = taxExemptOverride || customer.data?.['tax_exempt'] === true;
   const chargePct = serviceCharge?.pct ?? 0;
   const chargeTaxed = serviceCharge?.taxed === true;
   const orderCharge = useMemo(
@@ -273,6 +267,10 @@ export function useTillPricing({
         nextUnits.push(line.giftCard.amount);
         continue;
       }
+      if (line.isCustom) {
+        nextUnits.push(line.listPrice ?? 0);
+        continue;
+      }
       const priced = rows[row] ?? {};
       row += 1;
       const catalogPrice = Number(priced.final_price);
@@ -289,7 +287,7 @@ export function useTillPricing({
     if (!resolvedUnits || 'problem' in resolvedUnits) return null;
     const out: { line: CartLine; unit: number; at: number }[] = [];
     lines.forEach((line, i) => {
-      if (!line.giftCard) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
+      if (!line.giftCard && !line.isCustom) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
     });
     return out;
   }, [resolvedUnits, lines]);
@@ -496,6 +494,7 @@ export function useTillPricing({
     const answered = resolvedUnits && 'units' in resolvedUnits ? resolvedUnits.units : null;
     const known = lines.map((line, i) => {
       if (line.giftCard) return line.giftCard.amount;
+      if (line.isCustom) return line.listPrice ?? 0;
       const settled = answered?.[i];
       if (settled !== undefined) return settled;
       const saved = lastKnownPrice(line);

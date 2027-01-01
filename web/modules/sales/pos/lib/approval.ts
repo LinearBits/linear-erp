@@ -22,6 +22,7 @@ type ApprovalAction =
   | 'close_session_with_variance'
   | 'force_close_session'
   | 'cash_out'
+  | 'tax_exempt_override'
   | 'return_window_override'
   | 'discard_offline_sale'
   | 'resolve_offline_return';
@@ -37,6 +38,7 @@ const TOKEN_FIELD: Readonly<Record<ApprovalAction, string>> = {
   close_session_with_variance: 'approval_token',
   force_close_session: 'approval_token',
   cash_out: 'approval_token',
+  tax_exempt_override: 'tax_exempt_approval_token',
   return_window_override: 'window_override_token',
   discard_offline_sale: 'approval_token',
   resolve_offline_return: 'approval_token',
@@ -52,6 +54,7 @@ const TITLES: Readonly<Record<ApprovalAction, string>> = {
   close_session_with_variance: 'Approve drawer difference',
   force_close_session: 'Force-close a till',
   cash_out: 'Approve cash paid out',
+  tax_exempt_override: 'Approve tax-exempt override',
   return_window_override: 'Return after the return window',
   discard_offline_sale: 'Discard an offline sale',
   resolve_offline_return: 'Settle an offline return',

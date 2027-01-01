@@ -1,26 +1,23 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   CalendarCheckIcon,
-  ChevronDownIcon,
   GiftIcon,
   PackageCheckIcon,
   PauseCircleIcon,
   PercentIcon,
-  SparklesIcon,
+  PlusCircleIcon,
+  ShieldCheckIcon,
+  StickyNoteIcon,
   TagIcon,
   Trash2Icon,
-  UserIcon,
-  UserPlusIcon,
   XIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Field, focusRing, TextInput } from '@linearbits/sdk/ui';
-import { countOf } from '@erp/kit/format';
-import { RefPicker } from '@erp/components/RefPicker';
-import type { CartDiscount, CartLine, CartTotals } from '../lib/cart';
+import { Btn, chromeText, cn, EmptyState, TextInput } from '@linearbits/sdk/ui';
+import type { CartDiscount, CartLine, CartTotals, TaxExemptOverride } from '../lib/cart';
 import type { PriceEstimate } from '../lib/useTillPricing';
 import type { PadKey } from '../lib/keypad';
 import type { AppliedPromotionMatch } from '../lib/posApi';
-import { POINTS_NOT_REDEEMABLE, pointsRedeemable } from '../lib/tender';
+import { CartCustomerBar } from './CartCustomerBar';
 import { CustomerQuickCreateSheet } from './CustomerQuickCreateSheet';
 import { GiftCardCartLine } from './GiftCardSale';
 import { OrderAction } from './OrderAction';
@@ -32,9 +29,10 @@ import type { TillLoyalty } from './PaymentSheet';
 const BOTH = { cash: true, card: true } as const;
 
 /**
- * The order being rung up: customer, lines, discounts, and totals, then the
- * number pad and the ways to pay. The parts below the lines never move, so the
- * pay buttons are always under the same finger.
+ * Compact Precision Retail Cockpit cart pane: 1-line customer/loyalty strip,
+ * spacious scrollable order lines with inline quick-edit, tight horizontal
+ * action bar (+ Custom, Discount, Coupon, Tax-exempt, Note, Park, Clear),
+ * totals, and Fast Exact Cash + Pay bar with collapsible keypad.
  */
 export function CartPanel({
   lines,
@@ -44,7 +42,10 @@ export function CartPanel({
   estimate = null,
   cartDiscount,
   customerId,
+  customerName,
   exempt,
+  taxExemptOverride = null,
+  orderNote = '',
   loyalty,
   storeCreditBalance = 0,
   appliedPromotions = [],
@@ -58,6 +59,8 @@ export function CartPanel({
   offlinePrices = false,
   pricing,
   payWaiting = false,
+  fastCashEligible = false,
+  fastCashBusy = false,
   accepted = BOTH,
   money,
   selectedKey = null,
@@ -65,14 +68,21 @@ export function CartPanel({
   keypad = null,
   onSelect,
   onCustomer,
+  onInspectCustomer,
   onCoupon,
+  onOrderNote,
+  onTaxExempt,
+  onClearTaxExempt,
   onClearExchange,
   onQuantity,
   onRemoveLine,
+  onDuplicateLine,
+  onSwapVariant,
   onMeasure,
   onEditLine,
   onEditModifiers,
   trackingOf,
+  onAddCustomItem,
   onCartDiscount,
   onGiftCard,
   onBooking,
@@ -81,48 +91,40 @@ export function CartPanel({
   soldBy,
   onPark,
   onClear,
+  onFastCash,
+  onToggleKeypad,
   onPay,
 }: {
   readonly lines: readonly CartLine[];
   readonly units: readonly number[];
-  /** What the till's warehouse holds of a line's item; undefined when stock is not kept for it. */
   readonly stockOf?: ((line: CartLine) => number | undefined) | undefined;
   readonly totals: CartTotals | null;
-  /** The figures at the last known prices while `totals` is still being worked out. */
   readonly estimate?: PriceEstimate | null | undefined;
   readonly cartDiscount: CartDiscount | null;
   readonly customerId: string;
+  readonly customerName?: string | undefined;
   readonly exempt: boolean;
+  readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
+  readonly orderNote?: string | undefined;
   readonly loyalty: TillLoyalty | null;
   readonly storeCreditBalance?: number | undefined;
   readonly appliedPromotions?: readonly AppliedPromotionMatch[] | undefined;
   readonly couponCode?: string | undefined;
   readonly promoProblem?: string | null | undefined;
-  readonly exchangeCredit?:
-    | {
-        readonly amount: number;
-        readonly returnNumber: string;
-      }
-    | null
-    | undefined;
-  /** What the guest of the online order in the cart paid on the ordering page. */
+  readonly exchangeCredit?: { readonly amount: number; readonly returnNumber: string } | null | undefined;
   readonly prepaid?: number | undefined;
   readonly hospitalityMode?: boolean | undefined;
   readonly pricesIncludeTax: boolean;
   readonly problem: string | null;
-  /** The server is out of reach: the prices are the last ones this till saw. */
   readonly offlinePrices?: boolean | undefined;
   readonly pricing: boolean;
-  /** A pay button was pressed while the prices were loading: payment opens once they are in. */
   readonly payWaiting?: boolean | undefined;
-  /** The quick ways to pay this register takes. */
+  readonly fastCashEligible?: boolean | undefined;
+  readonly fastCashBusy?: boolean | undefined;
   readonly accepted?: { readonly cash: boolean; readonly card: boolean } | undefined;
   readonly money: (n: number) => string;
-  /** The line the number pad acts on. */
   readonly selectedKey?: string | null | undefined;
-  /** A half-typed quantity of the selected line. */
   readonly typing?: string | null | undefined;
-  /** The number pad; null when hidden. */
   readonly keypad?:
     | {
         readonly enabled: boolean;
@@ -133,61 +135,46 @@ export function CartPanel({
     | undefined;
   readonly onSelect?: ((key: string) => void) | undefined;
   readonly onCustomer: (id: string) => void;
+  readonly onInspectCustomer?: (() => void) | undefined;
   readonly onCoupon?: ((code: string) => void) | undefined;
+  readonly onOrderNote?: ((note: string) => void) | undefined;
+  readonly onTaxExempt?: (() => void) | undefined;
+  readonly onClearTaxExempt?: (() => void) | undefined;
   readonly onClearExchange?: (() => void) | undefined;
   readonly onQuantity: (key: string, quantity: number) => void;
-  /** Takes a line off; without it the quantity goes to zero. */
   readonly onRemoveLine?: ((key: string) => void) | undefined;
-  /** Asks for the weight of a line sold by weight. */
+  readonly onDuplicateLine?: ((key: string) => void) | undefined;
+  readonly onSwapVariant?: ((key: string) => void) | undefined;
   readonly onMeasure?: ((key: string) => void) | undefined;
   readonly onEditLine: (key: string, what?: LineEdit) => void;
   readonly onEditModifiers?: ((key: string) => void) | undefined;
   readonly trackingOf?:
     | ((line: CartLine) => ComponentProps<typeof OrderLine>['tracking'])
     | undefined;
+  readonly onAddCustomItem?: (() => void) | undefined;
   readonly onCartDiscount: () => void;
-  /** Sell or top up a gift card; absent when the shop does not sell them. */
   readonly onGiftCard?: (() => void) | undefined;
-  /** Opens the customer's bookings to charge one; undefined without a customer or bookings. */
   readonly onBooking?: (() => void) | undefined;
-  /** Sets the goods aside for a customer who pays in parts; absent when the shop does not. */
   readonly onSetAside?: (() => void) | undefined;
-  /** Why gift cards cannot be sold right now (the till is offline). */
   readonly giftCardBlocked?: string | null | undefined;
-  /** Asks who sold the order (`SoldByField`), on a till that does. */
   readonly soldBy?: ReactNode;
   readonly onPark: () => void;
   readonly onClear: () => void;
+  readonly onFastCash?: (() => void) | undefined;
+  readonly onToggleKeypad?: (() => void) | undefined;
   readonly onPay: (method?: PayWith) => void;
 }) {
   const [creatingCustomer, setCreatingCustomer] = useState(false);
-  const [customerOpen, setCustomerOpen] = useState(false);
-  const customerInput = useRef<HTMLInputElement>(null);
-  const customerTrigger = useRef<HTMLButtonElement>(null);
-  const focusAfterToggle = useRef(false);
   const [couponDraft, setCouponDraft] = useState(couponCode);
   const [couponOpen, setCouponOpen] = useState(false);
-  useEffect(() => {
-    if (!focusAfterToggle.current) return;
-    focusAfterToggle.current = false;
-    const control = customerOpen ? customerInput.current : customerTrigger.current;
-    control?.focus();
-  }, [customerOpen]);
+  const [noteOpen, setNoteOpen] = useState(false);
 
-  function toggleCustomerPicker() {
-    focusAfterToggle.current = true;
-    setCustomerOpen((open) => !open);
-  }
-
-  // The code on the sale changes outside this box too: a scan, a resumed cart, the next shopper.
   const [couponShown, setCouponShown] = useState(couponCode);
   if (couponShown !== couponCode) {
     setCouponShown(couponCode);
     setCouponDraft(couponCode);
   }
   const empty = lines.length === 0;
-  // While a changed order is priced again it shows what it should come to at the last known
-  // prices, or failing that its last figures, dimmed: never charged, and never blank.
   const settled = estimate ? null : totals;
   const [last, setLast] = useState<{
     readonly totals: CartTotals;
@@ -196,6 +183,7 @@ export function CartPanel({
   if (empty) {
     if (last) setLast(null);
     if (couponOpen) setCouponOpen(false);
+    if (noteOpen) setNoteOpen(false);
   } else if (settled && last?.totals !== settled) {
     const byLine = new Map<string, CartTotals['lines'][number]>();
     lines.forEach((line, i) => {
@@ -207,128 +195,27 @@ export function CartPanel({
   const shown = settled ?? estimate?.totals ?? (pricing ? (last?.totals ?? null) : null);
   const updating = !empty && pricing;
   const showCoupon = !!onCoupon && !empty && (couponOpen || !!couponCode || !!promoProblem);
+  const showOrderNote = !!onOrderNote && !empty && (noteOpen || Boolean(orderNote.trim()));
   const selected = lines.find((line) => line.key === selectedKey);
 
   return (
     <section aria-label="Sale" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 flex-col gap-2 border-b border-edge p-3">
-        {customerOpen || Boolean(customerId) ? (
-          <Field label="Customer">
-            <div className="flex items-center gap-1.5">
-              <div className="min-w-0 flex-1">
-                <RefPicker
-                  entity="Customer"
-                  name="customer_id"
-                  value={customerId}
-                  onChange={onCustomer}
-                  inputRef={customerInput}
-                  placeholder="Walk-in customer"
-                />
-              </div>
-              <Btn
-                size="sm"
-                variant="ghost"
-                className="min-h-10 shrink-0 border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)] pointer-coarse:min-h-11"
-                icon={<UserPlusIcon className="size-3.5" />}
-                title="Create a new customer"
-                aria-label="New customer"
-                onClick={() => setCreatingCustomer(true)}
-              >
-                New
-              </Btn>
-              {!customerId && (
-                <button
-                  type="button"
-                  tabIndex={0}
-                  onClick={toggleCustomerPicker}
-                  aria-label="Collapse customer picker"
-                  className={cn(
-                    focusRing,
-                    'grid size-8 shrink-0 place-items-center rounded border border-edge text-ink3 hover:border-[var(--eh-line)] hover:bg-panel2 hover:text-ink pointer-coarse:size-11',
-                  )}
-                >
-                  <XIcon aria-hidden="true" className="size-3.5" />
-                </button>
-              )}
-            </div>
-          </Field>
-        ) : (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              tabIndex={0}
-              ref={customerTrigger}
-              onClick={toggleCustomerPicker}
-              aria-expanded={false}
-              className={cn(
-                chromeText.sm,
-                focusRing,
-                'inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-2.5 text-start font-medium text-ink transition-[color,background-color,border-color,transform] duration-150 hover:border-[var(--eh-line)] hover:bg-panel2 active:scale-[0.99] pointer-coarse:min-h-11 motion-reduce:transition-none',
-              )}
-            >
-              <UserIcon aria-hidden="true" className="size-4 shrink-0 text-ink3" />
-              <span className="truncate">Walk-in customer</span>
-              <ChevronDownIcon aria-hidden="true" className="ms-auto size-3.5 shrink-0 text-ink3" />
-            </button>
-            <Btn
-              size="sm"
-              variant="ghost"
-              className="min-h-10 shrink-0 border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)] pointer-coarse:min-h-11"
-              icon={<UserPlusIcon className="size-3.5" />}
-              title="Create a new customer"
-              aria-label="New customer"
-              onClick={() => setCreatingCustomer(true)}
-            >
-              New
-            </Btn>
-          </div>
-        )}
-        {soldBy}
-        {(exempt || loyalty || storeCreditBalance > 0) && (
-          <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink3')}>
-            {exempt && <span>Tax exempt: no tax is charged.</span>}
-            {loyalty && (
-              <span className="inline-flex items-center gap-1 text-[var(--eh-ink)]">
-                <SparklesIcon aria-hidden="true" className="size-3" />
-                {countOf(loyalty.points, 'point')}
-                {loyalty.tier ? ` · ${loyalty.tier}` : ''}
-                {loyalty.points > 0
-                  ? pointsRedeemable(loyalty.rate)
-                    ? ` · worth ${money(loyalty.points * loyalty.rate)}`
-                    : ` · ${POINTS_NOT_REDEEMABLE}`
-                  : ''}
-              </span>
-            )}
-            {storeCreditBalance > 0 && (
-              <span className="rounded bg-[var(--eh-soft)] px-1.5 py-0.5 font-medium text-[var(--eh-ink)] tabular-nums">
-                Credit {money(storeCreditBalance)}
-              </span>
-            )}
-          </p>
-        )}
-        {exchangeCredit && (
-          <div
-            className={cn(
-              chromeText.xs,
-              'flex items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-well px-2.5 py-1.5 text-ink',
-            )}
-          >
-            <span>
-              Exchange credit from <strong>{exchangeCredit.returnNumber}</strong>:{' '}
-              <strong className="erp-num">{money(exchangeCredit.amount)}</strong>
-            </span>
-            {onClearExchange && (
-              <Btn
-                size="xs"
-                variant="quiet"
-                icon={<XIcon className="size-3" />}
-                aria-label="Remove exchange credit"
-                onClick={onClearExchange}
-              />
-            )}
-          </div>
-        )}
-      </div>
+      <CartCustomerBar
+        customerId={customerId}
+        customerName={customerName}
+        exempt={exempt}
+        taxExemptOverride={taxExemptOverride}
+        loyalty={loyalty}
+        storeCreditBalance={storeCreditBalance}
+        exchangeCredit={exchangeCredit}
+        soldBy={soldBy}
+        money={money}
+        onCustomer={onCustomer}
+        onNewCustomer={() => setCreatingCustomer(true)}
+        onInspectCustomer={onInspectCustomer}
+        onClearTaxExempt={onClearTaxExempt}
+        onClearExchange={onClearExchange}
+      />
       {empty ? (
         <div className="grid min-h-0 flex-1 place-items-center overflow-y-auto p-3">
           <EmptyState
@@ -336,6 +223,18 @@ export function CartPanel({
             illustration="empty-table"
             title="The cart is empty"
             hint="Tap a product, scan its barcode, or search for it."
+            action={
+              onAddCustomItem ? (
+                <Btn
+                  size="xs"
+                  variant="ghost"
+                  icon={<PlusCircleIcon className="size-3.5" />}
+                  onClick={onAddCustomItem}
+                >
+                  Add custom item
+                </Btn>
+              ) : undefined
+            }
           />
         </div>
       ) : (
@@ -374,6 +273,10 @@ export function CartPanel({
                 onSelect={() => (onSelect ? onSelect(line.key) : onEditLine(line.key))}
                 onQuantity={(quantity) => onQuantity(line.key, quantity)}
                 onRemove={remove}
+                onDuplicate={onDuplicateLine ? () => onDuplicateLine(line.key) : undefined}
+                onSwapVariant={
+                  line.variantId && onSwapVariant ? () => onSwapVariant(line.key) : undefined
+                }
                 onMeasure={onMeasure ? () => onMeasure(line.key) : undefined}
                 onEdit={(what) => onEditLine(line.key, what)}
                 onModifiers={onEditModifiers ? () => onEditModifiers(line.key) : undefined}
@@ -383,25 +286,34 @@ export function CartPanel({
           })}
         </ul>
       )}
-      <div className="flex shrink-0 flex-col gap-2.5 border-t border-edge bg-panel/40 p-3">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-edge bg-panel/40 px-2.5 py-2">
         {problem && !empty && (
-          <p role="alert" className={cn(chromeText.sm, 'm-0 text-bad')}>
+          <p role="alert" className={cn(chromeText.xs, 'm-0 text-bad')}>
             {problem}
           </p>
         )}
         {offlinePrices && !problem && !empty && (
-          <p role="status" className={cn(chromeText.sm, 'm-0 text-warn')}>
-            No connection: using the last known prices. The sale syncs when you are back online.
+          <p role="status" className={cn(chromeText.xs, 'm-0 text-warn')}>
+            No connection: using last known prices. Sale syncs once back online.
           </p>
         )}
         {onGiftCard && giftCardBlocked && (
           <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{giftCardBlocked}</p>
         )}
-        <div role="group" aria-label="Order actions" className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Order actions" className="flex flex-wrap gap-1">
+          {onAddCustomItem && (
+            <OrderAction
+              label="Custom"
+              icon={<PlusCircleIcon aria-hidden="true" className="size-3.5" />}
+              title="Add an open-price custom item or misc fee"
+              onClick={onAddCustomItem}
+            />
+          )}
           <OrderAction
             label="Discount"
-            icon={<PercentIcon aria-hidden="true" className="size-4" />}
-            title="Discount the whole order"
+            icon={<PercentIcon aria-hidden="true" className="size-3.5" />}
+            title="Discount the whole order (F5)"
+            shortcut="F5"
             active={cartDiscount ? true : undefined}
             disabled={empty}
             onClick={onCartDiscount}
@@ -409,16 +321,36 @@ export function CartPanel({
           {onCoupon && (
             <OrderAction
               label="Coupon"
-              icon={<TagIcon aria-hidden="true" className="size-4" />}
+              icon={<TagIcon aria-hidden="true" className="size-3.5" />}
               active={couponCode ? true : undefined}
               disabled={empty}
               onClick={() => setCouponOpen((open) => !open)}
             />
           )}
+          {onTaxExempt && (
+            <OrderAction
+              label="Tax exempt"
+              icon={<ShieldCheckIcon aria-hidden="true" className="size-3.5" />}
+              title="Override order tax exemption (manager PIN required)"
+              active={taxExemptOverride ? true : undefined}
+              disabled={empty}
+              onClick={onTaxExempt}
+            />
+          )}
+          {onOrderNote && (
+            <OrderAction
+              label="Note"
+              icon={<StickyNoteIcon aria-hidden="true" className="size-3.5" />}
+              title="Add a note on this sale"
+              active={orderNote.trim() ? true : undefined}
+              disabled={empty}
+              onClick={() => setNoteOpen((open) => !open)}
+            />
+          )}
           {onGiftCard && (
             <OrderAction
               label="Gift card"
-              icon={<GiftIcon aria-hidden="true" className="size-4" />}
+              icon={<GiftIcon aria-hidden="true" className="size-3.5" />}
               title={giftCardBlocked ?? 'Sell or top up a gift card'}
               disabled={!!giftCardBlocked}
               onClick={onGiftCard}
@@ -427,7 +359,7 @@ export function CartPanel({
           {onBooking && (
             <OrderAction
               label="Booking"
-              icon={<CalendarCheckIcon aria-hidden="true" className="size-4" />}
+              icon={<CalendarCheckIcon aria-hidden="true" className="size-3.5" />}
               title="Charge one of this customer's bookings"
               onClick={onBooking}
             />
@@ -435,7 +367,7 @@ export function CartPanel({
           {onSetAside && (
             <OrderAction
               label="Set aside"
-              icon={<PackageCheckIcon aria-hidden="true" className="size-4" />}
+              icon={<PackageCheckIcon aria-hidden="true" className="size-3.5" />}
               title="Hold these goods for a customer who pays for them in parts"
               disabled={empty}
               onClick={onSetAside}
@@ -443,7 +375,7 @@ export function CartPanel({
           )}
           <OrderAction
             label="Park"
-            icon={<PauseCircleIcon aria-hidden="true" className="size-4" />}
+            icon={<PauseCircleIcon aria-hidden="true" className="size-3.5" />}
             title="Park this order and serve the next shopper (F4)"
             shortcut="F4"
             disabled={empty}
@@ -451,7 +383,7 @@ export function CartPanel({
           />
           <OrderAction
             label="Clear"
-            icon={<Trash2Icon aria-hidden="true" className="size-4" />}
+            icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
             disabled={empty}
             onClick={onClear}
           />
@@ -471,11 +403,14 @@ export function CartPanel({
               aria-label="Coupon code"
               autoComplete="off"
               autoFocus={couponOpen && !couponCode}
-              className="min-w-0 flex-1"
+              className="h-8 min-w-0 flex-1 text-xs"
             />
-            <Btn type="submit">Apply</Btn>
+            <Btn size="xs" type="submit">
+              Apply
+            </Btn>
             {couponCode && (
               <Btn
+                size="xs"
                 variant="quiet"
                 aria-label="Clear coupon"
                 icon={<XIcon className="size-3.5" />}
@@ -488,8 +423,31 @@ export function CartPanel({
             )}
           </form>
         )}
+        {showOrderNote && (
+          <div className="flex items-center gap-1.5">
+            <TextInput
+              value={orderNote}
+              onChange={(e) => onOrderNote(e.target.value)}
+              placeholder="Order note (printed on receipt)…"
+              aria-label="Order note"
+              autoComplete="off"
+              autoFocus={noteOpen && !orderNote}
+              className="h-8 min-w-0 flex-1 text-xs"
+            />
+            <Btn
+              size="xs"
+              variant="quiet"
+              aria-label="Hide order note"
+              icon={<XIcon className="size-3.5" />}
+              onClick={() => {
+                if (!orderNote.trim()) setNoteOpen(false);
+                else onOrderNote('');
+              }}
+            />
+          </div>
+        )}
         {appliedPromotions.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1">
             {appliedPromotions.map((p) => (
               <span
                 key={`${p.promotion_id}:${p.coupon_code ?? ''}`}
@@ -511,7 +469,7 @@ export function CartPanel({
         )}
         <div
           aria-busy={(!empty && (updating || !settled)) || undefined}
-          className={cn('flex flex-col gap-1.5', !empty && (updating || !settled) && 'opacity-60')}
+          className={cn('flex flex-col gap-1', !empty && (updating || !settled) && 'opacity-60')}
         >
           <OrderFigures
             totals={empty ? null : shown}
@@ -520,8 +478,8 @@ export function CartPanel({
             pricesIncludeTax={pricesIncludeTax}
             money={money}
           />
-          <p className="m-0 flex items-baseline justify-between gap-3 border-t border-edge/70 pt-2">
-            <span className={cn(chromeText.title, 'text-ink')}>
+          <p className="m-0 flex items-baseline justify-between gap-3 border-t border-edge/70 pt-1.5">
+            <span className={cn(chromeText.sm, 'font-semibold text-ink')}>
               Total
               <span
                 aria-hidden="true"
@@ -536,7 +494,7 @@ export function CartPanel({
             </span>
             <strong
               className={cn(
-                'text-2xl leading-tight font-semibold tracking-tight tabular-nums',
+                'text-xl leading-tight font-semibold tracking-tight tabular-nums',
                 empty ? 'text-ink3' : 'text-ink',
               )}
             >
@@ -560,7 +518,11 @@ export function CartPanel({
           updating={updating}
           disabled={empty || (!totals && !pricing)}
           waiting={payWaiting}
+          fastCashEligible={fastCashEligible}
+          fastCashBusy={fastCashBusy}
+          onFastCash={onFastCash}
           keypad={keypad ? { ...keypad, line: selected?.name ?? '' } : null}
+          onToggleKeypad={onToggleKeypad}
           onPay={onPay}
         />
       </div>

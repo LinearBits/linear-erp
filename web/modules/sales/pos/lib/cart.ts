@@ -80,6 +80,55 @@ export interface CartLine {
   readonly tracks?: LineTracks | undefined;
   /** The serial numbers or batches chosen by hand. */
   readonly picks?: LinePicks | undefined;
+  /** Ad-hoc non-inventory custom/misc line rung up at the till. */
+  readonly isCustom?: boolean | undefined;
+  /** Whether a custom line is taxable at the company standard rate (default true). */
+  readonly taxable?: boolean | undefined;
+}
+
+export interface TaxExemptOverride {
+  readonly reason: string;
+  readonly certificate: string;
+  readonly approvalToken: string;
+}
+
+/** Creates an ad-hoc custom/open-price line with a unique key. */
+export function customCartLine(input: {
+  readonly name: string;
+  readonly unitPrice: number;
+  readonly quantity?: number | undefined;
+  readonly taxable?: boolean | undefined;
+  readonly note?: string | undefined;
+}): CartLine {
+  const id = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  const taxable = input.taxable !== false;
+  return {
+    key: `custom:${id}`,
+    productId: '',
+    name: input.name.trim(),
+    quantity: input.quantity && input.quantity > 0 ? input.quantity : 1,
+    listPrice: input.unitPrice,
+    tax: taxable ? null : { rate: 0, category: 'exempt' },
+    isCustom: true,
+    taxable,
+    ...(input.note?.trim() ? { note: input.note.trim() } : {}),
+  };
+}
+
+/** Duplicates a cart line (bumps qty by 1 for regular SKU, or clones custom/distinct line). */
+export function duplicateCartLine(lines: readonly CartLine[], key: string): readonly CartLine[] {
+  const target = lines.find((l) => l.key === key);
+  if (!target || target.giftCard || target.appointmentId || target.tracks === 'serial') return lines;
+  if (target.isCustom) {
+    const clone: CartLine = {
+      ...target,
+      key: `custom:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      quantity: 1,
+    };
+    const idx = lines.findIndex((l) => l.key === key);
+    return [...lines.slice(0, idx + 1), clone, ...lines.slice(idx + 1)];
+  }
+  return addToCart(lines, target, 1);
 }
 
 export function cartLineSignatureKey(
