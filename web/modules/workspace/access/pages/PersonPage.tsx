@@ -96,9 +96,11 @@ function Member({ userId }: { readonly userId: string }) {
   const [editingRole, setEditingRole] = useState<AssignmentRow | null>(null);
   const [addingRole, setAddingRole] = useState(false);
 
-  const { user, email, companies, roles, sessions } = usePersonResources(userId, {
+  const canEmployees = can('employees:view');
+  const { user, email, employee, companies, roles, sessions } = usePersonResources(userId, {
     canRoles,
     canSessions,
+    canEmployees,
   });
   const name = user.data?.full_name?.trim() || email.split('@')[0] || 'Member';
   const assignmentsLink = `${erpModulePath('access', 'assignments')}?q=${encodeURIComponent(email)}`;
@@ -134,23 +136,22 @@ function Member({ userId }: { readonly userId: string }) {
   const everywhere = !sessions.data?.truncated && targets.length === activeSessions.length;
   const now = new Date();
   const activeRoles = roleRows.filter((r) => assignmentState(r, now) === 'active').length;
-  const employeeId = user.data?.employee_id?.trim() ?? '';
-  const positionLine = [user.data?.position, user.data?.department_name].filter(Boolean).join(' · ');
+  const employeeId = user.data?.employee_id?.trim() || employee.data?.id || '';
+  const jobTitle = user.data?.position || employee.data?.job_title || '';
+  const positionLine = [jobTitle, user.data?.department_name].filter(Boolean).join(' · ');
   const relatedLinks: SmartButtonItem[] = user.data
     ? [
-        ...(can('employees:view')
-          ? [
-              {
-                key: 'hr-profile',
-                icon: BriefcaseIcon,
-                label: employeeId ? 'HR Profile' : 'HR Directory',
-                value: user.data.position || (employeeId ? 'Linked' : 'Browse'),
-                to: employeeId
-                  ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employeeId)}`
-                  : `${erpModulePath('hr', 'employees')}?q=${encodeURIComponent(email)}`,
-                hue: hueForCategory('People'),
-              },
-            ]
+        ...(canEmployees
+          ? [{
+              key: 'hr-profile',
+              icon: BriefcaseIcon,
+              label: employeeId ? 'HR Profile' : 'HR Directory',
+              value: jobTitle || (employeeId ? 'Linked' : 'Browse'),
+              to: employeeId
+                ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employeeId)}`
+                : `${erpModulePath('hr', 'employees')}?q=${encodeURIComponent(email)}`,
+              hue: hueForCategory('People'),
+            }]
           : []),
         ...(canRoles && email
           ? [

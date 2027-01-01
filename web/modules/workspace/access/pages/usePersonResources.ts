@@ -1,4 +1,4 @@
-import { callErpFunction } from '@erp-platform/api/client';
+import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { collectPages } from '@erp/kit/collectPages';
 import { readAssignmentDirectory } from '../lib/assignments';
@@ -61,12 +61,38 @@ export async function loadPersonSessions(userId: string, email: string, signal: 
 
 export function usePersonResources(
   userId: string,
-  { canRoles, canSessions }: { readonly canRoles: boolean; readonly canSessions: boolean },
+  {
+    canRoles,
+    canSessions,
+    canEmployees = false,
+  }: {
+    readonly canRoles: boolean;
+    readonly canSessions: boolean;
+    readonly canEmployees?: boolean;
+  },
 ) {
   const user = useReviewResource(userId ? `access:person:${userId}` : null, (signal) =>
     callErpFunction<UserRecord | null>('getUser', { user_id: userId }, signal),
   );
   const email = user.data?.email?.trim() ?? '';
+  const linkedEmployeeId = user.data?.employee_id?.trim() ?? '';
+  const employee = useReviewResource(
+    canEmployees && userId && !linkedEmployeeId ? `access:person:${userId}:employee` : null,
+    async (signal) => {
+      const page = await listEntities('Employee', {
+        size: 1,
+        filter: { user_id: userId },
+        fields: ['id', 'job_title'],
+        signal,
+      });
+      const row = page.items[0];
+      if (!row?.id) return null;
+      return {
+        id: String(row.id),
+        job_title: typeof row['job_title'] === 'string' ? row['job_title'] : '',
+      };
+    },
+  );
   const companies = useReviewResource(
     userId ? `access:person:${userId}:companies` : null,
     (signal) =>
@@ -84,5 +110,5 @@ export function usePersonResources(
     canSessions && email ? `access:person:${userId}:sessions` : null,
     (signal) => loadPersonSessions(userId, email, signal),
   );
-  return { user, email, companies, roles, sessions };
+  return { user, email, employee, companies, roles, sessions };
 }

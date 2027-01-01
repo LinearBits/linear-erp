@@ -15,10 +15,11 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, monthLabel } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpStack } from '@erp/components/PageKit';
 import { SmartButtonsBar, type SmartButtonItem } from '@erp/components/SmartButtonsBar';
+import { isWorkspaceOwner } from '../lib/workspaceAdmin';
 import { countMembers } from '../lib/workspace';
 import { companyField as str, companyId, isActiveCompany } from '../lib/companies';
 import { DetailList } from '../components/DetailList';
@@ -39,6 +40,7 @@ export function CompanyDetail({
   readonly onSwitch: () => void;
 }) {
   const can = useErpCan();
+  const callerRole = useErpRole();
   const id = companyId(company);
   // The user list is scoped to the open company, so only its members can be
   // counted; asking for another company's would be refused.
@@ -174,7 +176,7 @@ export function CompanyDetail({
             Switch to this company
           </Btn>
         )}
-        {can('companies:update') && id && (
+        {can('companies:update') && id && (current || isWorkspaceOwner(callerRole)) && (
           <ButtonLink
             to={`${erpModulePath('settings', 'companies')}?record=${encodeURIComponent(id)}`}
             icon={<PencilLineIcon className="size-3.5" />}

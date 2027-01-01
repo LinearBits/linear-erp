@@ -71,12 +71,15 @@ export function CustomWidgetsSection({
 }) {
   const session = useErpSession();
   const can = useErpCan();
+  const canViewDashboard = can('dashboard:view');
   const canConfigure = can('settings:configure');
   const tenantId = session.status === 'ready' ? session.selection.tenantId : '';
   const companyId = useErpCompanyId();
 
   const resolvedRes = useErpResource(
-    tenantId ? `dashboard:custom:resolved:${tenantId}:${companyId ?? ''}:${dashboardKey}` : null,
+    tenantId && canViewDashboard
+      ? `dashboard:custom:resolved:${tenantId}:${companyId ?? ''}:${dashboardKey}`
+      : null,
     (signal) =>
       resolveRemoteDashboard(
         {
@@ -96,7 +99,7 @@ export function CustomWidgetsSection({
   const queryKey = queryInstances.map((w) => w.id).join(',');
 
   const batchRes = useErpResource<Readonly<Record<string, RemoteWidgetBatchResult>>>(
-    tenantId && queryInstances.length > 0
+    tenantId && canViewDashboard && queryInstances.length > 0
       ? `dashboard:custom:data:${tenantId}:${companyId ?? ''}:${dashboardKey}:${period}:${queryKey}`
       : null,
     (signal) => loadWidgetResults(queryInstances, { tenantId, companyId }, period, signal),
@@ -105,7 +108,7 @@ export function CustomWidgetsSection({
   const errorOwner = batchErrorOwner(queryInstances, batchRes.data, batchRes.error);
 
   // Most workspaces have none, so the section waits for the answer rather than flashing in and out.
-  if (!tenantId || (instances.length === 0 && !resolvedRes.error)) return null;
+  if (!tenantId || !canViewDashboard || (instances.length === 0 && !resolvedRes.error)) return null;
 
   return (
     <ErpSection
