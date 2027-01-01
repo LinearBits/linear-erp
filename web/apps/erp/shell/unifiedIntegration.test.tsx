@@ -419,7 +419,8 @@ describe('Unified ERP shell integration', () => {
     window.history.replaceState(null, '', '/erp/apps');
     const erpHome = render(<ErpSidebarContent collapsed={false} />);
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/erp/workspace');
-    expect(screen.getByRole('button', { name: /Switch product/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Switch product/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Switch workspace/ })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Tech Prep' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Learn Studio' })).toBeNull();
     erpHome.unmount();

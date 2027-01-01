@@ -137,6 +137,7 @@ describe('ERP workspace directory chrome', () => {
       '/erp/site',
     );
     expect(screen.getByRole('link', { name: 'Platform Admin' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Switch product/ })).toBeNull();
     expect(screen.queryByPlaceholderText('Filter screens…')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Customers' })).toBeNull();
   });

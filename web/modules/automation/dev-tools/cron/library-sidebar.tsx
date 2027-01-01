@@ -194,6 +194,8 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
           <h3 id="lib-saved-h">Saved</h3>
           <div className="library-save">
             <input
+              id="cron-saved-schedule-name"
+              name="schedule-name"
               ref={nameRef}
               value={name}
               onChange={(e) => setName(e.target.value)}

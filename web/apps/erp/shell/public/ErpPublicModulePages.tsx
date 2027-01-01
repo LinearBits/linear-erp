@@ -312,10 +312,15 @@ export function PublicModulePage() {
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <Chip>{getCategoryLabel(mod.category)}</Chip>
+                    {getCategoryLabel(mod.category) !== mod.label && (
+                      <Chip>{getCategoryLabel(mod.category)}</Chip>
+                    )}
                     <h1
                       id="erp-module-title"
-                      className="mt-1 text-2xl font-bold text-foreground sm:text-3xl"
+                      className={cn(
+                        'text-2xl font-bold text-foreground sm:text-3xl',
+                        getCategoryLabel(mod.category) !== mod.label && 'mt-1',
+                      )}
                     >
                       {mod.label}
                     </h1>
@@ -395,9 +400,10 @@ export function PublicModulePage() {
                 subtitle="Every capability connects directly to the shared Linear ERP ledger and inventory model."
               />
               <div className="grid gap-3 md:grid-cols-2">
-                {features.map((feat) => {
+                {features.map((feat, idx) => {
                   const FeatIcon = feat.icon;
                   const isHighlighted = activeFeatureAnchor === feat.slug;
+                  const spanLast = features.length % 2 === 1 && idx === features.length - 1;
                   const bullets = (feat.sections ?? [])
                     .flatMap((sec) => sec.bullets ?? [])
                     .slice(0, 4);
@@ -407,6 +413,7 @@ export function PublicModulePage() {
                       id={`feature-${feat.slug}`}
                       className={cn(
                         'lb-card scroll-mt-24 flex flex-col gap-2.5 p-4',
+                        spanLast && 'md:col-span-2',
                         isHighlighted && 'border-border-brand bg-surface-100',
                       )}
                     >

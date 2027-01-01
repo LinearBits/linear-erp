@@ -11,11 +11,9 @@ import {
   SidebarRowIcon,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
-import { filterModulesForProductMode, productModeForModule } from '@/lib/navigation/productMode';
+import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
-import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
-import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { hueForCategory } from '@linearbits/sdk';
 import { updateErpPrefs, useErpPrefs, withFoldToggled } from '@erp/hooks/useErpPrefs';
@@ -23,7 +21,6 @@ import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
-import { ProductSwitcher } from './ProductSwitcher';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailSearch, useRailSearch } from './RailSearch';
 import { TechPrepRail } from './TechPrepRail';
@@ -113,15 +110,9 @@ export function ErpSidebarContent({
     (currentPath === ERP_PATHS.home || currentPath.startsWith(`${ERP_PATHS.home}/`));
   const enabled = bootstrap.data?.enabledModules;
   const { isGuest } = viewerAccess;
-  const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
-  const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
-    configTrusted: siteConfigTrusted,
-  });
   const accessibleCrossMode = ERP_MENU.filter(
     (m) => isErpModuleEnabled(m, enabled) && viewerAccess.canViewModule(m),
   );
-  const hasLearn = accessibleCrossMode.some((m) => productModeForModule(m) === 'learn');
-  const hasCareer = accessibleCrossMode.some((m) => productModeForModule(m) === 'jobs');
   const erpModules = filterModulesForProductMode(ERP_MENU, 'erp');
   const visible = erpModules.filter(
     (m) =>
@@ -172,10 +163,6 @@ export function ErpSidebarContent({
         collapsed={collapsed}
         showTooltips={showTooltips}
         isGuest={isGuest}
-        hasLearn={hasLearn}
-        hasCareer={hasCareer}
-        erpEnabled={erpEnabled || isWorkspacesDirectory}
-        canOpenAdmin={viewerAccess.canOpenAdmin}
         canLaunchPlatformAdmin={!isGuest && directory.data?.canLaunchPlatformAdmin === true}
         sidebarBehavior={sidebarBehavior}
         autoCollapsed={autoCollapsed}
@@ -304,28 +291,13 @@ export function ErpSidebarContent({
       label="Workspace apps"
       navRef={navRef}
       header={
-        <>
-          <ProductSwitcher
-            activeProduct="erp"
+        !isGuest ? (
+          <WorkspaceSwitcher
             collapsed={collapsed}
             showTooltips={showTooltips}
-            isGuest={isGuest}
-            hasLearn={hasLearn}
-            hasCareer={hasCareer}
-            erpEnabled={erpEnabled || isErpWorkspaceRoute}
-            canOpenAdmin={viewerAccess.canOpenAdmin}
-            canLaunchPlatformAdmin={directory.data?.canLaunchPlatformAdmin === true}
             onSelect={handleSelect}
-            onOpenChange={onPopoverOpenChange}
           />
-          {!isGuest && (
-            <WorkspaceSwitcher
-              collapsed={collapsed}
-              showTooltips={showTooltips}
-              onSelect={handleSelect}
-            />
-          )}
-        </>
+        ) : undefined
       }
       tools={
         !collapsed && (

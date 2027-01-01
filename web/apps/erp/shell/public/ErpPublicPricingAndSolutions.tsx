@@ -65,7 +65,7 @@ export function PublicPricingPage() {
                   key={tier.id}
                   className={cn(
                     'lb-card flex flex-col p-5',
-                    tier.highlighted && 'border-border-brand ring-1 ring-border-brand/50 bg-surface-100',
+                    tier.highlighted && 'border-accent/70 bg-surface-100 ring-1 ring-accent/30',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">

@@ -1,6 +1,6 @@
 # Linear ERP (`/erp`)
 
-The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp` overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `ProductSwitcher` to switch cleanly between Learn, Jobs, and ERP, and workspace onboarding for users without a company workspace yet):
+The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp` overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `WorkspaceSwitcher` on ERP routes and `ProductSwitcher` on Learn/Jobs rails, and workspace onboarding for users without a company workspace yet):
 Learn's design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the
 in-process runtime (`backend/erp` here, mounted by the host's
 `backend/internal/app/subsystem_erp.go`), so `/erp` talks to the same origin as the rest of LinearBits.

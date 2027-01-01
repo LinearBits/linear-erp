@@ -347,18 +347,39 @@ export function AppLauncherGrid({
                 </>,
                 recent,
               )}
-            {visibleGroups.map((group) => (
-              <section key={group.category} aria-labelledby={`${headingId}-${group.category}`}>
-                <h2
-                  id={`${headingId}-${group.category}`}
-                  data-erp-hue={group.apps[0]?.hue}
-                  className={cn(chromeText.xs, 'erp-launcher__heading')}
-                >
-                  {group.category}
-                </h2>
-                <ul className="erp-launcher__grid">{group.apps.map((app) => tile('all', app))}</ul>
-              </section>
-            ))}
+            {visibleGroups.length > 1 && visibleGroups.every((g) => g.apps.length === 1) ? (
+              <div className="flex flex-wrap items-start gap-x-8 gap-y-4">
+                {visibleGroups.map((group) => (
+                  <section key={group.category} aria-labelledby={`${headingId}-${group.category}`}>
+                    <h2
+                      id={`${headingId}-${group.category}`}
+                      data-erp-hue={group.apps[0]?.hue}
+                      className={cn(chromeText.xs, 'erp-launcher__heading')}
+                    >
+                      {group.category}
+                    </h2>
+                    <ul className="erp-launcher__grid">
+                      {group.apps.map((app) => tile('all', app))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              visibleGroups.map((group) => (
+                <section key={group.category} aria-labelledby={`${headingId}-${group.category}`}>
+                  <h2
+                    id={`${headingId}-${group.category}`}
+                    data-erp-hue={group.apps[0]?.hue}
+                    className={cn(chromeText.xs, 'erp-launcher__heading')}
+                  >
+                    {group.category}
+                  </h2>
+                  <ul className="erp-launcher__grid">
+                    {group.apps.map((app) => tile('all', app))}
+                  </ul>
+                </section>
+              ))
+            )}
           </>
         )}
         {locked && lock && lockedMatches.length > 0 && (
