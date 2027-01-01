@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Btn, Field, INPUT_CLS, TextInput, useToast } from '@linearbits/sdk/ui';
 import { useEdited } from '@erp/hooks/useEdited';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { createQuickCustomer } from '../lib/posRegisterApi';
 import { errorText } from '../lib/errors';
@@ -57,8 +57,10 @@ export function CustomerQuickCreateSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       title="New customer"
       subtitle="Attach a new customer profile directly to this sale."
       onClose={onClose}
@@ -66,7 +68,7 @@ export function CustomerQuickCreateSheet({
       busy={busy}
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" type="submit" form={formId} disabled={busy} aria-busy={busy}>
             Save & attach
           </Btn>
@@ -121,6 +123,6 @@ export function CustomerQuickCreateSheet({
         </label>
         {error && <ErpFormError>{error}</ErpFormError>}
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

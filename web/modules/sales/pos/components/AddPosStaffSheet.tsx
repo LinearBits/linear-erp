@@ -3,10 +3,10 @@ import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { posPinProblem } from '@erp/kit/posPin';
 import { useErpRole } from '@erp/hooks/useErpSession';
 import { useEdited } from '@erp/hooks/useEdited';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
 import { addTillStaff } from '../lib/posRegisterApi';
 import { grantableTillRoles } from '../lib/tillStaff';
@@ -75,8 +75,10 @@ export function AddPosStaffSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       dirty={dirty}
       busy={busy}
@@ -84,7 +86,7 @@ export function AddPosStaffSheet({
       subtitle="They open a paired till with their PIN or badge. Tell them the PIN in person."
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!ready}>
             {busy ? 'Adding…' : 'Add to the till'}
           </Btn>
@@ -146,6 +148,6 @@ export function AddPosStaffSheet({
         <PlaceFields draft={places} onChange={setPlaces} />
         {error && <ErpFormError>{error}</ErpFormError>}
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

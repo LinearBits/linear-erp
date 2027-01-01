@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReceiptTextIcon, SearchIcon } from 'lucide-react';
 import {
   Btn,
@@ -96,6 +96,7 @@ export function FindSale({
 }) {
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
+  const autoPickedRef = useRef('');
   const results = useErpResource(query ? `entity:Sale:pos-return-find:${query}` : null, (signal) =>
     listEntities('Sale', {
       q: query,
@@ -119,9 +120,17 @@ export function FindSale({
   const matches = (sale: ErpRecord) =>
     receiptNumbers(sale).some((number) => number.toLowerCase() === query.toLowerCase());
   const items = shown.data?.items ?? [];
+  const exact = query ? items.filter(matches) : [];
   const rows = query
-    ? [...items.filter(matches), ...items.filter((sale) => !matches(sale))]
+    ? [...exact, ...items.filter((sale) => !matches(sale))]
     : items;
+  useEffect(() => {
+    if (!query || results.loading || autoPickedRef.current === query) return;
+    if (rows.length === 1 && exact.length === 1 && typeof exact[0]?.id === 'string') {
+      autoPickedRef.current = query;
+      onPick(exact[0].id);
+    }
+  }, [exact, onPick, query, results.loading, rows.length]);
   const heading = query ? `Sales matching “${query}”` : 'Latest sales on this till';
 
   return (

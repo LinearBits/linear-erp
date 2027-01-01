@@ -303,10 +303,7 @@ export function Customer360Dialog({
                             <span className={cn(chromeText.xs, 'font-mono font-semibold text-ink')}>
                               {ref}
                             </span>
-                            <StatusChip
-                              value={sale['status']}
-                              options={[saleStatusOption(sale['status'])]}
-                            />
+                            <StatusChip option={saleStatusOption(sale['status'])} />
                           </div>
                           <p className={cn(chromeText.xs, 'm-0 mt-0.5 text-ink3')}>
                             {formatDateTime(sale['created_at'])}
@@ -355,8 +352,11 @@ export function Customer360Dialog({
                             {String(ret['return_number'] ?? rid.slice(0, 8))}
                           </span>
                           <StatusChip
-                            value={ret['status']}
-                            options={[{ value: String(ret['status'] ?? 'completed'), label: String(ret['status'] ?? 'Completed'), tone: 'info' }]}
+                            option={{
+                              value: String(ret['status'] ?? 'completed'),
+                              label: String(ret['status'] ?? 'Completed'),
+                              tone: 'info',
+                            }}
                           />
                         </div>
                         <p className={cn(chromeText.xs, 'm-0 mt-0.5 text-ink3')}>

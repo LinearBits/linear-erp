@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
 import { chromeText, cn, focusRing, Btn, TextInput } from '@linearbits/sdk/ui';
 import { formatQuantity } from '@erp/kit/format';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { pressPad } from '../lib/keypad';
 import { formatMeasure, quantityWorth, roundMeasure, type MeasuredUnit } from '../lib/measured';
@@ -62,8 +62,10 @@ export function WeightSheet({
       : `Amount in ${mode === 'small' && unit.small ? unit.small.label : unit.id}`;
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       title={name}
       subtitle={[
@@ -168,6 +170,6 @@ export function WeightSheet({
           />
         </div>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

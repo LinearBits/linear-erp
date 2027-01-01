@@ -73,7 +73,7 @@ export function RecentShiftSalesDrawer({
     sessionId ? `pos:shift-sales:${sessionId}` : null,
     (signal) =>
       listEntities('Sale', {
-        filter: { cashier_session_id: sessionId },
+        filter: { session_id: sessionId },
         sort: '-created_at',
         size: 50,
         fields: [
@@ -285,7 +285,7 @@ export function RecentShiftSalesDrawer({
                           <span className={cn(chromeText.xs, 'font-mono font-semibold text-ink')}>
                             {ref}
                           </span>
-                          <StatusChip value={status} options={[saleStatusOption(status)]} />
+                          <StatusChip option={saleStatusOption(status)} />
                         </div>
                         <p className={cn(chromeText.xs, 'm-0 mt-0.5 truncate text-ink3')}>
                           {customer} · {formatTime(sale['created_at'])}

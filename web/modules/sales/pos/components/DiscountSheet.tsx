@@ -5,8 +5,8 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole } from '@erp/hooks/useErpSession';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { cartTotals, type CartDiscount, type CartLine, type LineDiscount } from '../lib/cart';
@@ -147,8 +147,10 @@ export function LineSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={leave}
       title={line.name}
       subtitle={
@@ -305,7 +307,7 @@ export function LineSheet({
         />
       )}
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }
 
@@ -374,8 +376,10 @@ export function CartDiscountSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={leave}
       title="Cart discount"
       subtitle={`Lines come to ${money(left)}`}
@@ -451,6 +455,6 @@ export function CartDiscountSheet({
         )}
       </form>
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LockIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import {
-  Btn,
-  chromeText,
-  cn,
-  Field,
-  INPUT_CLS,
-  TextArea,
-  TextInput,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
@@ -17,13 +9,7 @@ import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { currencyDecimals, parseAmount, roundMoney } from '../lib/checkout';
-import {
-  breakdownOf,
-  countedTotal,
-  denominationKey,
-  denominationsFor,
-  type DenominationCount,
-} from '../lib/denominations';
+import { breakdownOf, countedTotal, type DenominationCount } from '../lib/denominations';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import {
   listOfflineEntries,
@@ -37,80 +23,12 @@ import { useTillHold } from '../lib/tillHold';
 import { invalidateTills } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import { plural } from '@/lib/utils/plural';
+import { DenominationCounter } from './DenominationCounter';
 import { useFieldErrors } from './focusHelpers';
 import { refusalReason, SheetForm, tillLabel } from './TillSheetParts';
 
-/**
- * One row per note and coin: how many are in the drawer, and what they come
- * to. Enter moves on to the next count instead of closing the till.
- */
-function DenominationGrid({
-  currency,
-  count,
-  onChange,
-}: {
-  readonly currency: string | undefined;
-  readonly count: DenominationCount;
-  readonly onChange: (count: DenominationCount) => void;
-}) {
-  const decimals = currencyDecimals(currency);
-  const inputs = useRef<(HTMLInputElement | null)[]>([]);
-  return (
-    <ul
-      aria-label="Drawer count by denomination"
-      className="grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-3"
-    >
-      {denominationsFor(currency).map((value, index) => {
-        const key = denominationKey(value);
-        const n = count[key] ?? 0;
-        return (
-          <li key={key} className="flex items-center gap-1.5">
-            <label
-              htmlFor={`denomination-${key}`}
-              className={cn(chromeText.xs, 'erp-num w-14 shrink-0 text-ink2')}
-            >
-              {formatMoney(value, currency)}
-            </label>
-            <span aria-hidden="true" className={cn(chromeText.xs, 'text-ink3')}>
-              ×
-            </span>
-            <input
-              ref={(node) => {
-                inputs.current[index] = node;
-              }}
-              id={`denomination-${key}`}
-              className={cn(INPUT_CLS, 'w-16 text-end tabular-nums')}
-              inputMode="numeric"
-              autoComplete="off"
-              value={n ? String(n) : ''}
-              placeholder="0"
-              onChange={(e) => {
-                const next = Math.max(
-                  0,
-                  Math.floor(Number(e.target.value.replace(/\D/g, '')) || 0),
-                );
-                onChange({ ...count, [key]: next });
-              }}
-              onKeyDown={(e) => {
-                if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
-                e.preventDefault();
-                inputs.current[index + 1]?.focus();
-              }}
-            />
-            <span className={cn(chromeText.xs, 'erp-num ms-auto text-ink3')}>
-              {n > 0 ? formatMoney(roundMoney(value * n, decimals), currency) : ''}
-            </span>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 interface QueuedOffline {
-  /** Still to sync: pending or syncing. */
   readonly waiting: number;
-  /** Refused by the server, awaiting a supervisor. */
   readonly conflicts: number;
 }
 
@@ -125,17 +43,12 @@ function sessionUnsynced(entries: readonly OfflineQueueEntry[], sessionId: strin
   return { waiting, conflicts };
 }
 
-/**
- * This session's sales and returns still in the till's offline queue, saved
- * by any sign-in on it: a manager closing a cashier's shift sees them too.
- */
 async function queuedOffline(registerId: string, sessionId: string): Promise<QueuedOffline> {
   if (!registerId) return { waiting: 0, conflicts: 0 };
   const rows = await listOfflineEntries(registerId);
   return sessionUnsynced(rows, sessionId);
 }
 
-/** Why the till cannot close yet, or null. */
 function unsyncedCloseBlock(queued: QueuedOffline): string | null {
   const { waiting, conflicts } = queued;
   if (waiting > 0) {
@@ -147,7 +60,11 @@ function unsyncedCloseBlock(queued: QueuedOffline): string | null {
   return null;
 }
 
-/** Closes a till on the counted cash; the server reconciles it against expected cash. */
+/**
+ * 2-column centered Close Till cockpit: left column shows expected drawer
+ * breakdown, visual variance meter, and notes; right column offers instant
+ * total entry or the visual bill & coin `DenominationCounter`.
+ */
 export function CloseTillSheet({
   session,
   onClosed,
@@ -170,7 +87,6 @@ export function CloseTillSheet({
   const [byDenomination, setByDenomination] = useState(false);
   const [count, setCount] = useState<DenominationCount>({});
   const [notes, setNotes] = useState('');
-  /** The company's close policy asked for a second count; null until it does. */
   const [recount, setRecount] = useState<boolean | null>(null);
   const [approval, setApproval] = useState<ApprovalNeed | null>(null);
   const [busy, setBusy] = useState(false);
@@ -181,6 +97,7 @@ export function CloseTillSheet({
   const [queued, setQueued] = useState<QueuedOffline | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+
   const refreshQueued = useCallback(async (): Promise<QueuedOffline | null> => {
     try {
       const next = await queuedOffline(registerId, id);
@@ -193,9 +110,11 @@ export function CloseTillSheet({
       return null;
     }
   }, [registerId, id]);
+
   useEffect(() => {
     void refreshQueued();
   }, [refreshQueued]);
+
   const blocked = queueError
     ? `Could not verify offline queue on this device (${queueError}). Retry before closing.`
     : queued
@@ -254,8 +173,6 @@ export function CloseTillSheet({
     setApproval(null);
     setError(null);
     try {
-      // A sale saved offline on this till books into its session when it syncs: closed
-      // first, it books as a late sale outside the shift being counted.
       const checked = await refreshQueued();
       if (!checked) {
         setError('Could not verify offline queue on this device. Retry before closing.');
@@ -318,9 +235,23 @@ export function CloseTillSheet({
       ]
     : [];
 
+  const variancePct =
+    expected !== null && expected > 0 && difference !== null
+      ? Math.min(100, Math.round((Math.abs(difference) / expected) * 100))
+      : difference !== null && difference !== 0
+        ? 100
+        : 0;
+
   return (
     <SheetForm
       onClose={onClose}
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
+          <LockIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       approval={
         approval
           ? {
@@ -343,112 +274,176 @@ export function CloseTillSheet({
       formRef={fields.formRef}
       onSubmit={() => void submit()}
     >
-      {(error ?? summary.error) && <ErpFormError>{error ?? summary.error}</ErpFormError>}
-      {blocked && blocked !== error && (
-        <div
-          role="status"
-          className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 text-warn')}
-        >
-          <span className="min-w-0 flex-1">{blocked}</span>
-          {queueError ? (
-            <Btn
-              size="sm"
-              variant="ghost"
-              disabled={syncing || busy}
-              onClick={() => void refreshQueued()}
+      <div className="grid grid-cols-1 divide-y divide-edge lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
+        <div className="flex flex-col gap-3 bg-panel2/30 p-4">
+          {(error ?? summary.error) && <ErpFormError>{error ?? summary.error}</ErpFormError>}
+          {blocked && blocked !== error && (
+            <div
+              role="status"
+              className={cn(
+                chromeText.xs,
+                'flex flex-wrap items-center gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 p-2.5 text-warn',
+              )}
             >
-              Retry
-            </Btn>
-          ) : (
-            queued &&
-            queued.waiting > 0 && (
-              <Btn
-                size="sm"
-                variant="ghost"
-                disabled={syncing || busy}
-                aria-busy={syncing}
-                onClick={() => void syncQueued()}
-              >
-                Sync now
-              </Btn>
-            )
+              <span className="min-w-0 flex-1">{blocked}</span>
+              {queueError ? (
+                <Btn
+                  size="xs"
+                  variant="ghost"
+                  disabled={syncing || busy}
+                  onClick={() => void refreshQueued()}
+                >
+                  Retry
+                </Btn>
+              ) : (
+                queued &&
+                queued.waiting > 0 && (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    disabled={syncing || busy}
+                    aria-busy={syncing}
+                    onClick={() => void syncQueued()}
+                  >
+                    Sync now
+                  </Btn>
+                )
+              )}
+            </div>
+          )}
+
+          {rows.length > 0 && (
+            <dl
+              className={cn(
+                chromeText.sm,
+                'm-0 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 rounded-[var(--radius)] border border-edge bg-panel p-3',
+              )}
+            >
+              {rows.map(([label, text]) => (
+                <div key={label} className="contents">
+                  <dt className="text-ink3">{label}</dt>
+                  <dd className="erp-num m-0 font-medium text-ink">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+
+          {difference !== null && (
+            <div
+              className={cn(
+                'flex flex-col gap-1.5 rounded-[var(--radius)] border p-3',
+                difference === 0
+                  ? 'border-good/40 bg-goodbg/50'
+                  : difference < 0
+                    ? 'border-bad/40 bg-badbg/50'
+                    : 'border-warn/40 bg-warnbg/50',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    chromeText.sm,
+                    'font-semibold tabular-nums',
+                    difference === 0 ? 'text-good' : difference < 0 ? 'text-bad' : 'text-warn',
+                  )}
+                >
+                  {difference === 0
+                    ? 'The drawer balances.'
+                    : `${difference < 0 ? 'Short' : 'Over'} by ${money(Math.abs(difference))}`}
+                </span>
+                {difference !== 0 && (
+                  <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
+                    {variancePct}% variance
+                  </span>
+                )}
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-panel2">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all duration-200',
+                    difference === 0 ? 'bg-good' : difference < 0 ? 'bg-bad' : 'bg-warn',
+                  )}
+                  style={{ width: difference === 0 ? '100%' : `${Math.max(12, variancePct)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {closePolicy.data &&
+            (closePolicy.data.requireRecount || closePolicy.data.rejectionReason) && (
+              <p className={cn(chromeText.xs, 'm-0 text-warn')}>
+                {closePolicy.data.rejectionReason ||
+                  `Close policy (${closePolicy.data.varianceAction || 'recount'}): confirm a second count if prompted.`}
+              </p>
+            )}
+
+          <Field dense label="Notes" hint="Say why when the count differs.">
+            <TextArea
+              placeholder="Two torn bills set aside for the bank."
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+            />
+          </Field>
+
+          {recount !== null && (
+            <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink2')}>
+              <input
+                type="checkbox"
+                checked={recount}
+                required
+                onChange={(e) => setRecount(e.target.checked)}
+              />
+              I counted the drawer a second time
+            </label>
           )}
         </div>
-      )}
-      {rows.length > 0 && (
-        <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
-          {rows.map(([label, text]) => (
-            <div key={label} className="contents">
-              <dt className="text-ink3">{label}</dt>
-              <dd className="erp-num m-0 text-ink">{text}</dd>
+
+        <div className="flex flex-col gap-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <ErpSwitch
+              checked={byDenomination}
+              onChange={setByDenomination}
+              label="Count by notes and coins"
+              hint="Tap bills & coins or type quantities to auto-sum."
+            />
+          </div>
+
+          {byDenomination ? (
+            <>
+              <DenominationCounter currency={currency} count={count} onChange={setCount} />
+              <p className={cn(chromeText.sm, 'm-0 font-semibold tabular-nums text-ink')}>
+                Counted {money(value ?? 0)}
+              </p>
+            </>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <Field label="Counted cash" required error={fields.errorOf('counted')}>
+                <TextInput
+                  inputMode="decimal"
+                  autoComplete="off"
+                  autoFocus
+                  value={counted}
+                  required
+                  placeholder={formatMoney(0, currency)}
+                  onChange={(e) => setCounted(e.target.value)}
+                />
+              </Field>
+              {expected !== null && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => setCounted(expected.toFixed(decimals))}
+                  >
+                    Match expected ({money(expected)})
+                  </Btn>
+                </div>
+              )}
             </div>
-          ))}
-        </dl>
-      )}
-      <ErpSwitch
-        checked={byDenomination}
-        onChange={setByDenomination}
-        label="Count by notes and coins"
-        hint="Adds up the drawer from a count of each note and coin."
-      />
-      {byDenomination ? (
-        <DenominationGrid currency={currency} count={count} onChange={setCount} />
-      ) : (
-        <Field label="Counted cash" required error={fields.errorOf('counted')}>
-          <TextInput
-            inputMode="decimal"
-            autoComplete="off"
-            value={counted}
-            required
-            placeholder={formatMoney(0, currency)}
-            onChange={(e) => setCounted(e.target.value)}
-          />
-        </Field>
-      )}
-      {byDenomination && (
-        <p className={cn(chromeText.sm, 'font-semibold tabular-nums text-ink')}>
-          Counted {money(value ?? 0)}
-        </p>
-      )}
-      {difference !== null && (
-        <p
-          className={cn(
-            chromeText.sm,
-            'tabular-nums',
-            difference === 0 ? 'text-good' : difference < 0 ? 'text-bad' : 'text-warn',
           )}
-        >
-          {difference === 0
-            ? 'The drawer balances.'
-            : `${difference < 0 ? 'Short' : 'Over'} by ${money(Math.abs(difference))}`}
-        </p>
-      )}
-      {closePolicy.data &&
-        (closePolicy.data.requireRecount || closePolicy.data.rejectionReason) && (
-          <p className={cn(chromeText.xs, 'text-warn')}>
-            {closePolicy.data.rejectionReason ||
-              `Close policy (${closePolicy.data.varianceAction || 'recount'}): confirm a second count if prompted.`}
-          </p>
-        )}
-      <Field label="Notes" hint="Say why when the count differs.">
-        <TextArea
-          placeholder="Two torn bills set aside for the bank."
-          rows={2}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />
-      </Field>
-      {recount !== null && (
-        <label className={cn(chromeText.sm, 'flex items-center gap-2 text-ink2')}>
-          <input
-            type="checkbox"
-            checked={recount}
-            required
-            onChange={(e) => setRecount(e.target.checked)}
-          />
-          I counted the drawer a second time
-        </label>
-      )}
+        </div>
+      </div>
     </SheetForm>
   );
 }

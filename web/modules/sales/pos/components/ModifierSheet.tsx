@@ -4,9 +4,9 @@ import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useEdited } from '@erp/hooks/useEdited';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { cartLineSignatureKey, type CartLine, type CartModifier } from '../lib/cart';
 import { parseAmount } from '../lib/checkout';
 import { listModifierCatalog, type KitchenCourse } from '../lib/posHospitalityApi';
@@ -124,15 +124,17 @@ export function ModifierSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       dirty={dirty}
       title={`${line.name} · Kitchen & modifiers`}
       subtitle="Set course, seat, prep notes, and modifier add-ons."
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" disabled={!catalog.data && !catalog.error} onClick={apply}>
             Apply
           </Btn>
@@ -208,6 +210,6 @@ export function ModifierSheet({
         })}
         {error && <ErpFormError>{error}</ErpFormError>}
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

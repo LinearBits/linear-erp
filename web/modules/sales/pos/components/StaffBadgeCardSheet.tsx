@@ -1,8 +1,8 @@
 import { PrinterIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn } from '@linearbits/sdk/ui';
 import { CopyButton } from '@erp/components/CopyButton';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { QrSvg } from '@erp/components/QrSvg';
-import { Sheet } from '@erp/components/Sheet';
 import { tillRoleName, type TillStaffMember } from '../lib/tillStaff';
 
 /**
@@ -20,8 +20,10 @@ export function StaffBadgeCardSheet({
   const payload = badgeId ? `lb-badge:${badgeId}` : '';
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={onClose}
       title="Staff QR badge"
       subtitle="Scan at the paired till, then enter the PIN"
@@ -65,6 +67,6 @@ export function StaffBadgeCardSheet({
           </div>
         </div>
       )}
-    </Sheet>
+    </ErpDialog>
   );
 }

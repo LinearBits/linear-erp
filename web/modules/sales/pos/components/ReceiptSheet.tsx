@@ -1,6 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BanIcon, PackageXIcon, ReceiptTextIcon } from 'lucide-react';
+import {
+  BanIcon,
+  CopyIcon,
+  GiftIcon,
+  MessageCircleIcon,
+  PackageXIcon,
+  ReceiptTextIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -28,6 +35,11 @@ import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
+import {
+  buildReceiptShareText,
+  printGiftReceipt,
+  whatsappShareUrl,
+} from '../lib/receiptShare';
 import { taxIsIncluded } from '../lib/receiptTypes';
 import {
   paymentDetailsOf,
@@ -228,6 +240,7 @@ export function ReceiptSheet({
   readonly onClose: () => void;
 }) {
   const can = useErpCan();
+  const company = useErpCompany();
   const mayAskReturn = useMayAskReturn();
   const toast = useToast();
   const [view, setView] = useState<'receipt' | 'printed'>('receipt');
@@ -318,6 +331,68 @@ export function ReceiptSheet({
               { value: 'printed', label: 'Printed copy' },
             ]}
           />
+          <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 px-2.5 py-1.5">
+            {(() => {
+              const saleCurrency =
+                typeof record['currency'] === 'string' && record['currency']
+                  ? record['currency']
+                  : currency;
+              const items = receiptLines(record['items'], false);
+              const payload = {
+                storeName: company?.name || 'Receipt',
+                invoiceNumber: String(record['invoice_number'] ?? record['sale_number'] ?? ''),
+                date: String(record['sale_date'] ?? record['created_at'] ?? ''),
+                customer: String(record['customer_name'] ?? '') || undefined,
+                total: Number(record['total']) || 0,
+                currency: saleCurrency,
+                lines: items.map((l) => ({
+                  name: l.name,
+                  quantity: l.quantity,
+                  unit: l.unit,
+                  amount: l.amount,
+                })),
+              };
+              return (
+                <>
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<GiftIcon className="size-3.5" />}
+                    onClick={() => printGiftReceipt(payload)}
+                  >
+                    Gift receipt
+                  </Btn>
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<CopyIcon className="size-3.5" />}
+                    onClick={() => {
+                      void navigator.clipboard
+                        ?.writeText(buildReceiptShareText(payload))
+                        .then(() => toast.push('Digital receipt copied', 'success'))
+                        .catch(() => toast.push('Could not copy receipt text.', 'warn'));
+                    }}
+                  >
+                    Copy text
+                  </Btn>
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<MessageCircleIcon className="size-3.5" />}
+                    onClick={() =>
+                      window.open(
+                        whatsappShareUrl(buildReceiptShareText(payload)),
+                        '_blank',
+                        'noopener,noreferrer',
+                      )
+                    }
+                  >
+                    WhatsApp
+                  </Btn>
+                </>
+              );
+            })()}
+          </div>
           {view === 'receipt' ? (
             <Receipt sale={record} currency={currency} />
           ) : (

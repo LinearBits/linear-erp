@@ -14,7 +14,7 @@ import { pickRecordLabel } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpBootstrap } from '@erp/hooks/useErpSession';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { countOf } from '@erp/kit/format';
 import type { ParkedTable } from '../lib/parked';
 import { listTableChecks } from '../lib/posHospitalityApi';
@@ -73,8 +73,10 @@ export function TableFloorPanel({
   const guests = Math.max(1, Math.floor(Number(guestCount) || 1));
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="large"
+      hue="emerald"
       onClose={onClose}
       title="Select table"
       subtitle="Assign this order to a dining table or tab."
@@ -194,6 +196,6 @@ export function TableFloorPanel({
           </Btn>
         </form>
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

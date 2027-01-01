@@ -2,18 +2,21 @@ import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
   BanknoteIcon,
   CheckCircle2Icon,
+  CopyIcon,
   CreditCardIcon,
   GiftIcon,
   LandmarkIcon,
+  MessageCircleIcon,
   NotebookPenIcon,
   RepeatIcon,
   ScrollTextIcon,
   ShoppingBagIcon,
   SmartphoneIcon,
   SparklesIcon,
+  UsersIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
@@ -22,6 +25,11 @@ import { parseAmount, roundMoney } from '../lib/checkout';
 import { lineQuantityLabel } from '../lib/measured';
 import { printOfflineReceipt } from '../lib/offlineReceipt';
 import { verifyGiftCard, type VerifiedGiftCard } from '../lib/posApi';
+import {
+  buildReceiptShareText,
+  printGiftReceipt,
+  whatsappShareUrl,
+} from '../lib/receiptShare';
 import type { TenderEntry } from '../lib/tender';
 import type { Method } from '../lib/tillMethods';
 import { PrintedReceipt } from './PrintedReceipt';
@@ -145,7 +153,74 @@ function OfflineCopyButton({
   );
 }
 
-/** The booked sale: what was bought, how it was paid, the change, and the printed copy. */
+/** Quick Split-Even calculator (2 / 3 / 4 / N ways) that fills a tender share in one tap. */
+export function SplitEvenBar({
+  remaining,
+  decimals,
+  money,
+  onPickShare,
+}: {
+  readonly remaining: number;
+  readonly decimals: number;
+  readonly money: (n: number) => string;
+  readonly onPickShare: (share: number) => void;
+}) {
+  const [customWays, setCustomWays] = useState('');
+  if (remaining <= 0) return null;
+  const splitFor = (ways: number) => {
+    if (!Number.isFinite(ways) || ways < 2) return;
+    const share = roundMoney(remaining / ways, decimals);
+    if (share > 0) onPickShare(share);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/60 px-2.5 py-2">
+      <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 font-medium text-ink2')}>
+        <UsersIcon className="size-3.5 text-ink3" aria-hidden="true" />
+        Split even
+      </span>
+      {[2, 3, 4].map((ways) => {
+        const share = roundMoney(remaining / ways, decimals);
+        return (
+          <Btn
+            key={ways}
+            size="xs"
+            variant="ghost"
+            onClick={() => splitFor(ways)}
+            title={`Fill ${money(share)} (1/${ways} of remaining)`}
+          >
+            ÷{ways} · {money(share)}
+          </Btn>
+        );
+      })}
+      <form
+        className="inline-flex items-center gap-1"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const n = Math.floor(Number(customWays));
+          if (n >= 2) {
+            splitFor(n);
+            setCustomWays('');
+          }
+        }}
+      >
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label="Custom split ways"
+          placeholder="÷N"
+          value={customWays}
+          onChange={(e) => setCustomWays(e.target.value.replace(/\D/g, '').slice(0, 2))}
+          className={cn(
+            chromeText.xs,
+            'h-7 w-11 rounded border border-edge bg-panel px-1.5 text-center tabular-nums text-ink outline-none focus:border-[var(--eh-line)]',
+          )}
+        />
+      </form>
+    </div>
+  );
+}
+
+/** The booked sale: what was bought, how it was paid, the change, digital share, and gift receipt. */
 export function ReceiptView({
   receipt,
   currency,
@@ -159,13 +234,14 @@ export function ReceiptView({
   /** Shown under the booked line, on either view (the gift cards the sale issued). */
   readonly extra?: ReactNode;
 }) {
+  const toast = useToast();
+  const company = useErpCompany();
   const [view, setView] = useState<'summary' | 'printed'>(printRequest > 0 ? 'printed' : 'summary');
   const [seenRequest, setSeenRequest] = useState(printRequest);
   if (printRequest !== seenRequest) {
     setSeenRequest(printRequest);
     setView('printed');
   }
-  // Claimed once per request, so switching views back does not print again.
   const claimed = useRef(0);
   const claimPrint = useCallback(() => {
     if (printRequest <= claimed.current) return false;
@@ -173,8 +249,21 @@ export function ReceiptView({
     return true;
   }, [printRequest]);
   const money = (n: number) => formatMoney(n, currency || undefined);
+  const sharePayload = {
+    storeName: company?.name || 'Receipt',
+    invoiceNumber: receipt.invoiceNumber || undefined,
+    customer: receipt.customer,
+    total: receipt.total,
+    currency,
+    lines: receipt.lines.map((l) => ({
+      name: l.name,
+      quantity: l.quantity,
+      unit: l.unit,
+      amount: l.amount,
+    })),
+  };
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div
         role="status"
         className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius)] border border-good/40 bg-goodbg px-4 py-3 text-good"
@@ -193,6 +282,41 @@ export function ReceiptView({
             </strong>
           </span>
         )}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 px-2.5 py-2">
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<GiftIcon className="size-3.5" />}
+          onClick={() => printGiftReceipt(sharePayload)}
+        >
+          Gift receipt (no prices)
+        </Btn>
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<CopyIcon className="size-3.5" />}
+          onClick={() => {
+            const text = buildReceiptShareText(sharePayload);
+            void navigator.clipboard
+              ?.writeText(text)
+              .then(() => toast.push('Digital receipt copied', 'success'))
+              .catch(() => toast.push('Could not copy receipt text.', 'warn'));
+          }}
+        >
+          Copy text
+        </Btn>
+        <Btn
+          size="xs"
+          variant="ghost"
+          icon={<MessageCircleIcon className="size-3.5" />}
+          onClick={() => {
+            const url = whatsappShareUrl(buildReceiptShareText(sharePayload));
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }}
+        >
+          WhatsApp
+        </Btn>
       </div>
       {receipt.offline && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-warn/40 bg-warnbg/40 px-3 py-2">
