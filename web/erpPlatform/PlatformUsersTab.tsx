@@ -40,7 +40,12 @@ import {
 import { invalidateErpResources } from './api/useErpResource';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
-import { manageControl, useErpPlatformCanManage } from './access';
+import {
+  manageControl,
+  ownerControl,
+  useErpPlatformCanManage,
+  useErpPlatformIsOwner,
+} from './access';
 import { DirectoryTrigger, ErpPanel, Segments, StatTile } from './ui';
 import { usePlatformDraft, type RegisterPlatformDraft } from './usePlatformDraft';
 
@@ -109,8 +114,10 @@ type RoleFilter = 'all' | 'platform_admin' | 'tenant_admin' | 'inactive';
  * Access), not an ERP role, so this tab points there instead of assigning one.
  */
 function PlatformAdminGrantNotice({
+  isOwner,
   onOpenAccessGrants,
 }: {
+  readonly isOwner: boolean;
   readonly onOpenAccessGrants?: (() => void) | undefined;
 }) {
   const href = getAdminUrl('access');
@@ -121,23 +128,25 @@ function PlatformAdminGrantNotice({
       title="Platform admins are granted in Access"
       description="LinearBits platform admins run ERP Platform Ops through the ERP Platform Ops grant (view or manage) on their LinearBits account. Grant or revoke it in the Access permissions module; ERP has no separate super-admin role to assign here."
       actions={
-        <a
-          href={href}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            if (onOpenAccessGrants) onOpenAccessGrants();
-            else navigateToAppUrl(href);
-          }}
-          className={cn(
-            chromeText.sm,
-            focusRing,
-            'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge px-3 py-1.5 font-medium text-ink hover:bg-panel2',
-          )}
-        >
-          <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
-          Open Access permissions
-        </a>
+        isOwner ? (
+          <a
+            href={href}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+              e.preventDefault();
+              if (onOpenAccessGrants) onOpenAccessGrants();
+              else navigateToAppUrl(href);
+            }}
+            className={cn(
+              chromeText.sm,
+              focusRing,
+              'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge px-3 py-1.5 font-medium text-ink hover:bg-panel2',
+            )}
+          >
+            <ShieldCheckIcon aria-hidden="true" className="size-3.5" />
+            Open Access permissions
+          </a>
+        ) : undefined
       }
     />
   );
@@ -161,6 +170,7 @@ export function PlatformUsersTab({
 } = {}) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
+  const isOwner = useErpPlatformIsOwner();
   const [query, setQuery] = useState(initialQuery);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
 
@@ -179,6 +189,18 @@ export function PlatformUsersTab({
   );
 
   const selected = rows.find((row) => userKey(row) === selectedKey) ?? null;
+  const selectedIsPlatformOperator = Boolean(
+    selected &&
+      (!selected.tenant_id ||
+        String(selected.role_type ?? selected.role ?? '').toLowerCase() === 'platform_admin'),
+  );
+  const canMutateSelectedUser = canManage && (!selectedIsPlatformOperator || isOwner);
+  const userActionControl = (extraDisabled?: boolean) =>
+    !canManage
+      ? manageControl(canManage, extraDisabled)
+      : selectedIsPlatformOperator
+        ? ownerControl(isOwner, extraDisabled)
+        : manageControl(canManage, extraDisabled);
   const tenants = usePlatformRead(
     selected?.email ? 'platform:tenants' : null,
     fetchPlatformTenantSummaries,
@@ -230,7 +252,7 @@ export function PlatformUsersTab({
   }, [rows, query, roleFilter]);
 
   const handleResetMfa = async (u: PlatformUserRow) => {
-    if (!canManage || busy || users.loading) return;
+    if (!canMutateSelectedUser || busy || users.loading) return;
     setBusy(true);
     try {
       await resetPlatformUserMfa(u.id, u.tenant_id ?? undefined);
@@ -245,7 +267,7 @@ export function PlatformUsersTab({
   };
 
   const handleToggleActive = async (u: PlatformUserRow) => {
-    if (!canManage || busy || users.loading) return;
+    if (!canMutateSelectedUser || busy || users.loading) return;
     const next = u.is_active === false;
     setBusy(true);
     try {
@@ -265,7 +287,7 @@ export function PlatformUsersTab({
 
   const handleGrantTenantAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || busy || users.loading || !selected?.email || !target) return;
+    if (!canManage || !isOwner || busy || users.loading || !selected?.email || !target) return;
     setBusy(true);
     try {
       await assignPlatformTenantAdmin(target.id, selected.email);
@@ -280,7 +302,7 @@ export function PlatformUsersTab({
   };
 
   const handleDelete = async (u: PlatformUserRow) => {
-    if (!canManage || busy || users.loading) return;
+    if (!canMutateSelectedUser || busy || users.loading) return;
     setBusy(true);
     try {
       await deletePlatformUser(u.id, u.tenant_id ?? undefined);
@@ -306,7 +328,7 @@ export function PlatformUsersTab({
         </dl>
       )}
 
-      <PlatformAdminGrantNotice onOpenAccessGrants={onOpenAccessGrants} />
+      <PlatformAdminGrantNotice isOwner={isOwner} onOpenAccessGrants={onOpenAccessGrants} />
 
       <ErpPanel
         title="Platform users"
@@ -415,7 +437,7 @@ export function PlatformUsersTab({
               <Btn
                 size="sm"
                 variant="quiet"
-                {...manageControl(canManage, busy || users.loading)}
+                {...userActionControl(busy || users.loading)}
                 icon={
                   selected.is_active === false ? (
                     <UserCheckIcon className="size-3.5" />
@@ -433,7 +455,7 @@ export function PlatformUsersTab({
               <Btn
                 size="sm"
                 variant="quiet"
-                {...manageControl(canManage, busy || users.loading)}
+                {...userActionControl(busy || users.loading)}
                 icon={<KeyRoundIcon className="size-3.5" />}
                 onClick={() => setQuestion('mfa')}
               >
@@ -442,7 +464,7 @@ export function PlatformUsersTab({
               <Btn
                 size="sm"
                 variant="danger"
-                {...manageControl(canManage, busy || users.loading)}
+                {...userActionControl(busy || users.loading)}
                 icon={<Trash2Icon className="size-3.5" />}
                 onClick={() => setQuestion('delete')}
               >
@@ -466,14 +488,16 @@ export function PlatformUsersTab({
                     value={grantTenantId}
                     onChange={(e) => setGrantTenantId(e.target.value)}
                     options={tenantOptions}
-                    disabled={!canManage || !tenants.data}
+                    disabled={!canManage || !isOwner || !tenants.data}
                     required
                   />
                   <Btn
                     type="submit"
                     size="sm"
                     variant="primary"
-                    {...manageControl(canManage, busy || users.loading || !target)}
+                    {...(canManage
+                      ? ownerControl(isOwner, busy || users.loading || !target)
+                      : manageControl(canManage))}
                     icon={<ShieldPlusIcon className="size-3.5" />}
                   >
                     Grant

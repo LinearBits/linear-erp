@@ -158,7 +158,7 @@ const menus: readonly ErpModuleMenu[] = [
       { path: 'designer', title: 'Designer', permission: 'templates:view', icon: FileCode2 },
       { path: 'catalog', title: 'Catalog', permission: 'templates:view', icon: Library },
       { path: 'letters', title: 'Letters', permission: 'templates:view', icon: ScrollText },
-      { path: 'packs', title: 'Industry packs', permission: 'plugins:view', icon: Package },
+      { path: 'packs', title: 'Industry packs', permission: 'platform:manage', icon: Package },
       { path: 'standard', title: 'Standard layout', permission: 'templates:view', icon: FileCode2 },
     ],
     entities: [

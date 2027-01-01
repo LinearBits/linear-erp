@@ -21,11 +21,28 @@ export function WorkspaceUsageCard({
   const totalCompanies = workspaces.reduce((sum, w) => sum + w.companies.length, 0);
   const ownedCount = response.ownedWorkspaceCount ?? 0;
   const maxOwned = response.maxOwnedWorkspaces;
-  const hasLimit = typeof maxOwned === 'number' && maxOwned > 0;
+  const isInvitedMemberOnly =
+    (workspaces.length > 0 || invitations.length > 0) &&
+    ownedCount === 0 &&
+    !response.canLaunchPlatformAdmin;
   const activeWorkspace = workspaces.find((w) => w.tenantId === activeTenantId) ?? workspaces[0];
-  const planBadge = activeWorkspace?.subscriptionPlan
-    ? humanize(activeWorkspace.subscriptionPlan)
-    : undefined;
+  const isSystemWorkspace = activeWorkspace?.tenantType === 'system';
+  const hasLimit =
+    typeof maxOwned === 'number' &&
+    maxOwned > 0 &&
+    !isInvitedMemberOnly &&
+    !(isSystemWorkspace && ownedCount === 0);
+  const activeRole = (activeWorkspace?.role ?? '').trim().toLowerCase();
+  const ownsActiveWorkspace =
+    activeRole === 'tenant_admin' ||
+    activeRole === 'owner' ||
+    activeRole === 'admin' ||
+    activeRole === 'platform_admin';
+  const planBadge = isSystemWorkspace
+    ? 'Full access'
+    : ownsActiveWorkspace && activeWorkspace?.subscriptionPlan
+      ? humanize(activeWorkspace.subscriptionPlan)
+      : undefined;
 
   const metrics: ReadonlyArray<{
     readonly label: string;
@@ -110,7 +127,7 @@ export function WorkspaceUsageCard({
             Account limits &amp; active session
           </p>
         </div>
-        {onNewWorkspace ? (
+        {onNewWorkspace && !isInvitedMemberOnly ? (
           <Btn
             variant="quiet"
             size="xs"

@@ -150,7 +150,7 @@ export default defineModule({
     {
       path: 'packs',
       title: 'Industry packs',
-      permission: 'plugins:view',
+      permission: 'platform:manage',
       icon: PackageIcon,
       load: () => import('./pages/IndustryPacksPage'),
     },

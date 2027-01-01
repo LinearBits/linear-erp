@@ -141,7 +141,7 @@ export function PlatformTenantsTab({
 
   const handleAssignAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || busy || tenants.loading || !selected || !adminEmail.trim()) return;
+    if (!canManage || !isOwner || busy || tenants.loading || !selected || !adminEmail.trim()) return;
     setBusy(true);
     try {
       await assignPlatformTenantAdmin(selected.id, adminEmail.trim());
@@ -256,7 +256,7 @@ export function PlatformTenantsTab({
             <div className="erp-directory erp-directory--tenants">
               <DataTable
                 label="Tenants"
-                columns={tenantColumns(openTenant)}
+                columns={tenantColumns(openTenant, isOwner)}
                 rows={visible}
                 rowKey={(tenant) => tenant.id}
                 empty={{ title: 'No tenants to display' }}
@@ -344,26 +344,28 @@ export function PlatformTenantsTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                asChild
-                variant="primary"
-                size="sm"
-                className="shared-btn shared-btn--primary shared-btn--sm"
-              >
-                <a
-                  href={workspaceUrl(selected)}
-                  onClick={(e) => {
-                    if (!plainClick(e)) return;
-                    e.preventDefault();
-                    guard(() => navigateToAppUrl(workspaceUrl(selected)));
-                  }}
+              {(isOwner || (selected.tenant_type ?? '').toLowerCase() === 'system') && (
+                <Button
+                  asChild
+                  variant="primary"
+                  size="sm"
+                  className="shared-btn shared-btn--primary shared-btn--sm"
                 >
-                  <span className="shared-btn__icon">
-                    <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
-                  </span>
-                  Open workspace
-                </a>
-              </Button>
+                  <a
+                    href={workspaceUrl(selected)}
+                    onClick={(e) => {
+                      if (!plainClick(e)) return;
+                      e.preventDefault();
+                      guard(() => navigateToAppUrl(workspaceUrl(selected)));
+                    }}
+                  >
+                    <span className="shared-btn__icon">
+                      <ExternalLinkIcon aria-hidden="true" className="size-3.5" />
+                    </span>
+                    Open workspace
+                  </a>
+                </Button>
+              )}
               <Btn
                 size="sm"
                 variant={isTenantActive(selected) ? 'ghost' : 'primary'}
@@ -397,14 +399,16 @@ export function PlatformTenantsTab({
                   onChange={(e) => setAdminEmail(e.target.value)}
                   placeholder="member@company.com"
                   className="flex-1"
-                  disabled={!canManage}
+                  disabled={!canManage || !isOwner}
                   required
                 />
                 <Btn
                   type="submit"
                   size="sm"
                   variant="primary"
-                  {...manageControl(canManage, busy || tenants.loading)}
+                  {...(canManage
+                    ? ownerControl(isOwner, busy || tenants.loading)
+                    : manageControl(canManage))}
                   icon={<ShieldPlusIcon className="size-3.5" />}
                 >
                   Grant

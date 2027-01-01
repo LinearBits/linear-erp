@@ -32,6 +32,12 @@ import {
   matchBusinessCountry,
   slugifyWorkspaceHost,
 } from './CreateWorkspacePreview';
+import {
+  CreateWorkspaceModulesSection,
+  sendInitialWorkspaceInvites,
+  starterModulesForIndustry,
+  type InitialTeamInvite,
+} from './CreateWorkspaceModulesSection';
 
 /**
  * Slide-over dialog sheet for provisioning a new company ERP workspace.
@@ -66,6 +72,9 @@ export function CreateWorkspaceSheet({
   const [country, setCountry] = useState('');
   const [currency, setCurrency] = useState('');
   const [timezone, setTimezone] = useState('');
+  const [selectedModules, setSelectedModules] = useState<string[]>([]);
+  const [modulesCustomized, setModulesCustomized] = useState(false);
+  const [invites, setInvites] = useState<readonly InitialTeamInvite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -78,9 +87,27 @@ export function CreateWorkspaceSheet({
     setCountry('');
     setCurrency('');
     setTimezone('');
+    setSelectedModules([]);
+    setModulesCustomized(false);
+    setInvites([]);
     setError(null);
     setConfirmCancel(false);
     setDebouncedAddress('');
+  }, []);
+
+  const selectIndustryPreset = useCallback((nextIndustry: string) => {
+    setIndustry(nextIndustry);
+    setSelectedModules(starterModulesForIndustry(nextIndustry));
+    setModulesCustomized(false);
+    setConfirmCancel(false);
+  }, []);
+
+  const toggleStarterModule = useCallback((moduleId: string) => {
+    setSelectedModules((prev) =>
+      prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
+    );
+    setModulesCustomized(true);
+    setConfirmCancel(false);
   }, []);
 
   useEffect(() => {
@@ -169,6 +196,8 @@ export function CreateWorkspaceSheet({
     (Boolean(storeName.trim()) ||
       hostEdited ||
       Boolean(industry) ||
+      modulesCustomized ||
+      invites.length > 0 ||
       Boolean(country.trim()) ||
       Boolean(currency.trim()) ||
       Boolean(timezone.trim()));
@@ -224,8 +253,12 @@ export function CreateWorkspaceSheet({
         ...(industry ? { industry } : {}),
         ...(currencyTrimmed ? { currency: currencyTrimmed } : {}),
         ...(timezone.trim() ? { timezone: timezone.trim() } : {}),
+        ...(modulesCustomized ? { enabledModules: selectedModules } : {}),
       });
       if (!created?.tenantId) throw new Error('The workspace was not created.');
+      if (invites.length > 0 && created.companyId) {
+        await sendInitialWorkspaceInvites(created.tenantId, created.companyId, invites);
+      }
       invalidateErpResources('pad:workspaces');
       resetForm();
       onCreated({
@@ -244,8 +277,11 @@ export function CreateWorkspaceSheet({
     country,
     currencyTrimmed,
     industry,
+    invites,
+    modulesCustomized,
     onCreated,
     resetForm,
+    selectedModules,
     storeName,
     timezone,
   ]);
@@ -298,7 +334,7 @@ export function CreateWorkspaceSheet({
           activeId={industry || null}
           onSelect={(item) => {
             const nextIndustry = item.id === industry ? '' : item.id;
-            setIndustry(nextIndustry);
+            selectIndustryPreset(nextIndustry);
             const preset = INDUSTRY_PRESETS.find((entry) => entry.id === nextIndustry);
             if (preset && !storeName.trim()) {
               setStoreName(preset.sampleName);
@@ -441,10 +477,7 @@ export function CreateWorkspaceSheet({
             aria-label="Business model"
             value={industry}
             allowEmpty
-            onChange={(next) => {
-              setIndustry(next);
-              setConfirmCancel(false);
-            }}
+            onChange={(next) => selectIndustryPreset(next)}
             options={INDUSTRY_PRESETS.map((item) => ({
               value: item.id,
               label: item.shortLabel,
@@ -455,6 +488,18 @@ export function CreateWorkspaceSheet({
             <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{selectedPreset.description}</p>
           ) : null}
         </SheetSection>
+
+        <SheetSeparator />
+
+        <CreateWorkspaceModulesSection
+          selectedModules={selectedModules}
+          onToggleModule={toggleStarterModule}
+          invites={invites}
+          onChangeInvites={(next) => {
+            setInvites(next);
+            setConfirmCancel(false);
+          }}
+        />
 
         <SheetSeparator />
 

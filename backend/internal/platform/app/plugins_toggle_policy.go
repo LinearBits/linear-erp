@@ -70,7 +70,7 @@ func checkToggleFixed(m pluginkit.Manifest) error {
 // never reach this check (see checkToggleFixed).
 func (h *pluginsHandler) checkEnableAllowed(ctx context.Context, q db.DBTX, m pluginkit.Manifest, enabling bool) error {
 	scope := tenant.FromContext(ctx)
-	if !enabling || scope.IsSuperAdmin() || h.tenantMayEnable(m.ID) {
+	if !enabling || scope.IsSuperAdmin() || scope.PlatformOwner || tenant.IsSystemTenant(scope.TenantID) || h.tenantMayEnable(m.ID) {
 		return nil
 	}
 	included, err := entitlements.PlanIncludes(ctx, q, scope.TenantID, pluginkit.ModuleCodeFor(m.ID))

@@ -20,6 +20,7 @@ export const plainClick = (e: MouseEvent) => !(e.metaKey || e.ctrlKey || e.shift
 
 export const tenantColumns = (
   open: (tenant: PlatformTenantSummary) => void,
+  isOwner = false,
 ): readonly DataTableColumn<PlatformTenantSummary>[] => [
   {
     key: 'workspace',
@@ -91,23 +92,24 @@ export const tenantColumns = (
     header: 'Actions',
     headerHidden: true,
     align: 'right',
-    render: (tenant) => (
-      <a
-        href={workspaceUrl(tenant)}
-        aria-label={`Open ${tenant.name}`}
-        onClick={(e) => {
-          if (!plainClick(e)) return;
-          e.preventDefault();
-          navigateToAppUrl(workspaceUrl(tenant));
-        }}
-        className={cn(
-          chromeText.xs,
-          focusRing,
-          'inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-accent hover:bg-panel2',
-        )}
-      >
-        Open <ExternalLinkIcon aria-hidden="true" className="size-3" />
-      </a>
-    ),
+    render: (tenant) =>
+      isOwner || (tenant.tenant_type ?? '').toLowerCase() === 'system' ? (
+        <a
+          href={workspaceUrl(tenant)}
+          aria-label={`Open ${tenant.name}`}
+          onClick={(e) => {
+            if (!plainClick(e)) return;
+            e.preventDefault();
+            navigateToAppUrl(workspaceUrl(tenant));
+          }}
+          className={cn(
+            chromeText.xs,
+            focusRing,
+            'inline-flex items-center gap-1 rounded px-2 py-1 font-medium text-accent hover:bg-panel2',
+          )}
+        >
+          Open <ExternalLinkIcon aria-hidden="true" className="size-3" />
+        </a>
+      ) : null,
   },
 ];

@@ -24,7 +24,7 @@ import {
   savePlatformWorkflowTemplate,
 } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
-import { manageControl, useErpPlatformCanManage } from './access';
+import { manageControl, useErpPlatformCanManage, useErpPlatformIsOwner } from './access';
 import { usePlatformRead } from './usePlatformRead';
 import { PlatformCollection } from './PlatformCollection';
 import { Segments } from './ui';
@@ -61,7 +61,9 @@ export function PlatformTemplatesTab({
 }) {
   const toast = useToast();
   const canManage = useErpPlatformCanManage();
-  const [sub, setSub] = useState<SubTab>('workflow');
+  const isOwner = useErpPlatformIsOwner();
+  const [rawSub, setSub] = useState<SubTab>('workflow');
+  const sub: SubTab = rawSub === 'settings' && !isOwner ? 'workflow' : rawSub;
   const [draft, setEditing] = useState<RegistryDraft | null>(null);
   const [original, setOriginal] = useState<RegistryDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -79,7 +81,7 @@ export function PlatformTemplatesTab({
     fetchPlatformLogicTemplates,
   );
   const systemSettings = usePlatformRead(
-    sub === 'settings' ? 'platform:system-settings' : null,
+    isOwner && sub === 'settings' ? 'platform:system-settings' : null,
     fetchPlatformSystemSettings,
   );
 
@@ -240,7 +242,7 @@ export function PlatformTemplatesTab({
           options={[
             { value: 'workflow', label: 'Workflow templates' },
             { value: 'logic', label: 'Logic defaults' },
-            { value: 'settings', label: 'System settings' },
+            ...(isOwner ? [{ value: 'settings' as const, label: 'System settings' }] : []),
           ]}
           label="Platform registries"
         />

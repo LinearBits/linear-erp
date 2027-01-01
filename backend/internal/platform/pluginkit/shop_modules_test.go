@@ -205,3 +205,48 @@ func TestCheckProviderEnabledFollowsTheAppsList(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemTenantUnlocksOptionalModulesByDefault(t *testing.T) {
+	host, err := NewHost([]Manifest{
+		New("loyalty").Title("Loyalty").Build(),
+		New("pos").Title("POS").Core().Build(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := shopReader{
+		tenants: map[string]map[string]bool{
+			tenant.SystemTenantID: {},
+			"customer-tenant":     {},
+		},
+	}
+	sysCtx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: tenant.SystemTenantID})
+	on, err := host.IsModuleEnabled(sysCtx, reader, tenant.SystemTenantID, "loyalty")
+	if err != nil || !on {
+		t.Fatalf("system tenant optional module = %v, err=%v; want true", on, err)
+	}
+	custCtx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "customer-tenant"})
+	on, err = host.IsModuleEnabled(custCtx, reader, "customer-tenant", "loyalty")
+	if err != nil || on {
+		t.Fatalf("customer tenant optional module = %v, err=%v; want false", on, err)
+	}
+}
+
+func TestIndustryStarterPluginIDsAndNormalization(t *testing.T) {
+	retail := NormalizeOptionalStarterModuleCodes(IndustryStarterPluginIDs("Retail"))
+	wantRetail := []string{"giftcards", "loyalty", "promotions"}
+	if len(retail) != len(wantRetail) {
+		t.Fatalf("retail starters = %v, want %v", retail, wantRetail)
+	}
+	for i := range wantRetail {
+		if retail[i] != wantRetail[i] {
+			t.Fatalf("retail starters[%d] = %q, want %q", i, retail[i], wantRetail[i])
+		}
+	}
+	// Essential/provider IDs are stripped, duplicates collapsed, aliases mapped.
+	normalized := NormalizeOptionalStarterModuleCodes([]string{"pos", "auth", "knowledge", "loyalty", "LOYALTY"})
+	wantNorm := []string{"knowledge_management", "loyalty"}
+	if len(normalized) != len(wantNorm) || normalized[0] != wantNorm[0] || normalized[1] != wantNorm[1] {
+		t.Fatalf("normalized = %v, want %v", normalized, wantNorm)
+	}
+}

@@ -32,16 +32,23 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import { useErpBootstrap, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
+import {
+  useErpBootstrap,
+  useErpCan,
+  useErpCompany,
+  useErpSession,
+} from '@erp/hooks/useErpSession';
+import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
-import { ERP_MENU } from './moduleMenu';
+import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import {
   moduleAppRoot,
   moduleScreens,
   resolveModuleScreenHref,
+  savedScreenAvailable,
   savedScreenContext,
 } from './screens';
 
@@ -385,11 +392,19 @@ export function PinnedScreens({
   readonly onSelect: (href: string) => void;
 }) {
   const session = useErpSession();
+  const bootstrap = useErpBootstrap();
+  const can = useErpCan();
+  const viewerAccess = useErpViewerAccess();
   const prefs = useErpPrefs();
+  const enabled = bootstrap.data?.enabledModules;
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
-  const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) =>
-    ERP_MENU.some((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp')),
-  );
+  const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) => {
+    const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
+    if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod)) return false;
+    if (!bootstrap.data) return true;
+    const pathname = resolvePinnedHref(screen.path).split(/[?#]/, 1)[0] ?? '';
+    return savedScreenAvailable(mod, pathname, can, enabled, viewerAccess.canViewPage);
+  });
   if (pinned.length === 0) return null;
   return (
     <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed}>

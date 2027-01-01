@@ -21,6 +21,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -92,6 +93,12 @@ func (s *DefaultService) ProvisionTenant(
 		PricesIncludeTax: *req.PricesIncludeTax,
 	}
 	salesTax := plugincaps.SalesTaxDefaults{Rate: *req.SalesTaxRate, Name: req.SalesTaxName(), Chosen: req.SalesTaxRateChosen()}
+	var starterCodes []string
+	if req.EnabledModules != nil {
+		starterCodes = pluginkit.NormalizeOptionalStarterModuleCodes(req.EnabledModules)
+	} else if req.Industry != "" {
+		starterCodes = pluginkit.NormalizeOptionalStarterModuleCodes(pluginkit.IndustryStarterPluginIDs(req.Industry))
+	}
 	replay := false
 	provision := func(txCtx context.Context, _ db.Tx) error {
 		if operator {
@@ -132,7 +139,7 @@ func (s *DefaultService) ProvisionTenant(
 			}
 			return err
 		}
-		if err := s.provisionTenantInTx(txCtx, s.systemRepo, ownerID, userID, ws.TenantID, ws.CompanyID, pinHash, salesTax); err != nil {
+		if err := s.provisionTenantInTx(txCtx, s.systemRepo, ownerID, userID, ws.TenantID, ws.CompanyID, pinHash, salesTax, starterCodes); err != nil {
 			return err
 		}
 		// The owner signed up before any workspace existed, so their
@@ -188,6 +195,7 @@ func (s *DefaultService) provisionTenantInTx(
 	prov repository.Provisioning,
 	ownerID, createdBy, tenantID, companyID, ownerPINHash string,
 	salesTax plugincaps.SalesTaxDefaults,
+	starterModuleCodes []string,
 ) error {
 	if ownerID != "" {
 		if err := s.promoteWorkspaceOwner(ctx, prov, ownerID, tenantID, companyID); err != nil {
@@ -203,10 +211,16 @@ func (s *DefaultService) provisionTenantInTx(
 	if err := s.provisionCompanyDefaults(ctx, tenantID, companyID, createdBy, salesTax); err != nil {
 		return err
 	}
-	// The plan goes first: the core seed only fills modules without a row, so
-	// an optional app the plan includes stays on instead of seeding off.
+	// The plan and industry/explicit starter modules go first: the core seed
+	// only fills modules without a row, so chosen optional apps stay on instead
+	// of seeding off.
 	if err := prov.ApplyPlanModules(ctx, tenantID, "", createdBy); err != nil {
 		return err
+	}
+	if len(starterModuleCodes) > 0 {
+		if err := prov.EnableStarterTenantModules(ctx, tenantID, starterModuleCodes, createdBy); err != nil {
+			return err
+		}
 	}
 	if err := prov.SeedCoreTenantModules(ctx, tenantID, createdBy); err != nil {
 		return err

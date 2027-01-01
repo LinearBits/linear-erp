@@ -126,6 +126,18 @@ func (b *standaloneBridge) handleListWorkspaces(w http.ResponseWriter, r *http.R
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to load ERP workspaces")
 		return
 	}
+	if !id.IsImpersonating && id.HasPlatformAccess() {
+		if platformWS, pwErr := b.rt.EnsurePlatformWorkspace(r.Context(), id); pwErr == nil && platformWS != nil {
+			filtered := make([]erpcontract.WorkspaceSummary, 0, len(workspaces)+1)
+			filtered = append(filtered, *platformWS)
+			for _, ws := range workspaces {
+				if ws.TenantID != platformWS.TenantID {
+					filtered = append(filtered, ws)
+				}
+			}
+			workspaces = filtered
+		}
+	}
 	type wsDTO struct {
 		erpcontract.WorkspaceSummary
 		LinkSource string `json:"linkSource,omitempty"`
@@ -158,7 +170,7 @@ func (b *standaloneBridge) handleListWorkspaces(w http.ResponseWriter, r *http.R
 	var quota erpcontract.WorkspaceCreationQuota
 	if id.IsPlatformOwner || b.selfServeFlagOn(r.Context()) {
 		if !id.IsImpersonating {
-			quota, err = b.rt.WorkspaceCreationQuotaForProfile(r.Context(), id.ProfileID, id.Email)
+			quota, err = b.rt.WorkspaceCreationQuotaForIdentity(r.Context(), id)
 			if err == nil {
 				canCreate = quota.CanCreate
 			}
@@ -202,6 +214,7 @@ func (b *standaloneBridge) handleProvisionWorkspace(w http.ResponseWriter, r *ht
 	req.ProfileID = id.ProfileID
 	req.Email = id.Email
 	req.DisplayName = id.DisplayName
+	req.IsPlatformOwner = id.IsPlatformOwner
 	res, err := b.rt.ProvisionWorkspaceForPadUser(r.Context(), req)
 	if err != nil {
 		writeBridgeClientErr(w, r, err, "failed to provision ERP workspace")

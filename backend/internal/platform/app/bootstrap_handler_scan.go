@@ -29,14 +29,20 @@ func mergeCompanyEnablementOverrides(tenantEnabled, companyOverrides map[string]
 }
 
 func resolvePluginEnabled(m pluginkit.Manifest, enabled map[string]bool) bool {
+	return resolvePluginEnabledForTenant(m, enabled, false)
+}
+
+func resolvePluginEnabledForTenant(m pluginkit.Manifest, enabled map[string]bool, isSystem bool) bool {
 	if pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m) {
 		return true
 	}
-	if len(enabled) == 0 {
-		return pluginkit.ShopModuleEnabledByDefault(m)
+	if len(enabled) > 0 {
+		if v, present := enabled[m.ID]; present {
+			return v
+		}
 	}
-	if v, present := enabled[m.ID]; present {
-		return v
+	if isSystem {
+		return true
 	}
 	return pluginkit.ShopModuleEnabledByDefault(m)
 }

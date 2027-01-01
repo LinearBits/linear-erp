@@ -39,6 +39,10 @@ export interface ErpBootstrap {
   readonly authMode?: string | undefined;
   /** Sent to the administrator of a shop's own install while its backups have stopped. */
   readonly lateBackup?: ErpLateBackup | undefined;
+  /** True when the signed-in LinearBits Platform Owner opened this workspace. */
+  readonly isPlatformOwner?: boolean | undefined;
+  /** True when the open workspace is the internal LinearBits Platform system workspace. */
+  readonly isSystemWorkspace?: boolean | undefined;
 }
 
 export interface ErpLateBackup {
@@ -132,5 +136,7 @@ export function readBootstrap(raw: Record<string, unknown> | null): ErpBootstrap
     customFields: readCustomFields(raw?.['customFields']),
     authMode: asText(raw?.['authMode']),
     lateBackup: lateBackup(raw?.['lateBackup']),
+    isPlatformOwner: raw?.['isPlatformOwner'] === true,
+    isSystemWorkspace: raw?.['isSystemWorkspace'] === true,
   };
 }

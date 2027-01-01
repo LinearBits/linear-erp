@@ -5,25 +5,50 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsNavigationGuard } from '@erp/hooks/useErpConfiguration';
 import { SettingsWorkspace } from './SettingsWorkspace';
 
+const mocks = vi.hoisted(() => ({
+  bootstrapData: undefined as { enabledModules?: string[] } | undefined,
+  can: (() => true) as (permission: string | undefined) => boolean,
+}));
+
 const accept = () => true;
 
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => accept,
+  useErpBootstrap: () => ({ data: mocks.bootstrapData }),
+  useErpCan: () => mocks.can,
   useErpCompany: () => ({ name: 'Test company' }),
 }));
 vi.mock('@erp/hooks/useErpViewerAccess', () => ({
   useErpViewerAccess: () => ({ canViewModule: accept, canViewPage: accept }),
 }));
 vi.mock('./moduleMenu', () => ({
-  ERP_MENU: [{ id: 'settings', pages: [{ path: '' }, { path: 'all' }, { path: 'finance' }] }],
+  ERP_MENU: [
+    {
+      id: 'settings',
+      pages: [
+        { path: '' },
+        { path: 'all' },
+        { path: 'companies' },
+        { path: 'finance' },
+        { path: 'preferences' },
+      ],
+    },
+  ],
 }));
 vi.mock('./applicationConfiguration', () => ({
-  applicationConfiguration: () => ({ apps: [], appPath: () => undefined }),
+  applicationConfiguration: () => ({
+    apps: [{ href: '/erp/settings/pos', title: 'Point of sale', icon: () => null, settings: [] }],
+    appPath: () => undefined,
+  }),
 }));
 vi.mock('./screens', () => ({
   savedScreenAvailable: (_module: unknown, href: string) =>
-    ['/erp/settings', '/erp/settings/all', '/erp/settings/finance'].includes(href),
+    [
+      '/erp/settings',
+      '/erp/settings/all',
+      '/erp/settings/companies',
+      '/erp/settings/finance',
+      '/erp/settings/preferences',
+    ].includes(href),
 }));
 
 type Guard = Parameters<typeof useSettingsNavigationGuard>[0];
@@ -56,7 +81,11 @@ function showSettings(guard?: Guard) {
   );
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mocks.bootstrapData = undefined;
+  mocks.can = accept;
+});
 
 describe('Settings workspace', () => {
   it('shows the company and filters settings navigation through route permissions', () => {
@@ -106,5 +135,28 @@ describe('Settings workspace', () => {
     expect(screen.getByLabelText('Current settings URL').textContent).toBe(
       '/erp/settings/all?record=linked',
     );
+  });
+
+  it('redirects employees without settings:view from /erp/settings to Preferences and hides admin sections', () => {
+    mocks.bootstrapData = { enabledModules: ['settings', 'pos'] };
+    mocks.can = (permission) => permission !== 'settings:view';
+    render(
+      <MemoryRouter initialEntries={['/erp/settings']}>
+        <Routes>
+          <Route element={<SettingsWorkspace />}>
+            <Route path="erp/settings" element={<SettingsScreen />} />
+            <Route path="erp/settings/preferences" element={<SettingsScreen />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByLabelText('Current settings URL').textContent).toBe(
+      '/erp/settings/preferences',
+    );
+    expect(screen.queryByRole('link', { name: 'Companies' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Point of sale' })).toBeNull();
+    expect(screen.queryByRole('searchbox', { name: 'Search all settings' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Preferences' })).toBeTruthy();
   });
 });

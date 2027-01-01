@@ -232,13 +232,29 @@ export function WorkspaceOnboardingCards({
               ))}
             </div>
           )}
-          {canCreateWorkspace && (
+          {canCreateWorkspace && invitations.length === 0 && (
             <WorkspaceLaunchCard
               ownedCount={response?.ownedWorkspaceCount}
               maxOwned={response?.maxOwnedWorkspaces}
               moduleCount={response?.moduleCount}
               onCreateWorkspace={openCreateSheet}
             />
+          )}
+          {canCreateWorkspace && invitations.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--erp-card-radius)] border border-border-muted bg-surface-75/60 px-4 py-3">
+              <p className={cn(chromeText.xs, 'm-0 text-ink2')}>
+                Accept an invitation above to join your team, or start a separate workspace of your
+                own.
+              </p>
+              <Btn
+                variant="quiet"
+                size="xs"
+                icon={<PlusIcon className="size-3.5" />}
+                onClick={openCreateSheet}
+              >
+                Create workspace
+              </Btn>
+            </div>
           )}
         </div>
       )}
@@ -310,9 +326,11 @@ export function ErpPersonalWorkspaceBanner({
                   ? `You belong to ${savedWorkspaces} company ERP ${savedWorkspaces === 1 ? 'workspace' : 'workspaces'}`
                   : pendingInvites > 0
                     ? `You have ${pendingInvites} pending company ${pendingInvites === 1 ? 'invitation' : 'invitations'}`
-                    : canCreate
-                      ? 'Create a company workspace to get started'
-                      : 'Join a company workspace to unlock all ERP modules'}
+                    : response?.canLaunchPlatformAdmin
+                      ? 'Platform staff ERP access is ready'
+                      : canCreate
+                        ? 'Create a company workspace to get started'
+                        : 'Join a company workspace to unlock all ERP modules'}
               </p>
               {bannerOpen && (
                 <p className={cn(chromeText.xs, 'text-ink3')}>
@@ -320,9 +338,11 @@ export function ErpPersonalWorkspaceBanner({
                     ? 'Switch to a company workspace'
                     : pendingInvites > 0
                       ? 'Accept an invitation'
-                      : canCreate
-                        ? 'Create a company workspace'
-                        : 'Ask a workspace owner for an invitation'}{' '}
+                      : response?.canLaunchPlatformAdmin
+                        ? 'Open Platform Admin or create a workspace'
+                        : canCreate
+                          ? 'Create a company workspace'
+                          : 'Ask a workspace owner for an invitation'}{' '}
                   to access Sales, Finance, Inventory, HR, and Automations ({companyLockedCount}{' '}
                   business {companyLockedCount === 1 ? 'module' : 'modules'}).
                 </p>
@@ -358,7 +378,7 @@ export function ErpPersonalWorkspaceBanner({
                       ? 'Review invitations'
                       : 'Workspaces'}
                 </ButtonLink>
-                {canCreate && savedWorkspaces === 0 && (
+                {canCreate && savedWorkspaces === 0 && pendingInvites === 0 && (
                   <Btn
                     variant="quiet"
                     size="sm"

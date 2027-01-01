@@ -69,6 +69,17 @@ export function useErpRole(): string | undefined {
   return useErpBootstrap().data?.role;
 }
 
+/** True when the signed-in LinearBits Platform Owner opened this workspace. */
+export function useErpIsPlatformOwner(): boolean {
+  const data = useErpBootstrap().data;
+  return data?.isPlatformOwner === true || data?.role === 'platform_admin';
+}
+
+/** True when the open workspace is the internal LinearBits Platform system workspace. */
+export function useErpIsSystemWorkspace(): boolean {
+  return useErpBootstrap().data?.isSystemWorkspace === true;
+}
+
 /**
  * The open company's id: the one the session chose, else the one the server
  * opened (a session that named none lands there). Undefined until either is known.

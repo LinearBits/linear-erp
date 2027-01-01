@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
@@ -88,6 +89,77 @@ func ShopModuleEnabledForTenant(m Manifest, stored map[string]bool) bool {
 		return enabled
 	}
 	return ShopModuleEnabledByDefault(m)
+}
+
+// ShopModuleEnabledForSystemTenant unlocks all optional ERP modules by default
+// inside the internal LinearBits Platform system workspace while still honoring
+// any explicit stored override.
+func ShopModuleEnabledForSystemTenant(m Manifest, stored map[string]bool) bool {
+	if IsEssentialShopModule(m) || IsShopProvider(m) {
+		return true
+	}
+	if enabled, found := stored[m.ID]; found {
+		return enabled
+	}
+	return true
+}
+
+// IndustryStarterPluginIDs returns the optional ERP plugin IDs enabled by
+// default when a new workspace is provisioned with the named industry preset.
+func IndustryStarterPluginIDs(industry string) []string {
+	switch strings.ToLower(strings.TrimSpace(industry)) {
+	case "retail", "fashion", "clothing", "shoes":
+		return []string{"promotions", "loyalty", "giftcards"}
+	case "fnb", "cafe", "restaurant", "bar":
+		return []string{"promotions", "tips", "reservations", "scheduling"}
+	case "wholesale", "b2b":
+		return []string{"b2b", "commissions"}
+	case "ecommerce", "online":
+		return []string{"promotions", "rma", "subscriptions", "support"}
+	case "services", "hospitality", "salon":
+		return []string{"bookings", "reservations", "timesheets", "scheduling", "support"}
+	case "grocery", "convenience", "supermarket":
+		return []string{"promotions"}
+	case "electronics", "phones", "appliances":
+		return []string{"rma", "support"}
+	case "repair", "workshop", "garage":
+		return []string{"bookings", "support"}
+	case "consulting", "agency", "office":
+		return []string{"timesheets"}
+	default:
+		return nil
+	}
+}
+
+// NormalizeOptionalStarterModuleCodes maps requested plugin IDs or module codes
+// to deduplicated, sorted canonical modules.code values for optional ERP apps.
+func NormalizeOptionalStarterModuleCodes(ids []string) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	seen := make(map[string]struct{}, len(ids))
+	out := make([]string, 0, len(ids))
+	for _, raw := range ids {
+		clean := strings.ToLower(strings.TrimSpace(raw))
+		if clean == "" {
+			continue
+		}
+		pluginID := PluginIDForModuleCode(clean)
+		if !CanToggleShopModule(Manifest{ID: pluginID}) {
+			continue
+		}
+		code := ModuleCodeFor(pluginID)
+		if code == "" {
+			continue
+		}
+		if _, dup := seen[code]; dup {
+			continue
+		}
+		seen[code] = struct{}{}
+		out = append(out, code)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // IsShopDefaultOn reports an optional app the shop edition ships switched on.
@@ -180,6 +252,9 @@ func (h *Host) IsModuleEnabled(ctx context.Context, reader EnablementReader, ten
 	defaults, err := reader.EnabledPlugins(ctx, tenantID)
 	if err != nil {
 		return false, err
+	}
+	if tenant.IsSystemTenant(tenantID) {
+		return ShopModuleEnabledForSystemTenant(m, defaults), nil
 	}
 	return ShopModuleEnabledForTenant(m, defaults), nil
 }

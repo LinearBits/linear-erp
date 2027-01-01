@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Building2Icon, SearchIcon } from 'lucide-react';
 import { hueForCategory } from '@linearbits/sdk';
 import { chromeText, cn, focusRing, InnerSideBarTitle, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -109,13 +109,14 @@ export function SettingsWorkspace() {
         ? [{ href, title }]
         : [];
     });
+  const canViewWorkspaceSettings = can('settings:view');
   const groups: DestinationGroup[] = [
     {
       title: 'Workspace',
       destinations: destinations([
         ['', 'General settings'],
         ['all', 'All settings'],
-        ['companies', 'Companies'],
+        ...(canViewWorkspaceSettings ? ([['companies', 'Companies']] as const) : []),
         ['getting-started', 'Getting started'],
         ['apps', 'Apps'],
         ['app', 'App configuration'],
@@ -123,7 +124,9 @@ export function SettingsWorkspace() {
     },
     {
       title: 'By app',
-      destinations: configuration.apps.map((app) => ({ ...app, app })),
+      destinations: canViewWorkspaceSettings
+        ? configuration.apps.map((app) => ({ ...app, app }))
+        : [],
     },
     {
       title: 'Personal',
@@ -140,6 +143,9 @@ export function SettingsWorkspace() {
       ]),
     },
   ];
+  if (data !== undefined && !canViewWorkspaceSettings && pathname.replace(/\/$/, '') === ROOT) {
+    return <Navigate to={erpModulePath('settings', 'preferences')} replace />;
+  }
   const active = activeDestination(groups, pathname);
   const open = (href: string) => navigation.navigate(() => void navigate(href));
   const follow = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -237,7 +243,7 @@ export function SettingsWorkspace() {
                       ))}
                   </select>
                 </label>
-                {active !== ROOT && active !== ALL && (
+                {canViewWorkspaceSettings && active !== ROOT && active !== ALL && (
                   <SettingsSearch
                     key={pathname}
                     onSearch={(query) =>

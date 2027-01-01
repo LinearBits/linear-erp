@@ -17,7 +17,12 @@ import { countOf, formatCount } from '@erp/kit/format';
 import { plural } from '@/lib/utils/plural';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { matchTerms } from '@erp/kit/termSearch';
-import { useErpCan, useErpRole } from '@erp/hooks/useErpSession';
+import {
+  useErpCan,
+  useErpIsPlatformOwner,
+  useErpIsSystemWorkspace,
+  useErpRole,
+} from '@erp/hooks/useErpSession';
 import { isWorkspaceOwner } from '../lib/workspaceAdmin';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
@@ -59,20 +64,38 @@ const TILE_TONE: Record<BillingTone, TileTone> = {
 export default function BillingPage() {
   const can = useErpCan();
   const role = useErpRole();
+  const isPlatformOwner = useErpIsPlatformOwner();
+  const isPlatformFullAccess = isPlatformOwner || useErpIsSystemWorkspace();
+  const platformAccessTitle = isPlatformOwner
+    ? 'Platform Owner · Full access'
+    : 'LinearBits Platform · Full access';
+  const ownsWorkspace = isWorkspaceOwner(role);
   const toast = useToast();
   // The subscription pays for every company: only the workspace owner opens the portal.
-  const canManage = can('billing:update') && isWorkspaceOwner(role);
+  const canManage = can('billing:update') && ownsWorkspace && !isPlatformFullAccess;
   const [opening, setOpening] = useState(false);
   const openingPortal = useRef(false);
   const [query, setQuery] = useState('');
   const [invoiceStatus, setInvoiceStatus] = useState('');
   const [dueFirst, setDueFirst] = useState(false);
 
-  const subscription = useReviewResource('access:billing:subscription', getSubscription);
-  const customer = useReviewResource('access:billing:customer', getBillingCustomer);
-  const methods = useReviewResource('access:billing:methods', listPaymentMethods);
-  const invoices = useReviewResource('access:billing:invoices', listInvoices);
-  const plans = useReviewResource('access:billing:plans', listPlans);
+  const subscription = useReviewResource(
+    isPlatformFullAccess ? null : 'access:billing:subscription',
+    getSubscription,
+  );
+  const customer = useReviewResource(
+    isPlatformFullAccess ? null : 'access:billing:customer',
+    getBillingCustomer,
+  );
+  const methods = useReviewResource(
+    isPlatformFullAccess ? null : 'access:billing:methods',
+    listPaymentMethods,
+  );
+  const invoices = useReviewResource(
+    isPlatformFullAccess ? null : 'access:billing:invoices',
+    listInvoices,
+  );
+  const plans = useReviewResource(isPlatformFullAccess ? null : 'access:billing:plans', listPlans);
 
   const sub = subscription.data ?? null;
   const subFailed = Boolean(subscription.error) && subscription.data === undefined;
@@ -128,6 +151,27 @@ export default function BillingPage() {
 
   const allFailed =
     subscription.error && customer.error && invoices.error && !sub && !invoices.data;
+
+  if (isPlatformFullAccess) {
+    return (
+      <ErpPage
+        size="large"
+        icon={ReceiptIcon}
+        eyebrow="Workspace"
+        title="Billing"
+        description={`${platformAccessTitle} — no subscription or trial limits apply.`}
+      >
+        <ErpStack>
+          <ErpSection title={platformAccessTitle} icon={SparklesIcon} padded landmark>
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              All ERP modules, companies, seats, and registers are unlocked for this platform
+              account. No subscription or trial upgrade is required.
+            </p>
+          </ErpSection>
+        </ErpStack>
+      </ErpPage>
+    );
+  }
 
   return (
     <ErpPage
@@ -357,6 +401,18 @@ export default function BillingPage() {
               )}
             </ErpSection>
 
+            {!ownsWorkspace && (
+              <p
+                role="status"
+                className={cn(
+                  chromeText.sm,
+                  RADIUS_SHELL,
+                  'border border-edge bg-panel2 px-3 py-2 text-ink2',
+                )}
+              >
+                Workspace billing and plan changes are managed by the workspace owner.
+              </p>
+            )}
             <ErpColumns template="minmax(0, 1.4fr) minmax(0, 1fr)">
               <ErpSection
                 title="Plans"

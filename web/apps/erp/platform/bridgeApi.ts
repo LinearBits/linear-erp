@@ -106,6 +106,8 @@ export interface ErpProvisionRequest {
   readonly salesTaxRate?: number | undefined;
   /** The owner's till PIN, 4 to 8 digits. */
   readonly ownerPosPin?: string | undefined;
+  /** Optional ERP module IDs/codes to activate at workspace creation. */
+  readonly enabledModules?: readonly string[] | undefined;
 }
 
 /** Why the bridge refused a LinearBits account: it has no email, or has not confirmed it. */

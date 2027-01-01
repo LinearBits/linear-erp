@@ -173,3 +173,15 @@ func TestPluginsHandler_ToggleAppIncludedInPlan(t *testing.T) {
 		t.Fatalf("an app outside the plan: %d %s", w.Code, w.Body.String())
 	}
 }
+
+func TestPluginsHandler_PlatformOwnerAndSystemTenantAlwaysMayEnable(t *testing.T) {
+	h := newPluginsHandler(togglePolicyHost(t), &mockEnablementReader{}, togglePolicyPool(), nil, testAuthz)
+	ownerScope := tenant.Scope{TenantID: "t1", UserID: "u1", Role: "tenant_admin", PlatformOwner: true}
+	if w := postToggle(t, h, "crm", `{"enabled":true}`, ownerScope); w.Code != http.StatusOK {
+		t.Fatalf("platform owner enabling optional app: %d %s", w.Code, w.Body.String())
+	}
+	systemScope := tenant.Scope{TenantID: tenant.SystemTenantID, UserID: "u2", Role: "tenant_admin"}
+	if w := postToggle(t, h, "loyalty", `{"enabled":true}`, systemScope); w.Code != http.StatusOK {
+		t.Fatalf("system tenant enabling optional app: %d %s", w.Code, w.Body.String())
+	}
+}

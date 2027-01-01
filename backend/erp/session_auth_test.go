@@ -493,3 +493,31 @@ func TestSessionClaimsSetsFiniteExpiresAt(t *testing.T) {
 		t.Fatalf("ExpiresAt = %v, want %v", cl.ExpiresAt.Time, want)
 	}
 }
+
+func TestSystemWorkspaceRoleMappingAndAccessGate(t *testing.T) {
+	if got := systemWorkspaceRoleForIdentity(&PadIdentity{Email: "o@x.com", IsPlatformOwner: true}); got != "tenant_admin" {
+		t.Fatalf("owner system role = %q, want tenant_admin", got)
+	}
+	if got := systemWorkspaceRoleForIdentity(&PadIdentity{Email: "m@x.com", CanManageERPPlatform: true}); got != "tenant_admin" {
+		t.Fatalf("erp-platform:manage system role = %q, want tenant_admin", got)
+	}
+	if got := systemWorkspaceRoleForIdentity(&PadIdentity{Email: "v@x.com", CanViewERPPlatform: true}); got != "viewer" {
+		t.Fatalf("erp-platform:view system role = %q, want viewer", got)
+	}
+	if got := systemWorkspaceRoleForIdentity(&PadIdentity{Email: "u@x.com", EmailVerified: true}); got != "" {
+		t.Fatalf("customer system role = %q, want empty", got)
+	}
+
+	rt := &Runtime{
+		app:          &erpapp.Application{},
+		sessionCache: newSessionClaimsCache(),
+		padSessionResolver: func(_ context.Context, _ *http.Request) (*PadIdentity, int, string) {
+			return &PadIdentity{Email: "customer@example.com", EmailVerified: true}, http.StatusOK, ""
+		},
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/bootstrap/context", nil)
+	req.Header.Set("X-Tenant-ID", "00000000-0000-4000-8000-000000000001")
+	if _, err := rt.resolveRequestSessionClaims(req); err == nil || apperr.HTTPStatus(err) != http.StatusForbidden {
+		t.Fatalf("customer requesting system workspace err = %v, want 403", err)
+	}
+}

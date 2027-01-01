@@ -73,10 +73,14 @@ export function WorkspaceGate({
   const { open } = directory;
   const list = directory.data?.workspaces;
   const baseDomain = directory.data?.baseDomain;
+  const canOpenAnyTenant = directory.data?.canManagePlatformAdmin === true;
   useEffect(() => {
     if (!account.id || !list || session.status !== 'idle' || autoOpened.current === account.id)
       return;
     autoOpened.current = account.id;
+    const params = new URLSearchParams(window.location.search);
+    const linked = params.get(ERP_LAUNCH_PARAMS.tenant);
+    const linkedCompany = params.get(ERP_LAUNCH_PARAMS.company) ?? undefined;
     const initial = pickInitialWorkspace(
       list,
       account.id,
@@ -84,8 +88,12 @@ export function WorkspaceGate({
       window.location.hostname,
       baseDomain,
     );
+    if (linked && !list.some((w) => w.tenantId === linked) && canOpenAnyTenant) {
+      open({ tenantId: linked, ...(linkedCompany ? { companyId: linkedCompany } : {}) });
+      return;
+    }
     if (initial) open(initial);
-  }, [account.id, list, baseDomain, session.status, open]);
+  }, [account.id, list, baseDomain, canOpenAnyTenant, session.status, open]);
 
   // A deep link to another workspace (erp-hub, a new workspace) switches to it
   // even when one is already open; the link is consumed either way.
@@ -105,15 +113,19 @@ export function WorkspaceGate({
       { replace: true },
     );
     const target = list.find((w) => w.tenantId === tenant);
-    if (!target) return;
-    const next = openableSelection(target, company);
+    const next = target
+      ? openableSelection(target, company)
+      : canOpenAnyTenant
+        ? { tenantId: tenant, ...(company ? { companyId: company } : {}) }
+        : null;
+    if (!next) return;
     // An open workspace switches company only for one the link names and the account can open.
     const named = company !== undefined && next.companyId === company;
     const current = session.status === 'idle' ? null : session.selection;
     if (current?.tenantId === tenant && (!named || current.companyId === company)) return;
     autoOpened.current = account.id;
     open(next);
-  }, [account.id, list, session, location.pathname, location.search, navigate, open]);
+  }, [account.id, list, canOpenAnyTenant, session, location.pathname, location.search, navigate, open]);
 
   if (account.loading) return <ErpLoading label="Checking your LinearBits session…" />;
   if (!account.id) return <ErpGuestGate />;

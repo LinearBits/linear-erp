@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon } from 'lucide-react';
+import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon, ServerCogIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -11,6 +11,7 @@ import {
   SidebarRowIcon,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
+import { platformAdminUrl } from '@/lib/adminUrl';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
@@ -393,6 +394,17 @@ export function ErpSidebarContent({
             showTooltips={showTooltips}
             onSelect={handleSelect}
           />
+          {!isGuest && directory.data?.canLaunchPlatformAdmin === true && (
+            <RailLink
+              label="Platform Admin"
+              icon={ServerCogIcon}
+              href={platformAdminUrl()}
+              hue="amber"
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onSelect={handleSelect}
+            />
+          )}
           <PinnedScreens
             collapsed={collapsed}
             showTooltips={showTooltips}
