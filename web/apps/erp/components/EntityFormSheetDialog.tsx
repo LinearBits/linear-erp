@@ -7,6 +7,8 @@ import {
   DialogStepTabs,
   DialogTemplateRail,
   useDialogTabs,
+  useToast,
+  type DialogTemplateItem,
 } from '@linearbits/sdk/ui';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { formFields, nounInSentence, type ErpEntitySurface, type ErpRecord } from '@erp/kit/entity';
@@ -19,7 +21,7 @@ import {
   type ErpFormTabsSummary,
 } from './entityFormSections';
 import { Sheet } from './Sheet';
-import { useRecordTemplates } from './useRecordTemplates';
+import { useRecordTemplates, type RecordTemplate } from './useRecordTemplates';
 
 export interface EntityFormSheetContainerProps {
   readonly open: boolean;
@@ -62,17 +64,66 @@ function EntityFormSheetOpen({
   onSetFormDirty,
   onSaveForm,
 }: EntityFormSheetContainerProps) {
-  const { ranked: surfaceTemplates } = useRecordTemplates(surface);
-  const templateRailItems = isCreateForm
-    ? surfaceTemplates.map((item) => ({
-        id: item.id,
-        title: item.title,
-        description: item.description,
-        badge: item.visibility === 'company' ? 'SHARED' : item.category,
-        badgeTone: item.visibility === 'company' ? ('good' as const) : ('accent' as const),
-        category: item.category ?? (item.visibility === 'company' ? 'Shared' : undefined),
-      }))
-    : [];
+  const { push } = useToast();
+  const {
+    view,
+    ranked: surfaceTemplates,
+    sharing,
+    shareToCompany,
+    removeServerTemplate,
+  } = useRecordTemplates(surface);
+  const [saveTemplateTrigger, setSaveTemplateTrigger] = useState(0);
+
+  const templateById = useMemo(
+    () => new Map<string, RecordTemplate>(surfaceTemplates.map((item) => [item.id, item])),
+    [surfaceTemplates],
+  );
+
+  const templateRailItems: readonly DialogTemplateItem[] = useMemo(
+    () =>
+      isCreateForm
+        ? surfaceTemplates.map((item) => {
+            const isShared = item.visibility === 'company';
+            const isPersonal = item.visibility === 'private';
+            return {
+              id: item.id,
+              title: item.title,
+              description: item.description,
+              badge: isShared ? 'SHARED' : isPersonal ? 'SAVED' : item.category,
+              badgeTone: isShared ? 'good' : isPersonal ? 'accent' : 'muted',
+              category: item.category ?? (isShared ? 'Shared' : isPersonal ? 'Saved' : 'Starter'),
+              removable: isShared || isPersonal,
+              shareable: isPersonal && !sharing,
+            };
+          })
+        : [],
+    [isCreateForm, sharing, surfaceTemplates],
+  );
+
+  const handleShareTemplate = (item: DialogTemplateItem) => {
+    const match = templateById.get(item.id);
+    if (!match) return;
+    void shareToCompany(match).then(
+      (ok) => {
+        if (ok) push(`Shared "${match.title}" with your company.`, 'success');
+      },
+      () => push(`Could not share "${match.title}".`, 'error'),
+    );
+  };
+
+  const handleDeleteTemplate = (item: DialogTemplateItem) => {
+    const match = templateById.get(item.id);
+    if (!match) return;
+    if (match.serverId) {
+      void removeServerTemplate(match.serverId).then(
+        () => push(`Removed "${match.title}" template.`, 'success'),
+        () => push(`Could not remove "${match.title}".`, 'error'),
+      );
+      return;
+    }
+    view.library.remove(match.id);
+    push(`Removed "${match.title}" template.`, 'success');
+  };
 
   const formKey = String(
     record?.id ?? (seed ? 'duplicate' : templateId ? `new:${templateId}:${railPickNonce}` : 'new'),
@@ -165,15 +216,20 @@ function EntityFormSheetOpen({
         ) : undefined
       }
       shortcutHint={tabbed ? null : undefined}
-      defaultSideRailOpen
-      sideRailCount={templateRailItems.length}
+      defaultSideRailOpen={isCreateForm && templateRailItems.length > 0}
+      sideRailCount={isCreateForm ? templateRailItems.length : 0}
       sideRail={
-        templateRailItems.length > 0 ? (
+        isCreateForm ? (
           <DialogTemplateRail
             title={`${surface.noun} templates`}
             items={templateRailItems}
             activeId={templateId ?? null}
+            emptyLabel={`No ${nounInSentence(surface.noun)} templates yet. Fill any fields and save them here for one-click reuse.`}
             onSelect={(item) => onPickRailTemplate(item.id)}
+            onShare={handleShareTemplate}
+            onDelete={handleDeleteTemplate}
+            onSaveCurrent={() => setSaveTemplateTrigger((n) => n + 1)}
+            saveCurrentLabel="Save form as template"
           />
         ) : undefined
       }
@@ -212,7 +268,8 @@ function EntityFormSheetOpen({
         record={record}
         seed={seed}
         templateId={templateId}
-        hideInlineTemplates={templateRailItems.length > 0}
+        hideInlineTemplates={isCreateForm}
+        saveTemplateTrigger={saveTemplateTrigger}
         formId={formId}
         error={formError}
         sections={tabbed ? sections : undefined}

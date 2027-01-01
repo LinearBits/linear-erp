@@ -29,6 +29,7 @@ import { useVariantsOf } from '../lib/useVariantsOf';
 import { ADJUSTMENT_TYPES, refreshStock } from '../lib/fields';
 import { lookupStockBarcode } from '../lib/stockBarcode';
 import { stockLevelsOf } from '../lib/stockReads';
+import { ADJUST_STOCK_RAIL_ITEMS, AdjustStockTemplateRail } from './adjustStockPresets';
 import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
 import { validateAdjustment, type AdjustmentProblem as Problem } from './adjustStockValidation';
 
@@ -112,6 +113,7 @@ function AdjustmentForm({
   const [batch, setBatch] = useState('');
   const [expiry, setExpiry] = useState('');
   const [note, setNote] = useState('');
+  const [presetId, setPresetId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [invalid, setInvalid] = useState<Problem | null>(null);
   const [failedTries, setFailedTries] = useState(0);
@@ -284,6 +286,8 @@ function AdjustmentForm({
         </span>
       }
       headerActions={<RecordAutomationBar entity="StockAdjustment" />}
+      defaultSideRailOpen sideRailCount={ADJUST_STOCK_RAIL_ITEMS.length}
+      sideRail={<AdjustStockTemplateRail activeId={presetId} onPick={(p) => { setPresetId(p.id); setType(p.type); setUnitCost(''); resetTracking(); if (!note.trim()) setNote(p.defaultNote); }} />}
       dirty={dirty}
       busy={saving}
       discardBody="The stock adjustment details you entered will be lost."

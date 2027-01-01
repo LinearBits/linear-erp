@@ -66,6 +66,7 @@ export function EntityForm({
   seed,
   templateId,
   hideInlineTemplates = false,
+  saveTemplateTrigger = 0,
   sections,
   activeSectionId,
   onActiveSectionChange,
@@ -75,6 +76,8 @@ export function EntityForm({
   readonly record: ErpRecord | null;
   /** Hide the inline template strip when the surrounding Sheet renders `DialogTemplateRail`. */
   readonly hideInlineTemplates?: boolean | undefined;
+  /** Increment to open the Save-as-template dialog from a hosting side rail. */
+  readonly saveTemplateTrigger?: number | undefined;
   /** Starting values for a new record (a duplicate of another). */
   readonly seed?: ErpRecord | null | undefined;
   /** A new record's template, chosen before the form opened. */
@@ -120,6 +123,15 @@ export function EntityForm({
     readonly record: ErpRecord;
     readonly wording: RecordValues;
   } | null>(null);
+  const lastSaveTrigger = useRef(saveTemplateTrigger);
+  useEffect(() => {
+    if (!isNew || saveTemplateTrigger <= lastSaveTrigger.current) return;
+    lastSaveTrigger.current = saveTemplateTrigger;
+    setKeeping({
+      record: draftRecord(fields, draft),
+      wording: movingWording(fields, template?.payload ?? {}, base, draft),
+    });
+  }, [base, draft, fields, isNew, saveTemplateTrigger, template?.payload]);
 
   const applyTemplate = (next: RecordTemplate | null) => {
     setReset(null);

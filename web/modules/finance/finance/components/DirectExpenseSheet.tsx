@@ -40,11 +40,16 @@ import {
   heldByBudgetRule,
   newExpenseIdempotencyKey,
 } from './DirectExpenseAccountingTab';
+import {
+  DirectExpenseTemplateRail,
+  directExpenseRailItems,
+  type DirectExpenseMode,
+} from './directExpensePresets';
+export type { DirectExpenseMode };
 import { Notice } from './Notice';
 import { PettyCashApproval } from './PettyCashApproval';
 import { useCostCenters } from './useCostCenters';
 
-export type DirectExpenseMode = 'paid' | 'petty';
 const MODES: readonly { readonly value: DirectExpenseMode; readonly label: string }[] = [
   { value: 'paid', label: 'Paid expense' },
   { value: 'petty', label: 'Petty cash (POS till)' },
@@ -65,21 +70,7 @@ interface BookedExpense {
 
 type FieldKey = 'amount' | 'description' | 'session' | 'tax';
 
-/**
- * Books an expense that is already settled, in one step: paid from cash, a
- * card, or the bank (`recordPaidExpense`), or paid out of an open POS till
- * (`recordPettyCashExpense`). Closing with typed details asks first.
- *
- * A till payout is approved by someone who may approve expenses. Whoever may
- * (`canRecordPaid`) approves their own; anyone else gets the manager approval
- * panel when the server asks for one, and the payout is sent again with the
- * token under the same idempotency key. The token is single-use and bound to
- * the amount and session it was asked for: it is kept until the payout is
- * booked or the server refuses it, sent with every post in between, and
- * dropped as soon as the amount or session changes. A role that cannot ask
- * for an approval (no Point of sale access) is told so instead of being
- * refused.
- */
+/** Books a paid expense (`recordPaidExpense`) or POS till payout (`recordPettyCashExpense`). */
 export function DirectExpenseSheet({
   mode,
   canRecordPaid,
@@ -121,6 +112,8 @@ export function DirectExpenseSheet({
   const autoSessionPicked = useRef(false);
   const [notes, setNotes] = useState('');
   const [costCenterId, setCostCenterId] = useState('');
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
+  const railItems = useMemo(() => directExpenseRailItems(canRecordPaid, canRecordPetty), [canRecordPaid, canRecordPetty]);
   const { centers } = useCostCenters(mode === 'paid');
   const [receipts, setReceipts] = useState<readonly File[]>([]);
   // The approval the server asked for, and the amount and session it was asked for.
@@ -410,6 +403,16 @@ export function DirectExpenseSheet({
           />
         }
         shortcutHint={null}
+        defaultSideRailOpen={railItems.length > 0}
+        sideRailCount={railItems.length}
+        sideRail={railItems.length > 0 ? (
+          <DirectExpenseTemplateRail items={railItems} activeId={activePresetId} onPick={(p) => {
+            setActivePresetId(p.id);
+            if (p.mode !== mode) { dropApproval(); onModeChange(p.mode); }
+            setCategory(p.expenseCategory); setMethod(p.method);
+            if (!description.trim()) setDescription(p.defaultDescription);
+          }} />
+        ) : undefined}
         onSubmitShortcut={() => {
           if (!busy && !pettyBlocked) formRef.current?.requestSubmit();
         }}
