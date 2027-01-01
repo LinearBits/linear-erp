@@ -29,9 +29,14 @@ describe('SmartButtonsBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Payments/i }));
     expect(onClick).toHaveBeenCalledTimes(1);
 
-    // 5th item sits in overflow menu
+    // 5th item sits in hover-expandable overflow stack
     expect(screen.queryByText('Contacts')).toBeNull();
-    fireEvent.click(screen.getByTitle('More related screens'));
+    const trigger = screen.getByTitle('More related screens');
+    fireEvent.mouseEnter(trigger);
+    expect(screen.getByText('Contacts')).toBeTruthy();
+    fireEvent.mouseLeave(trigger);
+    expect(screen.queryByText('Contacts')).toBeNull();
+    fireEvent.click(trigger);
     expect(screen.getByText('Contacts')).toBeTruthy();
   });
 });

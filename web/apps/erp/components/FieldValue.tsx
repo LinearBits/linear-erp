@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Chip, cn, focusRing } from '@linearbits/sdk/ui';
+import { Chip, cn, focusRing, HoverStack } from '@linearbits/sdk/ui';
 import { fieldTone, formatFieldValue, type ErpEntityField, type ErpRecord } from '@erp/kit/entity';
 import { fieldLinkOf } from '@erp/kit/fieldLinks';
 import { formatDate, formatDateTime } from '@erp/kit/format';
@@ -83,6 +83,25 @@ export function FieldValue({
     raw !== ''
   ) {
     return <JsonFormatter value={raw} label={field.label} maxHeightClass="max-h-60" />;
+  }
+  if (
+    Array.isArray(raw) &&
+    raw.length > 0 &&
+    raw.every((entry) => typeof entry === 'string' && entry.trim() !== '')
+  ) {
+    const items = (raw as readonly string[]).map((entry, idx) => ({
+      id: `${field.key}-${idx}-${entry}`,
+      label: entry.trim(),
+      tone: (idx === 0 ? 'accent' : 'default') as 'accent' | 'default',
+    }));
+    return (
+      <HoverStack
+        label={field.label}
+        trayTitle={field.label}
+        items={items}
+        maxCollapsed={variant === 'detail' ? 4 : 2}
+      />
+    );
   }
   const text = formatFieldValue(field, record, context);
   if (!text) return <span className="text-ink3">—</span>;
