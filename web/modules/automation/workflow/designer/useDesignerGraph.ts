@@ -264,6 +264,40 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     [flow],
   );
 
+  const duplicateNode = useCallback(
+    (id: string) => {
+      const source = graphRef.current.nodes.find((n) => n.id === id);
+      if (!source || source.type === 'trigger') return;
+      pushHistory();
+      const copy = createWorkflowNode(
+        source.type,
+        { x: source.position.x + 48, y: source.position.y + 48 },
+        {
+          ...source.data,
+          title: source.data.title ? `${source.data.title} (Copy)` : '',
+        },
+      );
+      setNodes((current) => [
+        ...current.map((n) => (n.selected ? { ...n, selected: false } : n)),
+        { ...copy, selected: true },
+      ]);
+      setDirty(true);
+      announce(`Duplicated ${stepTitle(source)}.`);
+    },
+    [pushHistory],
+  );
+
+  const replaceGraph = useCallback(
+    (nextNodes: WorkflowNode[], nextEdges: WorkflowEdge[]) => {
+      pushHistory();
+      setNodes(nextNodes);
+      setEdges(nextEdges);
+      setDirty(true);
+      window.requestAnimationFrame(() => void flow.fitView({ ...FIT_OPTIONS, duration: FIT_VIEW_DURATION_MS }));
+    },
+    [flow, pushHistory],
+  );
+
   const addStep = useCallback(
     (item: PaletteItem, at?: { x: number; y: number }) => {
       if (item.kind === 'trigger' && graphRef.current.nodes.some((n) => n.type === 'trigger'))
@@ -366,34 +400,40 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     [flow],
   );
 
-  const autoLayout = useCallback(async () => {
-    const { nodes: current, edges: links } = graphRef.current;
-    const layoutSteps = current.filter((n) => n.type !== 'note');
-    const positions = await layoutIdeaGraph(
-      layoutSteps.map((n) => ({
-        id: n.id,
-        rect: {
-          ...n.position,
-          width: n.measured?.width ?? STEP_SIZE.width,
-          height: n.measured?.height ?? STEP_SIZE.height,
-        },
-      })),
-      links,
-      'LR',
-    );
-    if (positions.size === 0) return;
-    setNodes((latest) =>
-      latest.map((n) => ({ ...n, position: positions.get(n.id) ?? n.position })),
-    );
-    setDirty(true);
-    announce('Steps tidied up.');
-    window.requestAnimationFrame(fit);
-  }, [fit]);
+  const autoLayout = useCallback(
+    async (direction: 'LR' | 'TB' = 'LR') => {
+      const { nodes: current, edges: links } = graphRef.current;
+      const layoutSteps = current.filter((n) => n.type !== 'note');
+      const positions = await layoutIdeaGraph(
+        layoutSteps.map((n) => ({
+          id: n.id,
+          rect: {
+            ...n.position,
+            width: n.measured?.width ?? STEP_SIZE.width,
+            height: n.measured?.height ?? STEP_SIZE.height,
+          },
+        })),
+        links,
+        direction,
+      );
+      if (positions.size === 0) return;
+      setNodes((latest) =>
+        latest.map((n) => ({ ...n, position: positions.get(n.id) ?? n.position })),
+      );
+      setDirty(true);
+      announce('Steps tidied up.');
+      window.requestAnimationFrame(fit);
+    },
+    [fit],
+  );
 
-  const tidy = useCallback(() => {
-    pushHistory();
-    void autoLayout();
-  }, [autoLayout, pushHistory]);
+  const tidy = useCallback(
+    (direction: 'LR' | 'TB' = 'LR') => {
+      pushHistory();
+      void autoLayout(direction);
+    },
+    [autoLayout, pushHistory],
+  );
 
   return {
     nodes,
@@ -416,6 +456,8 @@ export function useDesignerGraph(initial: WorkflowGraph) {
     pointNodeExit,
     focusStep,
     deleteNode,
+    duplicateNode,
+    replaceGraph,
     addStep,
     onDragOver,
     onDrop,

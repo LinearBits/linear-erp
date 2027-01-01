@@ -1,4 +1,4 @@
-import { memo, useContext } from 'react';
+import { createContext, memo, useContext } from 'react';
 import { Handle, Position, type NodeProps, type NodeTypes } from '@xyflow/react';
 import {
   CheckCircle2Icon,
@@ -21,7 +21,10 @@ import { KIND_VISUALS, PORT_TEXT, stepIcon, stepKindLabel } from '../components/
 import { StepFlagsContext } from './stepFlags';
 
 /** Entry and plain exit sit level with the header icon, like n8n's ports. */
-const HEADER_PORT = { top: 30 } as const;
+const HEADER_PORT = { top: 26 } as const;
+
+/** Compact density hides step summaries so large workflows fit more cards on screen. */
+export const StepDensityContext = createContext(false);
 
 function NodeFlowLink({ target, title }: { readonly target: LogicFlowTarget; readonly title: string }) {
   const access = useAutomationAccess();
@@ -57,6 +60,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   const kind = stepKindLabel(type, data);
   useExitHandles(id, `${exits.plain ? '+' : ''}${exits.ports.map((p) => p.id).join('|')}`);
   const flag = useContext(StepFlagsContext).get(id);
+  const compact = useContext(StepDensityContext);
   const flow = useLogicFlow();
   const rawRuleKey =
     data.actionType === 'business_rule' && typeof data.params?.['ruleKey'] === 'string'
@@ -76,7 +80,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
   return (
     <div
       className={cn(
-        'panel-node relative w-60 bg-panel text-ink',
+        'panel-node relative w-56 bg-panel text-ink',
         RADIUS_SHELL,
         visual.rail,
         selected && 'selected',
@@ -100,7 +104,7 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
           aria-label={`Into ${title}`}
         />
       )}
-      <header className="flex items-center gap-2 px-3 pt-3 pb-1.5">
+      <header className={cn('flex items-center gap-2 px-2.5', compact ? 'py-2' : 'pt-2.5 pb-1.5')}>
         <span
           aria-hidden="true"
           className={cn(RADIUS_CTRL, 'grid size-8 shrink-0 place-items-center', visual.tile)}
@@ -142,15 +146,17 @@ const StepNode = memo(function StepNode({ id, type, data, selected }: NodeProps<
           </span>
         )}
       </header>
-      <p
-        className={cn(
-          nodeText.xs,
-          'px-3 pb-3 wrap-anywhere text-ink2',
-          type === 'script' && 'font-mono',
-        )}
-      >
-        <span className="line-clamp-2">{stepSummary(type, data)}</span>
-      </p>
+      {(!compact || type === 'note') && (
+        <p
+          className={cn(
+            nodeText.xs,
+            'px-3 pb-2.5 wrap-anywhere text-ink2',
+            type === 'script' && 'font-mono',
+          )}
+        >
+          <span className="line-clamp-2">{stepSummary(type, data)}</span>
+        </p>
+      )}
       {linkedTarget && <NodeFlowLink target={linkedTarget} title={title} />}
       {exits.plain && (
         <Handle

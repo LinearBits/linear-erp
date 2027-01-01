@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { WorkflowIcon } from 'lucide-react';
+import { useToast } from '@linearbits/sdk/ui';
 import { ErpPage } from '@erp/components/ErpPage';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -9,6 +10,7 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { WorkflowImportSheet } from '../components/WorkflowImportSheet';
 import { backendGraphToCanvas, canvasGraphToBackend } from '../lib/graph';
 import { APPROVAL_GATE_KEY, fetchApprovalGate } from '../lib/logicStudioApproval';
 import { publicationWords } from '../lib/publication';
@@ -16,14 +18,18 @@ import { taggedEntities, withRecordType } from '../lib/recordTags';
 import { subjectOf, testStart } from '../lib/runSubject';
 import type { WorkflowGraph } from '../lib/types';
 import type { WorkflowDocument } from '../lib/workflowApi';
+import { downloadJson, portableGraph, slugFilename, type PortableWorkflow } from '../lib/workflowPortable';
 import { stepTitle } from './canvasHelpers';
+import { lintCanvasGraph } from './canvasLint';
 import { displayEdgesOf, exitChoicesOf } from './canvasView';
 import { DesignerActions } from './DesignerActions';
 import { DesignerCanvas } from './DesignerCanvas';
 import { AfterPublishNotice, ConflictNotice, NoPublishNotice } from './DesignerNotices';
+import { DesignerOutlineSheet } from './DesignerOutlineSheet';
 import { DesignerState } from './DesignerState';
 import { InspectorAside, StepInspector, WorkflowPanel } from './Inspector';
 import { Palette } from './Palette';
+import { QuickAddSheet } from './QuickAddSheet';
 import { RevisionsSheet } from './RevisionsSheet';
 import { SaveTemplateButton } from './SaveTemplateButton';
 import { ShortcutsSheet } from './ShortcutsSheet';
@@ -37,18 +43,12 @@ import { useTestRun } from './useTestRun';
 import { useWorkflowWrites } from './useWorkflowWrites';
 
 const SHOWN: readonly string[] = ['1'];
-
-/** The workflow with the step a link leads to selected. */
 const openedAt = (graph: WorkflowGraph, stepId: string): WorkflowGraph =>
   stepId
     ? { ...graph, nodes: graph.nodes.map((n) => (n.id === stepId ? { ...n, selected: true } : n)) }
     : graph;
 
-/**
- * The workflow designer: a React Flow canvas with a step palette, an
- * inspector, dagre auto-layout, a minimap, undo for deletions, test runs, and a
- * versioned save that reports a conflicting save instead of overwriting it.
- */
+/** Compact workflow designer with search/filter palette, quick-add (`a`), outline/lint, duplicate (`⌘D`), zoom/snap/lock bar, layout direction, and JSON export/import. */
 export function WorkflowDesigner({
   doc,
   onReload,
@@ -57,6 +57,7 @@ export function WorkflowDesigner({
   readonly onReload: () => void;
 }) {
   const can = useErpCan();
+  const toast = useToast();
   const [openAt] = useQueryParam('step', '');
   const initial = useMemo(() => openedAt(backendGraphToCanvas(doc), openAt), [doc, openAt]);
   const canvas = useDesignerGraph(initial);
@@ -64,12 +65,19 @@ export function WorkflowDesigner({
   const [name, setName] = useState(doc.name);
   const [tags, setTags] = useState<readonly string[]>(doc.tags);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [outlineModal, setOutlineModal] = useState<'outline' | 'lint' | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [testing, setTesting] = useState(false);
   const [versions, setVersions] = useQueryParam('versions', '', { allowed: SHOWN });
   const [paletteShown, setPaletteShown] = useScreenPref<boolean>('palette', true);
   const [minimapShown, setMinimapShown] = useScreenPref<boolean>('minimap', true);
+  const [snapToGrid, setSnapToGrid] = useScreenPref<boolean>('snap-grid', true);
+  const [compactCards, setCompactCards] = useScreenPref<boolean>('compact-cards', false);
+  const [layoutDir, setLayoutDir] = useScreenPref<'LR' | 'TB'>('layout-dir', 'LR');
+  const [locked, setLocked] = useState(false);
   const viewRef = useRef(initial.view);
   const testRun = useTestRun(doc.id);
 
@@ -112,10 +120,8 @@ export function WorkflowDesigner({
   const manualRecordType = taggedEntities(tags)[0] ?? '';
   const subject = start ? subjectOf(start, manualRecordType) : '';
 
-  const flags = useMemo(
-    () => buildStepFlags(issues, testRun.run, problem),
-    [issues, problem, testRun.run],
-  );
+  const flags = useMemo(() => buildStepFlags(issues, testRun.run, problem), [issues, problem, testRun.run]);
+  const lintIssues = useMemo(() => lintCanvasGraph(nodes, edges), [nodes, edges]);
   const displayEdges = useMemo(() => displayEdgesOf(nodes, edges), [nodes, edges]);
   const nextSteps = useMemo(() => exitChoicesOf(selected, nodes, edges), [selected, nodes, edges]);
 
@@ -135,14 +141,28 @@ export function WorkflowDesigner({
     );
     if (started) setTesting(false);
   };
-
   const closeInspector = useCallback(() => {
     select(null);
     setDetailsOpen(false);
   }, [select]);
+  const exportJson = () => {
+    const graph = readGraph();
+    downloadJson(slugFilename(name || 'workflow'), { version: 1, name, tags, ...graph });
+    toast.push('Workflow JSON downloaded.', 'success');
+  };
+  const importOntoCanvas = async (items: readonly PortableWorkflow[]) => {
+    const first = items[0];
+    if (!first) return;
+    const next = backendGraphToCanvas(portableGraph(first));
+    canvas.replaceGraph(next.nodes, next.edges);
+    if (first.name) setName(first.name);
+    if (first.tags.length > 0) setTags(first.tags);
+    setImportOpen(false);
+    toast.push(`Loaded “${first.name}” onto canvas (unsaved draft).`, 'success');
+  };
 
   useDesignerKeys({
-    editable,
+    editable: editable && !locked,
     save: () => {
       if (canSave) void save();
     },
@@ -153,6 +173,17 @@ export function WorkflowDesigner({
   });
   usePageKeys({
     '?': { run: () => setShortcutsOpen(true), label: 'Show the designer shortcuts' },
+    ...(editable && !locked
+      ? {
+          a: { run: () => setQuickAddOpen(true), label: 'Quick add step' },
+          d: {
+            run: () => {
+              if (selected && selected.type !== 'trigger') canvas.duplicateNode(selected.id);
+            },
+            label: 'Duplicate selected step',
+          },
+        }
+      : {}),
   });
 
   const { leaveVia, prompt } = useLeaveGuard(dirty);
@@ -201,6 +232,8 @@ export function WorkflowDesigner({
           onTest={() => (subject ? setTesting(true) : void test())}
           onSave={() => void save()}
           onPublish={mayPublish ? () => void writes.publish() : undefined}
+          onExportJson={exportJson}
+          onImportJson={() => setImportOpen(true)}
           leaveVia={leaveVia}
           saveTemplate={
             can('workflows:create') && !onlyTrigger ? (
@@ -229,7 +262,7 @@ export function WorkflowDesigner({
         {showPalette && (
           <aside
             aria-label="Step palette"
-            className="hidden w-60 shrink-0 overflow-y-auto border-e border-edge bg-panel md:block"
+            className="hidden w-52 shrink-0 overflow-y-auto border-e border-edge bg-panel md:block"
           >
             <Palette {...palette} onAdd={addStep} />
           </aside>
@@ -247,11 +280,27 @@ export function WorkflowDesigner({
             showPalette,
             paletteShown,
             minimapShown,
+            snapToGrid,
+            locked,
+            compactCards,
+            layoutDir,
+            lintCount: lintIssues.length,
             workflowSettingsOpen: detailsOpen && !selected,
             onAddStep: () => setPaletteOpen(true),
+            onQuickAdd: () => setQuickAddOpen(true),
+            onOutline: () => setOutlineModal('outline'),
+            onLint: () => setOutlineModal('lint'),
             onWorkflowSettings: showWorkflow,
             onTogglePalette: () => setPaletteShown(!paletteShown),
             onToggleMinimap: () => setMinimapShown(!minimapShown),
+            onToggleSnap: () => setSnapToGrid(!snapToGrid),
+            onToggleLock: () => setLocked((v) => !v),
+            onToggleCompact: () => setCompactCards(!compactCards),
+            onToggleDirection: () => {
+              const nextDir = layoutDir === 'LR' ? 'TB' : 'LR';
+              setLayoutDir(nextDir);
+              canvas.tidy(nextDir);
+            },
             onShortcuts: () => setShortcutsOpen(true),
           }}
         />
@@ -270,7 +319,7 @@ export function WorkflowDesigner({
                 node={selected}
                 nodes={nodes}
                 edges={edges}
-                editable={editable}
+                editable={editable && !locked}
                 problem={problem?.nodeId === selected.id ? problem.message : undefined}
                 exits={nextSteps}
                 manualRecordType={manualRecordType}
@@ -285,6 +334,7 @@ export function WorkflowDesigner({
                   setProblem((p) => (p?.nodeId === selected.id ? null : p));
                 }}
                 onPointExit={(port, target) => canvas.pointNodeExit(selected.id, port, target)}
+                onDuplicate={() => canvas.duplicateNode(selected.id)}
                 onDelete={() => canvas.deleteNode(selected.id)}
                 onClose={closeInspector}
               />
@@ -322,13 +372,33 @@ export function WorkflowDesigner({
           }}
         />
       </Sheet>
+      <QuickAddSheet
+        open={quickAddOpen}
+        hasTrigger={palette.hasTrigger}
+        onPick={addStep}
+        onClose={() => setQuickAddOpen(false)}
+      />
+      <DesignerOutlineSheet
+        key={outlineModal ?? 'closed'}
+        open={outlineModal !== null}
+        nodes={nodes}
+        issues={lintIssues}
+        initialTab={outlineModal ?? 'outline'}
+        onSelect={focusStep}
+        onClose={() => setOutlineModal(null)}
+      />
+      <WorkflowImportSheet
+        open={importOpen}
+        busy={false}
+        onImport={importOntoCanvas}
+        onClose={() => setImportOpen(false)}
+      />
       <ShortcutsSheet
         open={shortcutsOpen}
         editable={editable}
         onClose={() => setShortcutsOpen(false)}
       />
       <TestRunSheet
-        // A new choice each time, and another kind of record after the start changed.
         key={`${subject}:${testing ? 1 : 0}`}
         open={testing}
         start={start}

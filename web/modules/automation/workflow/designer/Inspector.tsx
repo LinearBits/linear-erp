@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
-import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput } from '@linearbits/sdk/ui';
+import { Code2Icon, CopyIcon, Trash2Icon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { Btn, chromeText, cn, Field, focusRing, RADIUS_CTRL, TextInput, useToast } from '@linearbits/sdk/ui';
 import { KIND_TITLES } from '../lib/graph';
 import type { PublicationWords } from '../lib/publication';
 import type { WorkflowEdge, WorkflowNode } from '../lib/types';
@@ -108,6 +108,7 @@ export function StepInspector({
   onManualRecordType,
   called,
   onPointExit,
+  onDuplicate,
   onDelete,
   onClose,
 }: Omit<KindFieldsProps, 'onReplace'> & {
@@ -118,11 +119,21 @@ export function StepInspector({
   readonly exits: readonly ExitChoice[];
   readonly onReplace: () => void;
   readonly onPointExit: (port: string | null, target: string | null) => void;
+  readonly onDuplicate?: (() => void) | undefined;
   readonly onDelete: () => void;
   readonly onClose: () => void;
 }) {
+  const toast = useToast();
   const kind = node.type ?? 'logic';
   const Icon = stepIcon(kind, node.data);
+  const copyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(node, null, 2));
+      toast.push('Step JSON copied.', 'success');
+    } catch {
+      toast.push('Could not access clipboard.', 'error');
+    }
+  };
   return (
     <div className="flex flex-col gap-3 p-3">
       <header className="flex items-center gap-2">
@@ -139,6 +150,24 @@ export function StepInspector({
         <h2 className={cn(chromeText.title, 'min-w-0 flex-1 truncate')}>
           {stepKindLabel(kind, node.data)}
         </h2>
+        <Btn
+          variant="quiet"
+          size="xs"
+          icon={<Code2Icon aria-hidden="true" className="size-3.5" />}
+          aria-label="Copy step JSON"
+          title="Copy step JSON"
+          onClick={() => void copyJson()}
+        />
+        {editable && onDuplicate && kind !== 'trigger' && (
+          <Btn
+            variant="quiet"
+            size="xs"
+            icon={<CopyIcon aria-hidden="true" className="size-3.5" />}
+            aria-label="Duplicate step"
+            title="Duplicate step (Ctrl/Cmd+D)"
+            onClick={onDuplicate}
+          />
+        )}
         {editable && (
           <Btn
             variant="danger"

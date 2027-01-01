@@ -113,7 +113,9 @@ export default function WorkflowListPage() {
     allowed: ['waiting', 'failed'],
   });
   const [view, setView] = useViewMode(['table', 'cards'] as const, 'table', 'workflowView');
-  const [pinnedIds, setPinnedIds] = useScreenPref<readonly string[]>('pinned', []);
+  const [pinnedRaw, setPinnedRaw] = useScreenPref<string>('pinned', '');
+  const pinnedIds = useMemo(() => (pinnedRaw ? pinnedRaw.split(',').filter(Boolean) : []), [pinnedRaw]);
+  const setPinnedIds = (next: readonly string[]) => setPinnedRaw(next.join(','));
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [importOpen, setImportOpen] = useState(false);
@@ -358,7 +360,7 @@ export default function WorkflowListPage() {
       else next.delete(id);
       return next;
     });
-  const viewRuns = (row: WorkflowRow) => void navigate(runsPath({ workflowId: row.id }));
+  const viewRuns = (row: WorkflowRow) => void navigate(runsPath({ workflow: row.id }));
   const sharedMay = { create: ready && mayCreate, edit: ready && mayEdit, delete: ready && mayDelete, run: ready && mayRun };
   const columns = workflowColumns({
     moduleTitle, toggling, selected: liveSelected, pinned: pinnedSet, may: sharedMay,
