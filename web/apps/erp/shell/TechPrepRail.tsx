@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { BriefcaseIcon, FileTextIcon, HomeIcon, KanbanIcon, SearchIcon } from 'lucide-react';
 import {
   SidebarControlMenu,
@@ -6,6 +6,7 @@ import {
   SidebarGroup,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
+import { useSidebarPulseHostSetter } from '@/shell/AppHeaderContext';
 import { useLearnHeaderDestinations } from '@/shell/learnHeaderDestinations';
 import { useNavRegistry } from '@/shell/navRegistryContext';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
@@ -119,6 +120,13 @@ export function TechPrepRail({
   readonly onOpenPalette?: (() => void) | undefined;
 }) {
   const [query, setQuery] = useState('');
+  const setPulseHost = useSidebarPulseHostSetter();
+  const [pulseNode, setPulseNode] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!setPulseHost) return undefined;
+    setPulseHost(collapsed ? null : pulseNode);
+    return () => setPulseHost(null);
+  }, [collapsed, pulseNode, setPulseHost]);
   const { searchProps } = useRailSearch(navRef, query, setQuery);
   const prepModules = modules.filter((m) => m.category === 'Learning' || m.category === 'Career');
   const hasLearn = prepModules.some((m) => m.category === 'Learning');
@@ -185,6 +193,11 @@ export function TechPrepRail({
           isCareer && !collapsed ? (
             <RailSearch {...searchProps} label="Filter areas" placeholder="Filter areas…" />
           ) : null
+        }
+        belowNav={
+          !collapsed && setPulseHost ? (
+            <div ref={setPulseNode} className="empty:hidden" />
+          ) : undefined
         }
         footer={
           <>

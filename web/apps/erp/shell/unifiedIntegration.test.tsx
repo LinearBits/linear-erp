@@ -671,6 +671,29 @@ describe('Unified ERP shell integration', () => {
     }
   });
 
+  it('shows Recent screens and a clickable g jump hint in the expanded ERP rail', () => {
+    window.history.replaceState(null, '', '/erp/workspace');
+    act(() =>
+      updateErpPrefs((p) => ({
+        ...p,
+        recents: {
+          ...p.recents,
+          personal: [{ path: '/sales/orders', label: 'Orders', moduleId: 'sales' }],
+        },
+      })),
+    );
+    const onKeyDown = vi.fn();
+    window.addEventListener('keydown', onKeyDown);
+    try {
+      render(<ErpSidebarContent collapsed={false} />);
+      expect(screen.getByRole('button', { name: 'Open keyboard jump hints' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Open keyboard jump hints' }));
+      expect(onKeyDown).toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', onKeyDown);
+    }
+  });
+
   it('reconciles migrated legacy ERP rail prefs and offline Settings changes on mount', async () => {
     window.history.replaceState(null, '', '/learn');
     // Case 1: existing user had ERP rail collapsed before appSidebarPrefs stored behavior.

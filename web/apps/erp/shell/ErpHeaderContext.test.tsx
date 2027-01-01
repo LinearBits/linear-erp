@@ -41,6 +41,7 @@ vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
   navigateToAppUrl,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
   useErpSession: () =>
     state.status === 'ready'
       ? { status: 'ready', selection: { tenantId: state.tenantId, companyId: state.companyId } }
@@ -49,6 +50,13 @@ vi.mock('@erp/hooks/useErpSession', () => ({
     data: { companyId: state.companyId, companies: state.companies },
   }),
   useErpCompany: () => state.companies.find((c) => c.id === state.companyId),
+}));
+vi.mock('@erp/hooks/useErpViewerAccess', () => ({
+  useErpViewerAccess: () => ({
+    isGuest: false,
+    canViewModule: () => true,
+    canViewPage: () => true,
+  }),
 }));
 vi.mock('@erp/hooks/useErpWorkspaces', () => ({
   useErpWorkspaces: () => ({
@@ -122,5 +130,13 @@ describe('ErpHeaderContext', () => {
     });
     expect(openWorkspace).toHaveBeenCalledWith({ tenantId: 't-1', companyId: 'c-2' });
     expect(onSelected).toHaveBeenCalledOnce();
+  });
+
+  it('shows the active screen as the terminal breadcrumb crumb inside a module', () => {
+    state.pathname = '/erp/sales/orders';
+    render(<ErpHeaderContext isWorkspacesDirectory={false} />);
+    const nav = screen.getByRole('navigation', { name: 'Workspace breadcrumb' });
+    expect(within(nav).getByRole('link', { name: 'Sales' })).toBeTruthy();
+    expect(within(nav).getByText('Sales orders').closest('[aria-current="page"]')).toBeTruthy();
   });
 });

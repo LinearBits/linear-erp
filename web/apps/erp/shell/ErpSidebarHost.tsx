@@ -36,6 +36,7 @@ import {
   withSidebarBehavior,
 } from '@erp/hooks/useErpPrefs';
 import { useAutoWorkspaceConnect } from '@erp/hooks/useAutoWorkspaceConnect';
+import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_RAIL_EXPANDED_W, useCompactErpRail } from './ErpRailSkeleton';
 import { AppLauncherMenu } from './AppLauncherMenu';
 import { ErpMobileCompanyPicker } from './ErpHeaderContext';
@@ -73,6 +74,7 @@ export function ErpSidebarHost({
 }) {
   const runtime = useAppRuntime();
   useAutoWorkspaceConnect();
+  const directory = useErpWorkspaces({ background: true });
   const prefs = useErpPrefs();
   const pathname = useAppPathname();
   const isWorkspacesDirectory =
@@ -277,6 +279,7 @@ export function ErpSidebarHost({
         onClose={onCloseMobile}
         footer={mobileFooter}
         showCompanyPicker={isErpWorkspaceRoute}
+        canLaunchPlatformAdmin={directory.data?.canLaunchPlatformAdmin === true}
       >
         {(close) => (
           <ErpSidebarContent
@@ -350,11 +353,13 @@ function WorkspaceDrawer({
   onClose,
   footer,
   showCompanyPicker = false,
+  canLaunchPlatformAdmin = false,
 }: {
   readonly children: (close: () => void) => ReactNode;
   readonly onClose?: (() => void) | undefined;
   readonly footer?: ReactNode;
   readonly showCompanyPicker?: boolean | undefined;
+  readonly canLaunchPlatformAdmin?: boolean | undefined;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -438,6 +443,7 @@ function WorkspaceDrawer({
         <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-border-default">
           <div className="flex min-w-0 items-center gap-1.5">
             <AppLauncherMenu
+              canLaunchPlatformAdmin={canLaunchPlatformAdmin}
               onOpen={(href) => {
                 close();
                 navigateToAppUrl(href);

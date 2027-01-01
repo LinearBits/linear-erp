@@ -36,11 +36,13 @@ import {
   searchScreens,
 } from './screens';
 import {
+  ErpRailPulse,
   isModuleOpen,
   ModuleLink,
   PinnedScreens,
   RAIL_SUBLIST,
   RailLink,
+  RecentScreens,
   UnifiedLink,
 } from './ErpSidebarLinks';
 
@@ -324,6 +326,7 @@ export function ErpSidebarContent({
           </div>
         )
       }
+      belowNav={!collapsed && !needle ? <ErpRailPulse /> : undefined}
       footer={
         <>
           {onChangeBehavior ? (
@@ -397,6 +400,11 @@ export function ErpSidebarContent({
             />
           )}
           <PinnedScreens
+            collapsed={collapsed}
+            showTooltips={showTooltips}
+            onSelect={handleSelect}
+          />
+          <RecentScreens
             collapsed={collapsed}
             showTooltips={showTooltips}
             onSelect={handleSelect}

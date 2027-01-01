@@ -1,5 +1,7 @@
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import {
+  ClockIcon,
+  KeyboardIcon,
   LockIcon,
   PinIcon,
   ServerCogIcon,
@@ -30,6 +32,8 @@ import {
 } from '@erp/hooks/useErpPrefs';
 import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
+import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
+import { sessionRoleNames } from '@erp/kit/roleAccess';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
@@ -352,6 +356,108 @@ export function PinnedScreens({
         })}
       </ul>
     </SidebarGroup>
+  );
+}
+
+export function RecentScreens({
+  collapsed,
+  showTooltips = collapsed,
+  onSelect,
+}: {
+  readonly collapsed: boolean;
+  readonly showTooltips?: boolean | undefined;
+  readonly onSelect: (href: string) => void;
+}) {
+  const session = useErpSession();
+  const bootstrap = useErpBootstrap();
+  const can = useErpCan();
+  const viewerAccess = useErpViewerAccess();
+  const prefs = useErpPrefs();
+  if (collapsed) return null;
+  const enabled = bootstrap.data?.enabledModules;
+  const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
+  const pinnedPaths = new Set((prefs.pinned[scopeKey] ?? []).map((screen) => screen.path));
+  const recents = (prefs.recents[scopeKey] ?? [])
+    .filter((screen) => {
+      if (pinnedPaths.has(screen.path)) return false;
+      const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
+      if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod))
+        return false;
+      if (!bootstrap.data) return true;
+      const pathname = resolvePinnedHref(screen.path).split(/[?#]/, 1)[0] ?? '';
+      return savedScreenAvailable(mod, pathname, can, enabled, viewerAccess.canViewPage);
+    })
+    .slice(0, 4);
+  if (recents.length === 0) return null;
+
+  return (
+    <SidebarGroup label="Recent" icon={ClockIcon} collapsed={false}>
+      <ul className="flex flex-col gap-0.5" aria-label="Recent screens">
+        {recents.map((screen) => {
+          const module = ERP_MENU.find((m) => m.id === screen.moduleId);
+          if (!module) return null;
+          const href = resolvePinnedHref(screen.path);
+          const context = savedScreenContext(screen, recents, module.title);
+          const label = context ? `${screen.label} · ${context}` : screen.label;
+          return (
+            <li key={screen.path}>
+              <SidebarTooltip label={label} enabled={showTooltips}>
+                <UnifiedLink
+                  href={href}
+                  exact
+                  hue={hueForCategory(module.category)}
+                  title={context ? label : undefined}
+                  onSelect={onSelect}
+                >
+                  <SidebarRowIcon icon={module.icon} />
+                  <span className="min-w-0 flex-1 truncate">{screen.label}</span>
+                </UnifiedLink>
+              </SidebarTooltip>
+            </li>
+          );
+        })}
+      </ul>
+    </SidebarGroup>
+  );
+}
+
+/**
+ * Quiet bottom-of-rail dock showing the viewer's active workspace role and a
+ * clickable `g` chord trigger so keyboard navigation is discoverable.
+ */
+export function ErpRailPulse() {
+  const session = useErpSession();
+  const bootstrap = useErpBootstrap();
+  const workspace = useErpCurrentWorkspace();
+  const roles =
+    session.status === 'ready'
+      ? sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role)
+      : [];
+  const roleLabel = roles.length > 0 ? roles[0] : 'Workspace';
+  const triggerJump = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-2 text-xs text-ink3">
+      <span className="min-w-0 truncate font-medium text-foreground-light" title={roleLabel}>
+        {roleLabel}
+      </span>
+      <button
+        type="button"
+        tabIndex={0}
+        onClick={triggerJump}
+        aria-label="Open keyboard jump hints"
+        title="Press g to jump between modules"
+        className={cn(
+          focusRing,
+          'inline-flex shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-1.5 py-0.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
+        )}
+      >
+        <KeyboardIcon aria-hidden="true" className="size-3 shrink-0" />
+        <kbd className="font-mono text-xs leading-none">g</kbd>
+      </button>
+    </div>
   );
 }
 

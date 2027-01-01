@@ -8,11 +8,21 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRightIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  BriefcaseIcon,
+  CompassIcon,
+  LayersIcon,
+  ServerCogIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { getAdminUrl } from '@/lib/adminUrl';
+import { isExtendedFeatureFlagEnabled } from '@/lib/featureFlags';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { productModeForPathname } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
+import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { updateErpPrefs, withRecentApp } from '@erp/hooks/useErpPrefs';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
@@ -33,13 +43,61 @@ const PANEL_TAB_STOPS =
  */
 export function AppLauncherMenu({
   onOpen = navigateToAppUrl,
+  canLaunchPlatformAdmin = false,
 }: {
   readonly onOpen?: ((href: string) => void) | undefined;
+  readonly canLaunchPlatformAdmin?: boolean | undefined;
 }) {
   const apps = useLauncherApps();
-  const { isGuest } = useErpViewerAccess();
+  const { isGuest, canOpenAdmin } = useErpViewerAccess();
+  const { config: siteConfig, configTrusted: siteConfigTrusted } = useSiteConfig();
   const pathname = useAppPathname();
-  const showAllApps = !isGuest && productModeForPathname(pathname) === 'erp';
+  const activeMode = productModeForPathname(pathname);
+  const showAllApps = !isGuest && activeMode === 'erp';
+  const erpEnabled = isExtendedFeatureFlagEnabled(siteConfig, 'erp', {
+    configTrusted: siteConfigTrusted,
+  });
+  const products = [
+    {
+      id: 'learn',
+      label: 'Tech Prep',
+      href: '/learn',
+      icon: CompassIcon,
+      active: activeMode === 'learn',
+    },
+    {
+      id: 'jobs',
+      label: 'Linear Jobs',
+      href: '/jobs',
+      icon: BriefcaseIcon,
+      active: activeMode === 'jobs',
+    },
+    ...(erpEnabled && !isGuest
+      ? [
+          {
+            id: 'erp',
+            label: 'Linear ERP',
+            href: '/erp',
+            icon: LayersIcon,
+            active: activeMode === 'erp',
+          },
+        ]
+      : []),
+    ...(canOpenAdmin
+      ? [{ id: 'admin', label: 'Admin', href: getAdminUrl(), icon: ShieldCheckIcon, active: false }]
+      : []),
+    ...(canLaunchPlatformAdmin
+      ? [
+          {
+            id: 'platform-admin',
+            label: 'ERP Platform',
+            href: getAdminUrl('erp'),
+            icon: ServerCogIcon,
+            active: false,
+          },
+        ]
+      : []),
+  ];
   const [open, setOpen] = useState(false);
   const [menuVersion, setMenuVersion] = useState(0);
   const [anchor, setAnchor] = useState<CSSProperties>({});
@@ -190,20 +248,54 @@ export function AppLauncherMenu({
               onOpen={openApp}
               searchRef={searchRef}
               footer={
-                showAllApps ? (
-                  <a
-                    href={ERP_PATHS.apps}
-                    onClick={(event) => {
-                      if (!isPlainLeftClick(event)) return;
-                      event.preventDefault();
-                      openApp(ERP_PATHS.apps);
-                    }}
-                    className={cn(chromeText.sm, focusRing, 'erp-launcher-menu__all')}
+                <div className="flex w-full flex-col gap-2">
+                  <div
+                    role="group"
+                    aria-label="Products"
+                    className="flex flex-wrap gap-1 border-b border-border-muted pb-2"
                   >
-                    All apps
-                    <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
-                  </a>
-                ) : null
+                    {products.map((product) => {
+                      const Icon = product.icon;
+                      return (
+                        <a
+                          key={product.id}
+                          href={product.href}
+                          aria-current={product.active ? 'true' : undefined}
+                          onClick={(event) => {
+                            if (!isPlainLeftClick(event)) return;
+                            event.preventDefault();
+                            openApp(product.href);
+                          }}
+                          className={cn(
+                            focusRing,
+                            chromeText.xs,
+                            'inline-flex min-h-8 items-center gap-1.5 rounded-[var(--radius)] border px-2 font-medium no-underline transition-colors pointer-coarse:min-h-10',
+                            product.active
+                              ? 'border-border-control-hover bg-surface-200 text-ink'
+                              : 'border-border-muted bg-surface-100 text-ink2 hover:bg-surface-200 hover:text-ink',
+                          )}
+                        >
+                          <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                          <span>{product.label}</span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                  {showAllApps ? (
+                    <a
+                      href={ERP_PATHS.apps}
+                      onClick={(event) => {
+                        if (!isPlainLeftClick(event)) return;
+                        event.preventDefault();
+                        openApp(ERP_PATHS.apps);
+                      }}
+                      className={cn(chromeText.sm, focusRing, 'erp-launcher-menu__all')}
+                    >
+                      All apps
+                      <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                    </a>
+                  ) : null}
+                </div>
               }
             />
           </div>,

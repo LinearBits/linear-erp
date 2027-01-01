@@ -11,10 +11,11 @@ import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useIsMobile } from '@/lib/utils/useMediaQuery';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { useErpBootstrap, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
 import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_MENU } from './moduleMenu';
-import { resolveModuleScreenHref } from './screens';
+import { moduleScreens, resolveModuleScreenHref } from './screens';
 
 const ERP_MODULES = filterModulesForProductMode(ERP_MENU, 'erp');
 
@@ -261,6 +262,9 @@ export function ErpHeaderContext({
 }) {
   const pathname = useAppPathname();
   const isPhone = useIsMobile();
+  const can = useErpCan();
+  const enabled = useErpBootstrap().data?.enabledModules;
+  const viewerAccess = useErpViewerAccess();
 
   if (isWorkspacesDirectory) {
     return (
@@ -277,9 +281,24 @@ export function ErpHeaderContext({
   const activeModule = findActiveErpModule(pathname);
   const cleanPath = normalizePath(pathname);
   const moduleHref = activeModule ? resolveModuleScreenHref(activeModule) : ERP_PATHS.workspace;
+  const activeScreen = activeModule
+    ? moduleScreens(activeModule, can, enabled, viewerAccess.canViewPage)
+        .filter((screen) => {
+          const target = normalizePath(screen.href);
+          return cleanPath === target || cleanPath.startsWith(`${target}/`);
+        })
+        .sort((a, b) => b.href.length - a.href.length)[0]
+    : undefined;
+  const showScreenCrumb = Boolean(
+    activeModule &&
+    activeScreen &&
+    activeScreen.label !== activeModule.title &&
+    normalizePath(activeScreen.href) !== normalizePath(moduleHref),
+  );
   const atModuleHome = activeModule
-    ? cleanPath === normalizePath(moduleHref) ||
-      cleanPath === normalizePath(erpModulePath(activeModule.id))
+    ? !showScreenCrumb &&
+      (cleanPath === normalizePath(moduleHref) ||
+        cleanPath === normalizePath(erpModulePath(activeModule.id)))
     : cleanPath === ERP_PATHS.workspace || cleanPath === ERP_PATHS.home;
 
   return (
@@ -313,6 +332,18 @@ export function ErpHeaderContext({
           >
             <span className="truncate">{activeModule ? activeModule.title : 'Home'}</span>
           </a>
+          {showScreenCrumb && activeScreen ? (
+            <span className="hidden min-w-0 items-center xl:inline-flex">
+              <span className="studio-path-divider" aria-hidden="true" />
+              <span
+                aria-current="page"
+                title={activeScreen.label}
+                className="app-header__location inline-flex h-[var(--app-header-control)] max-w-44 min-w-0 items-center px-1.5 text-[length:var(--studio-nav-font)] font-medium text-ink"
+              >
+                <span className="truncate">{activeScreen.label}</span>
+              </span>
+            </span>
+          ) : null}
         </>
       )}
     </nav>
