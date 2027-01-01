@@ -240,7 +240,7 @@
   min-width: 0;
   width: 100%;
   height: 32px;
-  max-width: 190px;
+  max-width: 260px;
   appearance: none;
   border: 1px solid var(--border-control);
   border-radius: var(--r-sm);
@@ -268,6 +268,24 @@
   color: var(--text-3);
   pointer-events: none;
   transform: translateY(-50%);
+}
+
+.erp-dev-tools.dt-cron .react-flow__attribution {
+  background: transparent;
+  color: var(--text-3);
+  font-size: 12px;
+  opacity: 0.45;
+  padding: 0 4px;
+  inset-block-end: -20px;
+}
+
+.erp-dev-tools.dt-cron .react-flow__attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.erp-dev-tools.dt-cron .react-flow__attribution:hover {
+  opacity: 0.85;
 }
 
 .erp-dev-tools.dt-cron .icon-btn {

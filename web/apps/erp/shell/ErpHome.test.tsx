@@ -167,6 +167,8 @@ describe('ErpHome', () => {
     renderHome();
     const search = screen.getByRole('searchbox', { name: 'Find a module or screen' });
     const category = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Module category' });
+    expect(category.id).toBe('erp-module-category');
+    expect(category.name).toBe('module-category');
     fireEvent.keyDown(document.body, { key: '/' });
     expect(document.activeElement).toBe(search);
     fireEvent.change(category, { target: { value: 'Automation' } });
@@ -268,6 +270,23 @@ describe('ErpHome', () => {
         .getAttribute('aria-expanded'),
     ).toBe('false');
     localStorage.removeItem('lb:erp-home-view');
+    localStorage.removeItem('lb:erp-home-personal-banner');
+  });
+
+  it('opens the workspace creation sheet directly from the Home banner', () => {
+    localStorage.removeItem('lb:erp-home-personal-banner');
+    mocks.canLaunchPlatformAdmin = true;
+    renderHome();
+
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+    expect(screen.queryByLabelText('Business name')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create company workspace' }));
+    expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeTruthy();
+    expect(screen.getByLabelText('Business name')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
     localStorage.removeItem('lb:erp-home-personal-banner');
   });
 });

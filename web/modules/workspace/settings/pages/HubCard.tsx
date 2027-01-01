@@ -76,31 +76,31 @@ export function HubCard({
     <li>
       <Link
         to={to}
-        className="erp-card group flex h-full min-w-0 flex-col gap-3 border p-4 active:scale-[0.99] motion-reduce:transition-none"
+        className="erp-card group flex h-full min-w-0 items-start gap-2.5 border p-3.5 active:scale-[0.99] motion-reduce:transition-none"
       >
-        <span className="flex w-full items-start justify-between gap-2">
-          <span
-            aria-hidden="true"
-            className="erp-chip size-9 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
-          >
-            <Icon className="size-4" strokeWidth={1.6} />
-          </span>
-          {chevron}
+        <span
+          aria-hidden="true"
+          className="erp-chip size-8 shrink-0 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]"
+        >
+          <Icon className="size-4" strokeWidth={1.6} />
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            className={cn(
-              chromeText.sm,
-              '[overflow-wrap:anywhere] font-medium tracking-[-0.01em] text-ink',
-            )}
-          >
-            {title}
+        <span className="flex h-full min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-start justify-between gap-2">
+            <span
+              className={cn(
+                chromeText.sm,
+                '[overflow-wrap:anywhere] font-medium tracking-[-0.01em] text-ink',
+              )}
+            >
+              {title}
+            </span>
+            {chevron}
           </span>
-          <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-ink3')}>
+          <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.4] text-ink3')}>
             {description}
           </span>
           {summary !== undefined && (
-            <span className={cn(chromeText.xs, 'mt-auto pt-1.5 font-medium text-[var(--eh-ink)]')}>
+            <span className={cn(chromeText.xs, 'mt-auto pt-1 font-medium text-[var(--eh-ink)]')}>
               {summary}
             </span>
           )}

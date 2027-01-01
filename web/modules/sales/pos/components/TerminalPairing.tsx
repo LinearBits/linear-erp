@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Tabs, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
-import { erpModulePath } from '@erp/erpPaths';
+import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { errorText } from '../lib/errors';
 import { bindDeviceDirectly } from '../lib/posDeviceApi';
@@ -365,8 +365,13 @@ export function TerminalPairing({
         </form>
       )}
 
-      <footer className="flex items-center justify-between border-t border-border-default pt-3">
-        <span className={cn(chromeText.xs, 'text-ink3')}>Have a workspace login?</span>
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border-default pt-3">
+        <a
+          href={ERP_PATHS.workspace}
+          className={cn(chromeText.xs, 'text-ink3 hover:text-ink hover:underline')}
+        >
+          Back to Home
+        </a>
         <a
           href={erpModulePath('pos', 'sell')}
           className={cn(

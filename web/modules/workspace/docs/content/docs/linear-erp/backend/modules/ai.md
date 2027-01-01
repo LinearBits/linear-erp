@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Ai Module
+# AI Module
 
 Documentation for the `ai` backend module in **linear-erp**.
 

@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Edge_functions Module
+# Edge Functions Module
 
 Documentation for the `edge_functions` backend module in **linear-erp**.
 

@@ -383,6 +383,8 @@ export default function TemplatesPage() {
                 onChange={setFilter}
               />
               <Select
+                id="workflow-template-area"
+                name="template-area"
                 aria-label="Area"
                 options={AREA_OPTIONS}
                 value={area}
@@ -390,6 +392,8 @@ export default function TemplatesPage() {
                 className="w-auto"
               />
               <Select
+                id="workflow-template-setup"
+                name="template-setup"
                 aria-label="Template setup"
                 options={SETUP}
                 value={setup}

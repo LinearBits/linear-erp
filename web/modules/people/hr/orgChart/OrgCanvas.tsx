@@ -17,7 +17,6 @@ import { ORG_NODE_TYPES, type OrgFlowNode } from './OrgNodes';
 import { SelectedCard } from './SelectedCard';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
-const PRO_OPTIONS = { hideAttribution: true } as const;
 const FIT_OPTIONS = { padding: 0.15, maxZoom: 1 } as const;
 
 /** The read-only React Flow canvas: the laid-out forest, the selected path, and search hits. */
@@ -135,7 +134,6 @@ export function OrgCanvas({
       zoomOnDoubleClick={false}
       onNodeClick={(_, node) => onSelect(node.id)}
       onPaneClick={() => onSelect(null)}
-      proOptions={PRO_OPTIONS}
       aria-label="Org chart"
     >
       <CanvasDotBackground />

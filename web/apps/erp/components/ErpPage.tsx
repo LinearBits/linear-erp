@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { PinIcon, PinOffIcon, Rows3Icon, Rows4Icon, type LucideIcon } from 'lucide-react';
+import type { ModuleHue } from '@linearbits/sdk';
 import {
   cn,
   focusRing,
@@ -82,6 +83,7 @@ export function ErpPage({
   bodyClassName,
   fill = false,
   size = 'default',
+  hue,
 }: {
   readonly icon?: LucideIcon | undefined;
   readonly eyebrow?: string | undefined;
@@ -96,6 +98,8 @@ export function ErpPage({
   readonly fill?: boolean;
   /** Content width tier (`PageContainer`): `small` forms, `default` details, `large` reports, `full` tables/canvases. */
   readonly size?: PageContainerSize | undefined;
+  /** Optional explicit hue override for pages outside a single module route. */
+  readonly hue?: ModuleHue | undefined;
 }) {
   const titleId = useId();
   const body = useRef<HTMLDivElement>(null);
@@ -106,6 +110,7 @@ export function ErpPage({
   const [registry] = useState(createSectionRegistry);
   useDocumentTitle(pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title));
   const TileIcon = Icon ?? screen?.icon;
+  const effectiveHue = hue ?? screen?.hue;
   const semanticSize: PageContainerSize = fill ? 'full' : size;
   const resolvedSize: PageContainerSize = fill || contentWidth === 'full' ? 'full' : semanticSize;
   return (
@@ -114,12 +119,14 @@ export function ErpPage({
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
       data-size={semanticSize}
+      data-erp-hue={effectiveHue}
     >
       <WorkspacePageHeader
         id={titleId}
         containerSize={resolvedSize}
         className="erp-page__header px-[var(--erp-page-pad)] sm:px-[var(--erp-page-pad)]"
         icon={TileIcon && <TileIcon strokeWidth={1.5} />}
+        accent={effectiveHue ? 'var(--eh-ink)' : undefined}
         eyebrow={eyebrow !== title ? eyebrow : undefined}
         title={title}
         subtitle={showLedes ? description : undefined}

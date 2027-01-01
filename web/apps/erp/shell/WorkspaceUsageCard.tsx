@@ -98,7 +98,7 @@ export function WorkspaceUsageCard({
   return (
     <aside
       aria-label="Account workspaces summary"
-      className="rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] p-5 shadow-[var(--card-shadow,none)]"
+      className="flex h-full flex-col rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] p-4 shadow-[var(--card-shadow,none)]"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
@@ -123,12 +123,9 @@ export function WorkspaceUsageCard({
         ) : null}
       </div>
 
-      <dl className="mt-4 divide-y divide-border-muted/70 border-t border-border-muted/70">
+      <dl className="mt-3 divide-y divide-border-muted/70 border-t border-border-muted/70">
         {metrics.map((row) => (
-          <div
-            key={row.label}
-            className="flex items-center justify-between gap-3 py-2.5 text-[12px]"
-          >
+          <div key={row.label} className="flex items-center justify-between gap-3 py-2 text-[12px]">
             <dt className="flex min-w-0 items-center gap-2 text-foreground-light">
               <ProgressRingSvg
                 value={row.current}
@@ -152,15 +149,17 @@ export function WorkspaceUsageCard({
       </dl>
 
       {invitations.length > 0 ? (
-        <div className="mt-3 flex items-start gap-2 rounded-[var(--radius)] border border-border-muted bg-surface-75 px-3 py-2 text-[12px] text-foreground-lighter">
-          <MailOpenIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
-          <p className="m-0 leading-relaxed">
-            You have {invitations.length} waiting{' '}
-            {invitations.length === 1 ? 'invitation' : 'invitations'} below.
-          </p>
+        <div className="mt-auto pt-3">
+          <div className="flex items-start gap-2 rounded-[var(--radius)] border border-border-muted bg-surface-75 px-3 py-2 text-[12px] text-foreground-lighter">
+            <MailOpenIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-accent" />
+            <p className="m-0 leading-relaxed">
+              You have {invitations.length} waiting{' '}
+              {invitations.length === 1 ? 'invitation' : 'invitations'} below.
+            </p>
+          </div>
         </div>
       ) : (
-        <p className="mt-3 mb-0 flex items-center gap-1.5 text-[12px] text-foreground-lighter">
+        <p className="mt-auto mb-0 flex items-center gap-1.5 pt-3 text-[12px] text-foreground-lighter">
           <Building2Icon aria-hidden="true" className="size-3.5 shrink-0 text-foreground-muted" />
           Isolated ledgers, staff access, and subdomains per workspace.
         </p>

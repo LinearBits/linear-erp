@@ -21,12 +21,13 @@ export function ErpHomeModuleCard({
   readonly compact?: boolean | undefined;
 }) {
   const Icon = module.icon;
+  const hue = hueForCategory(module.category);
   const iconTileCls = cn(
     'erp-chip shrink-0 transition-[border-color,color,background-color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
-    compact ? 'size-7' : 'size-9',
+    compact ? 'size-7' : 'size-8',
     href
-      ? 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)] group-focus-visible:border-[var(--eh-line)] group-focus-visible:text-[var(--eh-ink)]'
-      : 'opacity-50',
+      ? 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)] group-focus-visible:border-[var(--eh-line)] group-focus-visible:text-[var(--eh-ink)]'
+      : 'border-border-muted bg-surface-75 text-foreground-muted opacity-65',
   );
   const countLabel = href ? `${screens} ${screens === 1 ? 'screen' : 'screens'}` : 'Off';
   const body = compact ? (
@@ -46,7 +47,10 @@ export function ErpHomeModuleCard({
         <span
           className={cn(
             chromeText.xs,
-            'ms-auto shrink-0 rounded-full border border-border-muted bg-surface-75/80 px-1.5 py-px font-mono leading-4 text-foreground-lighter tabular-nums',
+            'ms-auto shrink-0 rounded-full border px-1.5 py-px font-mono leading-4 tabular-nums',
+            href
+              ? 'border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 text-[var(--eh-ink)]'
+              : 'border-border-muted bg-surface-75/80 text-foreground-lighter',
           )}
         >
           {href ? screens : 'Off'}
@@ -60,52 +64,56 @@ export function ErpHomeModuleCard({
       </span>
     </>
   ) : (
-    <>
-      <span className="flex w-full items-start justify-between gap-3">
-        <span aria-hidden="true" className={iconTileCls}>
-          <Icon className="size-[18px]" strokeWidth={1.6} />
-        </span>
-        <span
-          className={cn(
-            chromeText.xs,
-            'inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 font-mono leading-4 tabular-nums transition-colors duration-150',
-            href
-              ? 'border-border-muted bg-surface-75/80 text-foreground-lighter group-hover:border-[var(--eh-line)] group-hover:text-foreground-light'
-              : 'border-dashed border-border-default bg-transparent text-foreground-muted',
-          )}
-        >
-          {href ? countLabel : 'Not enabled'}
-        </span>
+    <span className="flex w-full min-w-0 items-start gap-2.5">
+      <span aria-hidden="true" className={iconTileCls}>
+        <Icon className="size-4" strokeWidth={1.6} />
       </span>
-      <span className="mt-3 flex w-full min-w-0 flex-1 flex-col gap-1">
-        <span
-          className={cn(
-            chromeText.sm,
-            'flex items-center justify-between gap-2 font-medium tracking-[-0.01em] text-foreground',
-          )}
-        >
-          <span className="min-w-0 truncate">{module.title}</span>
-          {href && (
-            <ArrowRightIcon
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-foreground-lighter opacity-50 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
-            />
-          )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-center justify-between gap-2">
+          <span
+            className={cn(
+              chromeText.sm,
+              'min-w-0 truncate font-medium tracking-[-0.01em] text-foreground',
+            )}
+          >
+            {module.title}
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            <span
+              className={cn(
+                chromeText.xs,
+                'inline-flex shrink-0 items-center rounded-full border px-2 py-px font-mono leading-4 tabular-nums transition-colors duration-150',
+                href
+                  ? 'border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 text-[var(--eh-ink)] group-hover:border-[var(--eh-line)]'
+                  : 'border-dashed border-border-default bg-transparent text-foreground-muted',
+              )}
+            >
+              {href ? countLabel : 'Not enabled'}
+            </span>
+            {href && (
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-foreground-lighter opacity-55 transition-[opacity,transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+              />
+            )}
+          </span>
         </span>
-        <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-foreground-light')}>
+        <span
+          className={cn(chromeText.xs, 'mt-1 line-clamp-2 leading-[1.4] text-foreground-light')}
+        >
           {module.description}
         </span>
       </span>
-    </>
+    </span>
   );
   const className = cn(
     'erp-card group flex h-full min-w-0 border',
-    compact ? 'items-center gap-2.5 px-3 py-2.5' : 'flex-col items-start p-4',
-    !href && 'border-dashed opacity-70',
+    compact ? 'items-center gap-2.5 px-3 py-2' : 'items-start p-3',
+    !href && 'border-dashed opacity-75',
   );
   if (!href) {
     return (
-      <div title={module.description} className={className}>
+      <div data-erp-hue={hue} title={module.description} className={className}>
         {body}
       </div>
     );
@@ -113,6 +121,7 @@ export function ErpHomeModuleCard({
   return (
     <ErpScreenLink
       href={href}
+      data-erp-hue={hue}
       title={compact ? module.description : undefined}
       className={className}
     >
@@ -150,12 +159,12 @@ export function ErpHomeScreenChips({
             className={cn(
               chromeText.xs,
               focusRing,
-              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink',
+              'inline-flex max-w-full items-center gap-1.5 rounded-full border border-border-default bg-surface-100 py-0.5 ps-1 pe-2.5 font-medium text-ink2 transition-colors hover:border-[var(--eh-line)] hover:bg-surface-200 hover:text-ink',
             )}
           >
             <span
               aria-hidden="true"
-              className="grid size-5 shrink-0 place-items-center rounded-full bg-surface-75 text-foreground-light"
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--eh-soft)] text-[var(--eh-ink)]"
             >
               <ModuleIcon className="size-3" strokeWidth={1.5} />
             </span>

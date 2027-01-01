@@ -79,6 +79,7 @@ export function ErpFormError({
             data-rule-link
             to={rule.to}
             target="_blank"
+            rel="noopener noreferrer"
             title="Opens in a new tab"
             className={cn(focusRing, 'rounded-sm font-medium underline underline-offset-2')}
           >

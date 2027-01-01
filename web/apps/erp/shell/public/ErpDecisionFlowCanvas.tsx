@@ -159,7 +159,7 @@ const ErpPrismNode = memo(function ErpPrismNode({ data }: NodeProps<Node<ErpPris
       <span className="erp-flow-prism__core" aria-hidden="true">
         <GitBranchIcon className="size-5" />
       </span>
-      <span className="erp-flow-prism__label">Decision Prism</span>
+      <span className="erp-flow-prism__label">02 · Decision Prism</span>
       <span className="erp-flow-prism__verdict">{data.verdict}</span>
       <span className="erp-flow-prism__hook">{data.hookName}</span>
       <Handle
@@ -541,7 +541,6 @@ function ErpDecisionFlowInner({
       panOnScroll={false}
       panOnDrag={false}
       preventScrolling={false}
-      proOptions={{ hideAttribution: true }}
       className="erp-flow-canvas"
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} className="erp-flow-dots" />

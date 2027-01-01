@@ -198,12 +198,14 @@ export default function DocsSearchPage() {
           start={
             <div role="search" className="min-w-0 flex-1">
               <SearchField
+                id="erp-docs-search-page"
+                name="docs-search-query"
                 inputRef={inputRef}
                 value={query}
                 onChange={setText}
                 onClear={clearQuery}
                 label="Search the docs"
-                placeholder="Search, e.g. Railway deploy, Apache AGE, ports"
+                placeholder="Search, e.g. finance, inventory, workflow, API"
                 size="lg"
                 slashFocus
                 autoFocus
@@ -213,7 +215,7 @@ export default function DocsSearchPage() {
             </div>
           }
           end={
-            <>
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
               <ErpSwitch label="Snippets" checked={showSnippets} onChange={setShowSnippets} />
               <ErpSwitch label="By section" checked={bySection} onChange={setBySection} />
               <ErpSwitch
@@ -226,7 +228,7 @@ export default function DocsSearchPage() {
                 checked={scope === 'headings'}
                 onChange={(value) => setScope(value ? 'headings' : null, { resets: ['page'] })}
               />
-            </>
+            </div>
           }
         />
         <p
@@ -265,7 +267,9 @@ export default function DocsSearchPage() {
           <EmptyState
             icon={<SearchIcon />}
             title="Search the ERP docs"
-            hint="Type a word or phrase. Results match titles, headings, and text; use ↑ ↓ and Enter to open one."
+            hint={
+              'Type a word or phrase. Results match titles, headings, and text; use ↑\u00a0↓ and Enter to open one.'
+            }
             action={<TextLink to={docsPaths.home}>Browse the library</TextLink>}
           />
         )}

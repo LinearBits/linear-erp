@@ -217,7 +217,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
       </CardHeading>
       <Tabs
         unstyled
-        className="language-tabs nowheel mt-3 flex gap-1.5 overflow-x-auto"
+        className="language-tabs nowheel mt-3 flex flex-wrap gap-1"
         aria-label="Programming languages"
         value={language}
         onChange={uuid.setLanguage}
@@ -225,7 +225,7 @@ export function CodeCard({ uuid, onFocus }: UuidCardProps) {
           id: entry,
           label: entry === 'JavaScript' ? 'JS' : entry,
           buttonProps: {
-            className: `min-h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-badbg text-bad' : 'bg-panel2 text-ink3 hover:bg-badbg hover:text-bad'}`,
+            className: `min-h-7 shrink-0 rounded-lg px-2 text-[12px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-badbg text-bad' : 'bg-panel2 text-ink3 hover:bg-badbg hover:text-bad'}`,
           },
         }))}
       />

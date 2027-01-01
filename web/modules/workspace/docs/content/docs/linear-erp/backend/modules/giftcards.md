@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Giftcards Module
+# Gift Cards Module
 
 Documentation for the `giftcards` backend module in **linear-erp**.
 

@@ -2,7 +2,6 @@ import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
-  Building2Icon,
   ChevronDownIcon,
   ClockIcon,
   HomeIcon,
@@ -11,7 +10,6 @@ import {
   PinIcon,
   PinOffIcon,
   SearchIcon,
-  ServerCogIcon,
   XIcon,
 } from 'lucide-react';
 import {
@@ -24,15 +22,12 @@ import {
   TextInput,
   type SegmentedBarItem,
 } from '@linearbits/sdk/ui';
-import { platformAdminUrl } from '@/lib/adminUrl';
 import { safeLocal } from '@/lib/persistence/safeStorage';
-import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { hueForCategory, isPersonalReady } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { useWorkspaceCreation } from './erpRuntime';
 import { ErpPage } from '@erp/components/ErpPage';
 import {
@@ -54,7 +49,7 @@ import { ErpHomeHero } from './ErpHomeHero';
 import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
 import { ErpHomeStart } from './ErpHomeStart';
 import { ErpScreenLink } from './ErpScreenLink';
-import { WorkspaceOnboardingCards } from './WorkspacePicker';
+import { ErpPersonalWorkspaceBanner } from './WorkspaceOnboarding';
 import {
   moduleLandingAvailable,
   moduleScreens,
@@ -149,8 +144,6 @@ export function ErpHome() {
   const name =
     workspace?.tenantName ?? (viewerAccess.isPersonalMode ? 'Linear ERP' : 'Company workspace');
   const company = useErpCompany();
-  const pendingInvites = directory.data?.invitations.length ?? 0;
-  const savedWorkspaces = directory.data?.workspaces.length ?? 0;
   const activeAreas = activeAreasLabel(on);
   const canReturnTo = (screen: ErpScreenRef) => {
     const module = on.find((candidate) => candidate.id === screen.moduleId);
@@ -167,6 +160,11 @@ export function ErpHome() {
   const query = moduleQuery.trim();
   const groupedOn = groupErpModules(on);
   const selectedGroup = groupedOn.find((group) => group.category === category);
+  const compactCategoryGrid =
+    !query &&
+    !selectedGroup &&
+    groupedOn.length > 1 &&
+    groupedOn.every((group) => group.modules.length === 1);
   const matches = query
     ? searchScreens(selectedGroup?.modules ?? on, can, enabled, query, viewerAccess.canViewPage)
     : [];
@@ -188,7 +186,7 @@ export function ErpHome() {
   const displayName = company?.name ?? name;
   return (
     <ErpPage size="default" icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-5">
         <ErpHomeHero
           displayName={displayName}
           parentWorkspaceName={company?.name ? name : undefined}
@@ -206,90 +204,17 @@ export function ErpHome() {
         />
 
         {viewerAccess.isPersonalMode && (
-          <section
-            aria-label="Company ERP workspace status"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-3 py-2"
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span className="erp-chip size-8" data-erp-hue="indigo">
-                <Building2Icon className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                  {savedWorkspaces > 0
-                    ? `You belong to ${savedWorkspaces} company ERP ${savedWorkspaces === 1 ? 'workspace' : 'workspaces'}`
-                    : pendingInvites > 0
-                      ? `You have ${pendingInvites} pending company ${pendingInvites === 1 ? 'invitation' : 'invitations'}`
-                      : canCreate
-                        ? 'Create a company workspace to get started'
-                        : 'Join a company workspace to unlock all ERP suites'}
-                </p>
-                {bannerOpen && (
-                  <p className={cn(chromeText.xs, 'text-ink3')}>
-                    {savedWorkspaces > 0
-                      ? 'Switch to a company workspace'
-                      : pendingInvites > 0
-                        ? 'Accept an invitation'
-                        : canCreate
-                          ? 'Create a company workspace'
-                          : 'Ask a workspace owner for an invitation'}{' '}
-                    to access Sales, Finance, Inventory, HR, and Automations ({companyLocked.length}{' '}
-                    business suites).
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ButtonLink to={ERP_PATHS.workspaces} variant="primary">
-                {savedWorkspaces > 0
-                  ? 'Switch workspace'
-                  : pendingInvites > 0
-                    ? 'Review invitations'
-                    : canCreate
-                      ? 'Create company workspace'
-                      : 'Workspaces'}
-              </ButtonLink>
-              {directory.data?.canLaunchPlatformAdmin && (
-                <Btn
-                  variant="quiet"
-                  icon={<ServerCogIcon className="size-3.5" />}
-                  onClick={() => navigateToAppUrl(platformAdminUrl())}
-                >
-                  Platform Admin
-                </Btn>
-              )}
-              <button
-                tabIndex={0}
-                type="button"
-                onClick={toggleBanner}
-                aria-expanded={bannerOpen}
-                aria-label={bannerOpen ? 'Collapse workspace details' : 'Expand workspace details'}
-                className={cn(
-                  focusRing,
-                  'grid size-7 place-items-center rounded-md text-ink3 hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
-                )}
-              >
-                <ChevronDownIcon
-                  aria-hidden="true"
-                  className={cn(
-                    'size-3.5 transition-transform motion-reduce:transition-none',
-                    !bannerOpen && '-rotate-90',
-                  )}
-                />
-              </button>
-            </div>
-          </section>
-        )}
-
-        {viewerAccess.isPersonalMode && (
-          <WorkspaceOnboardingCards
+          <ErpPersonalWorkspaceBanner
             response={directory.data}
+            canCreate={canCreate}
+            companyLockedCount={companyLocked.length}
+            bannerOpen={bannerOpen}
+            onToggleBanner={toggleBanner}
             onOpen={(selection) => directory.open(selection)}
             onCreated={(selection) => {
               directory.open(selection);
               void navigate(ERP_PATHS.gettingStarted);
             }}
-            showEmptyState={false}
           />
         )}
 
@@ -347,16 +272,24 @@ export function ErpHome() {
               />
             </div>
             {groupedOn.length > 1 && (
-              <Select
-                aria-label="Module category"
-                className="w-auto max-w-full"
-                value={selectedGroup?.category ?? ''}
-                onChange={(event) => setCategory(event.target.value)}
-                options={[
-                  { label: 'All categories', value: '' },
-                  ...groupedOn.map(({ category }) => ({ label: category, value: category })),
-                ]}
-              />
+              <div className="relative inline-flex max-w-full items-center">
+                <Select
+                  id="erp-module-category"
+                  name="module-category"
+                  aria-label="Module category"
+                  className="w-auto max-w-full appearance-none bg-none pe-8"
+                  value={selectedGroup?.category ?? ''}
+                  onChange={(event) => setCategory(event.target.value)}
+                  options={[
+                    { label: 'All categories', value: '' },
+                    ...groupedOn.map(({ category }) => ({ label: category, value: category })),
+                  ]}
+                />
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="pointer-events-none absolute end-2.5 size-3.5 text-ink3"
+                />
+              </div>
             )}
             {(query || selectedGroup) && (
               <Btn variant="quiet" icon={<XIcon className="size-3.5" />} onClick={clearSearch}>
@@ -483,41 +416,66 @@ export function ErpHome() {
           </section>
         )}
         {!query &&
-          (selectedGroup ? [selectedGroup] : groupedOn).map((group) => (
-            <section
-              key={group.category}
-              data-erp-hue={hueForCategory(group.category)}
-              aria-labelledby={`erp-cat-${group.category}`}
-              className="flex flex-col gap-2.5 border-t border-border-muted pt-5"
-            >
-              <h2
-                id={`erp-cat-${group.category}`}
-                className="heading-meta flex items-center gap-2 text-foreground-light"
-              >
-                <span>{group.category}</span>
-                <span className="rounded-full border border-border-muted bg-surface-75/80 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-foreground-lighter normal-case tabular-nums">
-                  {group.modules.length}
-                </span>
-              </h2>
+          (() => {
+            const visibleGroups = selectedGroup ? [selectedGroup] : groupedOn;
+            return (
               <div
                 className={
-                  moduleView === 'compact'
-                    ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2.5'
-                    : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,16.5rem),1fr))] gap-3.5'
+                  compactCategoryGrid
+                    ? cn(
+                        'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
+                        visibleGroups.length >= 3 && 'lg:grid-cols-3',
+                      )
+                    : 'flex flex-col gap-4'
                 }
               >
-                {group.modules.map((module) => (
-                  <ErpHomeModuleCard
-                    key={module.id}
-                    module={module}
-                    href={openable.get(module.id)?.href}
-                    screens={openable.get(module.id)?.count ?? 1}
-                    compact={moduleView === 'compact'}
-                  />
+                {visibleGroups.map((group) => (
+                  <section
+                    key={group.category}
+                    data-erp-hue={hueForCategory(group.category)}
+                    aria-labelledby={`erp-cat-${group.category}`}
+                    className={cn(
+                      'flex h-full flex-col gap-2',
+                      !compactCategoryGrid && 'border-t border-border-muted pt-4',
+                    )}
+                  >
+                    <h2
+                      id={`erp-cat-${group.category}`}
+                      className="heading-meta flex items-center gap-2 text-foreground-light"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-1.5 shrink-0 rounded-full bg-[var(--eh-ink)]"
+                      />
+                      <span>{group.category}</span>
+                      <span className="rounded-full border border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-[var(--eh-ink)] normal-case tabular-nums">
+                        {group.modules.length}
+                      </span>
+                    </h2>
+                    <div
+                      className={
+                        compactCategoryGrid
+                          ? 'grid flex-1 grid-cols-1 gap-2'
+                          : moduleView === 'compact'
+                            ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2'
+                            : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-2.5'
+                      }
+                    >
+                      {group.modules.map((module) => (
+                        <ErpHomeModuleCard
+                          key={module.id}
+                          module={module}
+                          href={openable.get(module.id)?.href}
+                          screens={openable.get(module.id)?.count ?? 1}
+                          compact={moduleView === 'compact'}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 ))}
               </div>
-            </section>
-          ))}
+            );
+          })()}
         {!query && !selectedGroup && off.length > 0 && (
           <details className="erp-home-off group/off">
             <summary
@@ -547,7 +505,11 @@ export function ErpHome() {
             </p>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
               {off.map((module) => (
-                <div key={module.id} data-erp-hue={hueForCategory(module.category)}>
+                <div
+                  key={module.id}
+                  className="h-full"
+                  data-erp-hue={hueForCategory(module.category)}
+                >
                   <ErpHomeModuleCard module={module} href={undefined} screens={0} />
                 </div>
               ))}

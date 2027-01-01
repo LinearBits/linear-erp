@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRightIcon } from 'lucide-react';
+import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -138,25 +138,32 @@ export function DocSidebar({
           </label>
           {headerAction}
         </div>
-        <select
-          id={selectId}
-          value={sectionId}
-          onChange={(event) => {
-            const first = sectionDocs(event.target.value)[0];
-            if (first) void navigate(docsPaths.doc(first));
-          }}
-          className={cn(INPUT_CLS, 'cursor-pointer')}
-        >
-          {DOC_GROUPS.map((group) => (
-            <optgroup key={group} label={group}>
-              {sectionsIn(group).map((section) => (
-                <option key={section.id} value={section.id}>
-                  {section.label}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
+        <div className="relative flex items-center">
+          <select
+            id={selectId}
+            name="doc-section"
+            value={sectionId}
+            onChange={(event) => {
+              const first = sectionDocs(event.target.value)[0];
+              if (first) void navigate(docsPaths.doc(first));
+            }}
+            className={cn(INPUT_CLS, 'cursor-pointer appearance-none pe-8')}
+          >
+            {DOC_GROUPS.map((group) => (
+              <optgroup key={group} label={group}>
+                {sectionsIn(group).map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.label}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute end-2.5 size-3.5 text-ink3"
+          />
+        </div>
       </div>
       <nav aria-label="Docs in this section" className="min-h-0">
         <PanelBoundary what="the docs in this section" bare resetKeys={[activeId]}>

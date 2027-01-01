@@ -12,12 +12,16 @@ export interface SegmentChoices {
 }
 
 function Select({
+  id,
+  name,
   label,
   value,
   options,
   disabled,
   onChange,
 }: {
+  readonly id: string;
+  readonly name: string;
   readonly label: string;
   readonly value: string;
   readonly options: readonly ChipChoice[];
@@ -27,6 +31,8 @@ function Select({
   const known = options.some((o) => o.value === value);
   return (
     <select
+      id={id}
+      name={name}
       aria-label={label}
       className={cn(INPUT_CLS, 'erp-select')}
       value={value}
@@ -100,6 +106,8 @@ export function SegmentRuleRow({
       <fieldset className="m-0 grid min-w-0 grid-cols-1 items-start gap-1.5 border-0 p-0 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.6fr)_auto]">
         <legend className="sr-only">{`Rule ${n}`}</legend>
         <Select
+          id={`segment-rule-${n}-about`}
+          name={`rule-${n}-about`}
           label={`Rule ${n}: about`}
           value={rule.field}
           options={ruleFields(own)}
@@ -107,6 +115,8 @@ export function SegmentRuleRow({
           onChange={(field) => onChange({ ...newRule(field, own), key: rule.key })}
         />
         <Select
+          id={`segment-rule-${n}-asks`}
+          name={`rule-${n}-asks`}
           label={`Rule ${n}: asks`}
           value={rule.op}
           options={ruleOps(rule.field, own)}
@@ -164,6 +174,8 @@ export function SegmentRuleRow({
           {typed &&
             (mine.options ? (
               <Select
+                id={`segment-rule-${n}-value`}
+                name={`rule-${n}-value`}
                 label={`Rule ${n}: value`}
                 value={rule.value}
                 options={mine.options}

@@ -586,12 +586,24 @@
 }
 .erp-stat[data-tone='good'] {
   --eh: var(--good);
+  --eh-ink: var(--good);
+  --eh-line: color-mix(in oklab, var(--good) 32%, var(--border-default, var(--border)));
+  --eh-soft: color-mix(in oklab, var(--good) 8%, var(--surface-100, var(--surface)));
+  border-color: var(--eh-line);
 }
 .erp-stat[data-tone='warn'] {
   --eh: var(--warn);
+  --eh-ink: var(--warn);
+  --eh-line: color-mix(in oklab, var(--warn) 34%, var(--border-default, var(--border)));
+  --eh-soft: color-mix(in oklab, var(--warn) 8%, var(--surface-100, var(--surface)));
+  border-color: var(--eh-line);
 }
 .erp-stat[data-tone='bad'] {
   --eh: var(--bad);
+  --eh-ink: var(--bad);
+  --eh-line: color-mix(in oklab, var(--bad) 34%, var(--border-default, var(--border)));
+  --eh-soft: color-mix(in oklab, var(--bad) 8%, var(--surface-100, var(--surface)));
+  border-color: var(--eh-line);
 }
 .erp-stat__spark path {
   stroke: var(--eh, var(--accent));
@@ -652,7 +664,11 @@
 }
 @media (hover: hover) and (pointer: fine) {
   :is(a, button).erp-card:hover {
-    border-color: var(--border-control-hover, var(--border-strong));
+    border-color: color-mix(
+      in oklab,
+      var(--eh-line, var(--border-control-hover, var(--border-strong))) 78%,
+      var(--border-strong, var(--border))
+    );
     background-color: color-mix(
       in oklab,
       var(--surface-200, var(--surface-2)) 62%,
@@ -663,7 +679,7 @@
   }
 }
 :is(a, button).erp-card:focus-visible {
-  border-color: var(--border-control-hover, var(--border-strong));
+  border-color: var(--eh-line, var(--border-control-hover, var(--border-strong)));
   background-color: color-mix(
     in oklab,
     var(--surface-200, var(--surface-2)) 62%,
@@ -678,6 +694,11 @@
 }
 .erp-panel > header {
   background: var(--surface-75, var(--surface-100, var(--surface)));
+}
+.erp-panel > .erp-section__body:has(.erp-card, .erp-stat) {
+  background: var(--studio, var(--bg, var(--surface-75)));
+  border-end-start-radius: calc(var(--erp-section-radius) - 1px);
+  border-end-end-radius: calc(var(--erp-section-radius) - 1px);
 }
 
 /* ── Boards ──────────────────────────────────────────────────────────── */

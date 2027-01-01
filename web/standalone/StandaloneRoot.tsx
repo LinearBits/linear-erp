@@ -7,14 +7,24 @@ import { AppHeaderProvider } from '@linearbits/shell-kit/chrome/AppHeaderContext
 import { AppConfirmDialogHost } from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';
 import { ToastProvider } from '@linearbits/shell-kit/chrome/ToastProvider';
 import { StandaloneSiteConfigProvider as SiteConfigProvider } from '@linearbits/shell-kit/config/siteConfigContext';
-import { createAppRuntime, registerQueryRuntime } from '@linearbits/shell-kit/runtime/createAppRuntime';
+import {
+  createAppRuntime,
+  registerQueryRuntime,
+} from '@linearbits/shell-kit/runtime/createAppRuntime';
 import { RuntimeProvider } from '@linearbits/shell-kit/runtime/RuntimeContext';
 import {
   publishAccountSession,
   registerAccountSessionRefresh,
 } from '@linearbits/shell-kit/session/accountSession';
-import { AuthContext, type AuthApi, type AuthProviderCapabilities } from '@linearbits/shell-kit/session/authContext';
-import { closeAuthDialog, useAuthDialogRequest } from '@linearbits/shell-kit/session/authDialogStore';
+import {
+  AuthContext,
+  type AuthApi,
+  type AuthProviderCapabilities,
+} from '@linearbits/shell-kit/session/authContext';
+import {
+  closeAuthDialog,
+  useAuthDialogRequest,
+} from '@linearbits/shell-kit/session/authDialogStore';
 import { writeSignedInHint } from '@linearbits/shell-kit/session/signedInHint';
 import { DEFAULT_SITE_CONFIG } from './lib/siteConfig';
 import { ErpApp } from '../apps/erp/ErpApp';
@@ -66,7 +76,7 @@ function AuthDialogHost({ auth }: { auth: AuthApi }) {
       role="dialog"
       aria-modal="true"
       aria-label="Sign in to Linear ERP"
-      className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4"
+      className="fixed inset-0 z-[var(--z-auth,240)] grid place-items-center bg-black/60 p-4"
     >
       <div className="w-full max-w-sm rounded-xl border border-border-default bg-surface-100 p-5 shadow-xl">
         <h2 className="text-base font-semibold text-foreground">Sign in to Linear ERP</h2>
@@ -146,12 +156,22 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
         return;
       }
       const data = (await res.json()) as {
-        user?: { id?: string; display_name?: string; avatar_seed?: string; email?: string; admin_role?: string };
+        user?: {
+          id?: string;
+          display_name?: string;
+          avatar_seed?: string;
+          email?: string;
+          admin_role?: string;
+        };
         account?: { id?: string; display_name?: string; email?: string; admin_role?: string };
         user_id?: string;
         profile?: AuthApi['profile'];
       } | null;
-      const p = data?.profile ?? (data?.user as AuthApi['profile']) ?? (data?.account as AuthApi['profile']) ?? null;
+      const p =
+        data?.profile ??
+        (data?.user as AuthApi['profile']) ??
+        (data?.account as AuthApi['profile']) ??
+        null;
       const id = data?.user_id || p?.id || data?.user?.id || data?.account?.id || null;
       setUserId(id);
       setProfile(p);
@@ -185,7 +205,9 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
       stopImpersonation: async () => ({}),
       ensureSignedIn: async () => userId,
       ensureSignedInAccount: async () => userId,
-      updateMyProfile: async () => ({ error: 'Profile updates happen on your LinearBits account.' }),
+      updateMyProfile: async () => ({
+        error: 'Profile updates happen on your LinearBits account.',
+      }),
       completeAccountClosure: () => {},
       providers: DEFAULT_PROVIDERS,
       providersLoading: false,
@@ -213,7 +235,10 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify({ identifier, email: identifier, password }),
           });
           if (!res.ok) {
-            const body = (await res.json().catch(() => null)) as { error?: string; message?: string } | null;
+            const body = (await res.json().catch(() => null)) as {
+              error?: string;
+              message?: string;
+            } | null;
             return { error: body?.message || body?.error || 'Invalid credentials.' };
           }
           await refreshProfile();
@@ -225,7 +250,10 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
       forgotPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       resetPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       signOut: async () => {
-        await fetch(authEndpoint('/api/auth/logout'), { method: 'POST', credentials: 'include' }).catch(() => undefined);
+        await fetch(authEndpoint('/api/auth/logout'), {
+          method: 'POST',
+          credentials: 'include',
+        }).catch(() => undefined);
         await refreshProfile();
         return {};
       },
@@ -254,7 +282,10 @@ export function StandaloneRoot() {
     <RuntimeProvider runtime={runtime}>
       <QueryClientProvider client={standaloneQueryClient}>
         <ToastProvider>
-          <SiteConfigProvider scope={isCustomDomain() ? 'local' : 'erp'} defaults={DEFAULT_SITE_CONFIG}>
+          <SiteConfigProvider
+            scope={isCustomDomain() ? 'local' : 'erp'}
+            defaults={DEFAULT_SITE_CONFIG}
+          >
             <StandaloneAuthProvider>
               <AppHeaderProvider>
                 <BrowserRouter>

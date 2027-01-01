@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -357,12 +357,19 @@ describe('WorkspacePicker', () => {
       onCreated,
       onOpen,
     });
-    const create = screen.getByRole<HTMLButtonElement>('button', { name: 'Create workspace' });
-    fireEvent.change(screen.getByLabelText('Business name'), {
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+    const dialog = screen.getByRole('dialog', { name: 'New workspace' });
+    const create = within(dialog).getByRole<HTMLButtonElement>('button', {
+      name: 'Create workspace',
+    });
+    fireEvent.change(within(dialog).getByLabelText('Business name'), {
       target: { value: 'Cairo Trading' },
     });
     expect(create.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Company country'), { target: { value: 'Egypt' } });
+    fireEvent.change(within(dialog).getByLabelText('Company country'), {
+      target: { value: 'Egypt' },
+    });
     fireEvent.click(create);
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith({ tenantId: 'new-tenant', companyId: 'new-company' }),

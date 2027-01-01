@@ -155,6 +155,8 @@ export function FaqList({ open }: { readonly open: boolean }) {
   return (
     <div className="divide-y divide-edge">
       <SearchField
+        id="uuid-guide-search"
+        name="guide-search"
         value={query}
         onChange={setQuery}
         label="Search questions"

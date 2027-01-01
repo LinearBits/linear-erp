@@ -473,7 +473,7 @@ export function ErpBoard<Item>({
                             }}
                             className={cn(
                               focusRing,
-                              'erp-board__card group relative rounded-[calc(var(--radius)-2px)] border border-border-default bg-surface-100 p-1.5 transition-colors hover:border-border-control-hover',
+                              'erp-board__card group relative rounded-[calc(var(--erp-card-radius)-2px)] border border-border-default bg-surface-100 p-2 transition-colors hover:border-[var(--eh-line,var(--border-control-hover))]',
                               targets.length > 0 && 'cursor-grab active:cursor-grabbing',
                               dragging === key && 'opacity-50',
                             )}

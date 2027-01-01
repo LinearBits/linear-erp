@@ -110,11 +110,12 @@ export function AppLauncherGrid({
         )
       : (locked?.apps ?? []);
   const pinned = needle ? [] : pickLauncherApps(apps, pinnedIds);
-  const recent = needle
-    ? []
-    : pickLauncherApps(apps, recentIds)
-        .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
-        .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
+  const recent =
+    needle || (variant === 'page' && apps.length <= 3)
+      ? []
+      : pickLauncherApps(apps, recentIds)
+          .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
+          .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
   const groups = needle ? [] : groupLauncherApps(apps);
   const activeCategory =
     selectedCategory === 'all' || groups.some((group) => group.category === selectedCategory)
@@ -228,6 +229,7 @@ export function AppLauncherGrid({
         />
         <input
           id={`${headingId}-search`}
+          name="apps-search"
           ref={inputRef}
           type="search"
           value={query}
@@ -345,18 +347,46 @@ export function AppLauncherGrid({
                 </>,
                 recent,
               )}
-            {visibleGroups.map((group) => (
-              <section key={group.category} aria-labelledby={`${headingId}-${group.category}`}>
-                <h2
-                  id={`${headingId}-${group.category}`}
+            {visibleGroups.length > 1 && visibleGroups.every((g) => g.apps.length === 1) ? (
+              <div className="flex flex-wrap items-stretch gap-x-5 gap-y-4">
+                {visibleGroups.map((group) => (
+                  <section
+                    key={group.category}
+                    data-erp-hue={group.apps[0]?.hue}
+                    aria-labelledby={`${headingId}-${group.category}`}
+                    className="flex w-[8rem] shrink-0 flex-col"
+                  >
+                    <h2
+                      id={`${headingId}-${group.category}`}
+                      className={cn(chromeText.xs, 'erp-launcher__heading')}
+                    >
+                      {group.category}
+                    </h2>
+                    <ul className="erp-launcher__grid flex-1 [grid-template-columns:minmax(0,1fr)]">
+                      {group.apps.map((app) => tile('all', app))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              visibleGroups.map((group) => (
+                <section
+                  key={group.category}
                   data-erp-hue={group.apps[0]?.hue}
-                  className={cn(chromeText.xs, 'erp-launcher__heading')}
+                  aria-labelledby={`${headingId}-${group.category}`}
                 >
-                  {group.category}
-                </h2>
-                <ul className="erp-launcher__grid">{group.apps.map((app) => tile('all', app))}</ul>
-              </section>
-            ))}
+                  <h2
+                    id={`${headingId}-${group.category}`}
+                    className={cn(chromeText.xs, 'erp-launcher__heading')}
+                  >
+                    {group.category}
+                  </h2>
+                  <ul className="erp-launcher__grid">
+                    {group.apps.map((app) => tile('all', app))}
+                  </ul>
+                </section>
+              ))
+            )}
           </>
         )}
         {locked && lock && lockedMatches.length > 0 && (

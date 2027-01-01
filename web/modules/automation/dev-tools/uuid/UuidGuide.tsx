@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDownIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpStack, ErpSwitch, SplitView } from '@erp/components/PageKit';
@@ -61,16 +62,24 @@ export function UuidGuide() {
           id="versions"
           count={versions.length}
           actions={
-            <select
-              aria-label="Filter UUID versions"
-              value={property}
-              onChange={(event) => setProperty(event.target.value)}
-              className={cn(INPUT_CLS, 'erp-select max-w-full')}
-            >
-              <option value="">All versions</option>
-              <option value="sortable">Sortable</option>
-              <option value="deterministic">Deterministic</option>
-            </select>
+            <div className="relative inline-flex max-w-full items-center">
+              <select
+                id="uuid-guide-version-filter"
+                name="version-filter"
+                aria-label="Filter UUID versions"
+                value={property}
+                onChange={(event) => setProperty(event.target.value)}
+                className={cn(INPUT_CLS, 'erp-select max-w-full appearance-none pe-8')}
+              >
+                <option value="">All versions</option>
+                <option value="sortable">Sortable</option>
+                <option value="deterministic">Deterministic</option>
+              </select>
+              <ChevronDownIcon
+                aria-hidden="true"
+                className="pointer-events-none absolute end-2.5 size-3.5 text-ink3"
+              />
+            </div>
           }
         >
           <p className={P}>

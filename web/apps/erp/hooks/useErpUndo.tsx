@@ -261,6 +261,7 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
                   <Link
                     to={refusedBy.to}
                     target="_blank"
+                    rel="noopener noreferrer"
                     title="Opens in a new tab"
                     className={cn(focusRing, 'rounded-sm underline underline-offset-2')}
                   >

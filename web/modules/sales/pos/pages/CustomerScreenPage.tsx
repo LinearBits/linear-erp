@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Maximize2Icon, Minimize2Icon, ShoppingBagIcon } from 'lucide-react';
-import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
+import { Maximize2Icon, Minimize2Icon, MonitorIcon, ShoppingBagIcon } from 'lucide-react';
+import { Btn, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { ERP_PATHS } from '@erp/erpPaths';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { ShopperCart, ShopperWelcome } from '../components/ShopperScreen';
@@ -53,7 +55,7 @@ function RegisterDisplay({ registerId }: { readonly registerId: string }) {
 
   return (
     <KioskFrame
-      title={shop.name || 'Welcome'}
+      title={shop.name || 'Customer display'}
       audience="shopper"
       bar={
         <>
@@ -87,9 +89,7 @@ function RegisterDisplay({ registerId }: { readonly registerId: string }) {
               }
               onClick={full.toggle}
             >
-              <span className="sr-only">
-                {full.active ? 'Leave full screen' : 'Fill the screen'}
-              </span>
+              <span className="sr-only">{full.active ? 'Leave full screen' : 'Full screen'}</span>
             </Btn>
           )}
         </>
@@ -97,9 +97,24 @@ function RegisterDisplay({ registerId }: { readonly registerId: string }) {
     >
       <PanelBoundary what="the cart" resetKeys={[registerId, state?.phase]} bare>
         {problem ? (
-          <p className="m-auto max-w-md p-8 text-center text-lg text-ink2" role="alert">
-            {problem}
-          </p>
+          <div className="m-auto w-full max-w-md p-6" role="alert">
+            <EmptyState
+              titleAs="h1"
+              icon={<MonitorIcon />}
+              title={registerId ? 'Display unavailable' : 'Customer display'}
+              hint={problem}
+              action={
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <ButtonLink to={ERP_PATHS.posTerminal} variant="primary">
+                    Open Till
+                  </ButtonLink>
+                  <ButtonLink to={ERP_PATHS.workspace} variant="quiet">
+                    Back to Home
+                  </ButtonLink>
+                </div>
+              }
+            />
+          </div>
         ) : live ? (
           <ShopperCart state={state} />
         ) : (

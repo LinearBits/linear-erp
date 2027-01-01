@@ -54,6 +54,8 @@ function InputNode({ id, data }: NodeProps<Node<InputNodeData, 'exprInput'>>) {
         )}
       </div>
       <input
+        id="cron-expression-input"
+        name="cron-expression"
         ref={inputRef}
         className="cv-ifield"
         value={data.expression}

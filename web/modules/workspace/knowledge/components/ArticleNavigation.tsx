@@ -45,6 +45,8 @@ export function ArticleNavigation({
     <div className="mb-3 flex flex-wrap items-center gap-2" data-print="hide">
       {headings.length > 1 && (
         <Select
+          id="kb-article-section-jump"
+          name="section-jump"
           aria-label="Jump to article section"
           className="w-auto max-w-full"
           value=""

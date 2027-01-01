@@ -75,7 +75,6 @@ export function PuzzleCanvas({
             zoomOnScroll={!compactFlow}
             zoomOnDoubleClick={!compactFlow}
             preventScrolling={!compactFlow}
-            proOptions={{ hideAttribution: true }}
           >
             <Background
               variant={BackgroundVariant.Dots}

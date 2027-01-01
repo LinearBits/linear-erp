@@ -12,7 +12,12 @@ import { Button, Chip, chromeText, cn, EmptyState, TextInput } from '@linearbits
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { LandingSectionHeader } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { PUBLIC_CATEGORIES, getCategoryLabel, type PublicCategoryKey } from './data/categories';
+import {
+  PUBLIC_CATEGORIES,
+  getCategoryIconTint,
+  getCategoryLabel,
+  type PublicCategoryKey,
+} from './data/categories';
 import { getFeatureBySlug, getFeaturesForModule } from './data/features';
 import {
   PUBLIC_MODULES,
@@ -77,7 +82,7 @@ export function PublicProductOverviewPage() {
                 <span>Modular Open ERP</span>
               </p>
               <h1 id="erp-catalog-title" className="lb-section-title mt-2">
-                All {PUBLIC_MODULES.length} Linear ERP modules
+                All {PUBLIC_MODULES.length} Linear ERP module groups
               </h1>
               <p className="lb-section-sub">
                 Start with one suite or connect all six domains. Every module shares one ledger, one
@@ -164,7 +169,14 @@ export function PublicProductOverviewPage() {
                     <h2 className="text-base font-bold text-foreground">{group.label}</h2>
                     <p className="text-xs text-foreground-light">{group.blurb}</p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div
+                    className={cn(
+                      'grid gap-3 sm:grid-cols-2',
+                      group.modules.length === 2 || group.modules.length === 4
+                        ? 'lg:grid-cols-2'
+                        : 'lg:grid-cols-3',
+                    )}
+                  >
                     {group.modules.map((mod) => {
                       const Icon = mod.icon;
                       const featureCount = getFeaturesForModule(mod.id).length;
@@ -172,12 +184,17 @@ export function PublicProductOverviewPage() {
                         <Link
                           key={mod.id}
                           to={`/erp/product/${mod.slug}`}
-                          className="lb-card lb-card--interactive group flex flex-col justify-between gap-3 p-4"
+                          className="lb-card lb-card--interactive group flex h-full flex-col justify-between gap-2.5 p-3.5"
                         >
-                          <div className="space-y-2">
+                          <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-2">
-                                <span className="grid size-8 place-items-center rounded-lg border border-border-default bg-surface-75 text-accent">
+                                <span
+                                  className={cn(
+                                    'grid size-8 place-items-center rounded-lg border',
+                                    getCategoryIconTint(mod.category),
+                                  )}
+                                >
                                   <Icon className="size-4" aria-hidden="true" />
                                 </span>
                                 <h3 className="text-sm font-semibold text-foreground group-hover:text-accent">
@@ -198,7 +215,7 @@ export function PublicProductOverviewPage() {
                             <span>{mod.highlights[0]}</span>
                             {featureCount > 0 && (
                               <span className="font-semibold text-accent">
-                                {featureCount} capabilities
+                                {featureCount} {featureCount === 1 ? 'capability' : 'capabilities'}
                               </span>
                             )}
                           </div>
@@ -305,10 +322,15 @@ export function PublicModulePage() {
                     <Icon className="size-5" aria-hidden="true" />
                   </span>
                   <div>
-                    <Chip>{getCategoryLabel(mod.category)}</Chip>
+                    {getCategoryLabel(mod.category) !== mod.label && (
+                      <Chip>{getCategoryLabel(mod.category)}</Chip>
+                    )}
                     <h1
                       id="erp-module-title"
-                      className="mt-1 text-2xl font-bold text-foreground sm:text-3xl"
+                      className={cn(
+                        'text-2xl font-bold text-foreground sm:text-3xl',
+                        getCategoryLabel(mod.category) !== mod.label && 'mt-1',
+                      )}
                     >
                       {mod.label}
                     </h1>
@@ -388,9 +410,10 @@ export function PublicModulePage() {
                 subtitle="Every capability connects directly to the shared Linear ERP ledger and inventory model."
               />
               <div className="grid gap-3 md:grid-cols-2">
-                {features.map((feat) => {
+                {features.map((feat, idx) => {
                   const FeatIcon = feat.icon;
                   const isHighlighted = activeFeatureAnchor === feat.slug;
+                  const spanLast = features.length % 2 === 1 && idx === features.length - 1;
                   const bullets = (feat.sections ?? [])
                     .flatMap((sec) => sec.bullets ?? [])
                     .slice(0, 4);
@@ -400,6 +423,7 @@ export function PublicModulePage() {
                       id={`feature-${feat.slug}`}
                       className={cn(
                         'lb-card scroll-mt-24 flex flex-col gap-2.5 p-4',
+                        spanLast && 'md:col-span-2',
                         isHighlighted && 'border-border-brand bg-surface-100',
                       )}
                     >

@@ -91,17 +91,15 @@ export function WidgetFrame({
     <section
       aria-labelledby={titleId}
       className={cn(
-        'flex min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)]',
+        'flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)]',
         SPAN_CLASS[span],
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted bg-surface-75/60 px-4 py-2.5">
+      <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted bg-surface-75/60 px-3.5 py-2">
         <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2">
-          <Icon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-foreground-lighter"
-            strokeWidth={1.5}
-          />
+          <span aria-hidden="true" className="erp-chip size-6 shrink-0">
+            <Icon className="size-3.5" strokeWidth={1.6} />
+          </span>
           <div className="min-w-0">
             <Heading id={titleId} className="heading-meta break-words text-foreground-light">
               {title}
@@ -115,7 +113,7 @@ export function WidgetFrame({
         </div>
         {more && <SeeAll to={more.to}>{more.label}</SeeAll>}
       </header>
-      <div className={cn('min-w-0 flex-1 p-4', bodyClassName)}>{children}</div>
+      <div className={cn('min-w-0 flex-1 p-3.5', bodyClassName)}>{children}</div>
     </section>
   );
 }

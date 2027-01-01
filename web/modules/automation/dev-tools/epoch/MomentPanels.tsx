@@ -44,6 +44,8 @@ export function BookmarksPanel({
     <PanelShell title="Bookmarks" icon={BookmarkIcon} onClose={onClose}>
       <div className="flex gap-1.5">
         <input
+          id="epoch-bookmark-label"
+          name="epoch-bookmark-label"
           ref={labelRef}
           className={FIELD}
           value={label}
@@ -137,6 +139,8 @@ export function CountdownPanel({
         }}
       >
         <input
+          id="epoch-countdown-label"
+          name="epoch-countdown-label"
           ref={labelRef}
           className={FIELD}
           value={label}
@@ -148,6 +152,8 @@ export function CountdownPanel({
         />
         <div className="flex gap-1.5">
           <input
+            id="epoch-countdown-target"
+            name="epoch-countdown-target"
             className={FIELD}
             type="datetime-local"
             aria-label="Countdown target"

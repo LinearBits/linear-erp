@@ -64,6 +64,8 @@ export function BatchPanel({
   return (
     <PanelShell title="Batch converter" icon={ListChecksIcon} onClose={onClose}>
       <textarea
+        id="epoch-batch-input"
+        name="epoch-batch-input"
         className={`${FIELD} h-24 resize-none py-2 font-mono text-[12px]`}
         value={input}
         onChange={(event) => onInputChange(event.target.value)}
@@ -154,6 +156,8 @@ export function MeetingPanel({
       <div className="mt-2 flex items-center gap-1.5">
         <span className="text-[12px] text-ink3">Hours</span>
         <select
+          id="epoch-work-start"
+          name="epoch-work-start"
           className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[12px]"
           aria-label="Working hours start"
           value={workStart}
@@ -163,6 +167,8 @@ export function MeetingPanel({
         </select>
         <span className="text-ink3">–</span>
         <select
+          id="epoch-work-end"
+          name="epoch-work-end"
           className="h-7 rounded-lg border border-edge bg-panel2 px-1 text-[12px]"
           aria-label="Working hours end"
           value={workEnd}
@@ -230,6 +236,8 @@ export function AgePanel({
         <label className={DATE_LABEL}>
           From
           <input
+            id="epoch-age-from"
+            name="epoch-age-from"
             className={`${FIELD} mt-1`}
             type="datetime-local"
             value={from}
@@ -239,6 +247,8 @@ export function AgePanel({
         <label className={DATE_LABEL}>
           To
           <input
+            id="epoch-age-to"
+            name="epoch-age-to"
             className={`${FIELD} mt-1`}
             type="datetime-local"
             value={to}
@@ -299,6 +309,8 @@ export function BizDaysPanel({
         <label className={DATE_LABEL}>
           From
           <input
+            id="epoch-bizdays-from"
+            name="epoch-bizdays-from"
             className={`${FIELD} mt-1`}
             type="date"
             value={from}
@@ -308,6 +320,8 @@ export function BizDaysPanel({
         <label className={DATE_LABEL}>
           To
           <input
+            id="epoch-bizdays-to"
+            name="epoch-bizdays-to"
             className={`${FIELD} mt-1`}
             type="date"
             value={to}

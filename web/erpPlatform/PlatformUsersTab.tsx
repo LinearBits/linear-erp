@@ -459,6 +459,8 @@ export function PlatformUsersTab({
                 {tenants.error && <PlatformReadNotice read={tenants} label="tenants" />}
                 <div className="flex gap-2">
                   <Select
+                    id="platform-grant-tenant-id"
+                    name="grant-tenant-id"
                     aria-label="Tenant to grant"
                     className="flex-1"
                     value={grantTenantId}

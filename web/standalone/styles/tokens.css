@@ -1,5 +1,29 @@
+/*
+ * The design token layer: every `--*` custom property the app's surfaces read,
+ * for both light and dark appearances.
+ *
+ * Split out of theme.css, where these were the first 263 lines of 18,244. The
+ * other 98.6% is component CSS, and the mixture cost more than tidiness:
+ * theme.css was listed in check-tokens.mjs's TOKEN_FILES, an exemption written
+ * for a file whose colour literals DEFINE a token layer rather than bypass one.
+ * With 17,980 lines of component rules sitting behind that exemption, the
+ * raw-colour rule that governs every other stylesheet in src/ could not reach
+ * the single largest sheet in the repo — `color: #fff` on a themeable surface
+ * was invisible there and nowhere else. theme.css now carries a shrink-only
+ * baseline like any other sheet, and only this file keeps the exemption.
+ *
+ * First-paint aliases, radii and studio geometry live in index.css.
+ * Keep this larger component palette off the critical rendering path.
+ *
+ * Reached by `@import` from theme.css rather than by a second JS import, so
+ * every consumer of the shell sheet necessarily gets the tokens it reads and
+ * no importer can pick up one half of the pair. Vite inlines the @import, so
+ * the emitted chunk is byte-for-byte what the single file produced.
+ */
 :root {
-  color-scheme: light;
+  /* color-scheme is owned by index.css (:root light / :root.dark dark) so the
+     app toggle — not the OS — drives light-dark() tokens; do not redeclare it here. */
+  /* The mint-saas defaults also apply when no preset has loaded. */
   --bg: #fcfcfc;
   --surface: #ffffff;
   --surface-2: #f3f3f3;
@@ -14,75 +38,70 @@
   --card-shadow-hover:
     inset 0 1px 0 hsl(0 0% 100% / 0.95), 0 4px 14px -6px hsl(0 0% 0% / 0.1),
     0 1px 3px hsl(0 0% 0% / 0.05);
+  --card-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.45) 0%, transparent 50%);
+  --ease-ui-out: cubic-bezier(0.23, 1, 0.32, 1);
   --studio: var(--bg);
   --alternative: var(--surface-75);
   --overlay: var(--surface);
-  --dash-sidebar: var(--sidebar, var(--surface));
+  --dash-sidebar: var(--sidebar, var(--bg));
+
+  /* Semantic surface, control, and status scales derived from active theme tokens */
   --foreground-light: var(--text-2);
   --foreground-lighter: var(--text-3);
   --foreground-muted: color-mix(in oklab, var(--text-3) 78%, var(--bg));
   --tertiary-foreground: var(--foreground-muted);
-  --field: color-mix(in srgb, var(--text) 3%, var(--surface-2));
-  --control: var(--surface);
+
+  /* Sunk-field & raised-control surface roles */
+  --field-alpha: 0.02;
+  --field: color-mix(in srgb, black 2%, transparent);
+  --control-raised: var(--surface);
+  --control: var(--control-raised);
   --primary-solid: var(--accent);
-  --primary-solid-hover: color-mix(in oklab, var(--accent) 88%, var(--text));
+  --primary-solid-hover: oklch(from var(--primary-solid) calc(l - 0.045) c h);
   --primary-solid-foreground: var(--accent-contrast);
-  --primary-bright: var(--accent);
+  --primary-bright: color-mix(in oklab, var(--accent) 85%, white);
+
+  /* Stepped numeric brand & status scales derived from the active preset */
   --brand-default: var(--accent);
   --brand-600: color-mix(in oklab, var(--accent) 78%, var(--text));
   --brand-500: var(--accent);
   --brand-400: color-mix(in oklab, var(--accent) 60%, var(--surface));
-  --brand-300: color-mix(in srgb, var(--accent) 36%, var(--surface));
-  --brand-200: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  --brand-300: color-mix(in oklab, var(--accent) 36%, var(--surface));
+  --brand-200: color-mix(in oklab, var(--accent) 18%, var(--surface));
   --warning-600: color-mix(in oklab, var(--warn) 82%, var(--text));
   --warning-500: var(--warn);
   --warning-400: color-mix(in oklab, var(--warn) 58%, var(--surface));
   --warning-300: color-mix(in oklab, var(--warn) 34%, var(--surface));
   --warning-200: color-mix(in oklab, var(--warn) 16%, var(--surface));
+  --destructive-default: var(--bad);
   --destructive-600: color-mix(in oklab, var(--bad) 84%, var(--text));
   --destructive-500: var(--bad);
   --destructive-400: color-mix(in oklab, var(--bad) 58%, var(--surface));
   --destructive-300: color-mix(in oklab, var(--bad) 34%, var(--surface));
   --destructive-200: color-mix(in oklab, var(--bad) 16%, var(--surface));
-  --border: #e6e6e6;
-  --border-default: var(--border);
-  --border-muted: color-mix(in srgb, var(--border) 68%, transparent);
-  --border-strong: #087550;
-  --border-stronger: color-mix(in oklab, var(--text) 24%, var(--border));
-  --border-control: color-mix(in oklab, var(--text) 16%, var(--border));
-  --border-control-hover: color-mix(in oklab, var(--text) 34%, var(--border));
-  --border-overlay: var(--border);
-  --border-brand: color-mix(in oklab, var(--brand-default) 35%, transparent);
-  --border-warning: color-mix(in oklab, var(--warn) 35%, transparent);
-  --border-destructive: color-mix(in oklab, var(--bad) 35%, transparent);
-  --border-info: color-mix(in oklab, var(--accent) 35%, transparent);
-  --selection: color-mix(in srgb, var(--text) 7%, var(--surface));
-  --text: #171717;
-  --text-2: #525252;
-  --text-3: #656565;
-  --accent: #06734d;
-  --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-contrast: #ffffff;
-  --accent-text: var(--accent);
-  --ring: #087550;
-  --focus: var(--ring);
-  --edge: #e6e6e6;
-  --edge-active: #087550;
-  --edge-clash: var(--bad);
-  --panel: var(--surface);
-  --panel2: var(--surface-2);
-  --good: #18794e;
-  --good-text: var(--good);
-  --good-bg: color-mix(in srgb, var(--good) 22%, transparent);
-  --good-contrast: #ffffff;
-  --warn: #875d00;
-  --warn-text: var(--warn);
-  --warn-bg: color-mix(in srgb, var(--warn) 22%, transparent);
-  --warn-contrast: #ffffff;
-  --bad: #b42318;
-  --bad-text: var(--bad);
-  --bad-bg: color-mix(in srgb, var(--bad) 22%, transparent);
-  --bad-contrast: #ffffff;
+  --secondary-default: oklch(0.65 0.2 280);
+  --secondary-400: color-mix(in oklab, var(--secondary-default) 56%, var(--surface));
+  --secondary-200: color-mix(in oklab, var(--secondary-default) 20%, var(--surface));
+
+  /* Supabase-aligned code-block & syntax palette (light, WCAG AA >= 4.5:1) */
+  --code-block-1: #0f766e;
+  --code-block-2: #9a5200;
+  --code-block-3: #3f6212;
+  --code-block-4: #6d28d9;
+  --code-block-5: #b33a0b;
+  --code-bg: #f6f8fa;
+  --code-foreground: #171717;
+  --code-highlight-bg: color-mix(in oklab, var(--accent) 11%, transparent);
+  --code-line-num: #6e7781;
+  --code-token-keyword: #6b21a8;
+  --code-token-function: #066b47;
+  --code-token-string: #9a4d00;
+  --code-token-number: #0a58b8;
+  --code-token-type: #0e6c75;
+  --code-token-property: #066b47;
+  --code-token-comment: #59636e;
+  --code-token-operator: #3f3f46;
+  --code-token-punctuation: #52525b;
   --tint-emerald: #06734d;
   --tint-emerald-bg: color-mix(in oklab, #06734d 10%, var(--surface-100));
   --tint-emerald-line: color-mix(in oklab, #06734d 28%, var(--border-default));
@@ -98,6 +117,110 @@
   --tint-coral: #b42318;
   --tint-coral-bg: color-mix(in oklab, #b42318 9%, var(--surface-100));
   --tint-coral-line: color-mix(in oklab, #b42318 26%, var(--border-default));
+  --surface-rim: inset 0 1px 0 hsl(0 0% 100% / 0.85);
+  --shadow-floating:
+    0 18px 40px -22px hsl(0 0% 0% / 0.14), 0 6px 16px -8px hsl(0 0% 0% / 0.08),
+    0 1px 2px hsl(0 0% 0% / 0.05);
+
+  --border: #e6e6e6;
+  --border-default: var(--border);
+  --border-muted: color-mix(in srgb, var(--border) 68%, transparent);
+  --border-stronger: color-mix(in oklab, var(--text) 24%, var(--border));
+  --border-control: color-mix(in oklab, var(--text) 16%, var(--border));
+  --border-control-hover: color-mix(in oklab, var(--text) 34%, var(--border));
+  --border-overlay: var(--border);
+  --border-brand: color-mix(in oklab, var(--brand-default) 35%, transparent);
+  --border-warning: color-mix(in oklab, var(--warn) 35%, transparent);
+  --border-destructive: color-mix(in oklab, var(--bad) 35%, transparent);
+  --border-info: color-mix(in oklab, var(--secondary-default) 35%, transparent);
+  --selection: color-mix(in srgb, var(--text) 7%, var(--surface));
+  --border-strong: #087550;
+  --text: #171717;
+  --text-2: #525252;
+  --text-3: #656565;
+  --accent: #06734d;
+  --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-contrast: #ffffff;
+  --focus: var(--ring);
+  --glow-gold: rgba(248, 214, 121, 0.12);
+
+  --team0-bg: #f3f3f3;
+  --team0-stroke: #e6e6e6;
+  --team1-bg: color-mix(in srgb, #168259 22%, transparent);
+  --team1-stroke: #168259;
+  --team1-text: color-mix(in srgb, #168259 28%, var(--text));
+  --team2-bg: color-mix(in srgb, oklch(0.6056 0.2189 292.7172) 22%, transparent);
+  --team2-stroke: oklch(0.6056 0.2189 292.7172);
+  --team2-text: color-mix(in srgb, oklch(0.6056 0.2189 292.7172) 28%, var(--text));
+
+  --edge: #e6e6e6;
+  --edge-active: #087550;
+  --edge-clash: var(--bad);
+  --ring: #087550;
+
+  --good: #18794e;
+  --good-bg: color-mix(in srgb, var(--good) 22%, transparent);
+  --good-contrast: #ffffff;
+  --warn: #875d00;
+  --warn-bg: color-mix(in srgb, var(--warn) 22%, transparent);
+  --warn-contrast: #ffffff;
+  --bad: #b42318;
+  --bad-bg: color-mix(in srgb, var(--bad) 22%, transparent);
+  --bad-contrast: #ffffff;
+
+  --dojo-skin-black: #000000;
+  --dojo-skin-white: #ffffff;
+  --dojo-skin-night: #0b0f17;
+  --dojo-skin-deep: #030712;
+  --dojo-skin-charcoal: #27272a;
+  --dojo-skin-zinc-bright: #f4f4f5;
+  --dojo-skin-zinc-muted: #a1a1aa;
+  --dojo-skin-zinc-light: #d4d4d8;
+  --dojo-skin-zinc-pale: #e4e4e7;
+  --dojo-skin-slate-light: #cbd5e1;
+  --dojo-skin-slate-pale: #e2e8f0;
+  --dojo-skin-ink-high: #f8fafc;
+  --dojo-skin-ink: #f1f5f9;
+  --dojo-skin-ink-muted: #94a3b8;
+  --dojo-skin-ink-muted-cool: #949ba4;
+  --dojo-skin-ink-mid: #64748b;
+  --dojo-skin-ink-dim: #475569;
+  --dojo-skin-ice: #38bdf8;
+  --dojo-skin-ice-mid: #7dd3fc;
+  --dojo-skin-ice-deep: #0284c7;
+  --dojo-skin-ice-light: #bae6fd;
+  --dojo-skin-ice-ink: #e0f2fe;
+  --dojo-skin-blue: #3b82f6;
+  --dojo-skin-blue-light: #93c5fd;
+  --dojo-skin-cyan: #06b6d4;
+  --dojo-skin-green: #34d399;
+  --dojo-skin-green-deep: #10b981;
+  --dojo-skin-green-light: #6ee7b7;
+  --dojo-skin-mint-light: #8ce6b4;
+  --dojo-skin-sage-muted: #93a89b;
+  --dojo-skin-sage-pale: #e9f2ec;
+  --dojo-skin-lime: #4ade80;
+  --dojo-skin-amber: #f59e0b;
+  --dojo-skin-amber-bright: #fbbf24;
+  --dojo-skin-yellow: #facc15;
+  --dojo-skin-gold: #f0b23e;
+  --dojo-skin-amber-light: #fcd34d;
+  --dojo-skin-amber-pale: #fde68a;
+  --dojo-skin-amber-ink: #fef3c7;
+  --dojo-skin-violet: #c084fc;
+  --dojo-skin-violet-deep: #a855f7;
+  --dojo-skin-pink: #ec4899;
+  --dojo-skin-pink-ink: #fdf2f8;
+  --dojo-skin-red: #f43f5e;
+  --dojo-skin-red-vivid: #ef4444;
+  --dojo-skin-red-light: #f87171;
+  --dojo-skin-red-ink: #fca5a5;
+  --dojo-skin-discord-brand: #5865f2;
+  --dojo-skin-discord-text: #f2f3f5;
+  --dojo-skin-discord-muted: #bdc2cb;
+  --dojo-skin-discord-border: #dbdee1;
+
+  /* shadcn / Strudel semantic tokens */
   --secondary: #f5f5f5;
   --secondary-foreground: #171717;
   --muted: #f3f3f3;
@@ -108,15 +231,88 @@
   --sidebar-primary: #06734d;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-border: #e6e6e6;
+
   --radius: 0.375rem;
   --border-width: 1px;
-  --z-toast: 70;
-  --sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-sm: 0 1px 1px hsl(0 0% 0% / 0.04);
+  --shadow-md: 0 1px 3px hsl(0 0% 0% / 0.06);
+  --shadow-lg: 0 4px 12px hsl(0 0% 0% / 0.08);
+  --shadow-xl: 0 8px 24px hsl(0 0% 0% / 0.1);
+  /* Node elevation ladder — one depth scale shared by every node family
+     (map cards, studio/console panels, algo-canvas nodes). Ambient depth +
+     an inset top rim reads as a physical "material". Depth encodes STATE
+     (locked → available → active → frontier); color encodes identity; motion
+     encodes change. Dark-tuned in the .dark block below. */
+  --elev-rim: inset 0 1px 0 color-mix(in srgb, white 55%, transparent);
+  --elevation-1: 0 1px 2px hsl(0 0% 0% / 0.08), 0 1px 3px hsl(0 0% 0% / 0.1);
+  --elevation-2: 0 2px 6px hsl(0 0% 0% / 0.1), 0 6px 16px hsl(0 0% 0% / 0.12);
+  --elevation-3: 0 6px 14px hsl(0 0% 0% / 0.14), 0 16px 34px hsl(0 0% 0% / 0.16);
+  --elevation-4: 0 10px 24px hsl(0 0% 0% / 0.18), 0 26px 56px hsl(0 0% 0% / 0.22);
+  --elevation-drag: 0 14px 30px hsl(0 0% 0% / 0.22), 0 32px 64px hsl(0 0% 0% / 0.26);
+  --node-shadow: var(--elev-rim), var(--elevation-1);
+  --node-shadow-hover: var(--elev-rim), var(--elevation-2);
+  --node-shadow-selected: var(--elev-rim), var(--elevation-3);
+  --node-shadow-drag: var(--elev-rim), var(--elevation-drag);
+  /* Frosted-glass blur scale for node & chrome materials. */
+  --blur-glass-sm: 8px;
+  --blur-glass-md: 12px;
+  --blur-glass-lg: 16px;
+  /* Accent-sheen wash recipe (top-lit accent tint) shared by node skins. */
+  --accent-sheen-soft: color-mix(in srgb, var(--panel-accent, var(--accent)) 4%, transparent);
+  --accent-sheen-md: color-mix(in srgb, var(--panel-accent, var(--accent)) 9%, transparent);
+  --accent-sheen-strong: color-mix(in srgb, var(--panel-accent, var(--accent)) 15%, transparent);
+  --node-icon-glyph: calc(var(--node-icon, 1.125rem) * 0.72);
+  --sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  --mono:
+    'Source Code Pro', 'JetBrains Mono', ui-monospace, 'SF Mono', SFMono-Regular, 'Space Mono',
+    Menlo, Consolas, 'Liberation Mono', monospace;
+  /* Viz / FLIP motion curve — keep in sync with design/easing.ts VIZ_EASE */
+  --viz-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+
+  --json-key: #881798;
+  --json-str: #a31515;
+  --json-num: #098658;
+  --json-lit: #0000ff;
+  --json-punct: var(--text-3);
+
+  /* Classic VS Code editor syntax (Light+) */
+  --vscode-hl-keyword: #0000ff;
+  --vscode-hl-string: #a31515;
+  --vscode-hl-comment: #008000;
+  --vscode-hl-number: #098658;
+  --vscode-hl-punct: #000000;
+  --vscode-hl-text: #000000;
+  --vscode-hl-func: #795e26;
+  --vscode-hl-type: #267f99;
+  --vscode-hl-entry: #0e639c;
+
+  --grid-blocked-bg: #c8c3b8;
+  --grid-blocked-image: url('/assets/grid-rock-light.svg');
+
+  /* Assemble puzzle blocks — role palette (opaque faces, readable on white). */
+  --blk-def-stroke: oklch(0.52 0.14 255);
+  --blk-def-bg: color-mix(in srgb, oklch(0.52 0.14 255) 14%, var(--surface));
+  --blk-def-text: oklch(0.42 0.14 255);
+  --blk-loop-stroke: oklch(0.62 0.14 55);
+  --blk-loop-bg: color-mix(in srgb, oklch(0.62 0.14 55) 14%, var(--surface));
+  --blk-loop-text: oklch(0.48 0.12 55);
+  --blk-branch-stroke: oklch(0.55 0.16 310);
+  --blk-branch-bg: color-mix(in srgb, oklch(0.55 0.16 310) 14%, var(--surface));
+  --blk-branch-text: oklch(0.45 0.14 310);
+  --blk-return-stroke: oklch(0.55 0.11 185);
+  --blk-return-bg: color-mix(in srgb, oklch(0.55 0.11 185) 14%, var(--surface));
+  --blk-return-text: oklch(0.42 0.1 185);
+  --blk-stmt-stroke: oklch(0.55 0.02 250);
+  --blk-stmt-bg: color-mix(in srgb, oklch(0.55 0.02 250) 10%, var(--surface));
+  --blk-stmt-text: oklch(0.4 0.02 250);
+  --blk-close-stroke: oklch(0.62 0.01 250);
+  --blk-close-bg: color-mix(in srgb, oklch(0.62 0.01 250) 8%, var(--surface));
+  --blk-close-text: oklch(0.45 0.01 250);
 }
 
 :root.dark {
-  color-scheme: dark;
   --bg: #171717;
   --surface: #1f1f1f;
   --surface-2: #262626;
@@ -130,35 +326,66 @@
   --card-shadow-hover:
     inset 0 1px 0 hsl(0 0% 100% / 0.095), 0 10px 26px -14px hsl(0 0% 0% / 0.64),
     0 2px 6px hsl(0 0% 0% / 0.36);
+  --card-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.032) 0%, transparent 48%);
   --studio: var(--bg);
   --alternative: var(--surface-75);
   --overlay: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
   --dash-sidebar: var(--sidebar, var(--bg));
+
+  /* Semantic surface, control, and status scales derived from active theme tokens */
+  --foreground-light: var(--text-2);
+  --foreground-lighter: var(--text-3);
+  --foreground-muted: color-mix(in oklab, var(--text-3) 78%, var(--bg));
+  --tertiary-foreground: var(--foreground-muted);
+
+  /* Sunk-field & raised-control surface roles (dark) */
+  --field-alpha: 0.14;
   --field: color-mix(in srgb, black 14%, transparent);
-  --control: color-mix(in srgb, white 4.5%, transparent);
-  --border: #2e2e2e;
-  --border-default: var(--border);
-  --border-strong: #3ecf8e;
-  --text: #f2f2f2;
-  --text-2: #b4b4b4;
-  --text-3: #999999;
-  --accent: #3ecf8e;
-  --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-contrast: #09271a;
-  --accent-text: var(--accent);
-  --ring: #3ecf8e;
-  --focus: var(--ring);
-  --edge: #2e2e2e;
-  --edge-active: #3ecf8e;
-  --good: #6ce9a6;
-  --good-text: var(--good);
-  --good-contrast: #063321;
-  --warn: #fec84b;
-  --warn-text: var(--warn);
-  --warn-contrast: #2b1d00;
-  --bad: #f97066;
-  --bad-text: var(--bad);
-  --bad-contrast: #3b0a07;
+  --control-raised: color-mix(in srgb, white 4.5%, transparent);
+  --control: var(--control-raised);
+  --primary-solid: oklch(from var(--accent) 0.44 min(c, 0.12) h);
+  --primary-solid-hover: oklch(from var(--primary-solid) 0.49 c h);
+  --primary-solid-foreground: oklch(from var(--accent) 0.97 calc(c * 0.04) h);
+  --primary-bright: color-mix(in oklab, var(--accent) 85%, white);
+
+  /* Stepped numeric brand & status scales derived from the active preset */
+  --brand-default: var(--accent);
+  --brand-600: color-mix(in oklab, var(--accent) 78%, var(--text));
+  --brand-500: var(--accent);
+  --brand-400: color-mix(in oklab, var(--accent) 60%, var(--surface));
+  --brand-300: color-mix(in oklab, var(--accent) 36%, var(--surface));
+  --brand-200: color-mix(in oklab, var(--accent) 18%, var(--surface));
+  --warning-600: color-mix(in oklab, var(--warn) 82%, var(--text));
+  --warning-500: var(--warn);
+  --warning-400: color-mix(in oklab, var(--warn) 58%, var(--surface));
+  --warning-300: color-mix(in oklab, var(--warn) 34%, var(--surface));
+  --warning-200: color-mix(in oklab, var(--warn) 16%, var(--surface));
+  --destructive-default: var(--bad);
+  --destructive-600: color-mix(in oklab, var(--bad) 84%, var(--text));
+  --destructive-500: var(--bad);
+  --destructive-400: color-mix(in oklab, var(--bad) 58%, var(--surface));
+  --destructive-300: color-mix(in oklab, var(--bad) 34%, var(--surface));
+  --destructive-200: color-mix(in oklab, var(--bad) 16%, var(--surface));
+
+  /* Supabase-aligned code-block & syntax palette (dark, WCAG AA >= 4.5:1) */
+  --code-block-1: #5eead4;
+  --code-block-2: #fcd34d;
+  --code-block-3: #a3e635;
+  --code-block-4: #c4b5fd;
+  --code-block-5: #fda481;
+  --code-bg: #141414;
+  --code-foreground: #e8e8e8;
+  --code-highlight-bg: color-mix(in oklab, var(--accent) 13%, transparent);
+  --code-line-num: #6e7681;
+  --code-token-keyword: #c4b5fd;
+  --code-token-function: #3ecf8e;
+  --code-token-string: #ffcda1;
+  --code-token-number: #79c0ff;
+  --code-token-type: #5eead4;
+  --code-token-property: #6ee7b7;
+  --code-token-comment: #949aa4;
+  --code-token-operator: #c9d1d9;
+  --code-token-punctuation: #a1a1aa;
   --tint-emerald: #3ecf8e;
   --tint-emerald-bg: color-mix(in oklab, #3ecf8e 11%, var(--surface-100));
   --tint-emerald-line: color-mix(in oklab, #3ecf8e 28%, var(--border-default));
@@ -174,6 +401,57 @@
   --tint-coral: #f97066;
   --tint-coral-bg: color-mix(in oklab, #f97066 11%, var(--surface-100));
   --tint-coral-line: color-mix(in oklab, #f97066 28%, var(--border-default));
+  --surface-rim: inset 0 1px 0 hsl(0 0% 100% / 0.05);
+  --shadow-floating:
+    0 22px 48px -20px hsl(0 0% 0% / 0.65), 0 8px 20px -10px hsl(0 0% 0% / 0.45),
+    0 1px 3px hsl(0 0% 0% / 0.32);
+
+  --border: #2e2e2e;
+  --border-default: var(--border);
+  --border-muted: color-mix(in srgb, var(--border) 68%, transparent);
+  --border-stronger: color-mix(in oklab, var(--text) 20%, var(--border));
+  --border-control: color-mix(in oklab, var(--text) 14%, var(--border));
+  --border-control-hover: color-mix(in oklab, var(--text) 28%, var(--border));
+  --border-overlay: color-mix(in oklab, var(--text) 8%, var(--border));
+  --border-brand: color-mix(in oklab, var(--brand-default) 32%, transparent);
+  --border-warning: color-mix(in oklab, var(--warn) 32%, transparent);
+  --border-destructive: color-mix(in oklab, var(--bad) 32%, transparent);
+  --border-info: color-mix(in oklab, var(--secondary-default) 32%, transparent);
+  --selection: color-mix(in srgb, var(--text) 8%, var(--surface));
+  --border-strong: #3ecf8e;
+  --text: #f2f2f2;
+  --text-2: #b4b4b4;
+  --text-3: #999999;
+  --accent: #3ecf8e;
+  --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-contrast: #09271a;
+  --focus: var(--ring);
+  --glow-gold: rgba(248, 214, 121, 0.12);
+
+  --team0-bg: #262626;
+  --team0-stroke: #2e2e2e;
+  --team1-bg: color-mix(in srgb, #3ecf8e 22%, transparent);
+  --team1-stroke: #3ecf8e;
+  --team1-text: color-mix(in srgb, #3ecf8e 28%, var(--text));
+  --team2-bg: color-mix(in srgb, oklch(0.709 0.1592 293.5412) 22%, transparent);
+  --team2-stroke: oklch(0.709 0.1592 293.5412);
+  --team2-text: color-mix(in srgb, oklch(0.709 0.1592 293.5412) 28%, var(--text));
+
+  --edge: #2e2e2e;
+  --edge-active: #3ecf8e;
+  --edge-clash: var(--bad);
+  --ring: #3ecf8e;
+
+  --good: #6ce9a6;
+  --good-bg: color-mix(in srgb, var(--good) 22%, transparent);
+  --good-contrast: #063321;
+  --warn: #fec84b;
+  --warn-bg: color-mix(in srgb, var(--warn) 22%, transparent);
+  --warn-contrast: #2b1d00;
+  --bad: #f97066;
+  --bad-bg: color-mix(in srgb, var(--bad) 22%, transparent);
+  --bad-contrast: #3b0a07;
+
   --secondary: #292929;
   --secondary-foreground: #f2f2f2;
   --muted: #262626;
@@ -184,4 +462,61 @@
   --sidebar-primary: #3ecf8e;
   --sidebar-primary-foreground: #09271a;
   --sidebar-border: #2e2e2e;
+
+  --shadow-sm: 0 1px 1px hsl(0 0% 0% / 0.16);
+  --shadow-md: 0 1px 3px hsl(0 0% 0% / 0.22);
+  --shadow-lg: 0 4px 12px hsl(0 0% 0% / 0.28);
+  --shadow-xl: 0 8px 24px hsl(0 0% 0% / 0.34);
+  /* Dark-tuned node elevation ladder — stronger ambient (near-black bg eats
+     shadow) + a faint white top rim for the crisp lifted edge. */
+  --elev-rim: inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+  --elevation-1: 0 1px 2px hsl(0 0% 0% / 0.34), 0 2px 6px hsl(0 0% 0% / 0.3);
+  --elevation-2: 0 4px 10px hsl(0 0% 0% / 0.4), 0 10px 24px hsl(0 0% 0% / 0.36);
+  --elevation-3: 0 8px 20px hsl(0 0% 0% / 0.46), 0 20px 44px hsl(0 0% 0% / 0.42);
+  --elevation-4: 0 14px 30px hsl(0 0% 0% / 0.52), 0 34px 70px hsl(0 0% 0% / 0.48);
+  --elevation-drag: 0 16px 34px hsl(0 0% 0% / 0.54), 0 38px 76px hsl(0 0% 0% / 0.5);
+  --node-shadow: var(--elev-rim), var(--elevation-1);
+  --node-shadow-hover: var(--elev-rim), var(--elevation-2);
+  --node-shadow-selected: var(--elev-rim), var(--elevation-3);
+  --node-shadow-drag: var(--elev-rim), var(--elevation-drag);
+
+  --json-key: #9cdcfe;
+  --json-str: #ce9178;
+  --json-num: #b5cea8;
+  --json-lit: #569cd6;
+  --json-punct: var(--text-3);
+
+  /* Classic VS Code editor syntax (Dark+) */
+  --vscode-hl-keyword: #569cd6;
+  --vscode-hl-string: #ce9178;
+  --vscode-hl-comment: #6a9955;
+  --vscode-hl-number: #b5cea8;
+  --vscode-hl-punct: #d4d4d4;
+  --vscode-hl-text: #d4d4d4;
+  --vscode-hl-func: #dcdcaa;
+  --vscode-hl-type: #4ec9b0;
+  --vscode-hl-entry: #4fc1ff;
+
+  --grid-blocked-bg: #141c17;
+  --grid-blocked-image: url('/assets/grid-rock-dark.svg');
+
+  /* Assemble puzzle blocks — muted editor palette (no neon flood). */
+  --blk-def-stroke: oklch(0.72 0.11 250);
+  --blk-def-bg: color-mix(in srgb, oklch(0.55 0.12 250) 22%, var(--surface));
+  --blk-def-text: oklch(0.78 0.1 250);
+  --blk-loop-stroke: oklch(0.78 0.12 70);
+  --blk-loop-bg: color-mix(in srgb, oklch(0.62 0.12 70) 20%, var(--surface));
+  --blk-loop-text: oklch(0.82 0.1 70);
+  --blk-branch-stroke: oklch(0.74 0.13 310);
+  --blk-branch-bg: color-mix(in srgb, oklch(0.58 0.13 310) 22%, var(--surface));
+  --blk-branch-text: oklch(0.8 0.1 310);
+  --blk-return-stroke: oklch(0.74 0.09 185);
+  --blk-return-bg: color-mix(in srgb, oklch(0.58 0.09 185) 20%, var(--surface));
+  --blk-return-text: oklch(0.8 0.08 185);
+  --blk-stmt-stroke: oklch(0.62 0.02 250);
+  --blk-stmt-bg: color-mix(in srgb, oklch(0.5 0.02 250) 16%, var(--surface));
+  --blk-stmt-text: oklch(0.72 0.02 250);
+  --blk-close-stroke: oklch(0.48 0.01 250);
+  --blk-close-bg: color-mix(in srgb, oklch(0.4 0.01 250) 14%, var(--surface));
+  --blk-close-text: oklch(0.62 0.01 250);
 }

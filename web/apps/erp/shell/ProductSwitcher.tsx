@@ -2,10 +2,10 @@ import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } f
 import { createPortal } from 'react-dom';
 import {
   BriefcaseIcon,
-  Building2Icon,
   CheckIcon,
   ChevronsUpDownIcon,
   CompassIcon,
+  LayersIcon,
   ServerCogIcon,
   ShieldCheckIcon,
   type LucideIcon,
@@ -112,9 +112,9 @@ export function ProductSwitcher({
     destinations.push({
       id: 'erp',
       label: 'Linear ERP',
-      subtitle: 'Business suites & workspaces',
+      subtitle: 'Business modules & workspaces',
       href: '/erp',
-      icon: Building2Icon,
+      icon: LayersIcon,
       hue: 'indigo',
       active: activeProduct === 'erp',
       group: 'products',
@@ -151,9 +151,9 @@ export function ProductSwitcher({
       ? {
           id: 'erp',
           label: 'Linear ERP',
-          subtitle: 'Business suites & workspaces',
+          subtitle: 'Business modules & workspaces',
           href: '/erp',
-          icon: Building2Icon,
+          icon: LayersIcon,
           hue: 'indigo',
           active: true,
           group: 'products' as const,

@@ -83,6 +83,7 @@ export function ConverterCard({
             <input
               className="h-7 min-w-0 w-full border-0 bg-transparent font-mono text-[clamp(14px,1.6vw,18px)] font-bold tracking-[-.045em] tabular-nums outline-none"
               id="epoch-input"
+              name="epoch-timestamp"
               inputMode="numeric"
               autoComplete="off"
               value={epoch.epochText}
@@ -93,6 +94,8 @@ export function ConverterCard({
               aria-invalid={!validEpoch}
             />
             <select
+              id="epoch-unit"
+              name="epoch-unit"
               className="h-8 w-[108px] shrink-0 cursor-pointer border-0 border-s border-edge bg-transparent ps-3 font-sans text-[13px] font-semibold text-ink2 outline-none"
               value={epoch.unit}
               onChange={epoch.changeUnit}
@@ -116,6 +119,8 @@ export function ConverterCard({
           <div className="field-label-row flex items-center justify-between gap-2">
             <label htmlFor="date-input">Local date &amp; time</label>
             <select
+              id="epoch-zone"
+              name="epoch-zone"
               className="max-w-[112px] cursor-pointer border-0 bg-transparent font-sans text-[12px] font-semibold text-accent-text outline-none"
               value={zone}
               onChange={(event) => epoch.setZone(event.target.value)}
@@ -132,6 +137,7 @@ export function ConverterCard({
             <input
               className="h-7 min-w-0 w-full border-0 bg-transparent font-mono text-[13px] font-bold tracking-[-.03em] tabular-nums outline-none"
               id="date-input"
+              name="epoch-local-date"
               type="datetime-local"
               step="0.001"
               value={epoch.dateText}
@@ -216,6 +222,8 @@ export function ConverterCard({
           <Wand2Icon size={13} />
         </span>
         <input
+          id="epoch-smart-jump"
+          name="epoch-smart-jump"
           className={`h-8 w-full min-w-0 rounded-lg border bg-panel px-2.5 font-mono text-[12px] tabular-nums outline-none transition placeholder:font-sans placeholder:text-ink3 focus:border-[var(--eh)] ${epoch.naturalError ? 'border-bad' : 'border-edge'}`}
           value={epoch.naturalText}
           onChange={(event) => epoch.changeNaturalText(event.target.value)}

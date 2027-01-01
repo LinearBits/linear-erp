@@ -276,7 +276,13 @@ export default function ReportsOverviewPage() {
                             <span className={cn(chromeText.sm, 'block font-semibold text-ink')}>
                               {report.title}
                             </span>
-                            <span className={cn(chromeText.xs, 'block text-ink3')}>
+                            <span
+                              className={cn(
+                                chromeText.xs,
+                                'block text-ink3',
+                                view === 'cards' && 'line-clamp-2',
+                              )}
+                            >
                               {report.description}
                             </span>
                           </span>

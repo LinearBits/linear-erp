@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Apikeys Module
+# API Keys Module
 
 Documentation for the `apikeys` backend module in **linear-erp**.
 

@@ -100,6 +100,8 @@ export function TemplateDetailsSheet({
         {withArea && (
           <Field label="Area" hint="Helps people find it in the gallery.">
             <Select
+              id="workflow-template-details-area"
+              name="template-details-area"
               options={AREA_OPTIONS}
               value={details.area}
               disabled={busy}

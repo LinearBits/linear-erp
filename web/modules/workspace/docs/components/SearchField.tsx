@@ -14,7 +14,14 @@ export function SearchField({ className }: { readonly className?: string | undef
   };
   return (
     <form role="search" onSubmit={submit} className={cn('min-w-0', className)}>
-      <SearchInput value={query} onChange={setQuery} label="Search the docs" slashFocus />
+      <SearchInput
+        id="erp-docs-search"
+        name="docs-search"
+        value={query}
+        onChange={setQuery}
+        label="Search the docs"
+        slashFocus
+      />
     </form>
   );
 }

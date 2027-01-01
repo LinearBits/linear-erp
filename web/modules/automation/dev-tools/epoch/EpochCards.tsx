@@ -111,6 +111,8 @@ export function WorldCard({ epoch, onFocus }: CardProps) {
       </div>
       {epoch.mounted && epoch.zoneOptions.length > 0 && (
         <select
+          id="epoch-add-city"
+          name="epoch-add-city"
           ref={addCityRef}
           className="nodrag mt-2 h-8 w-full cursor-pointer rounded-lg border border-dashed border-edge bg-transparent px-2 font-sans text-[12px] font-semibold text-ink3 outline-none transition hover:border-good hover:text-good"
           defaultValue=""
@@ -231,6 +233,8 @@ export function RelativeCard({ epoch, onFocus }: CardProps) {
         </span>
       </div>
       <input
+        id="epoch-relative-hours"
+        name="epoch-relative-hours"
         className="time-range mt-4 h-1 w-full cursor-pointer accent-warn"
         type="range"
         min="-168"
@@ -313,7 +317,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
       </CardHeading>
       <Tabs
         unstyled
-        className="language-tabs nowheel mt-3 flex gap-1.5 overflow-x-auto"
+        className="language-tabs nowheel mt-3 flex flex-wrap gap-1"
         aria-label="Programming languages"
         value={language}
         onChange={epoch.setLanguage}
@@ -321,7 +325,7 @@ export function CodeCard({ epoch, onFocus }: CardProps) {
           id: entry,
           label: entry === 'JavaScript' ? 'JS' : entry,
           buttonProps: {
-            className: `min-h-7 shrink-0 rounded-lg px-2.5 text-[12px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-badbg text-bad' : 'bg-panel2 text-ink3 hover:bg-badbg hover:text-bad'}`,
+            className: `min-h-7 shrink-0 rounded-lg px-2 text-[12px] font-bold transition max-[620px]:min-h-8 max-[620px]:flex-1 ${language === entry ? 'is-active bg-badbg text-bad' : 'bg-panel2 text-ink3 hover:bg-badbg hover:text-bad'}`,
           },
         }))}
       />

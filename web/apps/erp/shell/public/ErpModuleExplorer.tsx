@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { LandingSectionHeader } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS } from '@erp/erpPaths';
-import { PUBLIC_CATEGORIES, type PublicCategoryKey } from './data/categories';
+import { PUBLIC_CATEGORIES, getCategoryIconTint, type PublicCategoryKey } from './data/categories';
 import { PUBLIC_MODULES } from './data/modules';
 import { PUBLIC_SOLUTIONS } from './data/solutions';
 import { solutionIcon } from './PublicSiteFrame';
@@ -28,8 +28,8 @@ export function ErpModuleExplorer() {
           <LandingSectionHeader
             titleId="erp-modules-heading"
             eyebrow="Modular architecture"
-            title={`All ${PUBLIC_MODULES.length} Linear ERP modules`}
-            subtitle="Turn on only the suites you need—every module shares one ledger, one permissions model, one decision engine, and one database."
+            title={`All ${PUBLIC_MODULES.length} Linear ERP module groups`}
+            subtitle="Turn on only the suites you need—19 curated product areas covering 43 workspace apps on one ledger, one permissions model, and one database."
             action={
               <Link
                 to={ERP_PATHS.publicProduct}
@@ -86,12 +86,17 @@ export function ErpModuleExplorer() {
                 <Link
                   key={mod.id}
                   to={`/erp/product/${mod.slug}`}
-                  className="lb-card lb-card--interactive group flex flex-col justify-between gap-2.5 p-3.5"
+                  className="lb-card lb-card--interactive group flex h-full flex-col justify-between gap-2.5 p-3.5"
                 >
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="inline-flex min-w-0 items-center gap-2">
-                        <span className="grid size-7 shrink-0 place-items-center rounded-md border border-border-default bg-surface-75 text-accent">
+                        <span
+                          className={cn(
+                            'grid size-7 shrink-0 place-items-center rounded-md border',
+                            getCategoryIconTint(mod.category),
+                          )}
+                        >
                           <Icon className="size-3.5" aria-hidden="true" />
                         </span>
                         <h3 className="truncate text-sm font-semibold text-foreground group-hover:text-accent">
@@ -103,7 +108,9 @@ export function ErpModuleExplorer() {
                         aria-hidden="true"
                       />
                     </div>
-                    <p className="text-xs leading-relaxed text-foreground-light">{mod.tagline}</p>
+                    <p className="line-clamp-2 text-xs leading-relaxed text-foreground-light">
+                      {mod.tagline}
+                    </p>
                   </div>
                   <ul className="space-y-1 border-t border-border-muted pt-2 text-xs text-foreground-light">
                     {mod.highlights.slice(0, 2).map((item) => (
@@ -144,7 +151,7 @@ export function ErpModuleExplorer() {
                 <ul className="space-y-1 border-t border-border-muted pt-2 text-xs text-foreground-light">
                   <li className="flex items-center gap-1.5 truncate">
                     <CheckIcon className="size-3 shrink-0 text-accent" aria-hidden="true" />
-                    <span className="truncate">All 19 modules &amp; feature specs</span>
+                    <span className="truncate">All 19 module groups &amp; feature specs</span>
                   </li>
                   <li className="flex items-center gap-1.5 truncate font-semibold text-accent">
                     <ArrowRightIcon className="size-3 shrink-0" aria-hidden="true" />

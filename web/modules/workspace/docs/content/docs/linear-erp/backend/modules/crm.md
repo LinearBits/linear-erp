@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Crm Module
+# CRM Module
 
 Documentation for the `crm` backend module in **linear-erp**.
 

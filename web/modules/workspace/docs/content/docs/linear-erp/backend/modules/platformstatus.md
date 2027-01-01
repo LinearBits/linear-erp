@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Platformstatus Module
+# Platform Status Module
 
 Documentation for the `platformstatus` backend module in **linear-erp**.
 

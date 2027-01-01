@@ -3,6 +3,7 @@ import {
   BriefcaseBusinessIcon,
   Building2Icon,
   GlobeIcon,
+  HomeIcon,
   ServerCogIcon,
   SettingsIcon,
 } from 'lucide-react';
@@ -18,7 +19,6 @@ import { useErpSession } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { ErpSidebarHelpPopover } from './ErpSidebarHelpPopover';
 import { RailLink } from './ErpSidebarLinks';
-import { ProductSwitcher } from './ProductSwitcher';
 
 /**
  * Calm Supabase-style left rail shown on `/erp/workspaces` before entering
@@ -29,10 +29,6 @@ export function WorkspaceDirectoryRail({
   collapsed,
   showTooltips = collapsed,
   isGuest,
-  hasLearn,
-  hasCareer,
-  erpEnabled,
-  canOpenAdmin,
   canLaunchPlatformAdmin,
   sidebarBehavior = 'expandable',
   autoCollapsed = false,
@@ -45,10 +41,6 @@ export function WorkspaceDirectoryRail({
   readonly collapsed: boolean;
   readonly showTooltips?: boolean | undefined;
   readonly isGuest: boolean;
-  readonly hasLearn: boolean;
-  readonly hasCareer: boolean;
-  readonly erpEnabled: boolean;
-  readonly canOpenAdmin: boolean;
   readonly canLaunchPlatformAdmin: boolean;
   readonly sidebarBehavior?: SidebarBehavior | undefined;
   readonly autoCollapsed?: boolean | undefined;
@@ -82,29 +74,21 @@ export function WorkspaceDirectoryRail({
   );
 
   return (
-    <SidebarFrame
-      collapsed={collapsed}
-      label="Workspace directory"
-      navRef={navRef}
-      header={
-        <ProductSwitcher
-          activeProduct="erp"
-          collapsed={collapsed}
-          showTooltips={showTooltips}
-          isGuest={isGuest}
-          hasLearn={hasLearn}
-          hasCareer={hasCareer}
-          erpEnabled={erpEnabled}
-          canOpenAdmin={canOpenAdmin}
-          canLaunchPlatformAdmin={canLaunchPlatformAdmin}
-          onSelect={onSelect}
-          onOpenChange={onPopoverOpenChange}
-        />
-      }
-      footer={footer}
-    >
+    <SidebarFrame collapsed={collapsed} label="Workspace directory" navRef={navRef} footer={footer}>
       <SidebarGroup label="Directory" collapsed={collapsed} hideLabel>
         <ul aria-label="Workspace directory" className="flex flex-col gap-0.5">
+          <li>
+            <RailLink
+              label="Home"
+              icon={HomeIcon}
+              href={ERP_PATHS.workspace}
+              exact
+              hue="indigo"
+              collapsed={collapsed}
+              showTooltips={showTooltips}
+              onSelect={onSelect}
+            />
+          </li>
           <li>
             <RailLink
               label="Workspaces"
@@ -161,7 +145,7 @@ export function WorkspaceDirectoryRail({
               <RailLink
                 label="Account"
                 icon={SettingsIcon}
-                href="/account"
+                href="/profile"
                 hue="slate"
                 collapsed={collapsed}
                 showTooltips={showTooltips}

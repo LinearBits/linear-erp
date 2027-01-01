@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getNodesBounds, useNodesState, type Edge, type ReactFlowInstance } from '@xyflow/react';
+import { useNodesState, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import { SIDEBAR_PANEL_SPACE, SIDEBAR_RAIL_SPACE, type Board, type BoardNode } from './board';
 import {
   assembledLayout,
@@ -190,7 +190,7 @@ export function usePuzzleBoard(board: Board, activePanel: string | null) {
       if (!instance || !container) return;
       const nodes = instance.getNodes();
       if (!nodes.length) return;
-      const bounds = getNodesBounds(nodes);
+      const bounds = instance.getNodesBounds(nodes);
       if (!bounds.width || !bounds.height) return;
       // Desktop reserves a strip on the left for the sidebar — just the rail
       // when collapsed, or the rail plus its flyout panel once one is open —

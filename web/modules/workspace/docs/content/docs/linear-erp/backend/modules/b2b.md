@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# B2b Module
+# B2B Module
 
 Documentation for the `b2b` backend module in **linear-erp**.
 

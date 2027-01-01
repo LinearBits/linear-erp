@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Mrm Module
+# MRM Module
 
 Documentation for the `mrm` backend module in **linear-erp**.
 

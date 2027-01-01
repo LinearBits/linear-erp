@@ -202,8 +202,8 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-platform-metric erp-stat relative flex min-w-0 flex-col gap-1 rounded-[var(--radius)] border border-edge bg-panel p-3',
-        to && 'hover:border-[var(--eh,var(--border-strong))]',
+        'erp-platform-metric erp-stat relative flex h-full min-w-0 flex-col gap-1 rounded-[var(--erp-card-radius)] border border-edge bg-panel px-3 py-2.5',
+        to && 'hover:border-[var(--eh-line,var(--border-strong))]',
       )}
     >
       <dt className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 font-medium text-ink3')}>
