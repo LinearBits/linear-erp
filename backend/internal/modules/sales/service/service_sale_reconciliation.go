@@ -60,12 +60,20 @@ func (s *DefaultService) reconcileSaleTotals(
 	// One cache for the sale's lines: the price lists, the company and the
 	// products loaded below are read once, not once per line.
 	ctx = withSoldAt(withPricingRequestCache(ctx), p.QueuedAt)
+	hasCustom := false
 	for i, item := range p.Items {
-		if strings.TrimSpace(item.ProductID) == "" {
-			return p, apperr.Validation(fmt.Sprintf("line %d needs product_id", i+1))
-		}
 		if !(item.Quantity > 0) || math.IsInf(item.Quantity, 0) {
 			return p, apperr.Validation(fmt.Sprintf("line %d needs a positive finite quantity", i+1))
+		}
+		if item.IsCustom {
+			if err := validateCustomSaleItem(i, item); err != nil {
+				return p, err
+			}
+			hasCustom = true
+			continue
+		}
+		if strings.TrimSpace(item.ProductID) == "" {
+			return p, apperr.Validation(fmt.Sprintf("line %d needs product_id", i+1))
 		}
 	}
 	p, err := s.resolveSalePricing(ctx, p)
@@ -76,10 +84,28 @@ func (s *DefaultService) reconcileSaleTotals(
 	if p, err = s.resolveGiftCardSaleLines(ctx, repo, p); err != nil {
 		return p, err
 	}
+	var customProductID string
+	if hasCustom {
+		customProductID, err = s.systemCustomItemProductID(ctx, repo, p.TenantID, p.CompanyID)
+		if err != nil {
+			return p, err
+		}
+		itemsCopy := append([]types.ProcessSaleItem(nil), p.Items...)
+		for i := range itemsCopy {
+			if itemsCopy[i].IsCustom {
+				itemsCopy[i].ProductID = customProductID
+				itemsCopy[i].ProductName = strings.TrimSpace(itemsCopy[i].ProductName)
+			}
+		}
+		p.Items = itemsCopy
+	}
 	productIDs := make(map[string]struct{})
 	variantIDs := make(map[string]struct{})
 	noVariantProductIDs := make(map[string]struct{})
 	for _, item := range p.Items {
+		if item.IsCustom {
+			continue
+		}
 		productIDs[item.ProductID] = struct{}{}
 		if item.VariantID != "" {
 			variantIDs[item.VariantID] = struct{}{}
@@ -90,6 +116,23 @@ func (s *DefaultService) reconcileSaleTotals(
 	ProductByID, taxProfiles, unsellableProducts, err := s.loadProductsByIDs(ctx, p.TenantID, p.CompanyID, productIDs)
 	if err != nil {
 		return p, err
+	}
+	if ProductByID == nil {
+		ProductByID = make(map[string]*types.Product)
+	}
+	if taxProfiles == nil {
+		taxProfiles = make(map[string]docpricing.TaxSettings)
+	}
+	if unsellableProducts == nil {
+		unsellableProducts = make(map[string]string)
+	}
+	if hasCustom {
+		ProductByID[customProductID] = &types.Product{
+			BaseModel:   types.BaseModel{ID: customProductID, TenantID: p.TenantID, CompanyID: p.CompanyID},
+			Name:        "Custom item",
+			SKU:         systemCustomItemSKU,
+			ProductType: "service",
+		}
 	}
 
 	variantByID, variantTaxProfiles, unsellableVariants, err := s.loadVariantsByIDs(ctx, variantIDs)
@@ -130,34 +173,39 @@ func (s *DefaultService) reconcileSaleTotals(
 			}
 			vRow = resolved
 		}
-		catalogUnit, err := s.saleLineUnitPrice(ctx, p, item)
-		if err != nil {
-			return p, err
-		}
-		if item.IsGiftCard && isGiftCardProduct(pRow) && pRow.Price <= 0 {
-			// Open-value gift card: the line carries the amount loaded.
-			unit, gerr := giftCardLineUnit(p, item)
-			if gerr != nil {
-				return p, gerr
+		var catalogUnit float64
+		if item.IsCustom {
+			catalogUnit = money.Round(item.UnitPrice.InexactFloat64(), decimals)
+		} else {
+			catalogUnit, err = s.saleLineUnitPrice(ctx, p, item)
+			if err != nil {
+				return p, err
 			}
-			catalogUnit = unit
-		} else if item.OpenPrice && catalogUnit <= 0 && item.UnitPrice.IsPositive() {
-			// Open-price SKU: only a line the catalog prices at nothing (after
-			// variant, price list and package) takes the cashier's price; the
-			// product's min_price floor still applies below.
-			catalogUnit = item.UnitPrice.InexactFloat64()
-		}
-		var modifiers float64
-		if len(item.ModifierOptionIDs) > 0 {
-			delta, merr := s.resolveSaleModifierDelta(ctx, repo, p.TenantID, p.CompanyID, item.ModifierOptionIDs, decimals)
-			if merr != nil {
-				return p, merr
+			if item.IsGiftCard && isGiftCardProduct(pRow) && pRow.Price <= 0 {
+				// Open-value gift card: the line carries the amount loaded.
+				unit, gerr := giftCardLineUnit(p, item)
+				if gerr != nil {
+					return p, gerr
+				}
+				catalogUnit = unit
+			} else if item.OpenPrice && catalogUnit <= 0 && item.UnitPrice.IsPositive() {
+				// Open-price SKU: only a line the catalog prices at nothing (after
+				// variant, price list and package) takes the cashier's price; the
+				// product's min_price floor still applies below.
+				catalogUnit = item.UnitPrice.InexactFloat64()
 			}
-			modifiers = delta
-			catalogUnit = money.Round(catalogUnit+delta, decimals)
-		}
-		if catalogUnit, err = queued.price(ctx, item, pRow, vRow, catalogUnit, modifiers, decimals); err != nil {
-			return p, err
+			var modifiers float64
+			if len(item.ModifierOptionIDs) > 0 {
+				delta, merr := s.resolveSaleModifierDelta(ctx, repo, p.TenantID, p.CompanyID, item.ModifierOptionIDs, decimals)
+				if merr != nil {
+					return p, merr
+				}
+				modifiers = delta
+				catalogUnit = money.Round(catalogUnit+delta, decimals)
+			}
+			if catalogUnit, err = queued.price(ctx, item, pRow, vRow, catalogUnit, modifiers, decimals); err != nil {
+				return p, err
+			}
 		}
 		if math.IsNaN(catalogUnit) || math.IsInf(catalogUnit, 0) || catalogUnit < 0 {
 			return p, apperr.Validation("invalid catalog price for product: " + item.ProductID)
@@ -227,6 +275,10 @@ func (s *DefaultService) reconcileSaleTotals(
 
 	SaleItems := make([]types.SaleItem, len(lines))
 	for i, line := range lines {
+		itemName := line.product.Name
+		if p.Items[line.itemIdx].IsCustom && strings.TrimSpace(p.Items[line.itemIdx].ProductName) != "" {
+			itemName = strings.TrimSpace(p.Items[line.itemIdx].ProductName)
+		}
 		SaleItems[i] = types.SaleItem{
 			BaseModel: types.BaseModel{
 				ID:        uuid.New().String(),
@@ -238,7 +290,7 @@ func (s *DefaultService) reconcileSaleTotals(
 			SaleID:           p.SaleID,
 			ProductID:        p.Items[line.itemIdx].ProductID,
 			ProductVariantID: p.Items[line.itemIdx].VariantID,
-			ItemName:         line.product.Name,
+			ItemName:         itemName,
 			Quantity:         line.qty,
 			UnitPrice:        line.unit,
 		}
@@ -288,10 +340,19 @@ func (s *DefaultService) reconcileSaleTotals(
 	}
 
 	// A tax-exempt customer pays no tax on any line, as if every product
-	// were exempt (docpricing.Pricing.TaxExempt for documents).
+	// were exempt (docpricing.Pricing.TaxExempt for documents). An explicit
+	// order-level tax-exempt override always requires a verified manager PIN.
 	taxExempt, err := docpricing.CustomerTaxExempt(ctx, repo, p.CustomerID)
 	if err != nil {
 		return p, err
+	}
+	if p.TaxExemptOverride {
+		overrideRec, oerr := s.consumeTaxExemptApproval(ctx, p)
+		if oerr != nil {
+			return p, oerr
+		}
+		p.TaxExemptRecord = overrideRec
+		taxExempt = true
 	}
 	taxInputs := make([]plugincaps.LineTaxInput, len(lines))
 	nets := make([]float64, len(lines))
@@ -306,7 +367,8 @@ func (s *DefaultService) reconcileSaleTotals(
 		taxInputs[i] = plugincaps.LineTaxInput{
 			Net: nets[i], PriceIncludesTax: p.PricesIncludeTax, TaxRate: settings.Rate, TaxCategory: settings.Category,
 		}
-		if taxExempt {
+		srcItem := p.Items[line.itemIdx]
+		if taxExempt || (srcItem.IsCustom && srcItem.Taxable != nil && !*srcItem.Taxable) {
 			taxInputs[i].TaxRate, taxInputs[i].TaxCategory = nil, plugincaps.TaxCategoryExempt
 		}
 	}
@@ -370,7 +432,9 @@ func (s *DefaultService) reconcileSaleTotals(
 		// The sale's items JSON is what returns refund from (qty x unit_price), so
 		// it carries the net price actually paid per unit, not a client figure.
 		item := &items[line.itemIdx]
-		if product, ok := ProductByID[item.ProductID]; ok {
+		if item.IsCustom {
+			item.SKU = ""
+		} else if product, ok := ProductByID[item.ProductID]; ok {
 			item.ProductName, item.SKU, item.UnitOfMeasure = product.Name, product.SKU, product.UnitOfMeasure
 		}
 		item.VariantName = ""

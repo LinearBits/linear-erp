@@ -66,9 +66,10 @@ func (s *DefaultService) createSaleRecordTyped(
 		IdempotencyKey: p.IdempotencyKey,
 		RequestHash:    p.RequestHash,
 		LogicApplied:   p.LogicApplied,
-		LateSale:       p.LateSale,
-		AgeCheck:       p.AgeCheck,
-		OrderType:      p.OrderType,
+		LateSale:          p.LateSale,
+		AgeCheck:          p.AgeCheck,
+		TaxExemptOverride: p.TaxExemptRecord,
+		OrderType:         p.OrderType,
 	}
 	if len(p.PaymentDetails) > 0 && string(p.PaymentDetails) != "null" {
 		sale.PaymentDetails = append(json.RawMessage(nil), p.PaymentDetails...)

@@ -127,7 +127,7 @@ var posManifest = pluginkit.New("pos").
 	WithEntityReadOnly().
 	PermSet("pos", "access").
 	Functions(
-		"getPosInitData", "getPosTerminalConfig", "getProductVariants",
+		"getPosInitData", "getPosTerminalConfig", "savePosTerminalConfig", "getProductVariants",
 		"resolvePosRegisterContext", "getPosUsers", "adjustRegisterCash",
 		"getSessions", "recordPosProductClick", "openPosSession", "sessionOperations",
 		"evaluateOverringPolicy", "evaluateDiscountApproval",
