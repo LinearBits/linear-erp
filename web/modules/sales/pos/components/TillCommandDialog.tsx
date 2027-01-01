@@ -157,7 +157,7 @@ export function TillCommandDialog({
         }
         subtitle={
           colleague
-            ? 'Only the shift owner sells on this drawer; managers can review or close it.'
+            ? `Only ${String(colleague.session['cashier_name'] ?? 'the shift owner')} sells on it; managers can review or close it.`
             : paired
               ? 'Resume your active shift or open this terminal register.'
               : 'Jump straight into an open till or open a register in one step.'
@@ -168,7 +168,7 @@ export function TillCommandDialog({
           </span>
         }
         tabs={
-          !colleague && mayOpen ? (
+          !colleague && mayOpen && !colleaguesTillOnTerminal ? (
             <DialogStepTabs
               aria-label="Till launcher views"
               value={tab}
@@ -216,7 +216,7 @@ export function TillCommandDialog({
                   icon={<LockIcon className="size-3.5" />}
                   onClick={colleague.onCloseTill}
                 >
-                  Count &amp; close till
+                  Count and close it
                 </Btn>
               )}
             </>
@@ -254,7 +254,7 @@ export function TillCommandDialog({
                   {activeSessionId ? 'Stay on current till' : 'Close'}
                 </Btn>
               )}
-              {mayOpen && (
+              {mayOpen && !colleaguesTillOnTerminal && (
                 <Btn
                   size="sm"
                   variant="primary"
@@ -456,19 +456,7 @@ export function TillCommandDialog({
                 className="py-5"
                 icon={<WalletIcon />}
                 title="No till is open yet"
-                hint="Select an available register below or switch to Open a till to start ringing sales."
-                action={
-                  mayOpen ? (
-                    <Btn
-                      size="sm"
-                      variant="primary"
-                      icon={<PlusIcon className="size-3.5" />}
-                      onClick={() => setTab('open')}
-                    >
-                      Open a till
-                    </Btn>
-                  ) : undefined
-                }
+                hint="Select an available register below or click Open a till to start ringing sales."
               />
             )}
 
