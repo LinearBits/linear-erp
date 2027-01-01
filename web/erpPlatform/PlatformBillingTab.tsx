@@ -1,14 +1,19 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { EyeIcon, PencilIcon, PlusIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   Sheet,
   SheetCancel,
   TextArea,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import {
   fetchPlatformPlans,
@@ -244,6 +249,58 @@ export function PlatformBillingTab({
     },
   ];
 
+  const planFormId = useId();
+  const planTabIds = useMemo(() => ['plan', 'pricing', 'limits'] as const, []);
+  const planTabs = useDialogTabs(planTabIds, {
+    resetKey: editing ? `${editing.isNew ? 'new' : editing.plan.code}` : 'closed',
+  });
+  const monthlyErr = editing
+    ? priceError(prices?.price_monthly_cents ?? null, editing.plan.currency)
+    : undefined;
+  const yearlyErr = editing
+    ? priceError(prices?.price_yearly_cents ?? null, editing.plan.currency)
+    : undefined;
+  const pricingErrCount = (monthlyErr ? 1 : 0) + (yearlyErr ? 1 : 0);
+  const planTabItems: readonly DialogStepTabItem<'plan' | 'pricing' | 'limits'>[] = editing
+    ? [
+        {
+          id: 'plan',
+          label: 'Plan',
+          description:
+            editing.plan.code.trim() && editing.plan.name.trim()
+              ? editing.plan.is_active
+                ? 'Active · Ready'
+                : 'Inactive · Ready'
+              : 'Code & name required',
+          status: editing.plan.code.trim() && editing.plan.name.trim() ? 'complete' : 'pending',
+        },
+        {
+          id: 'pricing',
+          label: 'Pricing',
+          description:
+            pricingErrCount > 0
+              ? `${pricingErrCount} ${pricingErrCount === 1 ? 'error' : 'errors'}`
+              : editing.plan.currency.trim()
+                ? `${editing.plan.currency.toUpperCase()} · ${editing.monthly || '0'}/mo`
+                : 'Currency required',
+          status:
+            pricingErrCount > 0 ? 'error' : editing.plan.currency.trim() ? 'complete' : 'pending',
+        },
+        {
+          id: 'limits',
+          label: 'Modules & Limits',
+          description: `${editing.plan.included_modules?.length ?? 0} modules`,
+          status: (editing.plan.included_modules?.length ?? 0) > 0 ? 'complete' : 'optional',
+        },
+      ]
+    : [];
+  const nextPlanTabLabel =
+    planTabs.nextTabId === 'pricing'
+      ? 'Pricing'
+      : planTabs.nextTabId === 'limits'
+        ? 'Modules & Limits'
+        : undefined;
+
   return (
     <div className="space-y-4">
       {tenants.error && <PlatformReadNotice read={tenants} label="tenant counts" />}
@@ -288,15 +345,62 @@ export function PlatformBillingTab({
         dirty={dirty}
         discardBody={DISCARD_BODY}
         busy={saving}
+        scrollResetKey={planTabs.activeTab}
         title={
           editing?.isNew
             ? 'New billing plan'
             : `${canEdit ? 'Edit' : 'View'} plan · ${editing?.plan.code ?? ''}`
         }
+        tabs={
+          editing ? (
+            <DialogStepTabs
+              idPrefix={planFormId}
+              aria-label="Billing plan sections"
+              items={planTabItems}
+              value={planTabs.activeTab}
+              onChange={planTabs.setActiveTab}
+            />
+          ) : undefined
+        }
+        shortcutHint={null}
+        footer={
+          editing ? (
+            <DialogStepFooter
+              stepIndex={planTabs.stepIndex}
+              stepCount={planTabs.stepCount}
+              nextStepLabel={nextPlanTabLabel}
+              onBack={planTabs.goBack}
+              onNext={planTabs.goNext}
+              cancel={<SheetCancel>{canEdit ? 'Cancel' : 'Close plan'}</SheetCancel>}
+              formId={planFormId}
+              submitLabel="Save plan"
+              submittingLabel="Saving…"
+              submitting={saving}
+              submitAction={
+                <Btn
+                  type="submit"
+                  form={planFormId}
+                  variant="primary"
+                  size="sm"
+                  {...(canManage
+                    ? ownerControl(isOwner, saving)
+                    : manageControl(canManage, saving))}
+                >
+                  {saving ? 'Saving…' : 'Save plan'}
+                </Btn>
+              }
+              allowEarlySubmit={canEdit && !saving}
+            />
+          ) : undefined
+        }
       >
         {editing && (
-          <form onSubmit={(e) => void handleSave(e)} className="erp-platform-details space-y-4">
-            {!editing.isNew && (
+          <form
+            id={planFormId}
+            onSubmit={(e) => void handleSave(e)}
+            className="erp-platform-details space-y-4"
+          >
+            {!editing.isNew && planTabs.isFirst && (
               <dl className="erp-platform-fields" aria-label="Plan overview">
                 <div>
                   <dt>Monthly</dt>
@@ -319,136 +423,134 @@ export function PlatformBillingTab({
               </dl>
             )}
             <fieldset disabled={!canEdit || saving} className="m-0 min-w-0 space-y-3 border-0 p-0">
-              <Field label="Code" dense>
-                <TextInput
-                  value={editing.plan.code}
-                  disabled={!editing.isNew}
-                  onChange={(e) => patch({ code: e.target.value })}
-                  placeholder="growth"
-                  required
-                />
-              </Field>
-              <Field label="Name" dense>
-                <TextInput
-                  value={editing.plan.name}
-                  onChange={(e) => patch({ name: e.target.value })}
-                  required
-                />
-              </Field>
-              <Field label="Description" dense>
-                <TextArea
-                  rows={2}
-                  value={editing.plan.description}
-                  onChange={(e) => patch({ description: e.target.value })}
-                />
-              </Field>
-              <div className="erp-platform-plan-fields grid grid-cols-3 gap-2">
-                <Field
-                  label="Currency"
-                  hint={editing.isNew ? undefined : 'Fixed so existing prices are not rescaled.'}
-                  dense
-                >
-                  <TextInput
-                    value={editing.plan.currency}
-                    disabled={!editing.isNew}
-                    onChange={(e) => {
-                      const nextCurrency = e.target.value;
-                      setEditing((current) => {
-                        if (!current) return current;
-                        const isIso = /^[a-z]{3}$/i.test(nextCurrency.trim());
-                        const scaleChanged =
-                          isIso &&
-                          currencyMinorUnits(nextCurrency) !==
-                            currencyMinorUnits(current.pricedCurrency);
-                        return {
-                          ...current,
-                          plan: { ...current.plan, currency: nextCurrency },
-                          ...(scaleChanged
-                            ? { monthly: '', yearly: '', pricedCurrency: nextCurrency }
-                            : isIso
-                              ? { pricedCurrency: nextCurrency }
-                              : {}),
-                        };
-                      });
-                    }}
-                    placeholder="usd"
-                    required
+              {planTabs.activeTab === 'plan' ? (
+                <div className="space-y-3" {...dialogTabPanelProps(planFormId, 'plan')}>
+                  <Field label="Code" dense>
+                    <TextInput
+                      value={editing.plan.code}
+                      disabled={!editing.isNew}
+                      onChange={(e) => patch({ code: e.target.value })}
+                      placeholder="growth"
+                      required
+                    />
+                  </Field>
+                  <Field label="Name" dense>
+                    <TextInput
+                      value={editing.plan.name}
+                      onChange={(e) => patch({ name: e.target.value })}
+                      required
+                    />
+                  </Field>
+                  <Field label="Description" dense>
+                    <TextArea
+                      rows={2}
+                      value={editing.plan.description}
+                      onChange={(e) => patch({ description: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Display order" hint="Lower numbers appear first." dense>
+                    <TextInput
+                      type="number"
+                      value={String(editing.plan.display_order ?? 0)}
+                      onChange={(e) => patch({ display_order: Number(e.target.value) || 0 })}
+                    />
+                  </Field>
+                  <label className="flex items-center gap-2 text-sm text-ink">
+                    <input
+                      type="checkbox"
+                      checked={editing.plan.is_active}
+                      onChange={(e) => patch({ is_active: e.target.checked })}
+                    />
+                    Active plan
+                  </label>
+                </div>
+              ) : null}
+
+              {planTabs.activeTab === 'pricing' ? (
+                <div className="space-y-3" {...dialogTabPanelProps(planFormId, 'pricing')}>
+                  <div className="erp-platform-plan-fields grid grid-cols-3 gap-2">
+                    <Field
+                      label="Currency"
+                      hint={
+                        editing.isNew ? undefined : 'Fixed so existing prices are not rescaled.'
+                      }
+                      dense
+                    >
+                      <TextInput
+                        value={editing.plan.currency}
+                        disabled={!editing.isNew}
+                        onChange={(e) => {
+                          const nextCurrency = e.target.value;
+                          setEditing((current) => {
+                            if (!current) return current;
+                            const isIso = /^[a-z]{3}$/i.test(nextCurrency.trim());
+                            const scaleChanged =
+                              isIso &&
+                              currencyMinorUnits(nextCurrency) !==
+                                currencyMinorUnits(current.pricedCurrency);
+                            return {
+                              ...current,
+                              plan: { ...current.plan, currency: nextCurrency },
+                              ...(scaleChanged
+                                ? { monthly: '', yearly: '', pricedCurrency: nextCurrency }
+                                : isIso
+                                  ? { pricedCurrency: nextCurrency }
+                                  : {}),
+                            };
+                          });
+                        }}
+                        placeholder="usd"
+                        required
+                      />
+                    </Field>
+                    <Field label="Monthly price" error={monthlyErr} dense>
+                      <TextInput
+                        inputMode="decimal"
+                        value={editing.monthly}
+                        onChange={(e) => setEditing({ ...editing, monthly: e.target.value })}
+                      />
+                    </Field>
+                    <Field label="Yearly price" error={yearlyErr} dense>
+                      <TextInput
+                        inputMode="decimal"
+                        value={editing.yearly}
+                        onChange={(e) => setEditing({ ...editing, yearly: e.target.value })}
+                      />
+                    </Field>
+                  </div>
+                  <div className="erp-platform-plan-fields grid grid-cols-2 gap-2">
+                    <Field label="Stripe monthly price ID" dense>
+                      <TextInput
+                        value={editing.plan.stripe_price_monthly ?? ''}
+                        onChange={(e) => patch({ stripe_price_monthly: e.target.value })}
+                        placeholder="price_..."
+                      />
+                    </Field>
+                    <Field label="Stripe yearly price ID" dense>
+                      <TextInput
+                        value={editing.plan.stripe_price_yearly ?? ''}
+                        onChange={(e) => patch({ stripe_price_yearly: e.target.value })}
+                        placeholder="price_..."
+                      />
+                    </Field>
+                  </div>
+                </div>
+              ) : null}
+
+              {planTabs.activeTab === 'limits' ? (
+                <div className="space-y-3" {...dialogTabPanelProps(planFormId, 'limits')}>
+                  <PlanModulesField
+                    tenantId={tenants.data?.[0]?.id}
+                    knownCodes={(plans.data ?? [])
+                      .flatMap((plan) => plan.included_modules ?? [])
+                      .concat(editing.original.included_modules ?? [])}
+                    value={editing.plan.included_modules ?? []}
+                    onChange={(included_modules) => patch({ included_modules })}
                   />
-                </Field>
-                <Field
-                  label="Monthly price"
-                  error={priceError(prices?.price_monthly_cents ?? null, editing.plan.currency)}
-                  dense
-                >
-                  <TextInput
-                    inputMode="decimal"
-                    value={editing.monthly}
-                    onChange={(e) => setEditing({ ...editing, monthly: e.target.value })}
-                  />
-                </Field>
-                <Field
-                  label="Yearly price"
-                  error={priceError(prices?.price_yearly_cents ?? null, editing.plan.currency)}
-                  dense
-                >
-                  <TextInput
-                    inputMode="decimal"
-                    value={editing.yearly}
-                    onChange={(e) => setEditing({ ...editing, yearly: e.target.value })}
-                  />
-                </Field>
-              </div>
-              <div className="erp-platform-plan-fields grid grid-cols-2 gap-2">
-                <Field label="Stripe monthly price ID" dense>
-                  <TextInput
-                    value={editing.plan.stripe_price_monthly ?? ''}
-                    onChange={(e) => patch({ stripe_price_monthly: e.target.value })}
-                    placeholder="price_..."
-                  />
-                </Field>
-                <Field label="Stripe yearly price ID" dense>
-                  <TextInput
-                    value={editing.plan.stripe_price_yearly ?? ''}
-                    onChange={(e) => patch({ stripe_price_yearly: e.target.value })}
-                    placeholder="price_..."
-                  />
-                </Field>
-              </div>
-              <PlanModulesField
-                tenantId={tenants.data?.[0]?.id}
-                knownCodes={(plans.data ?? [])
-                  .flatMap((plan) => plan.included_modules ?? [])
-                  .concat(editing.original.included_modules ?? [])}
-                value={editing.plan.included_modules ?? []}
-                onChange={(included_modules) => patch({ included_modules })}
-              />
-              <PlanLimitFields plan={editing.plan} onChange={(limits) => patch(limits)} />
-              <Field label="Display order" hint="Lower numbers appear first." dense>
-                <TextInput
-                  type="number"
-                  value={String(editing.plan.display_order ?? 0)}
-                  onChange={(e) => patch({ display_order: Number(e.target.value) || 0 })}
-                />
-              </Field>
-              <label className="flex items-center gap-2 text-sm text-ink">
-                <input
-                  type="checkbox"
-                  checked={editing.plan.is_active}
-                  onChange={(e) => patch({ is_active: e.target.checked })}
-                />
-                Active plan
-              </label>
+                  <PlanLimitFields plan={editing.plan} onChange={(limits) => patch(limits)} />
+                </div>
+              ) : null}
             </fieldset>
-            <div className="flex justify-end gap-2 pt-2">
-              <SheetCancel>{canEdit ? 'Cancel' : 'Close plan'}</SheetCancel>
-              <Btn
-                type="submit"
-                variant="primary"
-                {...(canManage ? ownerControl(isOwner, saving) : manageControl(canManage, saving))}
-              >
-                {saving ? 'Saving…' : 'Save plan'}
-              </Btn>
-            </div>
           </form>
         )}
       </Sheet>

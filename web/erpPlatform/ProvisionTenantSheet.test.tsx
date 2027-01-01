@@ -25,14 +25,20 @@ describe('ProvisionTenantSheet', () => {
     fireEvent.change(screen.getByPlaceholderText('spicehouse'), {
       target: { value: 'spicehouse' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Industry & Region/i }));
     const submit = screen.getByRole('button', { name: /provision workspace/i });
     expect(submit).toHaveProperty('disabled', true);
 
+    fireEvent.click(screen.getByRole('button', { name: /Back/i }));
     fireEvent.change(screen.getByPlaceholderText('owner@example.com'), {
       target: { value: ' Owner@Example.com ' },
     });
-    expect(submit).toHaveProperty('disabled', false);
-    fireEvent.click(submit);
+    fireEvent.click(screen.getByRole('button', { name: /Next: Industry & Region/i }));
+    expect(screen.getByRole('button', { name: /provision workspace/i })).toHaveProperty(
+      'disabled',
+      false,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /provision workspace/i }));
 
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(provisionNewTenant).toHaveBeenCalledWith(

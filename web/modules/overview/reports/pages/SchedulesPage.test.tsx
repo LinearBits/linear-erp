@@ -110,6 +110,7 @@ it('copies a schedule into a paused draft with no recipients', () => {
   show();
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate Morning sales' }));
   const form = within(screen.getByRole('dialog', { name: 'New email schedule' }));
+  fireEvent.click(form.getByRole('tab', { name: /Recipients/i }));
   expect(form.getByLabelText(/^Send to/)).toHaveProperty('value', '');
   expect(
     form.getByRole('switch', { name: /Send it on schedule/ }).getAttribute('aria-checked'),
@@ -126,10 +127,12 @@ it('adds a schedule for the report the person came from', async () => {
   await form.findByText('Add at least one email address.');
   expect(call).not.toHaveBeenCalled();
 
+  fireEvent.click(form.getByRole('tab', { name: /Cadence/i }));
   fireEvent.click(form.getByRole('button', { name: 'Every week' }));
   fireEvent.click(
     within(form.getByRole('radiogroup', { name: /^On$/ })).getByRole('radio', { name: 'Sun' }),
   );
+  fireEvent.click(form.getByRole('button', { name: /Next: Recipients/i }));
   fireEvent.change(form.getByLabelText(/^Send to/), {
     target: { value: 'owner@example.com, books@example.com' },
   });
@@ -155,6 +158,7 @@ it('adds a schedule for the report the person came from', async () => {
 it('keeps the form and its id when saving fails', async () => {
   call.mockRejectedValueOnce(new Error('Your role does not let you read this report.'));
   show('/erp/reports/schedules?new=sales');
+  fireEvent.click(screen.getByRole('tab', { name: /Recipients/i }));
   fireEvent.change(screen.getByLabelText(/^Send to/), { target: { value: 'a@example.com' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add schedule' }));
   await screen.findByText('Your role does not let you read this report.');
@@ -255,7 +259,9 @@ it('fills a new schedule from a ready one, leaving who gets it to the person', a
   const form = within(screen.getByRole('dialog', { name: 'New email schedule' }));
   expect(form.getByLabelText(/^Report/)).toHaveProperty('value', 'sales');
   expect(form.getByLabelText(/^Days it covers/)).toHaveProperty('value', 'last_7_days');
+  fireEvent.click(form.getByRole('button', { name: /Next: Cadence/i }));
   expect(form.getByLabelText(/^At/)).toHaveProperty('value', '08:00');
+  fireEvent.click(form.getByRole('button', { name: /Next: Recipients/i }));
   expect(form.getByLabelText(/^Send to/)).toHaveProperty('value', '');
   fireEvent.click(form.getByRole('button', { name: 'Add schedule' }));
   await form.findByText('Add at least one email address.');

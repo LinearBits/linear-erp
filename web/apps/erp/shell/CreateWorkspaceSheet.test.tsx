@@ -75,7 +75,8 @@ describe('CreateWorkspaceSheet', () => {
       'nile-roasters',
     );
 
-    // Quick-filling Egypt resolves EGP, Africa/Cairo, and 14% standard tax live
+    // Step to Region & Tax and quick-fill Egypt -> resolves EGP, Africa/Cairo, and 14% standard tax live
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
     expect(screen.getByText('EGP')).toBeTruthy();
     expect(screen.getByText('Africa/Cairo')).toBeTruthy();
@@ -89,9 +90,13 @@ describe('CreateWorkspaceSheet', () => {
     fireEvent.change(screen.getByLabelText('Business name'), {
       target: { value: 'Taken Co' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
 
-    await waitFor(() => expect(screen.getByText(/taken-co is already taken/i)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByRole('tab', { name: /Identity/i }).textContent).toContain('1 error'),
+    );
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Create workspace' }).disabled,
     ).toBe(true);
@@ -111,6 +116,7 @@ describe('CreateWorkspaceSheet', () => {
       'northline-supply-co',
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.change(screen.getByLabelText('Company country'), { target: { value: 'Germany' } });
     fireEvent.change(screen.getByLabelText('Book currency'), { target: { value: 'usd' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
@@ -152,14 +158,16 @@ describe('CreateWorkspaceSheet', () => {
 
     const nameInput = screen.getByLabelText('Business name');
     fireEvent.change(nameInput, { target: { value: 'Atlas Goods' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
 
-    fireEvent.keyDown(nameInput, { key: 'Enter', metaKey: true });
+    const countryInput = screen.getByLabelText('Company country');
+    fireEvent.keyDown(countryInput, { key: 'Enter', metaKey: true });
 
     await waitFor(() => expect(screen.getByText('Workspace quota reached.')).toBeTruthy());
   });
 
-  it('jumps focus via FormProgressPill and resets all fields when closed and reopened', () => {
+  it('jumps focus via FormProgressPill and resets all fields when closed and reopened', async () => {
     const view = render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={vi.fn()} />);
 
     const progress = screen.getByRole('button', { name: /3 required/i });
@@ -171,11 +179,14 @@ describe('CreateWorkspaceSheet', () => {
     });
     const nextProgress = screen.getByRole('button', { name: /1 required · Country/i });
     fireEvent.click(nextProgress);
-    expect(document.activeElement).toBe(screen.getByLabelText('Company country'));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByLabelText('Company country')),
+    );
 
     view.rerender(<CreateWorkspaceSheet open={false} onClose={vi.fn()} onCreated={vi.fn()} />);
     view.rerender(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={vi.fn()} />);
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     expect(screen.getByLabelText<HTMLInputElement>('Company country').value).toBe('');
   });
 
@@ -187,7 +198,9 @@ describe('CreateWorkspaceSheet', () => {
     fireEvent.change(screen.getByLabelText('Business name'), {
       target: { value: 'Oasis Market' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
     // Pick Retail business model -> pre-selects promotions, loyalty, giftcards
     fireEvent.click(screen.getByRole('radio', { name: /Retail/i }));
     // Toggle Bookings ON (customizes starter modules)

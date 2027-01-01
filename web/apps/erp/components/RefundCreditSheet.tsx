@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Btn,
   chromeText,
   cn,
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   INPUT_CLS,
   PillChoiceGroup,
@@ -11,7 +13,9 @@ import {
   SyntaxClauseChip,
   TextArea,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { currencyMinorUnits, formatMoney } from '@erp/kit/format';
@@ -164,6 +168,9 @@ export function RefundCreditSheet({
     if (invalid?.field === 'amount') setInvalid(null);
   };
 
+  const tabIds = useMemo(() => ['payout', 'details'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: `${side}:${partyId}` });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !selected) return;
@@ -177,6 +184,7 @@ export function RefundCreditSheet({
     );
     setError(null);
     if ('error' in built) {
+      tabs.setActiveTab('payout');
       setInvalid({ field: built.field, error: built.error });
       setFailedTries((n) => n + 1);
       return;
@@ -217,6 +225,27 @@ export function RefundCreditSheet({
     }
   };
 
+  const payoutErr = Boolean(invalid);
+  const payoutReady = Boolean(selected && amount.trim() && accountId && date);
+  const stepTabItems: readonly DialogStepTabItem<'payout' | 'details'>[] = [
+    {
+      id: 'payout',
+      label: 'Credit & Payout',
+      description: payoutErr
+        ? '1 error'
+        : payoutReady && selected
+          ? `${amount} ${selected.currency}`
+          : 'Required',
+      status: payoutErr ? 'error' : payoutReady ? 'complete' : 'pending',
+    },
+    {
+      id: 'details',
+      label: 'Details & Notes',
+      description: reference.trim() || notes.trim() ? reference.trim() || 'Notes set' : 'Optional',
+      status: reference.trim() || notes.trim() ? 'complete' : 'optional',
+    },
+  ];
+
   const noun = supplier ? 'The supplier' : 'The customer';
   return (
     <Sheet
@@ -228,16 +257,36 @@ export function RefundCreditSheet({
           ? 'Records money the supplier paid back and posts it to the ledger.'
           : 'Pays the customer’s credit back and posts it to the ledger.'
       }
+      scrollResetKey={selected ? tabs.activeTab : undefined}
+      tabs={
+        selected ? (
+          <DialogStepTabs
+            idPrefix={FORM_ID}
+            aria-label="Refund credit sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        ) : undefined
+      }
+      shortcutHint={selected ? null : undefined}
       footer={
-        <>
-          <DialogShortcutHint label="to record" className="me-auto" />
-          <Btn variant="quiet" disabled={busy} onClick={close}>
-            Cancel
-          </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={busy} disabled={!selected}>
-            {busy ? 'Recording…' : 'Record refund'}
-          </Btn>
-        </>
+        selected ? (
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'details' ? 'Details & Notes' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={close}
+            leading={<DialogShortcutHint label="to record" />}
+            formId={FORM_ID}
+            submitLabel="Record refund"
+            submittingLabel="Recording…"
+            submitting={busy}
+            allowEarlySubmit
+          />
+        ) : undefined
       }
     >
       {!selected ? (
@@ -253,173 +302,180 @@ export function RefundCreditSheet({
           className="flex flex-col gap-3"
         >
           {error && <ErpFormError>{error}</ErpFormError>}
-          <p className={cn(chromeText.sm, 'text-ink2')}>
-            {`${noun} ${supplier ? 'owes back' : 'has'} ${formatMoney(selected.available, selected.currency)}${supplier ? '' : ' of credit'}: credit notes not yet used and payments not yet applied. The refund uses the oldest first.`}
-          </p>
-          {Number(selected.awaiting_approval) > 0 && (
-            <p className={cn(chromeText.sm, 'text-ink2')}>
-              {`Refunds of ${formatMoney(Number(selected.awaiting_approval), selected.currency)} are waiting for approval and will use this credit when approved.`}
-            </p>
-          )}
-          {currencies.length > 1 &&
-            (currencies.length <= 5 ? (
-              <div className="flex flex-col gap-1">
-                <span
-                  id="refund-currency-label"
-                  className={cn(chromeText.xs, 'font-medium text-ink2')}
-                >
-                  Currency
-                </span>
-                <PillChoiceGroup
-                  aria-labelledby="refund-currency-label"
-                  value={selected.currency}
-                  onChange={pickCurrency}
-                  showIndicator={false}
-                  options={currencies.map((c) => ({
-                    value: c.currency,
-                    label: `${c.currency} · ${formatMoney(c.available, c.currency)}`,
-                  }))}
+          {tabs.activeTab === 'payout' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'payout')}>
+              <p className={cn(chromeText.sm, 'text-ink2')}>
+                {`${noun} ${supplier ? 'owes back' : 'has'} ${formatMoney(selected.available, selected.currency)}${supplier ? '' : ' of credit'}: credit notes not yet used and payments not yet applied. The refund uses the oldest first.`}
+              </p>
+              {Number(selected.awaiting_approval) > 0 && (
+                <p className={cn(chromeText.sm, 'text-ink2')}>
+                  {`Refunds of ${formatMoney(Number(selected.awaiting_approval), selected.currency)} are waiting for approval and will use this credit when approved.`}
+                </p>
+              )}
+              {currencies.length > 1 &&
+                (currencies.length <= 5 ? (
+                  <div className="flex flex-col gap-1">
+                    <span
+                      id="refund-currency-label"
+                      className={cn(chromeText.xs, 'font-medium text-ink2')}
+                    >
+                      Currency
+                    </span>
+                    <PillChoiceGroup
+                      aria-labelledby="refund-currency-label"
+                      value={selected.currency}
+                      onChange={pickCurrency}
+                      showIndicator={false}
+                      options={currencies.map((c) => ({
+                        value: c.currency,
+                        label: `${c.currency} · ${formatMoney(c.available, c.currency)}`,
+                      }))}
+                    />
+                    <span className={cn(chromeText.xs, 'text-ink3')}>
+                      Each currency’s credit is refunded on its own.
+                    </span>
+                  </div>
+                ) : (
+                  <Field label="Currency" hint="Each currency’s credit is refunded on its own.">
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select')}
+                      name="currency"
+                      value={selected.currency}
+                      onChange={(e) => pickCurrency(e.target.value)}
+                    >
+                      {currencies.map((c) => (
+                        <option key={c.currency} value={c.currency}>
+                          {`${c.currency} · ${formatMoney(c.available, c.currency)}`}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                ))}
+              <Field
+                label="Amount"
+                required
+                afterLabel={<SyntaxClauseChip>{selected.currency}</SyntaxClauseChip>}
+                hint={`At most ${formatMoney(selected.available, selected.currency)}.`}
+                error={fieldError('amount')}
+                quickFill={
+                  <QuickFillChips
+                    label="Refund amount presets"
+                    activeValue={amount}
+                    onPick={(value) => edit('amount', setAmount)(value)}
+                    options={[
+                      { label: '25%', value: (selected.available * 0.25).toFixed(decimals) },
+                      { label: '50%', value: (selected.available * 0.5).toFixed(decimals) },
+                      { label: 'Full', value: selected.available.toFixed(decimals) },
+                    ]}
+                  />
+                }
+              >
+                <TextInput
+                  inputMode="decimal"
+                  autoComplete="off"
+                  name="amount"
+                  value={amount}
+                  required
+                  onChange={(e) => edit('amount', setAmount)(e.target.value)}
                 />
-                <span className={cn(chromeText.xs, 'text-ink3')}>
-                  Each currency’s credit is refunded on its own.
-                </span>
-              </div>
-            ) : (
-              <Field label="Currency" hint="Each currency’s credit is refunded on its own.">
-                <select
-                  className={cn(INPUT_CLS, 'erp-select')}
-                  name="currency"
-                  value={selected.currency}
-                  onChange={(e) => pickCurrency(e.target.value)}
-                >
-                  {currencies.map((c) => (
-                    <option key={c.currency} value={c.currency}>
-                      {`${c.currency} · ${formatMoney(c.available, c.currency)}`}
-                    </option>
-                  ))}
-                </select>
               </Field>
-            ))}
-          <Field
-            label="Amount"
-            required
-            afterLabel={<SyntaxClauseChip>{selected.currency}</SyntaxClauseChip>}
-            hint={`At most ${formatMoney(selected.available, selected.currency)}.`}
-            error={fieldError('amount')}
-            quickFill={
-              <QuickFillChips
-                label="Refund amount presets"
-                activeValue={amount}
-                onPick={(value) => edit('amount', setAmount)(value)}
-                options={[
-                  { label: '25%', value: (selected.available * 0.25).toFixed(decimals) },
-                  { label: '50%', value: (selected.available * 0.5).toFixed(decimals) },
-                  { label: 'Full', value: selected.available.toFixed(decimals) },
-                ]}
-              />
-            }
-          >
-            <TextInput
-              inputMode="decimal"
-              autoComplete="off"
-              name="amount"
-              value={amount}
-              required
-              onChange={(e) => edit('amount', setAmount)(e.target.value)}
-            />
-          </Field>
-          {plan.length > 0 && (
-            <ul
-              className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
-              aria-label="Credits this refund uses"
-            >
-              {plan.map(({ source, take }) => (
-                <li key={source.id} className="flex justify-between gap-2">
-                  <span className="min-w-0 truncate">
-                    {[SOURCE_KIND[source.kind] ?? 'Credit', source.number, source.date]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                  <span className="erp-num">
-                    {take < source.available
-                      ? `${formatMoney(take, selected.currency)} of ${formatMoney(source.available, selected.currency)}`
-                      : formatMoney(take, selected.currency)}
-                  </span>
-                </li>
-              ))}
-            </ul>
+              {plan.length > 0 && (
+                <ul
+                  className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
+                  aria-label="Credits this refund uses"
+                >
+                  {plan.map(({ source, take }) => (
+                    <li key={source.id} className="flex justify-between gap-2">
+                      <span className="min-w-0 truncate">
+                        {[SOURCE_KIND[source.kind] ?? 'Credit', source.number, source.date]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                      <span className="erp-num">
+                        {take < source.available
+                          ? `${formatMoney(take, selected.currency)} of ${formatMoney(source.available, selected.currency)}`
+                          : formatMoney(take, selected.currency)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Field
+                label={supplier ? 'Paid into' : 'Paid from'}
+                required
+                hint={
+                  supplier
+                    ? 'The cash or bank account the money came into.'
+                    : 'The cash or bank account the money leaves.'
+                }
+                error={fieldError('accountId')}
+              >
+                <CashAccountSelect
+                  accounts={accounts}
+                  name="payment_account_id"
+                  value={accountId}
+                  required
+                  onChange={edit('accountId', setAccountId)}
+                />
+              </Field>
+              {accounts.data && accounts.data.items.length === 0 && (
+                <p className={cn(chromeText.xs, 'text-warn')}>
+                  Add an active cash or bank account to the chart of accounts, then refund.
+                </p>
+              )}
+              <Field
+                label="Refund date"
+                required
+                error={fieldError('date')}
+                quickFill={
+                  <QuickFillChips
+                    label="Quick refund dates"
+                    activeValue={date}
+                    onPick={(value) => edit('date', setDate)(value)}
+                    options={[0, -1, -7].map((offset) => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + offset);
+                      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                      return {
+                        label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
+                        value: iso,
+                      };
+                    })}
+                  />
+                }
+              >
+                <TextInput
+                  type="date"
+                  name="date"
+                  value={date}
+                  max={today}
+                  required
+                  onChange={(e) => edit('date', setDate)(e.target.value)}
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'details')}>
+              <Field label="Reference" hint="A transfer or check number, if there is one.">
+                <TextInput
+                  name="reference"
+                  value={reference}
+                  maxLength={120}
+                  autoComplete="off"
+                  onChange={(e) => setReference(e.target.value)}
+                />
+              </Field>
+              <Field label="Notes">
+                <TextArea
+                  name="notes"
+                  value={notes}
+                  rows={2}
+                  maxLength={500}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </Field>
+            </div>
           )}
-          <Field
-            label={supplier ? 'Paid into' : 'Paid from'}
-            required
-            hint={
-              supplier
-                ? 'The cash or bank account the money came into.'
-                : 'The cash or bank account the money leaves.'
-            }
-            error={fieldError('accountId')}
-          >
-            <CashAccountSelect
-              accounts={accounts}
-              name="payment_account_id"
-              value={accountId}
-              required
-              onChange={edit('accountId', setAccountId)}
-            />
-          </Field>
-          {accounts.data && accounts.data.items.length === 0 && (
-            <p className={cn(chromeText.xs, 'text-warn')}>
-              Add an active cash or bank account to the chart of accounts, then refund.
-            </p>
-          )}
-          <Field
-            label="Refund date"
-            required
-            error={fieldError('date')}
-            quickFill={
-              <QuickFillChips
-                label="Quick refund dates"
-                activeValue={date}
-                onPick={(value) => edit('date', setDate)(value)}
-                options={[0, -1, -7].map((offset) => {
-                  const d = new Date();
-                  d.setDate(d.getDate() + offset);
-                  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                  return {
-                    label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
-                    value: iso,
-                  };
-                })}
-              />
-            }
-          >
-            <TextInput
-              type="date"
-              name="date"
-              value={date}
-              max={today}
-              required
-              onChange={(e) => edit('date', setDate)(e.target.value)}
-            />
-          </Field>
-          <Field label="Reference" hint="A transfer or check number, if there is one.">
-            <TextInput
-              name="reference"
-              value={reference}
-              maxLength={120}
-              autoComplete="off"
-              onChange={(e) => setReference(e.target.value)}
-            />
-          </Field>
-          <Field label="Notes">
-            <TextArea
-              name="notes"
-              value={notes}
-              rows={2}
-              maxLength={500}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </Field>
         </form>
       )}
       {prompt}

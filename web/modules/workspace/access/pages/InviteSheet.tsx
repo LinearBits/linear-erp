@@ -1,14 +1,19 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { UserPlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   FormProgressPill,
   SyntaxClauseChip,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -73,6 +78,8 @@ export function InviteSheet({
       !sameList(branches, ownBranches));
   const { guard, prompt } = useUnsavedChanges(dirty);
   const close = () => guard(onClose);
+  const tabIds = useMemo(() => ['person', 'access'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: state.kind });
 
   useEffect(() => {
     if (state.kind !== 'form') return;
@@ -90,6 +97,7 @@ export function InviteSheet({
     const address = email.trim().toLowerCase();
     if (!EMAIL_RE.test(address)) {
       setEmailError('Enter a valid email address.');
+      tabs.setActiveTab('person');
       window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
       return;
     }
@@ -99,11 +107,13 @@ export function InviteSheet({
     });
     if (roles.length === 0) {
       setRolesError('Tick at least one role.');
+      tabs.setActiveTab('access');
       return;
     }
     const missing = missingBranches(picked.map(choices.find), branches);
     if (missing) {
       setRolesError(missing);
+      tabs.setActiveTab('access');
       return;
     }
     setBusy(true);
@@ -157,6 +167,24 @@ export function InviteSheet({
   const invited = state.kind === 'invited' || state.kind === 'renewed' ? state.invitation : null;
   const emailValid = EMAIL_RE.test(email.trim().toLowerCase());
   const requiredDone = (emailValid ? 1 : 0) + (picked.length > 0 ? 1 : 0);
+  const stepTabItems: readonly DialogStepTabItem<'person' | 'access'>[] = [
+    {
+      id: 'person',
+      label: 'Person',
+      description: emailError ? '1 error' : emailValid ? email.trim() : 'Email required',
+      status: emailError ? 'error' : emailValid ? 'complete' : 'pending',
+    },
+    {
+      id: 'access',
+      label: 'Roles & Branches',
+      description: rolesError
+        ? '1 error'
+        : picked.length > 0
+          ? `${picked.length} ${picked.length === 1 ? 'role' : 'roles'}`
+          : 'Select roles',
+      status: rolesError ? 'error' : picked.length > 0 ? 'complete' : 'pending',
+    },
+  ];
   return (
     <Sheet
       open={state.kind !== 'closed'}
@@ -176,27 +204,39 @@ export function InviteSheet({
             : 'Invite a person'
       }
       subtitle={invited ? invited.email : 'They get the roles you tick, in this company.'}
+      scrollResetKey={!invited ? tabs.activeTab : undefined}
+      tabs={
+        !invited ? (
+          <DialogStepTabs
+            idPrefix={formId}
+            aria-label="Invite sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        ) : undefined
+      }
+      shortcutHint={!invited ? null : undefined}
       footer={
         invited ? (
           <Btn variant="primary" onClick={onClose}>
             Done
           </Btn>
         ) : (
-          <>
-            <Btn variant="quiet" disabled={busy} onClick={close}>
-              Cancel
-            </Btn>
-            <Btn
-              type="submit"
-              form={formId}
-              variant="primary"
-              disabled={choices.builtIn.length === 0}
-              loading={busy}
-              icon={<UserPlusIcon className="size-3.5" />}
-            >
-              Invite
-            </Btn>
-          </>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'access' ? 'Roles & Branches' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={close}
+            formId={formId}
+            submitLabel="Invite"
+            submitIcon={<UserPlusIcon className="size-3.5" />}
+            submitDisabled={choices.builtIn.length === 0}
+            submitting={busy}
+            allowEarlySubmit={emailValid && picked.length > 0 && choices.builtIn.length > 0}
+          />
         )
       }
     >
@@ -238,54 +278,59 @@ export function InviteSheet({
           {choices.builtIn.length === 0 && (
             <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>
           )}
-          <Field
-            label="Email"
-            afterLabel={<SyntaxClauseChip>login</SyntaxClauseChip>}
-            required
-            error={emailError}
-            hint={
-              linearbits
-                ? 'The address they sign in to LinearBits with. The workspace appears in their account.'
-                : 'They get an email at this address to set up their sign-in.'
-            }
-          >
-            <TextInput
-              type="email"
-              inputMode="email"
-              required
-              autoComplete="off"
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (emailError) setEmailError(null);
-              }}
-            />
-          </Field>
-          <Field label="Name">
-            <TextInput
-              value={fullName}
-              autoComplete="off"
-              onChange={(e) => setFullName(e.target.value)}
-            />
-          </Field>
-          <div role="group" aria-label="Roles" className="flex flex-col gap-3">
-            <RoleChecklist choices={choices} picked={picked} onChange={setPicked} />
-            {rolesError && (
-              <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                {rolesError}
-              </p>
-            )}
-            <PairWarning
-              who="They"
-              question={pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null}
-            />
-            <BranchesField
-              legend="Branches these roles cover"
-              picked={branches}
-              needed={picked.some((key) => choices.find(key)?.needsBranches)}
-              onChange={setBranches}
-            />
-          </div>
+          {tabs.activeTab === 'person' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'person')}>
+              <Field
+                label="Email"
+                afterLabel={<SyntaxClauseChip>login</SyntaxClauseChip>}
+                required
+                error={emailError}
+                hint={
+                  linearbits
+                    ? 'The address they sign in to LinearBits with. The workspace appears in their account.'
+                    : 'They get an email at this address to set up their sign-in.'
+                }
+              >
+                <TextInput
+                  type="email"
+                  inputMode="email"
+                  required
+                  autoComplete="off"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (emailError) setEmailError(null);
+                  }}
+                />
+              </Field>
+              <Field label="Name">
+                <TextInput
+                  value={fullName}
+                  autoComplete="off"
+                  onChange={(e) => setFullName(e.target.value)}
+                />
+              </Field>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'access')}>
+              <RoleChecklist choices={choices} picked={picked} onChange={setPicked} />
+              {rolesError && (
+                <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                  {rolesError}
+                </p>
+              )}
+              <PairWarning
+                who="They"
+                question={pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null}
+              />
+              <BranchesField
+                legend="Branches these roles cover"
+                picked={branches}
+                needed={picked.some((key) => choices.find(key)?.needsBranches)}
+                onChange={setBranches}
+              />
+            </div>
+          )}
         </form>
       )}
       {prompt}

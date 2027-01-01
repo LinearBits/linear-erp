@@ -1,22 +1,20 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import {
-  Btn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   INPUT_CLS,
-  PillChoiceGroup,
-  QuickFillChips,
   SyntaxClauseChip,
-  TextArea,
   TextInput,
+  useDialogTabs,
   useToast,
 } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
 import { formatList } from '@erp/kit/format';
-import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
+import { addAttachment } from '@erp-platform/api/attachments';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
-import { ErpApiError } from '@erp-platform/api/http';
-import { ruleBehind } from '@erp-platform/api/ruleRefusal';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -35,13 +33,18 @@ import {
   expenseTaxProblem,
   NO_EXPENSE_SUPPLIER,
 } from './ExpenseSupplierFields';
-import { CostCenterSelect } from './CostCenterSelect';
+import {
+  buildDirectExpenseTabs,
+  DirectExpenseAccountingTab,
+  DirectExpensePaidDetails,
+  heldByBudgetRule,
+  newExpenseIdempotencyKey,
+} from './DirectExpenseAccountingTab';
 import { Notice } from './Notice';
 import { PettyCashApproval } from './PettyCashApproval';
 import { useCostCenters } from './useCostCenters';
 
 export type DirectExpenseMode = 'paid' | 'petty';
-
 const MODES: readonly { readonly value: DirectExpenseMode; readonly label: string }[] = [
   { value: 'paid', label: 'Paid expense' },
   { value: 'petty', label: 'Petty cash (POS till)' },
@@ -55,22 +58,6 @@ interface BookedExpense {
 }
 
 type FieldKey = 'amount' | 'description' | 'session' | 'tax';
-
-/**
- * Whether the company's budget rule held the payout back. A manager's approval
- * did not help, so the next post asks again: somebody who may approve budgets
- * can give it.
- */
-function heldByBudgetRule(err: unknown): boolean {
-  return err instanceof ErpApiError && ruleBehind(err.details)?.key === 'budgeting.overage_policy';
-}
-
-/** A fresh idempotency key: `crypto.randomUUID` exists only in secure contexts. */
-function newIdempotencyKey(): string {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `expense-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 /**
  * Books an expense that is already settled, in one step: paid from cash, a
@@ -109,6 +96,8 @@ export function DirectExpenseSheet({
   const pettyBlocked = mode === 'petty' && !canRecordPaid && !canAskApproval;
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  const tabIds = useMemo(() => ['expense', 'vendor', 'accounting'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: mode ?? 'closed' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{
@@ -157,7 +146,7 @@ export function DirectExpenseSheet({
   const keyFor = (details: Record<string, unknown>) => {
     const text = JSON.stringify([mode, details]);
     if (attempt.current?.details !== text) {
-      attempt.current = { details: text, key: newIdempotencyKey() };
+      attempt.current = { details: text, key: newExpenseIdempotencyKey() };
     }
     return attempt.current.key;
   };
@@ -356,12 +345,63 @@ export function DirectExpenseSheet({
     void post();
   };
   const session = (openSessions.data?.items ?? []).find((s) => String(s.id) === sessionId);
+  const expenseHasErr =
+    fieldError?.key === 'amount' ||
+    fieldError?.key === 'description' ||
+    fieldError?.key === 'session';
+  const vendorHasErr = fieldError?.key === 'tax';
+
+  const setExpenseTab = tabs.setActiveTab;
+  useEffect(() => {
+    if (!fieldError) return;
+    if (fieldError.key === 'tax') setExpenseTab('vendor');
+    else setExpenseTab('expense');
+  }, [fieldError, setExpenseTab]);
+
+  const expenseReady =
+    Boolean(amount.trim()) &&
+    Boolean(description.trim()) &&
+    (mode !== 'petty' || Boolean(sessionId));
+  const vendorSet = Boolean(supplier.id || supplier.name.trim() || supplier.tax.trim());
+  const accountingCount =
+    (costCenterId ? 1 : 0) +
+    (reference.trim() ? 1 : 0) +
+    (receipts.length > 0 ? 1 : 0) +
+    (notes.trim() ? 1 : 0);
+
+  const stepTabItems = buildDirectExpenseTabs({
+    expenseHasErr,
+    expenseReady,
+    vendorHasErr,
+    vendorSet,
+    supplierName: supplier.name,
+    receiptsCount: receipts.length,
+    accountingCount,
+  });
+  const nextTabLabel =
+    tabs.nextTabId === 'vendor'
+      ? 'Vendor & Tax'
+      : tabs.nextTabId === 'accounting'
+        ? 'Accounting & Files'
+        : undefined;
+  const submitText = mode === 'petty' ? 'Post petty cash' : 'Post paid expense';
 
   return (
     <>
       <Sheet
         open={mode !== null}
         onClose={() => guard(close)}
+        scrollResetKey={tabs.activeTab}
+        tabs={
+          <DialogStepTabs
+            idPrefix={formId}
+            aria-label="Expense sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        }
+        shortcutHint={null}
         onSubmitShortcut={() => {
           if (!busy && !pettyBlocked) formRef.current?.requestSubmit();
         }}
@@ -374,20 +414,20 @@ export function DirectExpenseSheet({
             : 'Books an already-paid expense and its journal entry in a single step.'
         }
         footer={
-          <>
-            <Btn variant="ghost" onClick={() => guard(close)} disabled={busy}>
-              Cancel
-            </Btn>
-            <Btn
-              variant="primary"
-              type="submit"
-              form={formId}
-              loading={busy}
-              disabled={pettyBlocked}
-            >
-              {busy ? 'Posting…' : mode === 'petty' ? 'Post petty cash' : 'Post paid expense'}
-            </Btn>
-          </>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={nextTabLabel}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={() => guard(close)}
+            formId={formId}
+            submitLabel={submitText}
+            submittingLabel="Posting…"
+            submitDisabled={pettyBlocked}
+            submitting={busy}
+            allowEarlySubmit={!pettyBlocked}
+          />
         }
       >
         {need && approved && (
@@ -405,187 +445,139 @@ export function DirectExpenseSheet({
           />
         )}
         <ErpStack as="form" tight id={formId} ref={formRef} noValidate onSubmit={submit}>
-          {canRecordPaid && canRecordPetty && (
-            <Segments<DirectExpenseMode>
-              label="Direct expense mode"
-              options={MODES}
-              value={mode ?? 'paid'}
-              onChange={(next) => {
-                dropApproval();
-                onModeChange(next);
-              }}
-            />
-          )}
           {error && <Notice>{error}</Notice>}
-          {pettyBlocked && (
-            <Notice tone="warn">
-              Your role cannot pay an expense from the drawer here. A manager must approve the
-              payout, and asking for that approval needs Point of sale access. Ask someone who may
-              approve expenses to record it.
-            </Notice>
-          )}
-          {mode === 'petty' && (
-            <Field label="Open POS session" required error={errorOf('session')}>
-              <select
-                value={sessionId}
-                onChange={(e) => {
-                  settles('session');
-                  dropApproval();
-                  setSessionId(e.target.value);
-                }}
-                className={INPUT_CLS}
-              >
-                <option value="">Select an open till session…</option>
-                {(openSessions.data?.items ?? []).map((s) => (
-                  <option key={String(s.id)} value={String(s.id)}>
-                    {String(s['session_number'] ?? s.id)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          {mode === 'petty' && openSessions.error && !openSessions.data && (
-            <LoadFailed
-              what="the open till sessions"
-              error={openSessions.error}
-              onRetry={openSessions.reload}
-            />
-          )}
-          <ErpGrid min="9rem" fit>
-            <Field
-              label="Amount"
-              afterLabel={<SyntaxClauseChip>debit</SyntaxClauseChip>}
-              required
-              error={errorOf('amount')}
-            >
-              <TextInput
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={amount}
-                onChange={(e) => {
-                  settles('amount');
-                  dropApproval();
-                  setAmount(e.target.value);
-                }}
-                placeholder="0.00"
-              />
-            </Field>
-            <Field label="Category">
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className={INPUT_CLS}
-              >
-                {EXPENSE_CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-          </ErpGrid>
-          <Field label="Description" required error={errorOf('description')}>
-            <TextInput
-              value={description}
-              onChange={(e) => {
-                settles('description');
-                setDescription(e.target.value);
-              }}
-              placeholder="e.g. Courier delivery or office supplies"
-            />
-          </Field>
-          {mode === 'paid' && (
-            <div className="flex flex-col gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
-                    Payment method
-                  </span>
-                  <SyntaxClauseChip>from</SyntaxClauseChip>
-                </div>
-                <PillChoiceGroup
-                  aria-label="Payment method"
-                  value={method}
-                  onChange={setMethod}
-                  options={[
-                    { value: 'cash', label: 'Cash on hand' },
-                    { value: 'card', label: 'Card' },
-                    { value: 'bank_transfer', label: 'Bank transfer' },
-                  ]}
+          {tabs.activeTab === 'expense' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'expense')}>
+              {canRecordPaid && canRecordPetty && (
+                <Segments<DirectExpenseMode>
+                  label="Direct expense mode"
+                  options={MODES}
+                  value={mode ?? 'paid'}
+                  onChange={(next) => {
+                    dropApproval();
+                    onModeChange(next);
+                  }}
                 />
-              </div>
-              <Field
-                label="Expense date"
-                quickFill={
-                  <QuickFillChips
-                    label="Quick expense date"
-                    activeValue={date}
-                    onPick={setDate}
-                    options={[
-                      { label: 'Today', value: localIsoDay() },
-                      {
-                        label: 'Yesterday',
-                        value: (() => {
-                          const d = new Date();
-                          d.setDate(d.getDate() - 1);
-                          return localIsoDay(d);
-                        })(),
-                      },
-                    ]}
+              )}
+              {pettyBlocked && (
+                <Notice tone="warn">
+                  Your role cannot pay an expense from the drawer here. A manager must approve the
+                  payout, and asking for that approval needs Point of sale access. Ask someone who
+                  may approve expenses to record it.
+                </Notice>
+              )}
+              {mode === 'petty' && (
+                <Field label="Open POS session" required error={errorOf('session')}>
+                  <select
+                    value={sessionId}
+                    onChange={(e) => {
+                      settles('session');
+                      dropApproval();
+                      setSessionId(e.target.value);
+                    }}
+                    className={INPUT_CLS}
+                  >
+                    <option value="">Select an open till session…</option>
+                    {(openSessions.data?.items ?? []).map((s) => (
+                      <option key={String(s.id)} value={String(s.id)}>
+                        {String(s['session_number'] ?? s.id)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+              {mode === 'petty' && openSessions.error && !openSessions.data && (
+                <LoadFailed
+                  what="the open till sessions"
+                  error={openSessions.error}
+                  onRetry={openSessions.reload}
+                />
+              )}
+              <ErpGrid min="9rem" fit>
+                <Field
+                  label="Amount"
+                  afterLabel={<SyntaxClauseChip>debit</SyntaxClauseChip>}
+                  required
+                  error={errorOf('amount')}
+                >
+                  <TextInput
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    value={amount}
+                    onChange={(e) => {
+                      settles('amount');
+                      dropApproval();
+                      setAmount(e.target.value);
+                    }}
+                    placeholder="0.00"
                   />
-                }
-              >
-                <TextInput type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                </Field>
+                <Field label="Category">
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className={INPUT_CLS}
+                  >
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </ErpGrid>
+              <Field label="Description" required error={errorOf('description')}>
+                <TextInput
+                  value={description}
+                  onChange={(e) => {
+                    settles('description');
+                    setDescription(e.target.value);
+                  }}
+                  placeholder="e.g. Courier delivery or office supplies"
+                />
               </Field>
+              {mode === 'paid' && (
+                <DirectExpensePaidDetails
+                  method={method}
+                  date={date}
+                  onChangeMethod={setMethod}
+                  onChangeDate={setDate}
+                />
+              )}
             </div>
-          )}
-          <ExpenseSupplierFields
-            value={supplier}
-            taxError={errorOf('tax')}
-            onChange={(next) => {
-              settles('tax');
-              setSupplier(next);
-            }}
-          />
-          {mode === 'paid' && centers.length > 0 && (
-            <Field label="Cost center">
-              <CostCenterSelect centers={centers} value={costCenterId} onChange={setCostCenterId} />
-            </Field>
-          )}
-          <Field label="Reference number">
-            <TextInput
-              value={reference}
-              autoComplete="off"
-              onChange={(e) => setReference(e.target.value)}
-              placeholder="Receipt or voucher number"
-            />
-          </Field>
-          <Field
-            label="Receipt"
-            hint={
-              receipts.length > 0
-                ? formatList(receipts.map((file) => file.name))
-                : 'A picture or a PDF. It is kept with the expense, for people who may open it.'
-            }
-          >
-            <input
-              type="file"
-              multiple
-              accept={ATTACHMENT_ACCEPT}
-              className={INPUT_CLS}
-              onChange={(e) => setReceipts([...(e.target.files ?? [])])}
-            />
-          </Field>
-          <Field label="Notes">
-            <TextArea
-              placeholder="Paid on the company card."
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </Field>
+          ) : null}
+
+          {tabs.activeTab === 'vendor' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'vendor')}>
+              <ExpenseSupplierFields
+                value={supplier}
+                taxError={errorOf('tax')}
+                onChange={(next) => {
+                  settles('tax');
+                  setSupplier(next);
+                }}
+              />
+            </div>
+          ) : null}
+
+          {tabs.activeTab === 'accounting' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'accounting')}>
+              <DirectExpenseAccountingTab
+                showCostCenter={mode === 'paid'}
+                centers={centers}
+                costCenterId={costCenterId}
+                reference={reference}
+                receipts={receipts}
+                notes={notes}
+                onChangeCostCenter={setCostCenterId}
+                onChangeReference={setReference}
+                onChangeReceipts={setReceipts}
+                onChangeNotes={setNotes}
+              />
+            </div>
+          ) : null}
         </ErpStack>
       </Sheet>
       {prompt}

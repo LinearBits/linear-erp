@@ -1,13 +1,18 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Btn,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   Skeleton,
   TextArea,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { currencyMinorUnits, formatMinorUnits, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -114,9 +119,14 @@ export function CreditNoteSheet({
     setServerError(null);
   };
 
+  const tabIds = useMemo(() => ['lines', 'summary'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: String(invoice.id ?? number) });
   const save = async (asDraft: boolean) => {
     if (!check || busy) return;
-    if (check.reasonError || check.formError || Object.keys(check.lineErrors).length > 0) {
+    const hasLineErr = Object.keys(check.lineErrors).length > 0;
+    if (check.reasonError || check.formError || hasLineErr) {
+      if (hasLineErr) tabs.setActiveTab('lines');
+      else if (check.reasonError) tabs.setActiveTab('summary');
       setAttempt((n) => n + 1);
       return;
     }
@@ -172,6 +182,37 @@ export function CreditNoteSheet({
   };
   const shown = attempt > 0;
   const cannotSave = !lines || nothingLeft || (!!request && (!current || !!preview.error));
+  const creditedLines = lines
+    ? lines.filter((line) => Number(draft[line.index]?.quantity ?? 0) > 0).length
+    : 0;
+  const lineErrCount = check ? Object.keys(check.lineErrors).length : 0;
+  const reasonErr = shown && Boolean(check?.reasonError);
+  const showTabs = Boolean(lines && check && estimate && !nothingLeft && !notes.error);
+  const stepTabItems: readonly DialogStepTabItem<'lines' | 'summary'>[] = [
+    {
+      id: 'lines',
+      label: 'Lines',
+      description:
+        lineErrCount > 0
+          ? `${lineErrCount} ${lineErrCount === 1 ? 'error' : 'errors'}`
+          : creditedLines > 0
+            ? `${creditedLines} of ${lines?.length ?? 0} selected`
+            : 'Choose lines',
+      status: lineErrCount > 0 ? 'error' : creditedLines > 0 ? 'complete' : 'pending',
+    },
+    {
+      id: 'summary',
+      label: 'Reason & Summary',
+      description: reasonErr
+        ? '1 error'
+        : reason.trim()
+          ? current
+            ? minor(current.estimate.total)
+            : 'Ready'
+          : 'Reason required',
+      status: reasonErr ? 'error' : reason.trim() ? 'complete' : 'pending',
+    },
+  ];
 
   return (
     <>
@@ -180,28 +221,68 @@ export function CreditNoteSheet({
         onClose={close}
         title="Issue credit note"
         subtitle={[`Invoice ${number}`, text(invoice['customer_name'])].filter(Boolean).join(' · ')}
+        scrollResetKey={showTabs ? tabs.activeTab : undefined}
+        tabs={
+          showTabs ? (
+            <DialogStepTabs
+              idPrefix={formId}
+              aria-label="Credit note sections"
+              items={stepTabItems}
+              value={tabs.activeTab}
+              onChange={tabs.setActiveTab}
+            />
+          ) : undefined
+        }
+        shortcutHint={showTabs ? null : undefined}
         footer={
-          <>
-            <Btn variant="quiet" disabled={busy} onClick={close}>
-              Cancel
-            </Btn>
-            <Btn
-              loading={saving === 'draft'}
-              disabled={cannotSave || saving === 'issue'}
-              onClick={() => void save(true)}
-            >
-              Save as draft
-            </Btn>
-            <Btn
-              type="submit"
-              form={formId}
-              variant="primary"
-              loading={saving === 'issue'}
-              disabled={cannotSave || saving === 'draft'}
-            >
-              Issue credit note
-            </Btn>
-          </>
+          showTabs ? (
+            <DialogStepFooter
+              stepIndex={tabs.stepIndex}
+              stepCount={tabs.stepCount}
+              nextStepLabel={tabs.nextTabId === 'summary' ? 'Reason & Summary' : undefined}
+              onBack={tabs.goBack}
+              onNext={tabs.goNext}
+              onCancel={close}
+              leading={
+                <Btn
+                  size="sm"
+                  variant="ghost"
+                  loading={saving === 'draft'}
+                  disabled={cannotSave || saving === 'issue'}
+                  onClick={() => void save(true)}
+                >
+                  Save as draft
+                </Btn>
+              }
+              formId={formId}
+              submitLabel="Issue credit note"
+              submitDisabled={cannotSave || saving === 'draft'}
+              submitting={saving === 'issue'}
+              allowEarlySubmit={!cannotSave && saving !== 'draft'}
+            />
+          ) : (
+            <>
+              <Btn variant="quiet" disabled={busy} onClick={close}>
+                Cancel
+              </Btn>
+              <Btn
+                loading={saving === 'draft'}
+                disabled={cannotSave || saving === 'issue'}
+                onClick={() => void save(true)}
+              >
+                Save as draft
+              </Btn>
+              <Btn
+                type="submit"
+                form={formId}
+                variant="primary"
+                loading={saving === 'issue'}
+                disabled={cannotSave || saving === 'draft'}
+              >
+                Issue credit note
+              </Btn>
+            </>
+          )
         }
       >
         {notes.error ? (
@@ -235,8 +316,8 @@ export function CreditNoteSheet({
               <p className={cn(chromeText.sm, 'text-ink')}>
                 {`Everything on ${number} is already credited.`}
               </p>
-            ) : (
-              <>
+            ) : tabs.activeTab === 'lines' ? (
+              <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'lines')}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className={cn(chromeText.xs, 'text-ink3')}>
                     Lower a quantity to credit part of a line, or the amount to lower its price.
@@ -271,6 +352,9 @@ export function CreditNoteSheet({
                     />
                   ))}
                 </ul>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'summary')}>
                 <Field
                   label="Reason"
                   hint="Printed on the credit note."
@@ -307,7 +391,7 @@ export function CreditNoteSheet({
                 ) : request ? (
                   <p role="status">Updating credit preview…</p>
                 ) : null}
-              </>
+              </div>
             )}
           </form>
         )}

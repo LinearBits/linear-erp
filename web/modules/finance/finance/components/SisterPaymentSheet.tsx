@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   Btn,
   chromeText,
   cn,
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   INPUT_CLS,
   PillChoiceGroup,
@@ -11,7 +14,9 @@ import {
   SyntaxClauseChip,
   TextArea,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { formatDate, formatMoney } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -147,6 +152,9 @@ export function SisterPaymentSheet({
       amount: kind === 'repayment' && owed[0] ? String(owed[0].amount) : '',
     });
 
+  const tabIds = useMemo(() => ['payment', 'details'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: companyId });
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || !data || !ready) return;
@@ -154,12 +162,16 @@ export function SisterPaymentSheet({
       draft.account &&
       !moneyAccounts(accounts.data?.items, 'transfer').some((row) => row.id === draft.account)
     ) {
+      tabs.setActiveTab('payment');
       setProblem({ field: 'account', error: 'Choose an available source account.' });
       return;
     }
     const built = buildSisterPayment(draft, data, currency, today);
     setError(null);
     if ('field' in built) {
+      tabs.setActiveTab(
+        built.field === 'reference' || built.field === 'notes' ? 'details' : 'payment',
+      );
       setProblem(built);
       return;
     }
@@ -192,28 +204,74 @@ export function SisterPaymentSheet({
       </option>
     ));
 
+  const paymentHasErr = Boolean(
+    errorOf('bill') ||
+    errorOf('partnerAccount') ||
+    errorOf('account') ||
+    errorOf('currency') ||
+    errorOf('amount') ||
+    errorOf('date'),
+  );
+  const paymentFilled =
+    Boolean(draft.account) &&
+    Boolean(draft.amount.trim()) &&
+    Boolean(draft.date) &&
+    (draft.kind === 'bill' ? Boolean(draft.bill) : Boolean(draft.partnerAccount));
+  const stepTabItems: readonly DialogStepTabItem<'payment' | 'details'>[] = [
+    {
+      id: 'payment',
+      label: 'Payment',
+      description: paymentHasErr
+        ? '1 error'
+        : paymentFilled
+          ? `${draft.amount} ${paysIn}`
+          : 'Required',
+      status: paymentHasErr ? 'error' : paymentFilled ? 'complete' : 'pending',
+    },
+    {
+      id: 'details',
+      label: 'Reference & Notes',
+      description:
+        draft.reference.trim() || draft.notes.trim()
+          ? draft.reference.trim() || 'Notes set'
+          : 'Optional',
+      status: draft.reference.trim() || draft.notes.trim() ? 'complete' : 'optional',
+    },
+  ];
+
   return (
     <Sheet
       open
       onClose={close}
       title={`Payment for ${name}`}
       subtitle="Books what you paid in your books and in theirs, at once."
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={FORM_ID}
+          aria-label="Intercompany payment sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
+      shortcutHint={null}
       footer={
-        <>
-          <DialogShortcutHint label="to record" className="me-auto" />
-          <Btn variant="quiet" disabled={busy} onClick={close}>
-            Cancel
-          </Btn>
-          <Btn
-            type="submit"
-            form={FORM_ID}
-            variant="primary"
-            loading={busy}
-            disabled={!data || !ready}
-          >
-            {busy ? 'Recording…' : 'Record payment'}
-          </Btn>
-        </>
+        <DialogStepFooter
+          stepIndex={tabs.stepIndex}
+          stepCount={tabs.stepCount}
+          nextStepLabel={tabs.nextTabId === 'details' ? 'Reference & Notes' : undefined}
+          onBack={tabs.goBack}
+          onNext={tabs.goNext}
+          onCancel={close}
+          leading={<DialogShortcutHint label="to record" />}
+          formId={FORM_ID}
+          submitLabel="Record payment"
+          submittingLabel="Recording…"
+          submitDisabled={!data || !ready}
+          submitting={busy}
+          allowEarlySubmit={Boolean(data && ready)}
+        />
       }
     >
       <form
@@ -243,171 +301,178 @@ export function SisterPaymentSheet({
             onRetry={choices.reload}
           />
         )}
-        <div className="flex flex-col gap-1">
-          <span id="sister-kind-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
-            What you did
-          </span>
-          <PillChoiceGroup
-            aria-labelledby="sister-kind-label"
-            value={draft.kind}
-            showIndicator={false}
-            onChange={(value) => chooseKind(value as SisterPaymentKind)}
-            options={PAYMENT_KINDS.map((kind) => ({
-              value: kind.value,
-              label: kind.label,
-              disabled: kind.value === 'repayment' && owed.length === 0,
-            }))}
-          />
-          <span className={cn(chromeText.xs, 'text-ink3')}>{EXPLAINS[draft.kind]}</span>
-        </div>
-        {draft.kind === 'bill' ? (
-          <Field
-            label="Their bill"
-            required
-            error={errorOf('bill')}
-            hint={
-              data && data.bills.length === 0
-                ? 'They have no open bill you may pay.'
-                : bill
-                  ? `${formatMoney(bill.balance, bill.currency)} open${bill.due_on ? `, due ${formatDate(bill.due_on)}` : ''}`
-                  : undefined
-            }
-          >
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              value={draft.bill}
-              onChange={(e) => {
-                const next = data?.bills.find((b) => b.id === e.target.value);
-                set({ bill: e.target.value, amount: next ? String(next.balance) : '' });
-              }}
+        {tabs.activeTab === 'payment' ? (
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'payment')}>
+            <div className="flex flex-col gap-1">
+              <span id="sister-kind-label" className={cn(chromeText.xs, 'font-medium text-ink2')}>
+                What you did
+              </span>
+              <PillChoiceGroup
+                aria-labelledby="sister-kind-label"
+                value={draft.kind}
+                showIndicator={false}
+                onChange={(value) => chooseKind(value as SisterPaymentKind)}
+                options={PAYMENT_KINDS.map((kind) => ({
+                  value: kind.value,
+                  label: kind.label,
+                  disabled: kind.value === 'repayment' && owed.length === 0,
+                }))}
+              />
+              <span className={cn(chromeText.xs, 'text-ink3')}>{EXPLAINS[draft.kind]}</span>
+            </div>
+            {draft.kind === 'bill' ? (
+              <Field
+                label="Their bill"
+                required
+                error={errorOf('bill')}
+                hint={
+                  data && data.bills.length === 0
+                    ? 'They have no open bill you may pay.'
+                    : bill
+                      ? `${formatMoney(bill.balance, bill.currency)} open${bill.due_on ? `, due ${formatDate(bill.due_on)}` : ''}`
+                      : undefined
+                }
+              >
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={draft.bill}
+                  onChange={(e) => {
+                    const next = data?.bills.find((b) => b.id === e.target.value);
+                    set({ bill: e.target.value, amount: next ? String(next.balance) : '' });
+                  }}
+                >
+                  <option value="">{data ? 'Choose a bill' : 'Loading…'}</option>
+                  {data?.bills.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {`${b.supplier}, ${b.number}, ${formatMoney(b.balance, b.currency)}`}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            ) : (
+              <Field
+                label={draft.kind === 'expense' ? 'What it was for' : 'Arrives in'}
+                required
+                error={errorOf('partnerAccount')}
+                hint={`An account of ${name}.`}
+              >
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={draft.partnerAccount}
+                  onChange={(e) => set({ partnerAccount: e.target.value })}
+                >
+                  <option value="">{data ? 'Choose an account' : 'Loading…'}</option>
+                  {data &&
+                    accountOptions(draft.kind === 'expense' ? data.expenses : data.money_accounts)}
+                </select>
+              </Field>
+            )}
+            <Field label="Money leaves" required error={errorOf('account')}>
+              <MoneyAccountSelect
+                use="transfer"
+                value={draft.account}
+                empty="Choose an account"
+                onChange={(account) => set({ account })}
+              />
+            </Field>
+            {draft.kind !== 'bill' && currencies.length > 1 && (
+              <Field label="Currency" error={errorOf('currency')}>
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={draft.currency}
+                  onChange={(e) => {
+                    const owes = owed.find((b) => b.currency === e.target.value);
+                    set({
+                      currency: e.target.value,
+                      amount: draft.kind === 'repayment' && owes ? String(owes.amount) : '',
+                    });
+                  }}
+                >
+                  {currencies.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            <Field
+              label={`Amount (${paysIn})`}
+              required
+              afterLabel={<SyntaxClauseChip>{paysIn}</SyntaxClauseChip>}
+              error={errorOf('amount')}
             >
-              <option value="">{data ? 'Choose a bill' : 'Loading…'}</option>
-              {data?.bills.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {`${b.supplier}, ${b.number}, ${formatMoney(b.balance, b.currency)}`}
-                </option>
-              ))}
-            </select>
-          </Field>
+              <TextInput
+                inputMode="decimal"
+                autoComplete="off"
+                value={draft.amount}
+                onChange={(e) => set({ amount: e.target.value })}
+              />
+            </Field>
+            {balance !== undefined && balance > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Btn
+                  type="button"
+                  size="xs"
+                  variant="quiet"
+                  disabled={busy || draft.amount === String(balance)}
+                  onClick={() => set({ amount: String(balance) })}
+                >
+                  Use full balance {formatMoney(balance, paysIn)}
+                </Btn>
+              </div>
+            )}
+            <Field
+              label="Date"
+              required
+              error={errorOf('date')}
+              quickFill={
+                <QuickFillChips
+                  label="Quick payment dates"
+                  activeValue={draft.date}
+                  onPick={(value) => set({ date: value })}
+                  options={[0, -1, -7].map((offset) => {
+                    const d = new Date(`${today}T00:00:00`);
+                    d.setDate(d.getDate() + offset);
+                    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    return {
+                      label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
+                      value: iso,
+                    };
+                  })}
+                />
+              }
+            >
+              <TextInput
+                type="date"
+                max={today}
+                value={draft.date}
+                onChange={(e) => set({ date: e.target.value })}
+              />
+            </Field>
+          </div>
         ) : (
-          <Field
-            label={draft.kind === 'expense' ? 'What it was for' : 'Arrives in'}
-            required
-            error={errorOf('partnerAccount')}
-            hint={`An account of ${name}.`}
-          >
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              value={draft.partnerAccount}
-              onChange={(e) => set({ partnerAccount: e.target.value })}
-            >
-              <option value="">{data ? 'Choose an account' : 'Loading…'}</option>
-              {data &&
-                accountOptions(draft.kind === 'expense' ? data.expenses : data.money_accounts)}
-            </select>
-          </Field>
-        )}
-        <Field label="Money leaves" required error={errorOf('account')}>
-          <MoneyAccountSelect
-            use="transfer"
-            value={draft.account}
-            empty="Choose an account"
-            onChange={(account) => set({ account })}
-          />
-        </Field>
-        {draft.kind !== 'bill' && currencies.length > 1 && (
-          <Field label="Currency" error={errorOf('currency')}>
-            <select
-              className={cn(INPUT_CLS, 'erp-select')}
-              value={draft.currency}
-              onChange={(e) => {
-                const owes = owed.find((b) => b.currency === e.target.value);
-                set({
-                  currency: e.target.value,
-                  amount: draft.kind === 'repayment' && owes ? String(owes.amount) : '',
-                });
-              }}
-            >
-              {currencies.map((code) => (
-                <option key={code} value={code}>
-                  {code}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-        <Field
-          label={`Amount (${paysIn})`}
-          required
-          afterLabel={<SyntaxClauseChip>{paysIn}</SyntaxClauseChip>}
-          error={errorOf('amount')}
-        >
-          <TextInput
-            inputMode="decimal"
-            autoComplete="off"
-            value={draft.amount}
-            onChange={(e) => set({ amount: e.target.value })}
-          />
-        </Field>
-        {balance !== undefined && balance > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Btn
-              type="button"
-              size="xs"
-              variant="quiet"
-              disabled={busy || draft.amount === String(balance)}
-              onClick={() => set({ amount: String(balance) })}
-            >
-              Use full balance {formatMoney(balance, paysIn)}
-            </Btn>
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'details')}>
+            <Field label="Reference" hint="Optional. The bank’s number for it.">
+              <TextInput
+                placeholder="TRF-20418"
+                autoComplete="off"
+                maxLength={200}
+                value={draft.reference}
+                onChange={(e) => set({ reference: e.target.value })}
+              />
+            </Field>
+            <Field label="Notes" hint="Both companies see the reference and the notes.">
+              <TextArea
+                placeholder="Their bill was due before our transfer arrived."
+                rows={2}
+                maxLength={2000}
+                value={draft.notes}
+                onChange={(e) => set({ notes: e.target.value })}
+              />
+            </Field>
           </div>
         )}
-        <Field
-          label="Date"
-          required
-          error={errorOf('date')}
-          quickFill={
-            <QuickFillChips
-              label="Quick payment dates"
-              activeValue={draft.date}
-              onPick={(value) => set({ date: value })}
-              options={[0, -1, -7].map((offset) => {
-                const d = new Date(`${today}T00:00:00`);
-                d.setDate(d.getDate() + offset);
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                return {
-                  label: offset === 0 ? 'Today' : offset === -1 ? 'Yesterday' : '7d ago',
-                  value: iso,
-                };
-              })}
-            />
-          }
-        >
-          <TextInput
-            type="date"
-            max={today}
-            value={draft.date}
-            onChange={(e) => set({ date: e.target.value })}
-          />
-        </Field>
-        <Field label="Reference" hint="Optional. The bank’s number for it.">
-          <TextInput
-            placeholder="TRF-20418"
-            autoComplete="off"
-            maxLength={200}
-            value={draft.reference}
-            onChange={(e) => set({ reference: e.target.value })}
-          />
-        </Field>
-        <Field label="Notes" hint="Both companies see the reference and the notes.">
-          <TextArea
-            placeholder="Their bill was due before our transfer arrived."
-            rows={2}
-            maxLength={2000}
-            value={draft.notes}
-            onChange={(e) => set({ notes: e.target.value })}
-          />
-        </Field>
       </form>
       {prompt}
     </Sheet>

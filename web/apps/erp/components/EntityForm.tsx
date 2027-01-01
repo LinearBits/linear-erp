@@ -9,20 +9,11 @@ import {
   type FormEvent,
 } from 'react';
 import { LayoutTemplateIcon, Undo2Icon } from 'lucide-react';
-import {
-  chromeText,
-  cn,
-  Field,
-  focusRing,
-  INPUT_CLS,
-  TextArea,
-  TextInput,
-} from '@linearbits/sdk/ui';
+import { chromeText, cn, dialogTabPanelProps, Field, focusRing } from '@linearbits/sdk/ui';
 import {
   ErpPillField,
   erpFieldClauseChip,
   erpFieldQuickFill,
-  inputTypeForField,
   pillEnumOptions,
 } from './entityFormSmartControls';
 import { isCustomFieldKey } from '@erp-platform/api/customFields';
@@ -38,207 +29,26 @@ import {
 import { splitAdvanced } from '@erp/kit/advancedFields';
 import { applyTemplateValues, draftRecord, initialDraft, type FormDraft } from '@erp/kit/formDraft';
 import type { ErpFormDefaultContext } from '@erp/kit/formDefaults';
-import {
-  fieldPlaceholder,
-  movingWording,
-  resolveRecordValues,
-  type RecordValues,
-} from '@erp/kit/recordTemplates';
+import { movingWording, resolveRecordValues, type RecordValues } from '@erp/kit/recordTemplates';
 import { rowsSpec } from '@erp/kit/rows';
 import { useErpCompany } from '@erp/hooks/useErpSession';
 import { AdvancedOptions } from './AdvancedOptions';
+import { FieldInput } from './EntityFieldInput';
 import { EntityFormReview } from './EntityFormReview';
+import {
+  buildErpFormSections,
+  summarizeErpFormSections,
+  type ErpFormSection,
+  type ErpFormTabsSummary,
+} from './entityFormSections';
 import { EntityFormTemplates } from './EntityFormTemplates';
 import { ErpFormError, focusFirstInvalid } from './ErpFormError';
 import { RecordTemplateSave } from './lazyTemplates';
-import { LockedReference } from './LockedReference';
-import { RefPicker } from './RefPicker';
 import { RowsField } from './RowsField';
-import { SelectOrCustomInput } from './SelectOrCustomInput';
-import { UnitValuePicker } from './UnitValuePicker';
 import type { RecordTemplate } from './useRecordTemplates';
 import './recordForm.css';
 
-/**
- * One field's input, by type: the same control in forms and in action prompts.
- * A surrounding `Field` links it to its hint or error through the ARIA props.
- */
-export function FieldInput({
-  field,
-  value,
-  onChange,
-  disabled = false,
-  isNew = false,
-  onAutoSelect,
-  id,
-  'aria-describedby': describedBy,
-  'aria-invalid': invalid,
-}: {
-  readonly field: ErpEntityField;
-  readonly value: string | boolean;
-  readonly onChange: (value: string | boolean) => void;
-  readonly disabled?: boolean;
-  readonly isNew?: boolean;
-  readonly onAutoSelect?: ((id: string) => void) | undefined;
-  readonly id?: string | undefined;
-  readonly 'aria-describedby'?: string | undefined;
-  readonly 'aria-invalid'?: boolean | undefined;
-}) {
-  const aria = {
-    id,
-    'aria-describedby': describedBy,
-    'aria-invalid': invalid || undefined,
-  };
-  const common = {
-    ...aria,
-    disabled,
-    name: field.key,
-    required: field.required === true,
-    'aria-required': field.required === true,
-  };
-  if (field.type === 'boolean') {
-    return (
-      <span className="flex items-center gap-2">
-        <input
-          {...aria}
-          type="checkbox"
-          className="size-4 accent-[var(--accent)]"
-          checked={value === true}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.checked)}
-          name={field.key}
-        />
-        <span className="text-ink3">{value === true ? 'Yes' : 'No'}</span>
-      </span>
-    );
-  }
-  if (field.refEntity === 'UnitOfMeasure' && field.refValueField) {
-    return (
-      <UnitValuePicker
-        name={field.key}
-        value={String(value)}
-        required={field.required === true}
-        disabled={disabled}
-        placeholder={field.placeholder}
-        onChange={onChange}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-      />
-    );
-  }
-  if (field.type === 'enum' || (field.options && field.options.length > 0)) {
-    const strVal = String(value);
-    const selectable =
-      field.options?.filter((option) => option.selectable !== false || option.value === strVal) ??
-      [];
-    const hasCurrent = strVal === '' || selectable.some((option) => option.value === strVal);
-    return (
-      <select
-        {...common}
-        className={cn(
-          INPUT_CLS,
-          'erp-select border-border-control bg-field hover:border-border-control-hover',
-        )}
-        value={strVal}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {field.required ? (
-          <option value="" disabled hidden>
-            Choose…
-          </option>
-        ) : (
-          <option value="">—</option>
-        )}
-        {!hasCurrent && <option value={strVal}>{strVal}</option>}
-        {selectable.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    );
-  }
-  if (field.suggestions && field.suggestions.length > 0) {
-    return (
-      <SelectOrCustomInput
-        name={field.key}
-        value={String(value)}
-        suggestions={field.suggestions}
-        required={field.required === true}
-        disabled={disabled}
-        placeholder={field.placeholder}
-        onChange={onChange}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-      />
-    );
-  }
-  if (rowsSpec(field)) {
-    return (
-      <RowsField
-        field={field}
-        value={String(value)}
-        disabled={disabled}
-        Input={FieldInput}
-        onChange={onChange}
-      />
-    );
-  }
-  if (field.type === 'ref' && field.refEntity) {
-    if (disabled) return <LockedReference field={field} value={String(value)} />;
-    return (
-      <RefPicker
-        entity={field.refEntity}
-        filter={field.refFilter}
-        name={field.key}
-        label={field.label}
-        value={String(value)}
-        required={field.required === true}
-        autoSelect={isNew ? field.autoSelect : undefined}
-        onAutoSelect={onAutoSelect}
-        placeholder={field.placeholder}
-        onChange={onChange}
-        aria-describedby={describedBy}
-        aria-invalid={invalid}
-      />
-    );
-  }
-  if (field.type === 'longtext' || field.type === 'json') {
-    return (
-      <TextArea
-        {...common}
-        rows={field.type === 'longtext' ? 3 : 6}
-        className={cn(
-          'border-border-control bg-field hover:border-border-control-hover',
-          field.type !== 'longtext' && 'font-mono',
-        )}
-        value={String(value)}
-        placeholder={fieldPlaceholder(field)}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    );
-  }
-  return (
-    <TextInput
-      {...common}
-      type={inputTypeForField(field)}
-      className="border-border-control bg-field hover:border-border-control-hover"
-      step={
-        field.type === 'integer'
-          ? 1
-          : field.type === 'number' || field.type === 'money' || field.type === 'percent'
-            ? 'any'
-            : undefined
-      }
-      value={String(value)}
-      placeholder={
-        fieldPlaceholder(field) ??
-        (field.type === 'ref' ? `${field.refEntity ?? 'Record'} ID` : undefined)
-      }
-      onChange={(e) => onChange(e.target.value)}
-    />
-  );
-}
+export { FieldInput };
 
 /**
  * Create / edit form for one entity surface. Submits only the editable fields,
@@ -255,6 +65,10 @@ export function EntityForm({
   seed,
   templateId,
   hideInlineTemplates = false,
+  sections,
+  activeSectionId,
+  onActiveSectionChange,
+  onTabsSummaryChange,
 }: {
   readonly surface: ErpEntitySurface;
   readonly record: ErpRecord | null;
@@ -271,6 +85,11 @@ export function EntityForm({
   /** How many fields currently differ from what the form opened with. */
   readonly onChangedCountChange?: ((changedCount: number) => void) | undefined;
   readonly error?: string | null | undefined;
+  /** Optional tab sections computed by the hosting sheet. */
+  readonly sections?: readonly ErpFormSection[] | undefined;
+  readonly activeSectionId?: string | undefined;
+  readonly onActiveSectionChange?: ((id: string) => void) | undefined;
+  readonly onTabsSummaryChange?: ((summary: ErpFormTabsSummary) => void) | undefined;
 }) {
   const isNew = record === null;
   const company = useErpCompany();
@@ -345,9 +164,42 @@ export function EntityForm({
     readonly key: string;
     readonly message: string;
   } | null>(null);
+  const resolvedSections = useMemo(
+    () =>
+      sections !== undefined
+        ? sections
+        : activeSectionId
+          ? buildErpFormSections(surface, fields)
+          : [],
+    [activeSectionId, fields, sections, surface],
+  );
+  const tabbed = resolvedSections.length >= 2 && Boolean(activeSectionId);
+  const activeSection = tabbed
+    ? (resolvedSections.find((section) => section.id === activeSectionId) ?? resolvedSections[0]!)
+    : null;
+  const tabsSummary = useMemo(
+    () =>
+      tabbed ? summarizeErpFormSections(resolvedSections, draft, valueError?.key ?? null) : null,
+    [draft, resolvedSections, tabbed, valueError?.key],
+  );
   useEffect(() => {
-    if (valueError) focusFirstInvalid(formRef.current);
-  }, [valueError]);
+    if (tabsSummary) onTabsSummaryChange?.(tabsSummary);
+  }, [onTabsSummaryChange, tabsSummary]);
+
+  useEffect(() => {
+    if (!valueError) return;
+    if (tabbed && onActiveSectionChange) {
+      const targetSection = resolvedSections.find((section) =>
+        section.fields.some((field) => field.key === valueError.key),
+      );
+      if (targetSection && targetSection.id !== activeSectionId) {
+        onActiveSectionChange(targetSection.id);
+        window.requestAnimationFrame(() => focusFirstInvalid(formRef.current));
+        return;
+      }
+    }
+    focusFirstInvalid(formRef.current);
+  }, [activeSectionId, onActiveSectionChange, resolvedSections, tabbed, valueError]);
   const statusField = surface.fields.find((f) => f.key === (surface.statusField ?? 'status'));
   const lockHint = (field: ErpEntityField): string | null => {
     if (isFieldEditable(surface, field, record) || !field.editableIn) return null;
@@ -517,6 +369,21 @@ export function EntityForm({
         draft={draft}
         changed={changedFields}
         onJump={(field) => {
+          if (tabbed && onActiveSectionChange) {
+            const targetSection = resolvedSections.find((section) =>
+              section.fields.some((candidate) => candidate.key === field.key),
+            );
+            if (targetSection && targetSection.id !== activeSectionId) {
+              onActiveSectionChange(targetSection.id);
+              window.requestAnimationFrame(() => {
+                const wrapper = formRef.current?.querySelector<HTMLElement>(
+                  `[data-field-key="${CSS.escape(field.key)}"]`,
+                );
+                if (wrapper) focusField(wrapper);
+              });
+              return;
+            }
+          }
           const wrapper = formRef.current?.querySelector<HTMLElement>(
             `[data-field-key="${CSS.escape(field.key)}"]`,
           );
@@ -542,19 +409,28 @@ export function EntityForm({
             : null
         }
       />
-      {split ? (
+      {tabbed && activeSection ? (
+        <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, activeSection.id)}>
+          {activeSection.fields.map(renderField)}
+        </div>
+      ) : split ? (
         <>
           <div>{shown.slice(0, optionalStart).map(renderField)}</div>
           <fieldset className="erp-record-form__optional">
             <legend>Optional fields</legend>
             {shown.slice(optionalStart).map(renderField)}
           </fieldset>
+          {advanced.length > 0 && (
+            <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+          )}
         </>
       ) : (
-        shown.map(renderField)
-      )}
-      {advanced.length > 0 && (
-        <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+        <>
+          {shown.map(renderField)}
+          {advanced.length > 0 && (
+            <AdvancedOptions reveal={revealAdvanced}>{advanced.map(renderField)}</AdvancedOptions>
+          )}
+        </>
       )}
       {isNew && dirty && (
         <p className={cn(chromeText.xs, 'mt-2 mb-0')}>

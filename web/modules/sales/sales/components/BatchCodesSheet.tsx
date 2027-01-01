@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { CopyIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   INPUT_CLS,
   Meter,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { createEntity } from '@erp-platform/api/client';
@@ -58,6 +63,7 @@ export function BatchCodesSheet({
   readonly taken: ReadonlySet<string>;
 }) {
   const toast = useToast();
+  const formId = useId();
   const [draft, setDraft] = useState<BatchDraft>(EMPTY);
   const [baseline, setBaseline] = useState<BatchDraft>(EMPTY);
   const [error, setError] = useState<FieldError | null>(null);
@@ -66,6 +72,8 @@ export function BatchCodesSheet({
   const [failed, setFailed] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
   const resultRef = useRef<HTMLParagraphElement>(null);
+  const tabIds = useMemo(() => ['batch', 'rules'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: open });
   const { guard, prompt } = useUnsavedChanges(
     open && made.length === 0 && !sameDraft(draft, baseline),
     { body: 'The batch settings you entered have not been used.' },
@@ -89,6 +97,11 @@ export function BatchCodesSheet({
     const result = batchPayload(draft);
     if (!result.ok) {
       setError({ field: result.field, message: result.error });
+      if (result.field === 'prefix' || result.field === 'count' || result.field === 'name') {
+        tabs.setActiveTab('batch');
+      } else {
+        tabs.setActiveTab('rules');
+      }
       return;
     }
     const avoid = new Set(taken);
@@ -157,6 +170,35 @@ export function BatchCodesSheet({
     });
   };
 
+  const batchErr =
+    error && (error.field === 'prefix' || error.field === 'count' || error.field === 'name');
+  const rulesErr = Boolean(error && !batchErr);
+  const stepTabItems: readonly DialogStepTabItem<'batch' | 'rules'>[] = [
+    {
+      id: 'batch',
+      label: 'Batch & Code',
+      description: batchErr
+        ? '1 error'
+        : draft.count.trim()
+          ? `${draft.count.trim()} codes${draft.prefix.trim() ? ` · ${draft.prefix.trim()}-` : ''}`
+          : 'Count required',
+      status: batchErr ? 'error' : draft.count.trim() ? 'complete' : 'pending',
+    },
+    {
+      id: 'rules',
+      label: 'Discount & Rules',
+      description: rulesErr
+        ? '1 error'
+        : draft.discountValue.trim()
+          ? draft.discountType === 'percentage'
+            ? `${draft.discountValue}% off`
+            : `${draft.discountValue} off`
+          : 'Value required',
+      status: rulesErr ? 'error' : draft.discountValue.trim() ? 'complete' : 'pending',
+    },
+  ];
+  const showingForm = made.length === 0;
+
   return (
     <>
       <Sheet
@@ -164,6 +206,40 @@ export function BatchCodesSheet({
         onClose={leave}
         title="Make a batch of codes"
         subtitle="Each code is its own coupon with the same discount."
+        scrollResetKey={showingForm ? tabs.activeTab : undefined}
+        tabs={
+          showingForm ? (
+            <DialogStepTabs
+              idPrefix={formId}
+              aria-label="Coupon batch sections"
+              items={stepTabItems}
+              value={tabs.activeTab}
+              onChange={tabs.setActiveTab}
+            />
+          ) : undefined
+        }
+        shortcutHint={showingForm ? null : undefined}
+        footer={
+          showingForm ? (
+            <DialogStepFooter
+              stepIndex={tabs.stepIndex}
+              stepCount={tabs.stepCount}
+              nextStepLabel={tabs.nextTabId === 'rules' ? 'Discount & Rules' : undefined}
+              onBack={tabs.goBack}
+              onNext={tabs.goNext}
+              onCancel={leave}
+              formId={formId}
+              submitLabel="Make codes"
+              submittingLabel={
+                progress
+                  ? `Saving ${formatCount(progress.done)} of ${formatCount(progress.total)}…`
+                  : undefined
+              }
+              submitting={progress !== null}
+              allowEarlySubmit
+            />
+          ) : undefined
+        }
       >
         {made.length > 0 ? (
           <div className="flex flex-col gap-3">
@@ -208,99 +284,109 @@ export function BatchCodesSheet({
             </div>
           </div>
         ) : (
-          <form ref={formRef} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Prefix" hint="Optional, e.g. XMAS" error={errorFor('prefix')}>
-                <TextInput
-                  placeholder="SPRING"
-                  value={draft.prefix}
-                  maxLength={12}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
-                  className="font-mono"
-                />
-              </Field>
-              <Field
-                label="How many"
-                hint={`Up to ${BATCH_LIMIT}`}
-                required
-                error={errorFor('count')}
-              >
-                <TextInput
-                  placeholder="100"
-                  inputMode="numeric"
-                  value={draft.count}
-                  onChange={(e) => set({ count: e.target.value })}
-                />
-              </Field>
-            </div>
-            <Field label="Name" hint="Shown to staff, e.g. the campaign">
-              <TextInput
-                placeholder="Spring mailing"
-                value={draft.name}
-                autoComplete="off"
-                onChange={(e) => set({ name: e.target.value })}
-              />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Discount">
-                <select
-                  className={cn(INPUT_CLS, 'erp-select')}
-                  value={draft.discountType}
-                  onChange={(e) =>
-                    set({
-                      discountType:
-                        e.target.value === 'fixed_amount' ? 'fixed_amount' : 'percentage',
-                    })
-                  }
+          <form
+            ref={formRef}
+            id={formId}
+            onSubmit={(e) => void submit(e)}
+            className="flex flex-col gap-3"
+          >
+            {tabs.activeTab === 'batch' ? (
+              <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'batch')}>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="Prefix" hint="Optional, e.g. XMAS" error={errorFor('prefix')}>
+                    <TextInput
+                      placeholder="SPRING"
+                      value={draft.prefix}
+                      maxLength={12}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => set({ prefix: e.target.value.toUpperCase() })}
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field
+                    label="How many"
+                    hint={`Up to ${BATCH_LIMIT}`}
+                    required
+                    error={errorFor('count')}
+                  >
+                    <TextInput
+                      placeholder="100"
+                      inputMode="numeric"
+                      value={draft.count}
+                      onChange={(e) => set({ count: e.target.value })}
+                    />
+                  </Field>
+                </div>
+                <Field label="Name" hint="Shown to staff, e.g. the campaign">
+                  <TextInput
+                    placeholder="Spring mailing"
+                    value={draft.name}
+                    autoComplete="off"
+                    onChange={(e) => set({ name: e.target.value })}
+                  />
+                </Field>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-3" {...dialogTabPanelProps(formId, 'rules')}>
+                <Field label="Discount">
+                  <select
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={draft.discountType}
+                    onChange={(e) =>
+                      set({
+                        discountType:
+                          e.target.value === 'fixed_amount' ? 'fixed_amount' : 'percentage',
+                      })
+                    }
+                  >
+                    <option value="percentage">Percent off</option>
+                    <option value="fixed_amount">Amount off</option>
+                  </select>
+                </Field>
+                <Field
+                  label={draft.discountType === 'percentage' ? 'Percent' : 'Amount'}
+                  required
+                  error={errorFor('discountValue')}
                 >
-                  <option value="percentage">Percent off</option>
-                  <option value="fixed_amount">Amount off</option>
-                </select>
-              </Field>
-              <Field
-                label={draft.discountType === 'percentage' ? 'Percent' : 'Amount'}
-                required
-                error={errorFor('discountValue')}
-              >
-                <TextInput
-                  inputMode="decimal"
-                  value={draft.discountValue}
-                  onChange={(e) => set({ discountValue: e.target.value })}
-                />
-              </Field>
-              <Field label="Uses per code" hint="0 means unlimited" error={errorFor('maxUses')}>
-                <TextInput
-                  placeholder="1"
-                  inputMode="numeric"
-                  value={draft.maxUses}
-                  onChange={(e) => set({ maxUses: e.target.value })}
-                />
-              </Field>
-              <Field label="Minimum purchase" error={errorFor('minOrder')}>
-                <TextInput
-                  placeholder="50.00"
-                  inputMode="decimal"
-                  value={draft.minOrder}
-                  onChange={(e) => set({ minOrder: e.target.value })}
-                />
-              </Field>
-              <Field label="First day">
-                <TextInput
-                  type="date"
-                  value={draft.validFrom}
-                  onChange={(e) => set({ validFrom: e.target.value })}
-                />
-              </Field>
-              <Field label="Last day" error={errorFor('validTo')}>
-                <TextInput
-                  type="date"
-                  value={draft.validTo}
-                  onChange={(e) => set({ validTo: e.target.value })}
-                />
-              </Field>
-            </div>
+                  <TextInput
+                    inputMode="decimal"
+                    value={draft.discountValue}
+                    onChange={(e) => set({ discountValue: e.target.value })}
+                  />
+                </Field>
+                <Field label="Uses per code" hint="0 means unlimited" error={errorFor('maxUses')}>
+                  <TextInput
+                    placeholder="1"
+                    inputMode="numeric"
+                    value={draft.maxUses}
+                    onChange={(e) => set({ maxUses: e.target.value })}
+                  />
+                </Field>
+                <Field label="Minimum purchase" error={errorFor('minOrder')}>
+                  <TextInput
+                    placeholder="50.00"
+                    inputMode="decimal"
+                    value={draft.minOrder}
+                    onChange={(e) => set({ minOrder: e.target.value })}
+                  />
+                </Field>
+                <Field label="First day">
+                  <TextInput
+                    type="date"
+                    value={draft.validFrom}
+                    onChange={(e) => set({ validFrom: e.target.value })}
+                  />
+                </Field>
+                <Field label="Last day" error={errorFor('validTo')}>
+                  <TextInput
+                    type="date"
+                    value={draft.validTo}
+                    onChange={(e) => set({ validTo: e.target.value })}
+                  />
+                </Field>
+              </div>
+            )}
             {progress && (
               <Meter
                 value={progress.done}
@@ -309,11 +395,6 @@ export function BatchCodesSheet({
                 label={`${formatCount(progress.done)} of ${countOf(progress.total, 'code')} saved`}
               />
             )}
-            <Btn type="submit" variant="primary" loading={progress !== null}>
-              {progress
-                ? `Saving ${formatCount(progress.done)} of ${formatCount(progress.total)}…`
-                : 'Make codes'}
-            </Btn>
           </form>
         )}
       </Sheet>
