@@ -270,7 +270,8 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
             {deployTzMismatch ? (
               <p className="tz-note is-err">
                 <TriangleAlertIcon size={12} aria-hidden="true" />
-                Preview uses {zone}; copy is blocked until you select {DEPLOY_TZ} (deploy timezone).
+                Preview uses {zone}; select {DEPLOY_TZ} (deploy timezone) to copy a matching line
+                without CRON_TZ.
               </p>
             ) : tzDelta ? (
               <p className="tz-note">

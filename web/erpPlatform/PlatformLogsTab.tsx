@@ -242,6 +242,8 @@ function LogWorkspace({
       >
         <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2">
           <Select
+            id="platform-logs-search-field"
+            name="search-field"
             aria-label="Search field"
             className="h-8 w-auto"
             options={SEARCH_FIELDS}
@@ -252,6 +254,8 @@ function LogWorkspace({
             }}
           />
           <TextInput
+            id="platform-logs-query"
+            name="log-query"
             type="search"
             aria-label="Filter log events"
             value={query}

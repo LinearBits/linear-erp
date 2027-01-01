@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Platformadmin Module
+# Platform Admin Module
 
 Documentation for the `platformadmin` backend module in **linear-erp**.
 

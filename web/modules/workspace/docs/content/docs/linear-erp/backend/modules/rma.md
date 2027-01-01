@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Rma Module
+# RMA Module
 
 Documentation for the `rma` backend module in **linear-erp**.
 

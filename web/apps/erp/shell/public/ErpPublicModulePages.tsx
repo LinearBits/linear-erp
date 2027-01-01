@@ -77,7 +77,7 @@ export function PublicProductOverviewPage() {
                 <span>Modular Open ERP</span>
               </p>
               <h1 id="erp-catalog-title" className="lb-section-title mt-2">
-                All {PUBLIC_MODULES.length} Linear ERP modules
+                All {PUBLIC_MODULES.length} Linear ERP module groups
               </h1>
               <p className="lb-section-sub">
                 Start with one suite or connect all six domains. Every module shares one ledger, one
@@ -164,7 +164,14 @@ export function PublicProductOverviewPage() {
                     <h2 className="text-base font-bold text-foreground">{group.label}</h2>
                     <p className="text-xs text-foreground-light">{group.blurb}</p>
                   </div>
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <div
+                    className={cn(
+                      'grid gap-3 sm:grid-cols-2',
+                      group.modules.length === 2 || group.modules.length === 4
+                        ? 'lg:grid-cols-2'
+                        : 'lg:grid-cols-3',
+                    )}
+                  >
                     {group.modules.map((mod) => {
                       const Icon = mod.icon;
                       const featureCount = getFeaturesForModule(mod.id).length;

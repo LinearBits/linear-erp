@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Wms Module
+# WMS Module
 
 Documentation for the `wms` backend module in **linear-erp**.
 

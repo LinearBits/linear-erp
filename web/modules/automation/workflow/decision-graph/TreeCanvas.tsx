@@ -17,7 +17,6 @@ import type { StepProblem } from './treeProblems';
 import '@erp/components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
-const PRO_OPTIONS = { hideAttribution: true } as const;
 const FIT_OPTIONS = { padding: 0.2, maxZoom: 1 } as const;
 const DELETE_KEYS = ['Delete', 'Backspace'];
 const ARROW = { type: MarkerType.ArrowClosed, width: 16, height: 16 } as const;
@@ -161,7 +160,6 @@ export function TreeCanvas({
         connectionRadius={36}
         nodeDragThreshold={2}
         zoomOnDoubleClick={false}
-        proOptions={PRO_OPTIONS}
         aria-label="Picture of the decision tree"
       >
         <CanvasDotBackground />

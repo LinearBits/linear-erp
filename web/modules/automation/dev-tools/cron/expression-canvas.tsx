@@ -124,7 +124,6 @@ function Canvas(props: CanvasProps) {
       panOnScroll={false}
       preventScrolling={false}
       zoomOnDoubleClick={false}
-      proOptions={{ hideAttribution: true }}
     />
   );
 }

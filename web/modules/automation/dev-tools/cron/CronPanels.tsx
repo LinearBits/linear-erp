@@ -55,7 +55,12 @@ export function CronControls({
       <div className="bar-actions">
         <label className="select-wrap">
           <span className="sr-only">Target platform</span>
-          <select value={target} onChange={(e) => onTargetChange(e.target.value as Target)}>
+          <select
+            id="cron-target-platform"
+            name="cron-target"
+            value={target}
+            onChange={(e) => onTargetChange(e.target.value as Target)}
+          >
             {TARGETS.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
@@ -66,7 +71,12 @@ export function CronControls({
         </label>
         <label className="select-wrap">
           <span className="sr-only">Schedule timezone</span>
-          <select value={tz} onChange={(e) => onTzChange(e.target.value)}>
+          <select
+            id="cron-schedule-tz"
+            name="cron-tz"
+            value={tz}
+            onChange={(e) => onTzChange(e.target.value)}
+          >
             <option value="">Your browser · {systemTz}</option>
             {zones.map((z) => (
               <option key={z} value={z}>

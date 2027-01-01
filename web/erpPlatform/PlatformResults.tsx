@@ -80,6 +80,8 @@ export function PlatformResults<T>({
             {rows.length > 25 && (
               <div className="flex flex-wrap items-center gap-2">
                 <Select
+                  id={`platform-rows-per-page-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  name="rows-per-page"
                   aria-label={`Rows per page for ${label}`}
                   className="w-auto"
                   options={PAGE_SIZES}
@@ -93,6 +95,8 @@ export function PlatformResults<T>({
                 {pageCount > 1 && (
                   <>
                     <Select
+                      id={`platform-go-to-page-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                      name="go-to-page"
                       aria-label={`Go to page of ${label}`}
                       className="w-auto"
                       options={Array.from({ length: pageCount }, (_, index) => ({

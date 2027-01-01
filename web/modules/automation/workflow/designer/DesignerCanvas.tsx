@@ -15,7 +15,6 @@ import { WORKFLOW_EDGE_TYPES } from './WorkflowEdge';
 import '@erp/components/canvas.css';
 
 const FLOW_STYLE = { width: '100%', height: '100%' } as const;
-const PRO_OPTIONS = { hideAttribution: true } as const;
 const DEFAULT_EDGE_OPTIONS = { type: 'workflow' } as const;
 const DELETE_KEYS = ['Delete', 'Backspace'];
 
@@ -89,7 +88,6 @@ export function DesignerCanvas({
             nodeDragThreshold={2}
             zoomOnDoubleClick={false}
             elevateEdgesOnSelect
-            proOptions={PRO_OPTIONS}
             aria-label="Workflow canvas"
           >
             <CanvasDotBackground />

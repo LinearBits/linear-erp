@@ -37,6 +37,8 @@ export function TableOfContents({
       {headings.length > 1 && (
         <div className="mb-2 flex flex-col gap-2">
           <SearchField
+            id="erp-docs-toc-search"
+            name="toc-search"
             label="Find a heading"
             placeholder="Find a heading"
             value={query}

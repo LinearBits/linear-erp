@@ -241,7 +241,7 @@ export default function DocsHomePage() {
             resetKeys={[view, everyPage]}
           >
             {view === 'cards' ? (
-              <ErpGrid as="ul" min="18rem" label={`${group} sections`}>
+              <ErpGrid as="ul" min="18rem" label={`${group} sections`} fit>
                 {sections.map((section) => (
                   <li key={section.id}>
                     <SectionCard section={section} everyPage={everyPage} />

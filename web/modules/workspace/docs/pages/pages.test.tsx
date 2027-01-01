@@ -119,7 +119,7 @@ describe('docs pages render without a backend', () => {
 
   it('reader expands nested categories down to the open doc', async () => {
     open('/docs/read/linear-erp/backend/modules/pos');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Pos Module' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { level: 1, name: 'POS Module' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Backend/, expanded: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Modules/, expanded: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Frontend/, expanded: false })).toBeTruthy();

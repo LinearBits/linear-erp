@@ -22,7 +22,7 @@ import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { useAppHeader } from '@/shell/AppHeaderContext';
 import { LandingShell } from '@/shell/landing/LandingShell';
-import type { LandingCrumb, LandingSubNavItem } from '@/shell/landing/LandingBreadcrumb';
+import type { LandingCrumb } from '@/shell/landing/LandingBreadcrumb';
 import { LandingLink } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { usePadAccountId } from '@erp/hooks/useErpWorkspaces';
@@ -153,38 +153,11 @@ export function PublicSiteFrame({
     { label: 'Linear ERP' },
   ];
 
-  const subNav: readonly LandingSubNavItem[] = [
-    {
-      label: 'Overview',
-      href: ERP_PATHS.publicSite,
-      active:
-        pathname === ERP_PATHS.home ||
-        pathname === ERP_PATHS.publicSite ||
-        pathname === '/erp/welcome',
-    },
-    {
-      label: 'Modules',
-      href: ERP_PATHS.publicProduct,
-      active: pathname === ERP_PATHS.publicProduct || pathname.startsWith('/erp/product/'),
-    },
-    {
-      label: 'Solutions',
-      href: '/erp/solutions/retail',
-      active: pathname.startsWith('/erp/solutions'),
-    },
-    {
-      label: 'Pricing',
-      href: ERP_PATHS.publicPricing,
-      active: pathname === ERP_PATHS.publicPricing,
-    },
-  ];
-
   return (
     <LandingShell
       level={level}
       pillar="erp"
       crumbs={defaultCrumbs}
-      subNav={level === 3 ? subNav : undefined}
       onNavigate={onNavigate}
       className="erp-root"
       testId="erp-public-shell"

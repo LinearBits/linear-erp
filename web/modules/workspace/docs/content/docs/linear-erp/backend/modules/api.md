@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Api Module
+# API Module
 
 Documentation for the `api` backend module in **linear-erp**.
 

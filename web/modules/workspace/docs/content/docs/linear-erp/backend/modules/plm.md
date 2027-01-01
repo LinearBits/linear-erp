@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Plm Module
+# PLM Module
 
 Documentation for the `plm` backend module in **linear-erp**.
 

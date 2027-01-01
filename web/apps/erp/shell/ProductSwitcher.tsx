@@ -112,7 +112,7 @@ export function ProductSwitcher({
     destinations.push({
       id: 'erp',
       label: 'Linear ERP',
-      subtitle: 'Business suites & workspaces',
+      subtitle: 'Business modules & workspaces',
       href: '/erp',
       icon: LayersIcon,
       hue: 'indigo',
@@ -151,7 +151,7 @@ export function ProductSwitcher({
       ? {
           id: 'erp',
           label: 'Linear ERP',
-          subtitle: 'Business suites & workspaces',
+          subtitle: 'Business modules & workspaces',
           href: '/erp',
           icon: LayersIcon,
           hue: 'indigo',

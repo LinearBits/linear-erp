@@ -82,6 +82,7 @@ describe('Unified ERP LandingShell navigation', () => {
   afterEach(cleanup);
 
   it('renders unified platform pillar nav, Level 2/3 breadcrumbs, and ERP sub-nav', () => {
+    window.history.replaceState(null, '', '/erp/solutions/wholesale');
     render(
       <MemoryRouter initialEntries={['/erp/solutions/wholesale']}>
         <PublicSiteFrame
@@ -107,10 +108,11 @@ describe('Unified ERP LandingShell navigation', () => {
     );
     expect(breadcrumb.getByText('Wholesale & distribution')).toBeTruthy();
 
-    const subNav = within(screen.getByRole('navigation', { name: 'Product sections' }));
-    expect(subNav.getByRole('link', { name: 'Solutions' }).getAttribute('aria-current')).toBe(
+    const primaryNav = within(screen.getByRole('navigation', { name: 'Primary navigation' }));
+    expect(primaryNav.getByRole('link', { name: 'Solutions' }).getAttribute('aria-current')).toBe(
       'page',
     );
+    expect(screen.queryByRole('navigation', { name: 'Product sections' })).toBeNull();
   });
 
   it('suppresses the host AppHeader when showHeader is false', () => {

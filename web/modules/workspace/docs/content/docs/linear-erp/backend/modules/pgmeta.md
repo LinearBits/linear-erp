@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Pgmeta Module
+# PG Meta Module
 
 Documentation for the `pgmeta` backend module in **linear-erp**.
 

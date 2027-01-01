@@ -110,11 +110,12 @@ export function AppLauncherGrid({
         )
       : (locked?.apps ?? []);
   const pinned = needle ? [] : pickLauncherApps(apps, pinnedIds);
-  const recent = needle
-    ? []
-    : pickLauncherApps(apps, recentIds)
-        .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
-        .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
+  const recent =
+    needle || (variant === 'page' && apps.length <= 3)
+      ? []
+      : pickLauncherApps(apps, recentIds)
+          .filter((app) => !pinnedSet.has(app.id) && app.id !== currentId)
+          .slice(0, variant === 'menu' ? MENU_RECENTS : PAGE_RECENTS);
   const groups = needle ? [] : groupLauncherApps(apps);
   const activeCategory =
     selectedCategory === 'all' || groups.some((group) => group.category === selectedCategory)
@@ -228,6 +229,7 @@ export function AppLauncherGrid({
         />
         <input
           id={`${headingId}-search`}
+          name="apps-search"
           ref={inputRef}
           type="search"
           value={query}

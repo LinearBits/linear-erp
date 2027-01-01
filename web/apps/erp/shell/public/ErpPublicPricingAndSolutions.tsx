@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRightIcon, CheckIcon, LayersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
+import { useSiteContactEmail } from '@/platform/config/useSiteConfigFeatures';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { useWorkspaceCreation } from '../erpRuntime';
 import { getModuleById } from './data/modules';
@@ -21,6 +22,7 @@ export function PublicPricingPage() {
   const { signedIn, loading } = useErpSignedIn();
   const { selfServe } = useWorkspaceCreation();
   const action = usePublicWorkspaceAction();
+  const contactEmail = useSiteContactEmail();
 
   return (
     <PublicSiteFrame
@@ -48,6 +50,7 @@ export function PublicPricingPage() {
 
           <div className="grid gap-4 lg:grid-cols-3">
             {PRICING_TIERS.map((tier) => {
+              const isCustomTier = tier.ctaAction !== 'signup';
               const signedInHref =
                 tier.ctaAction === 'signup' && selfServe
                   ? ERP_PATHS.onboarding
@@ -62,7 +65,7 @@ export function PublicPricingPage() {
                   key={tier.id}
                   className={cn(
                     'lb-card flex flex-col p-5',
-                    tier.highlighted && 'border-border-brand bg-surface-100',
+                    tier.highlighted && 'border-border-brand ring-1 ring-border-brand/50 bg-surface-100',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -90,16 +93,29 @@ export function PublicPricingPage() {
                   </ul>
                   {!loading &&
                     (signedIn ? (
-                      <Link
-                        to={signedInHref}
-                        className={cn(
-                          'lb-btn lb-btn--sm mt-5 w-full',
-                          tier.highlighted ? 'lb-btn--primary' : 'lb-btn--ghost',
-                        )}
-                      >
-                        <span>{signedInLabel}</span>
-                        <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-                      </Link>
+                      isCustomTier ? (
+                        <a
+                          href={`mailto:${contactEmail}?subject=${encodeURIComponent(`Linear ERP ${tier.name} plan`)}`}
+                          className={cn(
+                            'lb-btn lb-btn--sm mt-5 w-full',
+                            tier.highlighted ? 'lb-btn--primary' : 'lb-btn--ghost',
+                          )}
+                        >
+                          <span>Contact sales</span>
+                          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                        </a>
+                      ) : (
+                        <Link
+                          to={signedInHref}
+                          className={cn(
+                            'lb-btn lb-btn--sm mt-5 w-full',
+                            tier.highlighted ? 'lb-btn--primary' : 'lb-btn--ghost',
+                          )}
+                        >
+                          <span>{signedInLabel}</span>
+                          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+                        </Link>
+                      )
                     ) : action ? (
                       <Link
                         to={

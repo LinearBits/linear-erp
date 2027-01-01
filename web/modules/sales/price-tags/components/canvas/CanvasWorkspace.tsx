@@ -449,7 +449,6 @@ function Workspace({ focusMode, focusNodeId, onFocusedNode }: WorkspaceProps) {
       panOnDrag={[1, 2]}
       panOnScroll
       onlyRenderVisibleElements
-      proOptions={{ hideAttribution: true }}
       deleteKeyCode={null}
       // React Flow's arrow-key node moves skip undo; arrows nudge elements.
       disableKeyboardA11y

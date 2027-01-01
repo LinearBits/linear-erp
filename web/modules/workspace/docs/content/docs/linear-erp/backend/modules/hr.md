@@ -2,7 +2,7 @@
 sidebar_position: 1
 ---
 
-# Hr Module
+# HR Module
 
 Documentation for the `hr` backend module in **linear-erp**.
 
