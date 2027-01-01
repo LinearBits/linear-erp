@@ -1,4 +1,4 @@
-import { GitForkIcon, PlayIcon, Share2Icon, Trash2Icon } from 'lucide-react';
+import { GitForkIcon, PlayIcon, Share2Icon, StarIcon, Trash2Icon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { DataTableColumn } from '@erp/components/DataTable';
@@ -14,10 +14,10 @@ import { MANUAL_EVENT } from '../lib/stepKinds';
 import { EnabledSwitch } from '../components/EnabledSwitch';
 import { RunStatusChip } from '../components/RunStatusChip';
 import { WhenCell } from '../components/WhenCell';
+import { WorkflowRowMenu } from '../components/WorkflowCards';
 
 const NONE = <span className="text-ink3">—</span>;
 
-/** How the last run went, when, and how many of the last week's failed. */
 function LastRunCell({
   workflowId,
   workflowName,
@@ -79,17 +79,29 @@ function RowAction({
   );
 }
 
-/** Whether somebody can start the workflow from the list. */
 const startsByHand = (row: WorkflowRow) =>
   row.enabled && (row.trigger === '' || row.trigger === MANUAL_EVENT);
 
 export interface WorkflowColumnsContext {
   readonly moduleTitle: (module: string) => string;
-  /** The workflow whose switch is being saved. */
   readonly toggling: string | null;
-  readonly may: { readonly edit: boolean; readonly delete: boolean; readonly run: boolean };
+  readonly selected?: ReadonlySet<string> | undefined;
+  readonly pinned?: ReadonlySet<string> | undefined;
+  readonly may: {
+    readonly create?: boolean;
+    readonly edit: boolean;
+    readonly delete: boolean;
+    readonly run: boolean;
+  };
+  readonly onSelect?: ((id: string, checked: boolean) => void) | undefined;
+  readonly onPin?: ((id: string) => void) | undefined;
   readonly onToggle: (row: WorkflowRow, enabled: boolean) => void;
   readonly onRun: (row: WorkflowRow) => void;
+  readonly onDuplicate?: ((row: WorkflowRow) => void) | undefined;
+  readonly onExport?: ((row: WorkflowRow) => void) | undefined;
+  readonly onRename?: ((row: WorkflowRow) => void) | undefined;
+  readonly onCopyLink?: ((row: WorkflowRow) => void) | undefined;
+  readonly onViewRuns?: ((row: WorkflowRow) => void) | undefined;
   readonly onShare: (row: WorkflowRow) => void;
   readonly onDelete: (row: WorkflowRow) => void;
 }
@@ -97,25 +109,67 @@ export interface WorkflowColumnsContext {
 export function workflowColumns({
   moduleTitle,
   toggling,
+  selected,
+  pinned,
   may,
+  onSelect,
+  onPin,
   onToggle,
   onRun,
+  onDuplicate,
+  onExport,
+  onRename,
+  onCopyLink,
+  onViewRuns,
   onShare,
   onDelete,
 }: WorkflowColumnsContext): DataTableColumn<WorkflowRow>[] {
+  const fullMay = { create: Boolean(may.create), edit: may.edit, delete: may.delete };
   return [
     {
       key: 'name',
       header: 'Name',
       sortable: true,
-      render: (row) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate font-medium text-ink">{row.name}</span>
-          {row.description && (
-            <span className={cn(chromeText.xs, 'truncate text-ink3')}>{row.description}</span>
-          )}
-        </span>
-      ),
+      render: (row) => {
+        const isPinned = pinned?.has(row.id) === true;
+        return (
+          <span className="flex min-w-0 items-center gap-2">
+            {onSelect && (
+              <input
+                type="checkbox"
+                aria-label={`Select ${row.name}`}
+                checked={selected?.has(row.id) === true}
+                onClick={(event) => event.stopPropagation()}
+                onChange={(event) => onSelect(row.id, event.target.checked)}
+                className="size-3.5 shrink-0 rounded border-edge accent-accent"
+              />
+            )}
+            {onPin && (
+              <button
+                type="button"
+                aria-label={isPinned ? `Unpin ${row.name}` : `Pin ${row.name}`}
+                aria-pressed={isPinned}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPin(row.id);
+                }}
+                className={cn(
+                  'shrink-0 rounded p-0.5 hover:bg-panel2',
+                  isPinned ? 'text-warn' : 'text-ink3/50 hover:text-ink',
+                )}
+              >
+                <StarIcon className={cn('size-3', isPinned && 'fill-current')} aria-hidden="true" />
+              </button>
+            )}
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate font-medium text-ink">{row.name}</span>
+              {row.description && (
+                <span className={cn(chromeText.xs, 'truncate text-ink3')}>{row.description}</span>
+              )}
+            </span>
+          </span>
+        );
+      },
     },
     { key: 'starts', header: 'Starts', render: (row) => row.starts },
     {
@@ -212,6 +266,19 @@ export function workflowColumns({
               title="Delete"
               icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
               onRun={() => onDelete(row)}
+            />
+          )}
+          {onDuplicate && onExport && onRename && onCopyLink && onViewRuns && (
+            <WorkflowRowMenu
+              row={row}
+              may={fullMay}
+              onDuplicate={onDuplicate}
+              onExport={onExport}
+              onRename={onRename}
+              onCopyLink={onCopyLink}
+              onViewRuns={onViewRuns}
+              onShare={onShare}
+              onDelete={onDelete}
             />
           )}
         </span>
