@@ -89,9 +89,7 @@ function RegisterDisplay({ registerId }: { readonly registerId: string }) {
               }
               onClick={full.toggle}
             >
-              <span className="sr-only">
-                {full.active ? 'Leave full screen' : 'Full screen'}
-              </span>
+              <span className="sr-only">{full.active ? 'Leave full screen' : 'Full screen'}</span>
             </Btn>
           )}
         </>

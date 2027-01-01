@@ -184,9 +184,9 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat group/stat relative flex min-w-0 flex-col gap-1 border border-edge bg-panel px-3.5 py-3',
+        'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-1 border border-edge bg-panel px-3 py-2.5',
         to &&
-          'hover:border-border-control-hover hover:shadow-[var(--card-shadow-hover,none)] focus-within:outline-2 focus-within:outline-[var(--ring)]',
+          'hover:border-[var(--eh-line,var(--border-control-hover))] hover:shadow-[var(--card-shadow-hover,none)] focus-within:outline-2 focus-within:outline-[var(--ring)]',
         className,
       )}
     >
@@ -198,7 +198,7 @@ export function StatTile({
 export function StatTileSkeleton() {
   return (
     <div
-      className="erp-stat flex min-w-0 flex-col gap-2 border border-edge bg-panel px-3.5 py-3"
+      className="erp-stat flex h-full min-w-0 flex-col gap-2 border border-edge bg-panel px-3 py-2.5"
       aria-hidden="true"
     >
       <Skeleton className="h-3 w-2/3" />

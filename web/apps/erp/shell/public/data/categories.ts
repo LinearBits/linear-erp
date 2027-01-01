@@ -51,6 +51,19 @@ function getCategory(key: string): PublicCategory | undefined {
   return PUBLIC_CATEGORIES.find((c) => c.key === key);
 }
 
+const CATEGORY_ICON_TINT: Record<PublicCategoryKey, string> = {
+  sell: 'lb-tint-icon--amber',
+  operate: 'lb-tint-icon--sky',
+  finance: 'lb-tint-icon--emerald',
+  people: 'lb-tint-icon--violet',
+  service: 'lb-tint-icon--coral',
+  platform: 'lb-tint-icon--emerald',
+};
+
+export function getCategoryIconTint(key: PublicCategoryKey): string {
+  return CATEGORY_ICON_TINT[key];
+}
+
 export function getCategoryLabel(key: string): string {
   return getCategory(key)?.label ?? key;
 }

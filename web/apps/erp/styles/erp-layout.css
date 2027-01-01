@@ -1,8 +1,7 @@
 /*
- * Linear ERP chrome aligned to Supabase Studio's monochrome architectural
- * system: neutral charcoal/white surfaces, 1px hairline borders, and a single
- * restrained emerald brand accent (`--accent`). Category hue attributes remain
- * on hosts as semantic hooks without painting chrome in competing hues.
+ * Linear ERP chrome paired with Supabase Studio's architectural surfaces:
+ * clean charcoal/white cards, 1px hairline borders, and restrained OKLCH
+ * domain hues (`--eh-*`) for instant category scanning without visual noise.
  */
 
 /* ── Palette ─────────────────────────────────────────────────────────── */
@@ -11,38 +10,146 @@
   --eh: var(--accent);
   --eh-2: var(--accent-hover, var(--accent));
   --eh-ink: var(--accent-text, var(--accent));
-  --eh-soft: color-mix(in oklab, var(--accent) 6%, var(--surface-100, var(--surface)));
-  --eh-soft-2: var(--surface-200, var(--surface-2));
-  --eh-line: var(--border-control, var(--border));
-  --eh-contrast: var(--primary-solid-foreground, #ffffff);
-  --eh-grad: var(--accent);
+  --eh-soft: color-mix(in oklab, var(--eh) 8%, var(--surface-100, var(--surface)));
+  --eh-soft-2: color-mix(in oklab, var(--eh) 14%, var(--surface-100, var(--surface)));
+  --eh-line: color-mix(in oklab, var(--eh) 26%, var(--border-default, var(--border)));
+  --eh-contrast: var(--primary-solid-foreground, oklch(0.99 0 0));
+  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
 }
 
 :root.dark [data-erp-hue] {
   --eh: var(--accent);
   --eh-2: var(--accent-hover, var(--accent));
   --eh-ink: var(--accent-text, var(--accent));
-  --eh-soft: color-mix(in oklab, var(--accent) 9%, var(--surface-100, var(--surface)));
-  --eh-soft-2: var(--surface-200, var(--surface-2));
-  --eh-line: var(--border-control, var(--border));
-  --eh-contrast: var(--primary-solid-foreground, #0a0a0a);
+  --eh-soft: color-mix(in oklab, var(--eh-ink) 11%, var(--surface-100, var(--surface)));
+  --eh-soft-2: color-mix(in oklab, var(--eh-ink) 18%, var(--surface-100, var(--surface)));
+  --eh-line: color-mix(in oklab, var(--eh-ink) 28%, var(--border-default, var(--border)));
+  --eh-contrast: oklch(0.985 0.004 250);
+  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
 }
 
-/* Keep semantic status hue hooks distinct when explicitly scoped on cards. */
-[data-erp-hue='indigo'],
-[data-erp-hue='orange'],
-[data-erp-hue='rose'],
-[data-erp-hue='emerald'],
-[data-erp-hue='violet'],
-[data-erp-hue='sky'],
-[data-erp-hue='teal'],
-[data-erp-hue='slate'],
-[data-erp-hue='amber'],
-[data-erp-hue='lime'],
-[data-erp-hue='cyan'],
+/* Light-mode architectural domain palette. */
+[data-erp-hue='indigo'] {
+  --eh: oklch(0.51 0.185 264);
+  --eh-2: oklch(0.45 0.195 278);
+  --eh-ink: oklch(0.44 0.175 264);
+}
+[data-erp-hue='orange'] {
+  --eh: oklch(0.57 0.165 44);
+  --eh-2: oklch(0.51 0.17 32);
+  --eh-ink: oklch(0.49 0.155 44);
+}
+[data-erp-hue='rose'] {
+  --eh: oklch(0.54 0.175 14);
+  --eh-2: oklch(0.48 0.185 356);
+  --eh-ink: oklch(0.47 0.165 14);
+}
+[data-erp-hue='emerald'] {
+  --eh: oklch(0.52 0.145 156);
+  --eh-2: oklch(0.46 0.135 166);
+  --eh-ink: oklch(0.43 0.135 156);
+}
+[data-erp-hue='violet'] {
+  --eh: oklch(0.52 0.185 294);
+  --eh-2: oklch(0.46 0.195 306);
+  --eh-ink: oklch(0.45 0.175 294);
+}
+[data-erp-hue='sky'] {
+  --eh: oklch(0.54 0.145 232);
+  --eh-2: oklch(0.48 0.155 246);
+  --eh-ink: oklch(0.45 0.135 232);
+}
+[data-erp-hue='teal'] {
+  --eh: oklch(0.52 0.115 178);
+  --eh-2: oklch(0.46 0.11 192);
+  --eh-ink: oklch(0.43 0.105 178);
+}
+[data-erp-hue='slate'] {
+  --eh: oklch(0.47 0.03 255);
+  --eh-2: oklch(0.41 0.035 258);
+  --eh-ink: oklch(0.44 0.035 255);
+}
+[data-erp-hue='amber'] {
+  --eh: oklch(0.58 0.145 72);
+  --eh-2: oklch(0.52 0.15 58);
+  --eh-ink: oklch(0.47 0.13 68);
+}
+[data-erp-hue='lime'] {
+  --eh: oklch(0.55 0.145 128);
+  --eh-2: oklch(0.49 0.14 138);
+  --eh-ink: oklch(0.44 0.13 128);
+}
+[data-erp-hue='cyan'] {
+  --eh: oklch(0.54 0.12 206);
+  --eh-2: oklch(0.48 0.125 218);
+  --eh-ink: oklch(0.44 0.115 206);
+}
 [data-erp-hue='fuchsia'] {
-  --eh: var(--accent);
-  --eh-ink: var(--accent-text, var(--accent));
+  --eh: oklch(0.54 0.185 328);
+  --eh-2: oklch(0.48 0.19 342);
+  --eh-ink: oklch(0.46 0.175 328);
+}
+
+/* Dark-mode calibrated domain ink and matching gradient fills. */
+:root.dark [data-erp-hue='indigo'] {
+  --eh: oklch(0.55 0.175 264);
+  --eh-2: oklch(0.49 0.185 278);
+  --eh-ink: oklch(0.78 0.13 264);
+}
+:root.dark [data-erp-hue='orange'] {
+  --eh: oklch(0.58 0.16 44);
+  --eh-2: oklch(0.52 0.165 32);
+  --eh-ink: oklch(0.79 0.135 48);
+}
+:root.dark [data-erp-hue='rose'] {
+  --eh: oklch(0.56 0.17 14);
+  --eh-2: oklch(0.5 0.18 356);
+  --eh-ink: oklch(0.78 0.135 14);
+}
+:root.dark [data-erp-hue='emerald'] {
+  --eh: oklch(0.54 0.14 156);
+  --eh-2: oklch(0.48 0.135 166);
+  --eh-ink: oklch(0.79 0.135 156);
+}
+:root.dark [data-erp-hue='violet'] {
+  --eh: oklch(0.55 0.175 294);
+  --eh-2: oklch(0.49 0.185 306);
+  --eh-ink: oklch(0.79 0.125 294);
+}
+:root.dark [data-erp-hue='sky'] {
+  --eh: oklch(0.55 0.145 232);
+  --eh-2: oklch(0.49 0.155 246);
+  --eh-ink: oklch(0.79 0.12 228);
+}
+:root.dark [data-erp-hue='teal'] {
+  --eh: oklch(0.55 0.12 178);
+  --eh-2: oklch(0.49 0.115 192);
+  --eh-ink: oklch(0.79 0.11 178);
+}
+:root.dark [data-erp-hue='slate'] {
+  --eh: oklch(0.47 0.035 255);
+  --eh-2: oklch(0.4 0.04 258);
+  --eh-ink: oklch(0.8 0.025 250);
+}
+:root.dark [data-erp-hue='amber'] {
+  --eh: oklch(0.58 0.14 72);
+  --eh-2: oklch(0.52 0.145 58);
+  --eh-ink: oklch(0.81 0.135 76);
+}
+:root.dark [data-erp-hue='lime'] {
+  --eh: oklch(0.55 0.14 128);
+  --eh-2: oklch(0.49 0.135 138);
+  --eh-ink: oklch(0.81 0.135 130);
+}
+:root.dark [data-erp-hue='cyan'] {
+  --eh: oklch(0.55 0.125 206);
+  --eh-2: oklch(0.49 0.13 218);
+  --eh-ink: oklch(0.8 0.115 204);
+}
+:root.dark [data-erp-hue='fuchsia'] {
+  --eh: oklch(0.56 0.175 328);
+  --eh-2: oklch(0.5 0.185 342);
+  --eh-ink: oklch(0.79 0.135 328);
 }
 
 /* ── App frame + density ─────────────────────────────────────────────── */
@@ -148,6 +255,14 @@
 }
 :where(.erp-grid[data-align='start']) {
   align-items: start;
+}
+:where(.erp-grid:not([data-align='start'])) > li:has(> :is(.erp-card, article)) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+:where(.erp-grid:not([data-align='start'])) > li > :is(.erp-card, article) {
+  flex: 1 1 auto;
 }
 :where(.erp-columns) {
   display: grid;
@@ -302,15 +417,16 @@
   place-items: center;
   flex-shrink: 0;
   border-radius: var(--erp-tile-radius);
-  background: var(--surface-75, var(--surface-2));
-  border: 1px solid var(--border-muted, var(--border-default, var(--border)));
-  color: var(--foreground-light, var(--text-2));
+  background: var(--eh-soft, var(--surface-75, var(--surface-2)));
+  border: 1px solid var(--eh-line, var(--border-muted, var(--border-default, var(--border))));
+  color: var(--eh-ink, var(--foreground-light, var(--text-2)));
   box-shadow: var(--surface-rim, none);
 }
 .erp-chip--solid {
-  background: var(--surface-75, var(--surface-100));
-  color: var(--foreground, var(--text));
-  border: 1px solid var(--border-default, var(--border));
+  background: var(--eh, var(--surface-75, var(--surface-100)));
+  background-image: var(--eh-grad, none);
+  color: var(--eh-contrast, var(--foreground, var(--text)));
+  border: 1px solid color-mix(in oklab, var(--eh, var(--border)) 42%, transparent);
   box-shadow: var(--surface-rim, none);
 }
 .app-context__chip {
@@ -367,7 +483,7 @@
   align-items: center;
   gap: 0.375rem;
   margin-bottom: 0.375rem;
-  padding-inline: 0.375rem;
+  padding-inline: 0.25rem;
   color: var(--foreground-lighter, var(--text-2));
   font-family: var(--mono);
   font-size: max(0.75rem, 12px);
@@ -375,13 +491,23 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
+.erp-launcher__heading[data-erp-hue]::before,
+[data-erp-hue] .erp-launcher__heading:not(.erp-launcher__heading--plain)::before {
+  content: '';
+  width: 0.375rem;
+  height: 0.375rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--eh-ink, var(--foreground-lighter));
+}
 .erp-launcher__heading--plain {
   color: var(--text-2);
 }
 .erp-launcher__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-  gap: 0.375rem;
+  grid-template-columns: repeat(auto-fill, minmax(6.75rem, 1fr));
+  grid-auto-rows: 1fr;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -394,8 +520,9 @@
   height: 100%;
   flex-direction: column;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 0.375rem 0.625rem;
+  justify-content: flex-start;
+  gap: 0.4375rem;
+  padding: 0.625rem 0.5rem 0.5625rem;
   border: 1px solid transparent;
   border-radius: var(--erp-card-radius);
   color: var(--text);
@@ -414,40 +541,48 @@
   box-shadow: var(--card-shadow, none);
 }
 a.erp-launcher__tile:is(:hover, :focus-visible) {
-  border-color: var(--border-control-hover, var(--border));
+  border-color: color-mix(
+    in oklab,
+    var(--eh-line, var(--border-control-hover, var(--border))) 75%,
+    var(--border-strong, var(--border))
+  );
   background: color-mix(
     in oklab,
-    var(--surface-200, var(--surface-2)) 68%,
+    var(--surface-200, var(--surface-2)) 62%,
     var(--surface-100, var(--surface))
   );
   box-shadow: var(--card-shadow-hover, none);
 }
 a.erp-launcher__tile:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 .erp-launcher__tile[aria-current='page'] {
-  border-color: var(--border-default, var(--studio-line, var(--border)));
-  background: var(--studio-selected, var(--surface-200, var(--surface-2)));
+  border-color: var(--eh-line, var(--border-default, var(--studio-line, var(--border))));
+  background: var(--eh-soft, var(--studio-selected, var(--surface-200, var(--surface-2))));
 }
 .erp-launcher__icon {
   position: relative;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: var(--erp-tile-radius);
   transition:
-    transform 140ms ease,
-    box-shadow 140ms ease;
+    transform 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    border-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
   border-color: var(--eh-line);
+  background: var(--eh-soft-2, var(--eh-soft));
+  transform: translateY(-1px);
 }
 a.erp-launcher__tile:active .erp-launcher__icon {
   box-shadow: none;
   transform: scale(0.96);
 }
 .erp-launcher__glyph {
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.25rem;
+  height: 1.25rem;
 }
 .erp-launcher__label {
   display: -webkit-box;
@@ -523,6 +658,11 @@ a.erp-launcher__tile:active .erp-launcher__icon {
 }
 .erp-launcher__tile--locked {
   color: var(--text-2);
+}
+.erp-launcher__tile--locked .erp-chip {
+  background: var(--surface-75, var(--surface-2));
+  border-color: var(--border-muted, var(--border-default, var(--border)));
+  color: var(--text-3, var(--foreground-lighter));
 }
 .erp-launcher__lock {
   position: absolute;

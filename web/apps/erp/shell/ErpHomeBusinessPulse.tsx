@@ -8,7 +8,7 @@ import {
   TrendingUpIcon,
   UsersIcon,
 } from 'lucide-react';
-import { areBackendCodesEnabled } from '@linearbits/sdk';
+import { areBackendCodesEnabled, hueForCategory, type ModuleHue } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { shapeReceivables, type RawFinanceMetrics } from '@erp/kit/insightsMetrics';
@@ -150,6 +150,7 @@ export default function ErpHomeBusinessPulse({
       readonly label: string;
       readonly value: string;
       readonly hint?: string | undefined;
+      readonly hue: ModuleHue;
     }> = [];
 
     if (canQueryDashboard && (!settled || kpi !== null || metrics?.revenue !== undefined)) {
@@ -166,6 +167,7 @@ export default function ErpHomeBusinessPulse({
           kpi && ordersCount > 0
             ? `${formatCount(ordersCount)} ${ordersCount === 1 ? 'order' : 'orders'} · Avg ${formatMoney(avgOrder, currency)}`
             : 'Sales & order intake',
+        hue: hueForCategory('Sales'),
       });
     }
 
@@ -182,6 +184,7 @@ export default function ErpHomeBusinessPulse({
         label: 'Open orders',
         value: metrics ? formatCount(pending) : '—',
         hint: pending > 0 ? 'Pending fulfillment' : 'Fulfillment queue clear',
+        hue: hueForCategory('Operations'),
       });
     }
 
@@ -198,6 +201,7 @@ export default function ErpHomeBusinessPulse({
         label: 'Low stock items',
         value: metrics ? formatCount(lowStock) : '—',
         hint: lowStock > 0 ? 'At or below reorder level' : 'None at their reorder level',
+        hue: hueForCategory('Operations'),
       });
     }
 
@@ -214,6 +218,7 @@ export default function ErpHomeBusinessPulse({
             ? `${formatMoney(receivables.overdue, moneyCurrency)} overdue`
             : `${Math.round(receivables.collectionRate)}% collected`
           : 'Invoices & collections',
+        hue: hueForCategory('Finance'),
       });
     } else if (
       canQueryDashboard &&
@@ -228,6 +233,7 @@ export default function ErpHomeBusinessPulse({
         label: 'Customers',
         value: metrics ? formatCount(customers) : '—',
         hint: 'Active directory accounts',
+        hue: hueForCategory('Customers'),
       });
     }
 
@@ -267,6 +273,7 @@ export default function ErpHomeBusinessPulse({
           label={card.label}
           value={card.value}
           hint={card.hint}
+          hue={card.hue}
         />
       ))}
     </ErpHomePulse>

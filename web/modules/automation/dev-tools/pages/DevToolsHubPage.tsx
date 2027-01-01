@@ -14,21 +14,20 @@ const REFERENCE = [TOOLS.uuidGuide] as const;
 function ToolLinks({
   tools,
   label,
-  fit = false,
 }: {
   readonly tools: readonly ToolMeta[];
   readonly label: string;
-  readonly fit?: boolean;
 }) {
   return (
-    <ErpGrid as="ul" min="15rem" label={label} fit={fit}>
+    <ErpGrid as="ul" min="20rem" label={label}>
       {tools.map((tool) => (
-        <li key={tool.path} className="min-w-0">
+        <li key={tool.path} className="flex min-w-0 flex-col">
           <HubLink
             to={erpModulePath(DEV_TOOLS_MODULE_ID, tool.path)}
             icon={tool.icon}
             title={tool.title}
             hint={tool.description}
+            hue={label === 'Developer tools' ? 'teal' : 'indigo'}
           />
         </li>
       ))}
@@ -103,12 +102,12 @@ export default function DevToolsHubPage() {
             padded
             landmark
           >
-            <ToolLinks tools={tools} label="Developer tools" fit />
+            <ToolLinks tools={tools} label="Developer tools" />
           </ErpSection>
         )}
         {guides.length > 0 && (
           <ErpSection title="Reference" icon={BookOpenIcon} count={guides.length} padded landmark>
-            <ToolLinks tools={guides} label="Reference guides" fit />
+            <ToolLinks tools={guides} label="Reference guides" />
           </ErpSection>
         )}
       </ErpStack>

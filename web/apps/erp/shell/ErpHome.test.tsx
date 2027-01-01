@@ -272,4 +272,21 @@ describe('ErpHome', () => {
     localStorage.removeItem('lb:erp-home-view');
     localStorage.removeItem('lb:erp-home-personal-banner');
   });
+
+  it('opens the workspace creation sheet directly from the Home banner', () => {
+    localStorage.removeItem('lb:erp-home-personal-banner');
+    mocks.canLaunchPlatformAdmin = true;
+    renderHome();
+
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+    expect(screen.queryByLabelText('Business name')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create company workspace' }));
+    expect(screen.getByRole('dialog', { name: 'New workspace' })).toBeTruthy();
+    expect(screen.getByLabelText('Business name')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
+    localStorage.removeItem('lb:erp-home-personal-banner');
+  });
 });

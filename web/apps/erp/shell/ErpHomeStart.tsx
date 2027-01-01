@@ -7,6 +7,7 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { hueForCategory } from '@linearbits/sdk';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -18,13 +19,14 @@ interface StartTile {
   readonly icon: LucideIcon;
   readonly title: string;
   readonly hint: string;
+  readonly category: 'Sales' | 'People';
   /** Somebody is waiting for this. */
   readonly waiting?: boolean;
 }
 
 const WAITING = {
-  till: { icon: ShieldCheckIcon, hint: 'A cashier is waiting for your answer' },
-  leave: { icon: CalendarCheckIcon, hint: 'Waiting for your decision' },
+  till: { icon: ShieldCheckIcon, hint: 'A cashier is waiting for your answer', category: 'Sales' },
+  leave: { icon: CalendarCheckIcon, hint: 'Waiting for your decision', category: 'People' },
 } as const;
 
 /** Where this person's day starts: what waits for them, the till, and their own hours and leave. */
@@ -44,6 +46,7 @@ export function useStartTiles(): readonly StartTile[] {
       icon: ShoppingBagIcon,
       title: 'Sell',
       hint: 'Open the till and ring up a sale',
+      category: 'Sales',
     });
   }
   if (can('pos:approve') && open('pos', 'tills')) {
@@ -52,6 +55,7 @@ export function useStartTiles(): readonly StartTile[] {
       icon: WalletIcon,
       title: 'Open tills',
       hint: 'Who is selling, and closing a drawer',
+      category: 'Sales',
     });
   }
   if (open('hr', 'me')) {
@@ -60,6 +64,7 @@ export function useStartTiles(): readonly StartTile[] {
       icon: CircleUserIcon,
       title: 'My work',
       hint: 'Clock in, shifts, leave, and payslips',
+      category: 'People',
     });
   }
   return tiles;
@@ -69,30 +74,31 @@ export function ErpHomeStart() {
   const tiles = useStartTiles();
   if (!tiles.length) return null;
   return (
-    <section aria-labelledby="erp-home-start" className="flex flex-col gap-2.5">
+    <section aria-labelledby="erp-home-start" className="flex flex-col gap-2">
       <h2 id="erp-home-start" className="heading-meta text-foreground-light">
         Start here
       </h2>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-        {tiles.map(({ href, icon: Icon, title, hint, waiting }) => (
+        {tiles.map(({ href, icon: Icon, title, hint, category, waiting }) => (
           <li key={href}>
             <ErpScreenLink
               href={href}
+              data-erp-hue={hueForCategory(category)}
               className={cn(
-                'erp-card group flex h-full min-h-16 items-center gap-3 border px-4 py-3 active:scale-[0.99]',
+                'erp-card group flex h-full min-h-14 items-center gap-3 border px-3 py-2.5 active:scale-[0.99]',
                 waiting && 'border-border-brand',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'grid size-9 shrink-0 place-items-center rounded-[var(--erp-tile-radius)] border shadow-[var(--surface-rim,none)] transition-[border-color,color,background-color] duration-150',
+                  'erp-chip size-8 shrink-0 transition-[border-color,color,background-color] duration-150',
                   waiting
                     ? 'border-border-brand bg-primary-solid text-primary-solid-foreground'
-                    : 'border-border-muted bg-surface-75 text-foreground-light group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]',
+                    : 'group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]',
                 )}
               >
-                <Icon className="size-[18px]" strokeWidth={1.6} />
+                <Icon className="size-4" strokeWidth={1.6} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[14px] leading-snug font-medium tracking-[-0.01em] text-foreground">

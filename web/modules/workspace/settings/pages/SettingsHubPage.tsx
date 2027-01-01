@@ -90,26 +90,35 @@ interface CardDef {
 
 const GROUPS: readonly {
   readonly id: CardDef['group'];
+  readonly hue: 'indigo' | 'emerald' | 'sky' | 'teal' | 'violet';
   readonly title: string;
   readonly hint: string;
 }[] = [
-  { id: 'business', title: 'Your business', hint: 'The company, its apps and the first steps.' },
+  {
+    id: 'business',
+    hue: 'indigo',
+    title: 'Your business',
+    hint: 'The company, its apps and the first steps.',
+  },
   {
     id: 'operations',
+    hue: 'emerald',
     title: 'Money, stock and the till',
     hint: 'The rules every sale, receipt and posting follows.',
   },
   {
     id: 'modules',
+    hue: 'sky',
     title: 'Module settings',
     hint: 'Terms, numbering, approvals and pay for each app.',
   },
   {
     id: 'automation',
+    hue: 'teal',
     title: 'Templates and automation',
     hint: 'Printed documents, starter packs and business rules.',
   },
-  { id: 'you', title: 'You', hint: 'Only you see these.' },
+  { id: 'you', hue: 'violet', title: 'You', hint: 'Only you see these.' },
 ];
 
 /**
@@ -552,6 +561,7 @@ export default function SettingsHubPage() {
               <ErpSection
                 key={group.id}
                 id={`settings-${group.id}`}
+                hue={group.hue}
                 title={group.title}
                 description={group.hint}
                 count={inGroup.length}

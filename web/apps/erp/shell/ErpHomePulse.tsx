@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ArrowRightIcon, type LucideIcon } from 'lucide-react';
-import { hueForCategory } from '@linearbits/sdk';
+import { hueForCategory, type ModuleHue } from '@linearbits/sdk';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { ErpGrid } from '@erp/components/PageKitLayout';
 import { ErpScreenLink } from './ErpScreenLink';
@@ -62,33 +62,36 @@ export function ErpHomePulseCard({
   label,
   value,
   hint,
+  hue,
 }: {
   readonly icon: LucideIcon;
   readonly href: string;
   readonly label: string;
   readonly value: string;
   readonly hint?: string | undefined;
+  readonly hue?: ModuleHue | undefined;
 }) {
   return (
     <ErpScreenLink
       href={href}
-      className="erp-card group flex min-w-0 flex-col justify-between gap-3 border p-4 active:scale-[0.99]"
+      data-erp-hue={hue}
+      className="erp-card group flex h-full min-w-0 flex-col justify-between gap-2 border p-3 active:scale-[0.99]"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="heading-meta truncate text-foreground-lighter">{label}</span>
         <span
           aria-hidden="true"
-          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
+          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]"
         >
           <Icon className="size-3.5" strokeWidth={1.6} />
         </span>
       </div>
       <div className="min-w-0">
-        <span className="block text-2xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums">
+        <span className="block text-xl leading-tight font-semibold tracking-[-0.025em] text-foreground tabular-nums">
           {value}
         </span>
         {hint && (
-          <span className={cn(chromeText.xs, 'mt-1 block truncate text-foreground-light')}>
+          <span className={cn(chromeText.xs, 'mt-0.5 block truncate text-foreground-light')}>
             {hint}
           </span>
         )}

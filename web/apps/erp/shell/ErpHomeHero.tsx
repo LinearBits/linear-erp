@@ -59,17 +59,14 @@ export function ErpHomeHero({
   return (
     <section
       data-erp-hue={hueForName(displayName)}
-      className="grid grid-cols-1 items-center gap-6 border-b border-border-default pb-6 lg:grid-cols-[minmax(0,1fr)_auto]"
+      className="grid grid-cols-1 items-center gap-4 border-b border-border-default pb-4 lg:grid-cols-[minmax(0,1fr)_auto]"
       aria-label="Workspace"
     >
-      <div className="flex min-w-0 flex-col gap-5">
-        <div className="flex min-w-0 items-center gap-4">
-          <span
-            aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-base font-medium text-foreground"
-          >
+      <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span aria-hidden="true" className="erp-chip size-10 shrink-0 text-sm font-semibold">
             {isPersonalMode ? (
-              <Building2Icon className="size-5 text-foreground-light" strokeWidth={1.5} />
+              <Building2Icon className="size-4.5" strokeWidth={1.6} />
             ) : (
               initialsOf(displayName)
             )}
@@ -83,7 +80,7 @@ export function ErpHomeHero({
                 day: 'numeric',
               })}
             </p>
-            <h2 className="mt-0.5 text-3xl leading-tight font-medium tracking-tight text-foreground">
+            <h2 className="mt-0.5 text-2xl leading-tight font-medium tracking-tight text-foreground sm:text-[1.65rem]">
               {displayName}
             </h2>
             <p
@@ -109,17 +106,17 @@ export function ErpHomeHero({
         <div
           role="group"
           aria-label="Workspace totals"
-          className="flex flex-wrap items-center gap-x-10 gap-y-4"
+          className="flex flex-wrap items-center gap-x-8 gap-y-3"
         >
           <Link
             to={ERP_PATHS.apps}
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)]',
+              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)]',
             )}
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <LayoutGridIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <span className="erp-chip size-9 transition-colors group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)]">
+              <LayoutGridIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
             </span>
             <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Modules on</span>
@@ -143,12 +140,12 @@ export function ErpHomeHero({
             type="button"
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)] text-start',
+              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)] text-start',
             )}
             onClick={onOpenPalette}
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
+              <SearchIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
             </span>
             <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Screens</span>
@@ -162,13 +159,13 @@ export function ErpHomeHero({
             type="button"
             className={cn(
               focusRing,
-              'group flex min-w-0 items-center gap-3 rounded-[var(--radius)] text-start disabled:opacity-75',
+              'group flex min-w-0 items-center gap-2.5 rounded-[var(--radius)] text-start disabled:opacity-75',
             )}
             disabled={pinnedCount === 0}
             onClick={onFocusPinned}
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
-              <PinIcon aria-hidden="true" className="size-4" strokeWidth={1.5} />
+            <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:bg-surface-200 group-hover:text-foreground">
+              <PinIcon aria-hidden="true" className="size-4" strokeWidth={1.6} />
             </span>
             <span className="min-w-0">
               <span className="heading-meta block text-foreground-lighter">Pinned</span>

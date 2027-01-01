@@ -27,6 +27,23 @@ body,
   font-family: var(--sans);
 }
 
+:root {
+  --z-chrome: 40;
+  --z-dropdown: 60;
+  --z-overlay: 80;
+  --z-menu: 95;
+  --z-modal: 220;
+  --z-tour: 225;
+  --z-checkout: 230;
+  --z-auth: 240;
+  --z-toast: 300;
+  --z-popover: 400;
+  --z-escape: 1200;
+  --z-scrim-escape: 1300;
+  --z-drag: 9999;
+  --z-recording: 10000;
+}
+
 @supports (height: 100dvh) {
   html,
   body,

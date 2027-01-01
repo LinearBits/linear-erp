@@ -78,9 +78,9 @@ function AppRow({
   return (
     <li
       className={cn(
-        'flex min-w-0 flex-col gap-3 p-[var(--erp-panel-pad,0.75rem)]',
+        'flex min-w-0 flex-col gap-2.5 p-[var(--erp-panel-pad,0.75rem)]',
         layout === 'grid'
-          ? 'erp-card h-full border p-4'
+          ? 'erp-card h-full border p-3.5'
           : 'sm:flex-row sm:items-center sm:justify-between',
       )}
     >
@@ -104,7 +104,7 @@ function AppRow({
           )}
         </h3>
         {app.description && (
-          <p className={cn(chromeText.xs, 'text-ink3 [overflow-wrap:anywhere]')}>
+          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3 [overflow-wrap:anywhere]')}>
             {app.description}
           </p>
         )}
@@ -113,6 +113,7 @@ function AppRow({
         <div
           className={cn(
             'flex flex-wrap items-center gap-1.5',
+            layout === 'grid' && 'mt-auto pt-1',
             layout === 'list' && 'sm:justify-end',
           )}
           data-print="hide"

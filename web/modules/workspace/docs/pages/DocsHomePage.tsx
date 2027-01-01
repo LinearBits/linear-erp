@@ -50,10 +50,7 @@ const GROUPS = DOC_GROUPS.map((group) => {
 function SectionIcon({ section }: { readonly section: DocSection }) {
   const Icon = section.icon;
   return (
-    <span
-      aria-hidden="true"
-      className="erp-chip erp-chip--solid grid size-8 shrink-0 place-items-center"
-    >
+    <span aria-hidden="true" className="erp-chip grid size-8 shrink-0 place-items-center">
       <Icon className="size-4" />
     </span>
   );
@@ -70,7 +67,7 @@ function SectionCard({
   const first = order[0];
   const shown = everyPage ? order : order.slice(0, PREVIEW_PAGES);
   return (
-    <article className="erp-card flex h-full flex-col border p-4 motion-reduce:transition-none">
+    <article className="erp-card flex h-full flex-col border p-3.5 motion-reduce:transition-none">
       <header className="flex items-start gap-2.5">
         <SectionIcon section={section} />
         <div className="min-w-0 flex-1">
@@ -92,7 +89,7 @@ function SectionCard({
         </div>
       </header>
       <p className={cn(chromeText.xs, 'mt-2 text-ink2')}>{section.blurb}</p>
-      <ul className="mt-2 flex flex-col gap-0.5">
+      <ul className="mt-2.5 flex flex-col gap-1 border-t border-border-muted/60 pt-2">
         {shown.map((id) => (
           <li key={id}>
             <Link
@@ -100,7 +97,7 @@ function SectionCard({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'block truncate rounded-sm text-[var(--eh-ink)] hover:underline',
+                'inline-block max-w-full truncate rounded-sm font-medium text-accent-text underline decoration-border-strong/60 underline-offset-2 transition-colors hover:decoration-current',
               )}
             >
               {docEntry(id)?.title ?? id}
@@ -176,12 +173,12 @@ export default function DocsHomePage() {
       description="How the Linear ERP is built: its architecture and every backend module."
     >
       <ErpStack>
-        <section className="relative overflow-hidden rounded-[var(--radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-[calc(var(--hpad,1rem)*1.25)] py-[calc(var(--erp-section-gap,1.25rem)*1.25)]">
+        <section className="relative overflow-hidden rounded-[var(--erp-card-radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-4 py-4 sm:px-5 sm:py-5">
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 h-1 bg-[image:var(--eh-grad)]"
+            className="absolute inset-x-0 top-0 h-1 [background:var(--eh-grad)]"
           />
-          <h2 className="text-[1.5rem] font-bold tracking-tight text-ink">
+          <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-[1.35rem]">
             Linear ERP Documentation
           </h2>
           <p className={cn(chromeText.sm, 'mt-1 max-w-[60ch] text-ink2')}>
@@ -190,7 +187,7 @@ export default function DocsHomePage() {
           </p>
           <div
             data-print="hide"
-            className="mt-[var(--erp-section-gap,1rem)] flex flex-wrap items-center gap-[var(--erp-gap,0.75rem)]"
+            className="mt-3.5 flex flex-wrap items-center gap-[var(--erp-gap,0.75rem)]"
           >
             <SearchField className="w-full max-w-md" />
             <Link
@@ -198,14 +195,14 @@ export default function DocsHomePage() {
               className={cn(
                 focusRing,
                 chromeText.sm,
-                'inline-flex items-center gap-1.5 rounded-[var(--radius)] bg-[image:var(--eh-grad)] px-3 py-1.5 font-semibold text-[var(--eh-contrast)] shadow-sm hover:opacity-95',
+                'inline-flex items-center gap-1.5 rounded-[var(--radius)] [background:var(--eh-grad)] px-3 py-1.5 font-semibold text-[var(--eh-contrast)] shadow-sm transition-opacity hover:opacity-95 active:scale-[0.98]',
               )}
             >
               Start with the backend
               <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
             </Link>
           </div>
-          <p className={cn(chromeText.xs, 'mt-3 flex items-center gap-1 text-ink3')}>
+          <p className={cn(chromeText.xs, 'mt-2.5 flex items-center gap-1 text-ink3')}>
             <SearchIcon aria-hidden="true" className="size-3" data-print="hide" />
             {countOf(DOC_CATALOG.length, 'page')} across {countOf(DOC_SECTIONS.length, 'section')}.{' '}
             <span data-print="hide">Press / to search.</span>
@@ -241,7 +238,7 @@ export default function DocsHomePage() {
             resetKeys={[view, everyPage]}
           >
             {view === 'cards' ? (
-              <ErpGrid as="ul" min="18rem" label={`${group} sections`} fit>
+              <ErpGrid as="ul" min="21rem" label={`${group} sections`}>
                 {sections.map((section) => (
                   <li key={section.id}>
                     <SectionCard section={section} everyPage={everyPage} />

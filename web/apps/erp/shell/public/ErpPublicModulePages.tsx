@@ -12,7 +12,12 @@ import { Button, Chip, chromeText, cn, EmptyState, TextInput } from '@linearbits
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { LandingSectionHeader } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { PUBLIC_CATEGORIES, getCategoryLabel, type PublicCategoryKey } from './data/categories';
+import {
+  PUBLIC_CATEGORIES,
+  getCategoryIconTint,
+  getCategoryLabel,
+  type PublicCategoryKey,
+} from './data/categories';
 import { getFeatureBySlug, getFeaturesForModule } from './data/features';
 import {
   PUBLIC_MODULES,
@@ -179,12 +184,17 @@ export function PublicProductOverviewPage() {
                         <Link
                           key={mod.id}
                           to={`/erp/product/${mod.slug}`}
-                          className="lb-card lb-card--interactive group flex flex-col justify-between gap-3 p-4"
+                          className="lb-card lb-card--interactive group flex h-full flex-col justify-between gap-2.5 p-3.5"
                         >
-                          <div className="space-y-2">
+                          <div className="space-y-1.5">
                             <div className="flex items-center justify-between gap-2">
                               <span className="inline-flex items-center gap-2">
-                                <span className="grid size-8 place-items-center rounded-lg border border-border-default bg-surface-75 text-accent">
+                                <span
+                                  className={cn(
+                                    'grid size-8 place-items-center rounded-lg border',
+                                    getCategoryIconTint(mod.category),
+                                  )}
+                                >
                                   <Icon className="size-4" aria-hidden="true" />
                                 </span>
                                 <h3 className="text-sm font-semibold text-foreground group-hover:text-accent">
@@ -205,7 +215,7 @@ export function PublicProductOverviewPage() {
                             <span>{mod.highlights[0]}</span>
                             {featureCount > 0 && (
                               <span className="font-semibold text-accent">
-                                {featureCount} capabilities
+                                {featureCount} {featureCount === 1 ? 'capability' : 'capabilities'}
                               </span>
                             )}
                           </div>

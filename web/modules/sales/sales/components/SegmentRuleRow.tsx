@@ -12,12 +12,16 @@ export interface SegmentChoices {
 }
 
 function Select({
+  id,
+  name,
   label,
   value,
   options,
   disabled,
   onChange,
 }: {
+  readonly id: string;
+  readonly name: string;
   readonly label: string;
   readonly value: string;
   readonly options: readonly ChipChoice[];
@@ -27,6 +31,8 @@ function Select({
   const known = options.some((o) => o.value === value);
   return (
     <select
+      id={id}
+      name={name}
       aria-label={label}
       className={cn(INPUT_CLS, 'erp-select')}
       value={value}

@@ -12,6 +12,7 @@ import {
   popoverMenuItemClass,
   usePopoverMenu,
 } from '@linearbits/design/ui/popoverMenu';
+import { hueForName, initialsOf } from '@linearbits/sdk';
 import { Btn, Chip, chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
 import { humanize } from '@erp/kit/entity';
@@ -110,21 +111,30 @@ export function WorkspaceCard({
           : 'border-border-default hover:border-border-control-hover hover:bg-surface-200/30 hover:shadow-[var(--card-shadow-hover,none)]',
       )}
     >
-      <div className={cn('flex min-w-0 flex-1 flex-col gap-2.5', isList ? 'px-5 py-4' : 'p-5')}>
-        <header className="flex min-w-0 items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="m-0 text-[15px] font-medium leading-snug text-foreground [overflow-wrap:anywhere]">
-                {workspace.tenantName}
-              </h2>
-              {active && <Chip tone="accent">Active</Chip>}
-              {workspace.subscriptionPlan && (
-                <Chip tone="muted">{humanize(workspace.subscriptionPlan)}</Chip>
-              )}
+      <div className={cn('flex min-w-0 flex-1 flex-col gap-2.5', isList ? 'px-4 py-3.5' : 'p-4')}>
+        <header className="flex min-w-0 items-start justify-between gap-2.5">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+            <span
+              aria-hidden="true"
+              data-erp-hue={hueForName(workspace.tenantName)}
+              className="erp-chip size-8 shrink-0 text-[12px] font-semibold"
+            >
+              {initialsOf(workspace.tenantName)}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <h2 className="m-0 text-[15px] leading-snug font-medium text-foreground [overflow-wrap:anywhere]">
+                  {workspace.tenantName}
+                </h2>
+                {active && <Chip tone="accent">Active</Chip>}
+                {workspace.subscriptionPlan && (
+                  <Chip tone="muted">{humanize(workspace.subscriptionPlan)}</Chip>
+                )}
+              </div>
+              <p className="mt-0.5 mb-0 text-[12px] text-foreground-lighter [overflow-wrap:anywhere]">
+                {metadataLine}
+              </p>
             </div>
-            <p className="mt-1 mb-0 text-[12px] text-foreground-lighter [overflow-wrap:anywhere]">
-              {metadataLine}
-            </p>
           </div>
           <button
             tabIndex={0}
@@ -247,8 +257,8 @@ export function WorkspaceCard({
 
       <div
         className={cn(
-          'flex items-center justify-end gap-2 px-5 pb-4',
-          isList && 'pt-0 @[45rem]/erp-directory:py-4',
+          'flex items-center justify-end gap-2 px-4 pb-3.5',
+          isList && 'pt-0 @[45rem]/erp-directory:py-3.5',
         )}
       >
         <Btn

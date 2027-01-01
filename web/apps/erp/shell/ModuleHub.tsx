@@ -81,14 +81,14 @@ function SurfaceTile({
   return (
     <li
       className={cn(
-        'erp-card group relative flex min-w-0 flex-col border transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-border-control-hover hover:shadow-[var(--card-shadow-hover,none)] motion-reduce:transition-none',
-        compact ? 'gap-1.5 p-3' : 'gap-2.5 p-4',
+        'erp-card group relative flex h-full min-w-0 flex-col border transition-[border-color,background-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-[var(--eh-line,var(--border-control-hover))] hover:shadow-[var(--card-shadow-hover,none)] motion-reduce:transition-none',
+        compact ? 'gap-1.5 p-2.5' : 'gap-2 p-3.5',
       )}
     >
       <div className="flex items-start gap-2.5">
         <span
           aria-hidden="true"
-          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft)] group-hover:text-[var(--eh-ink)]"
+          className="erp-chip size-7 transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--eh-line)] group-hover:bg-[var(--eh-soft-2)] group-hover:text-[var(--eh-ink)]"
         >
           <DatabaseIcon className="size-3.5" strokeWidth={1.6} />
         </span>
@@ -401,21 +401,27 @@ export function ModuleHub({ module }: { readonly module: PlatformModule }) {
                             href={screen.href}
                             className={cn(
                               focusRing,
-                              'erp-card flex h-full items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors hover:border-border-control-hover',
+                              'erp-card group flex h-full items-center gap-2 rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 px-2.5 py-2 transition-colors',
                             )}
                           >
-                            <span aria-hidden="true" className="erp-chip erp-chip--solid size-6">
-                              <Icon className="size-3.5" />
+                            <span
+                              aria-hidden="true"
+                              className="erp-chip size-7 transition-colors group-hover:bg-[var(--eh-soft-2)]"
+                            >
+                              <Icon className="size-3.5" strokeWidth={1.6} />
                             </span>
                             <span
                               className={cn(
                                 chromeText.sm,
-                                'min-w-0 flex-1 truncate font-semibold text-ink',
+                                'min-w-0 flex-1 truncate font-medium text-ink',
                               )}
                             >
                               {screen.label}
                             </span>
-                            <ArrowRightIcon aria-hidden="true" className="size-3.5 text-ink3" />
+                            <ArrowRightIcon
+                              aria-hidden="true"
+                              className="size-3.5 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--eh-ink)] rtl:-scale-x-100"
+                            />
                           </ErpScreenLink>
                         </li>
                       );
