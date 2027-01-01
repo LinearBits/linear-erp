@@ -42,6 +42,7 @@ import { DataTable } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -265,6 +266,15 @@ function CountReview({ id }: { readonly id: string }) {
       }
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'inventory.adjustment_policy',
+              title: 'Stock adjustment policy',
+            }}
+          >
+            Adjustment policy flow
+          </LogicFlowButton>
           {awaiting && chained && (
             <TextLink to={erpModulePath('operations', 'approvals')} size="sm">
               Waiting for approval: decide it in Approvals

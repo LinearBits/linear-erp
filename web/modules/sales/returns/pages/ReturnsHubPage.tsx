@@ -22,8 +22,10 @@ import { useOwnBranches } from '@erp/hooks/useRoleView';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { NewButton } from '@erp/components/NewButton';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import {
@@ -213,6 +215,16 @@ export default function ReturnsHubPage() {
       description="Return authorizations waiting for review, refunds given at the till, and where each return came from."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'rma.eligibility_policy',
+              title: 'RMA eligibility policy',
+            }}
+          >
+            Return policy flow
+          </LogicFlowButton>
+          <RecordAutomationBar entity="RmaRequest" />
           <RefreshButton
             loading={
               board.loading || refunds.loading || returnMetrics.loading || pendingRefunds.loading

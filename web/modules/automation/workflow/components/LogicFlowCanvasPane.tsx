@@ -271,6 +271,7 @@ export function LogicFlowCanvasPane({
             graph={activeGraph}
             selectedId={selectedId}
             words={known}
+            inputWords={words}
             trace={shownTrace && shownTrace.length > 0 ? shownTrace : null}
             onSelect={setSelectedId}
           />

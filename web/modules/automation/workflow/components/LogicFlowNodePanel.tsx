@@ -106,15 +106,19 @@ export function LogicFlowNodePanel({
   graph,
   selectedId,
   words,
+  inputWords,
   trace,
   onSelect,
 }: {
   readonly graph: DecisionGraph;
   readonly selectedId: string | null;
   readonly words: RuleVocabulary;
+  /** Original rule vocabulary without downstream table outputs, for the Start node. */
+  readonly inputWords?: RuleVocabulary | undefined;
   readonly trace: readonly TraceStep[] | null;
   readonly onSelect: (id: string | null) => void;
 }) {
+  const startWords = inputWords ?? words;
   const ordered = stepsInOrder(graph);
   const node = selectedId ? graph.nodes.find((n) => n.id === selectedId) ?? null : null;
   const stepTrace = node && trace ? trace.find((t) => t.nodeId === node.id) : undefined;
@@ -209,11 +213,11 @@ export function LogicFlowNodePanel({
       {node.kind === 'request' && (
         <div className="space-y-1.5">
           <h4 className={cn(chromeText.xs, 'm-0 font-semibold text-ink2')}>Inputs received</h4>
-          {words.readByPath.size === 0 ? (
+          {startWords.readByPath.size === 0 ? (
             <p className={cn(chromeText.xs, 'm-0 text-ink3')}>No declared inputs.</p>
           ) : (
             <ul className="m-0 list-none space-y-1 p-0">
-              {[...words.readByPath.keys()].slice(0, 24).map((path) => (
+              {[...startWords.readByPath.keys()].slice(0, 24).map((path) => (
                 <li
                   key={path}
                   className={cn(
@@ -222,7 +226,7 @@ export function LogicFlowNodePanel({
                     'border border-edge bg-panel px-2 py-1 text-ink',
                   )}
                 >
-                  {readLabel(words, path)}
+                  {readLabel(startWords, path)}
                 </li>
               ))}
             </ul>

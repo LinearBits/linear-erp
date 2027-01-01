@@ -5,7 +5,7 @@ import {
 } from 'react';
 import { Link } from 'react-router-dom';
 import { GitForkIcon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { Btn, Button, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useAutomationAccess } from './automationAccess';
 import { ruleStudioPath, workflowDesignerPath, workflowRunPath } from './automationPaths';
@@ -123,22 +123,57 @@ export function LogicFlowButton({
   if (!ignoreAccess && !canOpenLogicFlowTarget(target, access)) return null;
   if (!flow.available) return null;
   const open = push ? flow.pushLogicFlow : flow.openLogicFlow;
+  const resolvedTitle =
+    title ?? (target.title ? `View logic flow: ${target.title}` : 'View logic flow');
+  if (push) {
+    return (
+      <Btn
+        type="button"
+        size={size}
+        variant={variant}
+        aria-label={label}
+        title={resolvedTitle}
+        className={className}
+        icon={icon ?? <GitForkIcon className="size-3" aria-hidden="true" />}
+        onClick={(event) => {
+          event.stopPropagation();
+          open(target);
+        }}
+      >
+        {children}
+      </Btn>
+    );
+  }
+  const to = logicFlowFallbackPath(target);
   return (
-    <Btn
-      type="button"
+    <Button
+      asChild
       size={size}
       variant={variant}
-      aria-label={label}
-      title={title ?? (target.title ? `View logic flow: ${target.title}` : 'View logic flow')}
-      className={className}
-      icon={icon ?? <GitForkIcon className="size-3" aria-hidden="true" />}
-      onClick={(event) => {
-        event.stopPropagation();
-        open(target);
-      }}
+      className={cn(
+        'shared-btn',
+        `shared-btn--${variant ?? 'ghost'}`,
+        `shared-btn--${size ?? 'xs'}`,
+        className,
+      )}
     >
-      {children}
-    </Btn>
+      <Link
+        to={to}
+        aria-label={label}
+        title={resolvedTitle}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (!isPlainDialogClick(event)) return;
+          event.preventDefault();
+          open(target);
+        }}
+      >
+        <span className="shared-btn__icon">
+          {icon ?? <GitForkIcon className="size-3" aria-hidden="true" />}
+        </span>
+        {children}
+      </Link>
+    </Button>
   );
 }
 

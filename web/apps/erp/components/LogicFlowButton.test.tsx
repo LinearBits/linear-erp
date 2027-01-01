@@ -91,7 +91,7 @@ describe('LogicFlowHost and triggers', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'View flow' }));
+    fireEvent.click(screen.getByRole('link', { name: 'View flow' }));
     await waitFor(() =>
       expect(screen.getByTestId('dialog-active').textContent).toBe('workflow:wf-1:1'),
     );
@@ -146,9 +146,9 @@ describe('LogicFlowHost and triggers', () => {
         </LogicFlowHost>
       </MemoryRouter>,
     );
-    expect(screen.queryByRole('button', { name: 'Rule flow' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Rule flow' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Inline rule' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Workflow flow' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Workflow flow' })).toBeTruthy();
   });
 
   it('opens the in-place Logic Flow dialog when clicking See the rule on a refusal', async () => {

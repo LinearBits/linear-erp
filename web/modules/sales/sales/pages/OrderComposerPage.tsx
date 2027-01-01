@@ -9,6 +9,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed as ReadFailed } from '@erp/components/CommerceBlocks';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { DOCUMENT_SPECS, documentPath, documentTitle } from '../lib/documents';
 import {
@@ -87,6 +88,20 @@ function NewDocument({ requested }: { readonly requested: DocKind }) {
       eyebrow="Sales"
       title="New sales document"
       description="Compose multi-line quotations, sales orders, or invoices with automatic totals."
+      actions={
+        <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pricing.resolve', title: 'Pricing resolution' }}
+          >
+            Pricing flow
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'sales.credit_check', title: 'Sales credit check' }}
+          >
+            Credit check flow
+          </LogicFlowButton>
+        </>
+      }
     >
       <CompanyReadFailed read={company} />
       <ComposerForm
@@ -169,6 +184,20 @@ function SavedDocument({
       eyebrow="Sales"
       title={title}
       description={`${copy ? 'From ' : ''}${documentTitle(DOCUMENT_SPECS[page], record)}`}
+      actions={
+        <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pricing.resolve', title: 'Pricing resolution' }}
+          >
+            Pricing flow
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'sales.credit_check', title: 'Sales credit check' }}
+          >
+            Credit check flow
+          </LogicFlowButton>
+        </>
+      }
     >
       <CompanyReadFailed read={company} />
       <ComposerForm

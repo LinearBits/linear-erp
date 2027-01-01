@@ -170,9 +170,13 @@ export default function LogicCatalogPage() {
                 label="App"
                 everything="All apps"
                 current="This app"
-                options={apps.flatMap((group) =>
-                  group.rules.map((rule) => [rule.module, group.title] as const),
-                )}
+                options={[
+                  ...new Map(
+                    apps.flatMap((group) =>
+                      group.rules.map((rule) => [rule.module, group.title] as const),
+                    ),
+                  ).entries(),
+                ]}
                 value={app}
                 onChange={(next) => setApp(next || null)}
               />

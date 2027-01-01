@@ -25,6 +25,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -231,6 +232,16 @@ export default function TillsPage() {
       description="Every cashier session still open: move cash in or out of a drawer, or count it and close the till."
       actions={
         <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pos.session.open', title: 'POS session open policy' }}
+          >
+            Open till policy
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pos.session.close', title: 'POS session close policy' }}
+          >
+            Close till policy
+          </LogicFlowButton>
           <RefreshButton
             loading={tills.loading}
             onClick={tills.reload}

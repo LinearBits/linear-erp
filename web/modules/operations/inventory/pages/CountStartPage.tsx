@@ -29,6 +29,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpEmpty, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -208,14 +209,25 @@ export default function CountStartPage() {
           </span>
         }
         headerActions={
-          <ButtonLink
-            size="sm"
-            variant="quiet"
-            to={erpModulePath('inventory', 'counts')}
-            icon={<ListChecksIcon className="size-3.5" />}
-          >
-            Stock counts
-          </ButtonLink>
+          <>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'inventory.adjustment_policy',
+                title: 'Stock adjustment policy',
+              }}
+            >
+              Adjustment policy flow
+            </LogicFlowButton>
+            <ButtonLink
+              size="sm"
+              variant="quiet"
+              to={erpModulePath('inventory', 'counts')}
+              icon={<ListChecksIcon className="size-3.5" />}
+            >
+              Stock counts
+            </ButtonLink>
+          </>
         }
         scrollResetKey={tabs.activeTab}
         tabs={

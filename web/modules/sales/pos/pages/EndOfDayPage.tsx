@@ -14,6 +14,7 @@ import { ReportCsvButton } from '@erp/components/ReportCsvButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { ErpColumns, ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -162,6 +163,11 @@ export default function EndOfDayPage() {
       description={`The tills closed on one day${zone ? ` (${zone})` : ''}: takings by tender and every drawer’s expected and counted cash. The figures are the ones each close saved.`}
       actions={
         <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pos.session.close', title: 'POS session close policy' }}
+          >
+            Close till policy
+          </LogicFlowButton>
           <ReportCsvButton
             title={`Z report ${day}`}
             disabled={shownSessions.length === 0 || report.loading || Boolean(report.lastError)}
