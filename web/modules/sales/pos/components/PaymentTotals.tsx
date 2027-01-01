@@ -23,9 +23,17 @@ export function PaymentFigures({
               shown.outstanding > 0 ? 'text-ink' : 'text-good',
             ],
       ].map(([label, value, tone]) => (
-        <div key={label} className="rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2">
+        <div
+          key={label}
+          className="min-w-0 rounded-[var(--radius)] border border-edge bg-panel2 px-2.5 py-2"
+        >
           <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
-          <dd className={cn('m-0 text-2xl leading-tight font-semibold tabular-nums', tone)}>
+          <dd
+            className={cn(
+              'm-0 mt-0.5 text-lg leading-tight font-bold tracking-tight tabular-nums break-words',
+              tone,
+            )}
+          >
             {value}
           </dd>
         </div>

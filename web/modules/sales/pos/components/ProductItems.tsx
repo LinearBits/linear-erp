@@ -163,16 +163,17 @@ function ProductPhoto({
   readonly compact?: boolean | undefined;
 }) {
   const [failed, setFailed] = useState('');
-  if (image && failed !== image) {
+  const safeImage = /^(?:https?:\/\/|\/|data:image\/)/i.test(image) ? image : '';
+  if (safeImage && failed !== safeImage) {
     return (
       <span className="relative block size-full bg-white">
         <img
-          src={image}
+          src={safeImage}
           alt=""
           loading="lazy"
           decoding="async"
           draggable={false}
-          onError={() => setFailed(image)}
+          onError={() => setFailed(safeImage)}
           className="size-full object-cover"
         />
         <span

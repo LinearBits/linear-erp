@@ -62,7 +62,7 @@ export function DenominationCounter({
         aria-label="Drawer count by denomination"
         className={cn(
           'm-0 grid list-none gap-1.5 p-0',
-          compact ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3',
+          compact ? 'grid-cols-2' : 'grid-cols-1 sm:grid-cols-2',
         )}
       >
         {denoms.map((value, index) => {
@@ -96,7 +96,7 @@ export function DenominationCounter({
                 ) : (
                   <BanknoteIcon aria-hidden="true" className="size-3 shrink-0 text-[var(--eh-ink)]" />
                 )}
-                <span className="truncate">{formatMoney(value, currency)}</span>
+                <span className="whitespace-nowrap">{formatMoney(value, currency)}</span>
               </button>
               <input
                 ref={(node) => {

@@ -141,8 +141,9 @@ function parseLine(raw: unknown): CartLine | null {
   if (!raw || typeof raw !== 'object') return null;
   const row = raw as Record<string, unknown>;
   const productId = text(row['productId']);
+  const isCustom = row['isCustom'] === true;
   const quantity = finite(row['quantity']);
-  if (!productId || quantity === null || quantity <= 0) return null;
+  if ((!productId && !isCustom) || quantity === null || quantity <= 0) return null;
   if (productId === GIFT_CARD_PRODUCT_ID) {
     const giftCard = parseGiftCard(row['giftCard']);
     if (!giftCard) return null;
@@ -177,7 +178,6 @@ function parseLine(raw: unknown): CartLine | null {
   const tracks =
     row['tracks'] === 'serial' || row['tracks'] === 'batch' ? row['tracks'] : undefined;
   const picks = tracks ? parsePicks(row['picks']) : undefined;
-  const isCustom = row['isCustom'] === true;
   const taxable = typeof row['taxable'] === 'boolean' ? row['taxable'] : undefined;
   return {
     key: text(row['key']) || `${productId}:${variantId ?? ''}`,

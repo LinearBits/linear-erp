@@ -162,7 +162,7 @@ export default function TillsPage() {
             <ButtonLink
               size="xs"
               variant="primary"
-              to={`${erpModulePath('pos', 'sell')}?session=${encodeURIComponent(r.id)}`}
+              to={`${erpModulePath('pos', 'sell')}?till=${encodeURIComponent(r.id)}`}
               icon={<PlayIcon className="size-3" />}
             >
               Sell

@@ -168,7 +168,6 @@ export function RecentShiftSalesDrawer({
   return (
     <Sheet
       open
-      size="lg"
       onClose={onClose}
       title={selected ? `Receipt · ${String(selected['invoice_number'] ?? selected['sale_number'] ?? '')}` : 'Recent shift sales'}
       subtitle={

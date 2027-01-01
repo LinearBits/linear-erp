@@ -67,7 +67,8 @@ export function VariantPickerDialog({
   const basePrice = numericPrice(product);
   const unit = measuredUnit(product['unit_of_measure'])?.id;
   const money = (n: number) => formatMoney(n, currency);
-  const image = typeof product['image_url'] === 'string' ? product['image_url'].trim() : '';
+  const rawImage = typeof product['image_url'] === 'string' ? product['image_url'].trim() : '';
+  const image = /^(?:https?:\/\/|\/|data:image\/)/i.test(rawImage) ? rawImage : '';
 
   const matrix = useMemo(() => buildVariantMatrix(product, variants), [product, variants]);
   const [axisFilter, setAxisFilter] = useState<Readonly<Record<string, string>>>({});

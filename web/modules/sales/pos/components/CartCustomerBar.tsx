@@ -94,6 +94,7 @@ export function CartCustomerBar({
                 entity="Customer"
                 name="customer_id"
                 value={customerId}
+                allowCreate={false}
                 onChange={(id) => {
                   onCustomer(id);
                   if (id) setCustomerOpen(false);

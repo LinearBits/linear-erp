@@ -239,7 +239,7 @@ export function Customer360Dialog({
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
                   <SparklesIcon className="size-3" /> Loyalty
                 </p>
-                <p className={cn(chromeText.title, 'erp-num m-0 mt-0.5 text-ink')}>
+                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
                   {loyalty ? `${loyalty.points.toLocaleString()} pts` : '0 pts'}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
@@ -251,7 +251,7 @@ export function Customer360Dialog({
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
                   <WalletIcon className="size-3" /> Store credit
                 </p>
-                <p className={cn(chromeText.title, 'erp-num m-0 mt-0.5 text-ink')}>
+                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
                   {money(storeCreditBalance)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>Ready at checkout</p>
@@ -260,7 +260,7 @@ export function Customer360Dialog({
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
                   <CreditCardIcon className="size-3" /> Account credit
                 </p>
-                <p className={cn(chromeText.title, 'erp-num m-0 mt-0.5 text-ink')}>
+                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
                   {account ? (account.left !== null ? money(account.left) : 'Open') : '—'}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>

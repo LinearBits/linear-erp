@@ -334,6 +334,9 @@ export function ReturnSheet({
   );
 
   const cockpitActive = !done && Boolean(record && returnable?.ok);
+  const saleRef = record
+    ? String(record['sale_number'] || record['invoice_number'] || '').trim()
+    : '';
 
   return (
     <ErpDialog
@@ -342,9 +345,7 @@ export function ReturnSheet({
       hue="emerald"
       padded={!cockpitActive}
       onClose={busy ? () => undefined : () => guard(onClose)}
-      title={
-        done ? 'Refunded' : record ? `Return · ${String(record['sale_number'] ?? '')}` : 'Return'
-      }
+      title={done ? 'Refunded' : saleRef ? `Return · ${saleRef}` : 'Return'}
       subtitle={done ? undefined : 'Scan a receipt or select items to refund or exchange'}
       leading={
         <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">

@@ -177,7 +177,7 @@ export function ShiftPulsePill({
             <div className="grid grid-cols-3 gap-2">
               <div className="rounded-[var(--radius)] border border-edge bg-panel2/50 p-2.5">
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>Shift sales</p>
-                <p className={cn(chromeText.title, 'erp-num m-0 mt-0.5 text-ink')}>
+                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
                   {money(totalSales)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3 tabular-nums')}>
@@ -186,7 +186,7 @@ export function ShiftPulsePill({
               </div>
               <div className="rounded-[var(--radius)] border border-edge bg-panel2/50 p-2.5">
                 <p className={cn(chromeText.xs, 'm-0 text-ink3')}>Avg basket</p>
-                <p className={cn(chromeText.title, 'erp-num m-0 mt-0.5 text-ink')}>
+                <p className={cn(chromeText.title, 'm-0 mt-0.5 tabular-nums text-ink')}>
                   {money(avgBasket)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 inline-flex items-center gap-1 text-ink3')}>
@@ -199,7 +199,7 @@ export function ShiftPulsePill({
                 <p
                   className={cn(
                     chromeText.title,
-                    'erp-num m-0 mt-0.5',
+                    'm-0 mt-0.5 tabular-nums',
                     overLimit ? 'text-bad' : 'text-ink',
                   )}
                 >
