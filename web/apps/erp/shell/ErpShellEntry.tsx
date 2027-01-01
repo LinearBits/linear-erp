@@ -17,12 +17,6 @@ const LazyPlatformPaletteSync = lazy(() =>
 const LazyAppLauncherMenu = lazy(() =>
   import('./AppLauncherMenu').then((m) => ({ default: m.AppLauncherMenu })),
 );
-const LazyAppContextIdentity = lazy(() =>
-  import('./AppContextNav').then((m) => ({ default: m.AppContextIdentity })),
-);
-const LazyAppContextSections = lazy(() =>
-  import('./AppContextNav').then((m) => ({ default: m.AppContextSections })),
-);
 
 /**
  * Lazy-loaded unified platform sidebar host kept inside `@erp/shell`.
@@ -73,45 +67,6 @@ export function AppLauncherEntry({ onOpen }: { onOpen?: ((href: string) => void)
   return (
     <Suspense fallback={<span aria-hidden="true" className="app-header__icon-btn shrink-0" />}>
       <LazyAppLauncherMenu onOpen={onOpen} />
-    </Suspense>
-  );
-}
-
-/**
- * The app the viewer is in, for the shell header: its name and a menu of its
- * sections. The fallback is the plain page label, so the header never shifts.
- */
-export function AppContextIdentityEntry({
-  fallbackLabel,
-  pageTitle,
-  sectionsInline,
-}: {
-  fallbackLabel?: string | null | undefined;
-  pageTitle?: string | null | undefined;
-  sectionsInline?: boolean | undefined;
-}) {
-  return (
-    <Suspense
-      fallback={
-        fallbackLabel ? <span className="app-header__location">{fallbackLabel}</span> : null
-      }
-    >
-      <LazyAppContextIdentity
-        fallbackLabel={fallbackLabel}
-        pageTitle={pageTitle}
-        sectionsInline={sectionsInline}
-      />
-    </Suspense>
-  );
-}
-
-/** The current app's sections as header tabs. */
-export function AppContextSectionsEntry() {
-  return (
-    <Suspense
-      fallback={<span aria-hidden="true" className="inline-block h-6 w-24 rounded-md bg-panel2" />}
-    >
-      <LazyAppContextSections />
     </Suspense>
   );
 }

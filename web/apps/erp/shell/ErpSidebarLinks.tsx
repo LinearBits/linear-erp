@@ -1,7 +1,5 @@
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import {
-  Building2Icon,
-  ChevronsUpDownIcon,
   LockIcon,
   PinIcon,
   ServerCogIcon,
@@ -13,8 +11,6 @@ import {
   chromeText,
   cn,
   focusRing,
-  INPUT_CLS,
-  RADIUS_CTRL,
   SidebarGroup,
   SidebarRowIcon,
   SidebarRowLabel,
@@ -23,8 +19,8 @@ import {
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
-import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { hueForCategory, hueForName, initialsOf } from '@linearbits/sdk';
+import { erpModulePath } from '@erp/erpPaths';
+import { hueForCategory } from '@linearbits/sdk';
 import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
 import {
   erpPrefsScopeKey,
@@ -32,16 +28,9 @@ import {
   useErpPrefs,
   withPinToggled,
 } from '@erp/hooks/useErpPrefs';
-import {
-  useErpBootstrap,
-  useErpCan,
-  useErpCompany,
-  useErpSession,
-} from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
-import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
-import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
 import {
@@ -199,102 +188,6 @@ export function RailLink({
         ) : null}
       </UnifiedLink>
     </SidebarTooltip>
-  );
-}
-
-export function WorkspaceSwitcher({
-  collapsed,
-  showTooltips = collapsed,
-  onSelect,
-}: {
-  readonly collapsed: boolean;
-  readonly showTooltips?: boolean | undefined;
-  readonly onSelect: (href: string) => void;
-}) {
-  const session = useErpSession();
-  const directory = useErpWorkspaces({ background: true });
-  const bootstrap = useErpBootstrap();
-  const workspace = useErpCurrentWorkspace();
-  const activeCompany = useErpCompany();
-  const roles = sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role);
-  const role = roles.length > 1 ? `${roles[0]} +${roles.length - 1}` : roles[0];
-
-  const isPersonal = session.status !== 'ready';
-  const tenantName = workspace?.tenantName ?? 'Workspace';
-  const name = isPersonal ? 'Select workspace' : (activeCompany?.name ?? tenantName);
-  const subtitle = isPersonal
-    ? directory.data?.workspaces.length
-      ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
-      : 'Personal workspace'
-    : [role ?? '', activeCompany?.name ? tenantName : ''].filter(Boolean).join(' · ');
-  const companies = bootstrap.data?.companies ?? [];
-  const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
-
-  return (
-    <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-border-default">
-      <SidebarTooltip label={`${name} — Switch workspace`} enabled={showTooltips}>
-        <a
-          href={ERP_PATHS.workspaces}
-          onClick={(e) => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-              e.preventDefault();
-              onSelect(ERP_PATHS.workspaces);
-            }
-          }}
-          className={cn(
-            focusRing,
-            RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-start transition-colors hover:bg-surface-200',
-            collapsed
-              ? 'justify-center px-0'
-              : 'rounded-lg border border-border-muted bg-surface-100 px-2 py-1.5',
-          )}
-          aria-label={`Workspace: ${name}. Switch workspace`}
-        >
-          <span
-            aria-hidden="true"
-            data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
-            className={cn(chromeText.xs, 'erp-chip size-7 shrink-0 font-bold')}
-          >
-            {isPersonal ? <Building2Icon className="size-3.5" /> : initialsOf(name)}
-          </span>
-          {!collapsed && (
-            <>
-              <span className="min-w-0 flex-1">
-                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
-                  {name}
-                </span>
-                {subtitle && (
-                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
-                )}
-              </span>
-              <ChevronsUpDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-            </>
-          )}
-        </a>
-      </SidebarTooltip>
-      {!collapsed && !isPersonal && companies.length > 1 && (
-        <label className="px-1">
-          <span className="sr-only">Company</span>
-          <select
-            className={cn(
-              INPUT_CLS,
-              'erp-select erp-rail__company border-border-control bg-field hover:border-border-control-hover',
-            )}
-            value={companyId}
-            onChange={(e) =>
-              directory.open({ tenantId: session.selection.tenantId, companyId: e.target.value })
-            }
-          >
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-    </div>
   );
 }
 

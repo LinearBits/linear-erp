@@ -42,7 +42,6 @@ import {
   RAIL_SUBLIST,
   RailLink,
   UnifiedLink,
-  WorkspaceSwitcher,
 } from './ErpSidebarLinks';
 
 /**
@@ -292,15 +291,6 @@ export function ErpSidebarContent({
       collapsed={collapsed}
       label="Workspace apps"
       navRef={navRef}
-      header={
-        !isGuest ? (
-          <WorkspaceSwitcher
-            collapsed={collapsed}
-            showTooltips={showTooltips}
-            onSelect={handleSelect}
-          />
-        ) : undefined
-      }
       tools={
         !collapsed && (
           <div className="flex items-center gap-1">

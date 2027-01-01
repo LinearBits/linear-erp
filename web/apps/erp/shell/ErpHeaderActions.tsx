@@ -1,11 +1,5 @@
 import { useMemo } from 'react';
-import {
-  ChevronDownIcon,
-  EllipsisIcon,
-  KeyboardIcon,
-  PlusIcon,
-  ShieldCheckIcon,
-} from 'lucide-react';
+import { ChevronDownIcon, EllipsisIcon, PlusIcon, ShieldCheckIcon } from 'lucide-react';
 import {
   PopoverMenuPanel,
   popoverMenuItemClass,
@@ -58,13 +52,7 @@ function useCreateActions() {
   }, [can, canViewModule, canViewPage, enabled, isGuest, moduleId]);
 }
 
-export function ErpHeaderActions({
-  compact = false,
-  onOpenShortcuts,
-}: {
-  readonly compact?: boolean;
-  readonly onOpenShortcuts: () => void;
-}) {
+export function ErpHeaderActions({ compact = false }: { readonly compact?: boolean }) {
   const creates = useCreateActions();
   const waiting = useWaitingApprovals({ poll: true });
   const total = waiting.reduce((sum, entry) => sum + entry.count, 0);
@@ -130,19 +118,6 @@ export function ErpHeaderActions({
           <span dir="ltr">{formatCount(total)} waiting</span>
         </button>
       )}
-      {!compact && (
-        <button
-          tabIndex={0}
-          type="button"
-          aria-label="Keyboard shortcuts"
-          aria-keyshortcuts="?"
-          title="Keyboard shortcuts (?)"
-          onClick={onOpenShortcuts}
-          className={BUTTON}
-        >
-          <KeyboardIcon aria-hidden="true" className="size-3.5" />
-        </button>
-      )}
       <PopoverMenuPanel menu={menu} role="menu" aria-label={menuLabel} className="p-1">
         {compact &&
           waiting.map((entry) => (
@@ -183,24 +158,6 @@ export function ErpHeaderActions({
             </button>
           );
         })}
-        {compact && (
-          <button
-            type="button"
-            tabIndex={0}
-            role="menuitem"
-            onClick={() => {
-              menu.close();
-              onOpenShortcuts();
-            }}
-            className={cn(
-              popoverMenuItemClass(),
-              (creates.length > 0 || waiting.length > 0) && 'mt-1 border-t border-border-muted',
-            )}
-          >
-            <KeyboardIcon aria-hidden="true" className="size-4" />
-            Keyboard shortcuts
-          </button>
-        )}
       </PopoverMenuPanel>
     </div>
   );

@@ -1,12 +1,11 @@
 # Linear ERP (`/erp`)
 
 The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp`
-overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `WorkspaceSwitcher` on ERP
-routes and `ProductSwitcher` on Learn/Jobs rails, and workspace onboarding for users without a
-company workspace yet): Learn's design primitives and tokens, Learn's auth, Learn's React Flow
-setup. The ERP API is the in-process runtime (`backend/erp` here, mounted by the host's
-`backend/internal/app/subsystem_erp.go`), so `/erp` talks to the same origin as the rest of
-LinearBits.
+overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` on ERP routes and `TechPrepRail`
+on Learn/Jobs rails, and workspace onboarding for users without a company workspace yet): Learn's
+design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the in-process
+runtime (`backend/erp` here, mounted by the host's `backend/internal/app/subsystem_erp.go`), so
+`/erp` talks to the same origin as the rest of LinearBits.
 
 The shared rail is announced as **Workspace sidebar** in Learn, Jobs, and ERP. Its navigation
 landmark is **Workspace apps**, and the phone drawer opens as **Workspace navigation**.
@@ -39,9 +38,12 @@ scoped to the ERP product suite. Signed-in business workspace home opens at `/er
 Tech Prep workspaces mount at `/learn` and `/jobs` (leaving the workspace sidebar focused on
 `TechPrepRail` outside `/erp/*`).
 
-The ERP rail keeps the active workspace, screen filter, pinned screens and module tree together.
-Record creation and waiting approvals live in the header. On narrow screens **Workspace actions**
-groups those commands with keyboard shortcuts.
+The ERP rail keeps the screen filter, collapse-all toggle, pinned screens, and module tree
+together. The header owns the `[Workspace ▾] / [Company ▾ (>1)] / Module` breadcrumb pickers
+(`ErpHeaderContext` via `AppHeaderContextPortal`), the 9-dots launcher, record creation (`+ New`),
+and waiting approvals (`ErpHeaderActions`). On phones the 9-dots launcher and company picker move
+into the drawer top, and keyboard shortcuts live inside the footer Help (`?`) popover across both
+desktop and mobile.
 
 ## Session
 

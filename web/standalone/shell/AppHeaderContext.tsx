@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 import {
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
   useAppHeader as useBaseAppHeader,
+  useAppHeaderContextMounted,
   useAppHeaderExtraNotificationHost,
   useAppHeaderState,
   useHeaderSmallScreen,
@@ -11,8 +13,10 @@ import {
 } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 
 export {
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
+  useAppHeaderContextMounted,
   useAppHeaderExtraNotificationHost,
   useAppHeaderState,
   useHeaderSmallScreen,

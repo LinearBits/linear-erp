@@ -5,12 +5,12 @@ import { BannerStack, BannerStackProvider, chromeText, cn, focusRing } from '@li
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { ERP_PATHS } from '@erp/erpPaths';
-import { AppHeaderActions } from '@/shell/AppHeaderContext';
+import { AppHeaderActions, AppHeaderContextPortal } from '@/shell/AppHeaderContext';
 import { openGlobalSearch } from '@/shell/search/searchEvents';
 import { useRegisteredModules } from '@erp/components/ErpRegistry';
 import { isBehindModal, isPopupOpen } from '@erp/components/pageKeys';
 import { RoleAccessSheet } from '@erp/components/RoleAccessSheet';
-import { subscribeErpRoleAccess } from '@erp/hooks/erpEvents';
+import { subscribeErpRoleAccess, subscribeErpShortcuts } from '@erp/hooks/erpEvents';
 import { nextDensity, updateErpPrefs, useErpPrefs, type ErpPrefs } from '@erp/hooks/useErpPrefs';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { usePlatformHostValue } from '@erp/hooks/useErpHost';
@@ -22,6 +22,7 @@ import { ErpChromeContext } from './erpChrome';
 import { ErpBackupNotice } from './ErpBackupNotice';
 import { ErpChordHud } from './ErpChordHud';
 import { ErpHeaderActions } from './ErpHeaderActions';
+import { ErpHeaderContext } from './ErpHeaderContext';
 import { ErpResilienceBanners } from './ErpResilienceBanners';
 import { ErpShortcutsSheet } from './ErpShortcutsSheet';
 import { ErpSignInAgainNotice } from './ErpSignInAgainNotice';
@@ -121,6 +122,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
   const navChords = useErpNavChords(visibleModuleIds);
 
   useEffect(() => subscribeErpRoleAccess(() => setRoleAccessOpen(true)), []);
+  useEffect(() => subscribeErpShortcuts(() => setShortcutsOpen(true)), []);
 
   const activeTenantId = session.status === 'ready' ? session.selection.tenantId : null;
   const activeCompanyId = session.status === 'ready' ? session.selection.companyId : undefined;
@@ -210,13 +212,12 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       data-density={prefs.density}
       data-width={prefs.contentWidth}
     >
+      <AppHeaderContextPortal>
+        <ErpHeaderContext isWorkspacesDirectory={isWorkspacesDirectory} />
+      </AppHeaderContextPortal>
       {!isWorkspacesDirectory && (
         <AppHeaderActions>
-          <ErpHeaderActions
-            key={compactHeader ? 'compact' : 'wide'}
-            compact={compactHeader}
-            onOpenShortcuts={chrome.openShortcuts}
-          />
+          <ErpHeaderActions key={compactHeader ? 'compact' : 'wide'} compact={compactHeader} />
         </AppHeaderActions>
       )}
       <ErpResilienceBanners wsDisconnected={wsDisconnected} />
