@@ -179,7 +179,8 @@ export function LogicRuleStudio({
     );
     if (!from) start();
     else if (shape) {
-      startNew(from.name, { graph: tableAsGraph(openDocument(from.content).doc, from.name) });
+      const opened = openDocument(from.content);
+      startNew(from.name, { graph: opened.graph ?? tableAsGraph(opened.doc, from.name) });
     } else draft.startFrom(from.name, from.content);
   };
   const publish = async (summary: string) => {

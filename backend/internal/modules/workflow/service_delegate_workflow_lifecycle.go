@@ -60,7 +60,11 @@ func (s *Service) GetWorkflow(ctx context.Context, id string) (*wftypes.Workflow
 }
 
 func (s *Service) CreateWorkflow(ctx context.Context, req wftypes.CreateWorkflowRequest) (*wftypes.Workflow, error) {
-	return s.workflowSvc().CreateWorkflow(ctx, req)
+	wf, err := s.workflowSvc().CreateWorkflow(ctx, req)
+	if err == nil && wf != nil {
+		s.notifyWorkflowChange(ctx, wf.ID)
+	}
+	return wf, err
 }
 
 func (s *Service) UpdateWorkflow(ctx context.Context, id string, req wftypes.UpdateWorkflowRequest) (*wftypes.Workflow, error) {

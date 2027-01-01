@@ -1,0 +1,77 @@
+{
+  "nodes": [
+    {
+      "id": "e1000004-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Support SLA policy input"
+    },
+    {
+      "id": "e1000004-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "VIP support SLA policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "priority", "id": "inpPriority", "name": "Priority", "type": "expression" },
+          { "field": "customer_tier", "id": "inpTier", "name": "Customer tier", "type": "expression" },
+          { "field": "category", "id": "inpCategory", "name": "Category", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "first_response_hours", "id": "outFirstResp", "name": "First response (hours)", "type": "expression" },
+          { "field": "resolution_hours", "id": "outResolution", "name": "Resolution (hours)", "type": "expression" },
+          { "field": "escalation_role", "id": "outEscalation", "name": "Escalation role", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-outage-or-urgent",
+            "inpPriority": "\"urgent\"",
+            "inpTier": "",
+            "inpCategory": "",
+            "outFirstResp": "0.5",
+            "outResolution": "2",
+            "outEscalation": "\"company_admin\""
+          },
+          {
+            "_id": "rule-vip-priority",
+            "inpPriority": "",
+            "inpTier": "\"gold\", \"platinum\", \"vip\"",
+            "inpCategory": "",
+            "outFirstResp": "1",
+            "outResolution": "4",
+            "outEscalation": "\"company_admin\""
+          },
+          {
+            "_id": "rule-high",
+            "inpPriority": "\"high\"",
+            "inpTier": "",
+            "inpCategory": "",
+            "outFirstResp": "2",
+            "outResolution": "8",
+            "outEscalation": "\"supervisor\""
+          },
+          {
+            "_id": "rule-standard",
+            "inpPriority": "",
+            "inpTier": "",
+            "inpCategory": "",
+            "outFirstResp": "8",
+            "outResolution": "24",
+            "outEscalation": "\"supervisor\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e1000004-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "e1000004-0001-4000-8000-000000000001", "type": "edge", "targetId": "e1000004-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "e1000004-0001-4000-8000-000000000002", "type": "edge", "targetId": "e1000004-0001-4000-8000-000000000003" }
+  ]
+}

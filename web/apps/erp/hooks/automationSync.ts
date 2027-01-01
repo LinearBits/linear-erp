@@ -211,8 +211,12 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
     const invalidateFor = (ev: AutomationChangeEvent) => {
       invalidateErpResources(AUTOMATION_CATALOG_KEY);
       if (ev.kind === 'logic' || ev.kind === 'decision_table' || ev.kind === 'module') {
+        invalidateErpResources(AUTOMATION_LOGIC_KEY);
         invalidateErpResources(LOGIC_CATALOG_KEY);
         invalidateErpResources(DECISION_TABLES_ALL_KEY);
+      }
+      if (ev.kind === 'workflow' || ev.kind === 'module') {
+        invalidateErpResources('workflow:documents');
       }
       invalidateErpResources('workflow:dependencies:');
       invalidateErpResources(RECORD_AUTOMATION_KEY);

@@ -18,7 +18,12 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 }));
 
 import { erpRequest } from '@erp-platform/api/client';
-import { fetchDependencies, useAutomationChangeSync } from './automationSync';
+import * as erpResource from '@erp-platform/api/useErpResource';
+import {
+  AUTOMATION_LOGIC_KEY,
+  fetchDependencies,
+  useAutomationChangeSync,
+} from './automationSync';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -42,18 +47,25 @@ it('keeps the record types a rule is checked for', async () => {
 });
 
 it('listens on the API address and passes a change on', async () => {
+  const invalidateSpy = vi.spyOn(erpResource, 'invalidateErpResources');
   const fetched = vi
     .fn()
     .mockResolvedValue(
-      new Response(': connected\n\nevent: change\ndata: {"kind":"workflow","id":"w1"}\n\n'),
+      new Response(
+        ': connected\n\nevent: change\ndata: {"kind":"workflow","id":"w1"}\n\nevent: change\ndata: {"kind":"decision_table","id":"dt1"}\n\n',
+      ),
     );
   vi.stubGlobal('fetch', fetched);
   const onEvent = vi.fn();
   const { unmount } = renderHook(() => useAutomationChangeSync(onEvent));
   await waitFor(() => expect(onEvent).toHaveBeenCalledWith({ kind: 'workflow', id: 'w1' }));
+  await waitFor(() => expect(onEvent).toHaveBeenCalledWith({ kind: 'decision_table', id: 'dt1' }));
+  expect(invalidateSpy).toHaveBeenCalledWith('workflow:documents');
+  expect(invalidateSpy).toHaveBeenCalledWith(AUTOMATION_LOGIC_KEY);
   expect(fetched.mock.calls[0]?.[0]).toBe(
     'https://api.example.test/api/v1/workflow/tenants/t1/events/stream',
   );
+  invalidateSpy.mockRestore();
   unmount();
 });
 

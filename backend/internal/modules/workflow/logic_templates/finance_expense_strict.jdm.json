@@ -1,0 +1,92 @@
+{
+  "nodes": [
+    {
+      "id": "e1000001-0001-4000-8000-000000000001",
+      "type": "inputNode",
+      "position": { "x": 120, "y": 48 },
+      "name": "Expense policy input"
+    },
+    {
+      "id": "e1000001-0001-4000-8000-000000000002",
+      "type": "decisionTableNode",
+      "position": { "x": 120, "y": 228 },
+      "name": "Strict expense policy",
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          { "field": "amount", "id": "inpAmount", "name": "Amount", "type": "expression" },
+          { "field": "has_receipt", "id": "inpReceipt", "name": "Has receipt", "type": "expression" },
+          { "field": "category", "id": "inpCategory", "name": "Category", "type": "expression" }
+        ],
+        "outputs": [
+          { "field": "allowed", "id": "outAllowed", "name": "Allowed", "type": "expression" },
+          { "field": "requires_receipt", "id": "outReqReceipt", "name": "Requires receipt", "type": "expression" },
+          { "field": "auto_approve", "id": "outAuto", "name": "Auto approve", "type": "expression" },
+          { "field": "reason", "id": "outReason", "name": "Reason", "type": "expression" }
+        ],
+        "rules": [
+          {
+            "_id": "rule-invalid-amount",
+            "inpAmount": "<= 0",
+            "inpReceipt": "",
+            "inpCategory": "",
+            "outAllowed": "false",
+            "outReqReceipt": "false",
+            "outAuto": "false",
+            "outReason": "\"invalid_amount\""
+          },
+          {
+            "_id": "rule-over-cap",
+            "inpAmount": "> 10000",
+            "inpReceipt": "",
+            "inpCategory": "",
+            "outAllowed": "false",
+            "outReqReceipt": "true",
+            "outAuto": "false",
+            "outReason": "\"exceeds_expense_cap\""
+          },
+          {
+            "_id": "rule-receipt-needed",
+            "inpAmount": ">= 50",
+            "inpReceipt": "false",
+            "inpCategory": "",
+            "outAllowed": "true",
+            "outReqReceipt": "true",
+            "outAuto": "false",
+            "outReason": "\"receipt_required\""
+          },
+          {
+            "_id": "rule-small-auto-approve",
+            "inpAmount": "< 50",
+            "inpReceipt": "true",
+            "inpCategory": "",
+            "outAllowed": "true",
+            "outReqReceipt": "false",
+            "outAuto": "true",
+            "outReason": "\"small_receipted_expense\""
+          },
+          {
+            "_id": "rule-default-review",
+            "inpAmount": "",
+            "inpReceipt": "",
+            "inpCategory": "",
+            "outAllowed": "true",
+            "outReqReceipt": "true",
+            "outAuto": "false",
+            "outReason": "\"manager_review_required\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "e1000001-0001-4000-8000-000000000003",
+      "type": "outputNode",
+      "position": { "x": 120, "y": 408 },
+      "name": "Response"
+    }
+  ],
+  "edges": [
+    { "id": "edge-in-table", "sourceId": "e1000001-0001-4000-8000-000000000001", "type": "edge", "targetId": "e1000001-0001-4000-8000-000000000002" },
+    { "id": "edge-table-out", "sourceId": "e1000001-0001-4000-8000-000000000002", "type": "edge", "targetId": "e1000001-0001-4000-8000-000000000003" }
+  ]
+}

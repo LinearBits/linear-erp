@@ -23,6 +23,7 @@ func (s *Service) InstallLogicTemplate(ctx context.Context, templateID string) (
 	if err := s.applyLogicTemplateBundle(ctx, bundle); err != nil {
 		return nil, err
 	}
+	s.notifyLogicChange(ctx, bundle.Key)
 	return s.GetLogicBundle(ctx, bundle.Key)
 }
 

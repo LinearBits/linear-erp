@@ -51,6 +51,10 @@ var erpTemplateExpectations = map[string]struct {
 	"erp-rma-eligibility-triage":    {"rma.submitted", "rma", conditionType},
 	"erp-payment-failed-dunning":    {"payment.failed", "finance", conditionType},
 	"erp-vip-customer-welcome":      {"customer.created", "customers", conditionType},
+	"erp-ticket-sla-triage":         {"ticket.created", "tickets", businessRuleType},
+	"erp-po-policy-check":           {"purchase_order.submitted", "purchasing", businessRuleType},
+	"erp-credit-note-policy-check":  {"credit_note.issued", "finance", businessRuleType},
+	"erp-expense-policy-triage":     {"expense.submitted", "finance", businessRuleType},
 
 	"erp-large-discount-check":         {"sale.discount.applied", "sales", conditionType},
 	"erp-voided-sale-review":           {"sale.voided", "sales", requestApprovalType},

@@ -49,5 +49,6 @@ func (s *Service) ResetLogicSteps(ctx context.Context, logicKey string, req work
 	}); err != nil {
 		return nil, err
 	}
+	s.notifyLogicChange(ctx, logicKey)
 	return s.GetLogicBundle(ctx, logicKey)
 }
