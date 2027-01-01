@@ -1,9 +1,19 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { PlusIcon, Table2Icon } from 'lucide-react';
-import { announce, Btn, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Maximize2Icon,
+  Minimize2Icon,
+  PlusIcon,
+  Redo2Icon,
+  Rows3Icon,
+  Table2Icon,
+  Undo2Icon,
+} from 'lucide-react';
+import { announce, Btn, chromeText, cn, EmptyState, focusRing, useToast } from '@linearbits/sdk/ui';
+import { SearchField } from '@erp/components/HubParts';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { countOf } from '@erp/kit/format';
 import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
 import { FieldChooserSheet } from './FieldChooserSheet';
@@ -27,21 +37,43 @@ import {
 import { GridRow } from './GridRow';
 import type { DecisionTableDoc } from './model';
 import type { TableProblem } from './problems';
+import { TableCsvSheet } from './TableCsvSheet';
+import { TableHealthBar } from './TableHealthBar';
+import { TableBulkBar, TableToolsMenu } from './TableToolsMenu';
+import {
+  analyzeTable,
+  rowMatchesQuery,
+  tableToCsv,
+  tableToMarkdown,
+  withBulkDeleted,
+  withBulkDuplicated,
+  withCatchAllRow,
+  withRowInsertedAfter,
+  withRowsOrderedSpecificFirst,
+} from './tableInsights';
 import { UndoLine } from './UndoLine';
 
 const NO_PROBLEMS: readonly TableProblem[] = [];
 
 interface Choosing {
   readonly side: ColumnSide;
-  /** The column that is to read or answer another field. */
   readonly replace?: string | undefined;
 }
 
+function downloadText(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 /**
- * The decision table as a sheet: a column for each field the rule looks at or
- * answers, and a row for each case. Columns are chosen by name, and a cell
- * offers what fits its field. What keeps a cell from being saved, and what the
- * server found, is said at the cell.
+ * Compact decision table editor with row filtering, density toggle, multi-step
+ * undo/redo, live health analyzer, catch-all/order helpers, CSV import/export,
+ * Markdown copy, bulk row actions, insert-below, keyboard reorder, and matched-row jump.
  */
 export function DecisionTableGrid({
   doc,
@@ -50,26 +82,32 @@ export function DecisionTableGrid({
   matched,
   problems = NO_PROBLEMS,
   goTo,
+  extraActions,
   onArrived,
   onChange,
 }: {
   readonly doc: DecisionTableDoc;
   readonly words: RuleVocabulary;
   readonly roles: readonly RuleOption[];
-  /** The rows that decided in the last try. */
   readonly matched?: ReadonlySet<string> | undefined;
-  /** What the server found, placed at its cells. */
   readonly problems?: readonly TableProblem[] | undefined;
-  /** The problem to move to; `onArrived` clears it. */
   readonly goTo?: TableProblem | null | undefined;
+  readonly extraActions?: ReactNode;
   readonly onArrived?: (() => void) | undefined;
   readonly onChange: (next: DecisionTableDoc) => void;
 }) {
   const id = useId();
+  const toast = useToast();
   const root = useRef<HTMLDivElement>(null);
   const [choosing, setChoosing] = useState<Choosing | null>(null);
   const [removing, setRemoving] = useState<{ side: ColumnSide; field: string } | null>(null);
-  // The table before a row was deleted, offered back until something else changes.
+  const [csvOpen, setCsvOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [compact, setCompact] = useScreenPref<boolean>('table-compact', true);
+  const [wide, setWide] = useState(false);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [past, setPast] = useState<readonly DecisionTableDoc[]>([]);
+  const [future, setFuture] = useState<readonly DecisionTableDoc[]>([]);
   const [deleted, setDeleted] = useState<{
     readonly before: DecisionTableDoc;
     readonly after: DecisionTableDoc;
@@ -78,7 +116,27 @@ export function DecisionTableGrid({
   const moved = useRef<{ readonly id: string; readonly delta: -1 | 1 } | null>(null);
   const keepFocus = useFocusRescue(root);
 
-  // The browser drops the focus of a row it puts in another place.
+  const commit = (next: DecisionTableDoc) => {
+    if (next === doc) return;
+    setPast((prev) => [...prev.slice(-24), doc]);
+    setFuture([]);
+    onChange(next);
+  };
+  const undo = () => {
+    const previous = past.at(-1);
+    if (!previous) return;
+    setPast((prev) => prev.slice(0, -1));
+    setFuture((prev) => [doc, ...prev.slice(0, 24)]);
+    onChange(previous);
+  };
+  const redo = () => {
+    const next = future[0];
+    if (!next) return;
+    setFuture((prev) => prev.slice(1));
+    setPast((prev) => [...prev.slice(-24), doc]);
+    onChange(next);
+  };
+
   useLayoutEffect(() => {
     const move = moved.current;
     if (!move) return;
@@ -97,17 +155,64 @@ export function DecisionTableGrid({
     onArrived?.();
   }, [goTo, onArrived]);
 
+  const insights = useMemo(() => analyzeTable(doc), [doc]);
+  const visibleRows = useMemo(
+    () =>
+      doc.rules
+        .map((row, index) => ({ row, index }))
+        .filter(({ row }) => rowMatchesQuery(doc, row, words, query)),
+    [doc, query, words],
+  );
+  const matchedIndex = useMemo(() => {
+    if (!matched || matched.size === 0) return null;
+    const idx = doc.rules.findIndex((row) => matched.has(row.id));
+    return idx >= 0 ? idx : null;
+  }, [doc.rules, matched]);
+  const liveSelected = useMemo(
+    () => new Set([...selected].filter((rowId) => doc.rules.some((r) => r.id === rowId))),
+    [doc.rules, selected],
+  );
+
   const remove = (side: ColumnSide, field: string) => {
-    onChange(withoutColumn(doc, side, field));
+    commit(withoutColumn(doc, side, field));
     announce(`${columnLabel(side, field, words)} was taken out of the table`);
   };
   const choose = (path: string) => {
     if (!choosing) return;
     const { side, replace } = choosing;
-    onChange(replace ? withColumnField(doc, side, replace, path) : withColumn(doc, side, path));
+    commit(replace ? withColumnField(doc, side, replace, path) : withColumn(doc, side, path));
     announce(`${columnLabel(side, path, words)} is a column now`);
     setChoosing(null);
   };
+  const jumpToMatched = () => {
+    if (matchedIndex === null) return;
+    setQuery('');
+    requestAnimationFrame(() => {
+      const target = root.current?.querySelector<HTMLElement>(
+        `[data-row-key="${doc.rules[matchedIndex]!.id}"]`,
+      );
+      target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    });
+  };
+  const copyMarkdown = async () => {
+    try {
+      await navigator.clipboard.writeText(tableToMarkdown(doc, words));
+      toast.push('Copied table as Markdown.', 'success');
+    } catch {
+      toast.push('Could not access clipboard.', 'error');
+    }
+  };
+  const toggleAllVisible = (checked: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      for (const { row } of visibleRows) {
+        if (checked) next.add(row.id);
+        else next.delete(row.id);
+      }
+      return next;
+    });
+  };
+
   const columns = (side: ColumnSide) =>
     columnsOn(doc, side).map((field, index) => (
       <ColumnHead
@@ -129,37 +234,134 @@ export function DecisionTableGrid({
     ));
   const plus = <PlusIcon aria-hidden="true" className="size-3" />;
   const filled = removing ? filledCells(doc, removing.side, removing.field) : 0;
+  const allVisibleSelected =
+    visibleRows.length > 0 && visibleRows.every(({ row }) => liveSelected.has(row.id));
 
   return (
-    <ErpStack tight>
+    <ErpStack
+      tight
+      className={cn(
+        wide && 'fixed inset-3 z-[var(--z-modal,100)] overflow-y-auto rounded-[var(--radius)] border border-edge bg-panel p-4 shadow-2xl',
+      )}
+    >
       <ErpToolbar
         label="Columns and rows"
         start={
           <>
-            <Btn size="xs" icon={plus} onClick={() => setChoosing({ side: 'input' })}>
+            <SearchField
+              label="Filter rows"
+              placeholder="Filter rows…"
+              value={query}
+              onChange={setQuery}
+              onClear={() => setQuery('')}
+              className="w-44"
+            />
+            <Btn size="xs" icon={plus} onClick={() => commit(withRow(doc))}>
+              Add a row
+            </Btn>
+            <Btn size="xs" variant="ghost" icon={plus} onClick={() => setChoosing({ side: 'input' })}>
               Add a condition
             </Btn>
             <AddAnswer
               words={words}
               outputs={doc.outputs}
               onAdd={(fields) =>
-                onChange(fields.reduce((next, field) => withColumn(next, 'output', field), doc))
+                commit(fields.reduce((next, field) => withColumn(next, 'output', field), doc))
               }
               onChoose={() => setChoosing({ side: 'output' })}
             />
+            {extraActions}
           </>
         }
         end={
-          <Btn size="xs" variant="primary" icon={plus} onClick={() => onChange(withRow(doc))}>
-            Add a row
-          </Btn>
+          <div className="flex flex-wrap items-center gap-1">
+            <Btn
+              size="xs"
+              variant="quiet"
+              disabled={past.length === 0}
+              aria-label="Undo table change"
+              title="Undo"
+              icon={<Undo2Icon className="size-3" aria-hidden="true" />}
+              onClick={undo}
+            />
+            <Btn
+              size="xs"
+              variant="quiet"
+              disabled={future.length === 0}
+              aria-label="Redo table change"
+              title="Redo"
+              icon={<Redo2Icon className="size-3" aria-hidden="true" />}
+              onClick={redo}
+            />
+            <Btn
+              size="xs"
+              variant="quiet"
+              aria-label={compact ? 'Switch to comfortable density' : 'Switch to compact density'}
+              title={compact ? 'Comfortable rows' : 'Compact rows'}
+              icon={<Rows3Icon className="size-3" aria-hidden="true" />}
+              onClick={() => setCompact(!compact)}
+            />
+            <Btn
+              size="xs"
+              variant="quiet"
+              aria-label={wide ? 'Exit focus mode' : 'Expand table view'}
+              title={wide ? 'Exit focus mode' : 'Focus mode'}
+              icon={
+                wide ? (
+                  <Minimize2Icon className="size-3" aria-hidden="true" />
+                ) : (
+                  <Maximize2Icon className="size-3" aria-hidden="true" />
+                )
+              }
+              onClick={() => setWide((v) => !v)}
+            />
+            <TableToolsMenu
+              onAddCatchAll={() => commit(withCatchAllRow(doc))}
+              onTightenOrder={() => commit(withRowsOrderedSpecificFirst(doc))}
+              onCopyMarkdown={() => void copyMarkdown()}
+              onExportCsv={() =>
+                downloadText('decision-table.csv', tableToCsv(doc), 'text/csv;charset=utf-8')
+              }
+              onImportCsv={() => setCsvOpen(true)}
+            />
+          </div>
         }
       />
+
+      <TableBulkBar
+        count={liveSelected.size}
+        onDuplicate={() => {
+          commit(withBulkDuplicated(doc, liveSelected));
+          setSelected(new Set());
+        }}
+        onDelete={() => {
+          commit(withBulkDeleted(doc, liveSelected));
+          setSelected(new Set());
+        }}
+        onClear={() => setSelected(new Set())}
+      />
+
+      <TableHealthBar
+        insights={insights}
+        rowCount={doc.rules.length}
+        matchedIndex={matchedIndex}
+        onJumpMatched={jumpToMatched}
+        onAddCatchAll={() => commit(withCatchAllRow(doc))}
+        onTightenOrder={() => commit(withRowsOrderedSpecificFirst(doc))}
+      />
+
       <div
         ref={root}
         tabIndex={0}
         role="region"
         aria-label="Decision table"
+        onKeyDown={(event) => {
+          if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return;
+          if ((event.target as HTMLElement | null)?.closest('input, textarea, select')) return;
+          event.preventDefault();
+          if (event.shiftKey) redo();
+          else undo();
+        }}
         className={cn(
           focusRing,
           'overflow-x-auto rounded-[var(--radius)] border border-edge bg-panel',
@@ -169,10 +371,20 @@ export function DecisionTableGrid({
           aria-label="Rows of the rule"
           className="w-full border-collapse text-start text-xs max-md:block"
         >
-          <thead className="border-b border-edge bg-panel2 max-md:block">
+          <thead className="sticky top-0 z-[2] border-b border-edge bg-panel2 max-md:block">
             <ColumnGroups conditions={doc.inputs.length} answers={doc.outputs.length} extra={2} />
             <tr className="max-md:flex max-md:flex-wrap">
-              <td className="w-10 max-md:hidden" />
+              <td className="w-16 px-2 py-1.5 max-md:hidden">
+                {visibleRows.length > 0 && (
+                  <input
+                    type="checkbox"
+                    aria-label="Select all visible rows"
+                    checked={allVisibleSelected}
+                    onChange={(event) => toggleAllVisible(event.target.checked)}
+                    className="size-3.5 rounded border-edge accent-accent"
+                  />
+                )}
+              </td>
               {columns('input')}
               {columns('output')}
               <th
@@ -181,7 +393,7 @@ export function DecisionTableGrid({
               >
                 Note
               </th>
-              <td className="w-28 max-md:hidden" />
+              <td className="w-32 max-md:hidden" />
             </tr>
           </thead>
           <tbody className="divide-y divide-edge max-md:block">
@@ -196,15 +408,31 @@ export function DecisionTableGrid({
                     title="No rows yet"
                     hint="A row says what must be so, and what then happens."
                     action={
-                      <Btn size="sm" icon={plus} onClick={() => onChange(withRow(doc))}>
+                      <Btn size="sm" icon={plus} onClick={() => commit(withRow(doc))}>
                         Add the first row
                       </Btn>
                     }
                   />
                 </td>
               </tr>
+            ) : visibleRows.length === 0 ? (
+              <tr className="max-md:block">
+                <td
+                  colSpan={doc.inputs.length + doc.outputs.length + 3}
+                  className="px-4 py-6 text-center text-xs text-ink3"
+                >
+                  No rows match “{query}”.{' '}
+                  <button
+                    type="button"
+                    className="font-medium text-accent underline"
+                    onClick={() => setQuery('')}
+                  >
+                    Clear filter
+                  </button>
+                </td>
+              </tr>
             ) : (
-              doc.rules.map((row, index) => (
+              visibleRows.map(({ row, index }) => (
                 <GridRow
                   key={row.id}
                   id={`${id}-${index}`}
@@ -214,20 +442,33 @@ export function DecisionTableGrid({
                   words={words}
                   roles={roles}
                   decided={matched?.has(row.id) === true}
+                  compact={compact}
+                  selected={liveSelected.has(row.id)}
+                  duplicate={insights.duplicateRowIds.has(row.id)}
+                  shadowed={insights.shadowedRowIds.has(row.id)}
                   problems={problems.filter((problem) => problem.row === index + 1)}
-                  onCondition={(field, cell) => onChange(withCondition(doc, row.id, field, cell))}
-                  onAnswer={(field, value) => onChange(withAnswer(doc, row.id, field, value))}
-                  onNote={(note) => onChange(withNote(doc, row.id, note))}
+                  onSelect={(checked) =>
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      if (checked) next.add(row.id);
+                      else next.delete(row.id);
+                      return next;
+                    })
+                  }
+                  onCondition={(field, cell) => commit(withCondition(doc, row.id, field, cell))}
+                  onAnswer={(field, value) => commit(withAnswer(doc, row.id, field, value))}
+                  onNote={(note) => commit(withNote(doc, row.id, note))}
                   onMove={(delta) => {
                     moved.current = { id: row.id, delta };
-                    onChange(withRowMoved(doc, index, delta));
+                    commit(withRowMoved(doc, index, delta));
                   }}
-                  onCopy={() => onChange(withRowCopied(doc, index))}
+                  onInsertBelow={() => commit(withRowInsertedAfter(doc, index))}
+                  onCopy={() => commit(withRowCopied(doc, index))}
                   onRemove={() => {
                     const after = withoutRow(doc, row.id);
                     setDeleted({ before: doc, after, row: index + 1 });
                     announce(`Row ${index + 1} was deleted`);
-                    onChange(after);
+                    commit(after);
                   }}
                 />
               ))
@@ -240,15 +481,16 @@ export function DecisionTableGrid({
           text={`Row ${deleted.row} was deleted.`}
           onUndo={() => {
             keepFocus();
-            onChange(deleted.before);
+            commit(deleted.before);
           }}
         />
       )}
       <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+        {query.trim() ? `Showing ${visibleRows.length} of ${countOf(doc.rules.length, 'row')} · ` : ''}
         {doc.hitPolicy === 'first'
-          ? 'Rows are read from the top, and the first one that fits decides. A row that can be anything in every column fits always, so keep it last.'
-          : 'Every row that fits adds its answer.'}
-        {words.hook && ' When no row fits, the rule has nothing against it.'}
+          ? 'First matching row from the top decides (keep fallback row last).'
+          : 'Every matching row adds its answer.'}
+        {words.hook && ' When no row fits, the rule allows it.'}
       </p>
       {choosing && (
         <FieldChooserSheet
@@ -261,6 +503,15 @@ export function DecisionTableGrid({
           onClose={() => setChoosing(null)}
         />
       )}
+      <TableCsvSheet
+        open={csvOpen}
+        doc={doc}
+        onImport={(next, count) => {
+          commit(next);
+          toast.push(`Imported ${countOf(count, 'row')}.`, 'success');
+        }}
+        onClose={() => setCsvOpen(false)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={
