@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react';
 import type { ErpRecord } from '@erp/kit/entity';
+import type { PosPaletteAction } from './PosCommandPalette';
 import { SaleAgeCheck } from './AgeCheckSheet';
 import { OnlineOrdersSheet } from './OnlineOrdersSheet';
 import { SellConfirm, type SellConfirming } from './SellConfirm';
@@ -8,8 +9,10 @@ import { TillCommandDialog } from './TillCommandDialog';
 import type { useAgeCheck } from './useAgeCheck';
 import { heldFor, type useOnlineOrders } from './useOnlineOrders';
 import type { useOrderInHand } from './useOrderInHand';
+import type { ScannedItem } from './useScanToSale';
 import type { useSellCockpit } from './useSellCockpit';
 import { VariantPickerDialog } from './VariantPickerDialog';
+import type { CartLine } from '../lib/cart';
 import type { ParkedCart } from '../lib/parked';
 import type { useSaleParking } from '../lib/useSaleParking';
 
@@ -45,6 +48,10 @@ export function SellOverlays({
   onPicks,
   onAddGiftCard,
   onAddBooking,
+  onAddCustomLine,
+  onAddItem,
+  onReorderItems,
+  paletteActions,
   onNewSale,
   onSetPanel,
   onTillClosed,
@@ -86,6 +93,10 @@ export function SellOverlays({
   readonly onPicks: PanelsProps['onPicks'];
   readonly onAddGiftCard: PanelsProps['onAddGiftCard'];
   readonly onAddBooking: PanelsProps['onAddBooking'];
+  readonly onAddCustomLine: (line: CartLine) => void;
+  readonly onAddItem: (item: ScannedItem) => void;
+  readonly onReorderItems: (items: readonly ScannedItem[]) => void;
+  readonly paletteActions: readonly PosPaletteAction[];
   readonly onNewSale: PanelsProps['onNewSale'];
   readonly onSetPanel: (panel: SellPanel | null) => void;
   readonly onTillClosed: PanelsProps['onTillClosed'];
@@ -133,6 +144,17 @@ export function SellOverlays({
         giftCards={giftCardsOn}
         onAddGiftCard={onAddGiftCard}
         onAddBooking={onAddBooking}
+        onAddCustomLine={onAddCustomLine}
+        onAddItem={onAddItem}
+        onReorderItems={onReorderItems}
+        onSelectCustomer={order.changeCustomer}
+        taxExemptOverride={order.taxExemptOverride}
+        onTaxExemptOverride={order.setTaxExemptOverride}
+        onClearTaxExempt={() => order.setTaxExemptOverride(null)}
+        paletteActions={paletteActions}
+        parkedCarts={parking.carts}
+        onResumeCart={(id) => void parking.resume(id)}
+        onOpenReturn={(saleId) => onSetPanel({ kind: 'return', saleId })}
         onNewSale={onNewSale}
         onClose={() => onSetPanel(null)}
         onTillClosed={onTillClosed}

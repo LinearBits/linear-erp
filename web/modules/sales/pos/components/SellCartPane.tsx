@@ -100,11 +100,13 @@ export function SellCartPane({
         order.changeCustomer(id);
         onFocusSearch();
       }}
+      onInspectCustomer={() => onSetPanel({ kind: 'customer-360' })}
       onCoupon={(code) => {
         order.setCouponCode(code);
         onFocusSearch();
       }}
       onOrderNote={order.setOrderNote}
+      onTaxExempt={() => onSetPanel({ kind: 'tax-exempt' })}
       onClearTaxExempt={() => order.setTaxExemptOverride(null)}
       onClearExchange={() => order.setExchangeCredit(null)}
       onQuantity={onQuantity}
@@ -122,6 +124,7 @@ export function SellCartPane({
         problem: lineUnits.problemOf(line),
         onChoose: () => onSetPanel({ kind: 'units', key: line.key }),
       })}
+      onAddCustomItem={() => onSetPanel({ kind: 'custom-item' })}
       onCartDiscount={() => onSetPanel({ kind: 'cart-discount' })}
       onGiftCard={giftCardsOn ? () => onSetPanel({ kind: 'gift-card' }) : undefined}
       onBooking={bookingsOn && order.customerId ? () => onSetPanel({ kind: 'booking' }) : undefined}

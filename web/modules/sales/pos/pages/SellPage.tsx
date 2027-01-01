@@ -29,6 +29,7 @@ import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { touchScreen, useSearchFocus } from '../components/useSearchFocus';
 import { useSellCockpit } from '../components/useSellCockpit';
 import { useSellDisplay } from '../components/useSellDisplay';
+import { useSellPaletteActions } from '../components/useSellPaletteActions';
 import { useStartPayment } from '../components/useStartPayment';
 import { useTillFeatures } from '../components/useTillFeatures';
 import { useTillInHand } from '../components/useTillInHand';
@@ -117,20 +118,7 @@ export default function SellPage({
     companyCurrency,
     shownProducts,
   });
-  const {
-    rates,
-    prices,
-    customerName: shopperName,
-    stockOf,
-    taxRates,
-    currency,
-    decimals,
-    promotionsLoading,
-    reloadPromotions,
-    totals,
-    units,
-    estimate,
-  } = pricing;
+  const { rates, prices, customerName: shopperName, stockOf, taxRates, currency, decimals, promotionsLoading, reloadPromotions, totals, units, estimate } = pricing;
   const lineUnits = useLineUnits({ lines, warehouseId: pricing.warehouseId, online });
   const problem = pricing.problem ?? lineUnits.blocked;
   const money = (n: number) => formatMoney(n, currency || undefined);
@@ -202,17 +190,9 @@ export default function SellPage({
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null, { keptOnLeave: true });
   const inHand = {
-    lines,
-    discount: order.discount,
-    customerId,
-    couponCode,
-    note: order.orderNote,
-    exchangeCredit,
-    table: kitchen.table,
-    ticketIds: kitchen.ticketIds,
-    orderType: kitchen.orderType,
-    salesRepId: order.salesRepId,
-    onlineOrder: order.onlineOrder,
+    lines, discount: order.discount, customerId, couponCode, note: order.orderNote,
+    exchangeCredit, table: kitchen.table, ticketIds: kitchen.ticketIds,
+    orderType: kitchen.orderType, salesRepId: order.salesRepId, onlineOrder: order.onlineOrder,
   };
   useCartDraft({
     registerId,
@@ -360,6 +340,10 @@ export default function SellPage({
   useTillKeys(!!session && !covered && !parking.busy, {
     onPay: () => payment.open(),
     onPark: () => void parking.park(),
+    onCommandPalette: () => setPanel({ kind: 'command-palette' }),
+    onShortcuts: () => setPanel({ kind: 'shortcuts' }),
+    onCustomer360: () => setPanel({ kind: 'customer-360' }),
+    onPriceCheck: () => setPanel({ kind: 'price-check' }),
     onDiscount: () => {
       if (lines.length > 0) setPanel({ kind: 'cart-discount' });
     },
@@ -370,6 +354,24 @@ export default function SellPage({
     onLastReceipt: lastSaleId ? () => setPanel({ kind: 'last-receipt' }) : undefined,
     onOpenDrawer: cockpit.openDrawer,
     onShiftReport: () => setPanel({ kind: 'x-report' }),
+  });
+  const paletteActions = useSellPaletteActions({
+    hasLines: lines.length > 0,
+    hasLastReceipt: Boolean(lastSaleId),
+    canAccessPos: can('pos:access'),
+    canMoveCash: can('cash_movements:create'),
+    canCloseTill: can('cashier_sessions:edit'),
+    canSwitchTill: !terminalRegisterId,
+    soundEnabled: cockpit.prefs.soundEnabled,
+    cartSide: cockpit.prefs.cartSide,
+    onSetPanel: setPanel,
+    onPark: () => void parking.park(),
+    onOpenDrawer: cockpit.openDrawer,
+    onOpenDisplay: openDisplay,
+    onToggleSound: () => cockpit.setSoundEnabled(!cockpit.prefs.soundEnabled),
+    onToggleCartSide: () =>
+      cockpit.setCartSide(cockpit.prefs.cartSide === 'left' ? 'right' : 'left'),
+    onSwitchTill: () => cockpit.setSwitcherOpen(true),
   });
   const usual = useOftenSold(registerId, order.generation);
   const overlays = covered ? (
@@ -413,6 +415,16 @@ export default function SellPage({
             current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
           )
         }
+        onAddCustomLine={(line) => {
+          setLines((current) => addToCart(current, line, line.quantity));
+          select(line.key);
+          cockpit.playCue('tap');
+        }}
+        onAddItem={add}
+        onReorderItems={(items) => {
+          for (const item of items) add(item);
+        }}
+        paletteActions={paletteActions}
         onNewSale={newSale}
         onSetPanel={setPanel}
         onTillClosed={(closed) => {

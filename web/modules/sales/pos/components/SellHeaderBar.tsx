@@ -92,7 +92,11 @@ export function SellHeaderBar({
       onlineOrders={
         <OnlineOrdersButton web={web} onOpen={() => onSetPanel({ kind: 'online-orders' })} />
       }
+      onPriceCheck={() => onSetPanel({ kind: 'price-check' })}
+      onShiftSales={() => onSetPanel({ kind: 'shift-sales' })}
       onReturn={can('pos:access') ? () => onSetPanel({ kind: 'return' }) : null}
+      onCommandPalette={() => onSetPanel({ kind: 'command-palette' })}
+      onShortcuts={() => onSetPanel({ kind: 'shortcuts' })}
       soundEnabled={cockpit.prefs.soundEnabled}
       onToggleSound={() => cockpit.setSoundEnabled(!cockpit.prefs.soundEnabled)}
       cartSide={cockpit.prefs.cartSide}

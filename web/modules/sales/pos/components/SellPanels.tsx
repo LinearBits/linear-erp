@@ -3,15 +3,18 @@ import { chromeText, cn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import type { LinePicks } from '@erp/kit/trackingPicks';
 import { askNote } from '../lib/approval';
-import type { CartDiscount, CartLine } from '../lib/cart';
+import type { CartDiscount, CartLine, TaxExemptOverride } from '../lib/cart';
 import { roundMoney } from '../lib/checkout';
 import { measuredUnit } from '../lib/measured';
+import type { ParkedCart } from '../lib/parked';
 import { cartLineOf } from '../lib/saleLine';
 import { splitCheckItems } from '../lib/splitCheck';
 import { layawayProblem } from '../lib/tillOrders';
 import type { useTillPricing } from '../lib/useTillPricing';
 import { CartDiscountSheet, LineSheet } from './DiscountSheet';
 import { BookingChargeSheet } from './BookingChargeSheet';
+import { CustomItemDialog } from './CustomItemDialog';
+import { Customer360Dialog } from './Customer360Dialog';
 import { GiftCardSaleSheet } from './GiftCardSale';
 import { LayawaySheet } from './LayawaySheet';
 import { ManagerApproval } from './ManagerApproval';
@@ -19,9 +22,14 @@ import { ModifierSheet } from './ModifierSheet';
 import type { LineEdit } from './OrderLine';
 import type { PayWith } from './OrderPay';
 import { PaymentSheet } from './PaymentSheet';
+import { PosCommandPalette, type PosPaletteAction } from './PosCommandPalette';
+import { PosShortcutsDialog } from './PosShortcutsDialog';
+import { PriceCheckDialog } from './PriceCheckDialog';
+import { RecentShiftSalesDrawer } from './RecentShiftSalesDrawer';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 import { SplitCheckSheet } from './SplitCheckSheet';
 import { TableFloorPanel, type SelectedTable } from './TableFloorPanel';
+import { TaxExemptDialog } from './TaxExemptDialog';
 import { ShiftReportSheet } from './ShiftReportSheet';
 import { isTillPanel, PanelGuard, TillPanels, type TillPanel } from './TillPanels';
 import { UnitsSheet } from './UnitsSheet';
@@ -62,6 +70,13 @@ export type SellPanel =
   | { readonly kind: 'split-check' }
   /** The orders guests sent from the ordering page. */
   | { readonly kind: 'online-orders' }
+  | { readonly kind: 'command-palette' }
+  | { readonly kind: 'shortcuts' }
+  | { readonly kind: 'price-check' }
+  | { readonly kind: 'custom-item' }
+  | { readonly kind: 'customer-360' }
+  | { readonly kind: 'tax-exempt' }
+  | { readonly kind: 'shift-sales' }
   | TillPanel;
 
 /** The price on the product (or its variant), shown while weighing; checkout prices the line itself. */
@@ -108,6 +123,17 @@ export function SellPanels({
   tips,
   onAddGiftCard,
   onAddBooking,
+  onAddCustomLine,
+  onAddItem,
+  onReorderItems,
+  onSelectCustomer,
+  taxExemptOverride = null,
+  onTaxExemptOverride,
+  onClearTaxExempt,
+  paletteActions = [],
+  parkedCarts = [],
+  onResumeCart,
+  onOpenReturn,
   onNewSale,
   onClose,
   onTillClosed,
@@ -152,6 +178,17 @@ export function SellPanels({
   readonly onAddGiftCard?: ((line: CartLine) => void) | undefined;
   /** Adds a line charging one of the customer's bookings (`BookingChargeSheet`). */
   readonly onAddBooking?: ((line: CartLine) => void) | undefined;
+  readonly onAddCustomLine?: ((line: CartLine) => void) | undefined;
+  readonly onAddItem?: ((item: ScannedItem) => void) | undefined;
+  readonly onReorderItems?: ((items: readonly ScannedItem[]) => void) | undefined;
+  readonly onSelectCustomer?: ((id: string) => void) | undefined;
+  readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
+  readonly onTaxExemptOverride?: ((override: TaxExemptOverride) => void) | undefined;
+  readonly onClearTaxExempt?: (() => void) | undefined;
+  readonly paletteActions?: readonly PosPaletteAction[] | undefined;
+  readonly parkedCarts?: readonly ParkedCart[] | undefined;
+  readonly onResumeCart?: ((cartId: string) => void) | undefined;
+  readonly onOpenReturn?: ((saleId: string) => void) | undefined;
   /** Clears the till for the next shopper; `next` opens over it. */
   readonly onNewSale: (next?: SellPanel) => void;
   readonly onClose: () => void;
@@ -400,6 +437,69 @@ export function SellPanels({
       )}
       {panel?.kind === 'z-report' && (
         <ShiftReportSheet session={panel.session} mode="z" currency={currency} onClose={close} />
+      )}
+      {panel?.kind === 'command-palette' && onResumeCart && onAddItem && (
+        <PosCommandPalette
+          open
+          actions={paletteActions}
+          carts={parkedCarts}
+          currency={currency}
+          onResumeCart={onResumeCart}
+          onAddProduct={(product) => onAddItem({ product, variant: null })}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'shortcuts' && <PosShortcutsDialog open onClose={close} />}
+      {panel?.kind === 'price-check' && onAddItem && (
+        <PriceCheckDialog
+          open
+          currency={currency}
+          currentWarehouseId={pricing.warehouseId}
+          onAddToCart={onAddItem}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'custom-item' && onAddCustomLine && (
+        <CustomItemDialog
+          open
+          currency={currency}
+          defaultTaxRate={taxRates?.defaultRate ?? null}
+          onAdd={onAddCustomLine}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'customer-360' && onSelectCustomer && onReorderItems && (
+        <Customer360Dialog
+          open
+          customerId={customerId}
+          loyalty={loyalty}
+          storeCreditBalance={storeCreditBalance}
+          account={account}
+          money={money}
+          onSelectCustomer={onSelectCustomer}
+          onReorderItems={onReorderItems}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'tax-exempt' && session && onTaxExemptOverride && onClearTaxExempt && (
+        <TaxExemptDialog
+          open
+          session={session}
+          currentOverride={taxExemptOverride}
+          currentTaxAmount={totals?.tax ?? 0}
+          money={money}
+          onApply={onTaxExemptOverride}
+          onClear={onClearTaxExempt}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'shift-sales' && session && (
+        <RecentShiftSalesDrawer
+          session={session}
+          currency={currency}
+          onStartReturn={onOpenReturn}
+          onClose={close}
+        />
       )}
       {panel && isTillPanel(panel) && session && (
         <TillPanels
