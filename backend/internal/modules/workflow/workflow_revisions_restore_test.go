@@ -65,6 +65,9 @@ func (p *revisionPool) Query(_ context.Context, sql string, _ ...any) (pgx.Rows,
 		p.revisionReads++
 		return &sliceRows{scan: scanWorkflowRevision(p.revisionOf)}, nil
 	}
+	if strings.Contains(sql, "FROM workflows") && !strings.Contains(sql, "workflow_shares") {
+		return &documentRows{rows: [][]any{{p.revisionOf, "Visible"}}}, nil
+	}
 	return &sliceRows{done: true}, nil
 }
 

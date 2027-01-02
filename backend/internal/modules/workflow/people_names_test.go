@@ -4,8 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	logicsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/logic"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -98,6 +102,57 @@ func TestDecisionsNameWhoAsked(t *testing.T) {
 	raw, _ := json.Marshal(decisions[1].AskedBy)
 	if string(raw) != `{"userId":"`+anna+`","name":"Anna Berg"}` {
 		t.Errorf("answered as %s", raw)
+	}
+}
+
+func TestPeopleNamesStayWithinRelationFilterLimit(t *testing.T) {
+	shelf := staff()
+	ids := map[string]bool{anna: true, ben: true}
+	for i := range 499 {
+		ids[fmt.Sprintf("00000000-0000-4000-8000-%012d", i)] = true
+	}
+	got := (people{crud: shelf}).names(t.Context(), ids)
+	if got[anna] != "Anna Berg" || got[ben] != "ben@example.test" ||
+		len(shelf.asked) != 2 || len(shelf.asked[0]) != 500 || len(shelf.asked[1]) != 1 {
+		t.Fatalf("names %v from %d account queries", got, len(shelf.asked))
+	}
+}
+
+type askerPool struct {
+	emptyPool
+	queries int
+	sql     string
+	args    []any
+}
+
+func (p *askerPool) Query(_ context.Context, sql string, args ...any) (pgx.Rows, error) {
+	p.queries++
+	p.sql, p.args = sql, args
+	return &documentRows{rows: [][]any{{"wf-1", "Dispatch"}, {"wf-2", "Receive"}}}, nil
+}
+
+func TestDecisionsReadOnlyVisibleWorkflowNamesOnce(t *testing.T) {
+	pool := &askerPool{}
+	svc := &Service{repo: NewRepository(pool)}
+	runs := svc.nameAskers(unitCompanyCtx(), []logicsvc.LogicExecution{
+		{AskedBy: &wftypes.AskedBy{WorkflowID: "wf-1"}},
+		{AskedBy: &wftypes.AskedBy{WorkflowID: "wf-2"}},
+		{AskedBy: &wftypes.AskedBy{WorkflowID: "wf-1"}},
+		{AskedBy: &wftypes.AskedBy{WorkflowID: "private"}},
+	})
+	if pool.queries != 1 || len(pool.args) != 4 || pool.args[0] != unitTenant || pool.args[1] != unitCompany ||
+		!slices.Equal(pool.args[2].([]string), []string{"wf-1", "wf-2", "private"}) || pool.args[3] != "u1" {
+		t.Fatalf("workflow name queries %d with args %v", pool.queries, pool.args)
+	}
+	for _, part := range []string{"tenant_id = $1", "company_id = $2", "deleted_at IS NULL", "workflow_shares", "workflow_collaborators"} {
+		if !strings.Contains(pool.sql, part) {
+			t.Fatalf("missing %q in query %s", part, pool.sql)
+		}
+	}
+	for i, want := range []string{"Dispatch", "Receive", "Dispatch", ""} {
+		if runs[i].AskedBy.WorkflowName != want {
+			t.Fatalf("run %d named %q, want %q", i, runs[i].AskedBy.WorkflowName, want)
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -29,18 +30,22 @@ func (p people) names(ctx context.Context, userIDs map[string]bool) map[string]s
 	if p.crud == nil || len(ids) == 0 {
 		return nil
 	}
-	users, err := p.crud.ListData(ctx, "User", map[string]any{"id": map[string]any{"$in": ids}, "__skip_total": true}, int32(len(ids)), 0)
-	if err != nil {
-		logging.InfraEvent(ctx, slog.LevelWarn, "workflow.people_names_failed",
-			logging.ErrorAttr(err),
-			slog.String(logging.FieldFailureLocation, "workflow.people.names"),
-			slog.String(logging.FieldFailureStep, "list_users"),
-		)
-		return nil
-	}
-	named := make(map[string]string, len(users))
-	for _, user := range users {
-		named[conv.AsString(user["id"])] = accountName(user)
+	named := make(map[string]string, len(ids))
+	const maxRelationValues = 500
+	for batch := range slices.Chunk(ids, maxRelationValues) {
+		filters := map[string]any{"id": map[string]any{"$in": batch}, "__skip_total": true}
+		users, err := p.crud.ListData(ctx, "User", filters, int32(len(batch)), 0)
+		if err != nil {
+			logging.InfraEvent(ctx, slog.LevelWarn, "workflow.people_names_failed",
+				logging.ErrorAttr(err),
+				slog.String(logging.FieldFailureLocation, "workflow.people.names"),
+				slog.String(logging.FieldFailureStep, "list_users"),
+			)
+			return nil
+		}
+		for _, user := range users {
+			named[conv.AsString(user["id"])] = accountName(user)
+		}
 	}
 	return named
 }
@@ -73,18 +78,22 @@ func (s *Service) nameRevisions(ctx context.Context, revisions []coderevision.Re
 // nameAskers says what people call whoever asked for each decision. A workflow
 // the caller may not open keeps its name to itself.
 func (s *Service) nameAskers(ctx context.Context, runs []workflowrepo.LogicExecution) []workflowrepo.LogicExecution {
-	ids, workflows := map[string]bool{}, map[string]string{}
+	ids, seen := map[string]bool{}, map[string]bool{}
+	var workflowIDs []string
 	for _, run := range runs {
 		if run.AskedBy == nil {
 			continue
 		}
 		ids[run.AskedBy.UserID] = true
-		if _, seen := workflows[run.AskedBy.WorkflowID]; seen || run.AskedBy.WorkflowID == "" {
-			continue
+		if id := run.AskedBy.WorkflowID; id != "" && !seen[id] {
+			seen[id] = true
+			workflowIDs = append(workflowIDs, id)
 		}
-		workflows[run.AskedBy.WorkflowID] = ""
-		if wf, err := s.repo.GetWorkflow(ctx, run.AskedBy.WorkflowID); err == nil && wf != nil {
-			workflows[wf.ID] = wf.Name
+	}
+	var workflows map[string]string
+	if len(workflowIDs) > 0 && s.repo != nil {
+		if visible, err := s.repo.VisibleWorkflowNames(ctx, workflowIDs); err == nil {
+			workflows = visible
 		}
 	}
 	names := s.people.names(ctx, ids)

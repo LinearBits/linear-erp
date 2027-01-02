@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"time"
 
 	workflowsvc "github.com/LinearBits/linear-erp/internal/modules/workflow/service/workflow"
@@ -223,14 +224,22 @@ func (s *Service) ListPendingWorkflowRevisions(ctx context.Context) ([]coderevis
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]string, 0, len(pending))
+	for _, rev := range pending {
+		if strings.TrimSpace(rev.ResourceID) == "" {
+			return nil, apperr.BadRequest("workflow id is required")
+		}
+		ids = append(ids, rev.ResourceID)
+	}
+	visible, err := s.repo.VisibleWorkflowNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	open := pending[:0]
 	for _, rev := range pending {
-		if _, err := s.workflowSvc().GetWorkflow(ctx, rev.ResourceID); apperr.IsNotFound(err) {
-			continue
-		} else if err != nil {
-			return nil, err
+		if _, ok := visible[rev.ResourceID]; ok {
+			open = append(open, rev)
 		}
-		open = append(open, rev)
 	}
 	return s.nameRevisions(ctx, open), nil
 }

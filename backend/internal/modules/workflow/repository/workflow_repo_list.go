@@ -24,6 +24,40 @@ func (s *WorkflowStore) CountWorkflows(ctx context.Context) (int, error) {
 	return count, nil
 }
 
+// VisibleWorkflowNames resolves the same rows as GetWorkflow without fetching graphs.
+func (s *WorkflowStore) VisibleWorkflowNames(ctx context.Context, ids []string) (map[string]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	ctx = postgres.ReadQueryCtx(ctx, s.pool)
+	scope := tenant.FromContext(ctx)
+	vis, visArgs := privateVisibilityClause(ctx, 4)
+	q := `SELECT id, COALESCE(name,'') FROM workflows
+		WHERE tenant_id = $1 AND company_id = $2 AND id = ANY($3::text[]) AND deleted_at IS NULL` + vis
+	rows, err := s.querier(ctx).Query(ctx, q, append([]any{scope.TenantID, scope.CompanyID, ids}, visArgs...)...)
+	const event = "workflow.repo.visible_names_failed"
+	const location = "workflow.repository.WorkflowStore.VisibleWorkflowNames"
+	if err != nil {
+		logWorkflowRepoInfra(ctx, event, location, "query", err)
+		return nil, fmt.Errorf("list visible workflow names: %w", err)
+	}
+	defer rows.Close()
+	names := make(map[string]string, len(ids))
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			logWorkflowRepoInfra(ctx, event, location, "scan", err)
+			return nil, err
+		}
+		names[id] = name
+	}
+	if err := rows.Err(); err != nil {
+		logWorkflowRepoInfra(ctx, event, location, "rows_err", err)
+		return nil, err
+	}
+	return names, nil
+}
+
 // ListWorkflows returns workflows for the context scope with pagination.
 func (s *WorkflowStore) ListWorkflows(ctx context.Context, page, size int) ([]wftypes.Workflow, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.pool)
