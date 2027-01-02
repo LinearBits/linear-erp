@@ -442,17 +442,17 @@ signed-in member state across devices (with GDPR Art. 20 export and Art. 17 eras
 
 ## Design system
 
-The ERP follows Supabase Studio's monochrome architectural language (`styles/erp.css`, imported by
-`ErpApp.tsx`):
+The ERP uses neutral surfaces with green, blue and yellow accents. `ErpApp.tsx` imports the shared
+styles from `styles/erp.css`.
 
 - **Tokens and chrome.** Category hue attributes (`data-erp-hue`, from `hueForCategory` in
   `@linearbits/sdk`) remain as semantic hooks, while chrome variables (`--eh`, `--eh-2`,
-  `--eh-grad`, `--eh-soft`, `--eh-soft-2`, `--eh-line`, `--eh-ink`) map onto the host's
-  Supabase-aligned neutral surfaces (`--studio`, `--dash-sidebar`, `--surface-75/100/200`,
-  `--border-default`) and single restrained emerald accent (`--accent`). Semantic tones (`good`,
-  `warn`, `bad`) stay distinct for status dots and alerts. Sheets portal out of the frame and set
-  `data-erp-hue` again; a module's own dialog uses `erp-backdrop` for the same dimmed, blurred page
-  behind it.
+  `--eh-grad`, `--eh-soft`, `--eh-soft-2`, `--eh-line`, `--eh-ink`) use neutral surfaces and the ERP
+  palette in `styles/erp-palette.css`. Green marks Customers, Finance and Automation. Blue marks
+  Overview, Operations and Workspace. Yellow marks Sales and People. Keep the original app
+  illustrations in full color. Semantic tones (`good`, `warn`, `bad`) stay distinct for status dots
+  and alerts. Sheets portal out of the frame and set `data-erp-hue` again. Module dialogs use
+  `erp-backdrop` for the same dimmed, blurred page behind them.
 - **Page frame.** `ErpPage` renders a clean `bg-studio` header with a `heading-meta` eyebrow
   breadcrumb, a monochrome icon tile, the title, optional lede, actions, view options, and a pin
   button over a hairline border. `ErpPanel` takes every `ErpSection` prop and folds by default; pass

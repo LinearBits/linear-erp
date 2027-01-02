@@ -26,6 +26,25 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('includes neutral metrics and preserves semantic status colors', () => {
+    expect(css).toContain(
+      "& [data-erp-hue]:not([data-tone='good'], [data-tone='warn'], [data-tone='bad'])",
+    );
+  });
+
+  it.each([
+    ['green', ['emerald', 'teal', 'lime', 'rose']],
+    ['blue', ['indigo', 'sky', 'cyan', 'slate']],
+    ['yellow', ['amber', 'orange', 'violet', 'fuchsia']],
+  ] as const)('maps ERP category accents to %s in both themes', (color, hues) => {
+    const token = `--erp-${color}-ink`;
+    expect(css.split(`${token}:`)).toHaveLength(3);
+    for (const hue of hues) {
+      const rules = blocksFor(`&[data-erp-hue='${hue}']`);
+      expect(rules.join()).toContain(`--eh-ink: var(${token})`);
+    }
+  });
+
   it.each([
     '.app-context-tabs__icon',
     '.app-context__chip',
