@@ -59,7 +59,8 @@ func callerEmployeeID(ctx context.Context, port plugincaps.CRUDPort) (string, er
 	if err != nil {
 		return "", err
 	}
-	if row == nil || conv.AsString(row["company_id"]) != scope.CompanyID ||
+	if row == nil || conv.ToBool(row["archived"]) ||
+		conv.AsString(row["company_id"]) != scope.CompanyID ||
 		conv.AsString(row["tenant_id"]) != scope.TenantID {
 		return "", nil
 	}
@@ -94,13 +95,17 @@ func (s *Service) requireReviewWriter(ctx context.Context, port plugincaps.CRUDP
 	return nil
 }
 
-// requireEmployee checks that the employee exists in the caller's company.
+// requireEmployee checks that the employee exists and is active in the caller's company.
 func requireEmployee(ctx context.Context, port plugincaps.CRUDPort, id, field string) error {
-	if _, err := port.Get(ctx, "Employee", id); err != nil {
+	emp, err := port.Get(ctx, "Employee", id)
+	if err != nil {
 		if apperr.IsNotFound(err) {
 			return apperr.Validation(field + " " + id + " is not an employee of this company")
 		}
 		return err
+	}
+	if conv.ToBool(emp["archived"]) {
+		return apperr.Validation(field + " " + id + " is archived")
 	}
 	return nil
 }

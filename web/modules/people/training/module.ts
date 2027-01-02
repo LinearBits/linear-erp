@@ -190,6 +190,7 @@ export default defineModule({
           label: 'Course',
           type: 'ref',
           refEntity: 'TrainingCourse',
+          refFilter: { status: 'active' },
           autoSelect: 'sole',
           required: true,
           column: true,

@@ -47,6 +47,10 @@ type MyReview struct {
 // theirs without performance_review:view. Only the caller's employee record
 // in the current company is ever read. Payload: {}.
 func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, error) {
+	scope := tenant.FromContext(ctx)
+	if scope.IsCustomer() || scope.TenantID == "" || scope.CompanyID == "" || scope.UserID == "" {
+		return nil, apperr.Forbidden("sign in to a company to view your performance reviews")
+	}
 	port := s.deps.CRUD
 	employeeID, err := callerEmployeeID(ctx, port)
 	if err != nil {
@@ -55,7 +59,6 @@ func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, erro
 	if employeeID == "" {
 		return nil, apperr.Validation("your user is not linked to an employee record in this company")
 	}
-	scope := tenant.FromContext(ctx)
 	rows, err := port.QueryEntityData(ctx, performancetypes.EntityPerformanceReview, plugincaps.QueryPageParams{
 		Filters: map[string]any{
 			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "employee_id": employeeID,

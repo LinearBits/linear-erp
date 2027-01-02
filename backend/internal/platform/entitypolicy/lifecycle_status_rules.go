@@ -249,7 +249,10 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// cancelTrainingEnrollment move an enrolment. A generic write may only
 	// keep one assigned. Status, start, completion, expiry and score are
 	// restricted fields. A completed or cancelled enrolment cannot be deleted.
-	"trainingenrollment": {free: statusSet("assigned")},
+	"trainingenrollment": {
+		free: statusSet("assigned"), sealed: statusSet("assigned"), archivable: statusSet("completed", "cancelled"),
+		removalHint: map[string]string{"assigned": "cancel an assigned enrollment before archiving or deleting it"},
+	},
 	// The workflow engine inserts and updates a run. A generic write cannot
 	// start or move one. The entity is read-only.
 	"workflowexecution": {free: statusSet()},

@@ -139,3 +139,31 @@ func TestGetMyReviewsBatchesOnlyVisibleReviewers(t *testing.T) {
 		t.Fatalf("empty reviewer ID error = %v", err)
 	}
 }
+
+func TestGetMyReviews_RejectsCustomerOrIncompleteScopeAndArchivedEmployee(t *testing.T) {
+	t.Parallel()
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Employee",
+		map[string]any{"id": "emp-arch", "tenant_id": "t1", "company_id": "c1", "archived": true},
+	)
+	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+
+	for name, scope := range map[string]tenant.Scope{
+		"customer":      {TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "customer", CustomerID: "cust-1"},
+		"missing user":  {TenantID: "t1", CompanyID: "c1", EmployeeID: "emp-arch"},
+		"missing comp":  {TenantID: "t1", UserID: "u1"},
+		"missing ten":   {CompanyID: "c1", UserID: "u1"},
+	} {
+		if _, err := svc.GetMyReviews(tenant.WithScope(t.Context(), scope), nil); !apperr.IsForbidden(err) {
+			t.Errorf("%s: err = %v, want Forbidden", name, err)
+		}
+	}
+
+	archCtx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u-other", EmployeeID: "emp-arch"})
+	if id, err := callerEmployeeID(archCtx, svc.deps.CRUD); err != nil || id != "" {
+		t.Fatalf("archived EmployeeID fallback = %q, %v; want empty", id, err)
+	}
+	if err := requireEmployee(archCtx, svc.deps.CRUD, "emp-arch", "employee_id"); !apperr.IsBadRequest(err) {
+		t.Fatalf("requireEmployee(archived) = %v, want validation error", err)
+	}
+}

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ClipboardCheckIcon, FlagIcon, TargetIcon } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
@@ -82,6 +82,8 @@ export default function PerformanceHubPage() {
     readonly base: unknown;
     readonly map: ReadonlyMap<string, ReviewStage>;
   }>({ base: null, map: new Map() });
+  const movingRef = useRef<Set<string>>(new Set());
+  const [movingIds, setMovingIds] = useState<ReadonlySet<string>>(() => new Set());
   const [rejecting, setRejecting] = useState<Review | null>(null);
   const [allActive, setAllActive] = useScreenPref<boolean>('all-active-goals', false);
 
@@ -132,6 +134,7 @@ export default function PerformanceHubPage() {
 
   const allowed = (review: Review, to: string): boolean =>
     Boolean(actor.data && !actor.error) &&
+    !movingIds.has(review.id) &&
     canMoveReview(review, stageOf(review), to as ReviewStage, myEmployeeId, {
       edit: canSubmit,
       approve: canDecide,
@@ -148,13 +151,15 @@ export default function PerformanceHubPage() {
   };
 
   const move = async (review: Review, to: string) => {
-    if (!allowed(review, to)) return;
+    if (movingRef.current.has(review.id) || !allowed(review, to)) return;
     const step = reviewMove(stageOf(review), to as ReviewStage);
     if (!step) return;
     if (step.needsReason) {
       setRejecting(review);
       return;
     }
+    movingRef.current.add(review.id);
+    setMovingIds(new Set(movingRef.current));
     setStage(review, to as ReviewStage);
     try {
       await callErpFunction(step.fn, { id: review.id });
@@ -168,6 +173,9 @@ export default function PerformanceHubPage() {
     } catch (err) {
       setStage(review, null);
       toast.push(errorText(err, 'That step did not save.'), 'error');
+    } finally {
+      movingRef.current.delete(review.id);
+      setMovingIds(new Set(movingRef.current));
     }
   };
 
