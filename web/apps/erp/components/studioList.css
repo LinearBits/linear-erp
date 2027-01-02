@@ -2,6 +2,24 @@
   padding-block-end: var(--erp-gap);
 }
 
+.erp-list-tools:not([hidden]) {
+  display: flex;
+}
+
+@media (width < 40rem) {
+  .erp-studio-tools :is(button, .erp-tool) {
+    min-block-size: var(--studio-target-h, 2.75rem);
+  }
+
+  .erp-studio-tools .erp-list-layout {
+    height: auto;
+  }
+
+  .erp-list-tools button:has(> svg:only-child) {
+    min-inline-size: var(--studio-target-h, 2.75rem);
+  }
+}
+
 .erp-studio-tools .erp-tool:enabled:hover,
 .erp-studio-tools .erp-tool[aria-pressed='true'],
 .erp-studio-tools .erp-tool[aria-expanded='true'] {

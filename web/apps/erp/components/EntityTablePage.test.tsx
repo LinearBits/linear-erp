@@ -503,6 +503,30 @@ describe('EntityTablePage views', () => {
     expect(within(again).queryByDisplayValue('Counter sale')).toBeNull();
   });
 
+  it('keeps search and creation visible when list tools are collapsed on a phone', async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    const narrow = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const media = matchMedia(query);
+      if (query === '(max-width: 639px)') Object.defineProperty(media, 'matches', { value: true });
+      return media;
+    });
+    try {
+      renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }));
+      const toggle = await screen.findByRole('button', { name: 'List tools' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByRole('searchbox', { name: 'Search Orders' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'New order' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Table layout' })).toBeNull();
+      fireEvent.click(toggle);
+      expect(screen.getByRole('button', { name: 'Table layout' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy list link' })).toBeTruthy();
+      fireEvent.click(toggle);
+      expect(screen.queryByRole('button', { name: 'Copy list link' })).toBeNull();
+    } finally {
+      narrow.mockRestore();
+    }
+  });
+
   it('puts New at the end of the filter row, once, with its shortcut and focus return', async () => {
     renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }));
     await screen.findByText('Order 1');

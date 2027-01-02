@@ -156,6 +156,7 @@ describe('launcherApps', () => {
     expect(practice?.exact).toEqual(['/learn/plans', '/learn']);
     expect(practice?.roots).toEqual(['/erp/practice', '/learn/plans', '/learn/map']);
     expect(practice?.screens.map((s) => s.label)).toEqual(['Home', 'Map']);
+    expect(practice?.screenCount).toBe(3);
   });
 
   it('keeps a guest out of screens behind the sign-in wall', () => {

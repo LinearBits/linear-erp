@@ -46,6 +46,7 @@ export interface LauncherApp {
   /** URLs that are the app's only at that exact path (`/learn` is shared by several apps). */
   readonly exact: readonly string[];
   readonly screens: readonly LauncherScreen[];
+  readonly screenCount?: number;
 }
 
 /** An app the viewer cannot open yet, shown on the Apps page with the way to get it. */
@@ -97,6 +98,7 @@ export function launcherApps(
       }));
     const href = landing ? resolveModuleScreenHref(module) : screens[0]?.href;
     if (!href || (viewer.isGuest && isErpOnlyHref(href))) return [];
+    const screenCount = screens.length + Number(landing);
     const configuration = configPaths.get(module.id);
     if (configuration)
       screens.unshift({ label: 'Configuration', href: configuration, icon: Settings2Icon });
@@ -119,6 +121,7 @@ export function launcherApps(
           ...pageHrefs.filter((pageHref) => !SHARED_ROOTS.has(pageHref)),
         ],
         exact: [href, ...pageHrefs.filter((pageHref) => SHARED_ROOTS.has(pageHref))],
+        screenCount,
         screens,
       },
     ];

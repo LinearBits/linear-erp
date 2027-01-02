@@ -22,6 +22,10 @@
   border-radius: var(--erp-tile-radius);
 }
 
+.erp-launcher__search input:placeholder-shown {
+  padding-inline-end: 0.625rem;
+}
+
 .erp-launcher__search > svg {
   inset-inline-start: 0.625rem;
 }
@@ -143,8 +147,8 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
 
 @media (pointer: coarse) {
   .erp-launcher__card-pin {
-    inline-size: 2.5rem;
-    block-size: 2.5rem;
+    inline-size: var(--studio-target-h, 2.75rem);
+    block-size: var(--studio-target-h, 2.75rem);
   }
 }
 
@@ -242,7 +246,7 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
   }
 
   .erp-launcher[data-variant='page'] .erp-launcher__suites {
-    flex: 0 1 9.25rem;
+    flex: 0 1 min(9.25rem, 45%);
     min-width: 0;
     padding: 0;
   }

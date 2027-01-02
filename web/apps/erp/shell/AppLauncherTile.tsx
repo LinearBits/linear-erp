@@ -90,6 +90,7 @@ export function LauncherTile({
 }) {
   const Icon = app.icon;
   const PinIcon = pinned ? PinOffIcon : Pin;
+  const screenCount = app.screenCount ?? app.screens.length;
   return (
     <li
       data-erp-hue={app.hue}
@@ -131,8 +132,8 @@ export function LauncherTile({
       </a>
       {card && (
         <span className="erp-app-card__footer">
-          {app.screens.length
-            ? `${app.screens.length} ${app.screens.length === 1 ? 'screen' : 'screens'}`
+          {screenCount
+            ? `${screenCount} ${screenCount === 1 ? 'screen' : 'screens'}`
             : app.category}
           <ArrowUpRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />
         </span>

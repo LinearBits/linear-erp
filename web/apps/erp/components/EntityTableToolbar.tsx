@@ -1,8 +1,9 @@
-import { useId, type RefObject } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { useHref } from 'react-router-dom';
 import {
   ArchiveIcon,
   ArrowDownUpIcon,
+  ChevronDownIcon,
   Columns3Icon,
   KanbanSquareIcon,
   LayersIcon,
@@ -163,6 +164,8 @@ export function EntityTableToolbar({
   createShortcut = true,
 }: EntityTableToolbarProps) {
   const searchId = useId();
+  const toolsId = useId();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const automationAccess = useAutomationAccess();
   const prefs = useErpPrefs();
   const narrow = useIsNarrowViewport();
@@ -202,7 +205,7 @@ export function EntityTableToolbar({
             />
           </ScrollFade>
         )}
-        <div className="relative min-w-0 flex-[1_1_8rem] sm:max-w-sm sm:min-w-44">
+        <div className="relative min-w-0 basis-full sm:max-w-sm sm:min-w-44 sm:flex-1">
           <label className="sr-only" htmlFor={searchId}>
             Search {surface.title}
           </label>
@@ -288,7 +291,7 @@ export function EntityTableToolbar({
             <span className="max-sm:sr-only">Archived</span>
           </button>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 max-sm:w-full sm:ms-auto">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ms-auto">
           <p
             className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
             aria-live="polite"
@@ -297,8 +300,28 @@ export function EntityTableToolbar({
               {summaryText}
             </span>
           </p>
-          <div className="flex min-w-0 max-sm:flex-1 items-center gap-1">
-            <div className="min-w-0 max-sm:flex-1">
+          {narrow && (
+            <button
+              type="button"
+              tabIndex={0}
+              aria-controls={toolsId}
+              aria-expanded={toolsOpen}
+              onClick={() => setToolsOpen(!toolsOpen)}
+              className="erp-tool inline-flex min-h-11 items-center gap-1 rounded-md border border-border-default bg-surface-100 px-3 text-xs font-medium text-ink2 focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              List tools
+              <ChevronDownIcon
+                aria-hidden="true"
+                className={cn('size-4', toolsOpen && 'rotate-180')}
+              />
+            </button>
+          )}
+          <div
+            id={toolsId}
+            hidden={narrow && !toolsOpen}
+            className="erp-list-tools min-w-0 items-center gap-1 max-sm:w-full max-sm:flex-wrap"
+          >
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-0.5">
                 <div
                   role="group"
