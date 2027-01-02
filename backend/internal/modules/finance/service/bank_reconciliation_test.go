@@ -154,6 +154,67 @@ func TestSuggestBankMatchesPreservesNearestDateAndInputOrder(t *testing.T) {
 	}
 }
 
+func TestSuggestBankMatchesReservesDuplicateReferencesBeforeFallback(t *testing.T) {
+	t.Parallel()
+	date := day("2026-09-10")
+	statement := []types.BankStatementLine{
+		{ID: "fallback", StatementDate: date, Amount: 1.005},
+		{ID: "first", StatementDate: date, Amount: 1.01, Reference: " PAY "},
+		{ID: "second", StatementDate: date, Amount: 1.01, Reference: "Pay"},
+		{ID: "third", StatementDate: date, Amount: 1.01, Reference: "pay"},
+	}
+	ledger := []types.BankLedgerLine{
+		{LedgerID: "later", Date: date.AddDate(0, 0, 1), Amount: 1.01, Reference: "pay"},
+		{LedgerID: "first", Date: date, Amount: 1.005, Reference: "pay"},
+		{LedgerID: "second", Date: date, Amount: 1.01, Reference: "pay"},
+		{LedgerID: "other", Date: date, Amount: 1.01, Reference: "other"},
+		{LedgerID: "earlier", Date: date.AddDate(0, 0, -1), Amount: 1.01, Reference: "pay"},
+	}
+	want := []types.BankMatchSuggestion{
+		{StatementLineID: "first", LedgerID: "first"},
+		{StatementLineID: "second", LedgerID: "second"},
+		{StatementLineID: "third", LedgerID: "earlier"},
+		{StatementLineID: "fallback", LedgerID: "other"},
+	}
+	if got := suggestBankMatches(statement, ledger, 2); !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func BenchmarkSuggestBankMatchesDistinctAmounts(b *testing.B) {
+	const n = 1000
+	statement := make([]types.BankStatementLine, n)
+	ledger := make([]types.BankLedgerLine, n)
+	date := day("2026-09-10")
+	for i := range statement {
+		id := strconv.Itoa(i)
+		amount := float64(i + 1)
+		statement[i] = types.BankStatementLine{ID: "s" + id, StatementDate: date, Amount: amount}
+		ledger[i] = types.BankLedgerLine{LedgerID: "l" + id, Date: date, Amount: amount}
+	}
+	for _, tc := range []struct {
+		name string
+		want int
+	}{
+		{"paired", n},
+		{"unpaired", 0},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			if tc.want == 0 {
+				for i := range ledger {
+					ledger[i].Amount = -statement[i].Amount
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if got := len(suggestBankMatches(statement, ledger, 2)); got != tc.want {
+					b.Fatalf("matched %d lines, want %d", got, tc.want)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkSuggestBankMatchesDense(b *testing.B) {
 	const n = 1000
 	statement := make([]types.BankStatementLine, n)

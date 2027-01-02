@@ -82,24 +82,41 @@ func (s *DefaultService) checkBankRule(ctx context.Context, data map[string]any)
 // has is left out: it may be in the books already.
 func matchBankRules(lines []types.BankStatementLine, ledger []types.BankLedgerLine, rules []types.BankRule, decimals int) []types.BankRuleMatch {
 	out := []types.BankRuleMatch{}
+	if len(lines) == 0 || len(rules) == 0 {
+		return out
+	}
+	patterns := make([]string, len(rules))
+	for i := range rules {
+		patterns[i] = strings.ToLower(rules[i].MatchText)
+	}
 	booked := map[int64]bool{}
 	for _, l := range ledger {
-		if amount, valid := bankMatchAmount(l.Amount, decimals); valid && l.MatchedLineID == "" && !l.Offset {
+		if l.MatchedLineID != "" || l.Offset {
+			continue
+		}
+		if amount, valid := bankMatchAmount(l.Amount, decimals); valid {
 			booked[amount] = true
 		}
 	}
 	for _, line := range lines {
-		if amount, valid := bankMatchAmount(line.Amount, decimals); line.LedgerID != "" || !valid || booked[amount] {
+		if line.LedgerID != "" {
+			continue
+		}
+		if amount, valid := bankMatchAmount(line.Amount, decimals); !valid || booked[amount] {
 			continue
 		}
 		text := strings.ToLower(strings.Join(strings.Fields(line.Description+" "+line.Reference), " "))
 		var best *types.BankRule
-		for i, rule := range rules {
+		for i, pattern := range patterns {
+			rule := &rules[i]
+			if best != nil && len(rule.MatchText) <= len(best.MatchText) {
+				continue
+			}
 			if rule.Direction == types.BankRuleIn && line.Amount < 0 || rule.Direction == types.BankRuleOut && line.Amount > 0 {
 				continue
 			}
-			if strings.Contains(text, strings.ToLower(rule.MatchText)) && (best == nil || len(rule.MatchText) > len(best.MatchText)) {
-				best = &rules[i]
+			if strings.Contains(text, pattern) {
+				best = rule
 			}
 		}
 		if best != nil {
