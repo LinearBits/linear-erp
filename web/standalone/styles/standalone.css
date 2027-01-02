@@ -7,6 +7,7 @@
 @import '@linearbits/design/components/tailwind-theme.css';
 @import 'tailwindcss/preflight.css';
 @import 'tailwindcss/utilities.css' source(none);
+@import '@linearbits/design/components/landing-shell.css';
 
 @source '../../index.html';
 @source '../';
@@ -121,50 +122,4 @@ button:enabled,
   .product-auth-gate__cta {
     min-height: var(--studio-target-h, 2.75rem);
   }
-}
-
-.lb-landing {
-  --lp-accent: var(--accent);
-  --lp-accent-solid: var(--primary-solid);
-  --lp-accent-fg: var(--primary-solid-foreground);
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  width: 100%;
-  min-height: 100%;
-  background: var(--studio);
-  color: var(--text);
-}
-
-.lb-landing__scroll {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-x: clip;
-  overflow-y: auto;
-}
-
-.lb-landing__container {
-  width: 100%;
-  max-width: 78rem;
-  margin-inline: auto;
-  padding-inline: 1.25rem;
-}
-
-.lb-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  border-bottom: 1px solid var(--border-muted);
-  background: color-mix(in oklab, var(--studio) 92%, transparent);
-  backdrop-filter: blur(12px);
-}
-
-.lb-header__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  min-height: 3.25rem;
 }
