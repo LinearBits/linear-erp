@@ -108,11 +108,14 @@ export function StatTile({
         {Icon && (
           <Icon
             aria-hidden="true"
-            className="size-3.5 shrink-0 text-foreground-muted"
+            className="size-4 shrink-0 text-[var(--eh-ink,var(--accent-text))]"
             strokeWidth={1.5}
           />
         )}
-        <span id={labelId} className="heading-meta min-w-0 flex-1 truncate text-foreground-lighter">
+        <span
+          id={labelId}
+          className="min-w-0 flex-1 break-words text-[12px] font-medium text-foreground-light"
+        >
           {label}
         </span>
         {to && (
@@ -186,7 +189,7 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-1 border border-edge bg-panel px-3 py-2.5',
+        'erp-stat group/stat relative flex h-full min-w-0 flex-col gap-0.5 border border-edge bg-panel px-[var(--erp-panel-pad)] py-[var(--erp-gap)]',
         to &&
           'hover:border-[var(--eh-line,var(--border-control-hover))] hover:shadow-[var(--card-shadow-hover,none)] focus-within:outline-2 focus-within:outline-[var(--ring)]',
         className,
@@ -200,7 +203,7 @@ export function StatTile({
 export function StatTileSkeleton() {
   return (
     <div
-      className="erp-stat flex h-full min-w-0 flex-col gap-2 border border-edge bg-panel px-3 py-2.5"
+      className="erp-stat flex h-full min-w-0 flex-col gap-1 border border-edge bg-panel px-[var(--erp-panel-pad)] py-[var(--erp-gap)]"
       aria-hidden="true"
     >
       <Skeleton className="h-3 w-2/3" />

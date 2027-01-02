@@ -150,9 +150,10 @@ describe('EntityTablePage keys', () => {
 
   it('jumps directly to a selected row density', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Row density: Comfortable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Row density: Compact' }));
     const compact = screen.getByRole<HTMLInputElement>('radio', { name: 'Compact' });
     const spacious = screen.getByRole<HTMLInputElement>('radio', { name: 'Spacious' });
+    expect(compact.checked).toBe(true);
     fireEvent.click(spacious);
     expect(spacious.checked).toBe(true);
     expect(compact.checked).toBe(false);

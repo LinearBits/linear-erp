@@ -68,6 +68,7 @@ export function WidgetBoard({
   const on = useModuleOn();
   const { view, currency } = ctx;
   const shown = visibleWidgets(layout);
+  const firstChart = shown.find((id) => id === 'revenue' || id === 'sales-count');
   const allowed = (id: DashboardWidgetId) =>
     widgetBlock(id, { can, on, hasChecks: advisors.checks.length > 0 }) === null;
 
@@ -77,9 +78,13 @@ export function WidgetBoard({
       case 'kpis':
         return <KpiWidget ctx={ctx} compare={compare} compareRead={compareRead} />;
       case 'revenue':
-        return view.salesVisible ? <RevenueWidget ctx={ctx} span={span} /> : null;
+        return view.salesVisible ? (
+          <RevenueWidget ctx={ctx} span={span} offerLonger={firstChart === id} />
+        ) : null;
       case 'sales-count':
-        return view.trendVisible ? <SalesCountWidget ctx={ctx} span={span} /> : null;
+        return view.trendVisible ? (
+          <SalesCountWidget ctx={ctx} span={span} offerLonger={firstChart === id} />
+        ) : null;
       case 'best-sellers':
         return view.salesBreakdownVisible ? <BestSellersWidget ctx={ctx} span={span} /> : null;
       case 'tenders':

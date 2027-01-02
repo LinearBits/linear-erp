@@ -7,20 +7,24 @@ import {
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   MoveIcon,
+  MoreHorizontalIcon,
   PackagePlusIcon,
   Settings2Icon,
   ShieldAlertIcon,
   ShoppingCartIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, LiveButton, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
+import { Link } from 'react-router-dom';
+import { Btn, chromeText, cn, focusRing, LiveButton, Skeleton } from '@linearbits/sdk/ui';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpMenu } from '@erp/components/ErpMenu';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
-import { ErpColumns, ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
+import type { StudioQuickAction } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import {
   useErpBootstrap,
@@ -60,6 +64,52 @@ import { erpModulePath } from '@erp/erpPaths';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
 const FLAGS = ['0', '1'] as const;
+
+function DashboardActions({ actions }: { readonly actions: readonly StudioQuickAction[] }) {
+  const primary = actions.find((action) => action.primary);
+  const other = actions.filter((action) => action !== primary);
+  return (
+    <nav aria-label="Dashboard quick actions" className="flex items-center gap-1.5">
+      {primary?.to && (
+        <ButtonLink
+          to={primary.to}
+          variant="primary"
+          icon={<primary.icon aria-hidden="true" className="size-4" />}
+        >
+          {primary.label}
+        </ButtonLink>
+      )}
+      <ErpMenu
+        label="Dashboard actions"
+        text="Actions"
+        icon={<MoreHorizontalIcon aria-hidden="true" className="size-4" />}
+      >
+        {(close) => (
+          <ul className="flex flex-col gap-0.5">
+            {other.map(({ id, label, to, icon: Icon }) =>
+              to ? (
+                <li key={id}>
+                  <Link
+                    to={to}
+                    onClick={close}
+                    className={cn(
+                      chromeText.sm,
+                      focusRing,
+                      'flex min-h-9 items-center gap-2.5 rounded-[var(--radius)] px-2.5 font-medium text-ink hover:bg-panel2 pointer-coarse:min-h-11',
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-4 text-ink3" strokeWidth={1.6} />
+                    {label}
+                  </Link>
+                </li>
+              ) : null,
+            )}
+          </ul>
+        )}
+      </ErpMenu>
+    </nav>
+  );
+}
 
 function LoadingBody({ figures }: { readonly figures: boolean }) {
   return (
@@ -316,9 +366,10 @@ export default function DashboardPage() {
       icon={LayoutDashboardIcon}
       eyebrow="Overview"
       title="Dashboard"
-      description="Takings, best sellers and what needs attention for the open company, arranged your way."
+      description="Sales, stock and outstanding invoices"
       actions={
-        <div className="flex items-center gap-1.5">
+        <>
+          <DashboardActions actions={quickActions} />
           <LiveButton
             live={live}
             onToggle={setLive}
@@ -337,13 +388,15 @@ export default function DashboardPage() {
             onClick={refresh}
             updatedAt={resource.updatedAt}
           />
-        </div>
+        </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Dashboard controls"
           sticky
+          stickyFrom="lg"
+          className="gap-y-1.5 lg:px-2 lg:py-1"
           print="params"
           start={
             <>
@@ -362,71 +415,53 @@ export default function DashboardPage() {
             </>
           }
           end={
-            <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
-              <span
-                title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
-                className={cn(
-                  chromeText.xs,
-                  'hidden items-center gap-1.5 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1 font-mono font-medium tabular-nums text-foreground-light sm:inline-flex',
-                )}
+            <div className="flex flex-wrap items-center gap-0.5">
+              <Btn
+                variant={arranging ? 'primary' : 'quiet'}
+                size="sm"
+                icon={
+                  arranging ? <CheckIcon className="size-3.5" /> : <MoveIcon className="size-3.5" />
+                }
+                aria-pressed={arranging}
+                onClick={() => setArranging(!arranging)}
+                disabled={shown.length === 0}
               >
-                <ProgressRingSvg
-                  value={shown.length}
-                  max={Math.max(1, shown.length + hiddenCount)}
-                  size={15}
-                  strokeWidth={2}
-                  tone={hiddenCount === 0 ? 'good' : 'accent'}
-                />
-                <span dir="ltr">
+                {arranging ? 'Done arranging' : 'Arrange'}
+              </Btn>
+              <Btn
+                ref={templatesRef}
+                variant="quiet"
+                size="sm"
+                icon={<LayoutTemplateIcon className="size-3.5" />}
+                aria-haspopup="dialog"
+                onClick={() => setTemplating(true)}
+              >
+                Templates
+              </Btn>
+              <Btn
+                variant="quiet"
+                size="sm"
+                icon={<Settings2Icon className="size-3.5" />}
+                onClick={() => setCustomising(true)}
+                aria-haspopup="dialog"
+                aria-label={
+                  hiddenCount > 0
+                    ? `Customize the dashboard (${formatCount(hiddenCount)} hidden)`
+                    : 'Customize the dashboard'
+                }
+              >
+                Customize
+                <span
+                  dir="ltr"
+                  title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
+                  className={cn(
+                    chromeText.xs,
+                    'ms-1 hidden font-normal text-ink3 tabular-nums xl:inline',
+                  )}
+                >
                   {formatCount(shown.length)}/{formatCount(shown.length + hiddenCount)} widgets
                 </span>
-              </span>
-              <div className="inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5">
-                <Btn
-                  variant={arranging ? 'primary' : 'quiet'}
-                  size="sm"
-                  icon={
-                    arranging ? (
-                      <CheckIcon className="size-3.5" />
-                    ) : (
-                      <MoveIcon className="size-3.5" />
-                    )
-                  }
-                  aria-pressed={arranging}
-                  onClick={() => setArranging(!arranging)}
-                  disabled={shown.length === 0}
-                >
-                  {arranging ? 'Done arranging' : 'Arrange'}
-                </Btn>
-                <Btn
-                  ref={templatesRef}
-                  variant="quiet"
-                  size="sm"
-                  icon={<LayoutTemplateIcon className="size-3.5" />}
-                  aria-haspopup="dialog"
-                  onClick={() => setTemplating(true)}
-                >
-                  Templates
-                </Btn>
-                <Btn
-                  variant="quiet"
-                  size="sm"
-                  icon={<Settings2Icon className="size-3.5" />}
-                  onClick={() => setCustomising(true)}
-                  aria-label={
-                    hiddenCount > 0
-                      ? `Customize the dashboard (${formatCount(hiddenCount)} hidden)`
-                      : 'Customize the dashboard'
-                  }
-                >
-                  Customize
-                  {hiddenCount > 0 && (
-                    <span className="ms-1 rounded bg-surface-200 px-1.5 font-mono text-foreground tabular-nums">
-                      {formatCount(hiddenCount)}
-                    </span>
-                  )}
-                </Btn>
-              </div>
+              </Btn>
             </div>
           }
         />
@@ -444,12 +479,9 @@ export default function DashboardPage() {
             onRetry={resource.reload}
           />
         )}
-        <StudioQuickActions actions={quickActions} label="Dashboard quick actions" />
         {body}
-        <ErpColumns cols={2}>
-          <MlInsightsPanel title="ML insights" />
-          <CustomWidgetsSection period={period} currency={currency} />
-        </ErpColumns>
+        <MlInsightsPanel title="ML insights" />
+        <CustomWidgetsSection period={period} currency={currency} />
       </ErpStack>
       <WidgetCatalogSheet
         open={customising}

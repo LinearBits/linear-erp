@@ -1,14 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PackageSearchIcon, ReceiptTextIcon, WalletIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
+import { Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForName } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import { humanize } from '@erp/kit/entity';
 import { ErpStack } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
 import { Timestamp } from '@erp/components/Timestamp';
-import { BreakdownList } from '@erp/components/charts/StatParts';
 import { shareOfMax } from '@erp/kit/salesAnalytics';
 import { formatMoney, formatPercent, formatQuantity } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -43,6 +41,7 @@ export function BestSellersWidget({ ctx, span }: SalesWidgetProps) {
     <WidgetFrame
       icon={WIDGET_ICONS['best-sellers']}
       title="Best sellers"
+      hue="orange"
       span={span}
       meta={rank === 'quantity' ? 'Units among top earners' : 'By net revenue'}
       more={catalog ? { label: 'Products', to: erpModulePath('catalog', 'products') } : undefined}
@@ -74,11 +73,7 @@ export function BestSellersWidget({ ctx, span }: SalesWidgetProps) {
           />
         </ErpStack>
       ) : (
-        <EmptyState
-          icon={<PackageSearchIcon />}
-          title="No products sold"
-          hint="Products sold in this period are ranked here."
-        />
+        <p className={cn(chromeText.sm, 'text-ink3')}>No products sold</p>
       )}
     </WidgetFrame>
   );
@@ -108,34 +103,18 @@ function PaymentMix({
           />
         ))}
       </div>
-      <ul
-        aria-label="Payment mix"
-        className={cn(chromeText.xs, 'flex flex-wrap gap-x-2.5 gap-y-0.5 text-ink3')}
-      >
-        {parts.map((t) => (
-          <li key={t.method} className="inline-flex items-center gap-1">
-            <span
-              aria-hidden="true"
-              data-erp-hue={hueForName(t.method)}
-              className="size-2 rounded-full bg-[var(--eh)]"
-            />
-            {t.label}
-            <span className="font-medium text-ink2 tabular-nums">{shareOf(t.net, total)}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
 
 export function TendersWidget({ ctx, span }: SalesWidgetProps) {
   const { view, currency, reportLink } = ctx;
-  const values = view.tenders.map((t) => t.net);
-  const total = values.reduce((sum, n) => sum + Math.max(0, n), 0);
+  const total = view.tenders.reduce((sum, tender) => sum + Math.max(0, tender.net), 0);
   return (
     <WidgetFrame
       icon={WIDGET_ICONS.tenders}
       title="Payment methods"
+      hue="emerald"
       span={span}
       meta="Net of refunds"
       more={reportLink ? { label: 'Breakdown', to: reportLink } : undefined}
@@ -143,30 +122,38 @@ export function TendersWidget({ ctx, span }: SalesWidgetProps) {
       {view.tenders.length > 0 ? (
         <ErpStack tight>
           {total > 0 && <PaymentMix tenders={view.tenders} total={total} />}
-          <BreakdownList
-            label="Takings by payment method"
-            tone="good"
-            rows={view.tenders.map((t) => ({
-              key: t.method,
-              name: t.label,
-              detail: total > 0 && t.net > 0 ? `${shareOf(t.net, total)} of takings` : undefined,
-              value: formatMoney(t.net, currency),
-              share: shareOfMax(t.net, values),
-            }))}
-          />
+          <ul aria-label="Takings by payment method" className="divide-y divide-border-muted">
+            {view.tenders.map((t) => (
+              <li
+                key={t.method}
+                data-erp-hue={hueForName(t.method)}
+                className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 py-1.5')}
+              >
+                <span aria-hidden="true" className="size-2 rounded-full bg-[var(--eh)]" />
+                <span className="min-w-0 flex-1 break-words text-ink">{t.label}</span>
+                {total > 0 && t.net > 0 && (
+                  <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                    {shareOf(t.net, total)}
+                  </span>
+                )}
+                <span
+                  className={cn('font-medium tabular-nums', t.net < 0 ? 'text-bad' : 'text-ink')}
+                >
+                  {formatMoney(t.net, currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
         </ErpStack>
       ) : (
-        <EmptyState
-          icon={<WalletIcon />}
-          title="No payments taken"
-          hint="Cash, card and other tenders taken in this period appear here."
-        />
+        <p className={cn(chromeText.sm, 'text-ink3')}>No payments taken</p>
       )}
     </WidgetFrame>
   );
 }
 
-const SALE_ROW = 'flex min-w-0 items-center gap-2 rounded-[calc(var(--radius)-2px)] px-1.5 py-1.5';
+const SALE_ROW =
+  'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-[calc(var(--radius)-2px)] px-1.5 py-1.5';
 
 function RecentSaleRow({
   sale,
@@ -179,7 +166,7 @@ function RecentSaleRow({
 }) {
   const body = (
     <>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-24">
         <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
           {sale.number} · {sale.customer}
         </span>
@@ -219,15 +206,12 @@ export function LatestSalesWidget({ ctx, span }: SalesWidgetProps) {
     <WidgetFrame
       icon={WIDGET_ICONS['latest-sales']}
       title="Latest sales"
+      hue="orange"
       span={span}
       more={posSalesLink ? { label: 'All sales', to: posSalesLink } : undefined}
     >
       {view.recentSales.length === 0 ? (
-        <EmptyState
-          icon={<ReceiptTextIcon />}
-          title="No sales to show"
-          hint="The latest sales you can view appear here."
-        />
+        <p className={cn(chromeText.sm, 'text-ink3')}>No sales to show</p>
       ) : (
         <ErpStack tight>
           {statuses.length > 1 && (
@@ -241,7 +225,7 @@ export function LatestSalesWidget({ ctx, span }: SalesWidgetProps) {
               ]}
             />
           )}
-          <ul className="flex flex-col gap-0.5">
+          <ul className="divide-y divide-border-muted">
             {visible.map((sale) => (
               <li key={sale.id || sale.number}>
                 <RecentSaleRow sale={sale} currency={currency} linked={Boolean(posSalesLink)} />

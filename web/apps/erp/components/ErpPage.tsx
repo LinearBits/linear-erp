@@ -48,7 +48,7 @@ export function ErpEmbeddedPageProvider({ children }: { readonly children: React
 const HEADER_BUTTON = cn(
   focusRing,
   RADIUS_CTRL,
-  'grid size-8 place-items-center text-ink3 transition-colors hover:bg-surface-200 hover:text-ink pointer-coarse:size-11',
+  'grid size-8 place-items-center text-ink2 transition-colors hover:bg-[var(--eh-soft)] hover:text-[var(--eh-ink)] aria-pressed:bg-[var(--eh-soft-2)] aria-pressed:text-[var(--eh-ink)] pointer-coarse:size-11',
 );
 
 const DOCS_BUTTON = cn(
@@ -68,7 +68,9 @@ function ModuleDocsButton({
   const href =
     hrefOverride !== undefined ? hrefOverride : moduleDocsHref(screen?.moduleId, screen?.path);
   if (!href) return null;
-  const label = screen?.moduleTitle ? `${screen.moduleTitle} documentation` : `${title} documentation`;
+  const label = screen?.moduleTitle
+    ? `${screen.moduleTitle} documentation`
+    : `${title} documentation`;
   return (
     <Link to={href} aria-label={label} title={label} className={DOCS_BUTTON}>
       <BookOpenIcon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={1.6} />
@@ -186,7 +188,9 @@ export function ErpPage({
       >
         {(meta || actions) && (
           <div className="flex flex-wrap items-center gap-2 print:hidden">
-            {meta ? <div className="flex min-w-0 flex-wrap items-center gap-1.5">{meta}</div> : null}
+            {meta ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">{meta}</div>
+            ) : null}
             {actions ? (
               <div className="ms-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
                 {actions}
@@ -213,6 +217,7 @@ export function ErpPage({
         id={titleId}
         containerSize={resolvedSize}
         className="erp-page__header px-[var(--erp-page-pad)] sm:px-[var(--erp-page-pad)]"
+        innerClassName="gap-x-3 gap-y-1"
         icon={TileIcon && <TileIcon strokeWidth={1.5} />}
         accent={effectiveHue ? 'var(--eh-ink)' : undefined}
         eyebrow={eyebrow !== title ? eyebrow : undefined}
@@ -228,22 +233,24 @@ export function ErpPage({
         tools={
           <>
             <ModuleDocsButton title={title} hrefOverride={docsHref} />
-            <button
-              tabIndex={0}
-              type="button"
-              aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
-              title={`Density: ${ERP_DENSITY_LABEL[density]} (Shift D)`}
-              onClick={() => updateErpPrefs((p) => ({ ...p, density: nextDensity(p.density) }))}
-              className={cn(HEADER_BUTTON, density === 'compact' && 'text-foreground')}
-            >
-              {density === 'compact' ? (
-                <Rows3Icon aria-hidden="true" className="size-4" />
-              ) : (
-                <Rows4Icon aria-hidden="true" className="size-4" />
-              )}
-            </button>
-            <ViewOptions registry={registry} body={body} />
-            <PinButton title={title} />
+            <div className="flex shrink-0 items-center gap-0.5 rounded-[var(--erp-tile-radius)] border border-border-default bg-surface-75 p-0.5">
+              <button
+                tabIndex={0}
+                type="button"
+                aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
+                title={`Density: ${ERP_DENSITY_LABEL[density]} (Shift D)`}
+                onClick={() => updateErpPrefs((p) => ({ ...p, density: nextDensity(p.density) }))}
+                className={cn(HEADER_BUTTON, density === 'compact' && 'text-foreground')}
+              >
+                {density === 'compact' ? (
+                  <Rows3Icon aria-hidden="true" className="size-4" />
+                ) : (
+                  <Rows4Icon aria-hidden="true" className="size-4" />
+                )}
+              </button>
+              <ViewOptions registry={registry} body={body} />
+              <PinButton title={title} />
+            </div>
           </>
         }
       />

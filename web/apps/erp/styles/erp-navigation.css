@@ -386,11 +386,12 @@
   color: var(--text-2);
 }
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] {
-  background: var(--surface-200, var(--surface-2));
+  background: var(--eh-soft-2, var(--surface-200, var(--surface-2)));
   color: var(--text);
 }
+.erp-rail [data-slot='sidebar-nav'] a[data-erp-hue] > svg:first-child,
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] > svg:first-child {
-  color: var(--text);
+  color: var(--eh-ink, var(--text));
 }
 .erp-rail:not([data-collapsed='true'])
   [data-slot='sidebar-nav']
@@ -570,6 +571,31 @@
 
 /* ── Stat tiles ──────────────────────────────────────────────────────── */
 
+@media screen {
+  .erp-kpis:has(> .erp-stat):not(:has(> :not(.erp-stat))) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+    gap: 1px;
+    padding: 1px;
+    overflow: hidden;
+    border-radius: var(--erp-card-radius);
+    background: var(--border-default, var(--border));
+    box-shadow: var(--card-shadow, none);
+  }
+  .erp-kpis > .erp-stat {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background-image: linear-gradient(to bottom, var(--eh-soft, transparent), transparent 70%);
+  }
+  .erp-kpis > .erp-stat:focus-within {
+    z-index: 1;
+    outline-offset: -2px;
+  }
+  .erp-kpis > .erp-stat:has(a):hover {
+    background-color: var(--eh-soft, var(--surface-200));
+  }
+}
+
 .erp-stat {
   position: relative;
   overflow: hidden;
@@ -693,7 +719,7 @@
   transform: scale(0.99);
 }
 .erp-panel > header {
-  background: var(--surface-75, var(--surface-100, var(--surface)));
+  background: color-mix(in oklab, var(--eh-soft, var(--surface-75)) 60%, var(--surface-75));
 }
 .erp-panel > .erp-section__body:has(.erp-card, .erp-stat) {
   background: var(--studio, var(--bg, var(--surface-75)));

@@ -227,6 +227,26 @@
   position: relative;
   z-index: 3;
 }
+@media screen {
+  .erp-app[data-density='compact'] .erp-page__header {
+    padding-block: 0.25rem;
+  }
+  .erp-page__header [data-slot='workspace-page-header-tools'] {
+    gap: var(--erp-gap);
+  }
+  .erp-page__header [data-slot='workspace-page-header-tools'] > div > button {
+    border: 0;
+    background-color: transparent;
+  }
+  .erp-page__header [data-slot='workspace-page-header-tools'] > div > button:hover,
+  .erp-page__header [data-slot='workspace-page-header-tools'] > div > button[aria-expanded='true'] {
+    background-color: var(--eh-soft-2, var(--surface-200));
+    color: var(--eh-ink, var(--text));
+  }
+  .erp-page__header [data-slot='workspace-page-header-tools'] > div > button[aria-pressed='true'] {
+    color: var(--eh-ink, var(--accent-text));
+  }
+}
 .erp-page__body:not(.erp-page__body--fill) {
   scrollbar-gutter: stable;
 }
