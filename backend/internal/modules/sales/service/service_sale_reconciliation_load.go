@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/sales/types"
@@ -12,11 +12,18 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // Catalog list requests are capped at 1000 rows by the entity repository.
 const catalogLookupBatchSize = 500
+
+func sortedCatalogIDs(ids map[string]struct{}) []string {
+	list := setKeys(ids)
+	slices.Sort(list)
+	return list
+}
 
 func listCatalogRecordsByIDs(
 	ctx context.Context,
@@ -24,12 +31,7 @@ func listCatalogRecordsByIDs(
 	ids map[string]struct{},
 	list func(context.Context, map[string]any, int32, int32) ([]map[string]any, int64, error),
 ) ([]map[string]any, error) {
-	idList := make([]string, 0, len(ids))
-	for id := range ids {
-		idList = append(idList, id)
-	}
-	sort.Strings(idList)
-
+	idList := sortedCatalogIDs(ids)
 	rows := make([]map[string]any, 0, len(ids))
 	for start := 0; start < len(idList); start += catalogLookupBatchSize {
 		end := min(start+catalogLookupBatchSize, len(idList))
@@ -163,33 +165,51 @@ func (s *DefaultService) productsWithVariants(
 	tenantID, companyID string,
 	ids map[string]struct{},
 ) (map[string]struct{}, error) {
-	out := make(map[string]struct{})
-	if len(ids) == 0 {
-		return out, nil
-	}
-	filters := pagination.SkipTotal(map[string]any{"__fields": []string{"product_id"}})
+	filters := map[string]any{}
 	if tenantID != "" {
 		filters["tenant_id"] = tenantID
 	}
 	if companyID != "" {
 		filters["company_id"] = companyID
 	}
-	batch := int32(pagination.InternalScanBatch)
-	productIDs := setKeys(ids)
-	for start := 0; start < len(productIDs); start += catalogLookupBatchSize {
-		end := min(start+catalogLookupBatchSize, len(productIDs))
-		filters["product_id"] = map[string]any{"$in": productIDs[start:end]}
-		foundBefore := len(out)
-		for offset := int32(0); ; offset += batch {
-			page, _, err := s.catalogLookup.ListVariantRecords(ctx, filters, batch, offset)
+	out, err := productsMatchingVariants(ctx, s.catalogLookup, ids, filters)
+	if err != nil {
+		return nil, logging.LogAndReturn(ctx, "sales.batch_load.ProductVariant.by_product_failed", err)
+	}
+	return out, nil
+}
+
+func productsMatchingVariants(
+	ctx context.Context,
+	catalog plugincaps.CatalogLookupPort,
+	ids map[string]struct{},
+	filters map[string]any,
+) (map[string]struct{}, error) {
+	out := make(map[string]struct{})
+	filters = pagination.SkipTotal(filters)
+	filters["__fields"] = []string{"product_id"}
+	const batch = pagination.InternalScanBatch
+	for pending := range slices.Chunk(sortedCatalogIDs(ids), catalogLookupBatchSize) {
+		for len(pending) > 0 {
+			filters["product_id"] = map[string]any{"$in": pending}
+			page, _, err := catalog.ListVariantRecords(ctx, filters, batch, 0)
 			if err != nil {
-				return nil, logging.LogAndReturn(ctx, "sales.batch_load.ProductVariant.by_product_failed", err)
+				return nil, err
 			}
 			for _, row := range page {
 				out[conv.AsString(row["product_id"])] = struct{}{}
 			}
-			if len(page) < int(batch) || len(out)-foundBefore == end-start {
+			if len(page) < batch {
 				break
+			}
+			// Exclude matched products so one with many variants cannot fill every page.
+			before := len(pending)
+			pending = slices.DeleteFunc(pending, func(id string) bool {
+				_, found := out[id]
+				return found
+			})
+			if len(pending) == before {
+				return nil, apperr.Internal("variant lookup returned no matching product IDs", nil)
 			}
 		}
 	}

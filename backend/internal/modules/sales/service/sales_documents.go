@@ -163,6 +163,9 @@ func (h salesDocumentHooks) port() plugincaps.CRUDPort {
 // company's prices_include_tax setting, with no tax for a tax-exempt customer.
 func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map[string]any) error {
 	clearFulfilment(doc)
+	if h.listPrice != nil {
+		ctx = withPricingRequestCache(ctx)
+	}
 	if err := checkSalesDocumentLines(ctx, h.catalog, doc); err != nil {
 		return err
 	}
@@ -179,7 +182,12 @@ func (h salesDocumentHooks) price(ctx context.Context, companyID string, doc map
 	if err := itemunits.PriceLines(lines); err != nil {
 		return err
 	}
-	pricing, err := docpricing.CompanyPricing(ctx, h.port(), companyID, conv.AsString(doc["currency"]))
+	pricing, err := docpricing.CompanyPricing(
+		ctx,
+		companyCachingCRUD{h.port()},
+		companyID,
+		conv.AsString(doc["currency"]),
+	)
 	if err != nil {
 		return err
 	}
