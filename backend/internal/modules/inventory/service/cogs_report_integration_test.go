@@ -21,16 +21,25 @@ func TestCOGSReportTotalsIncludeProductsBeyondTheRowCap(t *testing.T) {
 	pool := testutil.OpenIntegrationPool(t, ctx)
 	tenantID, companyID, warehouseID := uuid.NewString(), uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "COGS Tenant", "COGS Company")
-	t.Cleanup(func() {
-		for _, table := range []string{"stock_movements", "products", "warehouses"} {
-			if _, err := pool.Exec(context.Background(), `DELETE FROM `+table+` WHERE tenant_id = $1`, tenantID); err != nil {
-				t.Errorf("clean COGS fixture %s: %v", table, err)
-			}
+	// Keep the report and its fixtures on one connection so rollback can
+	// discard the products without thousands of foreign key checks.
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := tx.Rollback(ctx); err != nil {
+			t.Errorf("roll back COGS fixture: %v", err)
 		}
-	})
+	}()
 	exec := func(sql string, args ...any) {
 		t.Helper()
-		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+		if _, err := tx.Exec(ctx, sql, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +54,7 @@ func TestCOGSReportTotalsIncludeProductsBeyondTheRowCap(t *testing.T) {
 	mock := testutil.NewMockEntityRepository()
 	mock.Seed("Company", map[string]any{"id": companyID, "tenant_id": tenantID, "currency": "USD"})
 	deps := inventoryTestDeps(crud.NewCRUDPort(mock))
-	deps.ReadPool = pool
+	deps.ReadPool = conn
 	svc := NewService(deps)
 	ctx = tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID})
 	for _, tc := range []struct {
