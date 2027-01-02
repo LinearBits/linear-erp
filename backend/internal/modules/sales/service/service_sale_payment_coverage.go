@@ -284,7 +284,7 @@ func resolveSaleTenders(p saleParams, loyaltyRate float64) (saleParams, error) {
 		}
 		lines = addTender(lines, method, remaining)
 	} else {
-		if len(splits) == 0 {
+		if len(splits) == 0 && remaining.IsPositive() {
 			return p, apperr.Validation("split payment requires split_payments")
 		}
 		cashSum, nonCash := decimal.Zero, decimal.Zero
@@ -302,25 +302,32 @@ func resolveSaleTenders(p saleParams, loyaltyRate float64) (saleParams, error) {
 			}
 		}
 		tendered := cashSum.Add(nonCash)
-		if tendered.LessThan(remaining) {
-			return p, apperr.Validation(fmt.Sprintf(
-				"tendered amount (%s) is less than the amount due (%s)", tendered.StringFixed(d), remaining.StringFixed(d),
-			))
+		if !remaining.IsPositive() {
+			remaining = decimal.Zero
+			if cashSum.IsPositive() {
+				change = cashSum
+			}
+		} else {
+			if tendered.LessThan(remaining) {
+				return p, apperr.Validation(fmt.Sprintf(
+					"tendered amount (%s) is less than the amount due (%s)", tendered.StringFixed(d), remaining.StringFixed(d),
+				))
+			}
+			if nonCash.GreaterThan(remaining) {
+				return p, apperr.Validation(fmt.Sprintf(
+					"non-cash tenders (%s) exceed the amount due (%s)", nonCash.StringFixed(d), remaining.StringFixed(d),
+				))
+			}
+			if tendered.GreaterThan(remaining) {
+				change = decimal.Min(tendered.Sub(remaining), cashSum)
+			}
+			if toAccount.IsPositive() && !toAccount.Equal(account) {
+				return p, apperr.Validation(fmt.Sprintf(
+					"amount_to_account (%s) does not match the account_credit split (%s)", toAccount.StringFixed(d), account.StringFixed(d),
+				))
+			}
+			cashNet = cashSum.Sub(change)
 		}
-		if nonCash.GreaterThan(remaining) {
-			return p, apperr.Validation(fmt.Sprintf(
-				"non-cash tenders (%s) exceed the amount due (%s)", nonCash.StringFixed(d), remaining.StringFixed(d),
-			))
-		}
-		if tendered.GreaterThan(remaining) {
-			change = decimal.Min(tendered.Sub(remaining), cashSum)
-		}
-		if toAccount.IsPositive() && !toAccount.Equal(account) {
-			return p, apperr.Validation(fmt.Sprintf(
-				"amount_to_account (%s) does not match the account_credit split (%s)", toAccount.StringFixed(d), account.StringFixed(d),
-			))
-		}
-		cashNet = cashSum.Sub(change)
 		cashLeft := cashNet
 		for _, sp := range splits {
 			if sale.IsCashMethod(sp.method) {

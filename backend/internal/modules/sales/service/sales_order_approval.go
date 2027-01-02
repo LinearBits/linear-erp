@@ -107,14 +107,17 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 	unlimited := tenant.IsTenantAdminRole(role)
 	ownPrices, ownDiscounts := ownRule(ctx, minPriceGuardLogicKey), ownRule(ctx, salesDiscountApprovalLogicKey)
 	rate := 1.0
-	if ownPrices || ownDiscounts {
+	if !unlimited || ownPrices || ownDiscounts {
 		inBase, known, err := s.documentRate(ctx, order)
 		if err != nil {
 			return nil, err
 		}
 		if known {
 			rate = inBase
-		} else if unlimited {
+		} else if !unlimited {
+			return nil, apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s; add one under Finance > Exchange Rates before confirming this order",
+				strings.ToUpper(strings.TrimSpace(conv.AsString(order["currency"])))))
+		} else {
 			ownPrices, ownDiscounts = false, false
 		}
 	}

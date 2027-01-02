@@ -76,7 +76,6 @@ export function StudioFrame({
       : null;
   });
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const [merging, setMerging] = useState(false);
   const routeRef = useRef<HTMLDivElement>(null);
   const subscribeConflict = useCallback(
     (listener: () => void) => subscribeConflictState(listener, runtime),
@@ -127,36 +126,37 @@ export function StudioFrame({
     routeRef.current?.focus({ preventScroll: true });
   };
 
-  const mergePair = merging && conflict?.kind === 'changed' ? loadConflictPair() : null;
+  const [mergePair, setMergePair] = useState<ReturnType<typeof loadConflictPair>>(null);
+  const activeMergePair = conflict?.kind === 'changed' ? mergePair : null;
 
   const banner = conflict ? (
     <>
       <TabConflictBanner
         kind={conflict.kind}
         keepFailed={keepFailed}
-        onMerge={conflict.kind === 'changed' ? () => setMerging(true) : undefined}
+        onMerge={conflict.kind === 'changed' ? () => setMergePair(loadConflictPair()) : undefined}
         onReload={() => {
-          setMerging(false);
+          setMergePair(null);
           resolveConflict('reload', () => navigateTo('home', undefined, runtime), runtime);
           focusPage();
         }}
         onKeepMine={() => {
-          setMerging(false);
+          setMergePair(null);
           if (resolveConflict('keep', () => undefined, runtime)) focusPage();
         }}
       />
-      {mergePair && (
+      {activeMergePair && (
         <ProjectConflictMergeSheet
-          local={mergePair.local}
-          remote={mergePair.remote}
-          onClose={() => setMerging(false)}
+          local={activeMergePair.local}
+          remote={activeMergePair.remote}
+          onClose={() => setMergePair(null)}
           onKeepCopy={() => {
-            setMerging(false);
+            setMergePair(null);
             if (resolveConflict('keep', () => undefined, runtime)) focusPage();
           }}
           onApply={(merged) => {
             if (applyMergedConflict(merged, runtime)) {
-              setMerging(false);
+              setMergePair(null);
               focusPage();
             }
           }}

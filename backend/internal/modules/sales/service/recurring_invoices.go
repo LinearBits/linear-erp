@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -146,10 +147,7 @@ func (s *RecurringInvoices) normalizeUpdate(ctx context.Context, id string, patc
 		target = strings.ToLower(strings.TrimSpace(conv.AsString(v)))
 	}
 	switch target {
-	case types.RecurringInvoiceActive, types.RecurringInvoicePaused:
-	case types.RecurringInvoiceEnded:
-		patch["problem"] = nil
-		return nil
+	case types.RecurringInvoiceActive, types.RecurringInvoicePaused, types.RecurringInvoiceEnded:
 	default:
 		return apperr.Validation("a recurring invoice is active, paused or ended")
 	}
@@ -245,11 +243,15 @@ func (s *RecurringInvoices) check(ctx context.Context, stored, patch map[string]
 		}
 	}
 	if raw, sent := patch["discount"]; sent {
-		discount, ok := conv.AsFloat64(raw)
-		if raw != nil && conv.AsString(raw) != "" && (!ok || discount < 0) {
-			return apperr.Validation("the discount must be an amount of zero or more")
+		if s, isStr := raw.(string); raw == nil || (isStr && strings.TrimSpace(s) == "") {
+			patch["discount"] = 0.0
+		} else {
+			discount, ok := conv.AsFloat64(raw)
+			if !ok || math.IsNaN(discount) || math.IsInf(discount, 0) || discount < 0 {
+				return apperr.Validation("the discount must be an amount of zero or more")
+			}
+			patch["discount"] = discount
 		}
-		patch["discount"] = discount
 	}
 	if raw, sent := patch["warehouse_id"]; sent {
 		patch["warehouse_id"] = blankIsNil(strings.TrimSpace(conv.AsString(raw)))
@@ -409,11 +411,11 @@ func (s *RecurringInvoices) checkLines(ctx context.Context, raw any) ([]any, err
 			}
 		}
 		quantity, ok := conv.AsFloat64(line["quantity"])
-		if !ok || quantity <= 0 {
+		if !ok || math.IsNaN(quantity) || math.IsInf(quantity, 0) || quantity <= 0 {
 			return nil, apperr.Validation(at + "the quantity must be more than zero")
 		}
 		price, ok := conv.AsFloat64(line["unit_price"])
-		if !ok || price < 0 {
+		if !ok || math.IsNaN(price) || math.IsInf(price, 0) || price < 0 {
 			return nil, apperr.Validation(at + "enter a price of zero or more")
 		}
 		keepPacks(line, quantity, price)

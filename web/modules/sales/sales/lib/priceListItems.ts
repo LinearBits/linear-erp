@@ -177,6 +177,7 @@ export function itemsPayload(rows: readonly ItemDraft[]): ItemsResult {
       ...stored,
       product_id: row.productId,
       ...(row.variantId ? { variant_id: row.variantId } : {}),
+      ...(row.variantId && row.variantName ? { variant_name: row.variantName } : {}),
       ...(row.productName ? { product_name: row.productName } : {}),
       ...(row.sku ? { sku: row.sku } : {}),
       price_type: stored['price_type'] ?? 'absolute',

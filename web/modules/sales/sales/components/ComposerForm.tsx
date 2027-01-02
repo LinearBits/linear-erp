@@ -283,9 +283,14 @@ export function ComposerForm({
                     <select
                       className={cn(INPUT_CLS, 'erp-select')}
                       value={kind}
-                      onChange={(e) =>
-                        onKind(kinds.find((option) => option === e.target.value) ?? kind)
-                      }
+                      onChange={(e) => {
+                        const next = kinds.find((option) => option === e.target.value) ?? kind;
+                        if (next === 'SalesOrder' && draft.currency !== currency) {
+                          set({ currency });
+                          model.requote(draft.customerId, draft.lines, true);
+                        }
+                        onKind(next);
+                      }}
                     >
                       {kinds.map((option) => (
                         <option key={option} value={option}>
