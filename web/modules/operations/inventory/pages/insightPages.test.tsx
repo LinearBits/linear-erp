@@ -577,6 +577,16 @@ const quietFailure = (text: string) => {
 };
 
 describe('InventoryDashboardPage', () => {
+  it('offers one stock adjustment action and one set of shortcuts', () => {
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w1');
+    const adjust = screen.getByRole('button', { name: 'Adjust stock' });
+    expect(adjust.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(screen.getByRole('button', { name: /^\+\d+ more$/ }));
+    expect(screen.queryByRole('link', { name: 'Adjust stock' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Count stock' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Receive an order' })).toBeTruthy();
+  });
+
   it('opens the movement record and shows the actionable stock shortage', () => {
     reads['entity:StockLevel:low-stock:dashboard'] = {
       data: {

@@ -381,19 +381,21 @@ const SHORTCUTS: readonly {
 ];
 
 /** The finance screens a bookkeeper opens most, as cards. */
-export function FinanceShortcuts() {
+export function FinanceShortcuts({ exclude = [] }: { readonly exclude?: readonly string[] }) {
   const can = useErpCan();
   return (
-    <OverviewLinks label="Finance shortcuts" className="p-[var(--erp-panel-pad,0.75rem)]">
-      {SHORTCUTS.filter((s) => can(s.permission)).map((s) => (
-        <HubLink
-          key={s.path}
-          to={financePath(s.path)}
-          icon={s.icon}
-          title={s.title}
-          hint={s.hint}
-        />
-      ))}
+    <OverviewLinks compact label="Finance shortcuts" className="p-[var(--erp-panel-pad,0.75rem)]">
+      {SHORTCUTS.filter((s) => can(s.permission) && !exclude.includes(financePath(s.path))).map(
+        (s) => (
+          <HubLink
+            key={s.path}
+            to={financePath(s.path)}
+            icon={s.icon}
+            title={s.title}
+            hint={s.hint}
+          />
+        ),
+      )}
     </OverviewLinks>
   );
 }

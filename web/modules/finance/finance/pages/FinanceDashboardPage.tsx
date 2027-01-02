@@ -6,6 +6,7 @@ import {
   ClockIcon,
   FileBarChartIcon,
   LandmarkIcon,
+  ReceiptTextIcon,
   ScaleIcon,
 } from 'lucide-react';
 import { chromeText, cn, EmptyState, SegmentedBarSvg } from '@linearbits/sdk/ui';
@@ -20,7 +21,7 @@ import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
+import { DashboardActions, type DashboardAction } from '@erp/components/StudioStatBar';
 import { financeAdvisors } from '../lib/advisors';
 import { bucketLabels } from '../lib/aging';
 import { financePath, recordPaymentPath } from '../lib/links';
@@ -105,15 +106,86 @@ export default function FinanceDashboardPage() {
           ? 'Some finance checks are unavailable.'
           : 'Nothing overdue or waiting in the books you can view.';
 
+  const actions: DashboardAction[] = [
+    ...(can('payment:create')
+      ? [
+          {
+            id: 'pay',
+            label: 'Record payment',
+            icon: BanknoteIcon,
+            to: recordPaymentPath('receivable'),
+            primary: true,
+          },
+        ]
+      : []),
+    ...(can('journalentry:create')
+      ? [
+          {
+            id: 'transfer',
+            label: 'Transfer money',
+            icon: ArrowLeftRightIcon,
+            to: financePath('transfer-money'),
+          },
+          {
+            id: 'je',
+            label: 'Journal entry',
+            icon: BookOpenTextIcon,
+            to: financePath('journal-entry'),
+          },
+        ]
+      : []),
+    ...(can('invoice:create')
+      ? [
+          {
+            id: 'bill',
+            label: 'Enter bill',
+            icon: ReceiptTextIcon,
+            to: financePath('read-bill'),
+          },
+        ]
+      : []),
+    ...(canJournals
+      ? [
+          {
+            id: 'recon',
+            label: 'Bank reconciliation',
+            icon: ScaleIcon,
+            to: financePath('bank-reconciliation'),
+          },
+          {
+            id: 'tb',
+            label: 'Trial balance',
+            icon: FileBarChartIcon,
+            to: financePath('trial-balance'),
+          },
+        ]
+      : []),
+    ...(canInvoices
+      ? [
+          { id: 'ar', label: 'Receivables aging', icon: ClockIcon, to: financePath('ar-aging') },
+          { id: 'ap', label: 'Payables aging', icon: ClockIcon, to: financePath('ap-aging') },
+        ]
+      : []),
+    ...(can('fiscalperiod:view')
+      ? [
+          {
+            id: 'close',
+            label: 'Period close',
+            icon: LandmarkIcon,
+            to: financePath('period-close'),
+          },
+        ]
+      : []),
+  ];
   return (
     <ErpPage
-      size="large"
+      size="full"
       icon={LandmarkIcon}
       eyebrow="Finance"
       title="Finance overview"
-      description="Cash, receivables, payables, and how revenue compares with costs, from the posted books."
+      description="Cash, invoices and posted results"
       actions={
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-edge/70 bg-panel2/50 p-0.5">
+        <>
           {canJournals && (
             <ButtonLink
               size="sm"
@@ -124,107 +196,18 @@ export default function FinanceDashboardPage() {
               Statements
             </ButtonLink>
           )}
-          {can('payment:create') && (
-            <ButtonLink
-              size="sm"
-              variant="primary"
-              to={recordPaymentPath('receivable')}
-              icon={<BanknoteIcon className="size-3.5" />}
-            >
-              Record payment
-            </ButtonLink>
-          )}
+          <DashboardActions
+            actions={actions}
+            label="Finance quick actions"
+            menuLabel="Finance actions"
+          />
           <RefreshButton loading={o.refreshing} onClick={o.reload} updatedAt={o.readTimes} />
-        </div>
+        </>
       }
     >
-      <ErpStack>
-        <StudioQuickActions
-          label="Finance quick actions"
-          actions={
-            [
-              ...(can('payment:create')
-                ? [
-                    {
-                      id: 'pay',
-                      label: 'Record payment',
-                      icon: BanknoteIcon,
-                      to: recordPaymentPath('receivable'),
-                      primary: true,
-                    },
-                  ]
-                : []),
-              ...(can('journalentry:create')
-                ? [
-                    {
-                      id: 'transfer',
-                      label: 'Transfer money',
-                      icon: ArrowLeftRightIcon,
-                      to: financePath('transfer-money'),
-                    },
-                  ]
-                : []),
-              ...(canJournals && can('journalentry:create')
-                ? [
-                    {
-                      id: 'je',
-                      label: 'Journal entry',
-                      icon: BookOpenTextIcon,
-                      to: financePath('journal-entry'),
-                    },
-                  ]
-                : []),
-              ...(can('invoice:create')
-                ? [
-                    {
-                      id: 'bill',
-                      label: 'Enter bill',
-                      icon: AlertTriangleIcon,
-                      to: financePath('read-bill'),
-                    },
-                  ]
-                : []),
-              ...(canJournals
-                ? [
-                    {
-                      id: 'recon',
-                      label: 'Bank reconciliation',
-                      icon: ScaleIcon,
-                      to: financePath('bank-reconciliation'),
-                    },
-                  ]
-                : []),
-              ...(canInvoices
-                ? [{ id: 'ar', label: 'AR aging', icon: ClockIcon, to: financePath('ar-aging') }]
-                : []),
-              ...(canInvoices
-                ? [{ id: 'ap', label: 'AP aging', icon: ClockIcon, to: financePath('ap-aging') }]
-                : []),
-              ...(canJournals
-                ? [
-                    {
-                      id: 'tb',
-                      label: 'Trial balance',
-                      icon: FileBarChartIcon,
-                      to: financePath('trial-balance'),
-                    },
-                  ]
-                : []),
-              ...(can('fiscalperiod:view')
-                ? [
-                    {
-                      id: 'close',
-                      label: 'Period close',
-                      icon: LandmarkIcon,
-                      to: financePath('period-close'),
-                    },
-                  ]
-                : []),
-            ] satisfies StudioQuickAction[]
-          }
-        />
+      <ErpStack tight>
         <PanelBoundary what="the finance figures">
-          <ErpStack>
+          <ErpStack tight>
             <HeadlineKpis overview={o} money={money} />
             {canJournals && <WorkingCapitalKpis overview={o} money={money} />}
             {headlineError && (
@@ -238,75 +221,69 @@ export default function FinanceDashboardPage() {
           </ErpStack>
         </PanelBoundary>
 
-        <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
-          <div className="min-w-0">
-            {canJournals && (
-              <ErpSection
-                title="Revenue and costs"
-                description="Posted revenue against cost of sales and operating expenses."
-                padded
-                landmark
-                resetKeys={[span]}
-                actions={
-                  <Segments<TrendSpan>
-                    label="Trend period"
-                    options={TREND_SPANS}
-                    value={span}
-                    onChange={(next) =>
-                      setParam({ span: next === '6m' ? '' : next }, { push: true })
+        <ErpColumns template={canJournals ? 'minmax(0, 2fr) minmax(0, 1fr)' : 'minmax(0, 1fr)'}>
+          {canJournals && (
+            <ErpSection
+              title="Revenue and costs"
+              description="Posted revenue against cost of sales and operating expenses."
+              padded
+              landmark
+              resetKeys={[span]}
+              actions={
+                <Segments<TrendSpan>
+                  label="Trend period"
+                  options={TREND_SPANS}
+                  value={span}
+                  onChange={(next) => setParam({ span: next === '6m' ? '' : next }, { push: true })}
+                />
+              }
+            >
+              <ErpStack tight>
+                {trendError && (
+                  <LoadFailed
+                    bare
+                    quiet={Boolean(trend.data)}
+                    title={trend.data ? 'Could not refresh the trend' : 'Could not load the trend'}
+                    error={trendError}
+                    onRetry={trend.reload}
+                  />
+                )}
+                {trend.loading && !trend.data ? (
+                  <div
+                    className="h-52 animate-pulse rounded-[var(--radius)] bg-panel2 motion-reduce:animate-none"
+                    aria-label="Loading the trend"
+                    role="status"
+                  />
+                ) : !trend.data && trendError ? null : !o.points.some(
+                    (point) => point.revenue || point.expenses || point.net,
+                  ) ? (
+                  <EmptyState
+                    illustration="empty-table"
+                    layout="inline"
+                    title="Nothing posted in these months"
+                    hint="Revenue and costs appear once sales, invoices, and expenses are posted."
+                    action={
+                      can('journalentry:create') ? (
+                        <ButtonLink size="sm" variant="quiet" to={financePath('journal-entry')}>
+                          New journal
+                        </ButtonLink>
+                      ) : undefined
                     }
                   />
-                }
-              >
-                <ErpStack tight>
-                  {trendError && (
-                    <LoadFailed
-                      bare
-                      quiet={Boolean(trend.data)}
-                      title={
-                        trend.data ? 'Could not refresh the trend' : 'Could not load the trend'
-                      }
-                      error={trendError}
-                      onRetry={trend.reload}
+                ) : (
+                  <>
+                    <RevenueExpenseChart
+                      points={o.points}
+                      formatValue={money}
+                      formatAxis={compact}
                     />
-                  )}
-                  {trend.loading && !trend.data ? (
-                    <div
-                      className="h-52 animate-pulse rounded-[var(--radius)] bg-panel2 motion-reduce:animate-none"
-                      aria-label="Loading the trend"
-                      role="status"
-                    />
-                  ) : !trend.data && trendError ? null : !o.points.some(
-                      (point) => point.revenue || point.expenses || point.net,
-                    ) ? (
-                    <EmptyState
-                      illustration="empty-table"
-                      layout="inline"
-                      title="Nothing posted in these months"
-                      hint="Revenue and costs appear once sales, invoices, and expenses are posted."
-                      action={
-                        can('journalentry:create') ? (
-                          <ButtonLink size="sm" variant="quiet" to={financePath('journal-entry')}>
-                            New journal
-                          </ButtonLink>
-                        ) : undefined
-                      }
-                    />
-                  ) : (
-                    <>
-                      <RevenueExpenseChart
-                        points={o.points}
-                        formatValue={money}
-                        formatAxis={compact}
-                      />
-                      <TrendFigures revenue={o.revenue} costs={o.costs} net={o.net} money={money} />
-                    </>
-                  )}
-                </ErpStack>
-              </ErpSection>
-            )}
-          </div>
-          <ErpStack className="min-w-0">
+                    <TrendFigures revenue={o.revenue} costs={o.costs} net={o.net} money={money} />
+                  </>
+                )}
+              </ErpStack>
+            </ErpSection>
+          )}
+          <ErpStack tight className="min-w-0">
             <ErpSection
               title="Needs attention"
               count={checkingAlerts || incompleteAlerts || alertError ? undefined : advisors.length}
@@ -410,7 +387,11 @@ export default function FinanceDashboardPage() {
           </ErpStack>
         </ErpColumns>
 
-        <ErpColumns template="minmax(0, 1.45fr) minmax(0, 1fr)">
+        <ErpColumns
+          template={
+            canJournals && canInvoices ? 'minmax(0, 1.45fr) minmax(0, 1fr)' : 'minmax(0, 1fr)'
+          }
+        >
           {canJournals && (
             <ErpSection
               title="Latest postings"
@@ -445,7 +426,7 @@ export default function FinanceDashboardPage() {
               )}
             </ErpSection>
           )}
-          <ErpStack className="min-w-0">
+          <ErpStack tight className="min-w-0">
             {canInvoices &&
               (o.salesInvoiceMetrics.data || o.purchaseInvoiceMetrics.data || invoiceError) && (
                 <ErpSection title="Invoice ledger summary">
@@ -509,7 +490,9 @@ export default function FinanceDashboardPage() {
         </ErpColumns>
 
         <ErpSection title="Go to" defaultCollapsed>
-          <FinanceShortcuts />
+          <FinanceShortcuts
+            exclude={[financePath('statements'), ...actions.map((action) => action.to)]}
+          />
         </ErpSection>
 
         <MlInsightsPanel title="Finance ML signals" taskPrefixes={['anomaly.', 'forecast.cash']} />

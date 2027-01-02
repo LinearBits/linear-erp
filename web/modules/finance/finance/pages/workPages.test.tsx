@@ -380,6 +380,19 @@ describe('Finance overview', () => {
     expect(screen.queryByText(/Nothing overdue or waiting/)).toBeNull();
   });
 
+  it('shows each finance command once and limits the menu to permitted actions', () => {
+    mocks.denied.add('invoice:create');
+    renderAt(<FinanceDashboardPage />);
+    const actions = within(screen.getByRole('navigation', { name: 'Finance quick actions' }));
+    expect(actions.getByRole('link', { name: 'Record payment' })).toBeTruthy();
+    fireEvent.click(actions.getByRole('button', { name: 'Actions' }));
+    expect(actions.getByRole('link', { name: 'Transfer money' }).getAttribute('href')).toBe(
+      '/erp/finance/transfer-money',
+    );
+    expect(actions.queryByRole('link', { name: 'Enter bill' })).toBeNull();
+    expect(screen.getByRole('link', { name: /^Trial balance/ })).toBeTruthy();
+  });
+
   it('checks each finance shortcut against its page permission', () => {
     mocks.denied.add('account:view');
     mocks.denied.add('taxreport:view');

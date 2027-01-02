@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { LucideIcon } from 'lucide-react';
+import { MoreHorizontalIcon, type LucideIcon } from 'lucide-react';
+import { ButtonLink } from './ButtonLink';
+import { ErpMenu } from './ErpMenu';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 export type StudioStatTone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad';
@@ -229,6 +231,65 @@ export interface StudioQuickAction {
   readonly external?: boolean | undefined;
   readonly primary?: boolean | undefined;
   readonly disabled?: boolean | undefined;
+}
+
+export type DashboardAction = Pick<StudioQuickAction, 'id' | 'icon' | 'label' | 'primary'> & {
+  readonly to: string;
+};
+
+export function DashboardActions({
+  actions,
+  label = 'Dashboard quick actions',
+  menuLabel = 'Dashboard actions',
+}: {
+  readonly actions: readonly DashboardAction[];
+  readonly label?: string;
+  readonly menuLabel?: string;
+}) {
+  const primary = actions.find((action) => action.primary);
+  const other = actions.filter((action) => action !== primary);
+  if (actions.length === 0) return null;
+  return (
+    <nav aria-label={label} className="flex items-center gap-1.5">
+      {primary && (
+        <ButtonLink
+          to={primary.to}
+          variant="primary"
+          icon={<primary.icon aria-hidden="true" className="size-4" />}
+        >
+          {primary.label}
+        </ButtonLink>
+      )}
+      {other.length > 0 && (
+        <ErpMenu
+          label={menuLabel}
+          text="Actions"
+          icon={<MoreHorizontalIcon aria-hidden="true" className="size-4" />}
+        >
+          {(close) => (
+            <ul className="flex flex-col gap-0.5">
+              {other.map(({ id, label, to, icon: Icon }) => (
+                <li key={id}>
+                  <Link
+                    to={to}
+                    onClick={close}
+                    className={cn(
+                      chromeText.sm,
+                      focusRing,
+                      'flex min-h-9 items-center gap-2.5 rounded-[var(--radius)] px-2.5 font-medium text-ink hover:bg-panel2 pointer-coarse:min-h-11',
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-4 text-ink3" strokeWidth={1.6} />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ErpMenu>
+      )}
+    </nav>
+  );
 }
 
 /**

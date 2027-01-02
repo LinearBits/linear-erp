@@ -7,16 +7,12 @@ import {
   LayoutDashboardIcon,
   LayoutTemplateIcon,
   MoveIcon,
-  MoreHorizontalIcon,
   PackagePlusIcon,
   Settings2Icon,
   ShieldAlertIcon,
   ShoppingCartIcon,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
-import { Btn, chromeText, cn, focusRing, LiveButton, Skeleton } from '@linearbits/sdk/ui';
-import { ButtonLink } from '@erp/components/ButtonLink';
-import { ErpMenu } from '@erp/components/ErpMenu';
+import { Btn, chromeText, cn, LiveButton, Skeleton } from '@linearbits/sdk/ui';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -24,7 +20,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import type { StudioQuickAction } from '@erp/components/StudioStatBar';
+import { DashboardActions, type DashboardAction } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import {
   useErpBootstrap,
@@ -64,52 +60,6 @@ import { erpModulePath } from '@erp/erpPaths';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
 const FLAGS = ['0', '1'] as const;
-
-function DashboardActions({ actions }: { readonly actions: readonly StudioQuickAction[] }) {
-  const primary = actions.find((action) => action.primary);
-  const other = actions.filter((action) => action !== primary);
-  return (
-    <nav aria-label="Dashboard quick actions" className="flex items-center gap-1.5">
-      {primary?.to && (
-        <ButtonLink
-          to={primary.to}
-          variant="primary"
-          icon={<primary.icon aria-hidden="true" className="size-4" />}
-        >
-          {primary.label}
-        </ButtonLink>
-      )}
-      <ErpMenu
-        label="Dashboard actions"
-        text="Actions"
-        icon={<MoreHorizontalIcon aria-hidden="true" className="size-4" />}
-      >
-        {(close) => (
-          <ul className="flex flex-col gap-0.5">
-            {other.map(({ id, label, to, icon: Icon }) =>
-              to ? (
-                <li key={id}>
-                  <Link
-                    to={to}
-                    onClick={close}
-                    className={cn(
-                      chromeText.sm,
-                      focusRing,
-                      'flex min-h-9 items-center gap-2.5 rounded-[var(--radius)] px-2.5 font-medium text-ink hover:bg-panel2 pointer-coarse:min-h-11',
-                    )}
-                  >
-                    <Icon aria-hidden="true" className="size-4 text-ink3" strokeWidth={1.6} />
-                    {label}
-                  </Link>
-                </li>
-              ) : null,
-            )}
-          </ul>
-        )}
-      </ErpMenu>
-    </nav>
-  );
-}
 
 function LoadingBody({ figures }: { readonly figures: boolean }) {
   return (
@@ -271,7 +221,7 @@ export default function DashboardPage() {
     invalidateErpResources('dashboard:custom:');
   };
 
-  const quickActions: StudioQuickAction[] = [
+  const quickActions: DashboardAction[] = [
     ...(on(['pos']) && can('sale:create')
       ? [
           {
