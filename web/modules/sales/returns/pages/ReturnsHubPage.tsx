@@ -303,16 +303,6 @@ export default function ReturnsHubPage() {
               ...(rmaOn
                 ? [{ id: 'rma', label: 'RMA requests', icon: ClipboardListIcon, to: RMA_REQUESTS }]
                 : []),
-              ...(rmaOn && can('rma_requests:create')
-                ? [
-                    {
-                      id: 'new-rma',
-                      label: 'New RMA',
-                      icon: PackageXIcon,
-                      onClick: () => setNewRmaOpen(true),
-                    },
-                  ]
-                : []),
             ] satisfies StudioQuickAction[]
           }
         />

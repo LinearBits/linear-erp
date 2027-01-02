@@ -112,6 +112,23 @@ function renderHub() {
 }
 
 describe('OperationsHubPage', () => {
+  it('groups the available tools once, including the import monitor', () => {
+    renderHub();
+    const tools = screen.getByRole('navigation', { name: 'Operations tools' });
+    expect(
+      within(tools)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/erp/operations/inbox',
+      '/erp/operations/import-wizard',
+      '/erp/operations/import-monitor',
+      '/erp/operations/export',
+    ]);
+    expect(screen.getByRole('link', { name: /^Approvals inbox/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /^Import wizard/ })).toBeTruthy();
+  });
+
   it('gates all shortcuts and read panels for denied tools', () => {
     denied.add('approvalworkflow:view');
     denied.add('importhistory:view');

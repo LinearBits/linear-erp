@@ -7,6 +7,7 @@ import {
   CircleUserIcon,
   ClipboardCheckIcon,
   NetworkIcon,
+  StoreIcon,
   UsersIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
@@ -82,6 +83,12 @@ export function PeopleScreens({
         title="Teams"
         hint="Departments, managers, headcount"
         meta={departmentCount === undefined ? undefined : formatCount(departmentCount)}
+      />
+      <HubLink
+        to={erpModulePath('pos', 'staff')}
+        icon={StoreIcon}
+        title="Till staff & PINs"
+        hint="Manage staff access to the till"
       />
       <HubLink
         to={erpModulePath('hr', 'me')}

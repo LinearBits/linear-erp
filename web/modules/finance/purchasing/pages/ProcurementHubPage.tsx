@@ -400,27 +400,6 @@ export default function ProcurementHubPage() {
           label="Purchasing quick actions"
           actions={
             [
-              ...(canCreateOrder
-                ? [
-                    {
-                      id: 'new-po',
-                      label: 'New purchase order',
-                      icon: PlusIcon,
-                      to: newOrderPath,
-                      primary: true,
-                    },
-                  ]
-                : []),
-              ...(canReorder
-                ? [
-                    {
-                      id: 'reorder',
-                      label: 'Reorder suggestions',
-                      icon: RefreshCcwIcon,
-                      to: reorderPath,
-                    },
-                  ]
-                : []),
               ...(canSeeRfq && can('rfq:create')
                 ? [
                     {

@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  CalendarPlusIcon,
-  ClockIcon,
-  CoffeeIcon,
-  HourglassIcon,
-  NetworkIcon,
-  UserCheckIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { CalendarPlusIcon, CoffeeIcon, HourglassIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { matchTerms } from '@erp/kit/termSearch';
 import { Btn, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -27,7 +18,6 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { SeeAll, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadLeaveOverlapping, loadPendingLeave } from '../lib/data';
 import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks/hooks';
 import { profileLink } from '../lib/links';
@@ -140,56 +130,6 @@ export default function PeopleHubPage() {
       }
     >
       <ErpStack>
-        <StudioQuickActions
-          label="HR quick actions"
-          actions={
-            [
-              {
-                id: 'employees',
-                label: 'Employees',
-                icon: UsersIcon,
-                to: erpModulePath('hr', 'employees'),
-                primary: true,
-              },
-              {
-                id: 'approvals',
-                label: 'Leave approvals',
-                icon: UserCheckIcon,
-                to: erpModulePath('hr', 'approvals'),
-              },
-              {
-                id: 'calendar',
-                label: 'Leave calendar',
-                icon: CalendarPlusIcon,
-                to: erpModulePath('hr', 'leave-calendar'),
-              },
-              {
-                id: 'clock',
-                label: 'Time clock',
-                icon: ClockIcon,
-                to: erpModulePath('hr', 'time-clock'),
-              },
-              {
-                id: 'onboarding',
-                label: 'Onboarding',
-                icon: UserPlusIcon,
-                to: erpModulePath('hr', 'onboarding'),
-              },
-              {
-                id: 'org',
-                label: 'Org chart',
-                icon: NetworkIcon,
-                to: erpModulePath('hr', 'org-chart'),
-              },
-              {
-                id: 'till-staff',
-                label: 'Till staff & PINs',
-                icon: UsersIcon,
-                to: erpModulePath('pos', 'staff'),
-              },
-            ] satisfies StudioQuickAction[]
-          }
-        />
         {staff.data && staff.lastError && (
           <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
         )}
