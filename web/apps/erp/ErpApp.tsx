@@ -44,7 +44,9 @@ export function ErpApp() {
         </div>
       }
     >
-      <ErpRouterShell />
+      <div className="erp-view contents">
+        <ErpRouterShell />
+      </div>
     </Suspense>
   );
 }

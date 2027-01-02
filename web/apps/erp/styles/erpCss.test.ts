@@ -26,6 +26,34 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('shares compact table and form rules across ERP routes, admin, sheets and modal portals', () => {
+    const density = readCssBundle(fileURLToPath(new URL('./erp-density.css', import.meta.url)));
+    const admin = readCssBundle(
+      fileURLToPath(new URL('../../../erpPlatform/console.css', import.meta.url)),
+    );
+    for (const entry of [
+      readCssBundle(fileURLToPath(new URL('./erp.css', import.meta.url))),
+      admin,
+    ]) {
+      expect(entry).toContain(density);
+    }
+    for (const scope of [
+      '.erp-view',
+      '.erp-platform',
+      '.erp-overlay',
+      '.erp-dialog',
+      "[data-slot='sectioned-dialog-overlay']",
+      "[role='alertdialog']",
+    ]) {
+      expect(density).toContain(scope);
+    }
+    expect(density).toContain(':root:has(.erp-view, .erp-platform)');
+    expect(density).toContain('padding: var(--erp-cell-y) var(--erp-cell-x)');
+    expect(density).toContain('row-gap: var(--erp-form-gap)');
+    expect(density).toContain('max(0.75rem, 12px)');
+    expect(density).toContain('--erp-touch-target: max(2.75rem, 44px)');
+  });
+
   it('keeps widget values and padding compact across ERP densities', () => {
     const root = blocksFor(':root').join();
     expect(root).toContain('--erp-widget-value-size: 1.125rem');

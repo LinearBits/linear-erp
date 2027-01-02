@@ -59,7 +59,7 @@
   background: var(--eh-soft);
   box-shadow: none;
   color: var(--eh-ink, var(--text));
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .erp-studio-grid .erp-table :is(th, td) {
@@ -67,10 +67,5 @@
 }
 
 .erp-studio-grid .erp-table thead th {
-  font-family: var(--mono);
-  font-size: max(0.75rem, 12px);
-  font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--foreground-lighter, var(--text-2));
 }

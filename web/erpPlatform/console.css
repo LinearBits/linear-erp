@@ -1,4 +1,6 @@
 @import '../apps/erp/styles/erp-palette.css';
+@import '../apps/erp/styles/erp-density.css';
+@import '../apps/erp/components/erpDialogs.css';
 
 .erp-platform {
   font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
@@ -118,19 +120,19 @@
 .erp-platform-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
+  gap: var(--erp-form-gap, 0.5rem);
   border-block: 1px solid var(--border);
-  padding-block: 1rem;
+  padding-block: var(--erp-form-pad, 0.75rem);
 }
 
 .erp-platform-fields dt {
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 12px);
   color: var(--text-2);
 }
 
 .erp-platform-fields dd {
   margin: 0.1875rem 0 0;
-  font-size: 0.875rem;
+  font-size: max(0.8125rem, 12px);
   font-weight: 500;
   color: var(--text);
 }

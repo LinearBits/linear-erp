@@ -114,7 +114,7 @@ export function MobileEntityCardList({
                 : undefined
             }
             className={cn(
-              'erp-card-rich flex h-full flex-col gap-1 rounded-[var(--erp-card-radius)] border border-s-[3px] border-edge bg-panel p-[var(--erp-panel-pad)]',
+              'erp-card-rich flex h-full flex-col gap-1 rounded-[var(--erp-card-radius)] border border-s-[3px] border-edge bg-panel p-[var(--erp-form-pad)]',
               TONE_RULE[tone],
               ticked && 'bg-[var(--eh-soft)]',
             )}
@@ -140,7 +140,7 @@ export function MobileEntityCardList({
                   'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded text-start',
                 )}
               >
-                <span className={cn(chromeText.sm, 'min-w-0 truncate font-semibold text-ink')}>
+                <span className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
                   {title}
                 </span>
                 <span className="flex flex-wrap items-center gap-1.5">

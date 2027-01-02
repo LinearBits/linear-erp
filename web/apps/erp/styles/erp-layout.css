@@ -26,8 +26,6 @@
 .erp-app,
 .erp-overlay {
   font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
-  --erp-cell-y: 0.375rem;
-  --erp-cell-x: 0.625rem;
   /* Ultra-compact spacing scale: item gap, section rhythm, panel padding, page gutter. */
   --erp-gap: 0.375rem;
   --erp-section-gap: 0.5rem;
@@ -37,8 +35,6 @@
 }
 .erp-app[data-density='comfortable'],
 :root[data-erp-density='comfortable'] .erp-overlay {
-  --erp-cell-y: 0.5625rem;
-  --erp-cell-x: 0.675rem;
   --erp-gap: 0.55rem;
   --erp-section-gap: 0.75rem;
   --erp-panel-pad: 0.75rem;
@@ -47,13 +43,29 @@
 }
 .erp-app[data-density='spacious'],
 :root[data-erp-density='spacious'] .erp-overlay {
-  --erp-cell-y: 0.8rem;
-  --erp-cell-x: 1rem;
   --erp-gap: 1rem;
   --erp-section-gap: 1.35rem;
   --erp-panel-pad: 1.15rem;
   --erp-widget-padding: 0.5rem 0.75rem;
   --hpad: 1.75rem;
+}
+
+@media print {
+  .erp-app,
+  .erp-overlay {
+    --erp-cell-y: 0.375rem;
+    --erp-cell-x: 0.625rem;
+  }
+  .erp-app[data-density='comfortable'],
+  :root[data-erp-density='comfortable'] .erp-overlay {
+    --erp-cell-y: 0.5625rem;
+    --erp-cell-x: 0.675rem;
+  }
+  .erp-app[data-density='spacious'],
+  :root[data-erp-density='spacious'] .erp-overlay {
+    --erp-cell-y: 0.8rem;
+    --erp-cell-x: 1rem;
+  }
 }
 
 /* Desktop root text is 90%, so 0.75rem lands at 10.8px: small text stops at 12px. */

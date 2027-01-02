@@ -559,14 +559,12 @@
 [dir='rtl'] .erp-table tbody tr[tabindex]:is(:hover, :focus-visible) td:first-child {
   box-shadow: inset -2px 0 0 var(--eh-ink, var(--accent));
 }
-.erp-table td {
-  padding-block: var(--erp-cell-y, 0.6rem);
-  padding-inline: var(--erp-cell-x, 0.75rem);
-}
-/* Row headers (a totals row's label, a section row) pad like the cells beside them. */
-:where(.erp-table tbody th, .erp-table tfoot th) {
-  padding-block: var(--erp-cell-y, 0.6rem);
-  padding-inline: var(--erp-cell-x, 0.75rem);
+@media print {
+  .erp-table td,
+  :where(.erp-table tbody th, .erp-table tfoot th) {
+    padding-block: var(--erp-cell-y, 0.6rem);
+    padding-inline: var(--erp-cell-x, 0.75rem);
+  }
 }
 
 /* ── Stat tiles ──────────────────────────────────────────────────────── */
