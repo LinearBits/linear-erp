@@ -7,7 +7,7 @@ import { collectPages } from '@erp/kit/collectPages';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
@@ -101,8 +101,8 @@ export default function TipPayoutPage() {
   const listRef = useRef<HTMLUListElement>(null);
   const armFocus = useFocusRescue(listRef, { fallback: owedHeading });
 
-  const unpaid = useErpResource('entity:TipEntry:tips-unpaid', loadUnpaid);
-  const employeeRead = useErpResource(
+  const unpaid = useReviewResource('entity:TipEntry:tips-unpaid', loadUnpaid);
+  const employeeRead = useReviewResource(
     unpaid.data?.capped && view === 'payout' && employeeId
       ? `entity:TipEntry:tips-unpaid:${employeeId}:${upTo}`
       : null,

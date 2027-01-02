@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import promotionsModule from '../module';
 import {
   describeRule,
   draftFromPromotion,
@@ -270,5 +271,37 @@ describe('promotions hub', () => {
     );
     expect(ruleSummary({ promotion_type: 'tiered_discount' }, money)).toBe('Spend tiers');
     expect(ruleSummary({}, money)).toBe('');
+  });
+
+  it('never produces NaN or Infinity in discount preview for blank or invalid inputs', () => {
+    const emptyBogo = previewDiscount(
+      { ...base, type: 'buy_x_get_y', buyQuantity: '', getQuantity: '' },
+      100,
+      100,
+      4,
+    );
+    expect(Number.isFinite(emptyBogo.amount)).toBe(true);
+    expect(emptyBogo).toMatchObject({ amount: 0, freeUnits: 0 });
+    const badPercent = previewDiscount({ ...base, discountValue: 'abc' }, 100, 100, 1);
+    expect(badPercent.amount).toBe(0);
+    const badFixed = previewDiscount(
+      { ...base, type: 'fixed_amount', discountValue: 'abc' },
+      100,
+      100,
+      1,
+    );
+    expect(badFixed.amount).toBe(0);
+  });
+
+  it('exposes cancelled tab, archival settings, and editable statuses on Promotion', () => {
+    const surface = promotionsModule.entities?.find((e) => e.entity === 'Promotion');
+    expect(surface?.allowDelete).toBe(true);
+    expect(surface?.statusTabs).toContain('cancelled');
+    expect(surface?.deletableIn).toEqual(['draft', 'expired', 'cancelled']);
+    expect(surface?.fields.find((f) => f.key === 'name')?.editableIn).toEqual([
+      'draft',
+      'active',
+      'paused',
+    ]);
   });
 });

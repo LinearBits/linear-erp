@@ -32,3 +32,16 @@ func TestGenericWriteKeepsPromotionsDraft(t *testing.T) {
 		t.Fatal("expected an expired promotion to stay expired")
 	}
 }
+
+func TestFinalizedPromotionsArchiveWhileActiveStayProtected(t *testing.T) {
+	for _, status := range []string{"draft", "expired", "cancelled"} {
+		if err := entitypolicy.CheckGenericArchive("Promotion", map[string]any{"status": status}); err != nil {
+			t.Fatalf("archiving %s promotion: %v", status, err)
+		}
+	}
+	for _, status := range []string{"active", "paused"} {
+		if err := entitypolicy.CheckGenericArchive("Promotion", map[string]any{"status": status}); err == nil {
+			t.Fatalf("expected archiving %s promotion to fail", status)
+		}
+	}
+}

@@ -27,6 +27,9 @@ func (s *Service) requireTipPolicy(ctx context.Context, employeeID string, rows 
 		return err
 	}
 	policy := EvaluateTipGuardPolicy(ctx, "payout", amount, sales, amount)
+	if policy.err != nil {
+		return policy.err
+	}
 	because := ""
 	if policy.reason != "" {
 		because = " (" + strings.ReplaceAll(policy.reason, "_", " ") + ")"

@@ -17,7 +17,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { NewButton } from '@erp/components/NewButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
@@ -96,7 +96,7 @@ export default function PromotionsHubPage() {
   const today = localIsoDay();
   const horizon = addDays(today, 7);
   const [simOpen, setSimOpen] = useState(false);
-  const data = useErpResource('entity:Promotion:hub', loadPromotions);
+  const data = useReviewResource('entity:Promotion:hub', loadPromotions);
   const rows = useMemo(() => data.data?.rows ?? [], [data.data]);
   const counts = data.data?.counts;
   const firstLoad = data.loading && !data.data;

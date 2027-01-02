@@ -74,6 +74,7 @@ func TestSumTips(t *testing.T) {
 			{Amount: dec("1.0049"), Currency: "USD"}, {Amount: dec("1.0049"), Currency: "usd"}, {Amount: dec("0.335"), Currency: "USD"},
 		}, "2.34", false},
 		{"mixed currencies", []tipRow{{Amount: dec("1"), Currency: "USD"}, {Amount: dec("1"), Currency: "EUR"}}, "", true},
+		{"blank leading currency mixed with JPY", []tipRow{{Amount: dec("1"), Currency: ""}, {Amount: dec("100"), Currency: "JPY"}}, "", true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

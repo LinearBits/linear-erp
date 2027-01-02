@@ -6,7 +6,8 @@ import { erpModulePath } from '@erp/erpPaths';
 import type { ErpEntityAction } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
 import { getEntity, updateEntity } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -96,7 +97,7 @@ function RulesScreen({ id }: { readonly id: string }) {
   const navigate = useNavigate();
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
-  const promotion = useErpResource(`entity:Promotion:rules:${id}`, (signal) =>
+  const promotion = useReviewResource(`entity:Promotion:rules:${id}`, (signal) =>
     getEntity('Promotion', id, signal),
   );
   const record = promotion.data;
@@ -111,8 +112,9 @@ function RulesScreen({ id }: { readonly id: string }) {
   const stepsRef = useRef<HTMLSpanElement>(null);
 
   const { current, dirty } = rules;
-  const mayEdit = can('promotions:update');
   const status = promotionStatusOption(record?.['status']);
+  const finalized = status.value === 'expired' || status.value === 'cancelled';
+  const mayEdit = can('promotions:update') && !finalized;
   const actions = LIFECYCLE.filter(
     (a) => (!a.from || a.from.includes(status.value)) && can(a.permission ?? 'promotions:edit'),
   );
@@ -287,7 +289,9 @@ function RulesScreen({ id }: { readonly id: string }) {
                 )}
                 {!mayEdit && (
                   <p className={cn(chromeText.xs, 'text-ink3')}>
-                    You can read these rules; changing them needs promotion edit access.
+                    {finalized
+                      ? `This promotion is ${status.value} and can no longer be edited.`
+                      : 'You can read these rules; changing them needs promotion edit access.'}
                   </p>
                 )}
                 {error && !error.field && <ErpFormError>{error.message}</ErpFormError>}

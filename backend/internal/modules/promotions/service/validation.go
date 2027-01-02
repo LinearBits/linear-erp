@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -107,7 +108,7 @@ func normalizePromotionFields(data map[string]any) error {
 			continue
 		}
 		n, okNum := conv.AsFloat64(v)
-		if !okNum || n < 0 || n != float64(int64(n)) {
+		if !okNum || math.IsNaN(n) || math.IsInf(n, 0) || n < 0 || n > math.MaxInt32 || n != float64(int64(n)) {
 			return apperr.Validation(field + " must be a non-negative whole number")
 		}
 		data[field] = int64(n)
@@ -215,7 +216,7 @@ func validatePromotion(rec map[string]any) error {
 		}
 	case types.TypeBuyXGetY:
 		for _, field := range []string{"buy_quantity", "get_quantity"} {
-			if q := conv.ToFloat64(rec[field]); q < 1 || q != float64(int64(q)) {
+			if q := conv.ToFloat64(rec[field]); math.IsNaN(q) || math.IsInf(q, 0) || q < 1 || q > math.MaxInt32 || q != float64(int64(q)) {
 				return apperr.Validation(fmt.Sprintf("a buy X, get Y promotion needs a whole %s of at least 1", strings.ReplaceAll(field, "_", " ")))
 			}
 		}

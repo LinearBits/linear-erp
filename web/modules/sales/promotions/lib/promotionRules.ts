@@ -294,13 +294,14 @@ export function previewDiscount(
   units: number,
 ) {
   const belowMinimum = basket < (n(draft.minOrder) ?? 0);
+  const buy = n(draft.buyQuantity) ?? 0;
+  const get = n(draft.getQuantity) ?? 0;
   const freeUnits =
-    draft.type === 'buy_x_get_y' && !belowMinimum
-      ? Math.floor(units / (Number(draft.buyQuantity) + Number(draft.getQuantity))) *
-        Number(draft.getQuantity)
+    draft.type === 'buy_x_get_y' && !belowMinimum && buy > 0 && get > 0
+      ? Math.floor(units / (buy + get)) * get
       : 0;
-  const pct =
-    draft.type === 'tiered_discount' ? tierFor(draft, eligible) : Number(draft.discountValue);
+  const value = n(draft.discountValue) ?? 0;
+  const pct = draft.type === 'tiered_discount' ? tierFor(draft, eligible) : value;
   const discount = belowMinimum
     ? 0
     : draft.type === 'buy_x_get_y'
@@ -308,7 +309,7 @@ export function previewDiscount(
         ? (eligible * freeUnits) / units
         : 0
       : draft.type === 'fixed_amount'
-        ? Number(draft.discountValue)
+        ? value
         : (eligible * pct) / 100;
   const cap = n(draft.maxDiscount) ?? 0;
   const amount = Math.min(discount, eligible, cap > 0 ? cap : Infinity);

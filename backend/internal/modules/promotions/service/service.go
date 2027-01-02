@@ -3,9 +3,11 @@ package service
 import (
 	"context"
 	"maps"
+	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/promotions/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -37,6 +39,9 @@ func NewCRUDService(deps pluginkit.ServiceDeps) *crud.CompositeService {
 		}
 		if stored == nil {
 			return apperr.NotFound(types.EntityPromotion, id)
+		}
+		if st := strings.ToLower(strings.TrimSpace(conv.AsString(stored["status"]))); st == types.StatusExpired || st == types.StatusCancelled {
+			return apperr.Validation("an " + st + " promotion cannot be edited")
 		}
 		merged := maps.Clone(stored)
 		maps.Copy(merged, data)

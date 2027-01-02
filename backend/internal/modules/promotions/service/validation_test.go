@@ -4,6 +4,12 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-erp/internal/modules/promotions/types"
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
 func validPromotion() map[string]any {
@@ -147,5 +153,41 @@ func TestNormalizeCompletePromotionUsesWholeStoredEndDay(t *testing.T) {
 	rec["ends_at"] = time.Date(2026, time.October, 10, 0, 0, 0, 0, time.UTC)
 	if err := normalizeCompletePromotion(context.Background(), rec); err != nil {
 		t.Fatalf("same-day promotion rejected: %v", err)
+	}
+}
+
+func TestNormalizePromotionCountRejectsInt32Overflow(t *testing.T) {
+	ctx := context.Background()
+	for _, field := range []string{"max_uses", "max_uses_per_customer", "priority"} {
+		for _, val := range []float64{3_000_000_000, 1e20} {
+			if err := NormalizePromotionUpdate(ctx, map[string]any{field: val}); err == nil {
+				t.Fatalf("field %s accepted out-of-range value %g", field, val)
+			}
+		}
+	}
+	bogo := map[string]any{
+		"name": "BOGO", "promotion_type": "buy_x_get_y",
+		"buy_quantity": 1e20, "get_quantity": 1,
+	}
+	if err := NormalizePromotionCreate(ctx, bogo); err == nil {
+		t.Fatal("expected oversized buy_quantity to fail")
+	}
+}
+
+func TestPromotionCRUDRejectsEditingFinalizedPromotions(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	svc := NewCRUDService(depstest.New(crud.NewCRUDPort(repo)))
+	ctx := testutil.AdminContext(t)
+	scope := tenant.FromContext(ctx)
+	for _, status := range []string{types.StatusExpired, types.StatusCancelled} {
+		id := "promo-" + status
+		repo.Seed(types.EntityPromotion, map[string]any{
+			"id": id, "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+			"name": "Old", "promotion_type": types.TypePercentage, "discount_value": 10.0,
+			"applies_to": types.AppliesToAll, "status": status,
+		})
+		if _, err := svc.Update(ctx, id, map[string]any{"discount_value": 50.0}); err == nil {
+			t.Fatalf("expected updating %s promotion to fail", status)
+		}
 	}
 }

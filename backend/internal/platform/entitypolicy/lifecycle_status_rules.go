@@ -109,8 +109,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A cancelled subscription may be archived.
 	"customersubscription": {free: statusSet("pending"), archivable: statusSet("cancelled")},
 	// Promotions leave draft only through launch/pause/resume/expire/cancel,
-	// which re-validate the record before it can apply to a sale.
-	"promotion": {free: statusSet("draft")},
+	// which re-validate the record before it can apply to a sale. Expired or
+	// cancelled promotions may be archived.
+	"promotion": {free: statusSet("draft"), archivable: statusSet("expired", "cancelled")},
 	// scheduleEvent, publishEvent, startEvent, completeEvent and cancelEvent
 	// move an event. A generic write may only keep a draft.
 	// A completed or cancelled event may be archived.
