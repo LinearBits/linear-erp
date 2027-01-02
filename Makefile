@@ -23,11 +23,12 @@ backend-test: backend-native
 	fi
 
 # Migrates INTEGRATION_DATABASE_URL, which must name an empty, disposable database.
+# The embedded workspace tests join ERP members to identity.users.
 backend-database: backend-native
 	@test -n "$$INTEGRATION_DATABASE_URL" || { echo "Set INTEGRATION_DATABASE_URL to an empty, disposable database." >&2; exit 1; }
 	@GOWORK=off DATABASE_URL="$$INTEGRATION_DATABASE_URL" OWNER_DATABASE_URL="$$INTEGRATION_DATABASE_URL" \
 		MIGRATIONS_DIR="$${MIGRATIONS_DIR:-$(abspath ../linear-bits/backend/db/migrations)}" \
-		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true \
+		MIGRATE_REQUIRE_INTEGRATION_DATABASE=true MIGRATION_MODULES="$${MIGRATION_MODULES:-shop}" \
 		PLATFORM_ADMIN_EMAIL="$${PLATFORM_ADMIN_EMAIL:-admin@example.test}" \
 		go -C backend run ./cmd/migrate
 
