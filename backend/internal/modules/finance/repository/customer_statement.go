@@ -8,23 +8,27 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 )
 
+const autoApplyPaymentLimit = 200
+
 // UnappliedReceiptIDs lists a customer's completed receipts that still have
 // an unapplied part, oldest first: the credits a newly issued invoice can be
 // settled with.
 func (r *PostgresRepository) UnappliedReceiptIDs(ctx context.Context, tenantID, companyID, customerID string) ([]string, error) {
-	return r.unappliedPaymentIDs(ctx, tenantID, companyID, "customer_id", []string{"receipt"}, customerID)
+	return r.unappliedPaymentIDs(ctx, tenantID, companyID, "customer_id", []string{"receipt"}, customerID, autoApplyPaymentLimit)
 }
 
 // UnappliedDisbursementIDs lists the completed payments to a supplier that
 // still have an unapplied part, oldest first: the credit a newly issued bill
 // can be settled with.
 func (r *PostgresRepository) UnappliedDisbursementIDs(ctx context.Context, tenantID, companyID, supplierID string) ([]string, error) {
-	return r.unappliedPaymentIDs(ctx, tenantID, companyID, "supplier_id", []string{"disbursement"}, supplierID)
+	return r.unappliedPaymentIDs(ctx, tenantID, companyID, "supplier_id", []string{"disbursement"}, supplierID, autoApplyPaymentLimit)
 }
 
 // unappliedPaymentIDs: partyColumn is one of the two fixed column names above.
 // What a refund paid back of a payment is no longer unapplied.
-func (r *PostgresRepository) unappliedPaymentIDs(ctx context.Context, tenantID, companyID, partyColumn string, paymentTypes []string, partyID string) ([]string, error) {
+func (r *PostgresRepository) unappliedPaymentIDs(
+	ctx context.Context, tenantID, companyID, partyColumn string, paymentTypes []string, partyID string, limit int,
+) ([]string, error) {
 	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
 		return nil, err
 	}
@@ -55,7 +59,7 @@ func (r *PostgresRepository) unappliedPaymentIDs(ctx context.Context, tenantID, 
 		    WHERE rf.tenant_id = p.tenant_id AND rf.company_id = p.company_id
 		      AND rf.source_type = 'payment' AND rf.source_id = p.id::text AND rf.voided_at IS NULL), 0) + 0.00005
 		ORDER BY COALESCE(p.paid_at, p.created_at), p.id
-		LIMIT 200`, tenantID, companyID, partyID, paymentTypes)
+		LIMIT $5`, tenantID, companyID, partyID, paymentTypes, limit)
 	if err != nil {
 		return nil, err
 	}

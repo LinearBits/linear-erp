@@ -2,12 +2,16 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 )
 
 // PaymentCreditAllocations reads the live allocations used by a refund preview.
@@ -117,5 +121,40 @@ func (r *PostgresRepository) RefundablePaymentIDs(ctx context.Context, tenantID,
 	if strings.TrimSpace(side) == financetypes.SidePayable {
 		partyColumn, paymentTypes = "supplier_id", financetypes.PayablePaymentTypes
 	}
-	return r.unappliedPaymentIDs(ctx, tenantID, companyID, partyColumn, paymentTypes, partyID)
+	ids, err := r.unappliedPaymentIDs(
+		ctx, tenantID, companyID, partyColumn, paymentTypes, partyID, pagination.MaxUnpagedRows+1,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list refundable payments: %w", err)
+	}
+	if len(ids) > pagination.MaxUnpagedRows {
+		return nil, apperr.Validation(fmt.Sprintf(
+			"Refunds support up to %d open payments per customer or supplier. Apply outstanding payments to invoices or bills first.",
+			pagination.MaxUnpagedRows,
+		))
+	}
+	return ids, nil
+}
+
+// LockRefundPayments preserves the original payment timestamp and ID order, even across batches.
+func (r *PostgresRepository) LockRefundPayments(ctx context.Context, tenantID, companyID string, ids []string) error {
+	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
+		return err
+	}
+	tx := db.TxFromContext(ctx)
+	if tx == nil {
+		return errors.New("locking refund payments requires a transaction")
+	}
+	tag, err := tx.Exec(ctx, `
+		SELECT p.id FROM unnest($3::text[]) WITH ORDINALITY AS requested(id, pos)
+		JOIN payments p ON p.id = requested.id
+		WHERE p.tenant_id = $1::uuid AND p.company_id = $2 AND p.deleted_at IS NULL
+		ORDER BY requested.pos FOR UPDATE OF p`, tenantID, companyID, ids)
+	if err != nil {
+		return fmt.Errorf("lock refund payments: %w", err)
+	}
+	if tag.RowsAffected() != int64(len(ids)) {
+		return apperr.Validation("A payment changed. Refresh the credit and try again.")
+	}
+	return nil
 }

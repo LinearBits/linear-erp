@@ -190,20 +190,17 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 	if err != nil {
 		return nil, err
 	}
-	var preview *refundPaymentPreview
-	if reader, ok := s.financeRepo.(paymentCreditReader); ok && !lock && len(ids) > 0 {
-		preview, err = s.previewPaymentCredits(ctx, reader, tenantID, companyID, ids, base)
-		if err != nil {
-			return nil, err
-		}
+	credits, err := s.loadPaymentCredits(ctx, tenantID, companyID, ids, base, lock)
+	if err != nil {
+		return nil, err
 	}
 	for _, id := range ids {
 		var payment map[string]any
 		switch {
+		case credits != nil:
+			payment = credits.payments[id]
 		case lock:
 			payment, err = s.lockPaymentRow(ctx, tenantID, companyID, id)
-		case preview != nil:
-			payment = preview.payments[id]
 		default:
 			payment, err = s.payments.Repo().Get(ctx, "Payment", id)
 		}
@@ -215,8 +212,8 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 			continue
 		}
 		var open float64
-		if preview != nil {
-			open, err = preview.open(tenantID, companyID, payment, base)
+		if credits != nil {
+			open, err = credits.open(tenantID, companyID, payment, base)
 		} else {
 			open, err = s.paymentCreditOpen(ctx, tenantID, companyID, payment, base)
 		}

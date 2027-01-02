@@ -16,21 +16,40 @@ type paymentCreditReader interface {
 	PaymentCreditAllocations(ctx context.Context, tenantID, companyID string, ids []string) ([]types.InvoiceAllocation, []types.CreditRefundAllocation, error)
 }
 
-// A preview is local to one unlocked read. Posting still locks each payment
-// before reading its current allocations.
-type refundPaymentPreview struct {
+type paymentCreditLocker interface {
+	LockRefundPayments(ctx context.Context, tenantID, companyID string, ids []string) error
+}
+
+type refundPaymentCredits struct {
 	payments map[string]map[string]any
 	invoices map[string]map[string]any
 	applied  map[string][]types.InvoiceAllocation
 	refunded map[string]float64
 }
 
-func (s *DefaultService) previewPaymentCredits(ctx context.Context, reader paymentCreditReader, tenantID, companyID string, ids []string, base string) (*refundPaymentPreview, error) {
+func (s *DefaultService) loadPaymentCredits(
+	ctx context.Context, tenantID, companyID string, ids []string, base string, lock bool,
+) (*refundPaymentCredits, error) {
+	reader, ok := s.financeRepo.(paymentCreditReader)
+	if !ok || len(ids) == 0 {
+		return nil, nil
+	}
+	if lock {
+		locker, ok := reader.(paymentCreditLocker)
+		if !ok {
+			return nil, nil
+		}
+		for batch := range slices.Chunk(ids, pagination.InternalScanBatch) {
+			if err := locker.LockRefundPayments(ctx, tenantID, companyID, batch); err != nil {
+				return nil, err
+			}
+		}
+	}
 	payments, err := refundRowsByID(ctx, s.payments.Repo(), tenantID, companyID, "Payment", ids)
 	if err != nil {
 		return nil, err
 	}
-	p := &refundPaymentPreview{
+	p := &refundPaymentCredits{
 		payments: payments,
 		applied:  make(map[string][]types.InvoiceAllocation),
 		refunded: make(map[string]float64),
@@ -83,7 +102,7 @@ func refundRowsByID(ctx context.Context, repo plugincaps.CRUDPort, tenantID, com
 	return byID, nil
 }
 
-func (p *refundPaymentPreview) open(tenantID, companyID string, payment map[string]any, base string) (float64, error) {
+func (p *refundPaymentCredits) open(tenantID, companyID string, payment map[string]any, base string) (float64, error) {
 	id := crud.Stringify(payment["id"])
 	allocs := p.applied[id]
 	applied := allocatedTotal(allocs)
