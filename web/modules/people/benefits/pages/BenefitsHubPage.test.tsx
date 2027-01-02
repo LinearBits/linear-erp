@@ -412,4 +412,21 @@ describe('BenefitsHubPage', () => {
       expect(document.activeElement).toBe(screen.getByRole('switch', { name: 'Unenrolled plans' })),
     );
   });
+
+  it('shows no-matching-plans during a stale refresh error and hides New enrollment without active plans', () => {
+    answers[PLANS] = {
+      items: [{ id: 'p-draft', name: 'Draft Only', plan_code: 'DR-1', status: 'draft' }],
+      total: 1,
+      truncated: false,
+    };
+    answers[ENROLLMENTS] = { items: [], total: 0, truncated: false };
+    stale.add(ENROLLMENTS);
+    renderHub();
+    expect(screen.queryByRole('link', { name: 'New enrollment' })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find benefit plans' }), {
+      target: { value: 'nonexistent-plan-xyz' },
+    });
+    expect(screen.getByText('No matching plans')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeTruthy();
+  });
 });

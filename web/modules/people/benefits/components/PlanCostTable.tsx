@@ -277,7 +277,7 @@ export function PlanCostTable({
         rows={rows}
         rowKey={(row) => row.plan.id}
         loading={!ready}
-        failed={failed && canEnrollments && !hiddenAll}
+        failed={failed && canEnrollments && !hiddenAll && !searching}
         sort={sort}
         onSort={(next) => setSort(next ?? DEFAULT_PLAN_COST_SORT)}
         onRowActivate={openPlan}

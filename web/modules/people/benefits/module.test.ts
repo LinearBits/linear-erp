@@ -69,4 +69,18 @@ describe('benefits module', () => {
       reason: 'Left',
     });
   });
+
+  it('configures enrollment search fields and archival gates on plans and terminated enrollments', () => {
+    const plans = benefits.entities?.find((surface) => surface.id === 'plans');
+    const enrollments = benefits.entities?.find((surface) => surface.id === 'enrollments');
+    expect(plans?.allowDelete).toBe(true);
+    expect(enrollments?.allowDelete).toBe(true);
+    expect(enrollments?.deletableIn).toEqual(['terminated']);
+    expect(enrollments?.searchFields).toEqual([
+      'employee_id',
+      'description',
+      'termination_reason',
+      'status',
+    ]);
+  });
 });

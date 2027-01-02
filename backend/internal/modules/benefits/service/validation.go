@@ -166,13 +166,26 @@ func normalizePlanFields(data map[string]any, isUpdate bool, decimals int) error
 }
 
 func requireUniquePlanCode(ctx context.Context, port plugincaps.CRUDPort, code, selfID string) error {
-	rows, _, err := port.List(ctx, "BenefitPlan", map[string]any{"plan_code": code}, 2, 0)
-	if err != nil {
-		return err
-	}
-	for _, row := range rows {
-		if conv.AsString(row["id"]) != selfID {
-			return apperr.Conflict("a benefit plan with code " + code + " already exists")
+	const pageSize int32 = 200
+	for offset := int32(0); ; offset += pageSize {
+		rows, _, err := port.List(ctx, benefitstypes.EntityBenefitPlan, map[string]any{
+			"include_archived": true,
+			"__fields":         []string{"id", "plan_code"},
+			"__skip_total":     true,
+		}, pageSize, offset)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if conv.AsString(row["id"]) == selfID {
+				continue
+			}
+			if strings.EqualFold(strings.TrimSpace(conv.AsString(row["plan_code"])), code) {
+				return apperr.Conflict("a benefit plan with code " + code + " already exists")
+			}
+		}
+		if len(rows) < int(pageSize) {
+			break
 		}
 	}
 	return nil
@@ -218,7 +231,7 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 		}
 		return err
 	}
-	if conv.AsString(plan["status"]) != "active" {
+	if conv.ToBool(plan["archived"]) || conv.AsString(plan["status"]) != "active" {
 		return apperr.Validation("employees can only enrol in an active benefit plan")
 	}
 	decimals, err := s.currencyDecimals(ctx)

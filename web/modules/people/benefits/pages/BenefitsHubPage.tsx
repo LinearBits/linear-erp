@@ -257,7 +257,7 @@ export default function BenefitsHubPage() {
               <EnrollmentMix
                 summary={summary}
                 ready={ready}
-                canEnroll={can('benefit_enrollments:create')}
+                canEnroll={activePlans > 0 && can('benefit_enrollments:create')}
               />
             }
           >

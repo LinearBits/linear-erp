@@ -22,6 +22,24 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	}, functions.WithPermission("benefitenrollment", plugincaps.ActionEdit))
 }
 
+// ValidatePlanLifecycle refuses archiving a benefit plan while active enrollments
+// remain, matching retirement protection so payroll deductions do not linger.
+func (s *Service) ValidatePlanLifecycle(ctx context.Context, id string, action string, _ map[string]any) error {
+	if action != crud.LifecycleArchive || s.deps.CRUD == nil {
+		return nil
+	}
+	active, err := s.deps.CRUD.Count(ctx, benefitstypes.EntityBenefitEnrollment, map[string]any{
+		"benefit_plan_id": id, "status": "active", "include_archived": true,
+	})
+	if err != nil {
+		return err
+	}
+	if active > 0 {
+		return apperr.Conflict("terminate the plan's active enrollments before archiving it")
+	}
+	return nil
+}
+
 func (s *Service) ValidateEnrollmentLifecycle(_ context.Context, _ string, action string, row map[string]any) error {
 	if action == crud.LifecycleArchive && conv.AsString(row["status"]) == "active" {
 		return apperr.Conflict("end benefit coverage before archiving the enrollment")
