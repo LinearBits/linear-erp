@@ -107,3 +107,39 @@ func TestDocumentReadersSeeOnlyPublishedPublicArticles(t *testing.T) {
 		t.Fatalf("manager versions %v, %v", ids(rows), err)
 	}
 }
+
+func TestDocumentSearchPageDoesNotTruncateVisibleResultsPastHiddenMatches(t *testing.T) {
+	deps := readDeps(t)
+	inner := &stubDocSearchService{
+		rows: []map[string]any{
+			{"id": "d1", "status": "draft", "is_public": false, "created_by_id": "other"},
+			{"id": "d2", "status": "published", "is_public": false, "created_by_id": "other"},
+			{"id": "p1", "status": "published", "is_public": true, "created_by_id": "other"},
+			{"id": "d3", "status": "draft", "is_public": false, "created_by_id": "other"},
+			{"id": "p2", "status": "published", "is_public": true, "created_by_id": "other"},
+		},
+	}
+	docs := newReaderService(inner, pluginkit.AuthorizationFromRegistry(deps.Registry), documentReaderRule)
+	viewer := tenant.WithScope(context.Background(), tenant.Scope{UserID: "viewer", TenantID: "t1", CompanyID: "c1", Role: "viewer"})
+
+	page1, total1, err := docs.SearchPage(viewer, "q", 1, 0)
+	if err != nil || total1 != 2 || len(page1) != 1 || page1[0]["id"] != "p1" {
+		t.Fatalf("page1 = %v total=%d err=%v, want [p1] total=2", page1, total1, err)
+	}
+	page2, total2, err := docs.SearchPage(viewer, "q", 1, 1)
+	if err != nil || total2 != 2 || len(page2) != 1 || page2[0]["id"] != "p2" {
+		t.Fatalf("page2 = %v total=%d err=%v, want [p2] total=2", page2, total2, err)
+	}
+}
+
+type stubDocSearchService struct {
+	crud.Service
+	rows []map[string]any
+}
+
+func (s *stubDocSearchService) SearchPage(_ context.Context, _ string, limit, offset int) ([]map[string]any, int64, error) {
+	if offset >= len(s.rows) {
+		return []map[string]any{}, int64(len(s.rows)), nil
+	}
+	return s.rows[offset:min(offset+limit, len(s.rows))], int64(len(s.rows)), nil
+}

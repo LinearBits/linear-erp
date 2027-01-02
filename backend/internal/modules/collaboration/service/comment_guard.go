@@ -90,6 +90,12 @@ func normalizeCommentUpdate(ctx context.Context, deps pluginkit.ServiceDeps, mem
 	if strings.TrimSpace(tenant.FromContext(ctx).UserID) == "" {
 		return apperr.Forbidden("only the author can change a comment")
 	}
+	if rawID, hasID := data["id"]; hasID {
+		if strings.TrimSpace(conv.AsString(rawID)) != strings.TrimSpace(id) {
+			return apperr.Forbidden("a comment can only change its wording or its pin")
+		}
+		delete(data, "id")
+	}
 	rewrites := false
 	for key := range data {
 		switch key {

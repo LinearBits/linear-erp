@@ -30,6 +30,7 @@ export const TASK_CARD_FIELDS = [
   'estimated_hours',
   'actual_hours',
   'created_at',
+  'updated_at',
 ] as const;
 
 /** A person's initials on their own hue. */

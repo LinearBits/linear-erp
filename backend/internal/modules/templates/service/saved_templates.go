@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/templates/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/templates/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -29,6 +30,7 @@ var forbiddenSharedKeyRE = regexp.MustCompile(`(?i)(password|passphrase|secret|t
 type SavedTemplates struct {
 	store *repository.SavedTemplateStore
 	authz plugincaps.AuthorizationPort
+	users plugincaps.CRUDPort
 }
 
 // NewSavedTemplates constructs a SavedTemplates service.
@@ -36,8 +38,31 @@ func NewSavedTemplates(store *repository.SavedTemplateStore, authz plugincaps.Au
 	return &SavedTemplates{store: store, authz: authz}
 }
 
+// WithUsers attaches the CRUD port used to resolve human-readable author names.
+func (s *SavedTemplates) WithUsers(users plugincaps.CRUDPort) *SavedTemplates {
+	s.users = users
+	return s
+}
+
+func (s *SavedTemplates) callerDisplayName(ctx context.Context, userID string) string {
+	if s.users == nil || strings.TrimSpace(userID) == "" {
+		return ""
+	}
+	user, err := s.users.Get(ctx, "User", userID)
+	if err != nil || user == nil {
+		return ""
+	}
+	if name := strings.TrimSpace(conv.AsString(user["full_name"])); name != "" {
+		return name
+	}
+	return strings.TrimSpace(conv.AsString(user["email"]))
+}
+
 func requireCompanyScope(ctx context.Context) (tenant.Scope, error) {
 	scope := tenant.FromContext(ctx)
+	if scope.IsCustomer() {
+		return scope, apperr.Forbidden("saved templates are unavailable in the customer portal")
+	}
 	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
 		return scope, apperr.Forbidden("saved templates require a company scope")
 	}
@@ -160,16 +185,17 @@ func (s *SavedTemplates) SaveSavedTemplate(ctx context.Context, req types.SaveSa
 		if err != nil {
 			return nil, err
 		}
-		if existing != nil {
-			if err := s.canEditTemplate(ctx, scope, existing, plugincaps.ActionEdit); err != nil {
-				return nil, err
-			}
-			return s.store.Update(ctx, scope, existing.ID, req.ExpectedVersion, req)
+		if existing == nil {
+			return nil, apperr.NotFound("SavedTemplate", req.ID)
 		}
+		if err := s.canEditTemplate(ctx, scope, existing, plugincaps.ActionEdit); err != nil {
+			return nil, err
+		}
+		return s.store.Update(ctx, scope, existing.ID, req.ExpectedVersion, req)
 	}
 	// Any authenticated company member may save or share non-sensitive presets;
 	// editing or deleting someone else's shared template requires template:edit / template:delete.
-	return s.store.Create(ctx, scope, scope.UserID, req)
+	return s.store.Create(ctx, scope, s.callerDisplayName(ctx, scope.UserID), req)
 }
 
 func (s *SavedTemplates) DeleteSavedTemplate(ctx context.Context, id string) error {
@@ -218,7 +244,7 @@ func (s *SavedTemplates) ImportSavedTemplates(ctx context.Context, req types.Imp
 			continue
 		}
 		item.ID = ""
-		created, err := s.store.Create(ctx, scope, scope.UserID, item)
+		created, err := s.store.Create(ctx, scope, s.callerDisplayName(ctx, scope.UserID), item)
 		if err != nil {
 			return nil, err
 		}

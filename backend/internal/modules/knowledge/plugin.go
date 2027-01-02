@@ -19,7 +19,7 @@ var knowledgeManifest = pluginkit.New("knowledge").
 	).
 	// A save keeps the title, the content, and whether it is public. A document
 	// starts as a draft. Review publishes it. A save cannot publish or approve it.
-	EntityWithListPolicy("document", "documents", pluginkit.FlagStandardIsolation, []string{
+	EntityWithListPolicy("document", "documents", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable, []string{
 		"entity_type", "entity_id", "employee_id", "is_public", "approval_status",
 	}, nil).
 	// A bookmark names a document that exists and the list it belongs to.

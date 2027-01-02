@@ -55,3 +55,12 @@ func TestUpsertPartial_RefusesWhatTheTableCannotHold(t *testing.T) {
 		t.Fatalf("saved %+v, want the trimmed name and description", got)
 	}
 }
+
+func TestCompanyPartialsHandlesEmptyScope(t *testing.T) {
+	repo := &savedPartials{}
+	svc := &serviceImpl{repo: repo, engine: templateengine.NewHandlebarsEngine(templateengine.NewPartialRegistry())}
+	got, err := svc.companyPartials(context.Background(), "", "")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("companyPartials with empty scope = %#v, err=%v; want empty map without querying DB", got, err)
+	}
+}

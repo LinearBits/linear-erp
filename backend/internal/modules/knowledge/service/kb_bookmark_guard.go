@@ -7,6 +7,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
@@ -59,10 +60,32 @@ func normalizeKbBookmarkDocument(ctx context.Context, deps pluginkit.ServiceDeps
 	}
 	documentID := strings.TrimSpace(conv.AsString(raw))
 	data["document_id"] = documentID
-	if deps.CRUD == nil {
+	var authz plugincaps.AuthorizationPort
+	if deps.Registry != nil {
+		if resolved, err := pluginkit.ResolveCapability(ctx, deps.Registry, pluginkit.AuthorizationCapability); err == nil && resolved != nil {
+			authz = resolved
+		}
+	}
+	if authz != nil {
+		if err := authz.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "document", plugincaps.ActionView); err != nil {
+			return apperr.Forbidden("document:view permission is required to bookmark an article")
+		}
+	}
+	var (
+		doc map[string]any
+		err error
+	)
+	if svc := crud.Get("Document"); svc != nil {
+		doc, err = svc.Get(ctx, documentID)
+	} else if deps.CRUD != nil {
+		doc, err = deps.CRUD.Get(ctx, "Document", documentID)
+		if err == nil && doc != nil && authz != nil && !managesArticles(ctx, authz) && !documentReaderRule.visible(ctx, doc) {
+			doc, err = nil, apperr.NotFound("Document", documentID)
+		}
+	} else {
 		return apperr.Validation("a bookmark needs a document")
 	}
-	if _, err := deps.CRUD.Get(ctx, "Document", documentID); err != nil {
+	if err != nil || doc == nil {
 		return apperr.Validation("a bookmark needs a document that exists")
 	}
 	return nil

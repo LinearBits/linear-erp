@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { getEntity, updateEntity } from '@erp-platform/api/client';
@@ -111,16 +111,24 @@ export function TaskBoard({
       <NoMatches query={query} onClear={onClearFilters} />
     ) : null;
 
+  const moving = useRef(new Set<string>());
+
   const move = async (task: ErpRecord, to: string) => {
     const id = recordId(task);
-    if (!id) return;
+    if (!id || moving.current.has(id)) return;
     const plan = planTaskMove(grouping, to, people);
     const priorPatch: Record<string, unknown> = {};
     for (const key of Object.keys(plan.patch)) {
       priorPatch[key] = task[key] ?? null;
     }
+    const expectedUpdatedAt =
+      typeof task['updated_at'] === 'string' && task['updated_at'] ? task['updated_at'] : undefined;
+    moving.current.add(id);
     try {
-      const saved = await updateEntity('Task', id, plan.patch);
+      const saved =
+        expectedUpdatedAt !== undefined
+          ? await updateEntity('Task', id, plan.patch, expectedUpdatedAt)
+          : await updateEntity('Task', id, plan.patch);
       invalidateErpResources('entity:Task:');
       toast.push(plan.done, 'success');
       pushUndo({
@@ -139,6 +147,8 @@ export function TaskBoard({
     } catch (err) {
       // The card's column follows the record, so a refused move leaves it where it was.
       toast.push(errorText(err, plan.failed), 'error');
+    } finally {
+      moving.current.delete(id);
     }
   };
 
@@ -224,6 +234,7 @@ export function TaskBoard({
             />
             {sheetTab === 'discussion' && canComments && (
               <RecordCommentsPanel
+                key={String(discussed.id)}
                 entityType="task"
                 entityId={String(discussed.id)}
                 embedded

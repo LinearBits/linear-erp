@@ -6,8 +6,10 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/constants"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -205,17 +207,62 @@ func (r *readerService) Search(ctx context.Context, query string, limit int) ([]
 	return kept, nil
 }
 
+// documentSearchScanCap bounds how many matches one search page walks to count
+// visible articles before falling back to an unfiltered tail.
+const documentSearchScanCap = 10 * constants.MaxSearchLimit
+
 func (r *readerService) SearchPage(ctx context.Context, query string, limit, offset int) ([]map[string]any, int64, error) {
-	rows, total, err := r.Service.SearchPage(ctx, query, limit, offset)
-	if err != nil || r.managesArticles(ctx) {
-		return rows, total, err
+	if r.managesArticles(ctx) {
+		return r.Service.SearchPage(ctx, query, limit, offset)
 	}
-	kept, dropped := r.keep(ctx, rows)
-	if dropped {
-		// The stored total counts the hidden rows too; it would tell how many there are.
-		total = int64(offset) + int64(len(kept))
+	if limit <= 0 {
+		limit = constants.DefaultSearchLimit
 	}
-	return kept, total, nil
+	limit = min(limit, constants.MaxSearchLimit)
+	offset = max(offset, 0)
+
+	var visible []map[string]any
+	scanned, unscanned := 0, int64(0)
+	for scanned < documentSearchScanCap {
+		rows, total, err := r.Service.SearchPage(ctx, query, constants.MaxSearchLimit, scanned)
+		if err != nil {
+			return nil, 0, err
+		}
+		kept, _ := r.keep(ctx, rows)
+		visible = append(visible, kept...)
+		scanned += len(rows)
+		if len(rows) < constants.MaxSearchLimit {
+			unscanned = 0
+			break
+		}
+		unscanned = max(total-int64(scanned), 0)
+	}
+	total := int64(len(visible)) + unscanned
+	out := pagination.Slice(visible, offset, limit)
+	rawOffset := scanned + max(offset-len(visible), 0)
+	for unscanned > 0 && len(out) < limit {
+		rows, _, err := r.Service.SearchPage(ctx, query, limit, rawOffset)
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(rows) == 0 {
+			break
+		}
+		kept, _ := r.keep(ctx, rows)
+		need := limit - len(out)
+		if len(kept) > need {
+			kept = kept[:need]
+		}
+		out = append(out, kept...)
+		rawOffset += len(rows)
+		if len(rows) < limit {
+			break
+		}
+	}
+	if out == nil {
+		out = []map[string]any{}
+	}
+	return out, total, nil
 }
 
 var _ crud.Service = (*readerService)(nil)

@@ -58,7 +58,6 @@ export default function KnowledgeBasePage() {
   const [article, setArticle] = useQueryParam('article', '');
   // The page belongs to the search it was chosen for; a new search starts at the first page.
   const [paging, setPaging] = useState({ q, page: 0 });
-  if (paging.q !== q) setPaging({ q, page: 0 });
   const page = paging.q === q ? paging.page : 0;
   const [narrow, setNarrow] = useScreenPref<boolean>('narrowText', true);
 

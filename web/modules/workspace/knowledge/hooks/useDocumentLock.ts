@@ -112,10 +112,17 @@ function acquireDocumentLockSession(id: string, onLock: (next: DocumentLock) => 
  * next key or click takes it back, or learns that someone else now holds it.
  */
 export function useDocumentLock(id: string, enabled: boolean): DocumentLock | null {
-  const [lock, setLock] = useState<DocumentLock | null>(null);
+  const [state, setState] = useState<{
+    readonly id: string;
+    readonly lock: DocumentLock;
+  } | null>(null);
   useEffect(() => {
     if (!id || !enabled) return undefined;
-    return acquireDocumentLockSession(id, setLock);
+    const stop = acquireDocumentLockSession(id, (lock) => setState({ id, lock }));
+    return () => {
+      stop();
+      setState((current) => (current?.id === id ? null : current));
+    };
   }, [id, enabled]);
-  return lock;
+  return id && enabled && state?.id === id ? state.lock : null;
 }

@@ -92,7 +92,7 @@ func (t *taskService) nameNextAssignee(ctx context.Context, id string, data map[
 // their name as the server reads it, never as the client sent it. A task kept
 // with the person it already had keeps its stored name, even after they left.
 func (t *taskService) nameAssignee(ctx context.Context, data map[string]any, previous string) error {
-	if t.assignees == nil || data == nil {
+	if data == nil {
 		return nil
 	}
 	raw, assigns := data["assigned_to"]
@@ -101,11 +101,16 @@ func (t *taskService) nameAssignee(ctx context.Context, data map[string]any, pre
 		return nil
 	}
 	assignee := strings.TrimSpace(conv.AsString(raw))
-	switch {
-	case raw == nil || assignee == "":
+	if raw == nil || assignee == "" {
+		data["assigned_to"] = nil
 		data["assigned_to_name"] = nil
 		return nil
-	case assignee == previous:
+	}
+	data["assigned_to"] = assignee
+	if t.assignees == nil {
+		return nil
+	}
+	if assignee == previous {
 		delete(data, "assigned_to_name")
 		return nil
 	}

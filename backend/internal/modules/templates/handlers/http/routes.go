@@ -3,6 +3,7 @@ package templateshttp
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -148,6 +149,10 @@ func (h *Routes) handleListPartials(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	scope := tenant.FromContext(r.Context())
+	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
+		platformhttp.RespondError(w, r, apperr.Forbidden("listing partials requires a company scope"))
+		return
+	}
 	partials, err := h.svc.ListPartials(r.Context(), scope.TenantID, scope.CompanyID)
 	if err != nil {
 		platformhttp.RespondError(w, r, err)
