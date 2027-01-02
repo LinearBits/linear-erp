@@ -116,6 +116,7 @@ export const API_ROUTES: readonly (readonly [method: string, path: string])[] = 
   ['POST', '/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/end'],
   ['POST', '/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/reopen'],
   ['POST', '/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/rotate-token'],
+  ['POST', '/api/v1/plugins/recruitment/interview-canvas/ws-ticket'],
   ['GET', '/api/v1/plugins/recruitment/status'],
   ['GET', '/api/v1/plugins/reservations/status'],
   ['GET', '/api/v1/plugins/returns/status'],

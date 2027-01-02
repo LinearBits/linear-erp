@@ -162,8 +162,10 @@ describe('small options', () => {
       </KpiRow>,
     );
     const row = screen.getByLabelText('Payroll figures');
+    focusLanding(row);
+    expect(active()).toBe(row);
     expect(row.className).toContain('focus-visible:ring-2');
-    expect(row.className).toContain('outline-none');
+    expect(row.className).toContain('outline-hidden');
   });
 
   it('gives a board column its own empty content', () => {
