@@ -26,7 +26,7 @@ export function AppsPage() {
   const name = workspace?.tenantName ?? (isPersonalMode ? 'Linear ERP' : 'Company workspace');
   return (
     <ErpPage
-      size="large"
+      size="full"
       icon={LayoutGridIcon}
       eyebrow={name}
       title="Apps"

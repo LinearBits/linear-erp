@@ -429,6 +429,32 @@ describe('AppLauncherGrid', () => {
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Finance' }));
   });
 
+  it('follows the visible row when a later category fills a gap next to a lifted card', () => {
+    render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    const position = (name: string, x: number, y: number) => {
+      const link = screen.getByRole('link', { name });
+      vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, 170, 230));
+      return link;
+    };
+    const first = position('Practice', 0, 0);
+    const below = position('Jobs', 0, 270);
+    position('Résumé Parser', 180, 270);
+    const beside = position('Finance', 180, -3);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(beside);
+    fireEvent.keyDown(beside, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(below);
+  });
+
+  it('keeps illustrations on the page and the header menu compact', () => {
+    const { container, rerender } = render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-app-art="finance"] [data-sheet="core"]')).toBeTruthy();
+    rerender(<AppLauncherGrid apps={APPS} variant="menu" onOpen={vi.fn()} />);
+    expect(container.querySelector('[data-app-art]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Finance' })).toBeTruthy();
+  });
+
   it('links to app availability without promising the plan includes every app', () => {
     const onOpen = vi.fn();
     render(

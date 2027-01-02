@@ -1,8 +1,14 @@
 @import '../apps/erp/styles/erp-palette.css';
 
 .erp-platform {
+  font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
   min-inline-size: 0;
   container: erp-console / inline-size;
+}
+
+.erp-platform :where(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .erp-platform-panel > header > :where(div, form) {

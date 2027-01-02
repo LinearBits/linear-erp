@@ -11,8 +11,18 @@
   --erp-tile-radius: var(--radius, 0.375rem);
 }
 
+.app-viewport > .font-sans:has(.erp-app) {
+  font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
+}
+
+:where(.erp-app, .erp-overlay) :where(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  letter-spacing: -0.015em;
+}
+
 .erp-app,
 .erp-overlay {
+  font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
   --erp-cell-y: 0.375rem;
   --erp-cell-x: 0.625rem;
   /* Ultra-compact spacing scale: item gap, section rhythm, panel padding, page gutter. */

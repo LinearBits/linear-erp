@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory, type PlatformCategory } from '@linearbits/sdk';
+import { AppCardArt } from '@erp/components/AppCardArt';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
@@ -48,28 +49,34 @@ export function ErpHomeCategory({
   readonly children: ReactNode;
 }) {
   const Icon = CATEGORY_ICONS[category] ?? LayoutGridIcon;
-  const id = `erp-cat-${category}`;
+  const id = `erp-cat-${category}-${useId()}`;
   return (
     <section
       aria-labelledby={id}
       data-erp-hue={hueForCategory(category)}
-      className={cn(
-        'min-w-0 break-inside-avoid',
-        !single && 'mb-3',
-        compact &&
-          'rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 shadow-[var(--card-shadow,none)]',
-      )}
+      data-count={count}
+      className={
+        compact
+          ? cn(
+              'min-w-0 break-inside-avoid rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 shadow-[var(--card-shadow,none)]',
+              !single && 'mb-3',
+            )
+          : 'erp-app-group'
+      }
     >
       <h2
         id={id}
-        className={cn(
-          'flex items-center gap-2.5 text-sm font-semibold text-foreground',
-          compact ? 'border-b border-border-muted px-3 py-2.5' : 'pb-2',
-        )}
+        className={
+          compact
+            ? 'flex items-center gap-2.5 border-b border-border-muted px-3 py-2.5 text-sm font-semibold text-foreground'
+            : 'erp-app-group__title'
+        }
       >
-        <span aria-hidden="true" className="erp-chip size-7">
-          <Icon className="size-4" strokeWidth={1.75} />
-        </span>
+        {compact && (
+          <span aria-hidden="true" className="erp-chip size-7">
+            <Icon className="size-4" strokeWidth={1.75} />
+          </span>
+        )}
         {category}
         <span
           className={cn(
@@ -82,14 +89,14 @@ export function ErpHomeCategory({
         </span>
       </h2>
       <div
-        className={cn(
-          'grid grid-cols-1',
-          compact ? 'gap-0.5 p-1.5' : 'gap-2',
-          single &&
-            (compact
-              ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]'
-              : 'grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]'),
-        )}
+        className={
+          compact
+            ? cn(
+                'grid grid-cols-1 gap-0.5 p-1.5',
+                single && 'grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]',
+              )
+            : 'erp-app-deck'
+        }
       >
         {children}
       </div>
@@ -110,65 +117,55 @@ export function ErpHomeModuleCard({
 }) {
   const Icon = module.icon;
   const hue = hueForCategory(module.category);
-  const body = (
+  const count = href ? (
+    <>
+      {screens}
+      <span className={compact ? 'sr-only' : undefined}>
+        {screens === 1 ? ' screen' : ' screens'}
+      </span>
+    </>
+  ) : (
+    'Not enabled'
+  );
+  const body = compact ? (
     <>
       <span
         aria-hidden="true"
-        className={cn(
-          'grid shrink-0 place-items-center',
-          compact
-            ? 'size-6 text-foreground-lighter group-hover:text-[var(--eh-ink)] group-focus-visible:text-[var(--eh-ink)]'
-            : 'erp-chip size-8',
-        )}
+        className="grid size-6 shrink-0 place-items-center text-foreground-lighter group-hover:text-[var(--eh-ink)] group-focus-visible:text-[var(--eh-ink)]"
       >
         <Icon className="size-4" strokeWidth={1.65} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-          <span className={cn(chromeText.sm, 'font-medium wrap-anywhere text-foreground')}>
-            {module.title}
-          </span>
-          <span className={cn(chromeText.xs, 'text-foreground-lighter tabular-nums')}>
-            {href ? (
-              <>
-                {screens}
-                <span className={compact ? 'sr-only' : undefined}>
-                  {screens === 1 ? ' screen' : ' screens'}
-                </span>
-              </>
-            ) : (
-              'Not enabled'
-            )}
-          </span>
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span className={cn(chromeText.sm, 'font-medium wrap-anywhere text-foreground')}>
+          {module.title}
         </span>
-        {!compact && (
-          <span
-            className={cn(
-              chromeText.xs,
-              'mt-1 block leading-[1.45] wrap-anywhere text-foreground-light',
-            )}
-          >
-            {module.description}
-          </span>
-        )}
+        <span className={cn(chromeText.xs, 'text-foreground-lighter tabular-nums')}>{count}</span>
       </span>
       {href && (
         <ArrowRightIcon
           aria-hidden="true"
-          className={cn(
-            'size-3.5 shrink-0 text-[var(--eh-ink)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100',
-            compact ? 'opacity-0' : 'mt-0.5 opacity-60',
-          )}
+          className="size-3.5 shrink-0 text-[var(--eh-ink)] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none rtl:-scale-x-100"
         />
       )}
+    </>
+  ) : (
+    <>
+      <AppCardArt appId={module.id} icon={Icon} />
+      <span className="erp-app-card__body">
+        <span className="erp-app-card__title">{module.title}</span>
+        <span className="erp-app-card__description line-clamp-3">{module.description}</span>
+        <span className="erp-app-card__footer">
+          <span>{count}</span>
+          {href && <ArrowRightIcon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+        </span>
+      </span>
     </>
   );
   const className = cn(
     focusRing,
-    'group flex min-w-0 gap-2',
     compact
-      ? 'min-h-9 items-center rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--eh-soft)] focus-visible:bg-[var(--eh-soft)] motion-reduce:transition-none pointer-coarse:min-h-11'
-      : 'erp-card h-full items-start border p-3',
+      ? 'group flex min-h-9 min-w-0 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--eh-soft)] focus-visible:bg-[var(--eh-soft)] motion-reduce:transition-none pointer-coarse:min-h-11'
+      : 'erp-app-card',
     !href && 'border-dashed opacity-75',
   );
   if (!href) {
@@ -179,12 +176,7 @@ export function ErpHomeModuleCard({
     );
   }
   return (
-    <ErpScreenLink
-      href={href}
-      data-erp-hue={hue}
-      title={compact ? module.description : undefined}
-      className={className}
-    >
+    <ErpScreenLink href={href} data-erp-hue={hue} title={module.description} className={className}>
       {body}
     </ErpScreenLink>
   );

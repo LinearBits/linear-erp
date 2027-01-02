@@ -59,6 +59,24 @@ describe('applicationConfiguration', () => {
     expect(configuration.appPath('missing-plugin')).toBeUndefined();
   });
 
+  it('categorizes available apps by their launcher module independently of configuration access', () => {
+    const configuration = applicationConfiguration(ERP_ALL_MODULES, {
+      ...administrator,
+      enabled: new Set(['sales']),
+    });
+    expect(configuration.appPresentation?.('forecasting')).toMatchObject({
+      id: 'budgeting',
+      category: 'Finance',
+    });
+    expect(configuration.appPresentation?.('ticketing')).toMatchObject({
+      id: 'events',
+      category: 'Operations',
+    });
+    expect(configuration.appPresentation?.('missing-plugin')).toBeUndefined();
+    expect(configuration.appPath('forecasting')).toBeUndefined();
+    expect(configuration.appPath('ticketing')).toBeUndefined();
+  });
+
   it.each([
     ['access', 'role-templates'],
     ['catalog', 'attribute-values'],

@@ -56,7 +56,71 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
 
 .erp-launcher[data-variant='page'] .erp-launcher__sections {
   flex-flow: row wrap;
-  gap: 0.75rem 1rem;
+  gap: 1.25rem 1rem;
+}
+
+.erp-launcher__open {
+  display: flex;
+  position: static;
+  flex: 1;
+  flex-direction: column;
+  border-radius: inherit;
+  text-decoration: none;
+}
+
+.erp-launcher__open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.erp-launcher__open:has(+ .erp-app-card__footer) .erp-app-card__body {
+  padding-block-end: 0;
+}
+
+.erp-launcher__card > .erp-app-card__footer {
+  padding-inline: var(--card-inset);
+  padding-block-end: var(--card-inset);
+}
+
+.erp-launcher__card:has([aria-current='page']) {
+  border-color: var(--eh-ink);
+  box-shadow: 0 0 0 1px var(--eh-ink);
+}
+
+.erp-launcher__card-pin {
+  position: absolute;
+  inset-block-start: 0.4375rem;
+  inset-inline-end: 0.4375rem;
+  display: grid;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid var(--border-muted);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--surface-100) 84%, transparent);
+  color: var(--text);
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.erp-launcher__card-pin svg {
+  inline-size: 0.9375rem;
+  block-size: 0.9375rem;
+}
+
+.erp-launcher__card-pin:is(:hover, [aria-pressed='true']) {
+  color: var(--eh-ink);
+  background: var(--surface-100);
+  border-color: currentColor;
+}
+
+@media (pointer: coarse) {
+  .erp-launcher__card-pin {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+  }
 }
 
 .erp-launcher[data-variant='page'] .erp-launcher__sections > section {

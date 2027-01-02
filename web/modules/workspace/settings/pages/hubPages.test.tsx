@@ -130,6 +130,11 @@ vi.mock('@erp/hooks/useErpConfiguration', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpConfiguration')>()),
   useErpConfiguration: () => ({
     apps: configurationApps,
+    appPresentation: (id: string) => {
+      if (id === 'sales' || id === 'pos') return { id, category: 'Sales' };
+      if (id === 'loyalty') return { id, category: 'Customers' };
+      return undefined;
+    },
     appPath: (id: string) => `/erp/settings/configure/${id}`,
     canOpen: (href: string) => !inaccessibleSettingsRoutes.has(href),
   }),
@@ -422,6 +427,20 @@ describe('GettingStartedPage', () => {
 });
 
 describe('AppsPage', () => {
+  it('groups cards by category inside each status and keeps uncategorized apps accessible', () => {
+    renderAt('/erp/settings/apps', <AppsPage />);
+    const installed = within(screen.getByRole('list', { name: 'Installed' }));
+    const sales = within(installed.getByRole('list', { name: 'Sales' }));
+    expect(sales.getAllByRole('listitem')).toHaveLength(2);
+    const customers = within(screen.getByRole('list', { name: 'Customers' }));
+    expect(customers.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+    const other = within(screen.getByRole('list', { name: 'Other' }));
+    expect(other.getByText('Payroll')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.queryByRole('list', { name: 'Customers' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+  });
+
   it('filters beta and configurable apps using only accessible configuration links', () => {
     inaccessibleSettingsRoutes.add('/erp/settings/configure/pos');
     renderAt('/erp/settings/apps?kind=beta', <AppsPage />);

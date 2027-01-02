@@ -19,8 +19,11 @@ export interface ConfigurationApp {
 
 type NavigationGuard = (leave: () => void) => void;
 
+export type AppPresentation = Pick<ConfigurationApp, 'id' | 'category' | 'icon'>;
+
 export interface ErpConfiguration {
   readonly apps: readonly ConfigurationApp[];
+  readonly appPresentation?: (id: string) => AppPresentation | undefined;
   readonly appPath: (id: string) => string | undefined;
   readonly canOpen?: ((href: string) => boolean) | undefined;
 }

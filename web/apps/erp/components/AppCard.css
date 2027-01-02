@@ -1,0 +1,255 @@
+.erp-app-groups,
+.erp-app-deck {
+  display: grid;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  gap: 0.75rem;
+}
+
+.erp-app-groups,
+.erp-app-deck.erp-launcher__matches {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, 10.25rem, max(8rem, (100% - 0.75rem) / 2)), 1fr)
+  );
+}
+
+.erp-app-groups {
+  container: erp-catalog / inline-size;
+  inline-size: 100%;
+  grid-auto-flow: row dense;
+  row-gap: 1.5rem;
+}
+
+.erp-app-group {
+  --slots: 1;
+  --items: 6;
+  display: grid;
+  grid-column: span min(var(--slots), var(--items));
+  grid-template-columns: subgrid;
+  grid-template-rows: auto 1fr;
+  min-inline-size: 0;
+  row-gap: 0.625rem;
+}
+
+.erp-app-group[data-count='1'] {
+  --items: 1;
+}
+.erp-app-group[data-count='2'] {
+  --items: 2;
+}
+.erp-app-group[data-count='3'] {
+  --items: 3;
+}
+.erp-app-group[data-count='4'] {
+  --items: 4;
+}
+.erp-app-group[data-count='5'] {
+  --items: 5;
+}
+
+/* At most one category heading per run of cards. Keep partial rows on the same tracks. */
+@container erp-catalog (min-width: 16.75rem) {
+  .erp-app-group {
+    --slots: 2;
+  }
+}
+@container erp-catalog (min-width: 32.25rem) {
+  .erp-app-group {
+    --slots: 3;
+  }
+}
+@container erp-catalog (min-width: 43.25rem) {
+  .erp-app-group {
+    --slots: 4;
+  }
+}
+@container erp-catalog (min-width: 54.25rem) {
+  .erp-app-group {
+    --slots: 5;
+  }
+}
+@container erp-catalog (min-width: 65.25rem) {
+  .erp-app-group {
+    --slots: 6;
+  }
+}
+
+.erp-app-group__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  grid-column: 1 / -1;
+  margin: 0;
+  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.erp-app-group__title::before {
+  content: '';
+  flex: none;
+  inline-size: 0.25rem;
+  block-size: 1em;
+  border-radius: 1em;
+  background: var(--eh-ink);
+}
+
+.erp-app-group__title::after {
+  content: '';
+  flex: 1;
+  block-size: 1px;
+  background: linear-gradient(to right, var(--eh-line), transparent);
+}
+
+.erp-app-deck {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  grid-auto-rows: 1fr;
+}
+
+.erp-app-card {
+  --card-inset: clamp(0.625rem, 1.2cqi, 0.9375rem);
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid color-mix(in srgb, var(--eh-ink) 19%, var(--border-default));
+  border-radius: 0.9375rem;
+  background: linear-gradient(155deg, var(--eh-soft-2), transparent 90%), var(--surface-100);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.erp-app-art {
+  display: grid;
+  position: relative;
+  overflow: hidden;
+  place-items: center;
+  flex: none;
+  inline-size: 100%;
+  aspect-ratio: 1;
+  border-radius: calc(0.9375rem - 1px) calc(0.9375rem - 1px) 0 0;
+  color: var(--eh-ink);
+  background: radial-gradient(ellipse at center, var(--eh-soft-2), var(--eh-soft));
+}
+
+.erp-app-art [data-sheet] {
+  position: absolute;
+  inset: -1%;
+  background-size: 400% 400%;
+  transition: transform 280ms ease-out;
+}
+
+.erp-app-art [data-sheet='core'] {
+  background-image: url('./app-art/core.webp');
+}
+.erp-app-art [data-sheet='workspace'] {
+  background-image: url('./app-art/workspace.webp');
+}
+.erp-app-art [data-sheet='services'] {
+  background-image: url('./app-art/services.webp');
+}
+
+.erp-app-card__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  gap: 0.375rem;
+  padding: var(--card-inset);
+  overflow-wrap: anywhere;
+}
+
+.erp-app-card__title {
+  margin: 0;
+  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  font-size: clamp(1rem, 0.9rem + 0.35cqi, 1.1875rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.erp-app-card__description {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--foreground-light);
+}
+
+.erp-app-card .erp-app-card__badges {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline: 0.5rem;
+}
+
+.erp-app-card .erp-app-card__badges > * {
+  max-inline-size: 100%;
+  height: auto;
+  white-space: normal;
+  background-color: var(--surface-100);
+}
+
+.erp-app-card__footer,
+.erp-app-card__actions {
+  margin-block-start: auto;
+  padding-block-start: 0.5rem;
+}
+
+.erp-app-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--eh-ink);
+  line-height: 1.35;
+}
+
+.erp-app-card__actions > :is(a, button) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  white-space: normal;
+}
+
+.erp-app-card:has(:focus-visible),
+.erp-app-card:focus-visible {
+  outline: 2px solid var(--accent-text, var(--accent));
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .erp-app-card:is(a, :has(a, button:enabled)):hover {
+    transform: translateY(-3px);
+    border-color: var(--eh-ink);
+    box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 7%, transparent);
+  }
+
+  .erp-app-card:is(a, :has(a, button:enabled)):hover .erp-app-art [data-sheet] {
+    transform: scale(1.035);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erp-app-card,
+  .erp-app-card .erp-app-art [data-sheet] {
+    transition: none;
+    transform: none !important;
+  }
+}

@@ -180,6 +180,7 @@ export function AppLauncherGrid({
     return (
       <LauncherTile
         key={tileKey}
+        card={variant === 'page' && (section === 'all' || section === 'match')}
         tileKey={tileKey}
         app={app}
         href={href}
@@ -193,6 +194,32 @@ export function AppLauncherGrid({
       />
     );
   };
+
+  const cardGroups = <T extends { readonly category: string; readonly hue: string }>(
+    groups: readonly { category: string; apps: readonly T[] }[],
+    render: (app: T) => ReactNode,
+    Heading: 'h2' | 'h3',
+  ) => (
+    <div className="erp-app-groups">
+      {groups.map(({ category, apps }, index) => {
+        const id = `${headingId}-${Heading}-${index}`;
+        return (
+          <section
+            key={category}
+            aria-labelledby={id}
+            className="erp-app-group"
+            data-count={apps.length}
+            data-erp-hue={apps[0]?.hue}
+          >
+            <Heading id={id} className="erp-app-group__title">
+              {category}
+            </Heading>
+            <ul className="erp-app-deck">{apps.map(render)}</ul>
+          </section>
+        );
+      })}
+    </div>
+  );
 
   const section = (
     key: 'pinned' | 'recent' | 'all',
@@ -226,6 +253,21 @@ export function AppLauncherGrid({
     );
 
   const lock = locked ? LOCK_COPY[locked.reason] : null;
+  const lockedTile = (app: LauncherLockedApps['apps'][number]) =>
+    locked &&
+    lock && (
+      <LockedLauncherTile
+        key={app.id}
+        card={variant === 'page'}
+        tileKey={`locked:${app.id}`}
+        app={app}
+        why={lock.why}
+        href={locked.href}
+        tabStop={`locked:${app.id}` === tabStop}
+        onOpen={onOpen}
+        onFocusTile={setRoving}
+      />
+    );
 
   return (
     <div className="erp-launcher" data-variant={variant}>
@@ -345,7 +387,12 @@ export function AppLauncherGrid({
         {needle ? (
           <>
             {matches.length > 0 ? (
-              <ul className="erp-launcher__grid" aria-label="Matching apps">
+              <ul
+                className={
+                  variant === 'page' ? 'erp-app-deck erp-launcher__matches' : 'erp-launcher__grid'
+                }
+                aria-label="Matching apps"
+              >
                 {matches.map((match) => tile('match', match.app, match.href, match.hint))}
               </ul>
             ) : lockedMatches.length === 0 ? (
@@ -373,7 +420,11 @@ export function AppLauncherGrid({
               </>,
               recent,
             )}
-            {visibleGroups.map((group, index) => section('all', group.category, group.apps, index))}
+            {variant === 'page'
+              ? cardGroups(visibleGroups, (app) => tile('all', app), 'h2')
+              : visibleGroups.map((group, index) =>
+                  section('all', group.category, group.apps, index),
+                )}
           </div>
         )}
         {locked && lock && lockedMatches.length > 0 && (
@@ -406,20 +457,11 @@ export function AppLauncherGrid({
                 </p>
               )}
             </div>
-            <ul className="erp-launcher__grid">
-              {lockedMatches.map((app) => (
-                <LockedLauncherTile
-                  key={app.id}
-                  tileKey={`locked:${app.id}`}
-                  app={app}
-                  why={lock.why}
-                  href={locked.href}
-                  tabStop={`locked:${app.id}` === tabStop}
-                  onOpen={onOpen}
-                  onFocusTile={setRoving}
-                />
-              ))}
-            </ul>
+            {variant === 'page' ? (
+              cardGroups(groupLauncherApps(lockedMatches), lockedTile, 'h3')
+            ) : (
+              <ul className="erp-launcher__grid">{lockedMatches.map(lockedTile)}</ul>
+            )}
           </section>
         )}
       </div>
