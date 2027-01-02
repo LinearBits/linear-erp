@@ -274,7 +274,7 @@ func (q *Queue) insert(ctx context.Context, t Text, onConflict string) (bool, er
 	store := func(txCtx context.Context) error {
 		qer := db.Querier(txCtx, q.pool)
 		if ok {
-			lockKey := scope.TenantID + "\x00" + scope.CompanyID + "\x00" + to
+			lockKey := "textqueue:" + scope.TenantID + ":" + scope.CompanyID + ":" + to
 			if _, err := qer.Exec(txCtx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, lockKey); err != nil {
 				return fmt.Errorf("textqueue: lock recipient: %w", err)
 			}
@@ -304,7 +304,7 @@ func (q *Queue) insert(ctx context.Context, t Text, onConflict string) (bool, er
 	if db.TxFromContext(ctx) != nil || q.tx == nil {
 		err = store(ctx)
 	} else {
-		err = q.tx.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error { return store(txCtx) })
+		err = db.WithReadCommittedTx(ctx, q.tx, func(txCtx context.Context, _ db.Tx) error { return store(txCtx) })
 	}
 	if err != nil {
 		return false, err
