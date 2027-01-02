@@ -117,6 +117,7 @@ export function TaxExemptDialog({
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Exemption reasons">
               {REASON_PRESETS.map((preset) => (
                 <button
+                  tabIndex={0}
                   key={preset}
                   type="button"
                   onClick={() => setReason(preset)}
@@ -134,7 +135,12 @@ export function TaxExemptDialog({
               ))}
             </div>
 
-            <Field dense label="Exemption reason" required hint="Printed on the receipt & audit log.">
+            <Field
+              dense
+              label="Exemption reason"
+              required
+              hint="Printed on the receipt & audit log."
+            >
               <TextInput
                 autoFocus
                 autoComplete="off"
@@ -171,7 +177,12 @@ export function TaxExemptDialog({
                 }}
               />
             ) : (
-              <p className={cn(chromeText.xs, 'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/30 px-3 py-2.5 text-ink3')}>
+              <p
+                className={cn(
+                  chromeText.xs,
+                  'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/30 px-3 py-2.5 text-ink3',
+                )}
+              >
                 Select or enter an exemption reason above to unlock Manager PIN verification.
               </p>
             )}

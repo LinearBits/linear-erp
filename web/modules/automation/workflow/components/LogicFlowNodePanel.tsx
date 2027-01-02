@@ -52,7 +52,9 @@ function NodeTraceDetails({
   return (
     <section className={cn(RADIUS_CTRL, 'space-y-2 border border-good/35 bg-goodbg/30 p-2.5')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={cn(chromeText.xs, 'inline-flex items-center gap-1 font-semibold text-good')}>
+        <span
+          className={cn(chromeText.xs, 'inline-flex items-center gap-1 font-semibold text-good')}
+        >
           <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
           Ran in this decision
         </span>
@@ -120,7 +122,7 @@ export function LogicFlowNodePanel({
 }) {
   const startWords = inputWords ?? words;
   const ordered = stepsInOrder(graph);
-  const node = selectedId ? graph.nodes.find((n) => n.id === selectedId) ?? null : null;
+  const node = selectedId ? (graph.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const stepTrace = node && trace ? trace.find((t) => t.nodeId === node.id) : undefined;
   const nameOf = (id: string | undefined) => graph.nodes.find((n) => n.id === id)?.name;
 
@@ -140,6 +142,7 @@ export function LogicFlowNodePanel({
             return (
               <li key={step.id}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onSelect(step.id)}
                   className={cn(
@@ -173,8 +176,7 @@ export function LogicFlowNodePanel({
   }
 
   const Icon = ICONS[node.kind];
-  const matched =
-    stepTrace && node.kind === 'table' ? new Set(stepTrace.matchedRules) : undefined;
+  const matched = stepTrace && node.kind === 'table' ? new Set(stepTrace.matchedRules) : undefined;
   const nextId = node.kind === 'switch' ? undefined : linkFrom(graph, node.id)?.target;
   const nextNode = nextId ? graph.nodes.find((n) => n.id === nextId) : undefined;
 
@@ -289,6 +291,7 @@ export function LogicFlowNodePanel({
                   </div>
                   {targetId && targetName && (
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => onSelect(targetId)}
                       className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
@@ -351,6 +354,7 @@ export function LogicFlowNodePanel({
       {nextNode && (
         <div className="border-t border-edge pt-2.5">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onSelect(nextNode.id)}
             className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"

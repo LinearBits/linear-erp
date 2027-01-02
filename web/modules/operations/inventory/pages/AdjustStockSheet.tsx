@@ -31,11 +31,8 @@ import { lookupStockBarcode } from '../lib/stockBarcode';
 import { stockLevelsOf } from '../lib/stockReads';
 import { ADJUST_STOCK_RAIL_ITEMS, AdjustStockTemplateRail } from './adjustStockPresets';
 import { BatchInput, parseSerials, SerialEntry, SerialSelect } from './tracking';
+import { AdjustmentAmounts } from './AdjustmentAmounts';
 import { validateAdjustment, type AdjustmentProblem as Problem } from './adjustStockValidation';
-
-function newId(): string {
-  return crypto.randomUUID();
-}
 
 export interface AdjustStockSheetProps {
   readonly open: boolean;
@@ -119,7 +116,7 @@ function AdjustmentForm({
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
-  const attempt = useRef(newId());
+  const attempt = useRef(crypto.randomUUID());
   const formRef = useRef<HTMLFormElement>(null);
   const dirty = Boolean(
     productId !== initialProduct ||
@@ -188,6 +185,14 @@ function AdjustmentForm({
     setExpiry('');
     setInvalid(null);
   };
+  const selectProduct = (id: string, variant = '') => {
+    setProductId(id);
+    setVariantId(variant);
+    setQuantity('');
+    setUnitCost('');
+    autoVariantFor.current = variant ? id : '';
+    resetTracking();
+  };
   const fieldError = (field: NonNullable<Problem['field']>) =>
     invalid?.field === field ? invalid.message : undefined;
 
@@ -246,7 +251,7 @@ function AdjustmentForm({
         ...(tracked?.batch ? { batch_number: batch.trim() } : {}),
         ...(tracked?.batch && incoming && expiry ? { expiry_date: expiry } : {}),
       });
-      attempt.current = newId();
+      attempt.current = crypto.randomUUID();
       refreshStock();
       if (result?.status === 'pending_approval') {
         toast.push(
@@ -286,8 +291,21 @@ function AdjustmentForm({
         </span>
       }
       headerActions={<RecordAutomationBar entity="StockAdjustment" />}
-      defaultSideRailOpen sideRailCount={ADJUST_STOCK_RAIL_ITEMS.length}
-      sideRail={<AdjustStockTemplateRail activeId={presetId} onPick={(p) => { if (saving) return; setPresetId(p.id); setType(p.type); setUnitCost(''); resetTracking(); if (!note.trim()) setNote(p.defaultNote); }} />}
+      defaultSideRailOpen
+      sideRailCount={ADJUST_STOCK_RAIL_ITEMS.length}
+      sideRail={
+        <AdjustStockTemplateRail
+          activeId={presetId}
+          onPick={(p) => {
+            if (saving) return;
+            setPresetId(p.id);
+            setType(p.type);
+            setUnitCost('');
+            resetTracking();
+            if (!note.trim()) setNote(p.defaultNote);
+          }}
+        />
+      }
       dirty={dirty}
       busy={saving}
       discardBody="The stock adjustment details you entered will be lost."
@@ -307,281 +325,269 @@ function AdjustmentForm({
         </>
       }
     >
-      <form id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+      <form
+        id={formId}
+        ref={formRef}
+        noValidate
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-5"
+      >
         {error && <ErpFormError>{error}</ErpFormError>}
         <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
-        <section className="flex flex-col gap-3">
-          <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
-            What and where
-          </h3>
-          <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
-            <Field label="Product" required>
-              <div className="flex items-center gap-1.5">
-                <div className="min-w-0 flex-1">
-                  <RefPicker
-                    entity="Product" label="Product" name="product_id" required value={productId}
-                    onChange={(id) => {
-                      setProductId(id); autoVariantFor.current = '';
-                      setQuantity(''); setUnitCost(''); setVariantId(''); resetTracking();
+          <section className="flex flex-col gap-3">
+            <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
+              What and where
+            </h3>
+            <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+              <Field label="Product" required>
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <RefPicker
+                      entity="Product"
+                      label="Product"
+                      name="product_id"
+                      required
+                      value={productId}
+                      onChange={(id) => selectProduct(id)}
+                    />
+                  </div>
+                  <BarcodeScanButton
+                    size="sm"
+                    label="Scan"
+                    title="Scan product or variant barcode"
+                    onScanned={(code) => {
+                      if (saving) return;
+                      void lookupStockBarcode(code)
+                        .then((hit) => {
+                          if (!hit || saving) {
+                            if (!hit) toast.push(`No product matched barcode “${code}”.`, 'warn');
+                            return;
+                          }
+                          selectProduct(hit.productId, hit.variantId);
+                          toast.push(`Selected ${hit.label}`, 'success');
+                        })
+                        .catch(() => toast.push('Could not look up barcode.', 'error'));
                     }}
                   />
                 </div>
-                <BarcodeScanButton
-                  size="sm" label="Scan" title="Scan product or variant barcode"
-                  onScanned={(code) => {
-                    if (saving) return;
-                    void lookupStockBarcode(code).then((hit) => {
-                      if (!hit || saving) { if (!hit) toast.push(`No product matched barcode “${code}”.`, 'warn'); return; }
-                      setProductId(hit.productId); setVariantId(hit.variantId);
-                      setQuantity(''); setUnitCost('');
-                      autoVariantFor.current = hit.variantId ? hit.productId : '';
-                      resetTracking(); toast.push(`Selected ${hit.label}`, 'success');
-                    }).catch(() => toast.push('Could not look up barcode.', 'error'));
-                  }}
-                />
-              </div>
-            </Field>
-            <Field label="Variant" required={variantRows.length > 0} error={fieldError('variant')}>
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={variantId}
-                required={variantRows.length > 0}
-                disabled={variantRows.length === 0}
-                onChange={(e) => { setVariantId(e.target.value); setQuantity(''); setUnitCost(''); resetTracking(); }}
-              >
-                <option value="">
-                  {variantRows.length
-                    ? 'Choose a variant…'
-                    : !productId
-                      ? 'Choose the product first'
-                      : variants.data
-                        ? 'No variants'
-                        : variants.error
-                          ? 'Not loaded'
-                          : 'Loading variants…'}
-                </option>
-                {variantRows.map((row) => (
-                  <option key={String(row.id)} value={String(row.id)}>
-                    {pickRecordLabel(row)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <div
-              onPointerDownCapture={() => {
-                warehouseInteracted.current = true;
-              }}
-              onChangeCapture={() => {
-                warehouseInteracted.current = true;
-              }}
-            >
-              <Field label="Warehouse" required>
-                <RefPicker
-                  entity="Warehouse"
-                  label="Warehouse"
-                  name="warehouse_id"
-                  autoSelect="default"
-                  required
-                  value={warehouseId}
-                  onChange={(id) => {
-                    if (!warehouseInteracted.current && warehouseId === '' && id !== '')
-                      setInitialWarehouseId(id);
-                    setWarehouseId(id);
-                    setSerialsOut([]);
-                    setBatch('');
-                    setExpiry('');
-                  }}
-                />
               </Field>
-            </div>
-            <Field label="Reason" required>
-              <select
-                className={cn(INPUT_CLS, 'erp-select')}
-                value={type}
-                required
-                onChange={(e) => {
-                  setType(e.target.value);
-                  setUnitCost('');
-                  resetTracking();
+              <Field
+                label="Variant"
+                required={variantRows.length > 0}
+                error={fieldError('variant')}
+              >
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={variantId}
+                  required={variantRows.length > 0}
+                  disabled={variantRows.length === 0}
+                  onChange={(e) => {
+                    setVariantId(e.target.value);
+                    setQuantity('');
+                    setUnitCost('');
+                    resetTracking();
+                  }}
+                >
+                  <option value="">
+                    {variantRows.length
+                      ? 'Choose a variant…'
+                      : !productId
+                        ? 'Choose the product first'
+                        : variants.data
+                          ? 'No variants'
+                          : variants.error
+                            ? 'Not loaded'
+                            : 'Loading variants…'}
+                  </option>
+                  {variantRows.map((row) => (
+                    <option key={String(row.id)} value={String(row.id)}>
+                      {pickRecordLabel(row)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div
+                onPointerDownCapture={() => {
+                  warehouseInteracted.current = true;
+                }}
+                onChangeCapture={() => {
+                  warehouseInteracted.current = true;
                 }}
               >
-                <option value="">Choose…</option>
-                <optgroup label="Adds stock">
-                  {ADJUSTMENT_TYPES.filter((t) => t.incoming).map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </optgroup>
-                <optgroup label="Removes stock">
-                  {ADJUSTMENT_TYPES.filter((t) => !t.incoming).map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </Field>
-          </div>
-          {variantsError && (
-            <LoadFailed
-              className="mt-1"
-              what="the variants"
-              error={variantsError}
-              onRetry={variants.reload}
-            />
-          )}
-        </section>
-
-        <section className="flex flex-col gap-3 border-t border-edge pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
-              How much
-            </h3>
-            {direction ? (
-              <span
-                className={cn(
-                  chromeText.xs,
-                  'rounded-full border border-edge bg-surface-75 px-2 py-0.5 font-medium',
-                  incoming ? 'text-good' : 'text-warn',
-                )}
-              >
-                {incoming ? 'Adds stock' : 'Removes stock'}
-              </span>
-            ) : null}
-          </div>
-          {trackingFailed}
-          {stockError && (
-            <LoadFailed what="the current stock" error={stockError} onRetry={stock.reload} />
-          )}
-          {available !== null && (
-            <p
-              className={cn(
-                chromeText.sm,
-                'rounded-md border border-edge bg-surface-75 px-3 py-2 text-ink2',
-              )}
-              role="status"
-            >
-              On hand {formatQuantity(available)}
-              {direction && Number.isFinite(qty) && qty > 0 && (
-                <> · After posting {formatQuantity(available + (incoming ? qty : -qty))}</>
-              )}
-            </p>
-          )}
-          {tracked?.serial && incoming && (
-            <SerialEntry
-              value={serialsIn}
-              error={fieldError('serials')}
-              onChange={(value) => {
-                setSerialsIn(value);
-                setInvalid(null);
-              }}
-            />
-          )}
-          {tracked?.serial &&
-            !incoming &&
-            (warehouseId ? (
-              <SerialSelect
-                productId={productId}
-                variantId={variantId}
-                warehouseId={warehouseId}
-                selected={serialsOut}
-                onChange={setSerialsOut}
-              />
-            ) : (
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                Pick the warehouse to see its serial numbers.
-              </p>
-            ))}
-          <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
-            {!tracked?.serial && (
-              <Field
-                label="Quantity"
-                required
-                hint="Always positive: the reason says whether stock goes up or down."
-                error={fieldError('quantity')}
-              >
-                <TextInput
-                  type="number"
-                  min={0}
-                  step="0.0001"
-                  inputMode="decimal"
+                <Field label="Warehouse" required>
+                  <RefPicker
+                    entity="Warehouse"
+                    label="Warehouse"
+                    name="warehouse_id"
+                    autoSelect="default"
+                    required
+                    value={warehouseId}
+                    onChange={(id) => {
+                      if (!warehouseInteracted.current && warehouseId === '' && id !== '')
+                        setInitialWarehouseId(id);
+                      setWarehouseId(id);
+                      setSerialsOut([]);
+                      setBatch('');
+                      setExpiry('');
+                    }}
+                  />
+                </Field>
+              </div>
+              <Field label="Reason" required>
+                <select
+                  className={cn(INPUT_CLS, 'erp-select')}
+                  value={type}
                   required
-                  value={quantity}
                   onChange={(e) => {
-                    setQuantity(e.target.value);
-                    setInvalid(null);
+                    setType(e.target.value);
+                    setUnitCost('');
+                    resetTracking();
                   }}
-                />
+                >
+                  <option value="">Choose…</option>
+                  <optgroup label="Adds stock">
+                    {ADJUSTMENT_TYPES.filter((t) => t.incoming).map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Removes stock">
+                    {ADJUSTMENT_TYPES.filter((t) => !t.incoming).map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                </select>
               </Field>
+            </div>
+            {variantsError && (
+              <LoadFailed
+                className="mt-1"
+                what="the variants"
+                error={variantsError}
+                onRetry={variants.reload}
+              />
             )}
-            {opening && (
-              <Field
-                label="Opening unit cost"
-                required={defaultCost === null}
-                error={fieldError('unitCost')}
-                hint={
-                  defaultCost === null
-                    ? 'Enter the value per unit in company currency. Enter 0 for free stock.'
-                    : `Leave blank to use the current unit cost of ${defaultCost} in company currency.`
-                }
+          </section>
+
+          <section className="flex flex-col gap-3 border-t border-edge pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
+                How much
+              </h3>
+              {direction ? (
+                <span
+                  className={cn(
+                    chromeText.xs,
+                    'rounded-full border border-edge bg-surface-75 px-2 py-0.5 font-medium',
+                    incoming ? 'text-good' : 'text-warn',
+                  )}
+                >
+                  {incoming ? 'Adds stock' : 'Removes stock'}
+                </span>
+              ) : null}
+            </div>
+            {trackingFailed}
+            {stockError && (
+              <LoadFailed what="the current stock" error={stockError} onRetry={stock.reload} />
+            )}
+            {available !== null && (
+              <p
+                className={cn(
+                  chromeText.sm,
+                  'rounded-md border border-edge bg-surface-75 px-3 py-2 text-ink2',
+                )}
+                role="status"
               >
-                <TextInput
-                  type="number"
-                  min={0}
-                  max="9999999999.9999"
-                  step="0.0001"
-                  inputMode="decimal"
-                  required={defaultCost === null}
-                  value={unitCost}
-                  placeholder={defaultCost === null ? '' : String(defaultCost)}
-                  onChange={(e) => {
-                    setUnitCost(e.target.value);
-                    setInvalid(null);
-                  }}
-                />
-              </Field>
-            )}
-          </div>
-          {tracked?.serial && (
-            <p
-              className={cn(chromeText.xs, 'text-ink3')}
-            >{`This product is serial-tracked: the quantity is the number of serials (${formatCount(serials.length)}).`}</p>
-          )}
-          {opening && tracked?.batch && (
-            <p className={cn(chromeText.xs, 'text-ink3')}>
-              Post each opening batch separately before the first receipt or issue in this
-              warehouse.
-            </p>
-          )}
-          {tracked?.batch && productId && (
-            <BatchInput
-              productId={productId}
-              incoming={incoming}
-              value={batch}
-              expiry={expiry}
-              error={fieldError('batch')}
-              onChange={(value) => {
-                setBatch(value);
-                setInvalid(null);
-              }}
-              onExpiryChange={setExpiry}
-            />
-          )}
-          {opening &&
-            openingCost !== null &&
-            Number.isFinite(openingCost) &&
-            openingCost >= 0 &&
-            Number.isFinite(qty) &&
-            qty > 0 && (
-              <p className={cn(chromeText.sm, 'text-ink2')}>
-                Opening value {formatMoney(qty * openingCost, currency)}
+                On hand {formatQuantity(available)}
+                {direction && Number.isFinite(qty) && qty > 0 && (
+                  <> · After posting {formatQuantity(available + (incoming ? qty : -qty))}</>
+                )}
               </p>
             )}
-          <Field label="Note">
-            <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened" />
-          </Field>
-        </section>
+            {tracked?.serial && incoming && (
+              <SerialEntry
+                value={serialsIn}
+                error={fieldError('serials')}
+                onChange={(value) => {
+                  setSerialsIn(value);
+                  setInvalid(null);
+                }}
+              />
+            )}
+            {tracked?.serial &&
+              !incoming &&
+              (warehouseId ? (
+                <SerialSelect
+                  productId={productId}
+                  variantId={variantId}
+                  warehouseId={warehouseId}
+                  selected={serialsOut}
+                  onChange={setSerialsOut}
+                />
+              ) : (
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Pick the warehouse to see its serial numbers.
+                </p>
+              ))}
+            <AdjustmentAmounts
+              serial={!!tracked?.serial}
+              opening={opening}
+              invalid={invalid}
+              quantity={quantity}
+              unitCost={unitCost}
+              defaultCost={defaultCost}
+              onChange={(field, value) => {
+                if (field === 'quantity') setQuantity(value);
+                else setUnitCost(value);
+                setInvalid(null);
+              }}
+            />
+            {tracked?.serial && (
+              <p
+                className={cn(chromeText.xs, 'text-ink3')}
+              >{`This product is serial-tracked: the quantity is the number of serials (${formatCount(serials.length)}).`}</p>
+            )}
+            {opening && tracked?.batch && (
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                Post each opening batch separately before the first receipt or issue in this
+                warehouse.
+              </p>
+            )}
+            {tracked?.batch && productId && (
+              <BatchInput
+                productId={productId}
+                incoming={incoming}
+                value={batch}
+                expiry={expiry}
+                error={fieldError('batch')}
+                onChange={(value) => {
+                  setBatch(value);
+                  setInvalid(null);
+                }}
+                onExpiryChange={setExpiry}
+              />
+            )}
+            {opening &&
+              openingCost !== null &&
+              Number.isFinite(openingCost) &&
+              openingCost >= 0 &&
+              Number.isFinite(qty) &&
+              qty > 0 && (
+                <p className={cn(chromeText.sm, 'text-ink2')}>
+                  Opening value {formatMoney(qty * openingCost, currency)}
+                </p>
+              )}
+            <Field label="Note">
+              <TextInput
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="What happened"
+              />
+            </Field>
+          </section>
         </fieldset>
       </form>
     </Sheet>

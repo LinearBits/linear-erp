@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  ArrowRightIcon,
-  CheckCircle2Icon,
-  CircleSlashIcon,
-  Table2Icon,
-} from 'lucide-react';
+import { ArrowRightIcon, CheckCircle2Icon, CircleSlashIcon, Table2Icon } from 'lucide-react';
 import { Chip, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { Segments } from '@erp/components/Segments';
 import { countOf } from '@erp/kit/format';
@@ -21,7 +16,10 @@ import type { StepRun } from '../lib/ruleTrials';
 import { LogicFlowNodePanel } from './LogicFlowNodePanel';
 
 /** Converts any stored JDM content (single table or full tree) into a `DecisionGraph`, preserving real engine node IDs for trace highlighting. */
-export function documentToFlowGraph(content: unknown, title: string): {
+export function documentToFlowGraph(
+  content: unknown,
+  title: string,
+): {
   readonly graph: DecisionGraph | null;
   readonly lockedReason?: string | undefined;
 } {
@@ -85,7 +83,9 @@ function PipelineStrip({
             >
               {isTable && <Table2Icon className="size-3 shrink-0" aria-hidden="true" />}
               {ran && <CheckCircle2Icon className="size-3 shrink-0 text-good" aria-hidden="true" />}
-              {skipped && <CircleSlashIcon className="size-3 shrink-0 text-ink3" aria-hidden="true" />}
+              {skipped && (
+                <CircleSlashIcon className="size-3 shrink-0 text-ink3" aria-hidden="true" />
+              )}
               <span>{step.title}</span>
               {step.optional && !skipped && <span className="text-ink3">(opt)</span>}
             </span>
@@ -93,7 +93,12 @@ function PipelineStrip({
           return (
             <li key={step.id} className="inline-flex items-center gap-1.5">
               {isTable ? (
-                <button type="button" onClick={onFocusTable} className="cursor-pointer">
+                <button
+                  tabIndex={0}
+                  type="button"
+                  onClick={onFocusTable}
+                  className="cursor-pointer"
+                >
                   {body}
                 </button>
               ) : (
@@ -146,10 +151,7 @@ export function LogicFlowCanvasPane({
   const shownContent = hasCompare && side === 'compare' ? compareContent : content;
   const shownTrace = side === 'primary' ? trace : null;
 
-  const parsed = useMemo(
-    () => documentToFlowGraph(shownContent, title),
-    [shownContent, title],
-  );
+  const parsed = useMemo(() => documentToFlowGraph(shownContent, title), [shownContent, title]);
   const [manualLayout, setManualLayout] = useState<{
     readonly source: DecisionGraph | null;
     readonly graph: DecisionGraph;
@@ -172,7 +174,10 @@ export function LogicFlowCanvasPane({
     [activeGraph, words],
   );
   const path = useMemo(
-    () => (activeGraph && shownTrace && shownTrace.length > 0 ? tracePath(activeGraph, shownTrace) : EMPTY_PATH),
+    () =>
+      activeGraph && shownTrace && shownTrace.length > 0
+        ? tracePath(activeGraph, shownTrace)
+        : EMPTY_PATH,
     [activeGraph, shownTrace],
   );
 
@@ -188,15 +193,16 @@ export function LogicFlowCanvasPane({
         return t && t.matchedRules.length > 0;
       });
     return (
-      matchedTable ??
-      activeGraph.nodes.find((n) => n.kind === 'switch' || n.kind === 'table') ??
-      activeGraph.nodes[0] ??
-      null
-    )?.id ?? null;
+      (
+        matchedTable ??
+        activeGraph.nodes.find((n) => n.kind === 'switch' || n.kind === 'table') ??
+        activeGraph.nodes[0] ??
+        null
+      )?.id ?? null
+    );
   }, [activeGraph, shownTrace]);
 
-  const selectedId =
-    selection && selection.source === shownContent ? selection.id : defaultNodeId;
+  const selectedId = selection && selection.source === shownContent ? selection.id : defaultNodeId;
   const setSelectedId = (id: string | null) => setSelection({ source: shownContent, id });
 
   if (!activeGraph) {
@@ -263,10 +269,7 @@ export function LogicFlowCanvasPane({
             className="h-full min-h-[19rem] flex-1"
           />
         </div>
-        <aside
-          aria-label="Selected step logic"
-          className="min-h-0 overflow-y-auto bg-panel/60"
-        >
+        <aside aria-label="Selected step logic" className="min-h-0 overflow-y-auto bg-panel/60">
           <LogicFlowNodePanel
             graph={activeGraph}
             selectedId={selectedId}

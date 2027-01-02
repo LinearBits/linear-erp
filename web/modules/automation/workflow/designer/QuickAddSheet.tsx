@@ -8,7 +8,11 @@ import type { WorkflowNodeKind } from '../lib/types';
 import { actionIcon, KIND_VISUALS } from '../components/visuals';
 import type { PaletteItem } from './Palette';
 
-const FLOW_ITEMS: readonly { readonly kind: WorkflowNodeKind; readonly label: string; readonly hint: string }[] = [
+const FLOW_ITEMS: readonly {
+  readonly kind: WorkflowNodeKind;
+  readonly label: string;
+  readonly hint: string;
+}[] = [
   { kind: 'trigger', label: KIND_TITLES.trigger, hint: 'How the workflow starts' },
   { kind: 'condition', label: KIND_TITLES.condition, hint: 'True / false split' },
   { kind: 'branch', label: KIND_TITLES.branch, hint: 'Multi-way branch' },
@@ -77,6 +81,7 @@ export function QuickAddSheet({
               return (
                 <li key={entry.id}>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => {
                       onPick(entry.item);
@@ -88,7 +93,13 @@ export function QuickAddSheet({
                       'flex w-full items-center gap-2 px-2 py-1.5 text-start hover:bg-panel2',
                     )}
                   >
-                    <span className={cn(RADIUS_CTRL, 'grid size-7 shrink-0 place-items-center', entry.tile)}>
+                    <span
+                      className={cn(
+                        RADIUS_CTRL,
+                        'grid size-7 shrink-0 place-items-center',
+                        entry.tile,
+                      )}
+                    >
                       <Icon className="size-3.5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">

@@ -85,12 +85,6 @@ const STATUS_OPTIONS = [
   ...GIFT_CARD_STATUSES.map((s) => ({ value: s.value, label: s.label, tone: s.tone })),
 ];
 
-/**
- * `/erp/giftcards`: gift cards (linear-erp `GiftCards`): what is still owed
- * on cards, a balance check, issuing a funded card (its PIN shown once), and
- * per card top up, PIN reset, replacement (a card that still holds money),
- * and cancel (one that holds none); and recognising expired balances as income.
- */
 export default function GiftCardsPage() {
   const can = useErpCan();
   const toast = useToast();
@@ -264,7 +258,11 @@ export default function GiftCardsPage() {
       description="Cards sold or given, what is still owed on them, and every top up. A card’s value moves only through its ledger."
       actions={
         <>
-          <LogicFlowButton target={{ kind: 'rule', id: 'promotions.gift_card.rules', title: 'Gift card rules' }}>Gift card rules flow</LogicFlowButton>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'promotions.gift_card.rules', title: 'Gift card rules' }}
+          >
+            Gift card rules flow
+          </LogicFlowButton>
           <ButtonLink
             to={erpModulePath('giftcards', 'ledger')}
             variant="quiet"

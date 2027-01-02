@@ -42,18 +42,19 @@ function FakeDialog({ stack, onPush, onPop, onJump, onClose }: LogicFlowDialogPr
         {active.kind}:{active.id}:{stack.length}
       </p>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => onPush({ kind: 'rule', id: 'sales.credit_check', title: 'Credit' })}
       >
         Drill rule
       </button>
-      <button type="button" onClick={onPop}>
+      <button tabIndex={0} type="button" onClick={onPop}>
         Back
       </button>
-      <button type="button" onClick={() => onJump(0)}>
+      <button tabIndex={0} type="button" onClick={() => onJump(0)}>
         Jump root
       </button>
-      <button type="button" onClick={onClose}>
+      <button tabIndex={0} type="button" onClick={onClose}>
         Close
       </button>
     </div>
@@ -140,9 +141,7 @@ describe('LogicFlowHost and triggers', () => {
           <LogicFlowInlineLink target={{ kind: 'rule', id: 'pricing.resolve' }}>
             Inline rule
           </LogicFlowInlineLink>
-          <LogicFlowButton target={{ kind: 'workflow', id: 'wf-2' }}>
-            Workflow flow
-          </LogicFlowButton>
+          <LogicFlowButton target={{ kind: 'workflow', id: 'wf-2' }}>Workflow flow</LogicFlowButton>
         </LogicFlowHost>
       </MemoryRouter>,
     );
@@ -171,7 +170,9 @@ describe('LogicFlowHost and triggers', () => {
     const link = screen.getByRole('link', { name: /See the rule/ });
     fireEvent.click(link);
     await waitFor(() =>
-      expect(screen.getByTestId('dialog-active').textContent).toBe('rule:sales.discount_approval:1'),
+      expect(screen.getByTestId('dialog-active').textContent).toBe(
+        'rule:sales.discount_approval:1',
+      ),
     );
   });
 });

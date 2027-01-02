@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  CommandIcon,
-  PauseCircleIcon,
-  PackageIcon,
-  SearchIcon,
-} from 'lucide-react';
+import { CommandIcon, PauseCircleIcon, PackageIcon, SearchIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -97,7 +92,8 @@ export function PosCommandPalette({
     for (const action of actions) {
       if (action.disabled) continue;
       if (needle) {
-        const hay = `${action.label} ${action.group} ${action.keywords ?? ''} ${action.shortcut ?? ''}`.toLowerCase();
+        const hay =
+          `${action.label} ${action.group} ${action.keywords ?? ''} ${action.shortcut ?? ''}`.toLowerCase();
         if (!hay.includes(needle)) continue;
       }
       out.push({
@@ -115,7 +111,10 @@ export function PosCommandPalette({
     const now = Date.now();
     for (const cart of carts) {
       const title = parkedTitle(cart);
-      if (needle && !`${title} ${cart.customerName} ${cart.note ?? ''}`.toLowerCase().includes(needle)) {
+      if (
+        needle &&
+        !`${title} ${cart.customerName} ${cart.note ?? ''}`.toLowerCase().includes(needle)
+      ) {
         continue;
       }
       out.push({
@@ -153,7 +152,17 @@ export function PosCommandPalette({
       }
     }
     return out;
-  }, [actions, carts, currency, debounced, onAddProduct, onClose, onResumeCart, productMatches.data, query]);
+  }, [
+    actions,
+    carts,
+    currency,
+    debounced,
+    onAddProduct,
+    onClose,
+    onResumeCart,
+    productMatches.data,
+    query,
+  ]);
 
   const clampedIndex = entries.length === 0 ? 0 : Math.min(activeIndex, entries.length - 1);
 
@@ -207,7 +216,12 @@ export function PosCommandPalette({
               'min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink3',
             )}
           />
-          <kbd className={cn(chromeText.xs, 'rounded border border-edge bg-panel px-1.5 py-0.5 font-mono text-ink3')}>
+          <kbd
+            className={cn(
+              chromeText.xs,
+              'rounded border border-edge bg-panel px-1.5 py-0.5 font-mono text-ink3',
+            )}
+          >
             Esc
           </kbd>
         </div>
@@ -217,12 +231,17 @@ export function PosCommandPalette({
               No matching commands or products for “{query}”.
             </p>
           ) : (
-            <ul role="listbox" aria-label="Matching commands" className="m-0 flex list-none flex-col gap-0.5 p-0">
+            <ul
+              role="listbox"
+              aria-label="Matching commands"
+              className="m-0 flex list-none flex-col gap-0.5 p-0"
+            >
               {entries.map((entry, index) => {
                 const active = index === clampedIndex;
                 return (
                   <li key={entry.key} role="option" aria-selected={active}>
                     <button
+                      tabIndex={0}
                       type="button"
                       onMouseEnter={() => setActiveIndex(index)}
                       onClick={entry.run}
@@ -235,7 +254,12 @@ export function PosCommandPalette({
                       <span className="shrink-0 text-ink3" aria-hidden="true">
                         {entry.icon}
                       </span>
-                      <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-medium text-ink')}>
+                      <span
+                        className={cn(
+                          chromeText.xs,
+                          'min-w-0 flex-1 truncate font-medium text-ink',
+                        )}
+                      >
                         {entry.label}
                       </span>
                       {entry.detail && (
@@ -243,11 +267,21 @@ export function PosCommandPalette({
                           {entry.detail}
                         </span>
                       )}
-                      <span className={cn(chromeText.xs, 'shrink-0 rounded bg-panel2 px-1.5 py-0.5 text-ink3')}>
+                      <span
+                        className={cn(
+                          chromeText.xs,
+                          'shrink-0 rounded bg-panel2 px-1.5 py-0.5 text-ink3',
+                        )}
+                      >
                         {entry.section}
                       </span>
                       {entry.shortcut && (
-                        <kbd className={cn(chromeText.xs, 'shrink-0 rounded border border-edge bg-panel px-1.5 py-0.5 font-mono text-ink3')}>
+                        <kbd
+                          className={cn(
+                            chromeText.xs,
+                            'shrink-0 rounded border border-edge bg-panel px-1.5 py-0.5 font-mono text-ink3',
+                          )}
+                        >
                           {entry.shortcut}
                         </kbd>
                       )}
@@ -270,4 +304,3 @@ export function PosCommandPalette({
     </ErpDialog>
   );
 }
-

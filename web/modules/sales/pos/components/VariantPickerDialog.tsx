@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CheckIcon,
-  LayersIcon,
-  MinusIcon,
-  PlusIcon,
-  SearchIcon,
-  SparklesIcon,
-} from 'lucide-react';
+import { CheckIcon, LayersIcon, MinusIcon, PlusIcon, SearchIcon, SparklesIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -106,7 +99,8 @@ export function VariantPickerDialog({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing =
-        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
       if (!typing && !event.altKey && !event.ctrlKey && !event.metaKey) {
         const digit = /^Digit([1-9])$/.exec(event.code)?.[1];
         const hit = digit ? filtered[Number(digit) - 1] : undefined;
@@ -156,7 +150,9 @@ export function VariantPickerDialog({
       onClose={onClose}
       size="large"
       hue="emerald"
-      title={mode === 'swap' ? `Swap variant · ${productLabel}` : `Choose variant · ${productLabel}`}
+      title={
+        mode === 'swap' ? `Swap variant · ${productLabel}` : `Choose variant · ${productLabel}`
+      }
       subtitle={
         mode === 'swap'
           ? 'Pick a replacement option for this cart line'
@@ -200,6 +196,7 @@ export function VariantPickerDialog({
               <span className={cn(chromeText.xs, 'text-ink3')}>Qty</span>
               <div className="inline-flex items-center rounded-[var(--radius)] border border-edge bg-panel">
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label="Decrease quantity"
                   onClick={() => setQuantity((q) => Math.max(1, q - 1))}
@@ -214,6 +211,7 @@ export function VariantPickerDialog({
                   {quantity}
                 </span>
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label="Increase quantity"
                   onClick={() => setQuantity((q) => q + 1)}
@@ -227,6 +225,7 @@ export function VariantPickerDialog({
               </div>
               {[2, 3, 5].map((preset) => (
                 <button
+                  tabIndex={0}
                   key={preset}
                   type="button"
                   onClick={() => setQuantity(preset)}
@@ -316,6 +315,7 @@ export function VariantPickerDialog({
                     const active = axisFilter[axis.name] === val;
                     return (
                       <button
+                        tabIndex={0}
                         key={val}
                         type="button"
                         aria-pressed={active}
@@ -409,7 +409,12 @@ export function VariantPickerDialog({
                           </span>
                         )}
                       </div>
-                      <div className={cn(chromeText.xs, 'mt-0.5 flex flex-wrap items-center gap-x-2 text-ink3')}>
+                      <div
+                        className={cn(
+                          chromeText.xs,
+                          'mt-0.5 flex flex-wrap items-center gap-x-2 text-ink3',
+                        )}
+                      >
                         {sku && <span className="truncate font-mono">{sku}</span>}
                         {stock !== undefined && Number.isFinite(stock) && (
                           <span
@@ -433,7 +438,12 @@ export function VariantPickerDialog({
                         )}
                       </span>
                       {delta && (
-                        <span className={cn(chromeText.xs, 'inline-flex items-center gap-0.5 text-[var(--eh-ink)] tabular-nums')}>
+                        <span
+                          className={cn(
+                            chromeText.xs,
+                            'inline-flex items-center gap-0.5 text-[var(--eh-ink)] tabular-nums',
+                          )}
+                        >
                           <SparklesIcon aria-hidden="true" className="size-3" />
                           {delta}
                         </span>

@@ -17,7 +17,7 @@ vi.mock('./EntityFormSheetDialog', () => ({
     open ? (
       <div>
         <span data-testid="tpl">{templateId ?? 'none'}</span>
-        <button type="button" onClick={() => onPickRailTemplate('picked-template')}>
+        <button tabIndex={0} type="button" onClick={() => onPickRailTemplate('picked-template')}>
           Pick template
         </button>
       </div>

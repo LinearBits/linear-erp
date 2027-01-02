@@ -280,11 +280,21 @@ export function TillCommandDialog({
                   {String(colleague.session['cashier_name'] ?? 'a colleague')}
                 </p>
               </div>
-              <span className={cn(chromeText.xs, 'rounded-full bg-warnbg px-2.5 py-0.5 font-medium text-warn')}>
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'rounded-full bg-warnbg px-2.5 py-0.5 font-medium text-warn',
+                )}
+              >
                 In use
               </span>
             </div>
-            <dl className={cn(chromeText.xs, 'mt-3 grid grid-cols-3 gap-2 border-t border-edge pt-2.5')}>
+            <dl
+              className={cn(
+                chromeText.xs,
+                'mt-3 grid grid-cols-3 gap-2 border-t border-edge pt-2.5',
+              )}
+            >
               <div>
                 <dt className="text-ink3">Shift</dt>
                 <dd className="m-0 mt-0.5 font-medium text-ink">
@@ -374,6 +384,7 @@ export function TillCommandDialog({
                     return (
                       <li key={id}>
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => onPick(session)}
                           className={cn(
@@ -388,7 +399,9 @@ export function TillCommandDialog({
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5">
                                 <span className="size-2 shrink-0 rounded-full bg-good" />
-                                <span className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
+                                <span
+                                  className={cn(chromeText.sm, 'truncate font-semibold text-ink')}
+                                >
                                   {String(session['register_name'] ?? 'Register')}
                                 </span>
                               </div>
@@ -401,7 +414,12 @@ export function TillCommandDialog({
                               <ArrowRightIcon className="size-3 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100" />
                             </span>
                           </div>
-                          <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink2')}>
+                          <div
+                            className={cn(
+                              chromeText.xs,
+                              'flex flex-wrap items-center gap-x-3 gap-y-1 text-ink2',
+                            )}
+                          >
                             <span className="inline-flex items-center gap-1 truncate">
                               <UserIcon className="size-3 text-ink3" />
                               {String(session['cashier_name'] ?? 'Cashier')}
@@ -420,7 +438,10 @@ export function TillCommandDialog({
                             )}
                           >
                             <span className="text-ink3">
-                              Float <strong className="text-ink">{money(session['opening_balance'])}</strong>
+                              Float{' '}
+                              <strong className="text-ink">
+                                {money(session['opening_balance'])}
+                              </strong>
                             </span>
                             <span className="text-ink3">
                               {Number.isFinite(txCount) ? `${countOf(txCount, 'sale')} · ` : ''}
@@ -474,6 +495,7 @@ export function TillCommandDialog({
                     return (
                       <li key={id}>
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => {
                             setOpenRegId(id);
@@ -489,11 +511,17 @@ export function TillCommandDialog({
                               {pickRecordLabel(reg)}
                             </p>
                             <p className={cn(chromeText.xs, 'm-0 truncate text-ink3')}>
-                              {[reg['register_number'], reg['location']].filter(Boolean).join(' · ') ||
-                                'Closed register'}
+                              {[reg['register_number'], reg['location']]
+                                .filter(Boolean)
+                                .join(' · ') || 'Closed register'}
                             </p>
                           </div>
-                          <span className={cn(chromeText.xs, 'inline-flex shrink-0 items-center gap-1 font-medium text-[var(--eh-ink)]')}>
+                          <span
+                            className={cn(
+                              chromeText.xs,
+                              'inline-flex shrink-0 items-center gap-1 font-medium text-[var(--eh-ink)]',
+                            )}
+                          >
                             <PlusIcon className="size-3.5" />
                             Open
                           </span>

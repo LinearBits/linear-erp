@@ -26,7 +26,7 @@ vi.mock('@xyflow/react', async (importOriginal) => ({
   }) => (
     <div role="application" aria-label="Decision graph">
       {nodes.map((node) => (
-        <button key={node.id} type="button" onClick={() => onNodeClick?.({}, node)}>
+        <button tabIndex={0} key={node.id} type="button" onClick={() => onNodeClick?.({}, node)}>
           {node.data.title || node.id}
         </button>
       ))}
@@ -100,6 +100,7 @@ vi.mock('../pages/LogicExecutionsTab', () => ({
     }) => void;
   }) => (
     <button
+      tabIndex={0}
       type="button"
       onClick={() =>
         onViewFlow?.({

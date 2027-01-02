@@ -67,6 +67,7 @@ vi.mock('@erp/components/ErpBoard', () => ({
     <div>
       {items.map((item) => (
         <button
+          tabIndex={0}
           key={String(item.id)}
           type="button"
           onClick={() => onMove?.(item, 'in_progress')}
@@ -86,7 +87,7 @@ const TASKS: readonly ErpRecord[] = [
 function Switcher() {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate('/?task=t2')}>
+    <button tabIndex={0} type="button" onClick={() => void navigate('/?task=t2')}>
       Switch to t2
     </button>
   );

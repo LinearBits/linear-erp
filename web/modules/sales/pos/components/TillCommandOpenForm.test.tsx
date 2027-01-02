@@ -49,7 +49,7 @@ function renderForm() {
         onBusyChange={vi.fn()}
         onApprovalChange={vi.fn()}
       />
-      <button type="submit" form="open-form">
+      <button tabIndex={0} type="submit" form="open-form">
         Open till &amp; start selling
       </button>
     </>,

@@ -113,6 +113,7 @@ export function Palette({
       <div className="flex flex-wrap gap-1" role="group" aria-label="Step categories">
         {categories.map((cat) => (
           <button
+            tabIndex={0}
             key={cat}
             type="button"
             aria-pressed={category === cat}
@@ -134,7 +135,10 @@ export function Palette({
         <section aria-labelledby={`${idBase}-flow`}>
           <h2
             id={`${idBase}-flow`}
-            className={cn(chromeText.xs, 'px-1.5 pb-1 font-medium tracking-wide text-ink3 uppercase')}
+            className={cn(
+              chromeText.xs,
+              'px-1.5 pb-1 font-medium tracking-wide text-ink3 uppercase',
+            )}
           >
             Flow
           </h2>
@@ -165,7 +169,10 @@ export function Palette({
           <section key={group} aria-labelledby={`${idBase}-${group}`}>
             <h2
               id={`${idBase}-${group}`}
-              className={cn(chromeText.xs, 'px-1.5 pb-1 font-medium tracking-wide text-ink3 uppercase')}
+              className={cn(
+                chromeText.xs,
+                'px-1.5 pb-1 font-medium tracking-wide text-ink3 uppercase',
+              )}
             >
               {group}
             </h2>

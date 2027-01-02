@@ -337,6 +337,7 @@ export function RegisterBar({
         <div className="min-w-0 max-w-44 shrink-0 max-sm:sr-only">
           {onSwitchTill && !station ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onSwitchTill}
               title="Switch register or open another till"
@@ -418,6 +419,7 @@ export function RegisterBar({
         )}
         {onToggleSound && (
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={Boolean(soundEnabled)}
             aria-label={soundEnabled ? 'Mute scan sounds' : 'Enable scan sounds'}
@@ -440,6 +442,7 @@ export function RegisterBar({
         )}
         {onCommandPalette && (
           <button
+            tabIndex={0}
             type="button"
             onClick={onCommandPalette}
             title="POS Command Palette (⌘K / Ctrl+K)"

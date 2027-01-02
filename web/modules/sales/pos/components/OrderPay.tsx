@@ -58,7 +58,9 @@ function PayButton({
             : 'border-border-control bg-control text-ink enabled:hover:border-[var(--eh-line)] enabled:hover:bg-surface-200 disabled:border-edge disabled:bg-panel/60 disabled:text-ink3 disabled:opacity-65',
       )}
     >
-      <span className={cn(chromeText.sm, 'inline-flex max-w-full items-center gap-1.5 font-semibold')}>
+      <span
+        className={cn(chromeText.sm, 'inline-flex max-w-full items-center gap-1.5 font-semibold')}
+      >
         {icon}
         <span className="truncate">{label}</span>
       </span>
@@ -165,6 +167,7 @@ export function OrderPay({
     !settled && accepted.cash && onFastCash && fastCashEligible && total && !empty ? (
       <div className="flex items-center gap-1.5">
         <button
+          tabIndex={disabled || fastCashBusy || updating ? -1 : 0}
           type="button"
           disabled={disabled || fastCashBusy || updating}
           onClick={onFastCash}
@@ -182,6 +185,7 @@ export function OrderPay({
         </button>
         {onToggleKeypad && (
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={keypad !== null}
             aria-label={keypad ? 'Hide number pad' : 'Show number pad'}
@@ -202,6 +206,7 @@ export function OrderPay({
     ) : onToggleKeypad ? (
       <div className="flex justify-end">
         <button
+          tabIndex={0}
           type="button"
           aria-pressed={keypad !== null}
           onClick={onToggleKeypad}
@@ -245,6 +250,7 @@ export function OrderPay({
         </p>
         {onToggleKeypad && (
           <button
+            tabIndex={0}
             type="button"
             onClick={onToggleKeypad}
             className={cn(chromeText.xs, focusRing, 'rounded px-1.5 text-ink3 hover:text-ink')}

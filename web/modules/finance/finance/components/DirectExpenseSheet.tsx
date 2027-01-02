@@ -12,8 +12,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { localIsoDay } from '@erp/kit/days';
-import { formatList } from '@erp/kit/format';
-import { addAttachment } from '@erp-platform/api/attachments';
+import { saveExpenseReceipts } from './expenseReceipts';
 import { callErpFunction, listEntities, type EntityPage } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan } from '@erp/hooks/useErpSession';
@@ -113,7 +112,10 @@ export function DirectExpenseSheet({
   const [notes, setNotes] = useState('');
   const [costCenterId, setCostCenterId] = useState('');
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
-  const railItems = useMemo(() => directExpenseRailItems(canRecordPaid, canRecordPetty), [canRecordPaid, canRecordPetty]);
+  const railItems = useMemo(
+    () => directExpenseRailItems(canRecordPaid, canRecordPetty),
+    [canRecordPaid, canRecordPetty],
+  );
   const { centers } = useCostCenters(mode === 'paid');
   const [receipts, setReceipts] = useState<readonly File[]>([]);
   // The approval the server asked for, and the amount and session it was asked for.
@@ -211,24 +213,9 @@ export function DirectExpenseSheet({
     for (const warning of budgetWarnings(booked)) toast.push(warning, 'warn');
   };
 
-  /** The money is booked by now: a receipt that fails to be kept says so and changes nothing else. */
   const keepReceipts = async (booked: BookedExpense, key: string) => {
-    const id = booked?.expense?.id;
-    if (typeof id !== 'string') return;
-    const lost: string[] = [];
-    for (const [i, file] of receipts.entries()) {
-      try {
-        await addAttachment('Expense', id, file, { kind: 'receipt', uploadId: `${key}-${i}` });
-      } catch {
-        lost.push(file.name);
-      }
-    }
-    if (lost.length > 0) {
-      toast.push(
-        `The expense is booked, but ${formatList(lost)} was not kept with it. Open the expense to add it again.`,
-        'error',
-      );
-    }
+    const warning = await saveExpenseReceipts(booked?.expense?.id, receipts, key);
+    if (warning) toast.push(warning, 'error');
   };
 
   const post = async () => {
@@ -405,14 +392,24 @@ export function DirectExpenseSheet({
         shortcutHint={null}
         defaultSideRailOpen={railItems.length > 0}
         sideRailCount={railItems.length}
-        sideRail={railItems.length > 0 ? (
-          <DirectExpenseTemplateRail items={railItems} activeId={activePresetId} onPick={(p) => {
-            setActivePresetId(p.id);
-            if (p.mode !== mode) { dropApproval(); onModeChange(p.mode); }
-            setCategory(p.expenseCategory); setMethod(p.method);
-            if (!description.trim()) setDescription(p.defaultDescription);
-          }} />
-        ) : undefined}
+        sideRail={
+          railItems.length > 0 ? (
+            <DirectExpenseTemplateRail
+              items={railItems}
+              activeId={activePresetId}
+              onPick={(p) => {
+                setActivePresetId(p.id);
+                if (p.mode !== mode) {
+                  dropApproval();
+                  onModeChange(p.mode);
+                }
+                setCategory(p.expenseCategory);
+                setMethod(p.method);
+                if (!description.trim()) setDescription(p.defaultDescription);
+              }}
+            />
+          ) : undefined
+        }
         onSubmitShortcut={() => {
           if (!busy && !pettyBlocked) formRef.current?.requestSubmit();
         }}

@@ -1,10 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Controls,
-  MiniMap,
-  ReactFlow,
-  ReactFlowProvider,
-} from '@xyflow/react';
+import { Controls, MiniMap, ReactFlow, ReactFlowProvider } from '@xyflow/react';
 import { ArrowRightIcon, GitForkIcon, PlayCircleIcon, WorkflowIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, EmptyState, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { ErpLoading } from '@erp/components/ErpLoading';
@@ -58,8 +53,7 @@ function linkedDecisionOf(
   const actionType = node.data.actionType;
   const params = node.data.params ?? {};
   const ruleKey =
-    (actionType === 'business_rule' ? text(params['ruleKey']) : '') ||
-    text(trace['ruleKey']);
+    (actionType === 'business_rule' ? text(params['ruleKey']) : '') || text(trace['ruleKey']);
   if (ruleKey) {
     return {
       kind: 'rule',
@@ -70,8 +64,7 @@ function linkedDecisionOf(
     };
   }
   const tableId =
-    (actionType === 'decision_table' ? text(params['tableId']) : '') ||
-    text(trace['tableId']);
+    (actionType === 'decision_table' ? text(params['tableId']) : '') || text(trace['tableId']);
   if (tableId) {
     return {
       kind: 'table',
@@ -132,7 +125,10 @@ function WorkflowRunPicker({
             {list.data?.runs.map((run) => {
               const active = run.id === activeRunId;
               return (
-                <li key={run.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                <li
+                  key={run.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5"
+                >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <RunStatusChip status={run.status} />
@@ -148,7 +144,11 @@ function WorkflowRunPicker({
                       {run.mode === 'test' ? ' · Test run' : ''}
                     </p>
                   </div>
-                  <Btn size="xs" variant={active ? 'primary' : 'ghost'} onClick={() => onPickRun(run.id)}>
+                  <Btn
+                    size="xs"
+                    variant={active ? 'primary' : 'ghost'}
+                    onClick={() => onPickRun(run.id)}
+                  >
                     {active ? 'Viewing on canvas' : 'View on canvas'}
                   </Btn>
                 </li>
@@ -174,7 +174,7 @@ function WorkflowStepInspector({
   readonly onSelect: (id: string | null) => void;
   readonly onPush: (target: LogicFlowTarget) => void;
 }) {
-  const node = selectedId ? nodes.find((n) => n.id === selectedId) ?? null : null;
+  const node = selectedId ? (nodes.find((n) => n.id === selectedId) ?? null) : null;
   const runSteps = useMemo(() => (run ? buildRunSteps(run) : []), [run]);
 
   if (!node) {
@@ -183,7 +183,8 @@ function WorkflowStepInspector({
         <div>
           <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>Workflow steps</h3>
           <p className={cn(chromeText.xs, 'm-0 mt-0.5 text-ink3')}>
-            Click any step on the canvas to inspect it, or drill directly into its rule or decision tree.
+            Click any step on the canvas to inspect it, or drill directly into its rule or decision
+            tree.
           </p>
         </div>
         <ol className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -199,6 +200,7 @@ function WorkflowStepInspector({
                   className={cn(RADIUS_CTRL, 'border border-edge bg-panel px-2.5 py-2')}
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onSelect(step.id)}
                     className="flex w-full items-center gap-2 text-start"
@@ -213,7 +215,10 @@ function WorkflowStepInspector({
                       </span>
                     </span>
                     {rec && <RunStatusChip status={rec.status} step />}
-                    <ArrowRightIcon className="size-3.5 shrink-0 text-ink3 rtl:rotate-180" aria-hidden="true" />
+                    <ArrowRightIcon
+                      className="size-3.5 shrink-0 text-ink3 rtl:rotate-180"
+                      aria-hidden="true"
+                    />
                   </button>
                   {linked && (
                     <div className="mt-1.5 border-t border-edge pt-1.5">
@@ -267,9 +272,7 @@ function WorkflowStepInspector({
             <h3 className={cn(chromeText.sm, 'm-0 truncate font-semibold text-ink')}>
               {node.data.title || stepKindLabel(kind, node.data)}
             </h3>
-            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-              {stepKindLabel(kind, node.data)}
-            </p>
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{stepKindLabel(kind, node.data)}</p>
           </div>
         </div>
         <Btn size="xs" variant="quiet" onClick={() => onSelect(null)}>
@@ -277,22 +280,23 @@ function WorkflowStepInspector({
         </Btn>
       </div>
 
-      <p className={cn(chromeText.xs, 'm-0 text-ink2')}>
-        {stepSummary(kind, node.data)}
-      </p>
+      <p className={cn(chromeText.xs, 'm-0 text-ink2')}>{stepSummary(kind, node.data)}</p>
 
       {rec && (
         <div className="flex flex-wrap items-center gap-2">
           <RunStatusChip status={rec.status} step />
           {revision > 0 && <Chip tone="default">Version {revision}</Chip>}
-          {rec.error && (
-            <p className={cn(chromeText.xs, 'm-0 w-full text-bad')}>{rec.error}</p>
-          )}
+          {rec.error && <p className={cn(chromeText.xs, 'm-0 w-full text-bad')}>{rec.error}</p>}
         </div>
       )}
 
       {linked && (
-        <div className={cn(RADIUS_CTRL, 'space-y-1.5 border border-[var(--eh-line)] bg-[var(--eh-soft)] p-2.5')}>
+        <div
+          className={cn(
+            RADIUS_CTRL,
+            'space-y-1.5 border border-[var(--eh-line)] bg-[var(--eh-soft)] p-2.5',
+          )}
+        >
           <p className={cn(chromeText.xs, 'm-0 font-medium text-[var(--eh-ink)]')}>
             {linked.kind === 'table'
               ? 'This step evaluates a decision tree / table.'
@@ -368,7 +372,9 @@ export function WorkflowFlowViewer({
     selectedRunId ? getRun(selectedRunId, signal) : Promise.resolve(undefined),
   );
   const workflowId = target.id || runRead.data?.workflowId || '';
-  const needsDoc = !selectedRunId || (runRead.data !== undefined && (runRead.data.definitionEdges?.length ?? 0) === 0);
+  const needsDoc =
+    !selectedRunId ||
+    (runRead.data !== undefined && (runRead.data.definitionEdges?.length ?? 0) === 0);
   const docRead = useErpResource(
     workflowId && needsDoc ? `workflow:doc:${workflowId}` : null,
     (signal) => getWorkflow(workflowId, signal),
@@ -392,11 +398,9 @@ export function WorkflowFlowViewer({
 
   const canvas = useMemo(() => {
     const nodes: readonly BackendNode[] =
-      run && run.definition.length > 0 ? run.definition : doc?.nodes ?? [];
+      run && run.definition.length > 0 ? run.definition : (doc?.nodes ?? []);
     const edges: readonly BackendEdge[] =
-      run && (run.definitionEdges?.length ?? 0) > 0
-        ? run.definitionEdges!
-        : doc?.edges ?? [];
+      run && (run.definitionEdges?.length ?? 0) > 0 ? run.definitionEdges! : (doc?.edges ?? []);
     if (nodes.length === 0) return { nodes: [] as WorkflowNode[], edges: [] };
     try {
       const parsed = backendGraphToCanvas({
@@ -412,10 +416,7 @@ export function WorkflowFlowViewer({
     }
   }, [doc, run]);
 
-  const flags = useMemo(
-    () => buildStepFlags(doc?.issues ?? [], run, null),
-    [doc?.issues, run],
-  );
+  const flags = useMemo(() => buildStepFlags(doc?.issues ?? [], run, null), [doc?.issues, run]);
 
   const flowNodes = useMemo(
     () =>
@@ -456,7 +457,11 @@ export function WorkflowFlowViewer({
           onChange={setTab}
           options={[
             { value: 'flow', label: 'Flow' },
-            { value: 'steps', label: 'Steps', count: canvas.nodes.filter((n) => n.type !== 'note').length },
+            {
+              value: 'steps',
+              label: 'Steps',
+              count: canvas.nodes.filter((n) => n.type !== 'note').length,
+            },
             ...(workflowId ? [{ value: 'runs' as const, label: 'Runs' }] : []),
           ]}
         />
@@ -541,7 +546,10 @@ export function WorkflowFlowViewer({
               </ReactFlowProvider>
             </div>
           </div>
-          <aside aria-label="Selected workflow step" className="min-h-0 overflow-y-auto bg-panel/60">
+          <aside
+            aria-label="Selected workflow step"
+            className="min-h-0 overflow-y-auto bg-panel/60"
+          >
             <WorkflowStepInspector
               nodes={canvas.nodes}
               selectedId={selectedId}

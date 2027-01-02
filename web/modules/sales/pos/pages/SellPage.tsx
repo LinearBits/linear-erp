@@ -53,11 +53,6 @@ const SellOverlays = lazy(() =>
   import('../components/SellOverlays').then((module) => ({ default: module.SellOverlays })),
 );
 
-/**
- * The Precision Retail Cockpit till: auto-launches when one open till is ready
- * or floats the Till Command Dialog; pairs a compact catalog with a high-density
- * cart, Fast Exact Cash, Shift Pulse cash guardrail, and instant F-key workflow.
- */
 export default function SellPage({
   terminalRegisterId,
   station,
@@ -118,7 +113,20 @@ export default function SellPage({
     companyCurrency,
     shownProducts,
   });
-  const { rates, prices, customerName: shopperName, stockOf, taxRates, currency, decimals, promotionsLoading, reloadPromotions, totals, units, estimate } = pricing;
+  const {
+    rates,
+    prices,
+    customerName: shopperName,
+    stockOf,
+    taxRates,
+    currency,
+    decimals,
+    promotionsLoading,
+    reloadPromotions,
+    totals,
+    units,
+    estimate,
+  } = pricing;
   const lineUnits = useLineUnits({ lines, warehouseId: pricing.warehouseId, online });
   const problem = pricing.problem ?? lineUnits.blocked;
   const money = (n: number) => formatMoney(n, currency || undefined);
@@ -190,9 +198,17 @@ export default function SellPage({
   const { receipt, lastSaleId } = checkout;
   useUnsavedChanges(lines.length > 0 && receipt === null, { keptOnLeave: true });
   const inHand = {
-    lines, discount: order.discount, customerId, couponCode, note: order.orderNote,
-    exchangeCredit, table: kitchen.table, ticketIds: kitchen.ticketIds,
-    orderType: kitchen.orderType, salesRepId: order.salesRepId, onlineOrder: order.onlineOrder,
+    lines,
+    discount: order.discount,
+    customerId,
+    couponCode,
+    note: order.orderNote,
+    exchangeCredit,
+    table: kitchen.table,
+    ticketIds: kitchen.ticketIds,
+    orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
   };
   useCartDraft({
     registerId,
@@ -290,6 +306,10 @@ export default function SellPage({
     totals,
   });
 
+  const clearSale = () => {
+    clearCart();
+    keypad.reset();
+  };
   const parking = useSaleParking({
     registerId,
     sessionId,
@@ -298,10 +318,7 @@ export default function SellPage({
       resumeCart(cart);
       keypad.reset();
     },
-    onClear: () => {
-      clearCart();
-      keypad.reset();
-    },
+    onClear: clearSale,
     kitchenBusy: kitchen.firing,
   });
 
@@ -436,10 +453,7 @@ export default function SellPage({
         onSelectTable={kitchen.setTable}
         onClearTable={() => kitchen.setTable(null)}
         onDropCart={(cart) => void parking.drop(cart.id)}
-        onClearCart={() => {
-          clearCart();
-          keypad.reset();
-        }}
+        onClearCart={clearSale}
         onCloseConfirm={() => setConfirming(null)}
         restoreFocusTo={searchRef}
         onFocusSearch={focusSearch}

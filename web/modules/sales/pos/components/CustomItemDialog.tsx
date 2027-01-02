@@ -311,6 +311,7 @@ export function CustomItemDialog({
           <Field dense label="Qty">
             <div className="inline-flex h-9 items-center rounded-[var(--radius)] border border-edge bg-panel">
               <button
+                tabIndex={0}
                 type="button"
                 aria-label="Decrease quantity"
                 onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -322,6 +323,7 @@ export function CustomItemDialog({
                 {qty}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label="Increase quantity"
                 onClick={() => setQty((q) => Math.min(999, q + 1))}
@@ -345,6 +347,7 @@ export function CustomItemDialog({
             </p>
           </div>
           <button
+            tabIndex={0}
             type="button"
             role="switch"
             aria-checked={taxable}
