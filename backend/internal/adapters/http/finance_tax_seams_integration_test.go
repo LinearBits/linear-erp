@@ -4,6 +4,7 @@ package http_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -39,6 +40,7 @@ func (b *financeBooks) wantReturn(step string, report map[string]any, want map[s
 // return of the period it is booked in, or off the next as an adjustment.
 func TestTaxReturnOverBillRatesExpensesAndLaterCredits(t *testing.T) {
 	b := newFinanceBooks(t, permissiveIntegrationAuthPort{})
+	b.exec(b.ctx, `UPDATE companies SET timezone = 'UTC' WHERE tenant_id = $1 AND id = $2`, b.tenantID, b.companyID)
 	supplier := b.create("Vendor", map[string]any{"name": "VAT Supplier"})
 	bill, err := b.fin.Invoices().Create(b.ctx, map[string]any{
 		"invoice_type": "purchase", "status": "sent", "supplier_id": supplier, "invoice_date": "2025-02-12", "items": []any{
@@ -70,8 +72,9 @@ func TestTaxReturnOverBillRatesExpensesAndLaterCredits(t *testing.T) {
 	b.wantBalance("Q2 filed", "1250", "", 0)
 	b.wantBalance("Q2 filed", "2210", "", 58)
 
+	before := time.Now().UTC().Format(time.DateOnly)
 	b.mustCall("cancelExpense", map[string]any{"expense_id": cancelled})
-	today := b.generateReturn("2026-10-01", "2026-12-31")
+	today := b.generateReturn(before, time.Now().UTC().Format(time.DateOnly))
 	b.wantReturn("an expense cancelled since", today, map[string]float64{"tax_paid": -7, "total_purchases": -50, "adjustment_input_tax": 0, "amount_due": 7})
 }
 
