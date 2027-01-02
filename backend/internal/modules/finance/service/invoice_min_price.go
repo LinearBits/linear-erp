@@ -75,6 +75,10 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 	if err != nil {
 		return err
 	}
+	docDecimals := d
+	if fx.Currency != "" {
+		docDecimals = money.Decimals(fx.Currency)
+	}
 	nets := make([]float64, len(items))
 	quantities := make([]float64, len(items))
 	productIDs := make([]string, len(items))
@@ -82,15 +86,15 @@ func (s *DefaultService) checkSalesInvoiceMinPrice(ctx context.Context, doc map[
 		line, _ := item.(map[string]any)
 		quantities[i] = conv.ToFloat64(line["quantity"])
 		productIDs[i] = strings.TrimSpace(conv.AsString(line["product_id"]))
-		gross := money.Round(packs.Gross(line), d)
+		gross := money.Round(packs.Gross(line), docDecimals)
 		discount := conv.ToFloat64(line["discount"])
 		if strings.EqualFold(strings.TrimSpace(conv.AsString(line["discount_type"])), "percent") {
 			discount = gross * discount / 100
 		}
-		nets[i] = money.Round(gross-math.Max(0, discount), d)
+		nets[i] = money.Round(gross-math.Max(0, discount), docDecimals)
 	}
 	if header := conv.ToFloat64(doc["discount"]); header > 0 {
-		nets = docpricing.DiscountedNets(nets, money.ToMinor(header, d), d)
+		nets = docpricing.DiscountedNets(nets, money.ToMinor(header, docDecimals), docDecimals)
 	}
 	var below, reasons []string
 	for i := range items {

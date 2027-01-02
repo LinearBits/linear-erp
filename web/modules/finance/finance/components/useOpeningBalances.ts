@@ -131,7 +131,7 @@ export function useOpeningBalances() {
 
   const save = async () => {
     if (!draft) return null;
-    const built = openingPayload(draft);
+    const built = openingPayload(draft, answer?.currency ?? '');
     if ('problems' in built) {
       setRowProblems(built.problems);
       setError('Some amounts are not numbers. They are marked in their tables.');

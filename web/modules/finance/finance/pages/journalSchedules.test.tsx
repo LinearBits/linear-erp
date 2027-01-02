@@ -254,4 +254,35 @@ describe('a journal that acts by itself', () => {
     expect(screen.queryByLabelText('Repeats')).toBeNull();
     expect(field(/^Reverse it on/)).toBeTruthy();
   });
+
+  it('lets a repeat editor schedule without journalentry:create and hides empty forms on reversed journals', () => {
+    mocks.journals['j1'] = {
+      id: 'j1',
+      status: 'posted',
+      journal_number: 'JE-1',
+      journal_date: '2026-01-31',
+      total_debit: 100,
+      entries: [],
+    };
+    mocks.refused.add('journalentry:create');
+    open('/erp/finance/journal-entry?id=j1');
+    click('Set it up');
+    expect(screen.getByLabelText('Repeats')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Reverse it on/)).toBeNull();
+    cleanup();
+
+    mocks.refused.clear();
+    mocks.refused.add('journalentry:edit');
+    mocks.journals['rev'] = {
+      id: 'rev',
+      status: 'reversed',
+      journal_number: 'JE-2',
+      journal_date: '2026-01-31',
+      auto_reverse_on: '2026-02-01',
+      total_debit: 100,
+      entries: [],
+    };
+    open('/erp/finance/journal-entry?id=rev');
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+  });
 });

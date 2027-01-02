@@ -145,6 +145,8 @@ export default function RecordPaymentPage() {
     readonly error: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [depositBusy, setDepositBusy] = useState(false);
+  const formBusy = saving || depositBusy;
   const [saved, setSaved] = useState(false);
   const dirty =
     !saved &&
@@ -361,8 +363,10 @@ export default function RecordPaymentPage() {
     canAllocate: can('payment:edit'),
     canApplyCredit: can('invoice:edit'),
   });
-  const closePayment = () =>
+  const closePayment = () => {
+    if (formBusy) return;
     leave(mode === 'record' || mode === 'deposit' ? back : erpModulePath('finance', 'receivables'));
+  };
 
   return (
     <ErpPage
@@ -393,14 +397,14 @@ export default function RecordPaymentPage() {
             items={modeTabItems}
             value={mode}
             onChange={(next) => {
-              if (saving) return;
+              if (formBusy) return;
               setMode(next, { push: true });
               setError(null);
               setFieldError(null);
             }}
           />
         }
-        busy={saving}
+        busy={formBusy}
         onClose={closePayment}
       >
         <div className="flex flex-col gap-4">
@@ -422,8 +426,11 @@ export default function RecordPaymentPage() {
               reference={params.get('reference') ?? ''}
               onDocument={(document) => setDeposit({ document, id: '' })}
               onPick={(id) => setDeposit((current) => ({ ...current, id }))}
+              onBusy={setDepositBusy}
               onDirty={setDepositDirty}
-              onCancel={() => leave(back)}
+              onCancel={() => {
+                if (!formBusy) leave(back);
+              }}
               onTaken={() => {
                 setSaved(true);
                 void navigate(back);

@@ -754,3 +754,93 @@ func TestCancelInvoiceRefusedWhileACreditNoteCreditsIt(t *testing.T) {
 		t.Fatalf("cancel after the note was cancelled: %v", err)
 	}
 }
+
+type recordingBankUnmatchRepo struct {
+	*stubFinanceRepo
+	calls []string
+}
+
+func (r *recordingBankUnmatchRepo) LockBankStatementLinesOfJournal(ctx context.Context, tenantID, companyID, journalID string) ([]types.BankStatementLine, error) {
+	r.calls = append(r.calls, tenantID+":"+companyID+":"+journalID)
+	if companyID == "" {
+		return nil, apperr.Validation("company_id required")
+	}
+	return r.stubFinanceRepo.LockBankStatementLinesOfJournal(ctx, tenantID, companyID, journalID)
+}
+
+func TestGenericJournal_RecurringServerFieldsAndVoidingResolvingCompanyScope(t *testing.T) {
+	mock := testutil.NewMockEntityRepository()
+	seedHookAccounts(mock)
+	finance := &recordingBankUnmatchRepo{stubFinanceRepo: &stubFinanceRepo{}}
+	svc, ctx := newHookTestService(t, mock, finance.stubFinanceRepo)
+	finance.entityRepo = svc.Repo()
+	// Swap financeRepo on a clean service using the recording wrapper so bank unmatch captures scope.
+	entityRepo := &stubEntityRepo{CRUDPort: svc.Repo(), finance: finance}
+	reg := pluginkit.NewServiceRegistry()
+	svc = newTestService(depstest.Complete(pluginkit.ServiceDeps{CRUD: entityRepo, Registry: reg, EventBus: events.NewBus(), TxMgr: &stubFinanceTxManager{}}), finance).(*DefaultService)
+	overridePort(svc.deps.Registry, plugincaps.CapInvoiceStock, &recordingInvoiceStock{})
+
+	entries := []any{
+		map[string]any{"account_id": "a1", "debit": 50.0, "credit": 0.0},
+		map[string]any{"account_id": "a2", "debit": 0.0, "credit": 50.0},
+	}
+	draft, err := svc.Journals().Create(ctx, map[string]any{
+		"journal_date":        "2026-03-10",
+		"entries":             entries,
+		"is_recurring":        true,
+		"recurring_frequency": "monthly",
+		"recurring_next_date": "2026-04-10",
+		"recurring_end_date":  "2026-12-31",
+	})
+	if err != nil {
+		t.Fatalf("create draft: %v", err)
+	}
+	id := crud.Stringify(draft["id"])
+	stored, _ := mock.Get(ctx, "JournalEntry", id)
+	for _, f := range []string{"is_recurring", "recurring_frequency", "recurring_next_date", "recurring_end_date"} {
+		if stored[f] != nil {
+			t.Fatalf("client spoofing %s on create must be stripped: %+v", f, stored)
+		}
+	}
+	if _, err := svc.Journals().Update(ctx, id, map[string]any{
+		"is_recurring":        true,
+		"recurring_frequency": "weekly",
+		"recurring_next_date": "2026-03-17",
+		"recurring_end_date":  "2026-06-01",
+	}); err != nil {
+		t.Fatalf("update draft: %v", err)
+	}
+	stored, _ = mock.Get(ctx, "JournalEntry", id)
+	for _, f := range []string{"is_recurring", "recurring_frequency", "recurring_next_date", "recurring_end_date"} {
+		if stored[f] != nil {
+			t.Fatalf("client spoofing %s on update must not stick: %+v", f, stored)
+		}
+	}
+
+	if _, err := svc.PostJournal(ctx, types.PostJournalRequest{JournalID: id}); err != nil {
+		t.Fatalf("post: %v", err)
+	}
+	// Mark journal recurring directly (simulating setJournalRecurrence).
+	if _, err := mock.Update(ctx, "JournalEntry", id, map[string]any{
+		"is_recurring": true, "recurring_frequency": "monthly", "recurring_next_date": "2026-04-10",
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Tenant-wide caller (CompanyID omitted in ctx) voids the manual recurring journal.
+	tenantWideCtx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", UserID: "u1", Role: "admin"})
+	if _, err := svc.Journals().Update(tenantWideCtx, id, map[string]any{"status": "voided"}); err != nil {
+		t.Fatalf("void posted recurring journal from tenant-wide scope: %v", err)
+	}
+	voided, _ := mock.Get(ctx, "JournalEntry", id)
+	if voided["is_recurring"] != false {
+		t.Fatalf("voided journal is_recurring = %v, want false", voided["is_recurring"])
+	}
+	if len(finance.calls) != 1 || finance.calls[0] != "t1:c1:"+id {
+		t.Fatalf("unmatch calls = %v, want [t1:c1:%s]", finance.calls, id)
+	}
+	lines := ledgerLinesFor(t, ctx, mock, id)
+	if len(lines) != 2 || lines[0]["status"] != "voided" || lines[1]["status"] != "voided" {
+		t.Fatalf("ledger lines after void = %+v, want status=voided", lines)
+	}
+}

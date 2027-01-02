@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => {
     };
   };
   const call: { next: (...args: unknown[]) => Promise<unknown> } = { next: async () => ({}) };
+  const create: { next: (...args: unknown[]) => Promise<unknown> } = { next: async () => ({}) };
   const reads = new Map<string, (signal: AbortSignal) => Promise<unknown>>();
   const list = vi.fn(
     async (
@@ -39,7 +40,7 @@ const mocks = vi.hoisted(() => {
       hasMore: false,
     }),
   );
-  return { answers, failing, denied, resource, call, reads, list, enabledModules };
+  return { answers, failing, denied, resource, call, create, reads, list, enabledModules };
 });
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
@@ -53,7 +54,7 @@ vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: (...args: unknown[]) => mocks.call.next(...args),
   listEntities: mocks.list,
   getEntity: async () => ({}),
-  createEntity: async () => ({}),
+  createEntity: (...args: unknown[]) => mocks.create.next(...args),
   updateEntity: async () => ({}),
   erpRequest: async () => ({}),
 }));
@@ -230,6 +231,7 @@ afterEach(() => {
   mocks.reads.clear();
   mocks.list.mockReset();
   mocks.call.next = async () => ({});
+  mocks.create.next = async () => ({});
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
 });
 
@@ -938,6 +940,28 @@ describe('Currencies', () => {
   it('says when the rates were read', () => {
     renderAt(<CurrencyPage />);
     expect(screen.getByText(/Updated/)).toBeTruthy();
+  });
+
+  it('prevents duplicate submissions and locks Cancel while saving a currency', async () => {
+    let settle!: (value: unknown) => void;
+    const createSpy = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    mocks.create.next = createSpy;
+    renderAt(<CurrencyPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add currency' }));
+    fireEvent.change(screen.getByLabelText(/ISO code/), { target: { value: 'GBP' } });
+    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: 'British Pound' } });
+    const form = screen.getByLabelText(/ISO code/).closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
+    settle({});
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

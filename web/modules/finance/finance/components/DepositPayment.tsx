@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Btn, Field, Skeleton } from '@linearbits/sdk/ui';
 import type { DepositDocument } from '@erp/kit/deposits';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -51,6 +51,7 @@ export function DepositPayment({
   reference,
   onDocument,
   onPick,
+  onBusy,
   onDirty,
   onCancel,
   onTaken,
@@ -63,12 +64,18 @@ export function DepositPayment({
   readonly reference: string;
   readonly onDocument: (document: DepositDocument) => void;
   readonly onPick: (id: string) => void;
+  readonly onBusy?: (busy: boolean) => void;
   readonly onDirty: (dirty: boolean) => void;
   readonly onCancel: () => void;
   readonly onTaken: () => void;
 }) {
   const formId = useId();
   const [busy, setBusy] = useState(false);
+  const updateBusy = (next: boolean) => {
+    setBusy(next);
+    onBusy?.(next);
+  };
+  useEffect(() => () => onBusy?.(false), [onBusy]);
   const read = useOrderDeposits(document, id);
   const order = read.data;
   const { label, entity, filter } = DOCUMENTS[document];
@@ -80,7 +87,9 @@ export function DepositPayment({
             label="What the deposit is for"
             options={documents.map((value) => ({ value, label: DOCUMENTS[value].label }))}
             value={document}
-            onChange={onDocument}
+            onChange={(next) => {
+              if (!busy) onDocument(next);
+            }}
           />
         )}
         <Field
@@ -124,13 +133,19 @@ export function DepositPayment({
             order={order}
             accountId={accountId}
             reference={reference}
-            onBusy={setBusy}
+            onBusy={updateBusy}
             onDirty={onDirty}
             onTaken={onTaken}
           />
         )}
         <div className="flex justify-end gap-2 pt-1">
-          <Btn variant="ghost" onClick={onCancel}>
+          <Btn
+            variant="ghost"
+            disabled={busy}
+            onClick={() => {
+              if (!busy) onCancel();
+            }}
+          >
             Cancel
           </Btn>
           <Btn
@@ -138,7 +153,7 @@ export function DepositPayment({
             type="submit"
             form={formId}
             loading={busy}
-            disabled={!order?.can_take}
+            disabled={busy || !order?.can_take}
           >
             {busy ? 'Recording…' : 'Record deposit'}
           </Btn>

@@ -238,7 +238,12 @@ func (s *DefaultService) journalNormalizeUpdate(ctx context.Context, patch map[s
 // keepJournalServerFields puts the stored server-owned fields back over
 // whatever an update sent for them, on a draft and on a posted journal alike.
 func keepJournalServerFields(old, merged map[string]any) {
+	status := lowerStatus(merged["status"])
 	for _, f := range journalServerFields {
+		// Voiding or cancelling clears is_recurring in journalNormalizeUpdate; keep that false.
+		if f == "is_recurring" && (status == "voided" || status == "cancelled") {
+			continue
+		}
 		merged[f] = old[f]
 	}
 	if !journalContentChanged(old, merged) {
@@ -257,8 +262,15 @@ func (s *DefaultService) journalAfterUpdate(ctx context.Context, id string, patc
 // consumers (transaction listings, exports) drop them like the balance
 // queries, which exclude them through the journal's status.
 func (s *DefaultService) markJournalLinesVoided(ctx context.Context, journalID string) error {
-	scope := tenant.FromContext(ctx)
-	lines, err := s.journalLines(ctx, scope.TenantID, scope.CompanyID, journalID)
+	journal, err := hookRow(s.Repo().Get(ctx, "JournalEntry", journalID))
+	if err != nil {
+		return err
+	}
+	resolved, err := tenant.ResolveScope(ctx, crud.Stringify(journal["tenant_id"]), crud.Stringify(journal["company_id"]))
+	if err != nil {
+		return err
+	}
+	lines, err := s.journalLines(ctx, resolved.TenantID, resolved.CompanyID, journalID)
 	if err != nil {
 		return err
 	}
@@ -269,7 +281,7 @@ func (s *DefaultService) markJournalLinesVoided(ctx context.Context, journalID s
 	}
 	// A statement line matched to one of them is unmatched again: the ledger
 	// line no longer counts, so the statement line is not reconciled.
-	return s.unmatchLinesOfJournal(ctx, tenant.ResolvedScope{Scope: scope}, journalID)
+	return s.unmatchLinesOfJournal(ctx, resolved, journalID)
 }
 
 // journalLines are all ledger lines of a journal.

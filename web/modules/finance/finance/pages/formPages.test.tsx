@@ -236,6 +236,27 @@ describe('Deposit on an order', () => {
       (screen.getByRole('button', { name: 'Record deposit' }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
+
+  it('locks Cancel and mode tabs while a deposit submission is in flight', async () => {
+    let settle!: (value: unknown) => void;
+    mocks.answers['sales:deposits:order:so-1'] = ORDER;
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    renderAt(<RecordPaymentPage />, '/erp/finance/page?mode=deposit&order=so-1&account=a1');
+    fireEvent.click(screen.getByRole('button', { name: 'Record deposit' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    fireEvent.click(cancel);
+    expect(location()).toBe('/erp/finance/page?mode=deposit&order=so-1&account=a1');
+    fireEvent.click(screen.getByRole('tab', { name: /Record payment/i }));
+    expect(location()).toContain('mode=deposit');
+    settle({});
+    await waitFor(() => expect(location()).toContain('/erp/finance/payments'));
+  });
 });
 
 describe('Record payment', () => {

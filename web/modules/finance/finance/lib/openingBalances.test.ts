@@ -171,4 +171,17 @@ describe('the draft', () => {
     expect(lineTotals(draft.lines, 2)).toEqual({ debit: 10, credit: 0 });
     expect(documentTotal(draft.documents, 'USD', 2)).toEqual({ total: 6, foreign: 1 });
   });
+
+  it('ignores stale exchange rates on base-currency rows in payloads and CSV export', () => {
+    const draft = openingDraft(set);
+    const staleDoc = { ...draft.documents[0]!, currency: '', rate: 'bad' };
+    const baseNamedDoc = { ...draft.documents[1]!, currency: 'USD', rate: 'bad' };
+    const foreignDoc = draft.documents[2]!;
+    const cleaned = openingPayload(
+      { ...draft, documents: [staleDoc, baseNamedDoc, foreignDoc] },
+      'USD',
+    );
+    expect('payload' in cleaned && cleaned.payload.documents[0]!.rate).toBe(0);
+    expect('payload' in cleaned && cleaned.payload.documents[1]!.rate).toBe(0);
+  });
 });

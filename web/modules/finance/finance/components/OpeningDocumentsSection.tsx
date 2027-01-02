@@ -172,7 +172,10 @@ export function OpeningDocumentsSection({
                 const described = problem
                   ? { 'aria-describedby': problemId, 'aria-invalid': true as const }
                   : {};
-                const foreignRow = Boolean(doc.currency) && doc.currency.toUpperCase() !== base;
+                const normalizedBase = base.trim().toUpperCase();
+                const normalizedCurrency = doc.currency.trim().toUpperCase();
+                const foreignRow =
+                  Boolean(normalizedCurrency) && normalizedCurrency !== normalizedBase;
                 return (
                   <tr key={doc.key} className="border-b border-edge align-top last:border-0">
                     <td className={CELL}>
@@ -261,7 +264,16 @@ export function OpeningDocumentsSection({
                         className="uppercase"
                         placeholder={base}
                         value={doc.currency}
-                        onChange={(e) => patch(doc.key, { currency: e.target.value })}
+                        onChange={(e) => {
+                          const currency = e.target.value;
+                          const norm = currency.trim().toUpperCase();
+                          patch(
+                            doc.key,
+                            !norm || norm === normalizedBase
+                              ? { currency, rate: '' }
+                              : { currency },
+                          );
+                        }}
                       />
                     </td>
                     <td className={CELL}>
