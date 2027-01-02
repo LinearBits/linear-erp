@@ -74,24 +74,36 @@ func TestWorkspaceModuleSelectionAndBootstrap(t *testing.T) {
 				tenantID, optional).Scan(&rows); err != nil || rows != len(optional) {
 				t.Fatalf("workspace has %d optional app rows, want %d: %v", rows, len(optional), err)
 			}
-			scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, Role: "cashier"})
-			summaries, err := bootstrap.loadPluginSummaries(scoped, tenantID, "tenant")
-			if err != nil {
-				t.Fatal(err)
-			}
-			apps := 0
-			for _, module := range summaries {
-				want := true
-				if module.ShopRole == pluginkit.ShopRoleOptional {
-					apps++
-					want = tc.selection == nil || slices.Contains(tc.selection, pluginkit.ModuleCodeFor(module.ID))
+			for _, member := range []tenant.Scope{
+				{Role: "platform_admin"},
+				{Role: "platform_admin", DelegatedPlatformOperator: true},
+				{Role: "tenant_admin", PlatformOwner: true},
+				{Role: "owner"},
+				{Role: "admin"},
+				{Role: "tenant_admin"},
+				{Role: "company_admin"},
+				{Role: "cashier"},
+			} {
+				member.TenantID, member.CompanyID = tenantID, companyID
+				scoped := tenant.WithScope(ctx, member)
+				summaries, err := bootstrap.loadPluginSummaries(scoped, tenantID, "tenant")
+				if err != nil {
+					t.Fatal(err)
 				}
-				if module.Enabled != want {
-					t.Errorf("%s enabled = %v, want %v", module.ID, module.Enabled, want)
+				apps := 0
+				for _, module := range summaries {
+					want := true
+					if module.ShopRole == pluginkit.ShopRoleOptional {
+						apps++
+						want = tc.selection == nil || slices.Contains(tc.selection, pluginkit.ModuleCodeFor(module.ID))
+					}
+					if module.Enabled != want {
+						t.Errorf("%s: %s enabled = %v, want %v", member.Role, module.ID, module.Enabled, want)
+					}
 				}
-			}
-			if apps != len(optional) {
-				t.Fatalf("bootstrap listed %d optional apps, want %d", apps, len(optional))
+				if apps != len(optional) {
+					t.Fatalf("%s: bootstrap listed %d optional apps, want %d", member.Role, apps, len(optional))
+				}
 			}
 		})
 	}

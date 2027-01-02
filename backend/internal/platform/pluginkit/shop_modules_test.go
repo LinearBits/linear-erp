@@ -184,7 +184,9 @@ func TestEveryWorkspaceDefaultsToAllModules(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range []string{tenant.SystemTenantID, "customer-tenant"} {
-		for _, role := range []string{"tenant_admin", "cashier", "viewer"} {
+		for _, role := range []string{
+			"platform_admin", "owner", "admin", "tenant_admin", "company_admin", "setup_admin", "cashier", "viewer",
+		} {
 			ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: id, Role: role})
 			for _, m := range host.Manifests() {
 				on, err := host.IsModuleEnabled(ctx, shopReader{}, id, m.ID)

@@ -363,6 +363,8 @@ There is no separate ERP sign-in when embedded. People use their LinearBits sess
 
 Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
 
+When an operator creates a workspace for someone else, provisioning rejects an operator email with HTTP 409 instead of creating a second account for that address. The platform owner's self-service flow is separate.
+
 ### Sign-in rules of a workspace
 
 A workspace can accept only some ways of signing in to LinearBits (`tenant_erp_security.sign_in_methods`) and ask for a new sign-in after a number of hours (`max_session_hours`). Both are empty at first, and an owner sets them under Access, Security.

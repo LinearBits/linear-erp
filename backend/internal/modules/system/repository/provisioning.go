@@ -144,8 +144,8 @@ func (r *PostgresRepository) ProvisioningOwnerAccount(ctx context.Context, email
 		SELECT EXISTS (
 		  SELECT 1 FROM workspace_members u
 		   WHERE lower(u.email) = $1 AND u.deleted_at IS NULL
-		     AND NOT u.is_platform_operator
-		     AND ((u.tenant_id IS NULL AND u.linearbits_member)
+		     AND (u.is_platform_operator
+		          OR (u.tenant_id IS NULL AND u.linearbits_member)
 		          OR EXISTS (SELECT 1 FROM user_roles op
 		                      WHERE op.member_id = u.id AND op.tenant_id IS NULL
 		                        AND op.role_type = 'platform_admin' AND op.deleted_at IS NULL)))`,
