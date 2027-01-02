@@ -48,15 +48,15 @@ func buildPayrollPreviews(
 // pay items: salary or hours, days off, less unpaid leave. scale is the number of
 // salary months it covers.
 type salaryPay struct {
-	paid       bool
-	hasHourly  bool
-	scale      float64
-	capScale   float64
-	base       float64
-	lines    []types.PayslipLineDTO // what base is made of
-	leave    leaveAdjustment
-	overtime overtimeLines
-	timeOff  timeOffPay
+	paid      bool
+	hasHourly bool
+	scale     float64
+	capScale  float64
+	base      float64
+	lines     []types.PayslipLineDTO // what base is made of
+	leave     leaveAdjustment
+	overtime  overtimeLines
+	timeOff   timeOffPay
 	// through is the last day of the salary; zero when it pays late hours only.
 	through time.Time
 	// hourlyRate is what every hour was paid at; nil for a salary, and when

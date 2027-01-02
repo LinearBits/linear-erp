@@ -144,13 +144,11 @@ func TestCloseTicketKeepsResolution(t *testing.T) {
 }
 
 func TestNormalizeNewTicketCommentRefusesArchivedAndVoidedTicket(t *testing.T) {
-	svc := commentService(t)
-	deps, repo := depstest.Stored(t, "Ticket",
+	deps, _ := depstest.Stored(t, "Ticket",
 		map[string]any{"id": "t-arch", "subject": "Archived", "status": "open", "archived": true},
 		map[string]any{"id": "t-void", "subject": "Voided", "status": "voided", "voided": true},
 	)
-	_ = repo
-	svc = New(deps)
+	svc := New(deps)
 	for _, id := range []string{"t-arch", "t-void"} {
 		err := svc.NormalizeNewTicketComment(asUser("u-1"), map[string]any{"ticket_id": id, "body": "Follow up"})
 		if err == nil {
@@ -217,4 +215,3 @@ func TestOpenedAtBeforeUpdateRespectsOwnRuleOnly(t *testing.T) {
 	}
 	_ = crud.NewCRUDPort(repo)
 }
-

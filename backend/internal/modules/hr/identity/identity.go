@@ -6,6 +6,7 @@ package identity
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -194,7 +195,7 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 			   AND e.deleted_at IS NULL
 			 LIMIT 1`,
 			owner.TenantID, owner.CompanyID, insertEmail,
-		).Scan(&existingByEmailID, &existingUserID); err != nil && err != pgx.ErrNoRows {
+		).Scan(&existingByEmailID, &existingUserID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return "", false, fmt.Errorf("find owner employee by email: %w", err)
 		}
 		if existingByEmailID != "" {

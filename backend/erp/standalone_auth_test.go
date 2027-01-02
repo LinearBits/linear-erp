@@ -125,6 +125,19 @@ func TestStandaloneCoreBrowserSession(t *testing.T) {
 	}
 }
 
+func TestStandaloneCoreAuthOnlyForwardsSessionRoutes(t *testing.T) {
+	core := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("unexpected request to Core")
+	}))
+	defer core.Close()
+	handler := forwardCoreAuth(StandalonePortsConfig{CorePlatformURL: core.URL}, "/api/auth/other")
+	rec := httptest.NewRecorder()
+	handler(rec, httptest.NewRequest(http.MethodPost, "/api/auth/other", nil))
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("unexpected route returned status %d", rec.Code)
+	}
+}
+
 func TestStandaloneCoreAuthLimits(t *testing.T) {
 	t.Parallel()
 	for _, tt := range []struct {

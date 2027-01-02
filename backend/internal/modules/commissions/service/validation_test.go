@@ -176,7 +176,7 @@ func TestNormalizeCommissionRuleUpdate(t *testing.T) {
 				t.Fatalf("expected blank rate removal: %+v", data)
 			}
 		}},
-		"bad rate":        {data: map[string]any{"rate_percent": []string{"x"}}, wantErr: true},
+		"bad rate":                 {data: map[string]any{"rate_percent": []string{"x"}}, wantErr: true},
 		"negative rate":            {data: map[string]any{"rate_percent": -1}, wantErr: true},
 		"over percentage":          {data: map[string]any{"commission_type": "percentage", "rate_percent": 101}, wantErr: true},
 		"empty status":             {data: map[string]any{"status": " "}, wantErr: true},
