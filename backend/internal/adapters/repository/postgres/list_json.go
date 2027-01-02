@@ -132,7 +132,7 @@ func scanJSONRowsWithTotal(rows pgx.Rows) ([]json.RawMessage, int64, error) {
 		if err := rows.Scan(&raw, &total); err != nil {
 			return nil, 0, err
 		}
-		out = append(out, json.RawMessage(append([]byte(nil), raw...)))
+		out = append(out, raw)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, err

@@ -23,28 +23,17 @@ func buildRelationFilter(k string, inVal any, baseIdx int, args []any) (sqlFragm
 	if len(sl) > 500 {
 		return "", args, apperr.BadRequest(fmt.Sprintf("invalid $in value for %s: exceeds 500 values", k))
 	}
-	var fragment strings.Builder
-	fragment.Grow(len(k) + len(" IN ()") + len(sl)*len("$500, "))
-	fragment.WriteString(k)
-	fragment.WriteString(" IN (")
 	newArgs = slices.Grow(args, len(sl))
-	var digits [20]byte
 	for _, one := range sl {
 		if s, ok := one.(string); ok && s == noOwnerColumnID {
 			continue
 		}
-		if len(newArgs) > len(args) {
-			fragment.WriteString(", ")
-		}
-		fragment.WriteByte('$')
-		fragment.Write(strconv.AppendInt(digits[:0], int64(baseIdx+len(newArgs)), 10))
 		newArgs = append(newArgs, one)
 	}
 	if len(newArgs) == len(args) {
 		return "FALSE", args, nil
 	}
-	fragment.WriteByte(')')
-	return fragment.String(), newArgs, nil
+	return sqlbuilder.InList(k, baseIdx+len(args), len(newArgs)-len(args), false), newArgs, nil
 }
 
 // buildNumericFilter appends comparison fragments for $eq, $ne, $gte, $lte, $gt, $lt (and the
