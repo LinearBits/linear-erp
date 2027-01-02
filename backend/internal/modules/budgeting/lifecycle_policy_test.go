@@ -29,3 +29,16 @@ func TestGenericWriteKeepsBudgetLinesDraft(t *testing.T) {
 		t.Fatal("expected locking by a direct update to fail")
 	}
 }
+
+func TestCheckGenericArchive_Budget(t *testing.T) {
+	for _, st := range []string{"draft", "closed"} {
+		if err := entitypolicy.CheckGenericArchive("Budget", map[string]any{"status": st}); err != nil {
+			t.Fatalf("archiving %s budget failed: %v", st, err)
+		}
+	}
+	for _, st := range []string{"pending", "approved"} {
+		if err := entitypolicy.CheckGenericArchive("Budget", map[string]any{"status": st}); err == nil {
+			t.Fatalf("budget in status %s must not archive before close", st)
+		}
+	}
+}

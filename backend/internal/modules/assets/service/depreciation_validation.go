@@ -71,6 +71,13 @@ func normalizeScheduleFields(data map[string]any, isCreate bool) error {
 		return err
 	}
 	entityplugin.NormalizeNullableString(data, "start_date")
+	if raw, ok := data["start_date"]; ok && raw != nil {
+		d, err := entityplugin.ParseDateOnly(raw, "start_date")
+		if err != nil {
+			return err
+		}
+		data["start_date"] = d.Format("2006-01-02")
+	}
 	return nil
 }
 

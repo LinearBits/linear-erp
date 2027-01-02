@@ -10,6 +10,7 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { announce } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
@@ -81,7 +82,7 @@ export default function BudgetVsActualPage() {
   const decimals = currencyMinorUnits(currency);
   const navigate = useNavigate();
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
-  const thisYear = new Date().getFullYear();
+  const thisYear = Number(localIsoDay().slice(0, 4));
   const [rawYear, setRawYear] = useQueryParam('year', '');
   const [budget, setBudget] = useQueryParam('budget', '');
   const [orders, setOrders] = useQueryParam('orders', '');
@@ -127,6 +128,8 @@ export default function BudgetVsActualPage() {
         show,
         query: shownQuery,
         unusedHidden: !showUnused,
+        budgetName: budget ? budgets.get(budget) : undefined,
+        ordersOnly: orders === '1',
       })
     : undefined;
   const openLine = useCallback(

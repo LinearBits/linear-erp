@@ -159,8 +159,11 @@ func (s *Service) depreciateThrough(ctx context.Context, scope tenant.ResolvedSc
 		}
 		for {
 			entry, err := s.postPeriod(txCtx, scope, schedule, asset, &progress, through, 1)
-			if errors.Is(err, errNotDue) || errors.Is(err, errFullyDepreciated) {
+			if errors.Is(err, errNotDue) {
 				return nil
+			}
+			if errors.Is(err, errFullyDepreciated) {
+				return s.closeSchedule(txCtx, schedule)
 			}
 			if err != nil {
 				return err

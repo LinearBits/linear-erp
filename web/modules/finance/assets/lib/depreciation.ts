@@ -39,9 +39,12 @@ export function monthlyCharge(
   if (!(cost > 0) || salvage < 0 || salvage > cost || !(lifeMonths >= 1)) return null;
   if (method !== 'straight_line' && method !== 'declining_balance') return null;
   const round = (n: number) => roundTo(n, decimals);
+  const minorUnit = 1 / 10 ** decimals;
   const base = round(cost - salvage);
+  if (cost > salvage && base === 0) return null;
   const remaining = round(base - alreadyPosted);
   if (remaining <= 0) return { amount: 0, fullyDepreciated: true };
+  if (method === 'straight_line' && base / lifeMonths < minorUnit) return null;
   const remainingMonths = lifeMonths - periodsPosted;
   let charge: number;
   if (method === 'declining_balance') {
@@ -51,6 +54,7 @@ export function monthlyCharge(
     charge = remainingMonths > 0 ? remaining / remainingMonths : remaining;
   }
   charge = round(charge);
+  if (charge <= 0 && remainingMonths > 1 && remaining > minorUnit) return null;
   if (charge <= 0 || remainingMonths <= 1 || charge >= remaining) charge = remaining;
   return { amount: charge, fullyDepreciated: round(alreadyPosted + charge) >= base };
 }
@@ -93,6 +97,8 @@ export function projectSchedule(input: {
   readonly entries: readonly { readonly month: string; readonly amount: number }[];
   /** Decimals of the company currency (2 when not given). */
   readonly decimals?: number | undefined;
+  /** Skip future projection once the schedule is closed or the asset is disposed. */
+  readonly closed?: boolean | undefined;
 }): ScheduleProjection {
   const decimals = input.decimals ?? 2;
   const round = (n: number) => roundTo(n, decimals);
@@ -116,26 +122,28 @@ export function projectSchedule(input: {
   }
   const postedTotal = total;
   let month = posted.length > 0 ? addMonth(posted[posted.length - 1]?.month ?? start, 1) : start;
-  for (let guard = 0; start && guard < 600; guard += 1) {
-    const charge = monthlyCharge(
-      input.method,
-      input.cost,
-      input.salvage,
-      input.lifeMonths,
-      total,
-      months.length,
-      decimals,
-    );
-    if (!charge || charge.amount <= 0) break;
-    total = round(total + charge.amount);
-    months.push({
-      month,
-      charge: charge.amount,
-      bookValue: round(input.cost - total),
-      posted: false,
-    });
-    if (charge.fullyDepreciated) break;
-    month = addMonth(month, 1);
+  if (!input.closed) {
+    for (let guard = 0; start && guard < 600; guard += 1) {
+      const charge = monthlyCharge(
+        input.method,
+        input.cost,
+        input.salvage,
+        input.lifeMonths,
+        total,
+        months.length,
+        decimals,
+      );
+      if (!charge || charge.amount <= 0) break;
+      total = round(total + charge.amount);
+      months.push({
+        month,
+        charge: charge.amount,
+        bookValue: round(input.cost - total),
+        posted: false,
+      });
+      if (charge.fullyDepreciated) break;
+      month = addMonth(month, 1);
+    }
   }
   return {
     months,

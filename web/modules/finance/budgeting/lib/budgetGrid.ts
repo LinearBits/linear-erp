@@ -239,8 +239,11 @@ export function savedMonthsNotice(
 
 /** `amount` at `decimals`, half up: "1.005" at 2 decimals is 1.01, which `Math.round` misses. */
 export function roundAmount(amount: number, decimals: number): number {
-  const shifted = Number(`${amount}e${decimals}`);
-  return Number.isFinite(shifted) ? Number(`${Math.round(shifted)}e-${decimals}`) : amount;
+  const [mantissa, exp = '0'] = amount.toString().split('e');
+  const shifted = Number(`${mantissa}e${Number(exp) + decimals}`);
+  if (!Number.isFinite(shifted)) return amount;
+  const [rm, re = '0'] = Math.round(shifted).toString().split('e');
+  return Number(`${rm}e${Number(re) - decimals}`);
 }
 
 /** `total` split over `count` months to the minor unit; the remainder lands on the last months. */

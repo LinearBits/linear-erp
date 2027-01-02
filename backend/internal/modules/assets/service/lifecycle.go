@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/validate"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -173,6 +174,9 @@ func (s *Service) DisposeAsset(ctx context.Context, req DisposeAssetRequest) (ma
 		return nil, err
 	}
 	proceeds := money.Round(req.Proceeds, decimals)
+	if !validate.NumericFitsScale(proceeds, 10, 4) {
+		return nil, apperr.Validation("proceeds exceed the supported range or precision")
+	}
 	today := s.companyToday(ctx, resolved.CompanyID)
 	date := today
 	if raw := strings.TrimSpace(req.DisposalDate); raw != "" {

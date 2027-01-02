@@ -102,14 +102,19 @@ export function shownLinesNote(
     readonly show: LineShow;
     readonly query: string;
     readonly unusedHidden: boolean;
+    readonly budgetName?: string | undefined;
+    readonly ordersOnly?: boolean | undefined;
   },
 ): string | undefined {
   if (shown >= total) return undefined;
   const query = filters.query.trim();
+  const budgetName = filters.budgetName?.trim();
   const parts = [
     filters.show === 'all' ? '' : SHOWN_HEALTH[filters.show],
+    budgetName ? `in ${budgetName}` : '',
     query ? `matching “${query}”` : '',
     filters.unusedHidden ? 'used lines only' : '',
+    filters.ordersOnly ? 'on order only' : '',
   ].filter(Boolean);
   const note = showingOf(shown, total, 'line');
   return parts.length > 0 ? `${note}: ${formatList(parts)}.` : `${note}.`;

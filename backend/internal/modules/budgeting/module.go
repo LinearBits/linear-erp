@@ -1,6 +1,8 @@
 package budgeting
 
 import (
+	"context"
+
 	budgetingservice "github.com/LinearBits/linear-erp/internal/modules/budgeting/service"
 	budgetingtypes "github.com/LinearBits/linear-erp/internal/modules/budgeting/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
@@ -30,10 +32,30 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			Configurers: map[string]entityplugin.EntityConfigMutator{
 				budgetingtypes.EntityBudgetLine: func(cfg *crud.EntityConfig) {
 					entityplugin.WithCreateUpdateNormalizers(
-						budgetingservice.NormalizeBudgetLineCreate,
-						budgetingservice.NormalizeBudgetLineUpdate,
+						func(ctx context.Context, data map[string]any) error {
+							if err := budgetingservice.NormalizeBudgetLineCreate(ctx, data); err != nil {
+								return err
+							}
+							return svc.RejectArchivedParentBudget(ctx, data)
+						},
+						func(ctx context.Context, data map[string]any) error {
+							if err := budgetingservice.NormalizeBudgetLineUpdate(ctx, data); err != nil {
+								return err
+							}
+							return svc.RejectArchivedParentBudget(ctx, data)
+						},
 					)(cfg)
-					cfg.BeforeUpdate = crud.UpdateHookFromHook(budgetingservice.NormalizeBudgetLineUpdate)
+					cfg.BeforeUpdate = func(ctx context.Context, id string, data map[string]any) error {
+						if err := budgetingservice.NormalizeBudgetLineUpdate(ctx, data); err != nil {
+							return err
+						}
+						if data["budget_id"] == nil && deps.CRUD != nil {
+							if existing, err := deps.CRUD.Get(ctx, budgetingtypes.EntityBudgetLine, id); err == nil && existing != nil {
+								return svc.RejectArchivedParentBudget(ctx, existing)
+							}
+						}
+						return svc.RejectArchivedParentBudget(ctx, data)
+					}
 				},
 			},
 			Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {

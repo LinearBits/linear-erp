@@ -82,7 +82,8 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},
 	// approveBudget and closeBudget move a budget. A generic write may only keep a draft.
-	"budget": {free: statusSet("draft")},
+	// A closed budget may be archived (budgets_guard refuses archiving approved budgets).
+	"budget": {free: statusSet("draft"), archivable: statusSet("closed")},
 	// approveBudgetLine and lockBudgetLine move a line. A generic write may
 	// only keep a draft. An approved line is not returned to draft by a save.
 	"budgetline": {free: statusSet("draft")},

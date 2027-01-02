@@ -82,3 +82,28 @@ func TestPluginSpecFunctionsMatchRegistry(t *testing.T) {
 		}
 	}
 }
+
+func TestRegisterFunctions_rejectsArchivedRecordsAndArchivedParentBudget(t *testing.T) {
+	deps, repo := depstest.Stored(t, "Budget",
+		map[string]any{"id": "b-arch", "name": "Old", "status": "approved", "archived": true},
+	)
+	repo.Seed("BudgetLine",
+		map[string]any{"id": "bl-arch", "budget_id": "b-arch", "name": "Line Arch", "status": "draft", "archived": true},
+		map[string]any{"id": "bl-under-arch", "budget_id": "b-arch", "name": "Line Child", "status": "draft"},
+	)
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(deps))
+
+	for fn, id := range map[string]string{
+		"closeBudget":       "b-arch",
+		"approveBudgetLine": "bl-arch",
+		"lockBudgetLine":    "bl-arch",
+	} {
+		if _, err := reg.Dispatch(context.Background(), fn, json.RawMessage(`{"id":"`+id+`"}`)); err == nil {
+			t.Fatalf("%s on archived %s must fail", fn, id)
+		}
+	}
+	if _, err := reg.Dispatch(context.Background(), "approveBudgetLine", json.RawMessage(`{"id":"bl-under-arch"}`)); err == nil {
+		t.Fatal("approving line under an archived parent budget must fail")
+	}
+}

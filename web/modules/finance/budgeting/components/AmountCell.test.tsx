@@ -73,4 +73,19 @@ describe('AmountCell', () => {
     expect(input.hasAttribute('aria-invalid')).toBe(false);
     expect(onCommit).not.toHaveBeenCalled();
   });
+
+  it('does not re-commit an unchanged draft on blur and resets draft after failed save', () => {
+    const onCommit = vi.fn();
+    const { rerender } = render(cell(false, onCommit));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: '6100 Rent, Jan 2026' });
+    fireEvent.change(input, { target: { value: '250' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+
+    rerender(cell(true, onCommit));
+    rerender(cell(false, onCommit));
+    expect(input.value).toBe('100');
+  });
 });

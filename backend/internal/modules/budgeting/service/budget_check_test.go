@@ -12,6 +12,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
 )
 
@@ -241,5 +242,32 @@ func TestCheckBudget_InventorySymbolChargesItsAccountAndClass(t *testing.T) {
 	req.AccountSymbol = plugincaps.FinishedGoodsInventoryAccount
 	if res, err := checkBudget(context.Background(), store, req, noAlerts); err != nil || res.Checked || len(store.scopes) != 0 {
 		t.Fatalf("finished goods without an account: res=%+v err=%v scopes=%+v", res, err, store.scopes)
+	}
+}
+
+func TestService_CheckBudgetBackfillsScopeAndUsesMinorUnitsForWarning(t *testing.T) {
+	jan := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	dec := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	// 7 * 0.8 = 5.6000000000000005 in IEEE 754 float; committed 2.6 + amount 3.0 == 5.60 must trigger warning!
+	line := budgetLine{ID: "bl1", BudgetID: "b1", Name: "Small", Amount: 7, PeriodStart: jan, PeriodEnd: dec}
+	store := &fakeBudgetStore{
+		mode: "warn", currency: "USD",
+		defaults: defaultBudgetAccounts{Inventory: "inv"},
+		lines:    []budgetLine{line}, pos: 2.6,
+	}
+	outbox := &fakeOutbox{}
+	deps := depstest.Complete(pluginkit.ServiceDeps{Outbox: outbox})
+	svc := &Service{deps: deps, store: store}
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	// Empty TenantID/CompanyID on req: CheckBudget must backfill from ctx for outbox event!
+	res, err := svc.CheckBudget(ctx, plugincaps.BudgetCheckRequest{
+		DocumentType: plugincaps.BudgetDocPurchaseOrder, DocumentID: "po-warn",
+		Date: time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), Amount: 3.0,
+	})
+	if err != nil || !res.Checked {
+		t.Fatalf("CheckBudget failed: res=%+v err=%v", res, err)
+	}
+	if len(outbox.events) != 1 || outbox.events[0].Type != events.BudgetWarning || outbox.events[0].TenantID != "t1" {
+		t.Fatalf("outbox events = %+v, want single budget.warning with backfilled tenant t1", outbox.events)
 	}
 }

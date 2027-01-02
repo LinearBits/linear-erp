@@ -27,8 +27,12 @@ func ApplyEntityActionLocked(
 	}
 	var out map[string]any
 	err := deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
-		if _, _, lockErr := deps.CRUD.ListForUpdate(txCtx, cfg.EntityName, map[string]any{"id": id}, 1, 0); lockErr != nil {
+		rows, _, lockErr := deps.CRUD.ListForUpdate(txCtx, cfg.EntityName, map[string]any{"id": id}, 1, 0)
+		if lockErr != nil {
 			return lockErr
+		}
+		if len(rows) == 0 {
+			return apperr.NotFound(cfg.EntityName, id)
 		}
 		var applyErr error
 		out, applyErr = ApplyEntityAction(txCtx, cfg, id, action)

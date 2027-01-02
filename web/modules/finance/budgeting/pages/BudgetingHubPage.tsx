@@ -14,6 +14,7 @@ import {
 import { areBackendCodesEnabled } from '@linearbits/sdk';
 import { announce, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
+import { localIsoDay } from '@erp/kit/days';
 import { listEntities, type EntityPage } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -59,7 +60,7 @@ export default function BudgetingHubPage() {
   );
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
-  const year = new Date().getFullYear();
+  const year = Number(localIsoDay().slice(0, 4));
   const [showClosed, setShowClosed] = useScreenPref<boolean>('show-closed', true);
 
   const budgets = useErpResource<EntityPage>('entity:Budget:budgeting-hub', (signal) =>

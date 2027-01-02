@@ -3,8 +3,6 @@ package service
 import (
 	"context"
 
-	assetstypes "github.com/LinearBits/linear-erp/internal/modules/assets/types"
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -18,14 +16,10 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 	functions.RegisterTyped(registry, "disposeAsset", svc.DisposeAsset,
 		functions.WithPermission("fixedasset", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "fixedAsset", ReasonKey: "reason"}))
-	// Persist through the CRUD capability (the same store posting reads), in one
-	// transaction with the row locked: a rule of the company can then refuse it
-	// and nothing of it stays.
+	// Persist through the CRUD capability (the same store posting reads), locking
+	// FixedAsset before DepreciationSchedule so activation never deadlocks with disposal.
 	functions.RegisterTyped(registry, "activateDepreciationSchedule", func(ctx context.Context, req functions.LifecycleRequest) (map[string]any, error) {
-		return crud.ApplyEntityActionLocked(ctx, svc.deps, crud.ApplyActionConfig{
-			EntityName: assetstypes.EntityDepreciationSchedule, CRUD: svc.crud,
-			Actions: map[string]crud.ActionFunc{"activate": svc.ActivateDepreciationSchedule},
-		}, req.ID, "activate")
+		return svc.lockAndActivateSchedule(ctx, req.ID)
 	}, functions.WithPermission("depreciationschedule", plugincaps.ActionEdit),
 		functions.WithLifecycle(functions.Lifecycle{Entity: "depreciationSchedule"}))
 	// Posting a period records an entry and its journal; it is not a status

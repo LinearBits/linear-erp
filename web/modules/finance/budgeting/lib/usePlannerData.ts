@@ -85,7 +85,7 @@ export function usePlannerData({
   const reached = monthsReached(year, currentMonth);
   const actual = useErpResource<MonthlyActuals>(
     budgetId && reached > 0 && canSeeActuals
-      ? `fn:getProfitLoss:budgeting:${year}:${reached}`
+      ? `fn:getTrialBalance:budgeting:${year}:${reached}`
       : null,
     (signal) => fetchMonthlyActuals(year, reached, today, signal),
   );

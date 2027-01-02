@@ -158,6 +158,8 @@ describe('budget grid', () => {
     expect(roundAmount(250.999, 2)).toBe(251);
     expect(roundAmount(83.6, 0)).toBe(84);
     expect(roundAmount(1.2345, 3)).toBe(1.235);
+    expect(roundAmount(1e-7, 2)).toBe(0);
+    expect(roundAmount(1e-7, 7)).toBe(1e-7);
     expect(parseCellAmount('')).toBe(0);
     expect(parseCellAmount('1,250.5')).toBe(1250.5);
     expect(parseCellAmount('-4')).toBeNull();

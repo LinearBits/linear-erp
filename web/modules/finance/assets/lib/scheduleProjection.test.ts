@@ -55,6 +55,23 @@ describe('scheduleProjection', () => {
     expect(scheduleProjection(schedule, undefined, { readable: true, entries })).toBeNull();
   });
 
+  it('omits future projections when schedule is posted or asset is disposed', () => {
+    const postedProj = scheduleProjection(
+      { ...schedule, status: 'posted' },
+      asset,
+      { readable: true, entries },
+    );
+    expect(postedProj?.months).toHaveLength(1);
+    expect(postedProj?.months[0]?.posted).toBe(true);
+
+    const disposedProj = scheduleProjection(
+      { ...schedule, status: 'active' },
+      { ...asset, status: 'disposed' },
+      { readable: true, entries },
+    );
+    expect(disposedProj?.months).toHaveLength(1);
+  });
+
   it('projects in the company currency’s decimals, as the server posts them', () => {
     const yen = scheduleProjection(
       { ...schedule, start_date: '2026-01-01' },

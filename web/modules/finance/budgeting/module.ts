@@ -89,6 +89,7 @@ export default defineModule({
       statusTabs: ['draft', 'pending', 'approved', 'closed'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       actions: [
         {
           id: 'approve',
@@ -161,6 +162,7 @@ export default defineModule({
       searchFields: ['name', 'description'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       statusTabs: ['draft', 'approved', 'locked'],
       initialStatus: '',
       actions: [

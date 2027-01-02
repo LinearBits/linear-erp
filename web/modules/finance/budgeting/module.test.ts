@@ -12,4 +12,9 @@ describe('budgeting module', () => {
       expect(isFieldEditable(surface, year, { id: 'b1', status })).toBe(false);
     }
   });
+
+  it('allows archiving budgets and budget lines via entity surfaces', () => {
+    expect(budgeting.entities?.find((s) => s.id === 'budgets')?.allowDelete).toBe(true);
+    expect(budgeting.entities?.find((s) => s.id === 'lines')?.allowDelete).toBe(true);
+  });
 });

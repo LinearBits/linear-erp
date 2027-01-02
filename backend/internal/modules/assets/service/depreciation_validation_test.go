@@ -57,6 +57,8 @@ func TestNormalizeDepreciationScheduleUpdate(t *testing.T) {
 		{name: "clearing the asset", data: map[string]any{"asset_id": " "}, wantErr: true},
 		{name: "nulling the useful life", data: map[string]any{"useful_life_months": nil}, wantErr: true},
 		{name: "invalid status", data: map[string]any{"status": "closed"}, wantErr: true},
+		{name: "invalid start date", data: map[string]any{"start_date": "not-a-date"}, wantErr: true},
+		{name: "valid start date normalized", data: map[string]any{"start_date": "2026-03-15T10:00:00Z"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

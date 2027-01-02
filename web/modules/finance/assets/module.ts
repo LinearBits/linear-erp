@@ -53,6 +53,7 @@ export default defineModule({
       searchFields: ['asset_code', 'name'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       statusTabs: ['draft', 'active', 'disposed'],
       initialStatus: '',
       loadPresets: () => import('./lib/assetPresets').then((m) => m.FIXED_ASSET_PRESETS),
