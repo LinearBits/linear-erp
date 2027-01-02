@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import QuickReceivePage from './QuickReceivePage';
+import ReceiveOrderPage from './ReceiveOrderPage';
 import { OrderLines } from './ReceiveOrderLines';
 
 const api = vi.hoisted(() => ({
@@ -14,6 +15,8 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock('@erp-platform/api/client', () => api);
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCompanyId: () => 'receiving-company',
   useErpCompany: () => ({ currency: 'USD', timezone: 'UTC' }),
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -35,6 +38,54 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
+
+it.each([
+  ['received', 'Choose another order'],
+  ['partially_received', 'Receive more on this order'],
+])(
+  'offers the correct next step for a %s order before the order refreshes',
+  async (status, label) => {
+    const order = { id: 'po-' + status, order_number: 'PO-1', currency: 'USD', status: 'sent' };
+    const product = { id: 'goods-' + status, name: 'Paper', cost_price: 25 };
+    api.listEntities.mockImplementation(async (entity: string) => ({
+      hasMore: false,
+      total: 1,
+      items:
+        entity === 'PurchaseOrder'
+          ? [order]
+          : [
+              {
+                id: 'line',
+                product_id: product.id,
+                quantity: 1,
+                received_quantity: 0,
+                unit_price: 25,
+              },
+            ],
+    }));
+    api.fetchEntitiesById.mockImplementation(async (entity: string) =>
+      entity === 'Product' ? [product] : [],
+    );
+    api.callErpFunction.mockImplementation(async (name: string) =>
+      name === 'getItemUnits'
+        ? { items: [] }
+        : { receipt_number: 'R-1', purchase_order_status: status },
+    );
+    render(
+      <MemoryRouter initialEntries={['/erp/inventory/receive?order=' + order.id]}>
+        <ReceiveOrderPage />
+      </MemoryRouter>,
+    );
+    const submit = await screen.findByRole('button', { name: 'Receive goods' });
+    await waitFor(() => expect(submit).toHaveProperty('disabled', false));
+    fireEvent.click(submit);
+    fireEvent.click(await screen.findByRole('button', { name: label }));
+    const picker = screen.getByRole('combobox', { name: /Purchase order/ });
+    expect(picker).toHaveProperty('value', status === 'received' ? '' : order.id);
+    await waitFor(() => expect(document.activeElement).toBe(picker));
+  },
+);
+
 it.each(['purchase order', 'quick receipt'])(
   'waits for serial tracking before posting a %s',
   async (kind) => {
