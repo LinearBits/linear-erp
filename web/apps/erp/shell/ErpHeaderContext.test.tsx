@@ -97,6 +97,15 @@ describe('ErpHeaderContext', () => {
     expect(screen.queryByRole('button', { name: /Switch company/ })).toBeNull();
   });
 
+  it('marks Apps as the current breadcrumb on the launcher', () => {
+    state.pathname = '/erp/apps';
+    render(<ErpHeaderContext isWorkspacesDirectory={false} />);
+    const nav = screen.getByRole('navigation', { name: 'Workspace breadcrumb' });
+    const apps = within(nav).getByRole('link', { name: 'Apps' });
+    expect(apps.getAttribute('href')).toBe('/erp/apps');
+    expect(apps.getAttribute('aria-current')).toBe('page');
+  });
+
   it('switches workspace and company from slash-separated breadcrumb pickers', () => {
     render(<ErpHeaderContext isWorkspacesDirectory={false} />);
 

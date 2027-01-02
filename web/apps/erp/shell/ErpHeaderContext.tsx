@@ -296,7 +296,12 @@ export function ErpHeaderContext({
 
   const activeModule = findActiveErpModule(pathname);
   const cleanPath = normalizePath(pathname);
-  const moduleHref = activeModule ? resolveModuleScreenHref(activeModule) : ERP_PATHS.workspace;
+  const atApps = cleanPath === ERP_PATHS.apps;
+  const moduleHref = activeModule
+    ? resolveModuleScreenHref(activeModule)
+    : atApps
+      ? ERP_PATHS.apps
+      : ERP_PATHS.workspace;
   const activeScreen = activeModule
     ? moduleScreens(activeModule, can, enabled, viewerAccess.canViewPage)
         .filter((screen) => {
@@ -315,7 +320,7 @@ export function ErpHeaderContext({
     ? !showScreenCrumb &&
       (cleanPath === normalizePath(moduleHref) ||
         cleanPath === normalizePath(erpModulePath(activeModule.id)))
-    : cleanPath === ERP_PATHS.workspace || cleanPath === ERP_PATHS.home;
+    : atApps || cleanPath === ERP_PATHS.workspace || cleanPath === ERP_PATHS.home;
 
   const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
   const pinTarget = activeModule
@@ -367,7 +372,7 @@ export function ErpHeaderContext({
               }
             }}
           >
-            <span className="truncate">{activeModule ? activeModule.title : 'Home'}</span>
+            <span className="truncate">{activeModule?.title ?? (atApps ? 'Apps' : 'Home')}</span>
           </a>
           {showScreenCrumb && activeScreen ? (
             <span className="hidden min-w-0 items-center xl:inline-flex">
