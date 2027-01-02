@@ -1,70 +1,32 @@
-import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightIcon, GitBranchIcon } from 'lucide-react';
+import { ArrowRightIcon, ChevronRightIcon, LayersIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
+import { cn } from '@/lib/utils/cn';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { ERP_PATHS } from '@erp/erpPaths';
-import profQuestHeroArt from './art/hero-prof-quest.webp';
-import type { ErpHeroTrackId } from './ErpDecisionFlowCanvas';
-import { ErpDecisionWorkflowShowcase } from './ErpDecisionWorkflowShowcase';
-import { ErpFeatureGallery } from './ErpFeatureGallery';
-import { ErpModuleExplorer } from './ErpModuleExplorer';
+import { PUBLIC_CATEGORIES, getCategoryIconTint } from './data/categories';
+import { getModulesGroupedByCategory } from './data/modules';
+import { PUBLIC_SOLUTIONS } from './data/solutions';
+import { ErpOperationPreview } from './ErpOperationPreview';
 import {
   DemoRequestPanel,
-  ErpSignedInActionBand,
   PublicSiteFrame,
+  solutionIcon,
   useErpPageTitle,
   useErpSignedIn,
   usePublicWorkspaceAction,
 } from './PublicSiteFrame';
 import './erp-public-site.css';
 
-const LazyErpDecisionFlowCanvas = lazy(() =>
-  Promise.all([import('@xyflow/react/dist/style.css'), import('./ErpDecisionFlowCanvas')]).then(
-    ([, m]) => ({ default: m.ErpDecisionFlowCanvas }),
-  ),
-);
-
-const HERO_TRACKS: readonly {
-  readonly id: ErpHeroTrackId;
-  readonly label: string;
-  readonly tone: 'emerald' | 'amber' | 'coral';
-  readonly caption: string;
-}[] = [
-  {
-    id: 'ledger',
-    label: 'Auto-fill & post',
-    tone: 'emerald',
-    caption:
-      'Passing transactions auto-fill terms and cost centers and post directly to the balanced general ledger.',
-  },
-  {
-    id: 'approval',
-    label: 'Approval gate',
-    tone: 'amber',
-    caption:
-      'High-value orders or overrides pause cleanly at multi-stage approval chains with stand-in delegation.',
-  },
-  {
-    id: 'block',
-    label: 'Refuse & roll back',
-    tone: 'coral',
-    caption:
-      'Policy violations stop inside the transaction with a named 422 rule message—zero partial writes.',
-  },
-];
-
 export function PublicHomePage({ embedded = false }: { readonly embedded?: boolean | undefined }) {
   useErpPageTitle(
-    'Linear ERP — Decision-driven workflows, stock, and finance',
+    'Linear ERP — Stock, sales, and accounting on one ledger',
     !embedded,
-    'Put live decision tables, branching approval chains, and visual workflows in front of every order, till sale, stock move, and payroll run—backed by one double-entry ledger.',
+    'Run point of sale, inventory, purchasing, double-entry finance, and payroll on one database with live approval rules.',
   );
   const { signedIn, loading } = useErpSignedIn();
   const action = usePublicWorkspaceAction();
-  const [activeTrack, setActiveTrack] = useState<ErpHeroTrackId>('ledger');
-
-  const track = HERO_TRACKS.find((item) => item.id === activeTrack) ?? HERO_TRACKS[0]!;
+  const domainGroups = getModulesGroupedByCategory();
 
   return (
     <PublicSiteFrame
@@ -74,20 +36,18 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
     >
       <div className="erp-site">
         <section className="erp-site-hero" aria-labelledby="erp-hero-title">
-          <div className="erp-site-hero__grid-bg" aria-hidden="true" />
           <div className="lb-landing__container erp-site-hero__layout">
             <div>
-              <p className="erp-site-hero__kicker">
-                <GitBranchIcon className="size-3.5" aria-hidden="true" />
-                <span>Linear ERP · Decision-Driven Operations</span>
+              <p className="erp-site-hero__label">
+                <LayersIcon className="size-3.5" aria-hidden="true" />
+                <span>Linear ERP</span>
               </p>
               <h1 id="erp-hero-title" className="erp-site-hero__title">
-                Decisions change dynamically. Operations stay in sync.
+                One system for stock, sales, and books.
               </h1>
-              <p className="lb-hero-lede">
-                Put live decision tables, branching approval chains, and visual workflows in front
-                of every order, till sale, stock move, and payroll run—backed by one double-entry
-                ledger.
+              <p className="erp-site-hero__lede">
+                Run point of sale, inventory, purchasing, double-entry finance, and payroll on one
+                database—with live rules that check every order before it posts.
               </p>
 
               <div className="lb-hero-actions">
@@ -125,100 +85,127 @@ export function PublicHomePage({ embedded = false }: { readonly embedded?: boole
                 )}
               </div>
 
-              <dl className="erp-site-hero__proof">
-                <div className="erp-site-hero__proof-item">
-                  <dt className="erp-site-hero__proof-dt">Decision hooks</dt>
-                  <dd className="erp-site-hero__proof-dd">Every record &amp; action</dd>
-                </div>
-                <div className="erp-site-hero__proof-item">
-                  <dt className="erp-site-hero__proof-dt">Change control</dt>
-                  <dd className="erp-site-hero__proof-dd">2-person approval &amp; rollback</dd>
-                </div>
-                <div className="erp-site-hero__proof-item">
-                  <dt className="erp-site-hero__proof-dt">Modular suites</dt>
-                  <dd className="erp-site-hero__proof-dd">19 module groups · 43 apps</dd>
-                </div>
-                <div className="erp-site-hero__proof-item">
-                  <dt className="erp-site-hero__proof-dt">Isolation</dt>
-                  <dd className="erp-site-hero__proof-dd">PostgreSQL RLS per tenant</dd>
-                </div>
-              </dl>
+              <ul className="erp-site-hero__facts">
+                <li>Double-entry ledger</li>
+                <li>Live approval rules</li>
+                <li>Per-tenant PostgreSQL isolation</li>
+              </ul>
             </div>
 
-            <div className="erp-hero-stage">
-              <div className="erp-hero-stage__frame">
-                <img
-                  src={profQuestHeroArt}
-                  alt="Illustrated guide leaning over the interactive Linear ERP Decision Engine canvas"
-                  width={370}
-                  height={497}
-                  fetchPriority="high"
-                  decoding="async"
-                  className="erp-hero-stage__character"
-                />
-                <figure className="erp-plate erp-plate--canvas m-0">
-                  <div className="erp-plate__canvas">
-                    <Suspense
-                      fallback={
-                        <div className="erp-flow-fallback" role="status">
-                          Loading Decision Engine canvas…
-                        </div>
-                      }
-                    >
-                      <LazyErpDecisionFlowCanvas
-                        activeTrack={activeTrack}
-                        onSelectTrack={setActiveTrack}
-                      />
-                    </Suspense>
-                  </div>
-                  <figcaption className="erp-plate__bar">
-                    <div
-                      className="erp-track-pills"
-                      role="group"
-                      aria-label="Decision engine tracks"
-                    >
-                      {HERO_TRACKS.map((item) => (
-                        <button
-                          key={item.id}
-                          tabIndex={0}
-                          type="button"
-                          aria-pressed={activeTrack === item.id}
-                          data-tone={item.tone}
-                          onClick={() => setActiveTrack(item.id)}
-                          className="erp-track-pill"
-                        >
-                          <span
-                            className={`erp-track-dot erp-track-dot--${item.tone}`}
-                            aria-hidden="true"
-                          />
-                          <span>{item.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                    <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
-                      {track.caption}
-                    </p>
-                  </figcaption>
-                </figure>
+            <ErpOperationPreview />
+          </div>
+        </section>
+
+        <section className="erp-band erp-band--surface" aria-labelledby="erp-modules-heading">
+          <div className="lb-landing__container space-y-6">
+            <div className="erp-section-head">
+              <div>
+                <h2 id="erp-modules-heading" className="erp-section-title">
+                  Six suites, one database
+                </h2>
+                <p className="erp-section-sub">
+                  Enable only the domains you need across retail, operations, finance, people,
+                  service, and automation.
+                </p>
               </div>
+              <Link to={ERP_PATHS.publicProduct} className="erp-inline-link">
+                <span>Full module catalog</span>
+                <ChevronRightIcon className="size-4" aria-hidden="true" />
+              </Link>
+            </div>
+
+            <div className="erp-domain-grid">
+              {domainGroups.map((group) => {
+                const categoryMeta = PUBLIC_CATEGORIES.find((c) => c.key === group.key);
+                const tintClass = getCategoryIconTint(group.key);
+                const LeadIcon = group.modules[0]?.icon ?? LayersIcon;
+                return (
+                  <div key={group.key} className="erp-domain-cell">
+                    <div className="flex items-start gap-3">
+                      <span
+                        className={cn(
+                          'grid size-8 shrink-0 place-items-center rounded-lg border',
+                          tintClass,
+                        )}
+                      >
+                        <LeadIcon className="size-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold text-foreground">{group.label}</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-foreground-light">
+                          {categoryMeta?.blurb ?? group.blurb}
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="erp-domain-links">
+                      {group.modules.map((mod) => (
+                        <li key={mod.id}>
+                          <Link to={`/erp/product/${mod.slug}`} className="erp-domain-link">
+                            <span>{mod.label}</span>
+                            <ChevronRightIcon
+                              className="size-3.5 text-foreground-lighter"
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        <ErpDecisionWorkflowShowcase signedIn={signedIn} />
+        <section className="erp-band" aria-labelledby="erp-industries-heading">
+          <div className="lb-landing__container space-y-6">
+            <div className="erp-section-head">
+              <div>
+                <h2 id="erp-industries-heading" className="erp-section-title">
+                  Built for how you operate
+                </h2>
+                <p className="erp-section-sub">
+                  Pre-configured setups for stores, warehouses, multi-company groups, and service
+                  teams.
+                </p>
+              </div>
+            </div>
 
-        <ErpFeatureGallery />
+            <div className="erp-solutions-grid">
+              {PUBLIC_SOLUTIONS.map((sol) => {
+                const Icon = solutionIcon(sol.slug);
+                return (
+                  <Link
+                    key={sol.slug}
+                    to={`/erp/solutions/${sol.slug}`}
+                    className="erp-solution-row group"
+                  >
+                    <span className="lb-tint-icon--amber grid size-9 shrink-0 place-items-center rounded-lg border">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-sm font-semibold text-foreground group-hover:text-accent">
+                        {sol.title}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-foreground-light">
+                        {sol.subtitle}
+                      </p>
+                    </div>
+                    <ChevronRightIcon
+                      className="size-4 shrink-0 text-foreground-lighter transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </section>
 
-        <ErpModuleExplorer />
-
-        {!loading && (
-          <section className="lb-band lb-band--tight lb-band--surface">
+        {!loading && !signedIn && (
+          <section className="erp-band erp-band--tight erp-band--surface">
             <div className="lb-landing__container">
-              {signedIn ? (
-                <ErpSignedInActionBand heading="Open your Linear ERP workspace" />
-              ) : (
-                <DemoRequestPanel heading="Request a Linear ERP demo" compact />
-              )}
+              <DemoRequestPanel heading="Request a Linear ERP demo" compact />
             </div>
           </section>
         )}

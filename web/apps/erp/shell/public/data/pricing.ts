@@ -25,7 +25,12 @@ export const PRICING_TIERS: PricingTier[] = [
     price: '$5',
     period: 'per month',
     description: 'For one company with up to three users.',
-    features: ['Core ERP modules', 'Up to 3 users', 'Single company', 'Community support'],
+    features: [
+      'Core ERP modules (excludes POS)',
+      'Up to 3 users',
+      'Single company',
+      'Community support',
+    ],
     ctaLabel: 'Get started',
     ctaAction: 'signup',
   },
