@@ -22,7 +22,9 @@ function preferenceReadLimit(path) {
   const key = path.slice('/api/extension-storage/'.length);
   if (/^erp-price-tags\/(?:custom-templates|template-preferences)\.v1$/.test(key)) return 2;
   return Number(
-    key === 'erp-prefs/saved-views.v1' ||
+    key === 'erp-prefs/preferences.v1' ||
+      key === 'erp-prefs/saved-views.v1' ||
+      key === 'erp-dev-tools/bundle.v1' ||
       key === 'erp-docs/bookmarks.v1' ||
       key === 'erp-price-tags/projects.index.v1' ||
       /^erp-knowledge\/bookmarks\.(?:personal|[a-f0-9-]{36})\.(?:default|[a-f0-9-]{36})$/i.test(
@@ -77,13 +79,13 @@ async function signIn(context) {
   return web;
 }
 
-async function sweep(browser, paths, width) {
+async function sweep(browser, paths, width, web, storageState) {
   const context = await browser.newContext({
+    storageState,
     viewport: { width, height: width < 600 ? 844 : 950 },
     serviceWorkers: 'block',
   });
   try {
-    const web = await signIn(context);
     const page = await context.newPage();
     const faults = new Set();
     const pending = new Set();
@@ -196,8 +198,12 @@ const paths = await routes();
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 try {
   console.log('Chrome', browser.version());
+  const session = await browser.newContext();
+  const web = await signIn(session);
+  const storageState = await session.storageState();
+  await session.close();
   for (const width of [1440, 390]) {
-    if (await sweep(browser, paths, width)) process.exitCode = 1;
+    if (await sweep(browser, paths, width, web, storageState)) process.exitCode = 1;
   }
 } finally {
   await browser.close();

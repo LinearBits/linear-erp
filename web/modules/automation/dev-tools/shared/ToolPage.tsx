@@ -8,13 +8,9 @@ import type { ToolFrameProps } from './frame';
 import { subscribeDevToolsCloudHydration, syncDevToolsToCloud } from './storage';
 import type { ToolMeta } from './tools';
 
-/** One tool as an ERP screen: its controls in the page header, its body filling the rest. */
-export function ToolPage({
-  meta,
-  actions,
-  extra,
-  children,
-}: ToolFrameProps & { readonly meta: ToolMeta; readonly extra?: ReactNode }) {
+type ToolPageProps = ToolFrameProps & { readonly meta: ToolMeta; readonly extra?: ReactNode };
+
+export function ToolPage(props: ToolPageProps) {
   useEffect(() => {
     const stopHydration = subscribeDevToolsCloudHydration();
     const onHide = () => syncDevToolsToCloud();
@@ -25,6 +21,10 @@ export function ToolPage({
       syncDevToolsToCloud();
     };
   }, []);
+  return <ToolPageLayout {...props} />;
+}
+
+function ToolPageLayout({ meta, actions, extra, children }: ToolPageProps) {
   return (
     <ErpPage
       size="full"
@@ -69,7 +69,7 @@ export function useReactFlowCss(): boolean {
 /** The page frame while a board's stylesheet loads. */
 export function ToolLoading({ meta }: { readonly meta: ToolMeta }) {
   return (
-    <ToolPage meta={meta} actions={null}>
+    <ToolPageLayout meta={meta} actions={null}>
       <div
         className="flex flex-1 flex-wrap items-center justify-center gap-[var(--erp-section-gap,0.75rem)] p-[var(--hpad,1rem)]"
         aria-busy="true"
@@ -77,6 +77,6 @@ export function ToolLoading({ meta }: { readonly meta: ToolMeta }) {
         <Skeleton className="h-40 w-72" ariaLabel={`Loading ${meta.title}`} />
         <Skeleton className="h-40 w-72" />
       </div>
-    </ToolPage>
+    </ToolPageLayout>
   );
 }
