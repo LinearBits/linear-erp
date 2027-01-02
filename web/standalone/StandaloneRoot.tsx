@@ -115,8 +115,8 @@ function SignInDialog({
           descriptionId={descriptionId}
           description="Use your LinearBits account to access your ERP workspace."
         />
-        <div className="grid gap-3 p-4">
-          <label className="grid gap-1 text-xs font-medium text-ink2">
+        <div className="erp-sign-in-fields grid gap-3 p-4">
+          <label className="grid min-w-0 gap-1 text-xs font-medium text-ink2">
             Email or username
             <TextInput
               name="identifier"
@@ -126,7 +126,7 @@ function SignInDialog({
               readOnly={submitting}
             />
           </label>
-          <label className="grid gap-1 text-xs font-medium text-ink2">
+          <label className="grid min-w-0 gap-1 text-xs font-medium text-ink2">
             Password
             <TextInput
               name="password"
@@ -137,7 +137,7 @@ function SignInDialog({
             />
           </label>
           {error ? (
-            <p role="alert" className="wrap-anywhere text-sm text-bad">
+            <p role="alert" className="col-span-full wrap-anywhere text-sm text-bad">
               {error}
             </p>
           ) : null}
