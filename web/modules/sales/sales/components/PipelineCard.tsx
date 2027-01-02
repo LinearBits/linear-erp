@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClockIcon } from 'lucide-react';
+import { ArrowUpRightIcon, CalendarClockIcon, FileTextIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -69,27 +69,36 @@ export function PipelineCard({
       draggable={false}
       aria-label={`${number}, ${customer}, ${amount}`}
       aria-describedby={date ? dateId : undefined}
-      className={cn(focusRing, 'flex min-w-0 flex-col gap-0.5 rounded')}
+      className={cn(focusRing, 'flex min-w-0 flex-col gap-1.5 rounded [overflow-wrap:anywhere]')}
     >
-      <span className="flex min-w-0 items-baseline gap-2">
-        <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-medium text-ink3')}>
-          {number}
-        </span>
-        <span className={cn(chromeText.sm, 'erp-num shrink-0 font-semibold text-ink')}>
-          {amount}
-        </span>
+      <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
+        <FileTextIcon aria-hidden="true" className="size-3.5 shrink-0" />
+        <bdi>{number}</bdi>
+        <ArrowUpRightIcon
+          aria-hidden="true"
+          className="ms-auto size-3.5 shrink-0 text-ink3 rtl:-scale-x-100"
+        />
       </span>
-      <span className={cn(chromeText.sm, 'truncate text-ink')}>{customer}</span>
+      <span className="mt-1.5 text-[length:clamp(var(--fs-title),8.5cqi,var(--fs-xl))] leading-tight font-semibold text-ink tabular-nums">
+        <bdi>{amount}</bdi>
+      </span>
+      <span className={cn(chromeText.base, 'text-ink')}>
+        <bdi>{customer}</bdi>
+      </span>
       {date && (
         <span
           id={dateId}
           className={cn(
             chromeText.xs,
-            'inline-flex items-center gap-1',
-            date.tone === 'bad' ? 'text-bad' : date.tone === 'warn' ? 'text-warn' : 'text-ink3',
+            'mt-1 inline-flex items-center gap-1.5 self-start rounded-md py-1',
+            date.tone === 'bad'
+              ? 'bg-bad/10 px-2 text-bad'
+              : date.tone === 'warn'
+                ? 'bg-warn/10 px-2 text-warn'
+                : 'text-ink2',
           )}
         >
-          {date.tone && <CalendarClockIcon aria-hidden="true" className="size-3" />}
+          <CalendarClockIcon aria-hidden="true" className="size-3.5 shrink-0" />
           {date.label}
         </span>
       )}
