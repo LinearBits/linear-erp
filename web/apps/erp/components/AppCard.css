@@ -125,7 +125,6 @@
   border-radius: 0.5rem;
   color: var(--text);
   background: var(--surface-200);
-  filter: grayscale(1);
 }
 
 .erp-app-card .erp-app-art > svg {
