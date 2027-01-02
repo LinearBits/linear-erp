@@ -17,10 +17,8 @@
 
 @media screen {
   .erp-page[data-erp-module-home] {
-    --dashboard-gap: clamp(0.5rem, 1cqi, 0.75rem);
-
     & .erp-page__body > [data-slot='page-container'] > .erp-stack {
-      gap: max(var(--erp-section-gap), var(--dashboard-gap));
+      gap: max(var(--erp-section-gap), var(--erp-widget-gap));
     }
 
     & :is(dl, [role='status']):has(> .erp-stat):not(:has(> :not(.erp-stat))),
@@ -28,13 +26,7 @@
       container: erp-figures / inline-size;
       display: flex;
       flex-wrap: wrap;
-      padding: 0;
-      gap: var(--dashboard-gap);
-      border: 0;
-      border-radius: 0;
-      overflow: visible;
-      background: transparent;
-      box-shadow: none;
+      gap: var(--erp-widget-gap);
 
       &:has(> :nth-child(4):last-child) {
         --medium-columns: 2;
@@ -48,7 +40,8 @@
       }
       & > * {
         --columns: 2;
-        flex: 1 1 calc((100% + var(--dashboard-gap)) / var(--columns) - var(--dashboard-gap) - 1px);
+        flex: 1 1
+          calc((100% + var(--erp-widget-gap)) / var(--columns) - var(--erp-widget-gap) - 1px);
         min-inline-size: 0;
         block-size: auto;
         gap: 0.375rem;
@@ -111,9 +104,6 @@
       letter-spacing: normal;
     }
 
-    & .erp-studio-statbar > :not(.erp-studio-stat--active) {
-      background-color: var(--surface-100);
-    }
     & .erp-studio-stat__label {
       flex: 1;
     }
@@ -156,24 +146,11 @@
     }
 
     & .erp-overview-links {
-      gap: var(--dashboard-gap);
       padding: var(--erp-gap);
-      border: 0;
-      background: transparent;
-      overflow: visible;
     }
 
     & .erp-overview-links[data-compact] {
       --link-width: 10rem;
-    }
-
-    & .erp-overview-links > li > a {
-      border: 1px solid var(--border-default);
-      border-radius: var(--erp-card-radius);
-    }
-
-    & .erp-overview-links > li > a:is(:hover, :focus-visible) {
-      border-color: var(--eh-line);
     }
 
     & .erp-section > .erp-section__head {

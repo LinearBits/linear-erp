@@ -572,24 +572,15 @@
 /* ── Stat tiles ──────────────────────────────────────────────────────── */
 
 @media screen {
-  .erp-kpis:has(> .erp-stat):not(:has(> :not(.erp-stat))) {
+  .erp-kpis,
+  :is(dl, [role='status']):has(> .erp-stat):not(:has(> :not(.erp-stat))) {
+    gap: var(--erp-widget-gap);
+  }
+  :is(.erp-kpis, [role='status']):has(> .erp-stat):not(:has(> :not(.erp-stat))) {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
-    gap: 1px;
-    padding: 1px;
-    overflow: hidden;
-    border-radius: var(--erp-card-radius);
-    background: var(--border-default, var(--border));
-    box-shadow: var(--card-shadow, none);
   }
   .erp-kpis > .erp-stat {
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
     background-image: linear-gradient(to bottom, var(--eh-soft, transparent), transparent 70%);
-  }
-  .erp-kpis > .erp-stat:focus-within {
-    z-index: 1;
-    outline-offset: -2px;
   }
   .erp-kpis > .erp-stat:has(a):hover {
     background-color: var(--eh-soft, var(--surface-200));

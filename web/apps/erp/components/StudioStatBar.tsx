@@ -37,10 +37,7 @@ const VALUE_TONE: Record<StudioStatTone, string> = {
 };
 
 /**
- * Supabase-Studio-style compact horizontal hairline metric strip.
- * Zero heavy card shadows: neutral `surface-100` fill, 1px hairline dividers,
- * monospace uppercase labels, and tabular-nums figures. Any item can act as
- * a filter toggle (`onClick` + `active`) or drill-down link (`to`).
+ * Metric cards can act as filter toggles (`onClick` + `active`) or drill-down links (`to`).
  */
 export function StudioStatBar({
   items,
@@ -58,11 +55,11 @@ export function StudioStatBar({
       role="region"
       aria-label={label}
       className={cn(
-        'erp-studio-statbar grid grid-cols-2 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]',
+        'erp-studio-statbar grid grid-cols-2 gap-[var(--erp-widget-gap,0.75rem)] sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]',
         className,
       )}
     >
-      {items.map((item, idx) => {
+      {items.map((item) => {
         const tone = item.tone ?? 'neutral';
         const Icon = item.icon;
         const inner = (
@@ -104,11 +101,10 @@ export function StudioStatBar({
         );
 
         const cellCls = cn(
-          'flex min-w-0 flex-col justify-between border-border-muted px-3 py-2 text-start transition-colors',
-          idx > 0 && 'sm:border-s',
-          idx % 2 === 1 && 'border-s',
-          idx >= 2 && 'border-t sm:border-t-0',
-          item.active && 'erp-studio-stat--active bg-surface-200 ring-1 ring-inset ring-accent/40',
+          'flex min-w-0 flex-col justify-between rounded-[var(--erp-card-radius)] border border-border-default px-3 py-2 text-start transition-colors',
+          item.active
+            ? 'erp-studio-stat--active bg-surface-200 ring-1 ring-inset ring-accent/40'
+            : 'bg-surface-100',
         );
 
         if (item.to) {

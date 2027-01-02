@@ -79,16 +79,11 @@
 .erp-platform-figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 1px;
-  background: var(--border);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: var(--erp-widget-gap, 0.75rem);
 }
 
 .erp-platform-figures .erp-platform-metric {
-  border: 0;
-  border-radius: 0;
+  border-radius: var(--erp-card-radius, var(--radius));
 }
 
 .erp-directory .erp-table td {

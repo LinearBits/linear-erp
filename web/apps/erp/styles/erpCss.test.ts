@@ -26,6 +26,29 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('separates summary cards on every page, including loading and wrapped rows', () => {
+    expect(blocksFor(':root').join()).toContain('--erp-widget-gap: clamp(0.5rem, 1cqi, 0.75rem)');
+    for (const selector of ['.erp-kpis', '.erp-overview', '.erp-metric-strip']) {
+      expect(blocksFor(selector).join()).toContain('gap: var(--erp-widget-gap)');
+    }
+    expect(css).toMatch(/\[role='status'\][^{]+> \.erp-stat[^{]+\{\s*gap: var\(--erp-widget-gap\)/);
+    expect(css).not.toMatch(/\.erp-kpis[^{]*\{[^}]*\bgap:\s*(?:0|1px)\s*;/);
+    expect(blocksFor('.erp-kpis > .erp-stat').join()).not.toMatch(/border(?:-radius)?:\s*0;/);
+  });
+
+  it.each([
+    ['../components/overviewLinks.css', '.erp-overview-links'],
+    ['../../../erpPlatform/console.css', '.erp-platform-figures'],
+    [
+      '../../../modules/sales/price-tags/dashboard/dashboard-workspace.css',
+      '.erp-price-tags .dash-stats',
+    ],
+  ])('keeps %s on the shared widget spacing scale', (file, selector) => {
+    const styles = readCssBundle(fileURLToPath(new URL(file, import.meta.url)));
+    const row = styles.split(`${selector} {`)[1]?.split('}')[0];
+    expect(row).toContain('gap: var(--erp-widget-gap');
+  });
+
   it('sizes module figures within their own row and keeps the compact and regular cards together', () => {
     expect(css).toContain('.erp-page[data-erp-module-home]');
     expect(css).toContain('& .erp-studio-statbar {');

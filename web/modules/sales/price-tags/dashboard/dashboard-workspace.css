@@ -261,13 +261,9 @@
 
 .erp-price-tags .dash-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--erp-widget-gap, var(--pt-s-3));
   margin: 0 0 var(--pt-s-4);
-  overflow: hidden;
-  border: 1px solid var(--pt-line-soft);
-  border-radius: var(--pt-radius);
-  background: var(--pt-line-soft);
 }
 
 .erp-price-tags .dash-stat {
@@ -275,6 +271,9 @@
   flex-direction: column-reverse;
   gap: 2px;
   padding: 10px var(--pt-s-3);
+  border: 1px solid var(--pt-line-soft);
+  border-radius: var(--pt-radius);
+  overflow-wrap: anywhere;
   background: var(--pt-surface);
 }
 
