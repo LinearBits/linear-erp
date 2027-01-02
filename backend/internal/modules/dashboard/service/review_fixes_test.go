@@ -34,14 +34,14 @@ func (a restrictedFieldAuth) StripReadRestrictedFields(_ context.Context, _ stri
 
 type saleItemAuth struct {
 	permissiveDashAuth
-	denySaleItem bool
+	viewResource string
 }
 
 func (a saleItemAuth) CheckPermission(_ context.Context, entity, action string) error {
-	if a.denySaleItem && strings.EqualFold(entity, "SaleItem") && action == plugincaps.ActionView {
-		return apperr.Forbidden("cannot view sale items")
+	if action == plugincaps.ActionView && strings.EqualFold(entity, a.viewResource) {
+		return nil
 	}
-	return nil
+	return apperr.Forbidden("cannot view sale items")
 }
 
 func (a saleItemAuth) DataScopeType(context.Context, string) string { return "own" }
@@ -192,24 +192,25 @@ func TestQueryWidgetData_SaleItemChecksPermissionAndOwnSaleScope(t *testing.T) {
 		TenantID: "tenant-test", CompanyID: "company-test", UserID: "u-own", Role: "staff",
 	})
 
-	svc.auth = saleItemAuth{denySaleItem: true}
-	_, err := svc.QueryWidgetData(ctx, types.QueryWidgetDataRequest{
+	req := types.QueryWidgetDataRequest{
 		TenantID: "tenant-test", CompanyID: "company-test", WidgetTypeKey: "kpi-metric",
 		Config: map[string]any{"entity": "SaleItem", "field": "total", "agg": "sum"},
-	})
-	if !apperr.IsForbidden(err) {
+	}
+	svc.auth = saleItemAuth{}
+	if _, err := svc.QueryWidgetData(ctx, req); !apperr.IsForbidden(err) {
 		t.Fatalf("denied SaleItem query err = %v, want 403", err)
 	}
 
-	svc.auth = saleItemAuth{denySaleItem: false}
-	res, err := svc.QueryWidgetData(ctx, types.QueryWidgetDataRequest{
-		TenantID: "tenant-test", CompanyID: "company-test", WidgetTypeKey: "kpi-metric",
-		Config: map[string]any{"entity": "SaleItem", "field": "total", "agg": "sum"},
-	})
-	if err != nil {
-		t.Fatalf("permitted SaleItem query: %v", err)
-	}
-	if got := res.Data.(map[string]any)["value"]; got != 25.0 {
-		t.Fatalf("own SaleItem sum = %v, want 25.0 (u-other row excluded)", got)
+	for _, resource := range []string{"SaleItem", "sale", "pos"} {
+		t.Run(resource, func(t *testing.T) {
+			svc.auth = saleItemAuth{viewResource: resource}
+			res, err := svc.QueryWidgetData(ctx, req)
+			if err != nil {
+				t.Fatalf("permitted SaleItem query: %v", err)
+			}
+			if got := res.Data.(map[string]any)["value"]; got != 25.0 {
+				t.Fatalf("own SaleItem sum = %v, want 25.0 (u-other row excluded)", got)
+			}
+		})
 	}
 }
