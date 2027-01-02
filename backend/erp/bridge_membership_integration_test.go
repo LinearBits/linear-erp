@@ -16,10 +16,31 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
+
+// The first runtime fills a process-wide registry. Neither it nor the role
+// policy loader may outlive the test pool they query.
+func useOwnRecordServices(t *testing.T) {
+	t.Helper()
+	previousPolicy := platformauth.GetRolePolicyLoaderForInvalidation()
+	t.Cleanup(func() { platformauth.SetRolePolicyLoader(previousPolicy) })
+	previous := crud.DefaultRegistry()
+	crud.SetDefaultRegistryForTest(nil)
+	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
+}
+
+func TestIntegrationRuntimeRestoresRolePolicy(t *testing.T) {
+	before := platformauth.GetRolePolicyLoaderForInvalidation()
+	t.Run("embedded runtime", func(t *testing.T) {
+		openIntegrationRuntime(context.Background(), t)
+		require.NotSame(t, before, platformauth.GetRolePolicyLoaderForInvalidation())
+	})
+	require.Same(t, before, platformauth.GetRolePolicyLoaderForInvalidation())
+}
 
 // openIntegrationRuntime boots the embedded ERP against INTEGRATION_DATABASE_URL
 // (migrated), as Linear Pad mounts it.
@@ -37,11 +58,7 @@ func openIntegrationRuntimeOn(ctx context.Context, t *testing.T, pool *pgxpool.P
 	if os.Getenv("APP_ENCRYPTION_KEY") == "" {
 		t.Setenv("APP_ENCRYPTION_KEY", strings.Repeat("5a", 32))
 	}
-	// A process has one list of record services and the first runtime fills it, so
-	// each runtime here gets its own: another's would write to a closed pool.
-	registered := crud.DefaultRegistry()
-	crud.SetDefaultRegistryForTest(nil)
-	t.Cleanup(func() { crud.SetDefaultRegistryForTest(registered) })
+	useOwnRecordServices(t)
 	rt, err := Open(ctx, Options{
 		AppEnv:           "development",
 		DatabaseURL:      dsn,
@@ -107,6 +124,15 @@ func newWorkspace(ctx context.Context, t *testing.T, pool *pgxpool.Pool, name st
 	tenantID, companyID := uuid.NewString(), uuid.NewString()
 	testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, name, name+" HQ")
 	return tenantID, companyID
+}
+
+func setTenantAppEnabled(ctx context.Context, t *testing.T, pool *pgxpool.Pool, tenantID, app string, enabled bool) {
+	t.Helper()
+	result, err := pool.Exec(ctx, `
+		UPDATE tenant_modules SET enabled = $3, status = CASE WHEN $3 THEN 'active' ELSE 'cancelled' END
+		WHERE tenant_id = $1 AND company_id IS NULL AND module_code = $2 AND deleted_at IS NULL`, tenantID, app, enabled)
+	require.NoError(t, err)
+	require.EqualValues(t, 1, result.RowsAffected(), "expected a workspace setting for %s", app)
 }
 
 func provision(ctx context.Context, rt *Runtime, email, store string) (*ProvisionWorkspaceResult, error) {

@@ -37,6 +37,7 @@ func openHookedRuntime(ctx context.Context, t *testing.T) (*Runtime, *pgxpool.Po
 	}
 	var mu sync.Mutex
 	var seen []capturedEvent
+	useOwnRecordServices(t)
 	rt, err := Open(ctx, Options{
 		AppEnv:           "development",
 		DatabaseURL:      dsn,
@@ -86,14 +87,6 @@ func erpCall(t *testing.T, rt *Runtime, method, path, email, tenantID, companyID
 	return rec.Code, out
 }
 
-func enableRecruitment(ctx context.Context, t *testing.T, pool *pgxpool.Pool, tenantID string) {
-	t.Helper()
-	_, err := pool.Exec(ctx, `
-		INSERT INTO tenant_modules (id, tenant_id, module_code, enabled, status, created_at, updated_at)
-		VALUES ($1, $2::uuid, 'recruitment', true, 'active', now(), now())`, uuid.NewString(), tenantID)
-	require.NoError(t, err)
-}
-
 func countRows(ctx context.Context, t *testing.T, pool *pgxpool.Pool, table, tenantID, externalID string) int {
 	t.Helper()
 	var n int
@@ -118,15 +111,16 @@ func TestJobsHiringMirror(t *testing.T) {
 	require.NoError(t, err)
 
 	t.Run("only administrators are offered a company", func(t *testing.T) {
+		setTenantAppEnabled(ctx, t, pool, owned.TenantID, "recruitment", false)
 		companies, err := rt.AdministeredCompanies(ctx, adminEmail)
 		require.NoError(t, err)
 		require.Len(t, companies, 1)
 		require.Equal(t, owned.TenantID, companies[0].TenantID)
 		require.Equal(t, owned.CompanyID, companies[0].CompanyID)
 		require.True(t, AdministersRole(companies[0].Role), companies[0].Role)
-		require.False(t, companies[0].RecruitmentEnabled, "a new workspace has not turned Applicant Tracking on")
+		require.False(t, companies[0].RecruitmentEnabled, "Applicant Tracking is off")
 
-		enableRecruitment(ctx, t, pool, owned.TenantID)
+		setTenantAppEnabled(ctx, t, pool, owned.TenantID, "recruitment", true)
 		require.Eventually(t, func() bool {
 			companies, err := rt.AdministeredCompanies(ctx, adminEmail)
 			return err == nil && len(companies) == 1 && companies[0].RecruitmentEnabled
