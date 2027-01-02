@@ -54,20 +54,23 @@ describe('receiptShare helpers', () => {
 });
 
 describe('CustomItemDialog', () => {
-  it('applies preset and adds a custom cart line on submit', () => {
+  it('renders a right-hand templates rail, focuses price on pick, and adds a custom cart line', () => {
     const onAdd = vi.fn();
     const onClose = vi.fn();
     render(
-      <CustomItemDialog
-        open
-        currency="USD"
-        defaultTaxRate={10}
-        onAdd={onAdd}
-        onClose={onClose}
-      />,
+      <CustomItemDialog open currency="USD" defaultTaxRate={10} onAdd={onAdd} onClose={onClose} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delivery fee' }));
-    fireEvent.change(screen.getByPlaceholderText('$0.00'), { target: { value: '18.50' } });
+    const rail = screen.getByRole('complementary', { name: 'Templates' });
+    expect(rail).toBeTruthy();
+
+    const deliveryBtn = screen.getByRole('button', { name: /Delivery fee/ });
+    fireEvent.click(deliveryBtn);
+    expect(deliveryBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const priceInput = screen.getByPlaceholderText('$0.00');
+    expect(document.activeElement).toBe(priceInput);
+
+    fireEvent.change(priceInput, { target: { value: '18.50' } });
     fireEvent.click(screen.getByRole('button', { name: /Add ·/ }));
     expect(onAdd).toHaveBeenCalledTimes(1);
     const added = onAdd.mock.calls[0]?.[0];
@@ -76,6 +79,70 @@ describe('CustomItemDialog', () => {
     expect(added.isCustom).toBe(true);
     expect(added.taxable).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('applies tax-free template fields and clears note when switching back to a taxable template', () => {
+    const onAdd = vi.fn();
+    render(
+      <CustomItemDialog open currency="USD" defaultTaxRate={10} onAdd={onAdd} onClose={vi.fn()} />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Customer deposit/ }));
+    const taxSwitch = screen.getByRole('switch');
+    expect(taxSwitch.getAttribute('aria-checked')).toBe('false');
+    expect((screen.getByPlaceholderText('Shown on receipt line…') as HTMLInputElement).value).toBe(
+      'Applied to final balance',
+    );
+
+    // Editing the description clears the active template highlight.
+    const description = screen.getByPlaceholderText('e.g. Same-day courier delivery');
+    fireEvent.change(description, { target: { value: 'Custom retainer' } });
+    expect(
+      screen.getByRole('button', { name: /Customer deposit/ }).getAttribute('aria-pressed'),
+    ).toBe('false');
+
+    // Picking a taxable template resets taxability and note cleanly.
+    fireEvent.click(screen.getByRole('button', { name: /Gift wrap/ }));
+    expect(taxSwitch.getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByPlaceholderText('Shown on receipt line…') as HTMLInputElement).value).toBe(
+      '',
+    );
+
+    // Preserves quantity when switching templates and submits cleanly.
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    fireEvent.click(screen.getByRole('button', { name: /Customer deposit/ }));
+    fireEvent.change(screen.getByPlaceholderText('$0.00'), { target: { value: '25' } });
+    fireEvent.click(screen.getByRole('button', { name: /Add ·/ }));
+    expect(onAdd).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Customer deposit',
+        quantity: 2,
+        listPrice: 25,
+        taxable: false,
+        note: 'Applied to final balance',
+      }),
+    );
+  });
+
+  it('filters templates by search query and category pill', () => {
+    render(
+      <CustomItemDialog
+        open
+        currency="USD"
+        defaultTaxRate={10}
+        onAdd={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Services', exact: true }));
+    expect(screen.getByRole('button', { name: /Alteration/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Delivery fee/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'charity' } });
+    expect(screen.getByRole('button', { name: /Donation/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Gift wrap/ })).toBeNull();
   });
 });
 
@@ -157,4 +224,3 @@ describe('PosCommandPalette & PosShortcutsDialog', () => {
     expect(screen.getByText('⌘K / Ctrl+K')).toBeTruthy();
   });
 });
-
