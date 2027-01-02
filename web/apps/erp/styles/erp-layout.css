@@ -235,6 +235,7 @@
     gap: var(--erp-gap);
   }
   .erp-page__header [data-slot='workspace-page-header-tools'] > div > button {
+    box-shadow: none;
     border: 0;
     background-color: transparent;
   }

@@ -526,9 +526,9 @@
   }
 }
 .erp-segments [aria-pressed='true'] {
-  background: transparent;
-  color: var(--foreground, var(--text));
-  box-shadow: inset 0 -2px 0 var(--foreground, var(--text));
+  background: var(--eh-soft, transparent);
+  color: var(--eh-ink, var(--text));
+  box-shadow: inset 0 -2px 0 var(--eh-ink, var(--text));
 }
 .erp-segments__count {
   background: var(--surface-200, color-mix(in oklab, var(--text) 8%, transparent));
@@ -541,7 +541,7 @@
 /* ── Tables ──────────────────────────────────────────────────────────── */
 
 .erp-table thead {
-  background: var(--surface-75, var(--surface-100, var(--surface-2)));
+  background: color-mix(in oklab, var(--eh-soft, var(--surface-75)) 55%, var(--surface-75));
 }
 .erp-table :is(th, td) + :is(th, td) {
   border-inline-start: 1px solid var(--border-muted, var(--border-default, var(--border)));
@@ -551,13 +551,13 @@
 }
 .erp-table tbody tr[tabindex]:hover,
 .erp-table tbody tr[tabindex]:focus-visible {
-  background: var(--surface-100, var(--surface-2));
+  background: var(--eh-soft, var(--surface-200));
 }
 .erp-table tbody tr[tabindex]:is(:hover, :focus-visible) td:first-child {
-  box-shadow: inset 2px 0 0 var(--accent);
+  box-shadow: inset 2px 0 0 var(--eh-ink, var(--accent));
 }
 [dir='rtl'] .erp-table tbody tr[tabindex]:is(:hover, :focus-visible) td:first-child {
-  box-shadow: inset -2px 0 0 var(--accent);
+  box-shadow: inset -2px 0 0 var(--eh-ink, var(--accent));
 }
 .erp-table td {
   padding-block: var(--erp-cell-y, 0.6rem);

@@ -202,7 +202,7 @@ export function EntityTableToolbar({
             />
           </ScrollFade>
         )}
-        <div className="relative min-w-0 basis-full sm:max-w-sm sm:min-w-44 sm:flex-1">
+        <div className="relative min-w-0 flex-[1_1_8rem] sm:max-w-sm sm:min-w-44">
           <label className="sr-only" htmlFor={searchId}>
             Search {surface.title}
           </label>
@@ -300,231 +300,231 @@ export function EntityTableToolbar({
           <div className="flex min-w-0 max-sm:flex-1 items-center gap-1">
             <ScrollFade className="max-w-full min-w-0 max-sm:flex-1 sm:overflow-visible">
               <div className="inline-flex w-max flex-nowrap items-center gap-0.5 sm:w-auto sm:flex-wrap">
-            <div
-              role="group"
-              aria-label="Layout"
-              className="flex h-7 items-center rounded-[calc(var(--radius)-2px)] border border-border-default bg-surface-75 p-0.5 pointer-coarse:h-11"
-            >
-              {(
-                [
-                  ['table', 'Table', Table2Icon],
-                  ['review', 'Review', PanelRightIcon],
-                  ['cards', 'Cards', LayoutGridIcon],
-                  ...(hasBoard ? ([['board', 'Board', KanbanSquareIcon]] as const) : []),
-                ] as const
-              ).map(([value, label, ModeIcon]) => (
-                <button
-                  tabIndex={0}
-                  key={value}
-                  type="button"
-                  title={`${label} layout`}
-                  aria-label={`${label} layout`}
-                  aria-pressed={mode === value}
-                  onClick={() => onModeChange(value)}
-                  className={cn(
-                    'grid h-full w-6 place-items-center rounded-[calc(var(--radius)-4px)] text-ink3 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:w-11',
-                    mode === value && 'bg-surface-200 text-foreground shadow-xs',
-                  )}
+                <div
+                  role="group"
+                  aria-label="Layout"
+                  className="erp-list-layout flex h-8 items-center rounded-[var(--erp-tile-radius)] border border-border-default bg-surface-75 p-0.5 pointer-coarse:h-11"
                 >
-                  <ModeIcon aria-hidden="true" className="size-3.5" />
-                </button>
-              ))}
-            </div>
-            {mode === 'table' && groupByFields.length > 0 && onGroupByChange && (
-              <ErpMenu
-                label={
-                  groupBy
-                    ? `Grouped by ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
-                    : 'Group rows'
-                }
-                icon={<LayersIcon aria-hidden="true" className="size-3.5" />}
-                text={
-                  groupBy
-                    ? `By ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
-                    : undefined
-                }
-              >
-                {(close) => (
-                  <div className="flex w-48 flex-col gap-0.5">
-                    <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Group by</p>
+                  {(
+                    [
+                      ['table', 'Table', Table2Icon],
+                      ['review', 'Review', PanelRightIcon],
+                      ['cards', 'Cards', LayoutGridIcon],
+                      ...(hasBoard ? ([['board', 'Board', KanbanSquareIcon]] as const) : []),
+                    ] as const
+                  ).map(([value, label, ModeIcon]) => (
                     <button
                       tabIndex={0}
+                      key={value}
                       type="button"
-                      aria-pressed={groupBy === null}
-                      onClick={() => {
-                        onGroupByChange(null);
-                        close();
-                      }}
+                      title={`${label} layout`}
+                      aria-label={`${label} layout`}
+                      aria-pressed={mode === value}
+                      onClick={() => onModeChange(value)}
                       className={cn(
-                        chromeText.sm,
-                        focusRing,
-                        'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
-                        groupBy === null && 'bg-surface-200 font-medium text-foreground',
+                        'grid h-full w-7 place-items-center rounded-[calc(var(--radius)-2px)] text-ink3 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:w-11',
+                        mode === value && 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)] shadow-xs',
                       )}
                     >
-                      None (flat table)
+                      <ModeIcon aria-hidden="true" className="size-3.5" />
                     </button>
-                    {groupByFields.map((field) => (
-                      <button
-                        tabIndex={0}
-                        key={field.key}
-                        type="button"
-                        aria-pressed={groupBy === field.key}
-                        onClick={() => {
-                          onGroupByChange(groupBy === field.key ? null : field.key);
-                          close();
-                        }}
-                        className={cn(
-                          chromeText.sm,
-                          focusRing,
-                          'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
-                          groupBy === field.key && 'bg-surface-200 font-medium text-foreground',
-                        )}
-                      >
-                        {field.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </ErpMenu>
-            )}
-            {(mode !== 'table' || groupBy || narrow) && sortFields.length > 0 && (
-              <ErpMenu
-                label="Sort records"
-                icon={<ArrowDownUpIcon aria-hidden="true" className="size-3.5" />}
-              >
-                {(close) => (
-                  <div className="flex max-h-64 w-56 flex-col overflow-y-auto">
-                    <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Sort by</p>
-                    {options.map(({ value, label }) => (
-                      <button
-                        key={value ?? 'default'}
-                        tabIndex={0}
-                        type="button"
-                        aria-pressed={sort === value}
-                        onClick={() => {
-                          onSort(value);
-                          close();
-                        }}
-                        className={cn(
-                          chromeText.sm,
-                          focusRing,
-                          'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink aria-pressed:bg-surface-200 aria-pressed:font-medium',
-                        )}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </ErpMenu>
-            )}
-            <EntityViewsMenu
-              surfaceKey={surfaceKey}
-              current={current}
-              onApply={onApplySavedSearch}
-            />
-            <CopyButton
-              label="Copy list link"
-              value={new URL(listHref, window.location.href).href}
-              className="size-8 pointer-coarse:size-11"
-            />
-            {mode === 'table' && (
-              <ErpMenu
-                label={`Row density: ${ERP_DENSITY_LABEL[prefs.density]}`}
-                icon={
-                  prefs.density === 'compact' ? (
-                    <Rows3Icon aria-hidden="true" className="size-3.5" />
-                  ) : (
-                    <Rows4Icon aria-hidden="true" className="size-3.5" />
-                  )
-                }
-              >
-                {() => (
-                  <fieldset className="flex flex-col gap-0.5">
-                    <legend className="heading-meta px-1.5 pb-1 text-foreground-lighter">
-                      Row density
-                    </legend>
-                    {ERP_DENSITIES.map((density) => (
-                      <label
-                        key={density}
-                        className={cn(
-                          chromeText.sm,
-                          'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-surface-200',
-                        )}
-                      >
-                        <input
-                          type="radio"
-                          name={`density-${searchId}`}
-                          checked={prefs.density === density}
-                          onChange={() => updateErpPrefs((saved) => ({ ...saved, density }))}
-                          className="accent-accent"
-                        />
-                        {ERP_DENSITY_LABEL[density]}
-                      </label>
-                    ))}
-                  </fieldset>
-                )}
-              </ErpMenu>
-            )}
-            {mode === 'table' && allColumns.length > 1 && (
-              <ErpMenu
-                label="Choose columns"
-                icon={<Columns3Icon aria-hidden="true" className="size-3.5" />}
-              >
-                {() => (
-                  <ColumnMenu
-                    columns={allColumns}
-                    shownColumns={shownFields}
-                    pinnedColumn={prefs.pinnedColumns[surfaceKey]}
-                    hasCustomLayout={Boolean(
-                      (prefs.columnOrder[surfaceKey]?.length ?? 0) > 0 ||
-                      prefs.pinnedColumns[surfaceKey],
+                  ))}
+                </div>
+                {mode === 'table' && groupByFields.length > 0 && onGroupByChange && (
+                  <ErpMenu
+                    label={
+                      groupBy
+                        ? `Grouped by ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
+                        : 'Group rows'
+                    }
+                    icon={<LayersIcon aria-hidden="true" className="size-3.5" />}
+                    text={
+                      groupBy
+                        ? `By ${groupByFields.find((f) => f.key === groupBy)?.label ?? groupBy}`
+                        : undefined
+                    }
+                  >
+                    {(close) => (
+                      <div className="flex w-48 flex-col gap-0.5">
+                        <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Group by</p>
+                        <button
+                          tabIndex={0}
+                          type="button"
+                          aria-pressed={groupBy === null}
+                          onClick={() => {
+                            onGroupByChange(null);
+                            close();
+                          }}
+                          className={cn(
+                            chromeText.sm,
+                            focusRing,
+                            'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
+                            groupBy === null && 'bg-surface-200 font-medium text-foreground',
+                          )}
+                        >
+                          None (flat table)
+                        </button>
+                        {groupByFields.map((field) => (
+                          <button
+                            tabIndex={0}
+                            key={field.key}
+                            type="button"
+                            aria-pressed={groupBy === field.key}
+                            onClick={() => {
+                              onGroupByChange(groupBy === field.key ? null : field.key);
+                              close();
+                            }}
+                            className={cn(
+                              chromeText.sm,
+                              focusRing,
+                              'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink',
+                              groupBy === field.key && 'bg-surface-200 font-medium text-foreground',
+                            )}
+                          >
+                            {field.label}
+                          </button>
+                        ))}
+                      </div>
                     )}
-                    hasHiddenColumns={hidden.size > 0}
-                    onToggle={(key) =>
-                      selectColumns(
-                        hidden.has(key)
-                          ? [...hidden].filter((item) => item !== key)
-                          : [...hidden, key],
+                  </ErpMenu>
+                )}
+                {(mode !== 'table' || groupBy || narrow) && sortFields.length > 0 && (
+                  <ErpMenu
+                    label="Sort records"
+                    icon={<ArrowDownUpIcon aria-hidden="true" className="size-3.5" />}
+                  >
+                    {(close) => (
+                      <div className="flex max-h-64 w-56 flex-col overflow-y-auto">
+                        <p className="heading-meta px-1.5 pb-1 text-foreground-lighter">Sort by</p>
+                        {options.map(({ value, label }) => (
+                          <button
+                            key={value ?? 'default'}
+                            tabIndex={0}
+                            type="button"
+                            aria-pressed={sort === value}
+                            onClick={() => {
+                              onSort(value);
+                              close();
+                            }}
+                            className={cn(
+                              chromeText.sm,
+                              focusRing,
+                              'rounded px-1.5 py-1 text-start text-ink2 hover:bg-surface-200 hover:text-ink aria-pressed:bg-surface-200 aria-pressed:font-medium',
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </ErpMenu>
+                )}
+                <EntityViewsMenu
+                  surfaceKey={surfaceKey}
+                  current={current}
+                  onApply={onApplySavedSearch}
+                />
+                <CopyButton
+                  label="Copy list link"
+                  value={new URL(listHref, window.location.href).href}
+                  className="size-8 pointer-coarse:size-11"
+                />
+                {mode === 'table' && (
+                  <ErpMenu
+                    label={`Row density: ${ERP_DENSITY_LABEL[prefs.density]}`}
+                    icon={
+                      prefs.density === 'compact' ? (
+                        <Rows3Icon aria-hidden="true" className="size-3.5" />
+                      ) : (
+                        <Rows4Icon aria-hidden="true" className="size-3.5" />
                       )
                     }
-                    onReorder={(ordered) =>
-                      updateErpPrefs((saved) => withColumnOrder(saved, surfaceKey, ordered))
-                    }
-                    onPin={(key) =>
-                      updateErpPrefs((saved) => withPinnedColumn(saved, surfaceKey, key))
-                    }
-                    onShowAll={() => selectColumns([])}
-                    onResetLayout={() =>
-                      updateErpPrefs((saved) => withColumnsReset(saved, surfaceKey))
-                    }
-                  />
+                  >
+                    {() => (
+                      <fieldset className="flex flex-col gap-0.5">
+                        <legend className="heading-meta px-1.5 pb-1 text-foreground-lighter">
+                          Row density
+                        </legend>
+                        {ERP_DENSITIES.map((density) => (
+                          <label
+                            key={density}
+                            className={cn(
+                              chromeText.sm,
+                              'flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 hover:bg-surface-200',
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name={`density-${searchId}`}
+                              checked={prefs.density === density}
+                              onChange={() => updateErpPrefs((saved) => ({ ...saved, density }))}
+                              className="accent-accent"
+                            />
+                            {ERP_DENSITY_LABEL[density]}
+                          </label>
+                        ))}
+                      </fieldset>
+                    )}
+                  </ErpMenu>
                 )}
-              </ErpMenu>
-            )}
-            <EntityStarterToolbarButton surface={surface} />
-            {automationAccess.any && (
-              <button
-                tabIndex={0}
-                type="button"
-                title="Rules, workflows and approvals that act on these records"
-                aria-label={`Automations for ${surface.title.toLowerCase()}`}
-                onClick={onOpenAutomations}
-                className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[12px] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
-              >
-                <WorkflowIcon aria-hidden="true" className="size-3.5" />
-                <span className="max-sm:sr-only">Automations</span>
-              </button>
-            )}
-            </div>
-          </ScrollFade>
-          <DownloadResultsButton
-            title={surface.title}
-            disabled={emptyExport}
-            busy={exporting}
-            onExport={(format) => void onExportCsv(undefined, format)}
-          />
+                {mode === 'table' && allColumns.length > 1 && (
+                  <ErpMenu
+                    label="Choose columns"
+                    icon={<Columns3Icon aria-hidden="true" className="size-3.5" />}
+                  >
+                    {() => (
+                      <ColumnMenu
+                        columns={allColumns}
+                        shownColumns={shownFields}
+                        pinnedColumn={prefs.pinnedColumns[surfaceKey]}
+                        hasCustomLayout={Boolean(
+                          (prefs.columnOrder[surfaceKey]?.length ?? 0) > 0 ||
+                          prefs.pinnedColumns[surfaceKey],
+                        )}
+                        hasHiddenColumns={hidden.size > 0}
+                        onToggle={(key) =>
+                          selectColumns(
+                            hidden.has(key)
+                              ? [...hidden].filter((item) => item !== key)
+                              : [...hidden, key],
+                          )
+                        }
+                        onReorder={(ordered) =>
+                          updateErpPrefs((saved) => withColumnOrder(saved, surfaceKey, ordered))
+                        }
+                        onPin={(key) =>
+                          updateErpPrefs((saved) => withPinnedColumn(saved, surfaceKey, key))
+                        }
+                        onShowAll={() => selectColumns([])}
+                        onResetLayout={() =>
+                          updateErpPrefs((saved) => withColumnsReset(saved, surfaceKey))
+                        }
+                      />
+                    )}
+                  </ErpMenu>
+                )}
+                <EntityStarterToolbarButton surface={surface} />
+                {automationAccess.any && (
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    title="Rules, workflows and approvals that act on these records"
+                    aria-label={`Automations for ${surface.title.toLowerCase()}`}
+                    onClick={onOpenAutomations}
+                    className="erp-tool inline-flex h-7 items-center gap-1 rounded-[calc(var(--radius)-2px)] border border-transparent bg-surface-100/80 px-2 text-[12px] font-medium text-ink2 transition-colors hover:border-border-control hover:bg-surface-200 hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:outline-none pointer-coarse:h-11"
+                  >
+                    <WorkflowIcon aria-hidden="true" className="size-3.5" />
+                    <span className="max-sm:sr-only">Automations</span>
+                  </button>
+                )}
+              </div>
+            </ScrollFade>
+            <DownloadResultsButton
+              title={surface.title}
+              disabled={emptyExport}
+              busy={exporting}
+              onExport={(format) => void onExportCsv(undefined, format)}
+            />
           </div>
         </div>
         {onCreate && (

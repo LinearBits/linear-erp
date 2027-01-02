@@ -136,18 +136,28 @@
   margin-block-end: 0.625rem;
 }
 
-@container erp-home-pulse (min-width: 27rem) and (width < 54.625rem) {
+@container erp-home-pulse (min-width: 20rem) and (width < 54.625rem) {
   .erp-home-pulse__grid:has(> :nth-child(4):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container erp-home-pulse (min-width: 27rem) and (width < 40.75rem) {
+@container erp-home-pulse (min-width: 20rem) and (width < 40.75rem) {
   .erp-home-pulse__grid:has(> :nth-child(3):last-child) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .erp-home-pulse__grid:has(> :nth-child(3):last-child) > :last-child {
     grid-column: 1 / -1;
+  }
+}
+
+@container erp-home-pulse (width < 27rem) {
+  .erp-home-pulse__grid .erp-card {
+    padding: var(--erp-gap) var(--erp-panel-pad);
+    gap: var(--erp-gap);
+  }
+  .erp-home-pulse__grid .erp-chip {
+    display: none;
   }
 }
 

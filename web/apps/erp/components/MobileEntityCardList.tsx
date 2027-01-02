@@ -114,7 +114,7 @@ export function MobileEntityCardList({
                 : undefined
             }
             className={cn(
-              'erp-card-rich flex h-full flex-col gap-1.5 rounded-[var(--erp-card-radius)] border border-s-[3px] border-edge bg-panel p-3',
+              'erp-card-rich flex h-full flex-col gap-1 rounded-[var(--erp-card-radius)] border border-s-[3px] border-edge bg-panel p-[var(--erp-panel-pad)]',
               TONE_RULE[tone],
               ticked && 'bg-[var(--eh-soft)]',
             )}
@@ -135,12 +135,15 @@ export function MobileEntityCardList({
                 tabIndex={0}
                 type="button"
                 onClick={() => onOpenDetail(record)}
-                className={cn(focusRing, 'min-w-0 flex-1 rounded text-start')}
+                className={cn(
+                  focusRing,
+                  'flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 rounded text-start',
+                )}
               >
-                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
+                <span className={cn(chromeText.sm, 'min-w-0 truncate font-semibold text-ink')}>
                   {title}
                 </span>
-                <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="flex flex-wrap items-center gap-1.5">
                   {statusField && statusVal && (
                     <FieldValue field={statusField} record={record} context={context} />
                   )}
@@ -168,7 +171,7 @@ export function MobileEntityCardList({
             </div>
 
             {metaFields.length > 0 && (
-              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-edge/60 pt-2">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-edge/60 pt-1.5">
                 {metaFields.map((field) => (
                   <div key={field.key} className="min-w-0">
                     <dt className={cn(chromeText.xs, 'truncate text-ink3')}>{field.label}</dt>

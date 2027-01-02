@@ -224,7 +224,10 @@ export function ErpPage({
         title={title}
         subtitle={showLedes ? description : undefined}
         titleAccessory={meta}
-        identityClassName={cn('sm:flex-nowrap', meta ? 'sm:basis-auto' : undefined)}
+        identityClassName={cn(
+          'flex-nowrap gap-x-1.5 sm:gap-x-2.5',
+          meta ? 'sm:basis-auto' : undefined,
+        )}
         tabs={tabs}
         activeTab={activeTab}
         onTabChange={onTabChange}
@@ -240,7 +243,11 @@ export function ErpPage({
                 aria-label={`Cycle density (currently ${ERP_DENSITY_LABEL[density]})`}
                 title={`Density: ${ERP_DENSITY_LABEL[density]} (Shift D)`}
                 onClick={() => updateErpPrefs((p) => ({ ...p, density: nextDensity(p.density) }))}
-                className={cn(HEADER_BUTTON, density === 'compact' && 'text-foreground')}
+                className={cn(
+                  HEADER_BUTTON,
+                  'max-sm:hidden',
+                  density === 'compact' && 'text-foreground',
+                )}
               >
                 {density === 'compact' ? (
                   <Rows3Icon aria-hidden="true" className="size-4" />

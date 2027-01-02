@@ -40,7 +40,7 @@ export function PastDuePanel({
         <Skeleton className="h-32 w-full" />
       ) : rows.length === 0 ? (
         <EmptyState
-          className="py-6"
+          layout="inline"
           icon={<AlarmClockIcon />}
           title="Nothing past due"
           hint={
