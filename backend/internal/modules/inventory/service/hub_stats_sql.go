@@ -16,22 +16,12 @@ type inventoryHubSQLStats struct {
 	Incomplete bool
 }
 
-// queryInventoryHubSQLStats counts the hub figures. products is catalog's
+// queryInventoryHubSQLStatsForBranches counts the hub figures. products is catalog's
 // census of the company's live products (catalog.stock_facts): it gives the
 // product total and the products that track inventory, whose stock decides
 // which are out of stock. stocked is catalog's sellable stock items with their
 // thresholds (catalog.stock_facts StockedItems), the items checked for low
 // stock.
-func queryInventoryHubSQLStats(
-	ctx context.Context,
-	pool db.Pool,
-	tenantID, companyID, warehouseID string,
-	products plugincaps.ProductCensus,
-	stocked []plugincaps.StockedItem,
-) (inventoryHubSQLStats, error) {
-	return queryInventoryHubSQLStatsForBranches(ctx, pool, tenantID, companyID, warehouseID, nil, products, stocked)
-}
-
 func queryInventoryHubSQLStatsForBranches(
 	ctx context.Context,
 	pool db.Pool,

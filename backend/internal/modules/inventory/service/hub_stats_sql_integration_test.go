@@ -60,7 +60,7 @@ func TestInventoryHubSQLStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stats, err := queryInventoryHubSQLStats(ctx, pool, tenantID, companyID, "", census, stocked)
+	stats, err := queryInventoryHubSQLStatsForBranches(ctx, pool, tenantID, companyID, "", nil, census, stocked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +71,7 @@ func TestInventoryHubSQLStats(t *testing.T) {
 
 	// With a warehouse filter the count keeps the low products that warehouse
 	// stocks: mug, not soap, which has no stock row.
-	inMain, err := queryInventoryHubSQLStats(ctx, pool, tenantID, companyID, wh, census, stocked)
+	inMain, err := queryInventoryHubSQLStatsForBranches(ctx, pool, tenantID, companyID, wh, nil, census, stocked)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestInventoryHubSQLStats(t *testing.T) {
 	}
 
 	// Without catalog there are no items, so nothing is low.
-	bare, err := queryInventoryHubSQLStats(ctx, pool, tenantID, companyID, "", census, nil)
+	bare, err := queryInventoryHubSQLStatsForBranches(ctx, pool, tenantID, companyID, "", nil, census, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

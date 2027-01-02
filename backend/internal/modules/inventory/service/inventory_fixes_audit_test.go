@@ -28,9 +28,9 @@ import (
 
 type inBoundGuardCRUD struct {
 	plugincaps.CRUDPort
-	t          *testing.T
-	lockOrder  []string
-	maxSeenIn  int
+	t         *testing.T
+	lockOrder []string
+	maxSeenIn int
 }
 
 func (g *inBoundGuardCRUD) assertInBound(filters map[string]any) {
@@ -290,17 +290,17 @@ func TestPostAssemblyJournal_BalancesMakeAndUndoImbalance(t *testing.T) {
 
 	assertBalanced("made under", assemblyJournal{
 		key: "k1", reference: assemblyReference, id: "a1", number: "A1", description: "Make",
-		parts: []types.StockUpdateItem{{ProductID: "part", QuantityChange: -1, UnitCost: 10}},
+		parts:      []types.StockUpdateItem{{ProductID: "part", QuantityChange: -1, UnitCost: 10}},
 		partsValue: 10.00, finished: "fin", finishedValue: 9.99, made: true,
 	}, 0.01, 0)
 	assertBalanced("made over", assemblyJournal{
 		key: "k2", reference: assemblyReference, id: "a2", number: "A2", description: "Make",
-		parts: []types.StockUpdateItem{{ProductID: "part", QuantityChange: -1, UnitCost: 10}},
+		parts:      []types.StockUpdateItem{{ProductID: "part", QuantityChange: -1, UnitCost: 10}},
 		partsValue: 10.00, finished: "fin", finishedValue: 10.01, made: true,
 	}, 0, 0.01)
 	assertBalanced("undone variance", assemblyJournal{
 		key: "k3", reference: assemblyUndoReference, id: "a3", number: "A3", description: "Undo",
-		parts: []types.StockUpdateItem{{ProductID: "part", QuantityChange: 1, UnitCost: 10}},
+		parts:      []types.StockUpdateItem{{ProductID: "part", QuantityChange: 1, UnitCost: 10}},
 		partsValue: 10.00, finished: "fin", finishedValue: 12.00, made: false,
 	}, 2.00, 0)
 }
@@ -340,8 +340,8 @@ type countCompareFloatRow struct {
 	val  float64
 }
 
-func (r *countCompareFloatRow) Close()                         {}
-func (r *countCompareFloatRow) Err() error                     { return nil }
+func (r *countCompareFloatRow) Close()                                       {}
+func (r *countCompareFloatRow) Err() error                                   { return nil }
 func (r *countCompareFloatRow) FieldDescriptions() []pgconn.FieldDescription { return nil }
 func (r *countCompareFloatRow) Next() bool {
 	if r.done {

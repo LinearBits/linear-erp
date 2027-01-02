@@ -159,13 +159,14 @@ func (s *DefaultService) compareWithBooks(ctx context.Context, tx db.DBTX, resol
 	// sales/transfers lock in the same order without deadlocking.
 	var tracked []stockMutationCommand
 	var serials []string
-	for i, key := range keys {
+	for i, line := range lines {
+		key := keys[i]
 		t := tracking[key]
 		if t.serial || t.batch {
 			tracked = append(tracked, stockMutationCommand{ProductID: key.ProductID, VariantID: key.VariantID, WarehouseID: warehouseID})
 		}
 		if t.serial {
-			serials = append(serials, storedSerials(lines[i])...)
+			serials = append(serials, storedSerials(line)...)
 		}
 	}
 	if _, err := s.lockSerials(ctx, resolved, serials); err != nil {

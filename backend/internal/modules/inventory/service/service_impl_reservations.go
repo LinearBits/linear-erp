@@ -494,32 +494,37 @@ func (s *DefaultService) settleReservationHolds(
 		if remaining <= 0 {
 			break
 		}
-		before, err := conv.ToSingleMap(holds[i])
-		if err != nil {
-			return err
+		hold := &holds[i]
+		var before map[string]any
+		if usedUp {
+			var err error
+			before, err = conv.ToSingleMap(*hold)
+			if err != nil {
+				return err
+			}
 		}
-		take := math.Min(holds[i].Quantity, remaining)
+		take := math.Min(hold.Quantity, remaining)
 		remaining = money.Round(remaining-take, money.MaxDecimals)
-		holds[i].UpdatedAt = now
-		left := money.Round(holds[i].Quantity-take, money.MaxDecimals)
+		hold.UpdatedAt = now
+		left := money.Round(hold.Quantity-take, money.MaxDecimals)
 		if left > 0 {
-			holds[i].Quantity = left
+			hold.Quantity = left
 		} else {
-			holds[i].Status = status
-			holds[i].ReleasedAt = &now
+			hold.Status = status
+			hold.ReleasedAt = &now
 		}
-		after, err := conv.ToSingleMap(holds[i])
+		after, err := conv.ToSingleMap(*hold)
 		if err != nil {
 			return err
 		}
-		saved, err := s.reservations.Update(write, holds[i].ID, after)
+		saved, err := s.reservations.Update(write, hold.ID, after)
 		if err != nil {
 			return err
 		}
 		if !usedUp {
 			continue
 		}
-		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "StockReservation", holds[i].ID, before, saved); err != nil {
+		if err := crud.PublishUpdated(rulehooks.Settled(ctx), "StockReservation", hold.ID, before, saved); err != nil {
 			return err
 		}
 	}
