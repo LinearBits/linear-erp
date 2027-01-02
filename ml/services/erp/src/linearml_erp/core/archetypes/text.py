@@ -171,9 +171,7 @@ class TextClassifierTask(BaseTask):
         else:
             n_classes = self._configured_num_classes()
         id_to_label = (
-            {int(idx): lbl for lbl, idx in self._label_to_id.items()}
-            if self._label_to_id
-            else None
+            {int(idx): lbl for lbl, idx in self._label_to_id.items()} if self._label_to_id else None
         )
         if n_classes <= 2:
             prob = preds.ravel()
