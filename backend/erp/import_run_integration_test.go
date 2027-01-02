@@ -155,7 +155,7 @@ func TestFileImport(t *testing.T) {
 	t.Cleanup(func() { crud.SetDefaultRegistryForTest(registered) })
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
-	till := openCheckoutShop(ctx, t)
+	till := openCheckoutShopWithout(ctx, t, "bookings")
 	shop := &rolesShop{t: t, ctx: ctx, rt: till.rt, pool: till.pool, tenantID: till.tenantID, companyID: till.companyID}
 	require.NoError(t, till.pool.QueryRow(ctx, `SELECT email, user_id::text FROM workspace_members WHERE tenant_id = $1 AND full_name = 'Checkout Owner'`, till.tenantID).Scan(&shop.owner, &shop.ownerProfile))
 	other := openRolesShop(ctx, t, till.rt, till.pool, "Shop Next Door")

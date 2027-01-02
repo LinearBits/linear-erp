@@ -121,7 +121,14 @@ describe('customer sheets and forms while saving', () => {
     render(
       <NextStepSheet
         today="2026-12-01"
-        item={{ kind: 'enquiry', id: 'enq-1', name: 'Ana', about: 'Order', due_on: '2026-12-02', todo: 'Call' }}
+        item={{
+          kind: 'enquiry',
+          id: 'enq-1',
+          name: 'Ana',
+          about: 'Order',
+          due_on: '2026-12-02',
+          todo: 'Call',
+        }}
         onClose={vi.fn()}
         scheduling
       />,
@@ -138,7 +145,10 @@ describe('customer sheets and forms while saving', () => {
     api.convertEnquiry.mockReturnValueOnce(p.promise);
     render(
       <MemoryRouter>
-        <ConvertEnquirySheet record={{ id: 'enq-1', customer_id: 'cu-1', name: 'Quote' }} onClose={vi.fn()} />
+        <ConvertEnquirySheet
+          record={{ id: 'enq-1', customer_id: 'cu-1', name: 'Quote' }}
+          onClose={vi.fn()}
+        />
       </MemoryRouter>,
     );
     const form = document.querySelector('form') as HTMLFormElement;
@@ -189,7 +199,9 @@ describe('customer sheets and forms while saving', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Log interaction' })[0]!);
     const form = screen.getByRole('form', { name: 'Log an interaction' }) as HTMLFormElement;
     fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: 'Follow up' } });
-    fireEvent.change(screen.getByLabelText(/^What happened/), { target: { value: 'Spoke on phone' } });
+    fireEvent.change(screen.getByLabelText(/^What happened/), {
+      target: { value: 'Spoke on phone' },
+    });
     expect(form.inert).toBe(false);
     fireEvent.submit(form);
     expect(form.inert).toBe(true);

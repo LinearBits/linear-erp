@@ -166,6 +166,8 @@ export default function SupplierOverviewPage() {
   );
   const canRefund = canSeeBills && can('payment:create');
   const refundable = useRefundableCredit('payable', id, canRefund);
+  const creditError = refundable.lastError ?? refundable.error;
+  const credit = canRefund && !creditError ? refundable.data : undefined;
   const [refunding, setRefunding] = useState(false);
 
   const orderRows = useMemo(() => orders.data?.items ?? [], [orders.data]);
@@ -347,7 +349,7 @@ export default function SupplierOverviewPage() {
                   today={today}
                   currency={companyCurrency}
                   action={
-                    canRefund && hasRefundableCredit(refundable.data) ? (
+                    hasRefundableCredit(credit) ? (
                       <Btn
                         size="sm"
                         variant="ghost"
@@ -358,6 +360,14 @@ export default function SupplierOverviewPage() {
                       </Btn>
                     ) : undefined
                   }
+                />
+              )}
+              {canRefund && creditError && (
+                <LoadFailed
+                  bare
+                  title="Could not load refundable credit."
+                  error={creditError}
+                  onRetry={refundable.reload}
                 />
               )}
               {canSeeContracts && (
@@ -379,11 +389,11 @@ export default function SupplierOverviewPage() {
           {main}
         </SplitView>
       </ErpStack>
-      {refunding && refundable.data && (
+      {refunding && credit && (
         <RefundCreditSheet
           side="payable"
           partyId={id}
-          credit={refundable.data}
+          credit={credit}
           onClose={() => setRefunding(false)}
           onRefunded={() => {
             vendor.reload();

@@ -71,8 +71,14 @@ func (s *Service) requireApprover(ctx context.Context, employeeID, because strin
 }
 
 func (s *Service) isCaller(ctx context.Context, employeeID string) (bool, error) {
+	employeeID = strings.TrimSpace(employeeID)
+	if employeeID == "" {
+		return false, nil
+	}
 	scope := tenant.FromContext(ctx)
-	if employeeID == strings.TrimSpace(scope.EmployeeID) || employeeID == strings.TrimSpace(scope.UserID) {
+	scopedEmp := strings.TrimSpace(scope.EmployeeID)
+	scopedUser := strings.TrimSpace(scope.UserID)
+	if (scopedEmp != "" && employeeID == scopedEmp) || (scopedUser != "" && employeeID == scopedUser) {
 		return true, nil
 	}
 	employee, err := s.crud.Get(ctx, "Employee", employeeID)
@@ -80,7 +86,7 @@ func (s *Service) isCaller(ctx context.Context, employeeID string) (bool, error)
 		return false, err
 	}
 	userID := strings.TrimSpace(conv.AsString(employee["user_id"]))
-	return userID != "" && userID == strings.TrimSpace(scope.UserID), nil
+	return userID != "" && userID == scopedUser, nil
 }
 
 // tippedSales is what the sales the tips were left on came to, without the

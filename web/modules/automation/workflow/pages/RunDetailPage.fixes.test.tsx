@@ -88,7 +88,10 @@ describe('RunDetailPage cancel invalidation', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Cancel run' }));
     const confirm = await screen.findByRole('alertdialog', { name: 'Cancel this run?' });
-    fireEvent.click(confirm.querySelector('button[class*="danger"]') ?? screen.getAllByRole('button', { name: 'Cancel run' })[1]!);
+    fireEvent.click(
+      confirm.querySelector('button[class*="danger"]') ??
+        screen.getAllByRole('button', { name: 'Cancel run' })[1]!,
+    );
     await waitFor(() => expect(mocks.cancelRun).toHaveBeenCalledWith('run-42'));
     expect(mocks.invalidate).toHaveBeenCalledWith('workflow:runs:');
     expect(mocks.invalidate).toHaveBeenCalledWith('workflow:runs:run:run-42');

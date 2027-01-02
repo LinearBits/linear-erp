@@ -22,6 +22,8 @@ import (
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -341,4 +343,88 @@ func TestFinanceCreditRefund(t *testing.T) {
 		t.Fatalf("supplier after the refunds: balance %v, open %v", supplierBalance(), openTotal("payable", supplierID, ""))
 	}
 	reconciled("supplier refunded", -20, -20)
+}
+
+func TestFinanceCreditRefundManyPayments(t *testing.T) {
+	for _, side := range []string{"receivable", "payable"} {
+		t.Run(side, func(t *testing.T) {
+			f, req := refundPaymentsFixture(t, side, 501)
+			query := financetypes.GetRefundableCreditRequest{Side: side, PartyID: req.PartyID}
+			var before financetypes.RefundableCredit
+			f.must("preview", f.call(f.ctx, "getRefundableCredit", query, &before))
+			if len(before.Currencies) != 1 {
+				t.Fatalf("got %d currencies, want USD", len(before.Currencies))
+			}
+			credit := before.Currencies[0]
+			if len(credit.Sources) != 501 || credit.Available != 15.03 || credit.Currency != "USD" {
+				t.Fatalf("got %d sources and %s %.2f, want 501 and USD 15.03", len(credit.Sources), credit.Currency, credit.Available)
+			}
+			var posted financetypes.RefundCreditResponse
+			f.must("refund", f.call(f.ctx, "refundCredit", req, &posted))
+			if posted.JournalID == "" || len(posted.Credits) != 501 || posted.Remaining != 0.02 {
+				t.Fatalf("got %d allocations, %.2f left, journal %q", len(posted.Credits), posted.Remaining, posted.JournalID)
+			}
+			for i, row := range posted.Credits {
+				want := 0.03
+				if i == 500 {
+					want = 0.01
+				}
+				if row.ID != credit.Sources[i].ID || row.Amount != want || row.Number != fmt.Sprintf("RC-%05d", i+1) {
+					t.Fatalf("allocation %d = %+v, preview = %+v", i, row, credit.Sources[i])
+				}
+			}
+			var after financetypes.RefundableCredit
+			f.must("preview after refund", f.call(f.ctx, "getRefundableCredit", query, &after))
+			if len(after.Currencies) != 1 || len(after.Currencies[0].Sources) != 1 ||
+				after.Currencies[0].Sources[0].ID != posted.Credits[500].ID || after.Currencies[0].Available != 0.02 {
+				t.Fatal("the latest payment must retain two cents of credit")
+			}
+		})
+	}
+}
+
+func TestFinanceCreditRefundOverflow(t *testing.T) {
+	f, req := refundPaymentsFixture(t, "receivable", pagination.MaxUnpagedRows+1)
+	check := func(err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%d open payments", pagination.MaxUnpagedRows)) {
+			t.Fatalf("expected the open payment limit, got %v", err)
+		}
+	}
+	_, err := f.fin.GetRefundableCredit(f.ctx, financetypes.GetRefundableCreditRequest{Side: req.Side, PartyID: req.PartyID})
+	check(err)
+	_, err = f.fin.RefundCredit(f.ctx, req)
+	check(err)
+}
+
+func refundPaymentsFixture(t *testing.T, side string, count int) (*cashFixture, financetypes.RefundCreditRequest) {
+	t.Helper()
+	f := newCashFixture(t)
+	tx, err := f.db.Begin(f.ctx)
+	f.must("begin refund fixture", err)
+	t.Cleanup(func() {
+		if err := tx.Rollback(context.Background()); err != nil {
+			t.Errorf("roll back refund fixture: %v", err)
+		}
+	})
+	f.ctx = db.ContextWithTx(f.ctx, tx)
+	var partyID string
+	if side == "receivable" {
+		partyID = f.create("Customer", map[string]any{"full_name": "Many receipts"})
+	} else {
+		partyID = f.create("Vendor", map[string]any{"name": "Many payments"})
+	}
+	_, err = tx.Exec(f.ctx, `INSERT INTO payments
+		(id, tenant_id, company_id, customer_id, supplier_id, payment_type, direction, status,
+		 currency, exchange_rate, amount, paid_at, payment_number)
+		SELECT left($3::text, 20) || lpad(n::text, 5, '0'), $1::uuid, $2,
+			CASE WHEN $4 THEN $3 END, CASE WHEN NOT $4 THEN $3 END,
+			CASE WHEN $4 THEN 'receipt' ELSE 'disbursement' END,
+			CASE WHEN $4 THEN 'in' ELSE 'out' END, 'completed',
+			'USD', 1, 0.03, '2026-01-01T00:00:00Z', 'RC-' || lpad(n::text, 5, '0')
+		FROM generate_series($5::integer, 1, -1) n`, f.tenantID, f.companyID, partyID, side == "receivable", count)
+	f.must("seed payments", err)
+	return f, financetypes.RefundCreditRequest{
+		Side: side, PartyID: partyID, Amount: 15.01, PaymentAccountID: f.account("1010"), IdempotencyKey: "many-payments",
+	}
 }

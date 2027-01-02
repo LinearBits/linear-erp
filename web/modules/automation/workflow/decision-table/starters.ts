@@ -369,7 +369,8 @@ export const DECISION_TABLE_STARTERS: readonly DecisionTableStarter[] = [
   {
     id: 'credit-note-approval',
     name: 'Credit note approval',
-    description: 'Decides whether a customer credit note needs a supervisor, by amount and invoice age.',
+    description:
+      'Decides whether a customer credit note needs a supervisor, by amount and invoice age.',
     category: 'finance',
     sampleInput: { credit_amount: 750, days_since_invoice: 45 },
     doc: table(

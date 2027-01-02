@@ -1,4 +1,12 @@
-import { Suspense, useCallback, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import {
+  Suspense,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { lazyOnce } from './lazyOnce';
 import {
   LogicFlowContext,
@@ -71,7 +79,13 @@ export function LogicFlowHost({
           bare
           resetKeys={[stack.length, stack[stack.length - 1]?.kind, stack[stack.length - 1]?.id]}
         >
-          <Suspense fallback={<span role="status" className="sr-only">Loading logic flow…</span>}>
+          <Suspense
+            fallback={
+              <span role="status" className="sr-only">
+                Loading logic flow…
+              </span>
+            }
+          >
             <Dialog
               stack={stack}
               onPush={pushLogicFlow}

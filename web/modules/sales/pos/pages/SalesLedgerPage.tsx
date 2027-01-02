@@ -218,7 +218,10 @@ export default function SalesLedgerPage() {
           saleStatusOption(r['status']).label,
         ]),
       );
-      saveBlob(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }), csvFileName('Till sales'));
+      saveBlob(
+        new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }),
+        csvFileName('Till sales'),
+      );
       if (result.capped) {
         toast.push(
           `Exported the latest ${result.rows.length.toLocaleString()} of ${result.total.toLocaleString()} sales. Narrow the dates or filters to export the rest.`,
@@ -289,7 +292,11 @@ export default function SalesLedgerPage() {
             icon={<DownloadIcon className="size-3.5" />}
             loading={exporting}
             disabled={
-              exporting || invalidDates || (list.data?.total ?? rows.length) === 0 || list.loading || Boolean(list.error)
+              exporting ||
+              invalidDates ||
+              (list.data?.total ?? rows.length) === 0 ||
+              list.loading ||
+              Boolean(list.error)
             }
             aria-label="Export Till sales as CSV"
             onClick={() => void exportSalesCsv()}

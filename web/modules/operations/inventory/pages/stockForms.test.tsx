@@ -860,7 +860,12 @@ describe('QuickReceivePage', () => {
 
   it('disables AdjustStockPage fieldset while saving and deduplicates synchronous NewTransferPage submits', async () => {
     let finishAdjust!: (v: unknown) => void;
-    callErpFunction.mockImplementationOnce(() => new Promise((r) => { finishAdjust = r; }));
+    callErpFunction.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          finishAdjust = r;
+        }),
+    );
     show(AdjustStockPage, '/erp/inventory/adjust');
     type('Product', 'p1');
     type('Warehouse', 'w1');
@@ -869,11 +874,18 @@ describe('QuickReceivePage', () => {
     fireEvent.change(qty, { target: { value: '2' } });
     submitForm(qty);
     expect(qty.closest('fieldset')?.disabled).toBe(true);
-    await act(async () => { finishAdjust({ status: 'posted' }); });
+    await act(async () => {
+      finishAdjust({ status: 'posted' });
+    });
 
     cleanup();
     let finishTransfer!: (v: unknown) => void;
-    callErpFunction.mockReset().mockImplementation(() => new Promise((r) => { finishTransfer = r; }));
+    callErpFunction.mockReset().mockImplementation(
+      () =>
+        new Promise((r) => {
+          finishTransfer = r;
+        }),
+    );
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
     type('To warehouse', 'w2');
@@ -885,6 +897,8 @@ describe('QuickReceivePage', () => {
     submitForm(tQty);
     expect(callErpFunction).toHaveBeenCalledTimes(1);
     expect(tQty.closest('fieldset')?.disabled).toBe(true);
-    await act(async () => { finishTransfer({}); });
+    await act(async () => {
+      finishTransfer({});
+    });
   });
 });

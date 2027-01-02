@@ -1,10 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import {
-  Grid3X3Icon,
-  LayoutGridIcon,
-  ListIcon,
-  PackageSearchIcon,
-} from 'lucide-react';
+import { Grid3X3Icon, LayoutGridIcon, ListIcon, PackageSearchIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -356,6 +351,7 @@ export function ProductSearch({
             }}
           />
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={inStockOnly}
             onClick={() => setInStockOnly((v) => !v)}
@@ -364,6 +360,7 @@ export function ProductSearch({
             In stock
           </button>
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={variantsOnly}
             onClick={() => setVariantsOnly((v) => !v)}
@@ -373,12 +370,18 @@ export function ProductSearch({
           </button>
           <BarcodeScanButton
             label="Scan"
-            title={scannerReady ? 'Scan a barcode with camera, handheld scanner, or manual entry' : 'Scan a barcode'}
+            title={
+              scannerReady
+                ? 'Scan a barcode with camera, handheld scanner, or manual entry'
+                : 'Scan a barcode'
+            }
             placeholder="Scan product, customer, coupon, or receipt barcode…"
             className="pos-elev-1 h-7 rounded-full border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)]"
             onScanned={(scannedCode) => {
               if (!onEnterCode) return setText(scannedCode);
-              void onEnterCode(scannedCode, () => false).then((matched) => { if (!matched) setText(scannedCode); });
+              void onEnterCode(scannedCode, () => false).then((matched) => {
+                if (!matched) setText(scannedCode);
+              });
             }}
           />
           <ViewToggle

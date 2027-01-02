@@ -77,6 +77,22 @@ func (s *Service) ownEmployeeID(ctx context.Context) (string, error) {
 			return mapString(row, "id"), nil
 		}
 	}
+	if scopedID := strings.TrimSpace(scope.EmployeeID); scopedID != "" {
+		row, err := s.deps.CRUD.Get(ctx, "Employee", scopedID)
+		if err != nil && !apperr.IsNotFound(err) {
+			return "", err
+		}
+		if row != nil {
+			archived, _ := row["archived"].(bool)
+			linkedUser := strings.TrimSpace(mapString(row, "user_id"))
+			if !archived &&
+				mapString(row, "company_id") == scope.CompanyID &&
+				mapString(row, "tenant_id") == scope.TenantID &&
+				(linkedUser == "" || linkedUser == scope.UserID) {
+				return mapString(row, "id"), nil
+			}
+		}
+	}
 	return "", apperr.Validation("your user is not linked to an employee record in this company")
 }
 

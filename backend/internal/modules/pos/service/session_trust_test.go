@@ -123,6 +123,62 @@ func TestOpenSession_CashierIdentity(t *testing.T) {
 	}
 }
 
+func TestOpenSession_ScopeEmployeeIDFallback(t *testing.T) {
+	t.Run("uses scope.EmployeeID when employee row has empty user_id", func(t *testing.T) {
+		repo := testutil.NewMockEntityRepository()
+		repo.Seed("Register", map[string]any{"id": "reg-1", "tenant_id": "t1", "company_id": "c1", "status": "closed"})
+		repo.Seed("Employee", map[string]any{"id": "emp-linked", "tenant_id": "t1", "company_id": "c1", "employment_status": "active", "full_name": "Linked Cashier"})
+		svc := newPOSTestService(repo)
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{
+			TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-linked", Role: "cashier",
+		})
+		out, err := svc.OpenSession(ctx, types.OpenSessionRequest{RegisterID: "reg-1", OpeningBalance: 0})
+		if err != nil {
+			t.Fatalf("open with scope.EmployeeID fallback: %v", err)
+		}
+		if out.Session.CashierID != "emp-linked" {
+			t.Fatalf("cashier_id = %q, want emp-linked", out.Session.CashierID)
+		}
+	})
+
+	t.Run("rejects scope.EmployeeID belonging to a different user", func(t *testing.T) {
+		repo := testutil.NewMockEntityRepository()
+		repo.Seed("Register", map[string]any{"id": "reg-1", "tenant_id": "t1", "company_id": "c1", "status": "closed"})
+		repo.Seed("Employee", map[string]any{"id": "emp-other", "user_id": "u-other", "tenant_id": "t1", "company_id": "c1", "employment_status": "active"})
+		svc := newPOSTestService(repo)
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{
+			TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-other", Role: "cashier",
+		})
+		if _, err := svc.OpenSession(ctx, types.OpenSessionRequest{RegisterID: "reg-1", OpeningBalance: 0}); !isValidationErr(err) {
+			t.Fatalf("err = %v, want validation error", err)
+		}
+	})
+
+	t.Run("callerCashierID prefers company user_id over stale scope.EmployeeID and userEmployeeName falls back", func(t *testing.T) {
+		repo := testutil.NewMockEntityRepository()
+		repo.Seed("Employee",
+			map[string]any{"id": "emp-c1", "user_id": "u1", "tenant_id": "t1", "company_id": "c1", "employment_status": "active", "full_name": "Company One"},
+			map[string]any{"id": "emp-c2-linked", "tenant_id": "t1", "company_id": "c2", "employment_status": "active", "full_name": "Linked Name"},
+		)
+		svc := newPOSTestService(repo).(*DefaultService)
+
+		ctxC1 := tenant.WithScope(context.Background(), tenant.Scope{
+			TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-stale-other-co", Role: "cashier",
+		})
+		gotID, err := svc.callerCashierID(ctxC1)
+		if err != nil || gotID != "emp-c1" {
+			t.Fatalf("callerCashierID = %q, err=%v; want emp-c1", gotID, err)
+		}
+
+		ctxC2 := tenant.WithScope(context.Background(), tenant.Scope{
+			TenantID: "t1", CompanyID: "c2", UserID: "u1", EmployeeID: "emp-c2-linked", Role: "cashier",
+		})
+		if gotName := svc.userEmployeeName(ctxC2, "u1"); gotName != "Linked Name" {
+			t.Fatalf("userEmployeeName fallback = %q, want Linked Name", gotName)
+		}
+	})
+}
+
 type beforeOpenTxManager struct {
 	db.TxManager
 	before func() error

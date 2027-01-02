@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   orders: { data: undefined as unknown, error: null as string | null },
   keys: [] as string[],
   credit: undefined as unknown,
+  creditError: null as string | null,
+  reloadCredit: vi.fn(),
   denied: [] as string[],
 }));
 
@@ -38,7 +40,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       return { ...base, ...mocks.orders, reload: mocks.reloadOrders };
     if (key.startsWith('finance:open-items:')) return { ...base, data: { items: [], total: 0 } };
     if (key.startsWith('finance:refundable-credit:payable:'))
-      return { ...base, data: mocks.credit };
+      return { ...base, data: mocks.credit, error: mocks.creditError, reload: mocks.reloadCredit };
     return { ...base, data: { items: [], total: 0 } };
   },
 }));
@@ -66,6 +68,7 @@ beforeEach(() => {
   mocks.orders.error = null;
   mocks.keys.length = 0;
   mocks.credit = undefined;
+  mocks.creditError = null;
   mocks.denied = [];
 });
 afterEach(() => {
@@ -145,6 +148,16 @@ describe('SupplierOverviewPage', () => {
     const first = aside.querySelector(':scope > header + .erp-section--flush');
     expect(first?.textContent).toContain('Open bills and credits');
     expect(sections[1]?.textContent).toContain('Contracts');
+  });
+
+  it('shows the credit preview limit and retries without offering a stale balance', () => {
+    mocks.credit = { currencies: [{ currency: 'USD', available: 75, sources: [] }] };
+    mocks.creditError = 'Refunds support up to 10000 open payments per customer or supplier.';
+    renderPage();
+    expect(screen.getByRole('alert').textContent).toContain(mocks.creditError);
+    expect(screen.queryByRole('button', { name: 'Refund credit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.reloadCredit).toHaveBeenCalledOnce();
   });
 
   it('offers "Refund credit" on the open bills while the supplier owes money back', () => {

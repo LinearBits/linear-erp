@@ -182,4 +182,28 @@ func TestEmployeeAccountsPostgres(t *testing.T) {
 		otherCompanyOf != otherCompany || otherUser != owner {
 		t.Fatalf("second company record = %q %q, %v", otherCompanyOf, otherUser, err)
 	}
+
+	// An unlinked employee with the owner's email in the company is linked in
+	// place rather than colliding with idx_employees_company_email_unique.
+	unlinkedOwner := uuid.NewString()
+	unlinkedEmpID := uuid.NewString()
+	unlinkedEmail := "preexisting-owner@example.test"
+	if _, err := pool.Exec(ctx, `INSERT INTO workspace_members (id, tenant_id, email, full_name, status) VALUES ($1, $2, $3, 'Pre Owner', 'active')`,
+		unlinkedOwner, tenantID, unlinkedEmail); err != nil {
+		t.Fatalf("seed unlinked owner account: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO employees (id, tenant_id, company_id, email, full_name, employment_status) VALUES ($1, $2, $3, $4, 'Pre Owner', 'active')`,
+		unlinkedEmpID, tenantID, companyID, unlinkedEmail); err != nil {
+		t.Fatalf("seed unlinked employee: %v", err)
+	}
+	linkedID, created, err := p.EnsureOwnerEmployee(ctx, plugincaps.OwnerEmployee{
+		TenantID: tenantID, CompanyID: companyID, UserID: unlinkedOwner, Email: "  PREEXISTING-OWNER@example.test ", FullName: "Pre Owner",
+	})
+	if err != nil || created || linkedID != unlinkedEmpID {
+		t.Fatalf("link preexisting email employee = %q, created=%v, err=%v; want %q, false, nil", linkedID, created, err, unlinkedEmpID)
+	}
+	var linkedUserID string
+	if err := pool.QueryRow(ctx, `SELECT COALESCE(user_id::text, '') FROM employees WHERE id = $1`, unlinkedEmpID).Scan(&linkedUserID); err != nil || linkedUserID != unlinkedOwner {
+		t.Fatalf("linked employee user_id = %q, err=%v; want %q", linkedUserID, err, unlinkedOwner)
+	}
 }

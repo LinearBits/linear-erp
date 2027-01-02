@@ -22,7 +22,11 @@ vi.mock('@erp/hooks/useErpUndo', () => ({
   useErpUndoActions: () => ({ pushUndo: vi.fn(), versions: { track: vi.fn() } }),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
-  useErpSession: () => ({ status: 'ready', selection: { tenantId: 't1', companyId: 'c1' }, epoch: 0 }),
+  useErpSession: () => ({
+    status: 'ready',
+    selection: { tenantId: 't1', companyId: 'c1' },
+    epoch: 0,
+  }),
   useErpCurrency: () => 'USD',
   useErpRole: () => 'tenant_admin',
 }));
@@ -85,7 +89,14 @@ describe('Batch 5A apps/erp component fixes', () => {
     expect(canInlineEditField(surface, field, record, true, false)).toBe(true);
 
     render(
-      <SpreadsheetCell surface={surface} field={field} record={record} mayEdit rowsHeld={false} onSaved={vi.fn()}>
+      <SpreadsheetCell
+        surface={surface}
+        field={field}
+        record={record}
+        mayEdit
+        rowsHeld={false}
+        onSaved={vi.fn()}
+      >
         <span>Gold</span>
       </SpreadsheetCell>,
     );
@@ -119,7 +130,9 @@ describe('Batch 5A apps/erp component fixes', () => {
       <InlineEditSheet open surface={surface} recordId="c-1" onClose={vi.fn()} />,
     );
     const nameInput = (await screen.findByDisplayValue('Nile Coffee')) as HTMLInputElement;
-    expect((screen.getByRole('option', { name: 'Legacy' }) as HTMLOptionElement).value).toBe('legacy');
+    expect((screen.getByRole('option', { name: 'Legacy' }) as HTMLOptionElement).value).toBe(
+      'legacy',
+    );
 
     fireEvent.change(nameInput, { target: { value: 'Unsaved Name' } });
     expect(nameInput.value).toBe('Unsaved Name');

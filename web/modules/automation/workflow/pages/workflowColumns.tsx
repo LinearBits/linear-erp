@@ -146,6 +146,7 @@ export function workflowColumns({
             )}
             {onPin && (
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={isPinned ? `Unpin ${row.name}` : `Pin ${row.name}`}
                 aria-pressed={isPinned}

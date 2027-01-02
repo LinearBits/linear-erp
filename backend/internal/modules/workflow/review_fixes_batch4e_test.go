@@ -18,8 +18,8 @@ type edgeFnStubRows struct {
 	err   error
 }
 
-func (r *edgeFnStubRows) Close()        {}
-func (r *edgeFnStubRows) Err() error    { return r.err }
+func (r *edgeFnStubRows) Close()                        {}
+func (r *edgeFnStubRows) Err() error                    { return r.err }
 func (r *edgeFnStubRows) CommandTag() pgconn.CommandTag { return pgconn.NewCommandTag("") }
 func (r *edgeFnStubRows) Next() bool {
 	if r.idx >= len(r.items) {

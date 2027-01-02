@@ -100,7 +100,13 @@ export default defineModule({
           column: true,
           defaultFrom: 'today',
         },
-        { key: 'end_date', label: 'Ends', type: 'date', editableIn: ['draft', 'active'], column: true },
+        {
+          key: 'end_date',
+          label: 'Ends',
+          type: 'date',
+          editableIn: ['draft', 'active'],
+          column: true,
+        },
         {
           key: 'contract_value',
           label: 'Value',

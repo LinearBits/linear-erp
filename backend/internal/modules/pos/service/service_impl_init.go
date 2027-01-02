@@ -322,16 +322,35 @@ func (s *DefaultService) ensurePosEmployeeAccess(ctx context.Context, resolved t
 
 	employee, err := s.hrLookup.FindEmployeeByUser(ctx, resolved.TenantID, resolved.CompanyID, userID)
 	if err != nil {
-		if apperr.IsNotFound(err) {
+		if !apperr.IsNotFound(err) {
+			return logging.LogInfraErrorAndReturn(
+				ctx,
+				"pos.employee_access.lookup_failed",
+				"GetPosInitData",
+				"verify_employee_access",
+				err,
+			)
+		}
+		scopedEmpID := strings.TrimSpace(resolved.EmployeeID)
+		if scopedEmpID == "" {
 			return s.Forbidden("POS terminal access requires an active employee profile")
 		}
-		return logging.LogInfraErrorAndReturn(
-			ctx,
-			"pos.employee_access.lookup_failed",
-			"GetPosInitData",
-			"verify_employee_access",
-			err,
-		)
+		employee, err = s.hrLookup.GetEmployee(ctx, resolved.TenantID, resolved.CompanyID, scopedEmpID)
+		if err != nil {
+			if apperr.IsNotFound(err) {
+				return s.Forbidden("POS terminal access requires an active employee profile")
+			}
+			return logging.LogInfraErrorAndReturn(
+				ctx,
+				"pos.employee_access.lookup_failed",
+				"GetPosInitData",
+				"verify_employee_access",
+				err,
+			)
+		}
+		if linkedUser := strings.TrimSpace(conv.AsString(employee["user_id"])); linkedUser != "" && linkedUser != userID {
+			return s.Forbidden("POS terminal access requires an active employee profile")
+		}
 	}
 	rawEmployees := []map[string]any{employee}
 

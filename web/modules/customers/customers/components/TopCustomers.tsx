@@ -146,12 +146,7 @@ export function TopCustomers({
         <ErpToolbar
           label="Ranking"
           start={
-            <Segments<RankBy>
-              label="Rank by"
-              value={rankBy}
-              onChange={setRankBy}
-              options={RANKS}
-            />
+            <Segments<RankBy> label="Rank by" value={rankBy} onChange={setRankBy} options={RANKS} />
           }
           end={
             <select

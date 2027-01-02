@@ -84,7 +84,13 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             <Btn variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               Close
             </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready || busy}>
+            <Btn
+              type="submit"
+              form={formId}
+              variant="primary"
+              loading={busy}
+              disabled={!ready || busy}
+            >
               {busy ? 'Calculating…' : 'Preview payout'}
             </Btn>
           </>
@@ -156,7 +162,11 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.calculate')}>
               Edit commission rule
             </ButtonLink>
-            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.clawback_policy')}>
+            <ButtonLink
+              size="xs"
+              variant="quiet"
+              to={ruleStudioPath('commissions.clawback_policy')}
+            >
               Edit clawback policy
             </ButtonLink>
           </div>

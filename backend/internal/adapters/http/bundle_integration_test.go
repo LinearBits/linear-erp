@@ -157,7 +157,7 @@ func (s *partsShop) product(name string, cost float64, batches bool) string {
 
 func (s *partsShop) bundle(name string, price float64) string {
 	s.t.Helper()
-	row, err := s.catalog.Create(s.ctx, map[string]any{"name": name, "product_type": "bundle", "price": price, "track_inventory": true})
+	row, err := s.catalog.Create(s.ctx, map[string]any{"name": name, "product_type": "bundle", "price": price, "track_inventory": false})
 	s.must("create "+name, err)
 	return conv.AsString(row["id"])
 }
@@ -385,6 +385,8 @@ func TestBundleOrderInvoiceAndCreditNoteIntegration(t *testing.T) {
 // What may go into a bundle, and what may no longer be done to it once it has.
 func TestBundlePartsAreGuardedIntegration(t *testing.T) {
 	s := openPartsShop(t)
+	_, err := s.catalog.Create(s.ctx, map[string]any{"name": "Stocked bundle", "product_type": "bundle", "price": 20, "track_inventory": true})
+	s.refused("stock on the bundle", err, "a bundle keeps no stock of its own")
 	box := s.bundle("Gift box", 20)
 	phone, err := s.catalog.Create(s.ctx, map[string]any{"name": "Phone", "product_type": "standard", "price": 100, "track_inventory": true, "track_serial_numbers": true})
 	s.must("phone", err)

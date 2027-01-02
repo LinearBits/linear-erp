@@ -4,27 +4,36 @@ sidebar_position: 2
 
 # Frontend Architecture
 
-The Linear ERP frontend is built with React and TypeScript, and runs inside the LinearBits web app.
+The ERP frontend uses strict downward layering and module isolation verified by `make web-arch` (`scripts/check-arch.mjs` and `@linearbits/arch-tools`), ensuring zero circular imports, zero cross-module coupling, and clean bundle splitting per suite.
 
 ## Technology Stack
 
-- **Framework**: React
-- **Language**: TypeScript
-- **Build tool**: Vite, run by the LinearBits web app
-- **Styling**: Tailwind CSS, with design tokens shared across LinearBits
-- **Server data**: a shared read cache that combines duplicate requests
+- **Framework & Language**: React 19 + TypeScript (strict), bundled by Vite inside `../linear-bits/web`.
+- **UI & Design**: `@linearbits/design` tokens and primitives + `@linearbits/sdk/ui` + Tailwind CSS + Lucide icons.
+- **State & Caching**: TanStack Query-backed `useErpResource` cache (`erpPlatform/api/useErpResource.ts`) + URL-driven query/hash state (`useQueryParam`, `useQueryText`) + cloud-synced preferences (`useErpPrefs`, `useScreenPref`).
+- **Diagrams & Canvases**: `@xyflow/react` shared with Learn for the Workflow Designer, Logic Studio, and interactive `LogicFlowDialog`.
 
-## Project Structure
+## Project Structure & Import Layers
 
-The frontend lives in the `web` folder of the `linear-erp` repository:
+Inside `web/apps/erp/`, dependencies strictly flow in one direction from left to right:
 
-- `web/apps/erp`: the shell, with navigation, sessions and permissions.
-- `web/modules`: one folder per business module, grouped by area.
-- `web/erpPlatform`: the console for platform operators.
-- `packages/erp-shared`: permission and route tables shared with the backend.
+```text
+erpPaths.ts -> platform/ -> kit/ -> hooks/ -> components/ -> shell/ -> ErpApp.tsx
+```
 
-## Key Design Patterns
+| Directory | Alias | Responsibility | Isolation rule |
+| --- | --- | --- | --- |
+| `web/apps/erp/` | `@erp` | Shell, routing, PageKit, entity tables/forms, hooks | May not directly import any module under `web/modules/` (only `ErpWorkspaceShell.tsx` and `ErpRoutes.tsx` import `moduleRegistry.ts`). |
+| `web/erpPlatform/` | `@erp-platform` | API client, session store, operator console (`/admin/erp`) | May not import `@erp/shell/` or `web/modules/`. |
+| `web/modules/<domain>/<id>/` | none | Self-contained domain manifest (`module.ts`) + lazy `pages/` | Never imports another module, `@erp/shell/`, or leaves its folder via relative imports. |
+| `packages/erp-shared/` | `@linearbits/erp-shared` | RBAC aliases and route map mirrored from Go | Checked against Go catalog by `permissions.test.ts`. |
 
-- **Module manifests**: each module has a `module.ts` file that declares its records, fields, pages and permissions. The shell builds navigation and standard screens from it.
-- **Isolated modules**: modules never import one another. An automated check enforces this.
-- **Permission checks**: the interface hides what a person cannot use, and the server checks every request again.
+Host imports from `linear-bits` are restricted to `@/lib`, `@/platform`, `@/design`, and `@/shell/<slice>`, plus `@linearbits/design`, `@linearbits/shared`, and `@linearbits/sdk`.
+
+## Module Manifests & Suite Chunking
+
+Every frontend module exports `defineModule(...)` from `web/modules/<domain>/<id>/module.ts`:
+
+- **Menu Generation (`make menu`)**: Writes lightweight metadata into `web/apps/erp/shell/menu/<suite>.generated.ts` so the sidebar, 9-dots launcher, and `⌘K` palette never pull full entity schemas or page chunks into non-ERP routes.
+- **Suite Selection (`VITE_ERP_SUITES`)**: The Vite plugin `viteErpSuites.mts` strips unrequested suites at bundle time (always retaining `kernel`) and splits output into `erp-core` plus `erp-suite-<suite>` chunks.
+- **OSS Stubs**: When `../linear-erp` is absent from a host checkout, `siblingSuites.mjs` falls back to `web/src/lib/erpPlatform/unavailableErp/`. Setting `LINEARBITS_REQUIRE_ERP_SOURCE=1` makes a missing checkout fail the build.

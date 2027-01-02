@@ -119,4 +119,3 @@ func TestRefuseB2BOrderBelowMinimum_ConvertsForeignCurrencyOrder(t *testing.T) {
 		t.Fatalf("expected converted low order to fail minimum, got %v", err)
 	}
 }
-

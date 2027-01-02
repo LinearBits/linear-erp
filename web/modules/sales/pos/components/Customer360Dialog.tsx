@@ -78,7 +78,16 @@ export function Customer360Dialog({
         filter: { customer_id: customerId },
         sort: '-created_at',
         size: 15,
-        fields: ['id', 'invoice_number', 'sale_number', 'total', 'status', 'payment_method', 'created_at', 'items'],
+        fields: [
+          'id',
+          'invoice_number',
+          'sale_number',
+          'total',
+          'status',
+          'payment_method',
+          'created_at',
+          'items',
+        ],
         signal,
       }),
   );
@@ -183,7 +192,11 @@ export function Customer360Dialog({
       size="large"
       hue="emerald"
       title="Customer 360"
-      subtitle={customerId ? 'Profile, balances, order history & 1-tap reorder' : 'Pick a customer to attach & inspect'}
+      subtitle={
+        customerId
+          ? 'Profile, balances, order history & 1-tap reorder'
+          : 'Pick a customer to attach & inspect'
+      }
       leading={
         <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
           <UserCheckIcon className="size-4" aria-hidden="true" />
@@ -219,8 +232,14 @@ export function Customer360Dialog({
         </div>
 
         {!customerId ? (
-          <p className={cn(chromeText.xs, 'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/20 py-6 text-center text-ink3')}>
-            Choose a customer above to see their loyalty points, store credit, recent baskets, and 1-tap reorder.
+          <p
+            className={cn(
+              chromeText.xs,
+              'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/20 py-6 text-center text-ink3',
+            )}
+          >
+            Choose a customer above to see their loyalty points, store credit, recent baskets, and
+            1-tap reorder.
           </p>
         ) : (
           <>
@@ -231,7 +250,12 @@ export function Customer360Dialog({
                     <bdi dir="auto">{fullName}</bdi>
                   </p>
                   {Boolean(c?.['tax_exempt']) && (
-                    <span className={cn(chromeText.xs, 'rounded-full bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]')}>
+                    <span
+                      className={cn(
+                        chromeText.xs,
+                        'rounded-full bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)]',
+                      )}
+                    >
                       Tax-exempt
                     </span>
                   )}
@@ -344,7 +368,9 @@ export function Customer360Dialog({
                 <ul className="pos-scroll m-0 flex max-h-60 list-none flex-col gap-1.5 overflow-y-auto p-0">
                   {(recentSales.data?.items ?? []).map((sale) => {
                     const sid = String(sale.id ?? '');
-                    const ref = String(sale['invoice_number'] ?? sale['sale_number'] ?? sid.slice(0, 8));
+                    const ref = String(
+                      sale['invoice_number'] ?? sale['sale_number'] ?? sid.slice(0, 8),
+                    );
                     const total = Number(sale['total']) || 0;
                     return (
                       <li
@@ -439,7 +465,13 @@ export function Customer360Dialog({
         )}
       </div>
       {editing && customerId && editableCustomer && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading editor…
+            </span>
+          }
+        >
           <LazyInlineEditSheet
             open={editing}
             surface={editableCustomer.surface}

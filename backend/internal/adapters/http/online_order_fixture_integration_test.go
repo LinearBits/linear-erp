@@ -192,6 +192,10 @@ func (r *restaurant) group(name, rules string) string {
 	r.exec(`INSERT INTO pos_modifier_groups (id, tenant_id, company_id, name, selection_mode, required, min_select, max_select, product_ids)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, jsonb_build_array($9::text))`,
 		id, r.tenantID, r.companyID, name, spec.Mode, spec.Required, spec.Min, spec.Max, r.burger)
+	r.t.Cleanup(func() {
+		r.exec(`DELETE FROM pos_modifier_options WHERE group_id = $1 AND tenant_id = $2 AND company_id = $3`, id, r.tenantID, r.companyID)
+		r.exec(`DELETE FROM pos_modifier_groups WHERE id = $1 AND tenant_id = $2 AND company_id = $3`, id, r.tenantID, r.companyID)
+	})
 	return id
 }
 

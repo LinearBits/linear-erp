@@ -179,8 +179,7 @@ export function TopMembersPanel({
                 <span className="min-w-0 flex-1">
                   <span className={cn(chromeText.sm, 'block truncate text-ink')}>{name}</span>
                   <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                    {tierLabelOf(account)} · earned{' '}
-                    {formatCount(pointsOf(account, 'total_earned'))}
+                    {tierLabelOf(account)} · earned {formatCount(pointsOf(account, 'total_earned'))}
                   </span>
                 </span>
                 <span className="flex w-24 shrink-0 flex-col items-end gap-1">

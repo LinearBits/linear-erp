@@ -379,16 +379,34 @@ func TestSendReportNow(t *testing.T) {
 	r.now = r.inDays(1, 12).UTC()
 	id := r.mustAs(accountant, "saveReportSchedule", draft(map[string]any{"recipients": []string{"owner@example.test"}, "active": false}))["id"]
 	press := map[string]any{"id": id, "request_id": uuid.NewString()}
+	var attempts [3]struct {
+		code int
+		body map[string]any
+	}
 	var wg sync.WaitGroup
-	for range 3 {
+	for i := range attempts {
 		wg.Go(func() {
-			if code, out := r.as(accountant, "sendReportSchedule", press); code != http.StatusOK {
-				t.Errorf("send now: %d %v", code, out)
-			}
+			attempts[i].code, attempts[i].body = r.as(accountant, "sendReportSchedule", press)
 		})
 	}
 	wg.Wait()
-	r.mustAs(accountant, "sendReportSchedule", press)
+	var runID string
+	for _, attempt := range attempts {
+		if attempt.code == http.StatusConflict && attempt.body["reason"] == "this_report_is_already_being_generated" {
+			continue
+		}
+		got, _ := attempt.body["id"].(string)
+		if attempt.code != http.StatusOK || got == "" || attempt.body["failed"] != false || (runID != "" && got != runID) {
+			t.Fatalf("send now: %d %v, expected one successful run", attempt.code, attempt.body)
+		}
+		runID = got
+	}
+	if runID == "" {
+		t.Fatal("no concurrent request completed the report")
+	}
+	if retry := r.mustAs(accountant, "sendReportSchedule", press); retry["id"] != runID || retry["failed"] != false {
+		t.Fatalf("retry returned %v, want completed run %s", retry, runID)
+	}
 	r.deliver()
 	if got := r.box.To("owner@example.test"); len(got) != 1 || !strings.Contains(got[0].Text, "Sent on request.") {
 		t.Fatalf("one press sent %d mails", len(got))

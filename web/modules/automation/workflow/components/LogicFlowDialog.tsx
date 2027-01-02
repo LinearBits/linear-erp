@@ -124,6 +124,7 @@ export default function LogicFlowDialog({
               <span key={key} className="inline-flex items-center gap-1">
                 {index > 0 && <span className={cn(chromeText.xs, 'text-ink3')}>/</span>}
                 <button
+                  tabIndex={current ? -1 : 0}
                   type="button"
                   disabled={current}
                   aria-current={current ? 'page' : undefined}

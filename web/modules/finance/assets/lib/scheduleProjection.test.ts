@@ -56,11 +56,10 @@ describe('scheduleProjection', () => {
   });
 
   it('omits future projections when schedule is posted or asset is disposed', () => {
-    const postedProj = scheduleProjection(
-      { ...schedule, status: 'posted' },
-      asset,
-      { readable: true, entries },
-    );
+    const postedProj = scheduleProjection({ ...schedule, status: 'posted' }, asset, {
+      readable: true,
+      entries,
+    });
     expect(postedProj?.months).toHaveLength(1);
     expect(postedProj?.months[0]?.posted).toBe(true);
 

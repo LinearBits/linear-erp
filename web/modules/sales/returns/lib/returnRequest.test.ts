@@ -220,12 +220,9 @@ describe('return requests', () => {
     expect(requestItem({ id: 'i-empty', source_line: '' }).sourceLine).toBeNull();
     expect(requestItem({ id: 'i-neg', source_line: -1 }).sourceLine).toBeNull();
     expect(
-      settleRequest(
-        'r',
-        true,
-        { ...settle, outcome: 'refund', method: 'card', session: 's1' },
-        [{ id: 's1', register_id: 'till' }],
-      ),
+      settleRequest('r', true, { ...settle, outcome: 'refund', method: 'card', session: 's1' }, [
+        { id: 's1', register_id: 'till' },
+      ]),
     ).toEqual({
       payload: {
         id: 'r',

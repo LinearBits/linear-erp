@@ -1,5 +1,7 @@
 package types
 
+import "time"
+
 // BankStatementLineInput is one statement line to import: Date YYYY-MM-DD,
 // Amount money in (positive) or out (negative).
 type BankStatementLineInput struct {
@@ -28,9 +30,48 @@ type ImportBankStatementResult struct {
 // BankReconciliationRequest asks for an account's reconciliation over
 // [from, to] (YYYY-MM-DD; getBankReconciliation).
 type BankReconciliationRequest struct {
-	AccountID string `json:"account_id"`
-	From      string `json:"from"`
-	To        string `json:"to"`
+	AccountID       string `json:"account_id"`
+	From            string `json:"from"`
+	To              string `json:"to"`
+	PageSize        int    `json:"page_size,omitempty"`
+	StatementOffset int    `json:"statement_offset,omitempty"`
+	LedgerOffset    int    `json:"ledger_offset,omitempty"`
+	StatementFilter string `json:"statement_filter,omitempty"`
+	StatementSearch string `json:"statement_search,omitempty"`
+	LedgerSearch    string `json:"ledger_search,omitempty"`
+	OpenOnly        bool   `json:"open_only,omitempty"`
+}
+
+// BankReviewPage counts the whole period and the two filtered result sets.
+type BankReviewPage struct {
+	Size               int `json:"size"`
+	Statements         int `json:"statements"`
+	Matched            int `json:"matched"`
+	Ledger             int `json:"ledger"`
+	UnmatchedLedger    int `json:"unmatched_ledger"`
+	Suggestions        int `json:"suggestions"`
+	Rules              int `json:"rules"`
+	FilteredStatements int `json:"filtered_statements"`
+	FilteredLedger     int `json:"filtered_ledger"`
+}
+
+// BankReviewQuery describes the account and display filters for a read.
+type BankReviewQuery struct {
+	BankReconciliationRequest
+	FromDate, ToDate       time.Time
+	Decimals, EarlierLimit int
+	HasRules               bool
+}
+
+// BankReviewLine carries the matching keys and a one-based position in the
+// filtered list. Hidden lines have position zero but still reserve matches.
+type BankReviewLine struct {
+	ID, Reference, Description       string
+	Date                             time.Time
+	Amount                           float64
+	Position                         int
+	Ledger, Earlier, Matched, Offset bool
+	HasStatement, HasLedger          bool
 }
 
 // BankMatchSuggestion pairs an unmatched statement line with the one
@@ -45,6 +86,8 @@ type BankMatchSuggestion struct {
 // the end of the period; UnmatchedStatement and UnmatchedLedger total what is
 // not reconciled yet.
 type BankReconciliation struct {
+	Page           BankReviewPage      `json:"page"`
+	CandidateLines []BankLedgerLine    `json:"candidate_lines,omitempty"`
 	AccountID      string              `json:"account_id"`
 	From           string              `json:"from"`
 	To             string              `json:"to"`

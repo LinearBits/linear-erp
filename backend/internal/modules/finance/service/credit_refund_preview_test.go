@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -21,6 +23,59 @@ type previewAllocations struct {
 	*refundStubRepo
 	batches int
 	err     error
+}
+
+type lockedCreditReads struct {
+	*refundStubRepo
+	batches [][]string
+	reads   int
+	lockErr error
+}
+
+func (r *lockedCreditReads) LockRefundPayments(_ context.Context, tenant, company string, ids []string) error {
+	if tenant != "t1" || company != "c1" || r.reads != 0 {
+		return errors.New("payments must be locked in scope before reading allocations")
+	}
+	r.batches = append(r.batches, slices.Clone(ids))
+	return r.lockErr
+}
+
+func (r *lockedCreditReads) PaymentCreditAllocations(
+	_ context.Context, _, _ string, ids []string,
+) ([]types.InvoiceAllocation, []types.CreditRefundAllocation, error) {
+	if r.reads >= len(r.batches) || !slices.Equal(ids, r.batches[r.reads]) {
+		return nil, nil, errors.New("read outside locked payment batch")
+	}
+	r.reads++
+	return nil, nil, nil
+}
+
+func TestRefundPaymentsLockEveryBatchBeforeReadingAllocations(t *testing.T) {
+	t.Parallel()
+	svc, ctx, stub := newRefundTestService(t, testutil.NewMockEntityRepository())
+	reader := &lockedCreditReads{refundStubRepo: stub}
+	svc.financeRepo = reader
+	ids := make([]string, pagination.InternalScanBatch+1)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("pay-%04d", len(ids)-i)
+	}
+	load := func() error {
+		_, err := svc.loadPaymentCredits(ctx, "t1", "c1", ids, "USD", true)
+		return err
+	}
+	if err := load(); err != nil {
+		t.Fatal(err)
+	}
+	if reader.reads != 2 || len(reader.batches) != 2 || len(reader.batches[1]) != 1 ||
+		!slices.Equal(ids, slices.Concat(reader.batches...)) {
+		t.Fatalf("expected two batches in payment order, got %d locks and %d reads", len(reader.batches), reader.reads)
+	}
+	reader.reads = 0
+	reader.batches = nil
+	reader.lockErr = errors.New("lock failed")
+	if err := load(); !errors.Is(err, reader.lockErr) || reader.reads != 0 {
+		t.Fatalf("failed lock: error %v, reads %d", err, reader.reads)
+	}
 }
 
 func (r *previewAllocations) PaymentCreditAllocations(_ context.Context, tenant, company string, ids []string) ([]types.InvoiceAllocation, []types.CreditRefundAllocation, error) {

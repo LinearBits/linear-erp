@@ -137,8 +137,7 @@ def test_pricing_and_yield_sql_fixes() -> None:
     assert "avg(daily_qty) AS avg_daily_sales" in m_sql
     assert "NULLIF(b.raw_payload->>'initial_quantity', '')::double precision > 0" in m_sql
     assert (
-        "NULLIF(b.raw_payload->>'initial_quantity', '')::double precision, b.quantity"
-        not in m_sql
+        "NULLIF(b.raw_payload->>'initial_quantity', '')::double precision, b.quantity" not in m_sql
     )
 
     yld = get_task("ops.yield_prediction")
@@ -554,9 +553,7 @@ def test_anomaly_autoencoder_fits_threshold_on_validation_split() -> None:
 
     task = _SimpleAnomalyTask()
     # Early rows (train) are 0.0; later rows (validation/test) are 10.0 so mse=100.0
-    frame = pd.DataFrame(
-        {"id": [str(i) for i in range(100)], "x": [0.0] * 70 + [10.0] * 30}
-    )
+    frame = pd.DataFrame({"id": [str(i) for i in range(100)], "x": [0.0] * 70 + [10.0] * 30})
     ds = Dataset(frame, _SimpleAnomalyTask.spec)
     cfg = TaskConfig(epochs=1, val_split=0.2, test_split=0.1, seed=42)
     _, _, _ = ds.split(cfg.val_split, cfg.test_split, cfg.seed)

@@ -17,8 +17,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
-
-	"github.com/LinearBits/linear-erp/internal/platform/crud"
 )
 
 // rolesShop is one workspace of the running app, with the people of it who
@@ -35,19 +33,8 @@ type rolesShop struct {
 	ownerProfile string
 }
 
-// useOwnRecordServices gives the test's app record services of its own: the
-// registry of them is one per process, and keeps the first runtime's. The next
-// test finds the registry as it was.
-func useOwnRecordServices(t *testing.T) {
-	t.Helper()
-	previous := crud.DefaultRegistry()
-	crud.SetDefaultRegistryForTest(nil)
-	t.Cleanup(func() { crud.SetDefaultRegistryForTest(previous) })
-}
-
 func openRolesRuntime(ctx context.Context, t *testing.T) (*Runtime, *pgxpool.Pool) {
 	t.Helper()
-	useOwnRecordServices(t)
 	return openIntegrationRuntime(ctx, t)
 }
 
@@ -331,8 +318,12 @@ func TestASecondRoleDoesNotRaiseWhatACallerMayGive(t *testing.T) {
 		refused(till, role)
 	}
 
+	manager, managerID := shop.person("regular-manager")
+	shop.give(managerID, "manager")
+	refused(manager, "cashier")
+
 	boss, bossID := shop.person("manager-too")
-	shop.give(bossID, "manager")
+	shop.give(bossID, "manager", map[string]any{"role_id": shop.customRole("Role manager", "manager", "accesscontrol:manage")})
 	shop.give(bossID, "accountant")
 	for _, role := range []string{"company_admin", "manager"} {
 		refused(boss, role)
@@ -434,9 +425,10 @@ func TestCustomRolesAddUpWithBuiltInOnes(t *testing.T) {
 	require.Equal(t, http.StatusOK, code, "%+v", body)
 	require.Equal(t, []string{"Sale", "JournalEntry"}, may())
 
+	delegated := shop.customRole("Role manager", "manager", "accesscontrol:manage")
 	t.Run("a manager cannot give a role that grants what they lack", func(t *testing.T) {
 		boss, bossID := shop.person("boss")
-		shop.give(bossID, "manager")
+		shop.give(bossID, "manager", map[string]any{"role_id": delegated})
 		_, someone := shop.person("someone")
 		strong := shop.customRole("Keys", "cashier", "company:edit", "accesscontrol:manage", "tenant:edit")
 		code, resp := shop.fn(boss, "assignUserRole", map[string]any{
@@ -447,7 +439,7 @@ func TestCustomRolesAddUpWithBuiltInOnes(t *testing.T) {
 
 	t.Run("a manager cannot switch such a role back on", func(t *testing.T) {
 		boss, bossID := shop.person("boss-two")
-		shop.give(bossID, "manager")
+		shop.give(bossID, "manager", map[string]any{"role_id": delegated})
 		_, someone := shop.person("someone-two")
 		strong := shop.give(someone, "cashier", map[string]any{"role_id": shop.customRole("Keys again", "cashier", "company:edit", "accesscontrol:manage")})
 		plain := shop.give(someone, "employee")
@@ -512,7 +504,7 @@ func TestABranchLimitedCallerManagesOnlyThoseBranches(t *testing.T) {
 	shop := openRolesShop(ctx, t, rt, pool, "Branch Rules")
 	north, south := shop.branch("North"), shop.branch("South")
 	boss, bossID := shop.person("north-boss")
-	shop.give(bossID, "manager", map[string]any{"warehouse_ids": []string{north}})
+	shop.give(bossID, "manager", map[string]any{"role_id": shop.customRole("Branch role manager", "manager", "accesscontrol:manage"), "warehouse_ids": []string{north}})
 	_, staff := shop.person("staff")
 
 	give := func(branches []string) (int, map[string]any) {

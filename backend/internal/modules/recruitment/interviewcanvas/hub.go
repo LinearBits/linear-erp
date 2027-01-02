@@ -406,6 +406,16 @@ func (h *roomHub) deliver(payload string) {
 			}
 		}
 		h.mu.Unlock()
+		if ev.Locked != nil {
+			for peerConn, peer := range h.localPeers(ev.Room) {
+				if peer.Role != "guest" {
+					continue
+				}
+				if err := peerConn.writeJSON(map[string]any{"type": "lock", "locked": *ev.Locked}); err != nil {
+					_ = peerConn.close()
+				}
+			}
+		}
 	case eventRelay:
 		for peerConn, peer := range h.localPeers(ev.Room) {
 			if peer.ID == ev.ExceptPeer {

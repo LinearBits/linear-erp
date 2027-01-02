@@ -168,7 +168,9 @@ describe('ImportOutcome', () => {
           finish = resolve;
         }),
     );
-    const resume = screen.getByRole<HTMLButtonElement>('button', { name: 'Import the other 2 rows' });
+    const resume = screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Import the other 2 rows',
+    });
     const undo = screen.getByRole<HTMLButtonElement>('button', { name: 'Undo import' });
     fireEvent.click(resume);
     expect(undo.disabled).toBe(true);

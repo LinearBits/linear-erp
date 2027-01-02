@@ -22,7 +22,9 @@ vi.mock('../apps/erp/ErpApp', async () => {
           <>
             <AppHeaderContextPortal>Workspace selector</AppHeaderContextPortal>
             <AppHeaderActions>
-              <button type="button">Workspace actions</button>
+              <button tabIndex={0} type="button">
+                Workspace actions
+              </button>
             </AppHeaderActions>
           </>
         )}

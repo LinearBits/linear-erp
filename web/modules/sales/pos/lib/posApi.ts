@@ -22,19 +22,22 @@ function asRecord(value: unknown): ErpRecord | null {
   return value && typeof value === 'object' ? (value as ErpRecord) : null;
 }
 
-/** Opens a till on a register for the caller's own employee record (or returns their open one). */
+/** Opens a till on a register for the caller's own employee record (or for `cashierId` when a manager opens on their behalf). */
 export async function openTill(
   registerId: string,
   openingBalance: number,
   notes: string,
   approvalToken?: string,
   idempotencyKey?: string,
+  cashierId?: string,
 ): Promise<ErpRecord> {
+  const trimmedCashier = cashierId?.trim() ?? '';
   const res = await callErpFunction<unknown>(
     'openPosSession',
     {
       register_id: registerId,
       opening_balance: openingBalance,
+      ...(trimmedCashier ? { cashier_id: trimmedCashier } : {}),
       ...(approvalToken ? { approval_token: approvalToken } : {}),
       session_data: notes.trim() ? { notes: notes.trim() } : {},
     },

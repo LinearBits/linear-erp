@@ -146,6 +146,41 @@ describe('ErpLayout backup warning', () => {
 });
 
 describe('ErpLayout live updates', () => {
+  it('batches a burst of writes without delaying permission changes or losing later writes', () => {
+    session.current = { status: 'ready', selection: { tenantId: 't1', companyId: 'c1' } };
+    const invalidate = vi
+      .spyOn(erpResource, 'invalidateErpResources')
+      .mockImplementation(() => undefined);
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<ErpLayout>Payments</ErpLayout>);
+      const notify = vi.mocked(connectErpWebSocket).mock.calls.at(-1)![0];
+      const payment = { type: 'entity_change', entity: 'Payment' };
+      for (let i = 0; i < 201; i++) notify(payment);
+      notify({ type: 'entity_change', data: { entity_name: 'Payment' } });
+      notify({ type: 'entity_change', entity: 'JournalEntry' });
+      expect(invalidate).not.toHaveBeenCalled();
+      notify({ type: 'permission_changed' });
+      expect(invalidate).toHaveBeenCalledWith('auth:');
+      invalidate.mockClear();
+      act(() => void vi.advanceTimersByTime(250));
+      expect(invalidate).toHaveBeenCalledExactlyOnceWith('entity:Payment:', 'entity:JournalEntry:');
+
+      notify(payment);
+      act(() => void vi.advanceTimersByTime(250));
+      expect(invalidate).toHaveBeenCalledTimes(2);
+      expect(invalidate).toHaveBeenLastCalledWith('entity:Payment:');
+      notify(payment);
+      unmount();
+      act(() => void vi.advanceTimersByTime(250));
+      expect(invalidate).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      invalidate.mockRestore();
+      session.current = { status: 'loading' };
+    }
+  });
+
   it('reads everything again after a dropped connection comes back', () => {
     session.current = { status: 'ready', selection: { tenantId: 't1', companyId: 'c1' } };
     const invalidate = vi
@@ -157,8 +192,9 @@ describe('ErpLayout live updates', () => {
           <p>Page</p>
         </ErpLayout>,
       );
-      const onStatus = vi.mocked(connectErpWebSocket).mock.calls.at(-1)?.[1];
+      const [notify, onStatus] = vi.mocked(connectErpWebSocket).mock.calls.at(-1)!;
       act(() => onStatus?.(true));
+      notify({ type: 'entity_change', entity: 'Payment' });
       act(() => onStatus?.(false));
       expect(invalidate).not.toHaveBeenCalled();
       act(() => onStatus?.(true));

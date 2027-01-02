@@ -109,6 +109,7 @@ func openLimitsShop(t *testing.T, name string) (*rolesShop, *rolesShop) {
 // have goes on working.
 func TestAPlanCoversSoManyPeople(t *testing.T) {
 	shop, other := openLimitsShop(t, "People Limit")
+	other.onPlan(nil, nil, nil)
 	ann, annID := shop.person("Ann")
 	_, benID := shop.person("Ben")
 	_, calID := shop.person("Cal")
@@ -227,6 +228,7 @@ func TestAnInvitationNeedsAPlaceWhenItIsAccepted(t *testing.T) {
 
 func TestAPlanCoversSoManyCompaniesAndTills(t *testing.T) {
 	shop, other := openLimitsShop(t, "Company Limit")
+	other.onPlan(nil, nil, nil)
 	shop.onPlan(nil, 2, 2)
 	require.Equal(t, map[string][2]any{
 		"people": {float64(1), nil}, "companies": {float64(1), float64(2)}, "tills": {float64(1), float64(2)},

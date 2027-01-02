@@ -89,8 +89,10 @@ func (s *DefaultService) GetPosUsers(ctx context.Context, req types.GetPosUsersR
 	}
 	s.fillAccountPosRoles(ctx, resolved.CompanyID, eligible)
 	s.fillPINLocks(ctx, resolved.TenantID, eligible)
+	scopedEmpID := strings.TrimSpace(resolved.EmployeeID)
 	for i := range eligible {
-		eligible[i].IsYou = eligible[i].UserID != "" && eligible[i].UserID == resolved.UserID
+		eligible[i].IsYou = (eligible[i].UserID != "" && eligible[i].UserID == resolved.UserID) ||
+			(scopedEmpID != "" && eligible[i].ID == scopedEmpID && (eligible[i].UserID == "" || eligible[i].UserID == resolved.UserID))
 	}
 
 	return &types.PosUsersResponse{

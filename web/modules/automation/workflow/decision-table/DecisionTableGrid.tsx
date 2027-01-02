@@ -1,4 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Maximize2Icon,
   Minimize2Icon,
@@ -241,7 +249,8 @@ export function DecisionTableGrid({
     <ErpStack
       tight
       className={cn(
-        wide && 'fixed inset-3 z-[var(--z-modal,100)] overflow-y-auto rounded-[var(--radius)] border border-edge bg-panel p-4 shadow-2xl',
+        wide &&
+          'fixed inset-3 z-[var(--z-modal,100)] overflow-y-auto rounded-[var(--radius)] border border-edge bg-panel p-4 shadow-2xl',
       )}
     >
       <ErpToolbar
@@ -259,7 +268,12 @@ export function DecisionTableGrid({
             <Btn size="xs" icon={plus} onClick={() => commit(withRow(doc))}>
               Add a row
             </Btn>
-            <Btn size="xs" variant="ghost" icon={plus} onClick={() => setChoosing({ side: 'input' })}>
+            <Btn
+              size="xs"
+              variant="ghost"
+              icon={plus}
+              onClick={() => setChoosing({ side: 'input' })}
+            >
               Add a condition
             </Btn>
             <AddAnswer
@@ -423,6 +437,7 @@ export function DecisionTableGrid({
                 >
                   No rows match “{query}”.{' '}
                   <button
+                    tabIndex={0}
                     type="button"
                     className="font-medium text-accent underline"
                     onClick={() => setQuery('')}
@@ -486,7 +501,9 @@ export function DecisionTableGrid({
         />
       )}
       <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-        {query.trim() ? `Showing ${visibleRows.length} of ${countOf(doc.rules.length, 'row')} · ` : ''}
+        {query.trim()
+          ? `Showing ${visibleRows.length} of ${countOf(doc.rules.length, 'row')} · `
+          : ''}
         {doc.hitPolicy === 'first'
           ? 'First matching row from the top decides (keep fallback row last).'
           : 'Every matching row adds its answer.'}

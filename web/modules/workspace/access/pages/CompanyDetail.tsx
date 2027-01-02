@@ -55,25 +55,88 @@ export function CompanyDetail({
   const quickLinks: SmartButtonItem[] = current
     ? [
         ...(can('product:view')
-          ? [{ key: 'catalog', icon: PackageIcon, label: 'Catalog', value: 'Products', to: erpModulePath('catalog'), hue: hueForCategory('Operations') }]
+          ? [
+              {
+                key: 'catalog',
+                icon: PackageIcon,
+                label: 'Catalog',
+                value: 'Products',
+                to: erpModulePath('catalog'),
+                hue: hueForCategory('Operations'),
+              },
+            ]
           : []),
         ...(can('users:view')
-          ? [{ key: 'people', icon: UsersIcon, label: 'Access', value: members.data !== undefined ? formatCount(members.data) : 'People', to: erpModulePath('access', 'people'), hue: hueForCategory('Workspace') }]
+          ? [
+              {
+                key: 'people',
+                icon: UsersIcon,
+                label: 'Access',
+                value: members.data !== undefined ? formatCount(members.data) : 'People',
+                to: erpModulePath('access', 'people'),
+                hue: hueForCategory('Workspace'),
+              },
+            ]
           : []),
         ...(can('employee:view')
-          ? [{ key: 'hr', icon: UserRoundIcon, label: 'HR Staff', value: 'Employees', to: erpModulePath('hr', 'employees'), hue: hueForCategory('People') }]
+          ? [
+              {
+                key: 'hr',
+                icon: UserRoundIcon,
+                label: 'HR Staff',
+                value: 'Employees',
+                to: erpModulePath('hr', 'employees'),
+                hue: hueForCategory('People'),
+              },
+            ]
           : []),
         ...(can('sale:create')
-          ? [{ key: 'pos', icon: ShoppingBagIcon, label: 'POS Till', value: 'Sell', to: erpModulePath('pos', 'sell'), hue: hueForCategory('Sales') }]
+          ? [
+              {
+                key: 'pos',
+                icon: ShoppingBagIcon,
+                label: 'POS Till',
+                value: 'Sell',
+                to: erpModulePath('pos', 'sell'),
+                hue: hueForCategory('Sales'),
+              },
+            ]
           : []),
         ...(can('stocklevel:view')
-          ? [{ key: 'inventory', icon: WarehouseIcon, label: 'Inventory', value: 'Stock', to: erpModulePath('inventory'), hue: hueForCategory('Operations') }]
+          ? [
+              {
+                key: 'inventory',
+                icon: WarehouseIcon,
+                label: 'Inventory',
+                value: 'Stock',
+                to: erpModulePath('inventory'),
+                hue: hueForCategory('Operations'),
+              },
+            ]
           : []),
         ...(can('sale:view')
-          ? [{ key: 'sales', icon: ReceiptIcon, label: 'Sales', value: 'Orders', to: erpModulePath('sales'), hue: hueForCategory('Sales') }]
+          ? [
+              {
+                key: 'sales',
+                icon: ReceiptIcon,
+                label: 'Sales',
+                value: 'Orders',
+                to: erpModulePath('sales'),
+                hue: hueForCategory('Sales'),
+              },
+            ]
           : []),
         ...(can('journalentry:view')
-          ? [{ key: 'finance', icon: LandmarkIcon, label: 'Finance', value: 'Ledger', to: erpModulePath('finance'), hue: hueForCategory('Finance') }]
+          ? [
+              {
+                key: 'finance',
+                icon: LandmarkIcon,
+                label: 'Finance',
+                value: 'Ledger',
+                to: erpModulePath('finance'),
+                hue: hueForCategory('Finance'),
+              },
+            ]
           : []),
       ]
     : [];
@@ -96,7 +159,11 @@ export function CompanyDetail({
         )}
       </div>
       {quickLinks.length > 0 && (
-        <SmartButtonsBar items={quickLinks} label="Jump to modules in this company" className="mb-0" />
+        <SmartButtonsBar
+          items={quickLinks}
+          label="Jump to modules in this company"
+          className="mb-0"
+        />
       )}
       {can('users:view') && (
         <div

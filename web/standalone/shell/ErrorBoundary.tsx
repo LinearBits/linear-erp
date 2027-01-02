@@ -42,6 +42,7 @@ export function ErrorBoundary({
             <p className="text-xs text-ink2">{error.message}</p>
             <div className="flex items-center gap-2">
               <button
+                tabIndex={0}
                 type="button"
                 onClick={reset}
                 className="rounded-lg border border-edge bg-panel2 px-3 py-1.5 text-xs font-medium text-ink hover:bg-panel"

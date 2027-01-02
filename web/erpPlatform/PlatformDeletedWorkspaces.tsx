@@ -92,7 +92,9 @@ function DetailsSheet({
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<'restore' | 'hold' | null>(null);
   const control = (extra = false) =>
-    canManage ? ownerControl(isOwner, busy !== null || extra) : manageControl(canManage, busy !== null || extra);
+    canManage
+      ? ownerControl(isOwner, busy !== null || extra)
+      : manageControl(canManage, busy !== null || extra);
 
   const run = async (kind: 'restore' | 'hold', action: () => Promise<string>) => {
     if (busy || !canManage || !isOwner) return;

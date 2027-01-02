@@ -241,7 +241,9 @@ export function SellPanels({
                 lines.reduce(
                   (sum, line, i) =>
                     sum +
-                    (line.giftCard ? (totals.lines[i]?.gross ?? line.giftCard.amount * line.quantity) : 0),
+                    (line.giftCard
+                      ? (totals.lines[i]?.gross ?? line.giftCard.amount * line.quantity)
+                      : 0),
                   0,
                 ),
               decimals,

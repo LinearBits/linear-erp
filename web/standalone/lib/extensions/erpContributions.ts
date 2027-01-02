@@ -35,7 +35,9 @@ export const installedExtensionModules: readonly InstalledPlatformModule[] = Obj
       category: 'Learning',
       scope: 'personal',
       featureFlag: 'animation_hub',
-      pages: [{ path: '', href: '/learn/animation-hub', title: 'Animation Hub', icon: SparklesIcon }],
+      pages: [
+        { path: '', href: '/learn/animation-hub', title: 'Animation Hub', icon: SparklesIcon },
+      ],
     }),
   },
   {
@@ -69,4 +71,3 @@ export const installedExtensionModules: readonly InstalledPlatformModule[] = Obj
 ]);
 
 export const installedErpModules: readonly InstalledPlatformModule[] = installedExtensionModules;
-

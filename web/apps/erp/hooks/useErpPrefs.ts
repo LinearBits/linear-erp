@@ -143,7 +143,11 @@ function applyRemoteErpPrefs(store: ErpPrefsStore, remote: unknown, accountId: s
     stateStore.scheduleWrite(ERP_PREFS_CLOUD_KEY, merged);
   }
   if (serialized === localRaw && store.current === merged) return;
-  if (serialized === localRaw && store.current !== null && JSON.stringify(store.current) === serialized) {
+  if (
+    serialized === localRaw &&
+    store.current !== null &&
+    JSON.stringify(store.current) === serialized
+  ) {
     return;
   }
   store.current = merged;

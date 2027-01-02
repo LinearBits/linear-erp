@@ -27,7 +27,9 @@ describe('workflowPortable', () => {
     expect(single.items[0]?.name).toBe('PO Approval Flow');
     expect(single.items[0]?.nodes).toHaveLength(1);
 
-    const batch = parsePortableWorkflows(JSON.stringify({ workflows: [exported, { ...exported, name: 'Second' }] }));
+    const batch = parsePortableWorkflows(
+      JSON.stringify({ workflows: [exported, { ...exported, name: 'Second' }] }),
+    );
     expect(batch.error).toBeNull();
     expect(batch.items).toHaveLength(2);
     expect(slugFilename(DOC.name)).toBe('po-approval-flow.json');

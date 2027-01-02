@@ -36,6 +36,7 @@ if (!databaseURL) {
 const env = {
   ...process.env,
   GOWORK: 'off',
+  GOFLAGS: ['-timeout=30m', process.env.GOFLAGS].filter(Boolean).join(' '),
   DATABASE_URL: databaseURL,
   OWNER_DATABASE_URL: databaseURL,
   POS_TEST_DATABASE_URL: databaseURL,

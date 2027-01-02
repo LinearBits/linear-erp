@@ -44,9 +44,7 @@ describe('RecordLogicDecisionHints', () => {
       name: 'Sales credit check · Needs a manager · version 4',
     });
     expect(link.getAttribute('href')).toBe('/erp/workflow/logic-studio?rule=sales.credit_check');
-    expect(link.getAttribute('title')).toBe(
-      'Decided by your version 4 — click to view logic flow',
-    );
+    expect(link.getAttribute('title')).toBe('Decided by your version 4 — click to view logic flow');
   });
 
   it('names a rule of the company’s own by the moment it stands at', () => {

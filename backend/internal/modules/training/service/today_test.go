@@ -30,3 +30,33 @@ func TestToday_IsTheCompanysCalendarDate(t *testing.T) {
 		}
 	}
 }
+
+func TestMyTrainingEmployee_ScopeEmployeeIDFallback(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Employee",
+		map[string]any{"id": "emp-linked", "tenant_id": "t1", "company_id": "c1"},
+		map[string]any{"id": "emp-other-user", "tenant_id": "t1", "company_id": "c1", "user_id": "u-other"},
+		map[string]any{"id": "emp-other-co", "tenant_id": "t1", "company_id": "c2"},
+	)
+	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+
+	for _, tc := range []struct {
+		name  string
+		scope tenant.Scope
+		want  string
+	}{
+		{"own unlinked-user_id employee via scope.EmployeeID", tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-linked"}, "emp-linked"},
+		{"rejects another user's employee", tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-other-user"}, ""},
+		{"rejects another company's employee", tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-other-co"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := svc.myTrainingEmployee(tenant.WithScope(context.Background(), tc.scope))
+			if err != nil {
+				t.Fatalf("unexpected err: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("myTrainingEmployee = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

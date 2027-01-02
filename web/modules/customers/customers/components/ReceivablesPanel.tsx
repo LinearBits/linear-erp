@@ -45,7 +45,8 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
     customerId,
     canRefund && Boolean(statement.data),
   );
-  const credit = refundable.data;
+  const creditError = refundable.lastError ?? refundable.error;
+  const credit = canRefund && !creditError ? refundable.data : undefined;
   const st = statement.data;
   const code = st?.currency || currency;
   const late = st ? st.buckets.slice(1).reduce((sum, b) => sum + b.amount, 0) : 0;
@@ -129,6 +130,14 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
           {st.balance <= 0 && (
             <p className={cn(chromeText.xs, 'text-ink3')}>Nothing owed on the statement.</p>
           )}
+          {canRefund && creditError && (
+            <LoadFailed
+              bare
+              title="Could not load refundable credit."
+              error={creditError}
+              onRetry={refundable.reload}
+            />
+          )}
           <div className="flex flex-wrap gap-1.5" data-print="hide">
             {can('payment:create') && (
               <ButtonLink
@@ -138,7 +147,7 @@ export function ReceivablesPanel({ customerId }: { readonly customerId: string }
                 Record payment
               </ButtonLink>
             )}
-            {canRefund && credit && hasRefundableCredit(credit) && (
+            {hasRefundableCredit(credit) && (
               <Btn
                 size="sm"
                 variant="ghost"

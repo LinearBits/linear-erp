@@ -1,11 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import {
-  MapPinIcon,
-  PlusIcon,
-  ScanSearchIcon,
-  SearchIcon,
-  WarehouseIcon,
-} from 'lucide-react';
+import { MapPinIcon, PlusIcon, ScanSearchIcon, SearchIcon, WarehouseIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney } from '@erp/kit/format';
@@ -302,7 +296,12 @@ export function PriceCheckDialog({
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between gap-2">
-                <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-semibold text-ink')}>
+                <span
+                  className={cn(
+                    chromeText.xs,
+                    'inline-flex items-center gap-1.5 font-semibold text-ink',
+                  )}
+                >
                   <WarehouseIcon className="size-3.5 text-ink3" aria-hidden="true" />
                   Stock across locations
                 </span>
@@ -313,7 +312,12 @@ export function PriceCheckDialog({
               {stockLevels.loading ? (
                 <Skeleton className="h-20 w-full" ariaLabel="Loading stock levels" />
               ) : (stockLevels.data ?? []).length === 0 ? (
-                <p className={cn(chromeText.xs, 'm-0 rounded-[var(--radius)] border border-edge bg-panel2/40 px-3 py-2.5 text-ink3')}>
+                <p
+                  className={cn(
+                    chromeText.xs,
+                    'm-0 rounded-[var(--radius)] border border-edge bg-panel2/40 px-3 py-2.5 text-ink3',
+                  )}
+                >
                   No warehouse stock records found for this item.
                 </p>
               ) : (
@@ -328,7 +332,12 @@ export function PriceCheckDialog({
                           : 'border-edge bg-panel',
                       )}
                     >
-                      <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}>
+                      <span
+                        className={cn(
+                          chromeText.xs,
+                          'inline-flex items-center gap-1.5 font-medium text-ink',
+                        )}
+                      >
                         {row.isCurrent && (
                           <MapPinIcon className="size-3 text-[var(--eh-ink)]" aria-hidden="true" />
                         )}
@@ -374,6 +383,7 @@ export function PriceCheckDialog({
                   return (
                     <li key={String(product.id)}>
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => setSelected({ product, variant: null })}
                         className={cn(
@@ -389,7 +399,12 @@ export function PriceCheckDialog({
                             {String(product['sku'] ?? product['barcode'] ?? '')}
                           </p>
                         </div>
-                        <span className={cn(chromeText.xs, 'shrink-0 font-semibold tabular-nums text-ink')}>
+                        <span
+                          className={cn(
+                            chromeText.xs,
+                            'shrink-0 font-semibold tabular-nums text-ink',
+                          )}
+                        >
                           {Number.isFinite(pNum) ? formatMoney(pNum, currency || undefined) : '—'}
                         </span>
                       </button>
@@ -400,8 +415,14 @@ export function PriceCheckDialog({
             )}
           </div>
         ) : (
-          <p className={cn(chromeText.xs, 'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/30 px-3 py-5 text-center text-ink3')}>
-            Scan any item barcode or type 2+ characters to inspect live pricing and multi-warehouse availability.
+          <p
+            className={cn(
+              chromeText.xs,
+              'm-0 rounded-[var(--radius)] border border-dashed border-edge bg-panel2/30 px-3 py-5 text-center text-ink3',
+            )}
+          >
+            Scan any item barcode or type 2+ characters to inspect live pricing and multi-warehouse
+            availability.
           </p>
         )}
       </div>

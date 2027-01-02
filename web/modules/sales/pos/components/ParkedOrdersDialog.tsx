@@ -40,15 +40,11 @@ export function ParkedOrdersDialog({
   const now = Date.now();
   const visible = carts.filter((cart) => {
     if (!term) return true;
-    return [
-      parkedTitle(cart),
-      cart.customerName,
-      cart.note,
-      ...cart.lines.map((l) => l.name),
-    ].some((v) =>
-      String(v ?? '')
-        .toLowerCase()
-        .includes(term),
+    return [parkedTitle(cart), cart.customerName, cart.note, ...cart.lines.map((l) => l.name)].some(
+      (v) =>
+        String(v ?? '')
+          .toLowerCase()
+          .includes(term),
     );
   });
 
@@ -103,6 +99,7 @@ export function ParkedOrdersDialog({
                   className="flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel p-2.5 hover:border-[var(--eh-line)]"
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => {
                       onResume(cart.id);
@@ -115,7 +112,12 @@ export function ParkedOrdersDialog({
                         <bdi dir="auto">{title}</bdi>
                       </span>
                       {age && (
-                        <span className={cn(chromeText.xs, 'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-panel2 px-1.5 text-ink3 tabular-nums')}>
+                        <span
+                          className={cn(
+                            chromeText.xs,
+                            'inline-flex shrink-0 items-center gap-0.5 rounded-full bg-panel2 px-1.5 text-ink3 tabular-nums',
+                          )}
+                        >
                           <ClockIcon className="size-3" aria-hidden="true" />
                           {age}
                         </span>
@@ -154,4 +156,3 @@ export function ParkedOrdersDialog({
     </ErpDialog>
   );
 }
-

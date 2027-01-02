@@ -69,6 +69,11 @@ func (f platformFlow) in(t *testing.T) platformFlow { return platformFlow{f.flow
 // tests leave out.
 func (f platformFlow) runJobs(modules ...string) {
 	f.t.Helper()
+	f.runModuleJobs("", modules...)
+}
+
+func (f platformFlow) runModuleJobs(jobName string, modules ...string) {
+	f.t.Helper()
 	for name, value := range map[string]string{
 		"APP_ENV": "development", "DATABASE_URL": testutil.RequireIntegrationDB(f.t),
 		"JWT_SECRET": strings.Repeat("jobs", 12), "APP_ENCRYPTION_KEY": strings.Repeat("0123456789abcdef", 4),
@@ -88,6 +93,9 @@ func (f platformFlow) runJobs(modules ...string) {
 	for _, module := range server.core.moduleRegistry.Modules() {
 		if jobs, ok := module.(pluginkit.JobRegistrar); ok && slices.Contains(modules, module.Name()) {
 			jobs.RegisterJobs(pluginkit.BackgroundJobDeps{Pool: f.pool}, func(job pluginkit.BackgroundJobSpec) {
+				if jobName != "" && job.Name != jobName {
+					return
+				}
 				running.Go(func() { job.Run(ctx) })
 			})
 		}

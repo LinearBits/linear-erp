@@ -94,6 +94,45 @@ describe('RefundCreditSheet', () => {
     );
   });
 
+  it('pages a large allocation without changing the amount or skipping the last partial payment', async () => {
+    const sources = Array.from({ length: 501 }, (_, i) => ({
+      kind: 'payment' as const,
+      id: `payment-${i + 1}`,
+      number: `PAY-${i + 1}`,
+      available: 0.03,
+    }));
+    sheet('receivable', {
+      ...CREDIT,
+      currencies: [{ currency: 'USD', available: 15.03, sources }],
+    });
+    const list = screen.getByRole('list', { name: 'Credits this refund uses' });
+    const amount = screen.getByLabelText(/^Amount/);
+    expect(list.children).toHaveLength(10);
+    fireEvent.click(screen.getByRole('button', { name: 'Next credit page' }));
+    expect(list.firstElementChild?.textContent).toContain('PAY-11');
+    fireEvent.change(amount, { target: { value: '15.01' } });
+    expect(list.firstElementChild?.textContent).toContain('PAY-1$0.03');
+    fireEvent.change(screen.getByLabelText('Jump to page'), { target: { value: '50' } });
+    expect(list.children).toHaveLength(1);
+    expect(screen.getByText('Credit 501 of 501')).toBeTruthy();
+    expect(list.textContent).toContain('PAY-501$0.01 of $0.03');
+    fireEvent.change(screen.getByLabelText(/^Paid from/), { target: { value: 'acc-1' } });
+    expect(list.textContent).toContain('PAY-501');
+    expect(callErpFunction).not.toHaveBeenCalled();
+    vi.mocked(callErpFunction).mockResolvedValue({
+      payment_id: 'refund',
+      currency: 'USD',
+      amount: 15.01,
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Record refund' }));
+    });
+    expect(callErpFunction).toHaveBeenCalledExactlyOnceWith(
+      'refundCredit',
+      expect.objectContaining({ amount: 15.01, payment_account_id: 'acc-1' }),
+    );
+  });
+
   it('refuses more than the credit on the amount field', () => {
     sheet();
     const amount = screen.getByLabelText(/^Amount/);

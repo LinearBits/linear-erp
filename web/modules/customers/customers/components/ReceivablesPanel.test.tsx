@@ -8,6 +8,8 @@ import { ReceivablesPanel } from './ReceivablesPanel';
 const mocks = vi.hoisted(() => ({
   statement: null as StatementAging | null,
   credit: null as unknown,
+  creditError: null as string | null,
+  reloadCredit: vi.fn(),
   can: true,
 }));
 
@@ -20,10 +22,10 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       : key?.startsWith('entity:Account:')
         ? { items: [] }
         : mocks.statement,
-    error: null,
+    error: key?.startsWith('finance:refundable-credit:') ? mocks.creditError : null,
     errorStatus: null,
     loading: false,
-    reload: vi.fn(),
+    reload: key?.startsWith('finance:refundable-credit:') ? mocks.reloadCredit : vi.fn(),
   }),
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
@@ -48,6 +50,8 @@ const prefilled = () =>
 afterEach(() => {
   cleanup();
   mocks.credit = null;
+  mocks.creditError = null;
+  mocks.reloadCredit.mockClear();
   mocks.can = true;
 });
 
@@ -99,6 +103,21 @@ describe('ReceivablesPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Refund credit' }));
     expect(screen.getByRole('dialog', { name: /Refund credit/ })).toBeTruthy();
     expect(screen.getByText(/has \$150\.00 of credit/)).toBeTruthy();
+  });
+
+  it('shows a failed credit preview and retries without offering a stale balance', () => {
+    mocks.statement = statement(-150, 'USD');
+    mocks.credit = { currencies: [{ currency: 'USD', available: 150 }] };
+    mocks.creditError = 'Refunds support up to 10000 open payments per customer or supplier.';
+    render(
+      <MemoryRouter>
+        <ReceivablesPanel customerId="c1" />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alert').textContent).toContain(mocks.creditError);
+    expect(screen.queryByRole('button', { name: 'Refund credit' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(mocks.reloadCredit).toHaveBeenCalledOnce();
   });
 
   it('hides "Refund credit" from someone who cannot record payments', () => {

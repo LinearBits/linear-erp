@@ -92,7 +92,11 @@ export function ReceivedPanel({
             </CardLink>
           )}
           <LogicFlowButton
-            target={{ kind: 'rule', id: 'receiving.variance_policy', title: 'Receiving variance policy' }}
+            target={{
+              kind: 'rule',
+              id: 'receiving.variance_policy',
+              title: 'Receiving variance policy',
+            }}
           >
             Variance policy flow
           </LogicFlowButton>

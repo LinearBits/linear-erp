@@ -1,6 +1,14 @@
 import {
-  lazy, Suspense, useCallback, useEffect, useEffectEvent,
-  useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type Ref,
 } from 'react';
 import { Loader2Icon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
@@ -34,6 +42,9 @@ import {
 import { PICKER_BADGE_TONE_CLS, pickerRowDetails } from './refPickerMeta';
 import { useRefAutoDefault } from './useRefAutoDefault';
 
+import { useAnchoredPanel } from './useAnchoredPanel';
+export { placeResults } from './useAnchoredPanel';
+
 const LazyInlineCreateSheet = lazy(() =>
   import('./InlineCreateSheet').then((m) => ({ default: m.InlineCreateSheet })),
 );
@@ -43,141 +54,6 @@ const LazyInlineEditSheet = lazy(() =>
 
 const RESULT_COUNT = 8;
 const NO_KEYS: Readonly<Record<string, () => void>> = {};
-const PANEL_GAP = 4;
-const PANEL_MAX_HEIGHT = 256;
-/** Below this much room under the field, the results open upward if there is more room above. */
-const PANEL_MIN_BELOW = 160;
-
-interface PanelPlacement {
-  readonly left: number;
-  readonly width: number;
-  readonly top: number | null;
-  readonly bottom: number | null;
-  readonly maxHeight: number;
-}
-
-/**
- * Where the results sit for a field at `anchor`: under it, or above it when
- * that has more room. `visibleBottom` is where the visible viewport ends (above
- * an on-screen keyboard); `layoutHeight` is the layout viewport `bottom` measures from.
- */
-export function placeResults(
-  anchor: DOMRect,
-  visibleBottom: number,
-  layoutHeight: number = visibleBottom,
-): PanelPlacement {
-  const below = visibleBottom - anchor.bottom - PANEL_GAP * 2;
-  const above = anchor.top - PANEL_GAP * 2;
-  const upward = below < PANEL_MIN_BELOW && above > below;
-  return {
-    left: anchor.left,
-    width: anchor.width,
-    top: upward ? null : anchor.bottom + PANEL_GAP,
-    bottom: upward ? layoutHeight - anchor.top + PANEL_GAP : null,
-    maxHeight: Math.max(96, Math.min(PANEL_MAX_HEIGHT, upward ? above : below)),
-  };
-}
-
-/** Ancestors that clip their content: the field is out of sight once it leaves any of them. */
-function clippingAncestors(el: HTMLElement): HTMLElement[] {
-  const out: HTMLElement[] = [];
-  for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (/(auto|scroll|hidden|clip)/.test(`${style.overflowY}${style.overflowX}`)) out.push(node);
-  }
-  return out;
-}
-
-function visibleWithin(
-  rect: DOMRect,
-  clips: readonly HTMLElement[],
-  viewportBottom: number,
-): boolean {
-  if (rect.bottom <= 0 || rect.top >= viewportBottom) return false;
-  return clips.every((clip) => {
-    const box = clip.getBoundingClientRect();
-    return rect.bottom > box.top && rect.top < box.bottom;
-  });
-}
-
-const supportsPopover = () =>
-  typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
-
-/**
- * Shows `panel` in the top layer, pinned to `anchor`, so no scrolling,
- * sticky, or transformed ancestor clips it. It stays in place in the DOM, so
- * focus traps, `aria-modal` sheets, and click-outside checks still see it.
- * Calls `onAnchorGone` once the field has scrolled out of the viewport.
- */
-function useAnchoredPanel(
-  open: boolean,
-  anchorRef: RefObject<HTMLElement | null>,
-  panelRef: RefObject<HTMLElement | null>,
-  onAnchorGone: () => void,
-): boolean {
-  const [popover] = useState(supportsPopover);
-  const anchorGone = useEffectEvent(onAnchorGone);
-
-  useLayoutEffect(() => {
-    const anchor = anchorRef.current;
-    const panel = panelRef.current;
-    if (!open || !popover || !anchor || !panel) return undefined;
-    let frame = 0;
-    const clips = clippingAncestors(anchor);
-    const viewport = window.visualViewport;
-    const place = () => {
-      frame = 0;
-      const rect = anchor.getBoundingClientRect();
-      const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-      if (!visibleWithin(rect, clips, visibleBottom)) {
-        anchorGone();
-        return;
-      }
-      const at = placeResults(rect, visibleBottom, window.innerHeight);
-      Object.assign(panel.style, {
-        position: 'fixed',
-        margin: '0',
-        left: `${at.left}px`,
-        right: 'auto',
-        width: `${at.width}px`,
-        top: at.top === null ? 'auto' : `${at.top}px`,
-        bottom: at.bottom === null ? 'auto' : `${at.bottom}px`,
-        maxHeight: `${at.maxHeight}px`,
-      });
-    };
-    const schedule = () => {
-      if (!frame) frame = window.requestAnimationFrame(place);
-    };
-    place();
-    try {
-      panel.showPopover();
-    } catch {
-      // Already showing, or detached mid-render: the next open shows it.
-    }
-    window.addEventListener('scroll', schedule, true);
-    window.addEventListener('resize', schedule);
-    viewport?.addEventListener('resize', schedule);
-    viewport?.addEventListener('scroll', schedule);
-    const resizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
-    resizes?.observe(anchor);
-    return () => {
-      if (frame) window.cancelAnimationFrame(frame);
-      window.removeEventListener('scroll', schedule, true);
-      window.removeEventListener('resize', schedule);
-      viewport?.removeEventListener('resize', schedule);
-      viewport?.removeEventListener('scroll', schedule);
-      resizes?.disconnect();
-      try {
-        panel.hidePopover();
-      } catch {
-        // Removed from the DOM first, which already hid it.
-      }
-    };
-  }, [open, popover, anchorRef, panelRef]);
-
-  return popover;
-}
-
 /**
  * Picks a record of `entity` by name (a customer, an employee, a warehouse)
  * and yields its id: the form field a reference needs instead of a raw UUID.
@@ -466,7 +342,12 @@ export function RefPicker({
               {status}
             </p>
           )}
-          <ul id={listId} role="listbox" aria-label={`${accessibleName} results`} className="m-0 list-none p-0">
+          <ul
+            id={listId}
+            role="listbox"
+            aria-label={`${accessibleName} results`}
+            className="m-0 list-none p-0"
+          >
             {options.map((record, index) => {
               const rowLabel = pickRecordLabel(record);
               const { subtitle, badges } = pickerRowDetails(entity, record, currency);
@@ -566,28 +447,51 @@ export function RefPicker({
         </div>
       )}
       {creating && creatable && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading form…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading form…
+            </span>
+          }
+        >
           <LazyInlineCreateSheet
             open={creating}
             surface={creatable.surface}
             initialQuery={createSeed}
             baseFilter={filter}
-            onClose={() => { setCreating(false); inputRef.current?.focus(); }}
+            onClose={() => {
+              setCreating(false);
+              inputRef.current?.focus();
+            }}
             onCreated={(record) => {
               if (typeof record.id === 'string') onChange(record.id);
-              setText(''); setCreating(false); inputRef.current?.focus();
+              setText('');
+              setCreating(false);
+              inputRef.current?.focus();
             }}
           />
         </Suspense>
       )}
       {editingId && editable && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading editor…
+            </span>
+          }
+        >
           <LazyInlineEditSheet
             open
             surface={editable.surface}
             recordId={editingId}
-            onClose={() => { setEditingId(null); inputRef.current?.focus(); }}
-            onUpdated={() => { results.reload(); selected.reload(); }}
+            onClose={() => {
+              setEditingId(null);
+              inputRef.current?.focus();
+            }}
+            onUpdated={() => {
+              results.reload();
+              selected.reload();
+            }}
           />
         </Suspense>
       )}

@@ -191,8 +191,8 @@ export function PlatformUsersTab({
   const selected = rows.find((row) => userKey(row) === selectedKey) ?? null;
   const selectedIsPlatformOperator = Boolean(
     selected &&
-      (!selected.tenant_id ||
-        String(selected.role_type ?? selected.role ?? '').toLowerCase() === 'platform_admin'),
+    (!selected.tenant_id ||
+      String(selected.role_type ?? selected.role ?? '').toLowerCase() === 'platform_admin'),
   );
   const canMutateSelectedUser = canManage && (!selectedIsPlatformOperator || isOwner);
   const userActionControl = (extraDisabled?: boolean) =>

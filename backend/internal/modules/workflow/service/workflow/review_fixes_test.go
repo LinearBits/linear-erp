@@ -18,12 +18,16 @@ type revStubPool struct {
 	revs map[string]coderevision.Revision
 }
 
-func (p *revStubPool) Query(context.Context, string, ...any) (pgx.Rows, error) { return nil, pgx.ErrNoRows }
+func (p *revStubPool) Query(context.Context, string, ...any) (pgx.Rows, error) {
+	return nil, pgx.ErrNoRows
+}
 func (p *revStubPool) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
 	return pgconn.NewCommandTag(""), nil
 }
-func (p *revStubPool) Begin(context.Context) (pgx.Tx, error)                         { return nil, pgx.ErrTxClosed }
-func (p *revStubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) { return nil, pgx.ErrTxClosed }
+func (p *revStubPool) Begin(context.Context) (pgx.Tx, error) { return nil, pgx.ErrTxClosed }
+func (p *revStubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return nil, pgx.ErrTxClosed
+}
 func (p *revStubPool) QueryRow(_ context.Context, _ string, args ...any) pgx.Row {
 	id, _ := args[0].(string)
 	rev, ok := p.revs[id]
@@ -97,14 +101,14 @@ func TestUpdateAndRollbackWorkflow_NotifySchedulerWithPublishedScheduleNotDraft(
 		revs: map[string]coderevision.Revision{
 			"rev-live": {
 				ID: "rev-live", TenantID: lifecycleTenant, CompanyID: lifecycleCompany,
-				ScopeLevel: coderevision.ScopeCompany,
+				ScopeLevel:   coderevision.ScopeCompany,
 				ResourceType: coderevision.ResourceWorkflow, ResourceID: wf.ID,
 				RevisionNumber: 1, Status: coderevision.StatusPublished, Content: liveSnap,
 				CreatedAt: time.Now(),
 			},
 			"rev-old": {
 				ID: "rev-old", TenantID: lifecycleTenant, CompanyID: lifecycleCompany,
-				ScopeLevel: coderevision.ScopeCompany,
+				ScopeLevel:   coderevision.ScopeCompany,
 				ResourceType: coderevision.ResourceWorkflow, ResourceID: wf.ID,
 				RevisionNumber: 0, Status: coderevision.StatusSuperseded, Content: draftRestoreSnap,
 				CreatedAt: time.Now(),

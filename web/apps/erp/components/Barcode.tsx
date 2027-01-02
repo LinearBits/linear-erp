@@ -1,10 +1,5 @@
 import { useMemo, type CSSProperties } from 'react';
-import {
-  code128Bars,
-  code128Modules,
-  CODE128_QUIET,
-  isCode128Encodable,
-} from '@erp/kit/code128';
+import { code128Bars, code128Modules, CODE128_QUIET, isCode128Encodable } from '@erp/kit/code128';
 
 /**
  * A Code 128 barcode as SVG: one rect per bar on a white quiet zone, drawn
@@ -44,13 +39,7 @@ export function Barcode({
     >
       <rect width={drawn.width} height={height} fill="#fff" />
       {drawn.bars.map((bar) => (
-        <rect
-          key={bar.x}
-          x={bar.x + CODE128_QUIET}
-          width={bar.width}
-          height={height}
-          fill="#000"
-        />
+        <rect key={bar.x} x={bar.x + CODE128_QUIET} width={bar.width} height={height} fill="#000" />
       ))}
     </svg>
   );

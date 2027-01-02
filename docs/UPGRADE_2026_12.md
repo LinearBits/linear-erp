@@ -61,6 +61,7 @@ Each server opens one more database connection than before, to listen for change
 
 | Area | Change |
 | --- | --- |
+| Bank reconciliation | Statement and ledger lists each show up to 100 lines. Totals, search, suggestions and rules cover the period. Bulk actions apply to the visible page. **CSV** downloads all filtered rows and **Page CSV** downloads just the current page. A manual match keeps the ledger lines selected on other pages. |
 | Apps | An app switched off for a company also stops its jobs and events |
 | Email | A workspace can send 2,000 emails a day, and some sender names are reserved. Replying to a ticket now really sends an email |
 | Sign-in | An allowed-network list also applies to live connections. Saving it makes everybody reconnect once |
@@ -160,8 +161,15 @@ After that, an invoice opened from a shared link or from the customer's own page
 
 **Campaign counts.** Each campaign mail carries a small image and rewritten links, so the report can show who opened and who clicked. Sent campaigns from before this release show no counts.
 
+## Bank reconciliation pages
+
+`getBankReconciliation` accepts `page_size` (default and maximum 100), independent zero-based `statement_offset` and `ledger_offset`, and optional `statement_filter`, `statement_search` and `ledger_search` fields. Use `page.filtered_statements` and `page.filtered_ledger` to request subsequent pages. The filters are `all`, `matched`, `unmatched`, `suggested` and `rules`. Suggestions can refer to entries in `candidate_lines` or the 500 most recent earlier open lines. For manual selection, `open_only: true` returns a paged list of open ledger lines including those earlier entries. Use the regular view for statement and balance totals.
+
+Pairing reserves matching references across the period before comparing nearby dates. If a group of open entries with the same amount and overlapping date windows exceeds 50,000 lines or 8 MiB of matching text, the screen asks for a shorter period. It never displays a partial match as complete.
+
 ## Known limits
 
+- **Refund credit** includes up to 10,000 open payments per customer or supplier, oldest first. Above that limit, the customer or supplier page explains why the refund cannot proceed. Apply payments to outstanding invoices or bills, then choose **Try again**.
 - An online order paid on the page books its tax when the till rings it up, not when the card is charged. Stripe's processing fee is displayed on captured payment attempts (not auto-posted as a separate journal, to avoid double-booking against **Card payout**). Returns of prepaid online orders queue card refund jobs processed outside the database transaction and visible under **Settings > Online payments** with **Retry**. A refund that fails is tried again by itself for almost two days, then waits for **Retry**. Under **Returns**, one can be marked as given back by hand only when the card certainly did not get it, which also ends the card refund.
 - A till that is offline cannot complete an order that was paid online.
 - An offline sale or return that arrives after an approved stock count is now offset with a reconciliation adjustment so stock on hand matches the shelf count; tracked serial/batch items that already recorded unit differences raise a warning log for review.

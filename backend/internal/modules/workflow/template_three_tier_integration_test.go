@@ -130,6 +130,8 @@ func TestThreeTier_ResolvedTableJDMRequiresPlatformTemplate(t *testing.T) {
 
 func TestThreeTier_ResolveAndExecuteLogic(t *testing.T) {
 	db, ctx := openThreeTierIntegrationDB(t)
+	ctx = withLogicIntegrationScope(ctx)
+	ensureLogicIntegrationFixtures(ctx, t, db)
 
 	entityRepo := repository.NewPostgresEntityRepository(db)
 	repo := NewRepository(db)
@@ -137,15 +139,18 @@ func TestThreeTier_ResolveAndExecuteLogic(t *testing.T) {
 	registerLogicRunner(svc)
 	t.Cleanup(func() { runner.Register(nil) })
 
-	// The tenant template this test reads comes from the development seed.
-	var seeded bool
-	if err := db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM tenant_logic_templates
-		WHERE tenant_id = $1::uuid AND logic_key = $2 AND deleted_at IS NULL)`, threeTierTenantID, threeTierLogicKey).Scan(&seeded); err != nil {
-		t.Fatalf("look up the seeded tenant template: %v", err)
+	if err := svc.EnsurePlatformLogicTemplates(ctx); err != nil {
+		t.Fatalf("install platform rules: %v", err)
 	}
-	if !seeded {
-		t.Skipf("tenant template %q of the seed tenant is not in the DB: run make seed PROFILE=development", threeTierLogicKey)
+	fork, err := svc.ForkPlatformLogicToTenant(ctx, threeTierLogicKey)
+	if err != nil {
+		t.Fatalf("fork promotion rule: %v", err)
 	}
+	t.Cleanup(func() {
+		if _, err := db.Exec(ctx, `DELETE FROM tenant_logic_templates WHERE id = $1 AND tenant_id = $2`, fork.ID, logicIntTenantID); err != nil {
+			t.Errorf("remove promotion rule: %v", err)
+		}
+	})
 
 	resolved, err := svc.ResolveLogicBundle(ctx, threeTierLogicKey)
 	if err != nil {

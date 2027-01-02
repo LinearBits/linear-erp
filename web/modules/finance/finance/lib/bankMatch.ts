@@ -32,11 +32,16 @@ const daysApart = (a: string, b: string) =>
 
 /** Every unmatched ledger line of the account, this period's and earlier ones. */
 export function openLedgerLines(
-  data: Pick<BankReconciliation, 'ledger_lines' | 'earlier_lines'> | null | undefined,
+  data:
+    | Pick<BankReconciliation, 'ledger_lines' | 'earlier_lines' | 'candidate_lines'>
+    | null
+    | undefined,
 ): BankLedgerLine[] {
-  return [...(data?.earlier_lines ?? []), ...(data?.ledger_lines ?? [])].filter(
-    (l) => !l.matched_line_id,
-  );
+  return [
+    ...(data?.earlier_lines ?? []),
+    ...(data?.ledger_lines ?? []),
+    ...(data?.candidate_lines ?? []),
+  ].filter((l) => !l.matched_line_id);
 }
 
 /**

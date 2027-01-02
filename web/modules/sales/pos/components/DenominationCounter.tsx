@@ -75,9 +75,7 @@ export function DenominationCounter({
               key={key}
               className={cn(
                 'flex items-center gap-1 rounded-[var(--radius)] border px-1.5 py-1 transition-colors',
-                n > 0
-                  ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]/50'
-                  : 'border-edge bg-panel',
+                n > 0 ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]/50' : 'border-edge bg-panel',
               )}
             >
               <button
@@ -94,7 +92,10 @@ export function DenominationCounter({
                 {isCoin ? (
                   <CoinsIcon aria-hidden="true" className="size-3 shrink-0 text-ink3" />
                 ) : (
-                  <BanknoteIcon aria-hidden="true" className="size-3 shrink-0 text-[var(--eh-ink)]" />
+                  <BanknoteIcon
+                    aria-hidden="true"
+                    className="size-3 shrink-0 text-[var(--eh-ink)]"
+                  />
                 )}
                 <span className="whitespace-nowrap">{formatMoney(value, currency)}</span>
               </button>

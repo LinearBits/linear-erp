@@ -165,7 +165,9 @@ describe('PointsSimulatorSheet', () => {
       target: { value: 'c1' },
     });
     fireEvent.submit(
-      screen.getByRole('spinbutton', { name: 'Purchase amount' }).closest('form') as HTMLFormElement,
+      screen
+        .getByRole('spinbutton', { name: 'Purchase amount' })
+        .closest('form') as HTMLFormElement,
     );
     expect(await screen.findByText('0 pts')).toBeTruthy();
     expect(screen.getByText(/Rate: 0 pts\/unit · Multiplier: 1×/)).toBeTruthy();

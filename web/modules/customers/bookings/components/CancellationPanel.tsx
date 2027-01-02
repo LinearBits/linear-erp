@@ -205,7 +205,9 @@ export function CancellationPanel({
     <div className="flex flex-col gap-2">
       <p className={cn(chromeText.sm, 'm-0 text-ink')}>{cancellationText(current)}</p>
       {why && (
-        <p className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+        <p
+          className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}
+        >
           <span>{why}</span>
           <LogicFlowInlineLink
             target={{

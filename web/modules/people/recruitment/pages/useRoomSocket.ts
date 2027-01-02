@@ -22,8 +22,9 @@ function openRoomConnection({
 }): () => void {
   let active = true;
   const controller = new AbortController();
+  let retry: ReturnType<typeof setTimeout> | undefined;
 
-  void (async () => {
+  const connect = async () => {
     try {
       const ticket = await fetchInterviewWsTicket(controller.signal);
       if (!active || controller.signal.aborted) return;
@@ -33,29 +34,37 @@ function openRoomConnection({
       }
       const ws = new WebSocket(interviewCanvasWsUrl(token), [INTERVIEW_WS_SUBPROTOCOL, ticket]);
       socketRef.current = ws;
+      let joined = false;
       ws.onopen = () => {
-        if (!active) return;
+        if (!active || socketRef.current !== ws) return;
+        joined = true;
         onConnected();
         ws.send(JSON.stringify({ type: 'join', name }));
       };
       ws.onmessage = (message) => {
-        if (!active) return;
+        if (!active || socketRef.current !== ws) return;
         const event = parseRoomMessage(message.data);
         if (event) onEvent(event);
       };
       ws.onerror = () => {
-        if (active) onOffline();
+        if (active && socketRef.current === ws) onOffline();
       };
-      ws.onclose = () => {
-        if (active) onOffline();
+      ws.onclose = ({ code }) => {
+        if (!active || socketRef.current !== ws) return;
+        socketRef.current = null;
+        onOffline();
+        // The server closes an authenticated socket when its session expires.
+        if (joined && code === 1006) retry = setTimeout(() => void connect(), 250);
       };
     } catch {
       if (active) onOffline();
     }
-  })();
+  };
+  void connect();
 
   return () => {
     active = false;
+    clearTimeout(retry);
     controller.abort();
     socketRef.current?.close();
     socketRef.current = null;
@@ -107,7 +116,10 @@ export function useRoomSocket({
         if (event.type === 'canvas') onCanvasRef.current(event.patch);
         else setPeers((current) => peersAfter(current, event));
       },
-      onOffline: () => setState('offline'),
+      onOffline: () => {
+        setState('offline');
+        setPeers([]);
+      },
     });
   }, [token, live, name]);
 

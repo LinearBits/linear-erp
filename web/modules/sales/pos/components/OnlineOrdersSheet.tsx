@@ -49,9 +49,7 @@ function when(iso: string, timeZone?: string): string {
 
 function timing(order: OnlineOrder, timeZone?: string): string {
   if (order.ready_at) return `Promised for ${when(order.ready_at, timeZone)}`;
-  return order.wanted_at
-    ? `Wanted at ${when(order.wanted_at, timeZone)}`
-    : 'As soon as possible';
+  return order.wanted_at ? `Wanted at ${when(order.wanted_at, timeZone)}` : 'As soon as possible';
 }
 
 interface Actions {

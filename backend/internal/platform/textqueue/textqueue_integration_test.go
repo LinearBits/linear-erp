@@ -399,3 +399,38 @@ func TestOneNumberGetsOnlySoManyTextsADay(t *testing.T) {
 	f.deliver(t)
 	require.Len(t, f.sent(), textqueue.MaxToOneNumberADay+1)
 }
+
+func TestConcurrentTextsShareTheLastSlotForANumber(t *testing.T) {
+	f := newFixture(t, 50)
+	for i := range textqueue.MaxToOneNumberADay - 1 {
+		require.True(t, f.enqueue(t, f.ctx, hello(fmt.Sprint("earlier-", i))))
+	}
+	var wg sync.WaitGroup
+	var results [4]struct {
+		queued bool
+		err    error
+	}
+	start := make(chan struct{})
+	for i := range results {
+		wg.Go(func() {
+			msg := hello(fmt.Sprint("simultaneous-", i))
+			if i%2 == 0 {
+				msg.To = mona
+			}
+			<-start
+			results[i].queued, results[i].err = f.queue.Enqueue(f.ctx, msg)
+		})
+	}
+	close(start)
+	wg.Wait()
+	accepted := 0
+	for _, result := range results {
+		require.NoError(t, result.err)
+		if result.queued {
+			accepted++
+		}
+	}
+	require.Equal(t, 1, accepted)
+	f.deliver(t)
+	require.Len(t, f.sent(), textqueue.MaxToOneNumberADay)
+}

@@ -3,8 +3,11 @@ import { ClockIcon, LogInIcon, LogOutIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { erpModulePath } from '@erp/erpPaths';
 import { ErpSection } from '@erp/components/PageKit';
 import { LoadFailed } from '@erp/components/HubParts';
+import { useErpCan } from '@erp/hooks/useErpSession';
 import { hoursText, workedHours } from '../lib/attendance';
 import { errorText } from '../lib/errors';
 import { TimeOfDay } from './TimeOfDay';
@@ -21,6 +24,7 @@ function isUnlinked(message: string | null): boolean {
  */
 export function ClockCard() {
   const toast = useToast();
+  const can = useErpCan();
   const punchingRef = useRef(false);
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -115,6 +119,11 @@ export function ClockCard() {
               </>
             )}
           </div>
+          {unlinked && can('employees:view') && (
+            <ButtonLink to={erpModulePath('hr', 'employees')} size="sm" variant="ghost">
+              Open employees
+            </ButtonLink>
+          )}
           {state && !unlinked && (
             <Btn
               variant={state.clockedIn ? 'ghost' : 'primary'}

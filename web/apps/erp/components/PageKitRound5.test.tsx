@@ -104,9 +104,9 @@ describe('layout elements', () => {
 
   it('frames an empty state in a dashed panel', () => {
     render(<ErpEmpty title="No products yet" hint="Add one to start." className="mt-2" />);
-    const frame = screen.getByText('No products yet').closest('.border-dashed');
-    expect(frame?.className).toContain('mt-2');
-    expect(screen.getByText('Add one to start.')).toBeTruthy();
+    const frame = screen.getByText('No products yet').closest('.mt-2');
+    expect(frame?.classList.contains('border-dashed')).toBe(true);
+    expect(frame?.contains(screen.getByText('Add one to start.'))).toBe(true);
   });
 });
 

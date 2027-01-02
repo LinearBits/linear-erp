@@ -19,11 +19,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 
 import { erpRequest } from '@erp-platform/api/client';
 import * as erpResource from '@erp-platform/api/useErpResource';
-import {
-  AUTOMATION_LOGIC_KEY,
-  fetchDependencies,
-  useAutomationChangeSync,
-} from './automationSync';
+import { AUTOMATION_LOGIC_KEY, fetchDependencies, useAutomationChangeSync } from './automationSync';
 
 afterEach(() => vi.unstubAllGlobals());
 

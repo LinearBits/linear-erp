@@ -97,10 +97,7 @@ export function SmartButtonsBar({
       })}
 
       {overflow.length > 0 && (
-        <SmartButtonsOverflowStack
-          items={overflow}
-          label="More related screens"
-        />
+        <SmartButtonsOverflowStack items={overflow} label="More related screens" />
       )}
     </div>
   );
@@ -167,11 +164,7 @@ function SmartButtonsOverflowStack({
       </button>
 
       {open ? (
-        <div
-          role="region"
-          aria-label={label}
-          className="absolute end-0 top-full z-40 pt-1.5"
-        >
+        <div role="region" aria-label={label} className="absolute end-0 top-full z-40 pt-1.5">
           <ul className="flex w-60 flex-col gap-0.5 rounded-[var(--radius)] border border-edge bg-panel p-1.5 shadow-lg">
             {items.map((item) => {
               const Icon = item.icon;

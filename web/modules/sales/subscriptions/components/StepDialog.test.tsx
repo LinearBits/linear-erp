@@ -97,6 +97,8 @@ describe('StepDialog', () => {
   it('disables the reason textarea while busy', () => {
     const step = { record, action: actionOf('cancel') };
     render(<StepDialog pending={step} busy={true} onRun={vi.fn()} onClose={() => {}} />);
-    expect((screen.getByRole('textbox', { name: 'Reason (optional)' }) as HTMLTextAreaElement).disabled).toBe(true);
+    expect(
+      (screen.getByRole('textbox', { name: 'Reason (optional)' }) as HTMLTextAreaElement).disabled,
+    ).toBe(true);
   });
 });

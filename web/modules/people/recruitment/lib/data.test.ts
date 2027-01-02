@@ -1,13 +1,32 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { listEntities } from '@erp-platform/api/client';
-import { loadStageCounts } from './data';
+import { erpRequest, listEntities } from '@erp-platform/api/client';
+import { fetchInterviewWsTicket, loadStageCounts } from './data';
 
-vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn() }));
+vi.mock('@erp-platform/api/client', () => ({ erpRequest: vi.fn(), listEntities: vi.fn() }));
 const read = vi.mocked(listEntities);
 const page = { page: 1, size: 100, items: [], hasMore: false };
 
 beforeEach(() => {
   read.mockReset();
+  vi.mocked(erpRequest).mockReset();
+});
+
+it('reads the interview socket ticket from the ERP response envelope', async () => {
+  const signal = new AbortController().signal;
+  vi.mocked(erpRequest).mockResolvedValueOnce({ data: { ticket: 'interview-203' } });
+  await expect(fetchInterviewWsTicket(signal)).resolves.toBe('interview-203');
+  expect(erpRequest).toHaveBeenCalledWith(
+    '/api/v1/plugins/recruitment/interview-canvas/ws-ticket',
+    {
+      method: 'POST',
+      signal,
+    },
+  );
+});
+
+it('stays in snapshot mode when the response contains no usable ticket', async () => {
+  vi.mocked(erpRequest).mockResolvedValueOnce({ data: { ticket: 123 } });
+  await expect(fetchInterviewWsTicket()).resolves.toBe('');
 });
 
 it('counts all stages in one request and leaves absent stages at zero', async () => {

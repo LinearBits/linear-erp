@@ -135,7 +135,10 @@ describe('ERP realtime socket URL', () => {
   it('does not report disconnected when onclose fires after intentional sub.close()', () => {
     connectErpWorkspace({ tenantId: 't-1', companyId: 'c-1' }, 'pad-1');
     const statuses: boolean[] = [];
-    const sub = connectErpWebSocket(() => undefined, (connected) => statuses.push(connected));
+    const sub = connectErpWebSocket(
+      () => undefined,
+      (connected) => statuses.push(connected),
+    );
     const sock = FakeSocket.instances[0]!;
     sock.onopen?.();
     sub.close();

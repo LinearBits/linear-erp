@@ -116,8 +116,7 @@ export function InvoiceRefundForm({
     if (submittingRef.current) return;
     const trimmed = amount.trim();
     const digits = currencyMinorUnits(currency);
-    const pattern =
-      digits === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${digits}})?$`);
+    const pattern = digits === 0 ? /^\d+$/ : new RegExp(`^\\d+(?:\\.\\d{1,${digits}})?$`);
     if (!pattern.test(trimmed)) {
       setError(
         digits === 0

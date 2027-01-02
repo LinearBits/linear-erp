@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -17,6 +18,7 @@ import (
 	financeservice "github.com/LinearBits/linear-erp/internal/modules/finance/service"
 	financetypes "github.com/LinearBits/linear-erp/internal/modules/finance/types"
 	reportsservice "github.com/LinearBits/linear-erp/internal/modules/reports/service"
+	reportstypes "github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	taxmodule "github.com/LinearBits/linear-erp/internal/modules/tax"
 	taxrepo "github.com/LinearBits/linear-erp/internal/modules/tax/repository"
 	taxservice "github.com/LinearBits/linear-erp/internal/modules/tax/service"
@@ -53,6 +55,10 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 		_, _ = db.Exec(bg, `DELETE FROM tenants WHERE id = $1`, tenantID)
 	})
 	zoneID, ruleID := uuid.NewString(), uuid.NewString()
+	if _, err := db.Exec(ctx, `UPDATE companies SET timezone = 'UTC'
+		WHERE tenant_id = $1 AND id = $2`, tenantID, companyID); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.Exec(ctx, `UPDATE tax_zones SET is_default = false WHERE id = $1`, "flow-tax-zone-"+companyID); err != nil {
 		t.Fatal(err)
 	}
@@ -98,9 +104,10 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	customerID := party("Customer", map[string]any{"full_name": "Tax Customer"})
 	supplierID := party("Vendor", map[string]any{"name": "Tax Supplier"})
 
+	issued := time.Now().UTC().AddDate(0, 0, -1).Format(time.DateOnly)
 	issue := func(row map[string]any) string {
 		t.Helper()
-		row["status"], row["invoice_date"] = "sent", "2026-03-10"
+		row["status"], row["invoice_date"] = "sent", issued
 		inv, err := fin.Invoices().Create(actx, row)
 		must("issue invoice", err)
 		return crud.Stringify(inv["id"])
@@ -133,9 +140,16 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 		t.Fatalf("cancelled invoice tax entries = applied %v voided %v, want 0 and 28", a, v)
 	}
 
-	// The year: the cancelled invoice's reversal (dated when it was
-	// cancelled) nets it out.
-	period := reportsservice.GenerateTaxReportRequest{ReportType: "vat_return", PeriodStart: "2026-01-01", PeriodEnd: "2026-12-31"}
+	period := reportsservice.GenerateTaxReportRequest{
+		ReportType: "vat_return", PeriodStart: issued, PeriodEnd: time.Now().UTC().Format(time.DateOnly),
+	}
+	summary, err := reports.GetTaxSummary(actx, reportstypes.ReportRequest{
+		TenantID: tenantID, CompanyID: companyID, DateFrom: issued, DateTo: issued,
+	})
+	must("tax summary on the invoice day", err)
+	if summary.InvoiceTaxCollected != 168 {
+		t.Fatalf("invoice day includes both sales before today's reversal, got %v collected", summary.InvoiceTaxCollected)
+	}
 	report, err := reports.GenerateTaxReport(actx, period)
 	must("generate", err)
 	id := crud.Stringify(report["id"])
@@ -162,7 +176,8 @@ func TestTaxEntriesAndGeneratedTaxReturn(t *testing.T) {
 	if approved["status"] != "approved" || math.Abs(conv.ToFloat64(approved["tax_collected"])-140) > 0.001 {
 		t.Fatalf("approved return = %+v", approved)
 	}
-	if _, err := reports.GenerateTaxReport(actx, reportsservice.GenerateTaxReportRequest{ReportType: "corporate_tax", PeriodStart: "2026-01-01", PeriodEnd: "2026-03-31"}); err == nil {
-		t.Fatal("a return the ledger cannot compute was generated")
+	period.ReportType = "corporate_tax"
+	if _, err := reports.GenerateTaxReport(actx, period); apperr.ToCode(err) != apperr.CodeValidation {
+		t.Fatalf("unsupported tax report: got %v, want a validation error", err)
 	}
 }

@@ -28,10 +28,17 @@ describe('lintCanvasGraph', () => {
     const rule = createWorkflowNode(
       'action',
       { x: 240, y: 0 },
-      { title: 'PO policy', actionType: 'business_rule', params: { ruleKey: 'purchasing.po_policy' } },
+      {
+        title: 'PO policy',
+        actionType: 'business_rule',
+        params: { ruleKey: 'purchasing.po_policy' },
+      },
     );
     expect(
-      lintCanvasGraph([start, rule], [{ id: 'e1', source: start.id, target: rule.id, type: 'workflow' }]),
+      lintCanvasGraph(
+        [start, rule],
+        [{ id: 'e1', source: start.id, target: rule.id, type: 'workflow' }],
+      ),
     ).toEqual([]);
   });
 });

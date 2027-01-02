@@ -8,7 +8,9 @@ const REACT_FLOW_STYLE_TOKEN = createRuntimeToken<{ promise: Promise<unknown> | 
   'standalone/erpHostSeam/reactFlowCss',
 );
 
-export function ensureReactFlowCssLoaded(runtime: AppRuntime = currentAppRuntime()): Promise<unknown> {
+export function ensureReactFlowCssLoaded(
+  runtime: AppRuntime = currentAppRuntime(),
+): Promise<unknown> {
   const slot = runtime.get(REACT_FLOW_STYLE_TOKEN, () => ({ promise: null }));
   if (!slot.promise) {
     slot.promise = import('@xyflow/react/dist/style.css').catch((err) => {

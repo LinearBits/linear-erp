@@ -239,6 +239,7 @@ export function WorkflowCards({
                 </h3>
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={isPinned ? `Unpin ${row.name}` : `Pin ${row.name}`}
                 aria-pressed={isPinned}
@@ -251,7 +252,10 @@ export function WorkflowCards({
                   isPinned ? 'text-warn' : 'text-ink3 hover:text-ink',
                 )}
               >
-                <StarIcon className={cn('size-3.5', isPinned && 'fill-current')} aria-hidden="true" />
+                <StarIcon
+                  className={cn('size-3.5', isPinned && 'fill-current')}
+                  aria-hidden="true"
+                />
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -271,7 +275,12 @@ export function WorkflowCards({
               <span onClick={(event) => event.stopPropagation()} className="min-w-0 truncate">
                 {row.lastRun ? (
                   <LogicFlowLink
-                    target={{ kind: 'workflow', id: row.id, runId: row.lastRun.id, title: row.name }}
+                    target={{
+                      kind: 'workflow',
+                      id: row.id,
+                      runId: row.lastRun.id,
+                      title: row.name,
+                    }}
                     fallbackTo={workflowRunPath(row.lastRun.id)}
                     className="inline-flex items-center gap-1.5"
                   >

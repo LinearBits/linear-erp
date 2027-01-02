@@ -19,13 +19,15 @@ import {
   TextArea,
   TextInput,
 } from '@linearbits/sdk/ui';
-import { code128SvgMarkup } from '@erp/kit/code128';
+
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
 import { monogram } from '@erp/kit/supplyStock';
 import { Barcode } from '@erp/components/Barcode';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import type { PickedItem } from './usePosCatalog';
+
+export { buildPosProductCardHtml } from './posProductCard';
 
 export interface WarehouseStockRow {
   readonly warehouseId: string;
@@ -38,53 +40,6 @@ export interface WarehouseStockRow {
 
 function str(v: unknown): string {
   return typeof v === 'string' ? v.trim() : '';
-}
-
-function escapeHtml(raw: string): string {
-  return raw
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-export function buildPosProductCardHtml(input: {
-  readonly name: string;
-  readonly sku: string;
-  readonly barcode: string;
-  readonly priceLabel: string;
-  readonly unit: string;
-  readonly description: string;
-}): string {
-  const code = input.barcode || input.sku;
-  const barcodeSvg = code ? code128SvgMarkup(code, { height: 48, maxWidth: '280px' }) : '';
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>${escapeHtml(input.name)} · Product card</title>
-<style>
-  body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #fff; color: #111; }
-  .card { max-width: 340px; margin: 0 auto; border: 1px solid #d4d4d8; border-radius: 10px; padding: 18px; }
-  h1 { margin: 0 0 4px; font-size: 17px; }
-  .sku { margin: 0 0 12px; font-family: ui-monospace, monospace; font-size: 12px; color: #52525b; }
-  .price { font-size: 24px; font-weight: 700; color: #059669; margin: 10px 0; font-variant-numeric: tabular-nums; }
-  .desc { font-size: 12px; color: #52525b; margin: 0 0 14px; line-height: 1.45; }
-  .code { border-top: 1px dashed #d4d4d8; padding-top: 12px; text-align: center; }
-  .code-text { font-family: ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em; margin-top: 4px; color: #27272a; }
-  @media print { body { padding: 0; } .card { border: 1px solid #ccc; } }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>${escapeHtml(input.name)}</h1>
-    ${input.sku ? `<p class="sku">SKU: ${escapeHtml(input.sku)}</p>` : ''}
-    <div class="price">${escapeHtml(input.priceLabel)}${input.unit ? `<span style="font-size:13px;font-weight:500;color:#71717a">/${escapeHtml(input.unit)}</span>` : ''}</div>
-    ${input.description ? `<p class="desc">${escapeHtml(input.description)}</p>` : ''}
-    ${barcodeSvg ? `<div class="code">${barcodeSvg}<div class="code-text">${escapeHtml(code)}</div></div>` : ''}
-  </div>
-</body>
-</html>`;
 }
 
 export function ProductOverviewTab({
@@ -139,7 +94,15 @@ export function ProductOverviewTab({
                 <bdi dir="auto">{displayName}</bdi>
               </span>
               <Chip
-                tone={!tracked ? 'accent' : totalOnHand <= 0 ? 'bad' : totalOnHand <= 5 ? 'warn' : 'good'}
+                tone={
+                  !tracked
+                    ? 'accent'
+                    : totalOnHand <= 0
+                      ? 'bad'
+                      : totalOnHand <= 5
+                        ? 'warn'
+                        : 'good'
+                }
                 icon={null}
               >
                 {!tracked
@@ -181,10 +144,20 @@ export function ProductOverviewTab({
             <p className={cn(chromeText.xs, 'm-0 font-semibold text-ink')}>Scannable barcode</p>
             <p className={cn(chromeText.xs, 'm-0 mt-0.5 font-mono text-ink3')}>{scanCode}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              <Btn size="xs" variant="ghost" icon={<CopyIcon className="size-3" />} onClick={() => onCopyCode(scanCode)}>
+              <Btn
+                size="xs"
+                variant="ghost"
+                icon={<CopyIcon className="size-3" />}
+                onClick={() => onCopyCode(scanCode)}
+              >
                 Copy code
               </Btn>
-              <Btn size="xs" variant="ghost" icon={<PrinterIcon className="size-3" />} onClick={onOpenLabel}>
+              <Btn
+                size="xs"
+                variant="ghost"
+                icon={<PrinterIcon className="size-3" />}
+                onClick={onOpenLabel}
+              >
                 Preview card
               </Btn>
             </div>
@@ -195,7 +168,9 @@ export function ProductOverviewTab({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-semibold text-ink')}>
+          <span
+            className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-semibold text-ink')}
+          >
             <WarehouseIcon className="size-3.5 text-ink3" aria-hidden="true" />
             Warehouse stock
           </span>
@@ -206,7 +181,12 @@ export function ProductOverviewTab({
         {stockLoading ? (
           <Skeleton className="h-16 w-full" ariaLabel="Loading warehouse stock" />
         ) : warehouses.length === 0 ? (
-          <p className={cn(chromeText.xs, 'm-0 rounded-[var(--radius)] border border-edge bg-panel2/40 px-3 py-2 text-ink3')}>
+          <p
+            className={cn(
+              chromeText.xs,
+              'm-0 rounded-[var(--radius)] border border-edge bg-panel2/40 px-3 py-2 text-ink3',
+            )}
+          >
             No active warehouses found.
           </p>
         ) : (
@@ -216,11 +196,20 @@ export function ProductOverviewTab({
                 key={row.warehouseId}
                 className={cn(
                   'pos-elev-1 flex items-center justify-between gap-2 rounded-[var(--radius)] border px-3 py-2',
-                  row.isCurrent ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]/50' : 'border-edge bg-panel',
+                  row.isCurrent
+                    ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]/50'
+                    : 'border-edge bg-panel',
                 )}
               >
-                <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}>
-                  {row.isCurrent && <MapPinIcon className="size-3 text-[var(--eh-ink)]" aria-hidden="true" />}
+                <span
+                  className={cn(
+                    chromeText.xs,
+                    'inline-flex items-center gap-1.5 font-medium text-ink',
+                  )}
+                >
+                  {row.isCurrent && (
+                    <MapPinIcon className="size-3 text-[var(--eh-ink)]" aria-hidden="true" />
+                  )}
                   {row.warehouseName}
                   {row.isCurrent && (
                     <span className="rounded bg-[var(--eh-soft-2)] px-1.5 py-0.5 text-[var(--eh-ink)]">
@@ -250,7 +239,9 @@ export function ProductOverviewTab({
 
       {variants.length > 0 && (
         <div className="flex flex-col gap-1.5">
-          <p className={cn(chromeText.xs, 'm-0 font-semibold text-ink')}>Variants ({variants.length})</p>
+          <p className={cn(chromeText.xs, 'm-0 font-semibold text-ink')}>
+            Variants ({variants.length})
+          </p>
           <ul className="pos-scroll m-0 flex max-h-40 list-none flex-col gap-1 overflow-y-auto p-0">
             {variants.map((v) => {
               const vPrice = Number(v['price'] ?? product['price']);
@@ -268,7 +259,9 @@ export function ProductOverviewTab({
                     </span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className={cn(chromeText.xs, 'pos-money--price font-semibold tabular-nums')}>
+                    <span
+                      className={cn(chromeText.xs, 'pos-money--price font-semibold tabular-nums')}
+                    >
                       {Number.isFinite(vPrice) ? formatMoney(vPrice, currency || undefined) : '—'}
                     </span>
                     <Btn
@@ -363,7 +356,12 @@ export function ProductQuickEditTab({
         </div>
       )}
       <Field label="Product name" required className="sm:col-span-2">
-        <TextInput name="pos_edit_name" value={name} onChange={(e) => onName(e.target.value)} required />
+        <TextInput
+          name="pos_edit_name"
+          value={name}
+          onChange={(e) => onName(e.target.value)}
+          required
+        />
       </Field>
       <Field label={`Selling price (${currency || 'default'})`} required>
         <TextInput
@@ -392,13 +390,28 @@ export function ProductQuickEditTab({
         />
       </Field>
       <Field label="SKU">
-        <TextInput name="pos_edit_sku" value={sku} onChange={(e) => onSku(e.target.value)} className="font-mono" />
+        <TextInput
+          name="pos_edit_sku"
+          value={sku}
+          onChange={(e) => onSku(e.target.value)}
+          className="font-mono"
+        />
       </Field>
       <Field label="Barcode">
-        <TextInput name="pos_edit_barcode" value={barcode} onChange={(e) => onBarcode(e.target.value)} className="font-mono" />
+        <TextInput
+          name="pos_edit_barcode"
+          value={barcode}
+          onChange={(e) => onBarcode(e.target.value)}
+          className="font-mono"
+        />
       </Field>
       <Field label="Unit of measure">
-        <TextInput name="pos_edit_uom" value={unitOfMeasure} placeholder="unit, kg, box…" onChange={(e) => onUnit(e.target.value)} />
+        <TextInput
+          name="pos_edit_uom"
+          value={unitOfMeasure}
+          placeholder="unit, kg, box…"
+          onChange={(e) => onUnit(e.target.value)}
+        />
       </Field>
       <div className="flex flex-col justify-center gap-2 pt-2">
         <label className="flex cursor-pointer items-center gap-2 text-xs text-ink">
@@ -421,7 +434,12 @@ export function ProductQuickEditTab({
         </label>
       </div>
       <Field label="Description" className="sm:col-span-2">
-        <TextArea name="pos_edit_description" rows={2} value={description} onChange={(e) => onDescription(e.target.value)} />
+        <TextArea
+          name="pos_edit_description"
+          rows={2}
+          value={description}
+          onChange={(e) => onDescription(e.target.value)}
+        />
       </Field>
     </form>
   );

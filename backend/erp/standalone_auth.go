@@ -30,7 +30,15 @@ func forwardCoreAuth(cfg StandalonePortsConfig, path string) http.HandlerFunc {
 		base.User != nil || base.RawQuery != "" || base.Fragment != "" {
 		return coreAuthUnavailable
 	}
-	target := base.JoinPath(path).String()
+	var target string
+	switch path {
+	case "/api/auth/login":
+		target = base.JoinPath("api/auth/login").String()
+	case "/api/auth/logout":
+		target = base.JoinPath("api/auth/logout").String()
+	default:
+		return coreAuthUnavailable
+	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCoreAuthRequest))

@@ -248,7 +248,7 @@ export function CreateApplicantSheet({
       tabs={
         <DialogStepTabs
           idPrefix={formId}
-            surface="overlay"
+          surface="overlay"
           aria-label="Applicant sections"
           items={stepTabItems}
           value={tabs.activeTab}

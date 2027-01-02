@@ -3,7 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 const toast = vi.hoisted(() => ({ push: vi.fn() }));
-const callErpFunction = vi.hoisted(() => vi.fn<(name: string, args: unknown) => Promise<unknown>>());
+const callErpFunction = vi.hoisted(() =>
+  vi.fn<(name: string, args: unknown) => Promise<unknown>>(),
+);
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),

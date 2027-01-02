@@ -293,7 +293,7 @@ export default function DocsSearchPage() {
           ) : (
             <ErpSection
               title="Results"
-              count={hits.length}
+              count={matched.length}
               collapsible={false}
               landmark
               resetKeys={[deferred, showSnippets]}

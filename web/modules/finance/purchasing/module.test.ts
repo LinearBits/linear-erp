@@ -28,7 +28,9 @@ describe('purchasing module', () => {
   it('invalidates linked purchasing caches on order, rfq, and quotation surface actions', async () => {
     const callSpy = vi.spyOn(client, 'callErpFunction').mockResolvedValue({});
     const updateSpy = vi.spyOn(client, 'updateEntity').mockResolvedValue({ id: 'rfq-1' });
-    const invSpy = vi.spyOn(useErpResourceMod, 'invalidateErpResources').mockImplementation(() => {});
+    const invSpy = vi
+      .spyOn(useErpResourceMod, 'invalidateErpResources')
+      .mockImplementation(() => {});
     const orders = purchasing.entities?.find((s) => s.id === 'orders');
     const rfqs = purchasing.entities?.find((s) => s.id === 'rfqs');
     const quotes = purchasing.entities?.find((s) => s.id === 'quotations');

@@ -98,6 +98,7 @@ export function RegisterOrderTabs({
         {overflowCount > 0 && (
           <li className="shrink-0">
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenAllParked}
               className={cn(
@@ -125,4 +126,3 @@ export function RegisterOrderTabs({
     </nav>
   );
 }
-

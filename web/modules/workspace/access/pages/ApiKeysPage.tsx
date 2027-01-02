@@ -376,7 +376,7 @@ function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) 
           sheet.kind === 'create' ? (
             <DialogStepTabs
               idPrefix={formId}
-            surface="overlay"
+              surface="overlay"
               aria-label="API key sections"
               items={
                 [

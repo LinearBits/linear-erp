@@ -254,98 +254,105 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
   return (
     <ErpUndoActionsContext.Provider value={actionsValue}>
       <ErpUndoContext.Provider value={value}>
-      {children}
-      {activeItem && (
-        <div
-          role={errorText ? 'alert' : 'status'}
-          aria-live={errorText ? 'assertive' : 'polite'}
-          data-print="hide"
-          onPointerEnter={holdBar}
-          onPointerLeave={() => {
-            if (!refusedBy) scheduleHide(activeItem.id);
-          }}
-          onFocus={holdBar}
-          onBlur={() => {
-            if (!refusedBy) scheduleHide(activeItem.id);
-          }}
-          className={cn(
-            chromeText.xs,
-            'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[var(--z-toast)] flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
-          )}
-        >
-          {errorText ? (
-            <span className="min-w-0 flex-1 font-medium wrap-anywhere">
-              {errorText}
-              {refusedBy && (
-                <>
-                  {' '}
-                  <Link
-                    to={refusedBy.to}
-                    target={refusedBy.open ? undefined : '_blank'}
-                    rel={refusedBy.open ? undefined : 'noopener noreferrer'}
-                    title={refusedBy.open ? 'View logic flow' : 'Opens in a new tab'}
-                    onClick={(event) => {
-                      if (!refusedBy.open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-                        return;
-                      }
-                      event.preventDefault();
-                      refusedBy.open();
-                    }}
-                    className={cn(focusRing, 'rounded-sm underline underline-offset-2')}
-                  >
-                    See the rule
-                  </Link>
-                </>
-              )}
-            </span>
-          ) : (
-            <span className="min-w-0 flex-1 truncate font-medium">
-              {activeItem.undone ? `Undid: ${activeItem.label}` : activeItem.label}
-            </span>
-          )}
-          {!activeItem.undone ? (
-            <button
-              tabIndex={busyId === activeItem.id ? -1 : 0}
-              type="button"
-              disabled={busyId === activeItem.id}
-              onClick={() => void triggerUndo(activeItem.id)}
-              className={cn(
-                focusRing,
-                'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
-              )}
-            >
-              <Undo2Icon aria-hidden="true" className="size-3.5" />
-              {busyId === activeItem.id ? 'Undoing…' : 'Undo'}
-            </button>
-          ) : activeItem.redo ? (
-            <button
-              tabIndex={busyId === activeItem.id ? -1 : 0}
-              type="button"
-              disabled={busyId === activeItem.id}
-              onClick={() => void triggerRedo(activeItem.id)}
-              className={cn(
-                focusRing,
-                'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
-              )}
-            >
-              <Redo2Icon aria-hidden="true" className="size-3.5" />
-              {busyId === activeItem.id ? 'Redoing…' : 'Redo'}
-            </button>
-          ) : null}
-          <button
-            tabIndex={0}
-            type="button"
-            aria-label="Dismiss undo notice"
-            onClick={() => dismissUndo(activeItem.id)}
+        {children}
+        {activeItem && (
+          <div
+            role={errorText ? 'alert' : 'status'}
+            aria-live={errorText ? 'assertive' : 'polite'}
+            data-print="hide"
+            onPointerEnter={holdBar}
+            onPointerLeave={() => {
+              if (!refusedBy) scheduleHide(activeItem.id);
+            }}
+            onFocus={holdBar}
+            onBlur={() => {
+              if (!refusedBy) scheduleHide(activeItem.id);
+            }}
             className={cn(
-              focusRing,
-              'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              chromeText.xs,
+              'erp-undo-bar fixed end-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[var(--z-toast)] flex max-w-[min(24rem,calc(100vw-2rem))] items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-ink shadow-lg',
             )}
           >
-            <XIcon aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
-      )}
+            {errorText ? (
+              <span className="min-w-0 flex-1 font-medium wrap-anywhere">
+                {errorText}
+                {refusedBy && (
+                  <>
+                    {' '}
+                    <Link
+                      to={refusedBy.to}
+                      target={refusedBy.open ? undefined : '_blank'}
+                      rel={refusedBy.open ? undefined : 'noopener noreferrer'}
+                      title={refusedBy.open ? 'View logic flow' : 'Opens in a new tab'}
+                      onClick={(event) => {
+                        if (
+                          !refusedBy.open ||
+                          event.button !== 0 ||
+                          event.metaKey ||
+                          event.ctrlKey ||
+                          event.shiftKey ||
+                          event.altKey
+                        ) {
+                          return;
+                        }
+                        event.preventDefault();
+                        refusedBy.open();
+                      }}
+                      className={cn(focusRing, 'rounded-sm underline underline-offset-2')}
+                    >
+                      See the rule
+                    </Link>
+                  </>
+                )}
+              </span>
+            ) : (
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {activeItem.undone ? `Undid: ${activeItem.label}` : activeItem.label}
+              </span>
+            )}
+            {!activeItem.undone ? (
+              <button
+                tabIndex={busyId === activeItem.id ? -1 : 0}
+                type="button"
+                disabled={busyId === activeItem.id}
+                onClick={() => void triggerUndo(activeItem.id)}
+                className={cn(
+                  focusRing,
+                  'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
+                )}
+              >
+                <Undo2Icon aria-hidden="true" className="size-3.5" />
+                {busyId === activeItem.id ? 'Undoing…' : 'Undo'}
+              </button>
+            ) : activeItem.redo ? (
+              <button
+                tabIndex={busyId === activeItem.id ? -1 : 0}
+                type="button"
+                disabled={busyId === activeItem.id}
+                onClick={() => void triggerRedo(activeItem.id)}
+                className={cn(
+                  focusRing,
+                  'inline-flex shrink-0 items-center gap-1 rounded border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-1 font-semibold text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)] disabled:opacity-50',
+                )}
+              >
+                <Redo2Icon aria-hidden="true" className="size-3.5" />
+                {busyId === activeItem.id ? 'Redoing…' : 'Redo'}
+              </button>
+            ) : null}
+            <button
+              tabIndex={0}
+              type="button"
+              aria-label="Dismiss undo notice"
+              onClick={() => dismissUndo(activeItem.id)}
+              className={cn(
+                focusRing,
+                'grid size-6 shrink-0 place-items-center rounded text-ink3 hover:bg-panel2 hover:text-ink',
+              )}
+            >
+              <XIcon aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
+        )}
       </ErpUndoContext.Provider>
     </ErpUndoActionsContext.Provider>
   );

@@ -167,8 +167,7 @@ export function useSellCockpit({
         toast.push('This product has no other active variants to swap to.', 'info');
         return;
       }
-      const product =
-        prodRes.items[0] ?? ({ id: line.productId, name: line.name } as ErpRecord);
+      const product = prodRes.items[0] ?? ({ id: line.productId, name: line.name } as ErpRecord);
       setVariantSwap({ line, product, variants });
     } catch (err) {
       toast.push(errorText(err, 'Could not load variants for this item.'), 'warn');

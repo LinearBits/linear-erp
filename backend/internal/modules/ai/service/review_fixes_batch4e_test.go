@@ -34,7 +34,7 @@ func (stubPredictionPool) QueryRow(context.Context, string, ...any) pgx.Row     
 func (stubPredictionPool) Exec(context.Context, string, ...any) (pgconn.CommandTag, error) {
 	return pgconn.CommandTag{}, nil
 }
-func (stubPredictionPool) Begin(context.Context) (pgx.Tx, error)                         { return nil, nil }
+func (stubPredictionPool) Begin(context.Context) (pgx.Tx, error)                  { return nil, nil }
 func (stubPredictionPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) { return nil, nil }
 
 var _ db.Pool = stubPredictionPool{}

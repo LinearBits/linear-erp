@@ -555,7 +555,10 @@ export default defineModule({
           confirm:
             'Awards the RFQ to this quotation, marks the others not chosen, and raises a draft purchase order for the supplier.',
           run: async (record) => {
-            await callErpFunction('awardRfq', { rfq_id: record['rfq_id'], quotation_id: record.id });
+            await callErpFunction('awardRfq', {
+              rfq_id: record['rfq_id'],
+              quotation_id: record.id,
+            });
             refreshPurchasing();
           },
           done: 'RFQ awarded; a draft purchase order was raised',

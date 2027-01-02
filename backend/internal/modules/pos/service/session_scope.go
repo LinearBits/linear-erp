@@ -58,22 +58,41 @@ func (s *DefaultService) resolveOpenCashier(ctx context.Context, requested strin
 	if authUserID == "" {
 		return "", apperr.Unauthorized("authenticated user is required to open a cashier session")
 	}
+	scopedEmpID := strings.TrimSpace(scope.EmployeeID)
 	requested = strings.TrimSpace(requested)
 	if requested == "" {
 		emp, err := s.hrLookup.FindEmployeeByUser(ctx, scope.TenantID, scope.CompanyID, authUserID)
 		if err != nil {
-			if apperr.IsNotFound(err) {
+			if !apperr.IsNotFound(err) {
+				return "", err
+			}
+			if scopedEmpID == "" {
 				return "", apperr.Validation("your user is not linked to an employee of this company")
 			}
-			return "", err
+			fallbackEmp, ferr := s.hrLookup.GetEmployee(ctx, scope.TenantID, scope.CompanyID, scopedEmpID)
+			if ferr != nil {
+				if apperr.IsNotFound(ferr) {
+					return "", apperr.Validation("your user is not linked to an employee of this company")
+				}
+				return "", ferr
+			}
+			fallbackUserID := strings.TrimSpace(crud.Stringify(fallbackEmp["user_id"]))
+			if fallbackUserID != "" && fallbackUserID != authUserID {
+				return "", apperr.Validation("your user is not linked to an employee of this company")
+			}
+			requested = scopedEmpID
+		} else {
+			requested = strings.TrimSpace(crud.Stringify(emp["id"]))
 		}
-		requested = strings.TrimSpace(crud.Stringify(emp["id"]))
 	}
 	emp, err := s.activeEmployee(ctx, requested)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(crud.Stringify(emp["user_id"])) != authUserID && !s.canManageSessions(ctx) {
+	empUserID := strings.TrimSpace(crud.Stringify(emp["user_id"]))
+	isOwnEmployee := empUserID == authUserID ||
+		(scopedEmpID != "" && requested == scopedEmpID && (empUserID == "" || empUserID == authUserID))
+	if !isOwnEmployee && !s.canManageSessions(ctx) {
 		return "", apperr.Forbidden("cashier_id must be your own employee record")
 	}
 	return requested, nil
@@ -99,7 +118,8 @@ func (s *DefaultService) activeEmployee(ctx context.Context, employeeID string) 
 // when the user has none. It names a session's closer (closed_by_name), which
 // the client may not set.
 func (s *DefaultService) userEmployeeName(ctx context.Context, userID string) string {
-	if strings.TrimSpace(userID) == "" || s.hrLookup == nil {
+	userID = strings.TrimSpace(userID)
+	if userID == "" || s.hrLookup == nil {
 		return ""
 	}
 	scope := tenant.FromContext(ctx)
@@ -113,8 +133,28 @@ func (s *DefaultService) userEmployeeName(ctx context.Context, userID string) st
 				slog.String(logging.FieldFailureLocation, "pos.service.userEmployeeName"),
 				slog.String(logging.FieldFailureStep, "find_employee_by_user"),
 			)
+			return ""
 		}
-		return ""
+		scopedEmpID := strings.TrimSpace(scope.EmployeeID)
+		if userID != strings.TrimSpace(scope.UserID) || scopedEmpID == "" {
+			return ""
+		}
+		emp, err = s.hrLookup.GetEmployee(ctx, scope.TenantID, scope.CompanyID, scopedEmpID)
+		if err != nil {
+			if !apperr.IsNotFound(err) {
+				logging.InfraEvent(
+					ctx, slog.LevelWarn, "pos.session.employee_name_lookup_failed",
+					logging.ErrorAttr(err),
+					slog.String("employee_id", scopedEmpID),
+					slog.String(logging.FieldFailureLocation, "pos.service.userEmployeeName"),
+					slog.String(logging.FieldFailureStep, "get_employee"),
+				)
+			}
+			return ""
+		}
+		if linkedUser := strings.TrimSpace(crud.Stringify(emp["user_id"])); linkedUser != "" && linkedUser != userID {
+			return ""
+		}
 	}
 	if emp == nil {
 		return ""
@@ -247,25 +287,34 @@ func (s *DefaultService) sessionScopeContext(ctx context.Context, payload map[st
 
 func (s *DefaultService) callerCashierID(ctx context.Context) (string, error) {
 	scope := tenant.FromContext(ctx)
-	if emp := strings.TrimSpace(scope.EmployeeID); emp != "" {
-		return emp, nil
-	}
 	userID := strings.TrimSpace(scope.UserID)
+	scopedEmp := strings.TrimSpace(scope.EmployeeID)
 	if userID == "" {
+		if scopedEmp != "" {
+			return scopedEmp, nil
+		}
 		return "", apperr.Unauthorized("anonymous user cannot list sessions")
 	}
 	emp, err := s.hrLookup.FindEmployeeByUser(ctx, scope.TenantID, scope.CompanyID, userID)
-	if err != nil {
-		if apperr.IsNotFound(err) {
-			return "", apperr.Forbidden("not authorized to list sessions")
+	if err == nil {
+		if id := strings.TrimSpace(crud.Stringify(emp["id"])); id != "" {
+			return id, nil
 		}
+	} else if !apperr.IsNotFound(err) {
 		return "", err
 	}
-	id := strings.TrimSpace(crud.Stringify(emp["id"]))
-	if id == "" {
-		return "", apperr.Forbidden("not authorized to list sessions")
+	if scopedEmp != "" {
+		fallback, ferr := s.hrLookup.GetEmployee(ctx, scope.TenantID, scope.CompanyID, scopedEmp)
+		if ferr == nil && fallback != nil {
+			linkedUser := strings.TrimSpace(crud.Stringify(fallback["user_id"]))
+			if linkedUser == "" || linkedUser == userID {
+				return scopedEmp, nil
+			}
+		} else if ferr != nil && !apperr.IsNotFound(ferr) {
+			return "", ferr
+		}
 	}
-	return id, nil
+	return "", apperr.Forbidden("not authorized to list sessions")
 }
 
 func (s *DefaultService) verifySessionOwnership(ctx context.Context, sessionID string) error {

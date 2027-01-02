@@ -74,7 +74,8 @@ async function loadOpenCounts(signal: AbortSignal): Promise<{
     counts: page.items.map((row) => {
       const warehouse = warehouses.get(str(row['warehouse_id']));
       const part = row['part'] as
-        { category_name?: string; category_id?: string; bin_prefix?: string } | undefined;
+        | { category_name?: string; category_id?: string; bin_prefix?: string }
+        | undefined;
       const scope = [
         str(part?.category_name) || (part?.category_id ? 'Selected category' : ''),
         part?.bin_prefix ? `Bins starting with ${part.bin_prefix}` : '',

@@ -114,7 +114,14 @@ describe('ErpTabbedPage', () => {
               label: 'Endpoints',
               permission: 'a:view',
               render: () => (
-                <ErpPage title="Child A" actions={<button type="button">New endpoint</button>}>
+                <ErpPage
+                  title="Child A"
+                  actions={
+                    <button tabIndex={0} type="button">
+                      New endpoint
+                    </button>
+                  }
+                >
                   <p>Endpoints body</p>
                 </ErpPage>
               ),

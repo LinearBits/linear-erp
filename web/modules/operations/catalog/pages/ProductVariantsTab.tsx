@@ -1,7 +1,15 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRightLeftIcon, CopyIcon, TagIcon, Wand2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, HoverStack, useToast, type HoverStackItem } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  Chip,
+  chromeText,
+  cn,
+  HoverStack,
+  useToast,
+  type HoverStackItem,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -197,7 +205,10 @@ export function ProductVariantsTab({
       render: (v) => {
         const mode = str(v['pricing_mode']) || 'same';
         return (
-          <Chip tone={mode === 'fixed' ? 'accent' : mode === 'extra' ? 'warn' : 'muted'} icon={null}>
+          <Chip
+            tone={mode === 'fixed' ? 'accent' : mode === 'extra' ? 'warn' : 'muted'}
+            icon={null}
+          >
             {PRICING_LABEL[mode] ?? PRICING_LABEL['same']}
           </Chip>
         );

@@ -20,7 +20,10 @@ export interface DashboardWidgetMeta {
   readonly fixedSpan?: boolean | undefined;
   /** The default board's sections follow catalog order. */
   readonly group:
-    'Headline figures' | 'Sales performance' | 'Daily operations' | 'Recent sales & stock';
+    | 'Headline figures'
+    | 'Sales performance'
+    | 'Daily operations'
+    | 'Recent sales & stock';
 }
 
 export const DASHBOARD_WIDGETS = [

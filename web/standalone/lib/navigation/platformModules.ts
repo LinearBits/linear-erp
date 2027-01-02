@@ -57,9 +57,21 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'both',
     featureFlag: 'learn',
     pages: [
-      { path: 'studio', href: '/learn/studio', title: 'Code Studio', icon: Code2Icon, featureFlag: 'learn' },
+      {
+        path: 'studio',
+        href: '/learn/studio',
+        title: 'Code Studio',
+        icon: Code2Icon,
+        featureFlag: 'learn',
+      },
       { path: 'map', href: '/learn/map', title: 'Courses', icon: CompassIcon },
-      { path: 'scratch', href: '/learn/scratch', title: 'Scratch', icon: PenToolIcon, featureFlag: 'scratch' },
+      {
+        path: 'scratch',
+        href: '/learn/scratch',
+        title: 'Scratch',
+        icon: PenToolIcon,
+        featureFlag: 'scratch',
+      },
       {
         path: 'analytics',
         href: '/learn/analytics',
@@ -86,10 +98,34 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'both',
     featureFlag: 'learn',
     pages: [
-      { path: 'plans', href: '/learn/plans', title: 'Practice plans', icon: CompassIcon, featureFlag: 'plans' },
-      { path: 'dojo', href: '/learn/dojo', title: 'Game Dojos', icon: Gamepad2Icon, featureFlag: 'dojo' },
-      { path: 'mobile', href: '/learn/mobile', title: 'Mobile swipe', icon: CompassIcon, featureFlag: 'mobile' },
-      { path: 'tech', href: '/learn/tech', title: 'Tech Encyclopedia', icon: BookOpenIcon, featureFlag: 'tech' },
+      {
+        path: 'plans',
+        href: '/learn/plans',
+        title: 'Practice plans',
+        icon: CompassIcon,
+        featureFlag: 'plans',
+      },
+      {
+        path: 'dojo',
+        href: '/learn/dojo',
+        title: 'Game Dojos',
+        icon: Gamepad2Icon,
+        featureFlag: 'dojo',
+      },
+      {
+        path: 'mobile',
+        href: '/learn/mobile',
+        title: 'Mobile swipe',
+        icon: CompassIcon,
+        featureFlag: 'mobile',
+      },
+      {
+        path: 'tech',
+        href: '/learn/tech',
+        title: 'Tech Encyclopedia',
+        icon: BookOpenIcon,
+        featureFlag: 'tech',
+      },
     ],
   }),
   defineModule({
@@ -102,9 +138,27 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'both',
     featureFlag: 'learn',
     pages: [
-      { path: '', href: '/learn/memory', title: 'Memory', icon: BrainIcon, featureFlag: 'memory_language' },
-      { path: 'worlds', href: '/learn/memory/worlds', title: 'Worlds', icon: BrainIcon, featureFlag: 'memory_rooms' },
-      { path: 'rooms', href: '/learn/memory/rooms', title: 'Rooms', icon: BrainIcon, featureFlag: 'rooms_studio' },
+      {
+        path: '',
+        href: '/learn/memory',
+        title: 'Memory',
+        icon: BrainIcon,
+        featureFlag: 'memory_language',
+      },
+      {
+        path: 'worlds',
+        href: '/learn/memory/worlds',
+        title: 'Worlds',
+        icon: BrainIcon,
+        featureFlag: 'memory_rooms',
+      },
+      {
+        path: 'rooms',
+        href: '/learn/memory/rooms',
+        title: 'Rooms',
+        icon: BrainIcon,
+        featureFlag: 'rooms_studio',
+      },
     ],
   }),
   defineModule({
@@ -117,8 +171,20 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'both',
     featureFlag: 'interview',
     pages: [
-      { path: '', href: '/interviews', title: 'Interviews', icon: UsersIcon, featureFlag: 'interview' },
-      { path: 'scheduling', href: '/interviews/scheduling', title: 'Scheduling', icon: UsersIcon, featureFlag: 'interview' },
+      {
+        path: '',
+        href: '/interviews',
+        title: 'Interviews',
+        icon: UsersIcon,
+        featureFlag: 'interview',
+      },
+      {
+        path: 'scheduling',
+        href: '/interviews/scheduling',
+        title: 'Scheduling',
+        icon: UsersIcon,
+        featureFlag: 'interview',
+      },
     ],
   }),
   defineModule({
@@ -130,7 +196,13 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     category: 'Learning',
     scope: 'both',
     pages: [
-      { path: 'articles', href: '/learn/articles', title: 'Articles', icon: BookOpenIcon, featureFlag: 'articles' },
+      {
+        path: 'articles',
+        href: '/learn/articles',
+        title: 'Articles',
+        icon: BookOpenIcon,
+        featureFlag: 'articles',
+      },
     ],
   }),
   defineModule({
@@ -143,7 +215,15 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'both',
     access: 'adminTier',
     featureFlag: 'articles',
-    pages: [{ path: '', href: '/learn/articles', title: 'Articles', icon: PenToolIcon, featureFlag: 'articles' }],
+    pages: [
+      {
+        path: '',
+        href: '/learn/articles',
+        title: 'Articles',
+        icon: PenToolIcon,
+        featureFlag: 'articles',
+      },
+    ],
   }),
   defineModule({
     id: 'rooms-studio',
@@ -155,7 +235,15 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     scope: 'personal',
     access: 'adminTier',
     featureFlag: 'rooms_studio',
-    pages: [{ path: '', href: '/learn/memory/rooms', title: 'Rooms Studio', icon: BrainIcon, featureFlag: 'rooms_studio' }],
+    pages: [
+      {
+        path: '',
+        href: '/learn/memory/rooms',
+        title: 'Rooms Studio',
+        icon: BrainIcon,
+        featureFlag: 'rooms_studio',
+      },
+    ],
   }),
   defineModule({
     id: 'big-o-city',
@@ -166,7 +254,15 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     category: 'Learning',
     scope: 'both',
     featureFlag: 'memory_language',
-    pages: [{ path: '', href: '/learn/memory/worlds', title: 'BigO City', icon: Building2Icon, featureFlag: 'memory_language' }],
+    pages: [
+      {
+        path: '',
+        href: '/learn/memory/worlds',
+        title: 'BigO City',
+        icon: Building2Icon,
+        featureFlag: 'memory_language',
+      },
+    ],
   }),
   defineModule({
     id: 'memory-language',
@@ -177,7 +273,15 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     category: 'Learning',
     scope: 'both',
     featureFlag: 'memory_language',
-    pages: [{ path: '', href: '/learn/memory', title: 'Memory Language', icon: BrainIcon, featureFlag: 'memory_language' }],
+    pages: [
+      {
+        path: '',
+        href: '/learn/memory',
+        title: 'Memory Language',
+        icon: BrainIcon,
+        featureFlag: 'memory_language',
+      },
+    ],
   }),
   defineModule({
     id: 'palaces',
@@ -188,7 +292,15 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     category: 'Learning',
     scope: 'both',
     featureFlag: 'memory_language',
-    pages: [{ path: '', href: '/learn/memory/worlds', title: 'Memory Palaces', icon: BrainIcon, featureFlag: 'memory_language' }],
+    pages: [
+      {
+        path: '',
+        href: '/learn/memory/worlds',
+        title: 'Memory Palaces',
+        icon: BrainIcon,
+        featureFlag: 'memory_language',
+      },
+    ],
   }),
   defineModule({
     id: 'career-jobs',
@@ -208,13 +320,54 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
       { path: '', href: '/jobs', title: 'Home', icon: BriefcaseIcon },
       { path: 'search', href: '/jobs/search', title: 'Companies & Jobs', icon: SearchIcon },
       { path: 'pipeline', href: '/jobs/pipeline', title: 'Pipeline', icon: KanbanIcon },
-      { path: 'inbox', href: '/jobs/pipeline/inbox', title: 'Inbox', icon: InboxIcon, featureFlag: 'jobs_inbox' },
-      { path: 'ai-apply', href: '/jobs/apply/ai', title: 'AI Apply', icon: SparklesIcon, featureFlag: 'jobs_ai_apply' },
-      { path: 'resumes', href: '/jobs/resumes', title: 'Résumé Studio', icon: FileTextIcon, featureFlag: 'jobs_resumes' },
-      { path: 'writing-kit', href: '/jobs/apply/profile', title: 'Apply Kit', icon: PenToolIcon, featureFlag: 'jobs_writing_kit' },
-      { path: 'market', href: '/jobs/market', title: 'Salaries & offers', icon: LineChartIcon, featureFlag: 'jobs_market' },
-      { path: 'work-search', href: '/jobs/work-search', title: 'Work search', icon: FileSpreadsheetIcon },
-      { path: 'employer', href: '/jobs/employer', title: 'Hiring', icon: ClipboardCheckIcon, featureFlag: 'jobs_hiring' },
+      {
+        path: 'inbox',
+        href: '/jobs/pipeline/inbox',
+        title: 'Inbox',
+        icon: InboxIcon,
+        featureFlag: 'jobs_inbox',
+      },
+      {
+        path: 'ai-apply',
+        href: '/jobs/apply/ai',
+        title: 'AI Apply',
+        icon: SparklesIcon,
+        featureFlag: 'jobs_ai_apply',
+      },
+      {
+        path: 'resumes',
+        href: '/jobs/resumes',
+        title: 'Résumé Studio',
+        icon: FileTextIcon,
+        featureFlag: 'jobs_resumes',
+      },
+      {
+        path: 'writing-kit',
+        href: '/jobs/apply/profile',
+        title: 'Apply Kit',
+        icon: PenToolIcon,
+        featureFlag: 'jobs_writing_kit',
+      },
+      {
+        path: 'market',
+        href: '/jobs/market',
+        title: 'Salaries & offers',
+        icon: LineChartIcon,
+        featureFlag: 'jobs_market',
+      },
+      {
+        path: 'work-search',
+        href: '/jobs/work-search',
+        title: 'Work search',
+        icon: FileSpreadsheetIcon,
+      },
+      {
+        path: 'employer',
+        href: '/jobs/employer',
+        title: 'Hiring',
+        icon: ClipboardCheckIcon,
+        featureFlag: 'jobs_hiring',
+      },
     ],
   }),
   defineModule({
@@ -226,6 +379,14 @@ export const NATIVE_PLATFORM_MODULES: readonly PlatformModule[] = Object.freeze(
     category: 'Career',
     scope: 'both',
     featureFlag: 'jobs',
-    pages: [{ path: '', href: '/jobs/resumes?view=parser', title: 'Résumé Parser', icon: FileTextIcon, featureFlag: 'jobs' }],
+    pages: [
+      {
+        path: '',
+        href: '/jobs/resumes?view=parser',
+        title: 'Résumé Parser',
+        icon: FileTextIcon,
+        featureFlag: 'jobs',
+      },
+    ],
   }),
 ]);

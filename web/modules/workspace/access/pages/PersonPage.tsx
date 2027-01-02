@@ -53,13 +53,6 @@ import {
 } from './PersonPanels';
 import { usePersonResources } from './usePersonResources';
 
-/**
- * `/erp/access/person/:userId`: one member of the workspace: their account,
- * the companies they can open with which role, every role assignment, and
- * where they are signed in, with sign-out per device or everywhere and a link
- * to what they did in the audit trail. Each panel shows only what the
- * viewer's role may read.
- */
 export default function PersonPage() {
   const { userId = '' } = useParams<{ userId: string }>();
   return <Member key={userId} userId={userId} />;
@@ -142,16 +135,18 @@ function Member({ userId }: { readonly userId: string }) {
   const relatedLinks: SmartButtonItem[] = user.data
     ? [
         ...(canEmployees
-          ? [{
-              key: 'hr-profile',
-              icon: BriefcaseIcon,
-              label: employeeId ? 'HR Profile' : 'HR Directory',
-              value: jobTitle || (employeeId ? 'Linked' : 'Browse'),
-              to: employeeId
-                ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employeeId)}`
-                : `${erpModulePath('hr', 'employees')}?q=${encodeURIComponent(email)}`,
-              hue: hueForCategory('People'),
-            }]
+          ? [
+              {
+                key: 'hr-profile',
+                icon: BriefcaseIcon,
+                label: employeeId ? 'HR Profile' : 'HR Directory',
+                value: jobTitle || (employeeId ? 'Linked' : 'Browse'),
+                to: employeeId
+                  ? `${erpModulePath('hr', 'profile')}?id=${encodeURIComponent(employeeId)}`
+                  : `${erpModulePath('hr', 'employees')}?q=${encodeURIComponent(email)}`,
+                hue: hueForCategory('People'),
+              },
+            ]
           : []),
         ...(canRoles && email
           ? [
@@ -443,7 +438,11 @@ function Member({ userId }: { readonly userId: string }) {
           )}
         </div>
         {relatedLinks.length > 0 && (
-          <SmartButtonsBar items={relatedLinks} label="Related modules for this member" className="mb-0" />
+          <SmartButtonsBar
+            items={relatedLinks}
+            label="Related modules for this member"
+            className="mb-0"
+          />
         )}
         {linearbits && (
           <p className={cn(chromeText.xs, 'text-ink3')}>

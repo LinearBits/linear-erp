@@ -335,7 +335,9 @@ describe('B2bHubPage', () => {
     };
     open();
     expect(screen.queryByRole('table', { name: 'Tier pricing' })).toBeNull();
-    expect(within(screen.getByRole('list', { name: 'Contracts to renew' })).getByText('$1,000.00')).toBeTruthy();
+    expect(
+      within(screen.getByRole('list', { name: 'Contracts to renew' })).getByText('$1,000.00'),
+    ).toBeTruthy();
     await state.capturedLoad?.(new AbortController().signal);
     const entitiesLoaded = vi.mocked(listEntities).mock.calls.map(([entity]) => entity);
     expect(entitiesLoaded).not.toContain('B2bTier');

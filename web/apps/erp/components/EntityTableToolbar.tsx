@@ -119,7 +119,6 @@ function listLinkSearch(current: string, filterFields: readonly ErpEntityField[]
   return search.toString();
 }
 
-/** Status tabs, live search, filters, layout/density/column controls, CSV export, and New at the end. */
 export function EntityTableToolbar({
   surface,
   surfaceKey,
@@ -310,6 +309,7 @@ export function EntityTableToolbar({
           </p>
           {narrow && (
             <button
+              tabIndex={0}
               type="button"
               aria-controls={toolsId}
               aria-expanded={toolsOpen}

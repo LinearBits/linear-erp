@@ -13,16 +13,7 @@ interface BarcodeDetectorLike {
 
 type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
 
-const SCAN_FORMATS = [
-  'ean_13',
-  'ean_8',
-  'upc_a',
-  'upc_e',
-  'code_128',
-  'code_39',
-  'itf',
-  'qr_code',
-];
+const SCAN_FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'];
 
 function getBarcodeDetector(): BarcodeDetectorCtor | null {
   if (typeof window === 'undefined') return null;
@@ -239,7 +230,12 @@ export function BarcodeScanDialog({
             </div>
           ) : (
             <div className="relative overflow-hidden rounded-[var(--radius)] border border-edge bg-black shadow-sm">
-              <video ref={videoRef} playsInline muted className="aspect-video w-full object-cover" />
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="aspect-video w-full object-cover"
+              />
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-8 rounded-[var(--radius)] border-2 border-accent/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]"
@@ -248,9 +244,7 @@ export function BarcodeScanDialog({
                 role="status"
                 className="absolute inset-x-0 bottom-0 m-0 bg-black/75 px-3 py-1.5 text-center font-mono text-xs text-white"
               >
-                {cameraStatus === 'starting'
-                  ? 'Opening camera…'
-                  : 'Align barcode inside the frame'}
+                {cameraStatus === 'starting' ? 'Opening camera…' : 'Align barcode inside the frame'}
               </p>
             </div>
           ))}

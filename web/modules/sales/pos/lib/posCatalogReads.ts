@@ -226,8 +226,17 @@ export async function loadPosProducts(input: {
   readonly signal?: AbortSignal | undefined;
 }) {
   const scope = sharedSnapshotScope();
-  const { query, category, often, oftenSold, pinned, pinnedIds = [], page, pageSize, signal } =
-    input;
+  const {
+    query,
+    category,
+    often,
+    oftenSold,
+    pinned,
+    pinnedIds = [],
+    page,
+    pageSize,
+    signal,
+  } = input;
   const subsetIds = pinned ? pinnedIds : often ? oftenSold : null;
   if (subsetIds && subsetIds.length === 0 && !query) {
     return { items: [], total: 0, hasMore: false };

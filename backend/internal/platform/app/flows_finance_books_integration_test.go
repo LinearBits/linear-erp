@@ -92,6 +92,14 @@ func (f booksFlow) forbids(function, field, cell string, payload map[string]any)
 func (f booksFlow) books() map[string]string {
 	f.t.Helper()
 	out := f.clients().books()
+	// An accepted request can return while its audit writes are still in flight.
+	f.soon("the audit log to reflect every completed request", func() bool {
+		status, _ := call(f.t, http.MethodGet, f.first+"/test/audit-drained", "", "")
+		if status != http.StatusAccepted && status != http.StatusNoContent {
+			f.t.Fatalf("audit worker failed before comparing the books: status %d", status)
+		}
+		return status == http.StatusNoContent
+	})
 	for _, table := range []string{
 		"audit_logs", "bank_sign_offs", "bank_statement_lines", "budget_lines", "budgets", "collection_notices", "depreciation_entries",
 		"depreciation_schedules", "einvoice_documents", "fiscal_periods", "fixed_assets", "fund_transfers", "intercompany_payments", "opening_balances",

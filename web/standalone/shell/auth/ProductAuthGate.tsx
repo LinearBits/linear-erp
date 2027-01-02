@@ -51,7 +51,10 @@ export function ProductAuthGate({
           <div className="product-auth-gate__icon">{icon}</div>
           <span className="product-auth-gate__eyebrow">{eyebrow}</span>
           <Heading id={`${gateId}-title`}>{title}</Heading>
-          <p id={`${gateId}-description`} className={cn('product-auth-gate__lede', chromeText.base)}>
+          <p
+            id={`${gateId}-description`}
+            className={cn('product-auth-gate__lede', chromeText.base)}
+          >
             {lede}
           </p>
           {features && features.length > 0 ? (

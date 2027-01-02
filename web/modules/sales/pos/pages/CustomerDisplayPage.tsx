@@ -11,7 +11,16 @@ import {
   StoreIcon,
 } from 'lucide-react';
 import { Navigate, useHref } from 'react-router-dom';
-import { Btn, chromeText, cn, EmptyState, focusRing, Notice, Skeleton, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  chromeText,
+  cn,
+  EmptyState,
+  focusRing,
+  Notice,
+  Skeleton,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
 import { formatCount, formatMoney } from '@erp/kit/format';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
@@ -298,9 +307,7 @@ export default function CustomerDisplayPage() {
                         className={cn(
                           chromeText.xs,
                           'shrink-0 rounded-full px-2 py-0.5 font-medium',
-                          session
-                            ? 'bg-goodbg text-good'
-                            : 'bg-panel2 text-ink3',
+                          session ? 'bg-goodbg text-good' : 'bg-panel2 text-ink3',
                         )}
                       >
                         {session ? `Open · ${session.cashier || 'Active'}` : 'Closed'}
@@ -310,7 +317,12 @@ export default function CustomerDisplayPage() {
                     <div className="rounded-[var(--radius)] border border-edge/70 bg-panel2/50 px-3 py-2">
                       {cartLive && cart ? (
                         <div className="flex items-center justify-between gap-2">
-                          <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-[var(--eh-ink)]')}>
+                          <span
+                            className={cn(
+                              chromeText.xs,
+                              'inline-flex items-center gap-1.5 font-medium text-[var(--eh-ink)]',
+                            )}
+                          >
                             <SparklesIcon className="size-3.5" aria-hidden="true" />
                             Live cart · {formatCount(itemCount(cart.lines))} items
                           </span>
@@ -380,7 +392,10 @@ export default function CustomerDisplayPage() {
         subtitle="Pick the register facing the customer to open its synced screen."
         footer={<ErpDialogCancel>Close</ErpDialogCancel>}
       >
-        <ul aria-label="Choose register for customer display" className="m-0 flex list-none flex-col gap-1.5 p-0">
+        <ul
+          aria-label="Choose register for customer display"
+          className="m-0 flex list-none flex-col gap-1.5 p-0"
+        >
           {rows.map((register) => {
             const id = String(register.id ?? '');
             const name = String(register['name'] ?? register['register_number'] ?? 'Register');
@@ -388,6 +403,7 @@ export default function CustomerDisplayPage() {
             return (
               <li key={id}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => openPopupFor(id)}
                   className={cn(
@@ -403,7 +419,12 @@ export default function CustomerDisplayPage() {
                       {session ? `Open till · ${session.cashier}` : 'Register idle'}
                     </span>
                   </div>
-                  <span className={cn(chromeText.xs, 'inline-flex shrink-0 items-center gap-1 font-medium text-[var(--eh-ink)]')}>
+                  <span
+                    className={cn(
+                      chromeText.xs,
+                      'inline-flex shrink-0 items-center gap-1 font-medium text-[var(--eh-ink)]',
+                    )}
+                  >
                     <MonitorIcon className="size-3.5" />
                     Open screen
                   </span>

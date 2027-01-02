@@ -183,89 +183,89 @@ function MakeForm({
     <ErpStack as="form" id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
       {problem && !problem.field && <ErpFormError>{problem.message}</ErpFormError>}
       <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
-      <Field
-        label={
-          plan.unit_of_measure ? `How many to make (${plan.unit_of_measure})` : 'How many to make'
-        }
-        required
-        hint={`The parts here are enough for ${formatQuantity(plan.can_make)}.`}
-        error={errorOf('quantity')}
-      >
-        <TextInput
-          type="number"
-          min={0}
-          step="any"
-          inputMode="decimal"
-          autoFocus
+        <Field
+          label={
+            plan.unit_of_measure ? `How many to make (${plan.unit_of_measure})` : 'How many to make'
+          }
           required
-          className="max-w-40"
-          value={quantity}
-          onChange={(e) => change(() => setQuantity(e.target.value))}
-        />
-      </Field>
-      <Btn
-        type="button"
-        variant="quiet"
-        className="self-start"
-        disabled={!ready || plan.can_make <= 0}
-        onClick={() =>
-          change(() => {
-            setQuantity(String(plan.can_make));
-            setPartSerials({});
-            setSerialText('');
-          })
-        }
-      >
-        Use maximum ({formatQuantity(plan.can_make)})
-      </Btn>
-      <PartsNeeded needs={needs} currency={currency} />
-      {cost !== null && count > 0 && (
-        <p className={cn(chromeText.sm, 'text-ink2')} aria-live="polite">
-          {`Each one comes into stock at ${formatMoney(cost / count, currency)}, ${formatMoney(cost, currency)} in all.`}
-        </p>
-      )}
-      {plan.parts
-        .filter((part) => part.tracks_serials)
-        .map((part) => (
-          <div key={partKey(part)} className="flex flex-col gap-1">
-            <p className={cn(chromeText.sm, 'font-medium text-ink')}>{part.name}</p>
-            <SerialSelect
-              productId={part.product_id}
-              variantId={part.variant_id}
-              warehouseId={warehouseId}
-              selected={partSerials[partKey(part)] ?? []}
-              onChange={(chosen) =>
-                change(() => setPartSerials((all) => ({ ...all, [partKey(part)]: chosen })))
-              }
-            />
-          </div>
-        ))}
-      {plan.tracks_serials && (
-        <SerialEntry
-          value={serialText}
-          error={errorOf('serials')}
-          onChange={(value) => change(() => setSerialText(value))}
-        />
-      )}
-      {plan.tracks_batches && (
-        <BatchInput
-          productId={item.product_id}
-          incoming
-          value={batch}
-          expiry={expiry}
-          error={errorOf('batch')}
-          onChange={(value) => change(() => setBatch(value))}
-          onExpiryChange={(value) => change(() => setExpiry(value))}
-        />
-      )}
-      <Field label="Note">
-        <TextInput
-          placeholder="Morning batch"
-          value={note}
-          maxLength={500}
-          onChange={(e) => change(() => setNote(e.target.value))}
-        />
-      </Field>
+          hint={`The parts here are enough for ${formatQuantity(plan.can_make)}.`}
+          error={errorOf('quantity')}
+        >
+          <TextInput
+            type="number"
+            min={0}
+            step="any"
+            inputMode="decimal"
+            autoFocus
+            required
+            className="max-w-40"
+            value={quantity}
+            onChange={(e) => change(() => setQuantity(e.target.value))}
+          />
+        </Field>
+        <Btn
+          type="button"
+          variant="quiet"
+          className="self-start"
+          disabled={!ready || plan.can_make <= 0}
+          onClick={() =>
+            change(() => {
+              setQuantity(String(plan.can_make));
+              setPartSerials({});
+              setSerialText('');
+            })
+          }
+        >
+          Use maximum ({formatQuantity(plan.can_make)})
+        </Btn>
+        <PartsNeeded needs={needs} currency={currency} />
+        {cost !== null && count > 0 && (
+          <p className={cn(chromeText.sm, 'text-ink2')} aria-live="polite">
+            {`Each one comes into stock at ${formatMoney(cost / count, currency)}, ${formatMoney(cost, currency)} in all.`}
+          </p>
+        )}
+        {plan.parts
+          .filter((part) => part.tracks_serials)
+          .map((part) => (
+            <div key={partKey(part)} className="flex flex-col gap-1">
+              <p className={cn(chromeText.sm, 'font-medium text-ink')}>{part.name}</p>
+              <SerialSelect
+                productId={part.product_id}
+                variantId={part.variant_id}
+                warehouseId={warehouseId}
+                selected={partSerials[partKey(part)] ?? []}
+                onChange={(chosen) =>
+                  change(() => setPartSerials((all) => ({ ...all, [partKey(part)]: chosen })))
+                }
+              />
+            </div>
+          ))}
+        {plan.tracks_serials && (
+          <SerialEntry
+            value={serialText}
+            error={errorOf('serials')}
+            onChange={(value) => change(() => setSerialText(value))}
+          />
+        )}
+        {plan.tracks_batches && (
+          <BatchInput
+            productId={item.product_id}
+            incoming
+            value={batch}
+            expiry={expiry}
+            error={errorOf('batch')}
+            onChange={(value) => change(() => setBatch(value))}
+            onExpiryChange={(value) => change(() => setExpiry(value))}
+          />
+        )}
+        <Field label="Note">
+          <TextInput
+            placeholder="Morning batch"
+            value={note}
+            maxLength={500}
+            onChange={(e) => change(() => setNote(e.target.value))}
+          />
+        </Field>
       </fieldset>
     </ErpStack>
   );
@@ -301,7 +301,9 @@ export function MakeItemsSheet({
         size="lg"
         open
         busy={saving}
-        onClose={() => { if (!saving) guard(onClose); }}
+        onClose={() => {
+          if (!saving) guard(onClose);
+        }}
         title={`Make ${item.name}`}
         footer={
           <>

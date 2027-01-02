@@ -341,8 +341,11 @@ describe('Privacy requests', () => {
     });
     expect(saveBtn.disabled).toBe(true);
     expect(
-      (screen.getByLabelText(/An erased customer is called/).closest('fieldset') as HTMLFieldSetElement)
-        .disabled,
+      (
+        screen
+          .getByLabelText(/An erased customer is called/)
+          .closest('fieldset') as HTMLFieldSetElement
+      ).disabled,
     ).toBe(true);
     await act(async () => {
       fireEvent.submit(document.querySelector('form')!);

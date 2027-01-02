@@ -251,7 +251,9 @@ describe('LoanPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Record repayment' }));
     const repaySheet = screen.getByRole('dialog', { name: /Record repayment: Hana Ali/ });
     fireEvent.change(within(repaySheet).getByLabelText(/^Amount/), { target: { value: '67.2' } });
-    fireEvent.change(within(repaySheet).getByLabelText(/Paid into/), { target: { value: 'acc-1' } });
+    fireEvent.change(within(repaySheet).getByLabelText(/Paid into/), {
+      target: { value: 'acc-1' },
+    });
     fireEvent.click(within(repaySheet).getByRole('button', { name: 'Record repayment' }));
     await waitFor(() =>
       expect(called).toHaveBeenCalledWith(
@@ -273,9 +275,9 @@ describe('LoanPage', () => {
     state.failing = 'entity:EmployeeLoan:';
     state.lastError = 'Refresh failed';
     show({ outstanding: 100.3 });
-    expect((screen.getByRole('button', { name: 'Record repayment' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(
+      (screen.getByRole('button', { name: 'Record repayment' }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(screen.getByText(/Could not load the loan/)).toBeTruthy();
   });
 });

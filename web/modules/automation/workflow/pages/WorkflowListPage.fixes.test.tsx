@@ -35,7 +35,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: mocks.invalidate,
   useErpResource: (key: string | null) => ({
-    data: key === 'workflow:documents' ? mocks.rows : key === 'workflow:documents:waiting' ? [] : undefined,
+    data:
+      key === 'workflow:documents'
+        ? mocks.rows
+        : key === 'workflow:documents:waiting'
+          ? []
+          : undefined,
     error: null,
     errorStatus: null,
     loading: false,

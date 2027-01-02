@@ -259,9 +259,7 @@ export function ReceiptView({
     })),
   };
   const offlineHtml =
-    !receipt.saleId && receipt.offline
-      ? offlineReceiptPreviewHtml(receipt, company, currency)
-      : '';
+    !receipt.saleId && receipt.offline ? offlineReceiptPreviewHtml(receipt, company, currency) : '';
   const hasPreview = Boolean(receipt.saleId || offlineHtml);
 
   const summaryBody = (

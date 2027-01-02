@@ -157,11 +157,15 @@ export function PosProductDetailDialog({
   useEffect(() => {
     if (!open || productSig === seededSig) return;
     setName(str(product['name']));
-    setPrice(product['price'] !== undefined && product['price'] !== null ? String(product['price']) : '');
+    setPrice(
+      product['price'] !== undefined && product['price'] !== null ? String(product['price']) : '',
+    );
     setSku(str(product['sku']));
     setBarcode(str(product['barcode']));
     setTaxRate(
-      product['tax_rate'] !== undefined && product['tax_rate'] !== null ? String(product['tax_rate']) : '',
+      product['tax_rate'] !== undefined && product['tax_rate'] !== null
+        ? String(product['tax_rate'])
+        : '',
     );
     setUnitOfMeasure(str(product['unit_of_measure']));
     setDescription(str(product['description']));
@@ -228,7 +232,8 @@ export function PosProductDetailDialog({
     setSavingEdit(true);
     setEditError(null);
     try {
-      const updatedAt = typeof product['updated_at'] === 'string' ? product['updated_at'] : undefined;
+      const updatedAt =
+        typeof product['updated_at'] === 'string' ? product['updated_at'] : undefined;
       await updateEntity(
         'Product',
         productId,
@@ -264,7 +269,8 @@ export function PosProductDetailDialog({
     if (!canAdjustStock || savingStock) return;
     const qty = Number(adjQty);
     if (!adjWarehouseId) return setStockError('Select a warehouse.');
-    if (!Number.isFinite(qty) || qty <= 0) return setStockError('Enter a quantity greater than zero.');
+    if (!Number.isFinite(qty) || qty <= 0)
+      return setStockError('Enter a quantity greater than zero.');
     setSavingStock(true);
     setStockError(null);
     try {
@@ -284,7 +290,10 @@ export function PosProductDetailDialog({
       onUpdated?.();
       setAdjQty('');
       setAdjNote('');
-      toast.push(`Stock updated (${adjType === 'remove' ? '−' : '+'}${formatQuantity(qty)})`, 'success');
+      toast.push(
+        `Stock updated (${adjType === 'remove' ? '−' : '+'}${formatQuantity(qty)})`,
+        'success',
+      );
       setTab('overview');
     } catch (err) {
       setStockError(errorText(err, 'Could not adjust stock.'));
@@ -316,7 +325,10 @@ export function PosProductDetailDialog({
       size="large"
       hue="emerald"
       title={displayName}
-      subtitle={[displaySku, displayBarcode].filter(Boolean).join(' · ') || 'Product details & POS quick actions'}
+      subtitle={
+        [displaySku, displayBarcode].filter(Boolean).join(' · ') ||
+        'Product details & POS quick actions'
+      }
       leading={
         <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
           <PackageIcon className="size-4" aria-hidden="true" />
@@ -326,15 +338,34 @@ export function PosProductDetailDialog({
         <>
           <ErpDialogCancel>Close</ErpDialogCancel>
           {tab === 'edit' && canEditProduct ? (
-            <Btn size="sm" variant="primary" type="submit" form={editFormId} loading={savingEdit} icon={<PencilIcon className="size-3.5" />}>
+            <Btn
+              size="sm"
+              variant="primary"
+              type="submit"
+              form={editFormId}
+              loading={savingEdit}
+              icon={<PencilIcon className="size-3.5" />}
+            >
               {savingEdit ? 'Saving…' : 'Save product'}
             </Btn>
           ) : tab === 'stock' && canAdjustStock ? (
-            <Btn size="sm" variant="primary" type="submit" form={stockFormId} loading={savingStock} icon={<SlidersHorizontalIcon className="size-3.5" />}>
+            <Btn
+              size="sm"
+              variant="primary"
+              type="submit"
+              form={stockFormId}
+              loading={savingStock}
+              icon={<SlidersHorizontalIcon className="size-3.5" />}
+            >
               {savingStock ? 'Adjusting…' : 'Apply stock change'}
             </Btn>
           ) : tab === 'label' ? (
-            <Btn size="sm" variant="primary" icon={<PrinterIcon className="size-3.5" />} onClick={printLabel}>
+            <Btn
+              size="sm"
+              variant="primary"
+              icon={<PrinterIcon className="size-3.5" />}
+              onClick={printLabel}
+            >
               Print card
             </Btn>
           ) : (
@@ -355,7 +386,9 @@ export function PosProductDetailDialog({
     >
       <div className="flex flex-col gap-3.5">
         <div className="pos-elev-1 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-2">
-          <span className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}>
+          <span
+            className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}
+          >
             {canEditProduct || canAdjustStock ? (
               <ShieldCheckIcon className="size-3.5 text-good" aria-hidden="true" />
             ) : (

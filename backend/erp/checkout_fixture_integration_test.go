@@ -51,6 +51,11 @@ type checkoutShop struct {
 // pool whose statements tracer sees.
 func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 	t.Helper()
+	return openCheckoutShopWithout(ctx, t)
+}
+
+func openCheckoutShopWithout(ctx context.Context, t *testing.T, disabledApps ...string) *checkoutShop {
+	t.Helper()
 	tracer := &checkoutTracer{}
 	dsn := testutil.RequireIntegrationDB(t)
 	cfg, err := pgxpool.ParseConfig(dsn)
@@ -90,6 +95,9 @@ func openCheckoutShop(ctx context.Context, t *testing.T) *checkoutShop {
 		ON CONFLICT DO NOTHING`, s.tenantID, s.companyID)
 	s.exec(ctx, `UPDATE tenant_modules SET enabled = true, status = 'active' WHERE tenant_id = $1::uuid AND module_code IN ('promotions', 'loyalty', 'tips', 'giftcards')`, s.tenantID)
 	s.seedCatalog(ctx)
+	for _, app := range disabledApps {
+		setTenantAppEnabled(ctx, t, pool, s.tenantID, app, false)
+	}
 	s.openTill(ctx, email, profileID)
 	return s
 }

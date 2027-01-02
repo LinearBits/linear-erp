@@ -8,6 +8,7 @@ import type { BankLedgerLine, BankReconciliation, BankStatementLine } from '../l
 const mocks = vi.hoisted(() => ({
   answers: {} as Record<string, unknown>,
   keys: new Set<string>(),
+  review: vi.fn<(request: Record<string, unknown>) => BankReconciliation | undefined>(),
   denied: new Set<string>(),
   call: vi.fn(async (_fn: string, _args: Record<string, unknown>): Promise<unknown> => ({})),
   create: vi.fn(async (_entity: string, _row: Record<string, unknown>): Promise<unknown> => ({})),
@@ -23,7 +24,12 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key) mocks.keys.add(key);
     const name = Object.keys(mocks.answers).find((prefix) => key?.startsWith(prefix));
     return {
-      data: name ? mocks.answers[name] : undefined,
+      data:
+        name === 'fn:getBankReconciliation:' && key
+          ? (mocks.review(JSON.parse(key.slice(name.length))) ?? mocks.answers[name])
+          : name
+            ? mocks.answers[name]
+            : undefined,
       error: null,
       loading: false,
       updatedAt: null,
@@ -126,6 +132,7 @@ beforeEach(() => {
     'fn:getPostingAccounts:': { items: [{ symbol: 'bank_charges', account_id: 'fees' }] },
   };
   mocks.keys.clear();
+  mocks.review.mockReset();
   mocks.denied.clear();
   mocks.call.mockReset().mockResolvedValue({});
   mocks.create.mockReset().mockResolvedValue({});
@@ -491,5 +498,100 @@ describe('Bank reconciliation', () => {
     expect(
       screen.queryByRole('button', { name: /^(Match or post|Remove|Card payout|Import)/ }),
     ).toBeNull();
+  });
+});
+
+describe('Bank reconciliation pages', () => {
+  const page = {
+    size: 100,
+    statements: 101,
+    matched: 1,
+    ledger: 101,
+    unmatched_ledger: 101,
+    suggestions: 1,
+    rules: 0,
+    filtered_statements: 101,
+    filtered_ledger: 101,
+  };
+  const request = () => mocks.review.mock.lastCall?.[0];
+  const initial = () => {
+    reconciliation({
+      page,
+      statement_lines: [statement('one', 30)],
+      ledger_lines: [ledger('a', 10)],
+      candidate_lines: [ledger('off-page', 30)],
+      suggestions: [{ statement_line_id: 'one', ledger_id: 'off-page' }],
+      statement_total: 1010,
+      unmatched_statement: 1000,
+    });
+    return mocks.answers['fn:getBankReconciliation:'] as BankReconciliation;
+  };
+
+  it('keeps whole-period counts, joins off-page suggestions and pages the lists independently', async () => {
+    const first = initial();
+    const last = [statement('last', 99)];
+    mocks.review.mockImplementation((req) => ({
+      ...first,
+      statement_lines: req.statement_offset || req.statement_search ? last : first.statement_lines,
+      ledger_lines: req.ledger_offset ? [ledger('end', 40)] : first.ledger_lines,
+    }));
+    open();
+    expect(screen.getByText('101 lines in the period')).toBeTruthy();
+    const select = screen.getByLabelText('Ledger line to match') as HTMLSelectElement;
+    expect(select.value).toBe('off-page');
+    fireEvent.click(screen.getByRole('button', { name: 'Next ledger page' }));
+    expect(screen.getByText('Receipt end')).toBeTruthy();
+    expect(screen.getByText('Line one')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Next statement page' }));
+    expect(screen.getByText('Line last')).toBeTruthy();
+    expect(request()).toMatchObject({ ledger_offset: 100, statement_offset: 100 });
+    const search = screen.getByRole('searchbox', { name: 'Find statement lines' });
+    fireEvent.change(search, { target: { value: 'last' } });
+    const expected = { statement_search: 'last', statement_offset: 0, ledger_offset: 100 };
+    await waitFor(() => expect(request()).toMatchObject(expected));
+  });
+
+  it('keeps hand-selected rows from different ledger pages in one match', async () => {
+    const first = initial();
+    mocks.review.mockImplementation((req) =>
+      req.open_only
+        ? {
+            ...first,
+            page: { ...page, size: 60 },
+            ledger_lines: req.ledger_offset ? [ledger('b', 20)] : [ledger('a', 10)],
+          }
+        : { ...first, candidate_lines: [], suggestions: [] },
+    );
+    open();
+    expect(screen.getByText(/No match on this page/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Match or post: Line one/ }));
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt a/ }));
+    fireEvent.click(sheet().getByRole('button', { name: 'Next ledger page' }));
+    fireEvent.click(sheet().getByRole('checkbox', { name: /Receipt b/ }));
+    expect(sheet().getByRole('button', { name: /Remove JE-a from match/ })).toBeTruthy();
+    fireEvent.click(sheet().getByRole('button', { name: 'Match' }));
+    const args = { statement_line_id: 'one', ledger_ids: ['a', 'b'] };
+    await waitFor(() => expect(mocks.call).toHaveBeenCalledWith('matchBankStatementLines', args));
+  });
+
+  it('exports all matching pages exactly once and refuses a changed page', async () => {
+    const first = initial();
+    const lines = Array.from({ length: 100 }, (_, i) => statement(String(i + 1), i + 1));
+    const reply = (statement_lines: BankStatementLine[]) =>
+      mocks.call.mockResolvedValueOnce({ ...first, statement_lines });
+    reply(lines);
+    reply([statement('101', 101)]);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
+    await waitFor(() => expect(mocks.saveBlob).toHaveBeenCalledTimes(1));
+    const csv = await mocks.saveBlob.mock.calls[0]![0].text();
+    expect(csv.split('\r\n')).toHaveLength(102);
+    expect(csv).toContain('Line 101');
+    reply(lines);
+    reply([statement('1', 1)]);
+    fireEvent.click(screen.getByRole('button', { name: 'CSV' }));
+    const warning = expect.stringContaining('statement changed');
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith(warning, 'error'));
+    expect(mocks.saveBlob).toHaveBeenCalledTimes(1);
   });
 });

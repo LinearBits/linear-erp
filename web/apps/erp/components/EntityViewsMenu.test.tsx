@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetAccountCloudStorageForTests } from '@/lib/persistence/accountCloudStorage';
 import { publishAccountSession, resetAccountSessionForTests } from '@/lib/session/accountSession';
 import { EntityViewsMenu } from './EntityViewsMenu';
@@ -49,6 +49,24 @@ describe('EntityViewsMenu saved views', () => {
 
   const renderMenu = () =>
     render(<EntityViewsMenu surfaceKey="sales/orders" current="status=open" onApply={() => {}} />);
+
+  it('keeps the saved-view subscription while the current filters change', () => {
+    signIn('account-a');
+    const additions = vi.spyOn(window, 'addEventListener');
+    try {
+      const { rerender } = renderMenu();
+      const subscriptions = () =>
+        additions.mock.calls.filter(([name]) => name === 'storage').length;
+      const initial = subscriptions();
+      expect(initial).toBeGreaterThan(0);
+      for (const filter of ['paid', 'cancelled', 'open']) {
+        rerender(<EntityViewsMenu surfaceKey="sales/orders" current={filter} onApply={() => {}} />);
+      }
+      expect(subscriptions()).toBe(initial);
+    } finally {
+      additions.mockRestore();
+    }
+  });
 
   it("keeps each account's saved views apart on a shared browser", () => {
     signIn('account-a');

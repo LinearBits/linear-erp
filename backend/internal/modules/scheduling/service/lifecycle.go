@@ -249,13 +249,19 @@ func (s *Service) MyShifts(ctx context.Context, req MyShiftsRequest) ([]map[stri
 }
 
 // callerEmployeeID is the caller's employee record in the current company:
-// the employee linked to the user account there, else the session's employee.
-// The session carries the employee of the user's home company, whose id has
-// no shifts in another company.
+// the employee linked to the user account there, else the session's employee
+// verified in the current company.
 func callerEmployeeID(ctx context.Context, port plugincaps.CRUDPort) (string, error) {
 	scope := tenant.FromContext(ctx)
 	if strings.TrimSpace(scope.UserID) != "" {
-		rows, _, err := port.List(ctx, "Employee", map[string]any{"user_id": scope.UserID}, 1, 0)
+		filter := map[string]any{"user_id": scope.UserID}
+		if scope.TenantID != "" {
+			filter["tenant_id"] = scope.TenantID
+		}
+		if scope.CompanyID != "" {
+			filter["company_id"] = scope.CompanyID
+		}
+		rows, _, err := port.List(ctx, "Employee", filter, 1, 0)
 		if err != nil {
 			return "", err
 		}
@@ -263,7 +269,30 @@ func callerEmployeeID(ctx context.Context, port plugincaps.CRUDPort) (string, er
 			return conv.AsString(rows[0]["id"]), nil
 		}
 	}
-	return strings.TrimSpace(scope.EmployeeID), nil
+	scopedID := strings.TrimSpace(scope.EmployeeID)
+	if scopedID == "" {
+		return "", nil
+	}
+	row, err := port.Get(ctx, "Employee", scopedID)
+	if apperr.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if row == nil || conv.ToBool(row["archived"]) {
+		return "", nil
+	}
+	if scope.CompanyID != "" && conv.AsString(row["company_id"]) != scope.CompanyID {
+		return "", nil
+	}
+	if scope.TenantID != "" && conv.AsString(row["tenant_id"]) != scope.TenantID {
+		return "", nil
+	}
+	if linkedUser := strings.TrimSpace(conv.AsString(row["user_id"])); linkedUser != "" && scope.UserID != "" && linkedUser != scope.UserID {
+		return "", nil
+	}
+	return scopedID, nil
 }
 
 func myShiftsRange(req MyShiftsRequest, now time.Time) (time.Time, time.Time, error) {

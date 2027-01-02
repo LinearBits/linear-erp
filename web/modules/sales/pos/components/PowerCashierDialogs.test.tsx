@@ -9,7 +9,7 @@ import { TaxExemptDialog } from './TaxExemptDialog';
 
 vi.mock('./ManagerApproval', () => ({
   ManagerApproval: ({ onApproved }: { readonly onApproved: (token: string) => void }) => (
-    <button type="button" onClick={() => onApproved('tok-tax-exempt-1')}>
+    <button tabIndex={0} type="button" onClick={() => onApproved('tok-tax-exempt-1')}>
       Approve PIN
     </button>
   ),

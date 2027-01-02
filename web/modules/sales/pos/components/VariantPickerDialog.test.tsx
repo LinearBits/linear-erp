@@ -69,4 +69,3 @@ describe('VariantPickerDialog', () => {
     expect(onPick).toHaveBeenCalledWith(VARIANTS[1], 1, false);
   });
 });
-

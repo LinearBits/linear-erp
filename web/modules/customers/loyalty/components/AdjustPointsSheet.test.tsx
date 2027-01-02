@@ -174,7 +174,9 @@ describe('AdjustPointsSheet', () => {
     const view = render(<AdjustPointsSheet open={false} onClose={vi.fn()} customerId="c1" />);
     view.rerender(<AdjustPointsSheet open={false} onClose={vi.fn()} customerId="c2" />);
     view.rerender(<AdjustPointsSheet open onClose={vi.fn()} customerId="c2" />);
-    expect((screen.getByRole('textbox', { name: 'Customer' }) as HTMLInputElement).value).toBe('c2');
+    expect((screen.getByRole('textbox', { name: 'Customer' }) as HTMLInputElement).value).toBe(
+      'c2',
+    );
 
     await act(async () => {
       fireEvent.submit(points().closest('form') as HTMLFormElement);

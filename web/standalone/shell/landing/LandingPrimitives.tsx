@@ -74,6 +74,7 @@ export function LandingSegmentedTabs<T extends string>({
         const selected = item.id === value;
         return (
           <button
+            tabIndex={0}
             key={item.id}
             type="button"
             role="tab"

@@ -95,12 +95,7 @@ export function StaffBadgeCardSheet({
               className="mx-auto flex w-full max-w-xs flex-col items-center gap-3 rounded-xl border border-neutral-200 bg-white p-5 text-center text-neutral-900 shadow-sm"
             >
               <div className="rounded-lg border border-neutral-200 bg-white p-3">
-                <QrSvg
-                  value={payload}
-                  size={168}
-                  level="M"
-                  label={`QR badge for ${member.name}`}
-                />
+                <QrSvg value={payload} size={168} level="M" label={`QR badge for ${member.name}`} />
               </div>
               <div className="space-y-1">
                 <p className="text-base font-semibold text-neutral-900">{member.name}</p>

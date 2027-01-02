@@ -72,7 +72,8 @@ interface EntityTableSheetsProps {
   onClearRecordParam: () => void;
   onReloadFullRecord: () => void;
   onStartAction?:
-    ((record: ErpRecord, action: ErpEntityAction, preview?: boolean) => void) | undefined;
+    | ((record: ErpRecord, action: ErpEntityAction, preview?: boolean) => void)
+    | undefined;
   onRunAction: (record: ErpRecord, action: ErpEntityAction, input: ErpActionInput) => Promise<void>;
   onSaveForm: (payload: Record<string, unknown>) => Promise<void>;
   onRequestDelete: (record: ErpRecord) => void;

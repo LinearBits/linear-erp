@@ -65,9 +65,11 @@ export async function loadPostings(signal: AbortSignal): Promise<Posting[]> {
 export const INTERVIEW_WS_SUBPROTOCOL = 'linearbits.interview.v1';
 
 export async function fetchInterviewWsTicket(signal?: AbortSignal): Promise<string> {
-  const res = await erpRequest<{ readonly ticket?: string }>(
-    '/api/v1/plugins/recruitment/interview-canvas/ws-ticket',
-    { method: 'POST', signal },
+  const res = unwrapData<{ readonly ticket?: unknown } | null>(
+    await erpRequest('/api/v1/plugins/recruitment/interview-canvas/ws-ticket', {
+      method: 'POST',
+      signal,
+    }),
   );
   return typeof res?.ticket === 'string' ? res.ticket : '';
 }

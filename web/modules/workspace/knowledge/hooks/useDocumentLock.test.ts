@@ -114,10 +114,9 @@ describe('useDocumentLock', () => {
   });
 
   it('clears stale lock state immediately when cleared, disabled, or switching to a pending article', async () => {
-    const { result, rerender } = renderHook(
-      ({ id, enabled }) => useDocumentLock(id, enabled),
-      { initialProps: { id: 'd1', enabled: true } },
-    );
+    const { result, rerender } = renderHook(({ id, enabled }) => useDocumentLock(id, enabled), {
+      initialProps: { id: 'd1', enabled: true },
+    });
     await settle();
     expect(result.current).toEqual({ locked: true, lockedBy: 'me' });
 

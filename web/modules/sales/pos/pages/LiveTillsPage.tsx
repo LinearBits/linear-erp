@@ -552,10 +552,7 @@ export default function LiveTillsPage() {
         )}
       </ErpStack>
       {openingTill && (
-        <OpenTillSheet
-          onClose={() => setOpeningTill(false)}
-          onOpened={() => refreshAll()}
-        />
+        <OpenTillSheet onClose={() => setOpeningTill(false)} onOpened={() => refreshAll()} />
       )}
     </ErpPage>
   );

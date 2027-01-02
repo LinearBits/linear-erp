@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { PackageCheckIcon, PackageOpenIcon } from 'lucide-react';
 import {
   Btn,
@@ -59,10 +59,12 @@ const STATUS_LABEL: Record<string, string> = {
 export default function ReceiveOrderPage() {
   const companyId = useErpCompanyId();
   const [orderId, setOrderId] = useQueryParam('order', '');
+  const focusAfterReceipt = useRef(false);
   return (
     <ReceiveOrder
       key={JSON.stringify([companyId, orderId])}
       orderId={orderId}
+      focusAfterReceipt={focusAfterReceipt}
       onPick={setOrderId}
     />
   );
@@ -70,21 +72,28 @@ export default function ReceiveOrderPage() {
 
 function ReceiveOrder({
   orderId,
+  focusAfterReceipt,
   onPick,
 }: {
   readonly orderId: string;
+  readonly focusAfterReceipt: RefObject<boolean>;
   readonly onPick: (id: string) => void;
 }) {
   const can = useErpCan();
   const [result, setResult] = useState<ReceiveResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const orderSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (result || saving || !focusAfterReceipt.current) return;
+    focusAfterReceipt.current = false;
+    orderSelect.current?.focus();
+  }, [focusAfterReceipt, result, saving]);
   const [draftDirty, setDraftDirty] = useState(false);
   const onDirtyChange = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
   const { guard, prompt } = useUnsavedChanges(draftDirty && !result, {
     title: 'Switch orders?',
     body: 'What you entered for this order has not been received.',
   });
-  const orderSelect = useRef<HTMLSelectElement>(null);
 
   const orders = useReviewResource('entity:PurchaseOrder:receivable', (signal) =>
     listEntities('PurchaseOrder', {
@@ -124,7 +133,7 @@ function ReceiveOrder({
 
   const current = String(order.data?.id) === orderId ? order.data : null;
   const orderError = order.lastError || order.error;
-  const status = str(current?.['status']);
+  const status = result?.purchase_order_status || str(current?.['status']);
   const receivable = (RECEIVABLE_STATUSES as readonly string[]).includes(status);
   const supplierName = suppliers.data?.get(str(current?.['supplier_id']));
 
@@ -218,10 +227,11 @@ function ReceiveOrder({
             receiptId={result.receipt_id}
             billId={result.bill_id}
             warnings={result.warnings}
-            againLabel="Receive more on this order"
+            againLabel={receivable ? 'Receive more on this order' : 'Choose another order'}
             onAgain={() => {
-              setResult(null);
-              window.requestAnimationFrame(() => orderSelect.current?.focus());
+              focusAfterReceipt.current = true;
+              if (receivable) setResult(null);
+              else pick('');
             }}
           />
         ) : orderError && !current ? (

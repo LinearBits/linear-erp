@@ -20,7 +20,7 @@ vi.mock('@xyflow/react', async (importOriginal) => ({
   }) => (
     <div role="application" aria-label="Picture of the workflow">
       {nodes.map((node) => (
-        <button key={node.id} type="button" onClick={() => onNodeClick?.({}, node)}>
+        <button tabIndex={0} key={node.id} type="button" onClick={() => onNodeClick?.({}, node)}>
           {node.data.title || node.id}
         </button>
       ))}
@@ -69,7 +69,13 @@ describe('WorkflowFlowViewer', () => {
       parameters: null,
       dataHidden: '',
       definition: [
-        { id: 'start', type: 'receive-erp-event', name: 'Order created', position: { x: 0, y: 0 }, inputs: [] },
+        {
+          id: 'start',
+          type: 'receive-erp-event',
+          name: 'Order created',
+          position: { x: 0, y: 0 },
+          inputs: [],
+        },
         {
           id: 'rule_step',
           type: 'business-rule',
@@ -146,9 +152,7 @@ describe('WorkflowFlowViewer', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() =>
-      expect(screen.getByLabelText('Selected workflow step')).toBeTruthy(),
-    );
+    await waitFor(() => expect(screen.getByLabelText('Selected workflow step')).toBeTruthy());
     const inspector = within(screen.getByLabelText('Selected workflow step'));
     fireEvent.click(inspector.getByRole('button', { name: 'View rule flow' }));
     expect(onPush).toHaveBeenCalledWith(

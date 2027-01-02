@@ -578,7 +578,9 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('reopen')}
-        onClose={() => { if (!busy) setConfirm(null); }}
+        onClose={() => {
+          if (!busy) setConfirm(null);
+        }}
       />
       <ConfirmDialog
         open={confirm === 'cancel'}
@@ -589,7 +591,9 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('cancel')}
-        onClose={() => { if (!busy) setConfirm(null); }}
+        onClose={() => {
+          if (!busy) setConfirm(null);
+        }}
       />
     </ErpPage>
   );

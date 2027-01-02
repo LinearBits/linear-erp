@@ -42,7 +42,11 @@ export function buildStepFlags(
     } else if (phase === 'running') {
       map.set(step.nodeId, { message: 'Running step…', severity: 'warning', runStatus: 'running' });
     } else if (phase === 'waiting') {
-      map.set(step.nodeId, { message: 'Waiting for decision…', severity: 'warning', runStatus: 'pending' });
+      map.set(step.nodeId, {
+        message: 'Waiting for decision…',
+        severity: 'warning',
+        runStatus: 'pending',
+      });
     } else if (phase === 'skipped') {
       map.set(step.nodeId, {
         message: step.skipReason ? `Skipped: ${step.skipReason.replace(/_/g, ' ')}` : 'Skipped',

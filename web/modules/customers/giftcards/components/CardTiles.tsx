@@ -6,7 +6,13 @@ import { formatMoney } from '@erp/kit/format';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { BalanceBar } from './BalanceBar';
-import { cardCurrency, cardStatus, effectiveCardStatus, formatDay, knownBalance } from '../lib/giftCards';
+import {
+  cardCurrency,
+  cardStatus,
+  effectiveCardStatus,
+  formatDay,
+  knownBalance,
+} from '../lib/giftCards';
 
 const TILE_MIN = '15rem';
 
@@ -70,9 +76,11 @@ export function CardTiles({
         const balance = known ?? 0;
         const rawInitial = card['initial_balance'];
         const hasInitial =
-          typeof rawInitial === 'number' || (typeof rawInitial === 'string' && rawInitial.trim() !== '');
+          typeof rawInitial === 'number' ||
+          (typeof rawInitial === 'string' && rawInitial.trim() !== '');
         const parsedInitial = hasInitial ? Number(rawInitial) : NaN;
-        const initialKnown = Number.isFinite(parsedInitial) && parsedInitial >= 0 ? parsedInitial : null;
+        const initialKnown =
+          Number.isFinite(parsedInitial) && parsedInitial >= 0 ? parsedInitial : null;
         const initial = initialKnown ?? 0;
         return (
           <li key={String(card.id ?? i)}>

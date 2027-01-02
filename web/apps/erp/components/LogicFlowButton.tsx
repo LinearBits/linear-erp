@@ -1,8 +1,4 @@
-import {
-  type ComponentProps,
-  type MouseEvent,
-  type ReactNode,
-} from 'react';
+import { type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { GitForkIcon } from 'lucide-react';
 import { Btn, Button, chromeText, cn, focusRing } from '@linearbits/sdk/ui';

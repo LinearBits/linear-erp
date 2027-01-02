@@ -37,7 +37,9 @@ function readCached(registerId: string): PosTerminalPrefs {
     const parsed = JSON.parse(raw) as Partial<PosTerminalPrefs>;
     return {
       favoriteProducts: Array.isArray(parsed.favoriteProducts)
-        ? parsed.favoriteProducts.filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+        ? parsed.favoriteProducts.filter(
+            (v): v is string => typeof v === 'string' && v.trim() !== '',
+          )
         : [],
       catalogDensity:
         parsed.catalogDensity === 'standard' || parsed.catalogDensity === 'list'
@@ -66,9 +68,14 @@ function writeCached(registerId: string, prefs: PosTerminalPrefs): void {
   }
 }
 
-function parseServerConfig(config: PosTerminalConfigData | null | undefined, fallback: PosTerminalPrefs): PosTerminalPrefs {
+function parseServerConfig(
+  config: PosTerminalConfigData | null | undefined,
+  fallback: PosTerminalPrefs,
+): PosTerminalPrefs {
   if (!config) return fallback;
-  const favs = Array.isArray(config.favoriteProducts) ? config.favoriteProducts : fallback.favoriteProducts;
+  const favs = Array.isArray(config.favoriteProducts)
+    ? config.favoriteProducts
+    : fallback.favoriteProducts;
   const disp = config.displaySettings ?? {};
   const pay = config.paymentSettings ?? {};
   const rawDensity = disp['catalog_density'];
@@ -83,9 +90,7 @@ function parseServerConfig(config: PosTerminalConfigData | null | undefined, fal
     typeof disp['sound_enabled'] === 'boolean' ? disp['sound_enabled'] : fallback.soundEnabled;
   const rawThreshold = Number(pay['safe_drop_threshold']);
   const safeDropThreshold =
-    Number.isFinite(rawThreshold) && rawThreshold >= 0
-      ? rawThreshold
-      : fallback.safeDropThreshold;
+    Number.isFinite(rawThreshold) && rawThreshold >= 0 ? rawThreshold : fallback.safeDropThreshold;
   return {
     favoriteProducts: favs,
     catalogDensity,
@@ -108,9 +113,8 @@ export function usePosTerminalPrefs(registerId: string) {
     setPrefs(readCached(registerId));
   }, [registerId]);
 
-  const remote = useErpResource(
-    registerId ? `pos:terminal-prefs:${registerId}` : null,
-    (signal) => fetchPosTerminalConfig(registerId, signal),
+  const remote = useErpResource(registerId ? `pos:terminal-prefs:${registerId}` : null, (signal) =>
+    fetchPosTerminalConfig(registerId, signal),
   );
 
   useEffect(() => {
@@ -156,40 +160,34 @@ export function usePosTerminalPrefs(registerId: string) {
       const nextFavs = exists
         ? prefs.favoriteProducts.filter((item) => item !== id)
         : [id, ...prefs.favoriteProducts].slice(0, 60);
-      void commit(
-        (prev) => ({ ...prev, favoriteProducts: nextFavs }),
-        { favorite_products: nextFavs },
-      );
+      void commit((prev) => ({ ...prev, favoriteProducts: nextFavs }), {
+        favorite_products: nextFavs,
+      });
     },
     [prefs.favoriteProducts, commit],
   );
 
   const setCatalogDensity = useCallback(
     (catalogDensity: CatalogDensity) => {
-      void commit(
-        (prev) => ({ ...prev, catalogDensity }),
-        { display_settings: { catalog_density: catalogDensity } },
-      );
+      void commit((prev) => ({ ...prev, catalogDensity }), {
+        display_settings: { catalog_density: catalogDensity },
+      });
     },
     [commit],
   );
 
   const setCartSide = useCallback(
     (cartSide: CartSide) => {
-      void commit(
-        (prev) => ({ ...prev, cartSide }),
-        { display_settings: { cart_side: cartSide } },
-      );
+      void commit((prev) => ({ ...prev, cartSide }), { display_settings: { cart_side: cartSide } });
     },
     [commit],
   );
 
   const setSoundEnabled = useCallback(
     (soundEnabled: boolean) => {
-      void commit(
-        (prev) => ({ ...prev, soundEnabled }),
-        { display_settings: { sound_enabled: soundEnabled } },
-      );
+      void commit((prev) => ({ ...prev, soundEnabled }), {
+        display_settings: { sound_enabled: soundEnabled },
+      });
     },
     [commit],
   );
@@ -197,10 +195,9 @@ export function usePosTerminalPrefs(registerId: string) {
   const setSafeDropThreshold = useCallback(
     (amount: number) => {
       const safe = Number.isFinite(amount) && amount >= 0 ? amount : 0;
-      return commit(
-        (prev) => ({ ...prev, safeDropThreshold: safe }),
-        { payment_settings: { safe_drop_threshold: safe } },
-      );
+      return commit((prev) => ({ ...prev, safeDropThreshold: safe }), {
+        payment_settings: { safe_drop_threshold: safe },
+      });
     },
     [commit],
   );

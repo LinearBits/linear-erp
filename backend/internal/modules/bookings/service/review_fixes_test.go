@@ -63,12 +63,12 @@ func TestSettleCancellationAcceptsUSAndUKCancelledSpelling(t *testing.T) {
 	deps, repo := depstest.Stored(t, "Appointment",
 		own(map[string]any{
 			"id": "ap-us", "status": "canceled", "price": 50.0, "currency": "USD",
-			"appointment_start": "2026-12-20T10:00:00Z",
+			"appointment_start":   "2026-12-20T10:00:00Z",
 			"cancellation_status": "open", "cancellation_fee": 15.0, "cancellation_refund_percent": 50.0,
 		}),
 		own(map[string]any{
 			"id": "ap-uk", "status": "cancelled", "price": 50.0, "currency": "USD",
-			"appointment_start": "2026-12-20T10:00:00Z",
+			"appointment_start":   "2026-12-20T10:00:00Z",
 			"cancellation_status": "open", "cancellation_fee": 15.0, "cancellation_refund_percent": 50.0,
 		}),
 	)

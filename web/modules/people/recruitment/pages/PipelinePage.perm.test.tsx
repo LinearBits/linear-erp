@@ -28,7 +28,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       return { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
     }
     if (key.includes('JobPosting')) {
-      return { data: undefined, error: 'Forbidden', errorStatus: 403, loading: false, reload: vi.fn() };
+      return {
+        data: undefined,
+        error: 'Forbidden',
+        errorStatus: 403,
+        loading: false,
+        reload: vi.fn(),
+      };
     }
     return {
       data: {

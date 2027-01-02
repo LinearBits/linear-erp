@@ -47,9 +47,8 @@ export function ShiftPulsePill({
   const [limitDraft, setLimitDraft] = useState('');
   const [savingLimit, setSavingLimit] = useState(false);
   const sessionId = String(session.id ?? '');
-  const summary = useErpResource(
-    sessionId ? `pos:shift-pulse:${sessionId}` : null,
-    (signal) => fetchTillSummary(sessionId, signal),
+  const summary = useErpResource(sessionId ? `pos:shift-pulse:${sessionId}` : null, (signal) =>
+    fetchTillSummary(sessionId, signal),
   );
   const money = (n: number | null | undefined) =>
     n === null || n === undefined ? '—' : formatMoney(n, currency);
@@ -94,6 +93,7 @@ export function ShiftPulsePill({
   return (
     <>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => {
           summary.reload();
@@ -214,7 +214,8 @@ export function ShiftPulsePill({
                   {expectedCash === null ? 'Blind' : money(expectedCash)}
                 </p>
                 <p className={cn(chromeText.xs, 'm-0 text-ink3 tabular-nums')}>
-                  Float {money(summary.data?.openingBalance ?? Number(session['opening_balance']) ?? 0)}
+                  Float{' '}
+                  {money(summary.data?.openingBalance ?? Number(session['opening_balance']) ?? 0)}
                 </p>
               </div>
             </div>

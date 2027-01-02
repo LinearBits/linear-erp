@@ -80,6 +80,9 @@ describe('docs pages render without a backend', () => {
     expect(screen.getByRole('link', { name: 'Architecture & modules' }).getAttribute('href')).toBe(
       '/erp/docs/read/linear-erp/backend/intro',
     );
+    expect(screen.getByRole('link', { name: 'API, entities & rules' }).getAttribute('href')).toBe(
+      '/erp/docs/read/api-reference/http-api-surface',
+    );
     expect(screen.queryByRole('link', { name: /blog/i })).toBeNull();
   });
 
@@ -137,6 +140,9 @@ describe('docs pages render without a backend', () => {
       await screen.findByRole('heading', { level: 1, name: 'Backend Documentation' }),
     ).toBeTruthy();
     cleanup();
+    open('/docs/read/linear-erp/backend/modules/expenses');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Finance Module' })).toBeTruthy();
+    cleanup();
     open('/docs/read/no/such/doc');
     expect(screen.getByText('There is no doc at this address')).toBeTruthy();
   });
@@ -154,9 +160,9 @@ describe('docs pages render without a backend', () => {
   it('home switches between cards and a list and can show every page', () => {
     open('/erp/docs');
     const everyPage = screen.getByRole('switch', { name: 'Every page' });
-    expect(screen.queryByRole('link', { name: /All \d+ pages/ })).toBeTruthy();
+    expect(screen.queryAllByRole('link', { name: /All \d+ pages/ }).length).toBeGreaterThan(0);
     fireEvent.click(everyPage);
-    expect(screen.queryByRole('link', { name: /All \d+ pages/ })).toBeNull();
+    expect(screen.queryAllByRole('link', { name: /All \d+ pages/ })).toHaveLength(0);
     fireEvent.click(everyPage);
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
     expect(screen.queryByRole('switch', { name: 'Every page' })).toBeNull();
@@ -271,10 +277,15 @@ describe('docs pages render without a backend', () => {
     expect(within(tree).getByRole('link', { current: 'page' }).getAttribute('href')).toBe(target);
   });
 
-  it('search says when the result list is cut short', async () => {
+  it('search says when the result list is cut short and shows the total count', async () => {
     open('/docs/search?q=the');
     await screen.findByRole('list', { name: 'Search results' });
-    expect(screen.getByRole('status').textContent).toMatch(/^Showing 60 of \d+ results$/);
+    const status = screen.getByRole('status').textContent ?? '';
+    const match = /^Showing 60 of (\d+) results$/.exec(status);
+    expect(match).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: /Results/ }).textContent).toContain(
+      match![1],
+    );
   });
 
   it('pages through results and starts again at the first result when scope changes', async () => {

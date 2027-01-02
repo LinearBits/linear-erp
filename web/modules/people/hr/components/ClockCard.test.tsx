@@ -8,6 +8,9 @@ const callErpFunction = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 vi.mock('@erp-platform/api/client', () => ({
   callErpFunction: (...args: unknown[]) => callErpFunction(...args),
 }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+}));
 
 import { ClockCard } from './ClockCard';
 
@@ -73,6 +76,7 @@ describe('ClockCard', () => {
     callErpFunction.mockRejectedValue(new Error('Your account is not linked to an employee.'));
     card();
     expect(await screen.findByText('No employee record')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open employees' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });

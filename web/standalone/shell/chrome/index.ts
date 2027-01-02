@@ -73,7 +73,10 @@ export function resetAppSidebarPrefsForTests(): void {
   for (const listener of [...state.listeners]) listener();
 }
 
-export function useAppSidebarBehavior(): readonly [SidebarBehavior, (behavior: SidebarBehavior) => void] {
+export function useAppSidebarBehavior(): readonly [
+  SidebarBehavior,
+  (behavior: SidebarBehavior) => void,
+] {
   const subscribe = useCallback((listener: () => void) => {
     const state = sidebarState();
     state.listeners.add(listener);
@@ -81,6 +84,10 @@ export function useAppSidebarBehavior(): readonly [SidebarBehavior, (behavior: S
       state.listeners.delete(listener);
     };
   }, []);
-  const behavior = useSyncExternalStore(subscribe, readAppSidebarBehavior, () => DEFAULT_SIDEBAR_BEHAVIOR);
+  const behavior = useSyncExternalStore(
+    subscribe,
+    readAppSidebarBehavior,
+    () => DEFAULT_SIDEBAR_BEHAVIOR,
+  );
   return [behavior, setAppSidebarBehavior] as const;
 }

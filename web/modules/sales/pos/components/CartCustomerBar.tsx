@@ -50,7 +50,10 @@ export function CartCustomerBar({
   readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
   readonly loyalty: TillLoyalty | null;
   readonly storeCreditBalance?: number | undefined;
-  readonly exchangeCredit?: { readonly amount: number; readonly returnNumber: string } | null | undefined;
+  readonly exchangeCredit?:
+    | { readonly amount: number; readonly returnNumber: string }
+    | null
+    | undefined;
   readonly soldBy?: ReactNode;
   readonly money: (n: number) => string;
   readonly onCustomer: (id: string) => void;
@@ -84,6 +87,7 @@ export function CartCustomerBar({
         <div className="flex items-center gap-1.5">
           {customerId && !customerOpen && onInspectCustomer ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onInspectCustomer}
               title="Open Customer 360 profile & order history (F2)"
@@ -162,7 +166,9 @@ export function CartCustomerBar({
                 else if (customerOpen) setCustomerOpen(false);
                 else onCustomer('');
               }}
-              aria-label={customerOpen && !customerId ? 'Collapse customer picker' : 'Clear customer'}
+              aria-label={
+                customerOpen && !customerId ? 'Collapse customer picker' : 'Clear customer'
+              }
               className={cn(
                 focusRing,
                 'grid size-8 shrink-0 place-items-center rounded border border-edge text-ink3 hover:border-[var(--eh-line)] hover:bg-panel2 hover:text-ink',
@@ -206,7 +212,11 @@ export function CartCustomerBar({
 
       {soldBy}
 
-      {(exempt || loyalty || storeCreditBalance > 0 || Math.abs(customerBalance) > 0.005 || taxExemptOverride) && (
+      {(exempt ||
+        loyalty ||
+        storeCreditBalance > 0 ||
+        Math.abs(customerBalance) > 0.005 ||
+        taxExemptOverride) && (
         <div className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
           {customerBalance > 0.005 && (
             <span className="pos-money--due rounded-full border border-bad/30 bg-badbg/80 px-2 py-0.5 font-semibold tabular-nums">
@@ -224,6 +234,7 @@ export function CartCustomerBar({
               Tax exempt: {taxExemptOverride.reason}
               {onClearTaxExempt && (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label="Remove tax-exempt override"
                   onClick={onClearTaxExempt}
@@ -279,7 +290,13 @@ export function CartCustomerBar({
         </div>
       )}
       {editingCustomer && customerId && editableCustomer && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading editor…
+            </span>
+          }
+        >
           <LazyInlineEditSheet
             open={editingCustomer}
             surface={editableCustomer.surface}

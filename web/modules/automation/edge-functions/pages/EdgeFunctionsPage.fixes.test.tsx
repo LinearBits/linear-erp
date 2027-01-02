@@ -93,7 +93,9 @@ beforeEach(() => {
   api.req.mockImplementation((_path: string, opts?: { query?: { kind?: string; id?: string } }) => {
     if (opts?.query?.kind === 'edge_function' && opts?.query?.id === 'calc-tax') {
       return Promise.resolve({
-        workflows: [{ workflowId: 'wf-1', name: 'Live Checkout', enabled: true, inPublished: true }],
+        workflows: [
+          { workflowId: 'wf-1', name: 'Live Checkout', enabled: true, inPublished: true },
+        ],
       });
     }
     return Promise.resolve({ workflows: [] });
@@ -134,8 +136,12 @@ describe('EdgeFunctionsPage rename/unpublish guard and saving lock', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Rename anyway' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
 
-    expect((screen.getByRole('button', { name: 'Clone' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Clone' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect((screen.getByRole('button', { name: 'Delete' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     expect(
       (screen.getByRole('button', { name: /Browse .* starters/ }) as HTMLButtonElement).disabled,
     ).toBe(true);

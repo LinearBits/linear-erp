@@ -125,7 +125,16 @@ export function WorkspaceGate({
     if (current?.tenantId === tenant && (!named || current.companyId === company)) return;
     autoOpened.current = account.id;
     open(next);
-  }, [account.id, list, canOpenAnyTenant, session, location.pathname, location.search, navigate, open]);
+  }, [
+    account.id,
+    list,
+    canOpenAnyTenant,
+    session,
+    location.pathname,
+    location.search,
+    navigate,
+    open,
+  ]);
 
   if (account.loading) return <ErpLoading label="Checking your LinearBits session…" />;
   if (!account.id) return <ErpGuestGate />;
@@ -144,7 +153,13 @@ export function WorkspaceGate({
   return (
     <Fragment key={account.id}>
       {gate && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading account notice…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading account notice…
+            </span>
+          }
+        >
           <ErpEmailGateNotice gate={gate} variant="banner" onRetry={directory.reload} />
         </Suspense>
       )}

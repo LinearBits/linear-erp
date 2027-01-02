@@ -262,7 +262,8 @@ export function useTillPricing({
     if (!resolvedUnits || 'problem' in resolvedUnits) return null;
     const out: { line: CartLine; unit: number; at: number }[] = [];
     lines.forEach((line, i) => {
-      if (!line.giftCard && !line.isCustom) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
+      if (!line.giftCard && !line.isCustom)
+        out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
     });
     return out;
   }, [resolvedUnits, lines]);
@@ -325,10 +326,18 @@ export function useTillPricing({
         if (match) {
           const maxUses = Number(match['max_uses'] ?? 0);
           if (maxUses > 0 && Number(match['current_uses'] ?? 0) >= maxUses) {
-            return { ...res, standaloneCouponDiscount: 0, problem: `Coupon "${trimmedCoupon}" has reached its usage limit.` };
+            return {
+              ...res,
+              standaloneCouponDiscount: 0,
+              problem: `Coupon "${trimmedCoupon}" has reached its usage limit.`,
+            };
           }
           if (Number(match['max_uses_per_customer'] ?? 0) > 0 && !customerId) {
-            return { ...res, standaloneCouponDiscount: 0, problem: `Coupon "${trimmedCoupon}" is limited per customer; add the customer to the sale.` };
+            return {
+              ...res,
+              standaloneCouponDiscount: 0,
+              problem: `Coupon "${trimmedCoupon}" is limited per customer; add the customer to the sale.`,
+            };
           }
           const minOrder = Number(match['min_order_amount'] ?? 0);
           if (minOrder > 0 && promoSubtotal < minOrder) {
@@ -535,9 +544,7 @@ export function useTillPricing({
     (totals && unreachable(prices) ? null : prices.error) ??
     (registerContext.data && unreachable(registerContext) ? null : registerContext.error) ??
     (customerId && !(customer.data && unreachable(customer)) ? customer.error : null) ??
-    (customerId && loyaltyEnabled && !(points.data && unreachable(points))
-      ? points.error
-      : null) ??
+    (customerId && loyaltyEnabled && !(points.data && unreachable(points)) ? points.error : null) ??
     (priced && 'problem' in priced ? priced.problem : null);
 
   return {

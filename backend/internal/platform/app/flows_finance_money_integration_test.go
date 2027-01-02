@@ -517,7 +517,7 @@ func (f moneyFlow) repeats() {
 	const made, moved = "record.journalentry.create", "record.journalentry.status"
 	f.platform().refuseWhen(made, shopSaysNo, map[string]string{"description": `"Rent of the shop"`})
 	f.platform().refuseWhen(moved, shopSaysNo, map[string]string{"description": `"Rent of the garage", "Rent of the hall"`})
-	f.platform().runJobs("finance")
+	f.platform().runModuleJobs(job, "finance")
 	// The server the job runs on hears of a change of a rule a moment later.
 	night := func(what string, over func() bool) {
 		f.t.Helper()

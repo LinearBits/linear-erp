@@ -216,11 +216,7 @@ export function useAutomationChangeSync(onEvent?: (ev: AutomationChangeEvent) =>
 
   useEffect(() => {
     const invalidateFor = (ev: AutomationChangeEvent) => {
-      const prefixes = [
-        AUTOMATION_CATALOG_KEY,
-        'workflow:dependencies:',
-        RECORD_AUTOMATION_KEY,
-      ];
+      const prefixes = [AUTOMATION_CATALOG_KEY, 'workflow:dependencies:', RECORD_AUTOMATION_KEY];
       if (ev.kind === 'logic' || ev.kind === 'decision_table' || ev.kind === 'module') {
         prefixes.push(AUTOMATION_LOGIC_KEY);
       }

@@ -176,7 +176,10 @@ describe('useTillPricing while a changed cart is priced', () => {
     // Expected: p1 (2 * 10 = 20) + p2 (1 * 5 = 5) - promo (4) = 21.
     serve(loading, loading);
     view.rerender({
-      lines: [line({ quantity: 2 }), line({ key: 'p2:', productId: 'p2', quantity: 1, listPrice: 5 })],
+      lines: [
+        line({ quantity: 2 }),
+        line({ key: 'p2:', productId: 'p2', quantity: 1, listPrice: 5 }),
+      ],
     });
     expect(view.result.current.estimate).toEqual(
       expect.objectContaining({ units: [10, 5], totals: expect.objectContaining({ total: 21 }) }),

@@ -21,7 +21,10 @@ export function needsAutoLayout(graph: DecisionGraph): boolean {
     const a = graph.nodes[i]!;
     for (let j = i + 1; j < graph.nodes.length; j += 1) {
       const b = graph.nodes[j]!;
-      if (Math.abs(a.position.x - b.position.x) < 120 && Math.abs(a.position.y - b.position.y) < 72) {
+      if (
+        Math.abs(a.position.x - b.position.x) < 120 &&
+        Math.abs(a.position.y - b.position.y) < 72
+      ) {
         return true;
       }
     }
@@ -30,7 +33,9 @@ export function needsAutoLayout(graph: DecisionGraph): boolean {
   return graph.edges.some((edge) => {
     const source = byId.get(edge.source);
     const target = byId.get(edge.target);
-    return source !== undefined && target !== undefined && target.position.x <= source.position.x + 120;
+    return (
+      source !== undefined && target !== undefined && target.position.x <= source.position.x + 120
+    );
   });
 }
 

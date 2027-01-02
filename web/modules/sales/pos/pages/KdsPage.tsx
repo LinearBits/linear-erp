@@ -192,7 +192,11 @@ export default function KdsPage() {
     ['new', 'in_prep'].includes(selected.status);
 
   return (
-    <div className={fullscreen ? 'fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-canvas p-3' : 'contents'}>
+    <div
+      className={
+        fullscreen ? 'fixed inset-0 z-[var(--z-modal)] overflow-y-auto bg-canvas p-3' : 'contents'
+      }
+    >
       <ErpPage
         size="full"
         icon={ChefHatIcon}

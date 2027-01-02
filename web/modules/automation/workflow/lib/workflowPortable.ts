@@ -34,21 +34,23 @@ export function downloadJson(filename: string, data: unknown): void {
 }
 
 /** Validates pasted/uploaded workflow JSON (supports single export or `{ workflows: [...] }`). */
-export function parsePortableWorkflows(
-  raw: string,
-): { readonly items: readonly PortableWorkflow[]; readonly error: string | null } {
+export function parsePortableWorkflows(raw: string): {
+  readonly items: readonly PortableWorkflow[];
+  readonly error: string | null;
+} {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
     return { items: [], error: 'That text is not valid JSON.' };
   }
-  const list =
-    Array.isArray(parsed)
-      ? parsed
-      : parsed && typeof parsed === 'object' && Array.isArray((parsed as { workflows?: unknown }).workflows)
-        ? (parsed as { workflows: unknown[] }).workflows
-        : [parsed];
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed &&
+        typeof parsed === 'object' &&
+        Array.isArray((parsed as { workflows?: unknown }).workflows)
+      ? (parsed as { workflows: unknown[] }).workflows
+      : [parsed];
   const items: PortableWorkflow[] = [];
   for (const entry of list) {
     if (!entry || typeof entry !== 'object') {
@@ -82,4 +84,9 @@ export function portableGraph(item: PortableWorkflow): BackendGraph {
 }
 
 export const slugFilename = (name: string): string =>
-  `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'workflow'}.json`;
+  `${
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'workflow'
+  }.json`;

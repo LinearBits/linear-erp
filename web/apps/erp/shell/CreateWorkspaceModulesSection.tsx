@@ -132,6 +132,7 @@ export function CreateWorkspaceModulesSection({
             const active = selectedSet.has(mod.id);
             return (
               <button
+                tabIndex={0}
                 key={mod.id}
                 type="button"
                 aria-pressed={active}
@@ -239,6 +240,7 @@ export function CreateWorkspaceModulesSection({
                     </span>
                   </span>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-label={`Remove ${item.email}`}
                     onClick={() =>

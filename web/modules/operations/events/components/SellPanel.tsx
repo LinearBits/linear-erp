@@ -74,9 +74,7 @@ export function SellPanel({
     return items.filter((row) => openEventIds.has(String(row['event_id'] ?? '')));
   }, [types.data, eventId, openEventIds]);
   const eventNames = useRefLabels(TYPE_REFS, rows);
-  const picked = rows.some(
-    (row) => String(row.id) === typeId && salesWindowStatus(row) === 'open',
-  )
+  const picked = rows.some((row) => String(row.id) === typeId && salesWindowStatus(row) === 'open')
     ? typeId
     : '';
   const autoPickedScope = useRef<string | null>(null);

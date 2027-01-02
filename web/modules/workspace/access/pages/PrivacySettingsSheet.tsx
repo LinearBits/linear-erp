@@ -111,7 +111,10 @@ function SettingsForm({
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)}>
-        <fieldset disabled={!canEdit || busy} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        <fieldset
+          disabled={!canEdit || busy}
+          className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0"
+        >
           {error && <ErpFormError>{error}</ErpFormError>}
           <Field label="An erased customer is called" required>
             <TextInput

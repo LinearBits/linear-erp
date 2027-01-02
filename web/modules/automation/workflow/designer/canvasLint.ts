@@ -77,7 +77,8 @@ export function lintCanvasGraph(
     }
 
     if (step.data.actionType === 'business_rule') {
-      const ruleKey = typeof step.data.params?.['ruleKey'] === 'string' ? step.data.params['ruleKey'].trim() : '';
+      const ruleKey =
+        typeof step.data.params?.['ruleKey'] === 'string' ? step.data.params['ruleKey'].trim() : '';
       if (!ruleKey) {
         issues.push({
           id: `missing-rule:${step.id}`,
@@ -88,7 +89,8 @@ export function lintCanvasGraph(
       }
     }
     if (step.data.actionType === 'decision_table') {
-      const tableId = typeof step.data.params?.['tableId'] === 'string' ? step.data.params['tableId'].trim() : '';
+      const tableId =
+        typeof step.data.params?.['tableId'] === 'string' ? step.data.params['tableId'].trim() : '';
       if (!tableId) {
         issues.push({
           id: `missing-table:${step.id}`,

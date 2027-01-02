@@ -1,4 +1,4 @@
-import { useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import { BookmarkIcon, CheckIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
@@ -22,6 +22,7 @@ interface SavedView {
 }
 
 type ViewStore = Readonly<Record<string, readonly SavedView[]>>;
+const EMPTY_VIEWS: ViewStore = {};
 
 const STORAGE_KEY = 'erp:saved-views:v1';
 const MAX_VIEWS = 12;
@@ -56,7 +57,7 @@ function notifyAll(state: ViewStoreState): void {
 }
 
 function read(state: ViewStoreState, accountId?: string | null): ViewStore {
-  if (typeof localStorage === 'undefined') return {};
+  if (typeof localStorage === 'undefined') return EMPTY_VIEWS;
   const raw = readAccountLocalItem(localStorage, STORAGE_KEY, accountId);
   if (raw === state.cache.raw) return state.cache.value;
   let value: ViewStore = {};
@@ -160,10 +161,14 @@ export function EntityViewsMenu(props: EntityViewsMenuProps) {
 function ScopedEntityViewsMenu({ surfaceKey, current, onApply }: EntityViewsMenuProps) {
   const runtime = useAppRuntime();
   const viewState = getStore(runtime);
+  const subscribeViews = useCallback(
+    (listener: () => void) => subscribe(viewState, listener),
+    [viewState],
+  );
   const store = useSyncExternalStore(
-    (listener) => subscribe(viewState, listener),
+    subscribeViews,
     () => read(viewState),
-    () => ({}) as ViewStore,
+    () => EMPTY_VIEWS,
   );
   const views = store[surfaceKey] ?? [];
   const [name, setName] = useState('');

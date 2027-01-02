@@ -303,9 +303,7 @@ export function PromotionSimulator({
               </div>
             ) : (
               <div className="flex h-full min-h-32 flex-col items-center justify-center rounded-[var(--radius)] border border-dashed border-edge px-4 py-8 text-center">
-                <p className={cn(chromeText.sm, 'm-0 font-medium text-ink2')}>
-                  Ready to evaluate
-                </p>
+                <p className={cn(chromeText.sm, 'm-0 font-medium text-ink2')}>Ready to evaluate</p>
                 <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
                   Pick one or more products on the left, then click Evaluate cart to inspect applied
                   and rejected rules.
@@ -314,7 +312,9 @@ export function PromotionSimulator({
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2.5 text-xs">
-            <LogicFlowButton target={{ kind: 'rule', id: 'promotions.apply', title: 'Promotions apply policy' }}>
+            <LogicFlowButton
+              target={{ kind: 'rule', id: 'promotions.apply', title: 'Promotions apply policy' }}
+            >
               Apply policy flow
             </LogicFlowButton>
             <LogicFlowButton
