@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type SetStateAction,
+} from 'react';
 import { downloadBlob } from '@/lib/utils/downloadBlob';
 import type { CodeLanguage } from '../shared/code-languages';
 import { useCopied } from '../shared/useCopied';
@@ -46,6 +54,7 @@ export function useEpochWorkspace() {
   const [naturalError, setNaturalError] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const urlLoaded = useRef(false);
+  const prefsDirty = useRef(false);
 
   const persistZones = useCallback((zones: string[]) => {
     try {
@@ -97,13 +106,39 @@ export function useEpochWorkspace() {
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !prefsDirty.current) return;
     try {
       window.localStorage.setItem(epochKey('epoc-prefs'), JSON.stringify({ unit, zone, language }));
     } catch {
       // Storage full or blocked; preferences just won't persist.
     }
   }, [hydrated, unit, zone, language]);
+
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage) return;
+      const readFromEvent = (k: string) =>
+        k === event.key ? event.newValue : window.localStorage.getItem(k);
+      if (event.key === epochKey('epoc-prefs')) {
+        prefsDirty.current = false;
+        const stored = readStoredEpoch(readFromEvent);
+        if (stored.unit) {
+          setUnit(stored.unit);
+          setEpochText(toEpochText(moment, stored.unit));
+        }
+        if (stored.zone) setZone(stored.zone);
+        if (stored.language) setLanguage(stored.language);
+      } else if (event.key === epochKey('epoc-zones')) {
+        const stored = readStoredEpoch(readFromEvent);
+        setCustomZones(stored.customZones ?? []);
+      } else if (event.key === epochKey('epoc-recents')) {
+        const stored = readStoredEpoch(readFromEvent);
+        setRecents(stored.recents ?? []);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [moment]);
 
   const recordRecent = useCallback((value: number) => {
     setRecents((previous) => {
@@ -180,6 +215,7 @@ export function useEpochWorkspace() {
   const changeUnit = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       const nextUnit = event.target.value as EpochUnit;
+      prefsDirty.current = true;
       setUnit(nextUnit);
       setEpochText(toEpochText(moment, nextUnit));
     },
@@ -267,6 +303,7 @@ export function useEpochWorkspace() {
       const id = event.target.value;
       event.target.value = '';
       if (!id || !isValidZone(id)) return;
+      prefsDirty.current = true;
       setCustomZones((previous) => {
         if (previous.includes(id) || ZONES.some((entry) => entry.id === id)) return previous;
         const next = [...previous, id].slice(-12);
@@ -280,6 +317,7 @@ export function useEpochWorkspace() {
 
   const removeZone = useCallback(
     (id: string) => {
+      prefsDirty.current = true;
       setCustomZones((previous) => {
         const next = previous.filter((entry) => entry !== id);
         persistZones(next);
@@ -289,6 +327,16 @@ export function useEpochWorkspace() {
     },
     [persistZones],
   );
+
+  const selectZone = useCallback((next: SetStateAction<string>) => {
+    prefsDirty.current = true;
+    setZone(next);
+  }, []);
+
+  const selectLanguage = useCallback((next: SetStateAction<CodeLanguage>) => {
+    prefsDirty.current = true;
+    setLanguage(next);
+  }, []);
 
   const allZones = useMemo(() => {
     const list = [
@@ -335,7 +383,7 @@ export function useEpochWorkspace() {
     validEpoch: parseEpoch(epochText, unit) !== null,
     iso: new Date(moment).toISOString(),
     zone,
-    setZone,
+    setZone: selectZone,
     allZones,
     zoneOptions,
     addZone,
@@ -343,7 +391,7 @@ export function useEpochWorkspace() {
     live,
     toggleLive,
     language,
-    setLanguage,
+    setLanguage: selectLanguage,
     copied,
     copy,
     mounted,

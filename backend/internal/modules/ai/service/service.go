@@ -205,9 +205,46 @@ func (s *defaultService) GenerateSimple(
 	return resp.Text, resp.Model, resp.Provider, nil
 }
 
+func normalizeChatMessages(messages []types.ChatMessage) ([]types.ChatMessage, error) {
+	if len(messages) == 0 {
+		return nil, apperr.BadRequest("chat messages are required")
+	}
+	if len(messages) > assistantMaxMessages {
+		return nil, apperr.BadRequest(fmt.Sprintf("a conversation holds at most %d messages; start a new one", assistantMaxMessages))
+	}
+	cleaned := make([]types.ChatMessage, 0, len(messages))
+	nonSystem := 0
+	for _, msg := range messages {
+		role := strings.ToLower(strings.TrimSpace(msg.Role))
+		switch role {
+		case "system", "user", "assistant", "model":
+		default:
+			return nil, apperr.BadRequest("a chat message's role must be system, user, assistant or model")
+		}
+		text := strings.TrimSpace(msg.Content)
+		if text == "" {
+			continue
+		}
+		if role != "system" {
+			nonSystem++
+		}
+		cleaned = append(cleaned, types.ChatMessage{Role: role, Content: text})
+	}
+	if nonSystem == 0 {
+		return nil, apperr.BadRequest("chat messages require at least one user or assistant message")
+	}
+	return cleaned, nil
+}
+
 func (s *defaultService) Chat(ctx context.Context, req types.ChatRequest) (*types.GenerateResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.defaultService.Chat")
 	defer span.End()
+
+	messages, err := normalizeChatMessages(req.Messages)
+	if err != nil {
+		return nil, err
+	}
+	req.Messages = messages
 
 	provider := req.Provider
 	if provider == "" {

@@ -59,6 +59,7 @@ export function FunctionEditor({
                 <Btn
                   size="xs"
                   variant="quiet"
+                  disabled={saving}
                   icon={<CopyIcon className="size-3" />}
                   onClick={onClone}
                 >
@@ -68,6 +69,7 @@ export function FunctionEditor({
                   <Btn
                     size="xs"
                     variant="danger"
+                    disabled={saving}
                     icon={<Trash2Icon className="size-3" />}
                     onClick={onDelete}
                   >
@@ -85,6 +87,7 @@ export function FunctionEditor({
           <Btn
             size="sm"
             variant="quiet"
+            disabled={saving}
             icon={<SparklesIcon className="size-3.5" />}
             onClick={onBrowseStarters}
           >
@@ -104,6 +107,7 @@ export function FunctionEditor({
             <TextInput
               ref={nameRef}
               value={draft.name}
+              disabled={saving}
               onChange={(e) => onChange({ name: e.target.value })}
               placeholder="calculate-loyalty-bonus"
               autoComplete="off"
@@ -115,6 +119,7 @@ export function FunctionEditor({
           <Field label="Description" dense>
             <TextInput
               value={draft.description}
+              disabled={saving}
               onChange={(e) => onChange({ description: e.target.value })}
               placeholder="Short summary of what this handler does"
               autoComplete="off"
@@ -124,6 +129,7 @@ export function FunctionEditor({
         <ErpSwitch
           label="Enabled for live invocation"
           checked={draft.active}
+          disabled={saving}
           onChange={(active) => onChange({ active })}
           className="w-fit"
         />
@@ -131,6 +137,7 @@ export function FunctionEditor({
           <TextArea
             rows={14}
             value={draft.body}
+            disabled={saving}
             onChange={(e) => onChange({ body: e.target.value })}
             wrap={wrap ? 'soft' : 'off'}
             spellCheck={false}

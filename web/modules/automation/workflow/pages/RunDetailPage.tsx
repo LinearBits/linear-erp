@@ -138,6 +138,7 @@ export default function RunDetailPage() {
   };
 
   const cancel = async (target: WorkflowRun) => {
+    if (busy) return;
     setBusy('cancel');
     try {
       const stopped = await cancelRun(target.id);
@@ -152,6 +153,7 @@ export default function RunDetailPage() {
     } finally {
       setBusy(null);
       invalidateErpResources(RUNS_KEY);
+      invalidateErpResources(runKey(target.id));
     }
   };
 

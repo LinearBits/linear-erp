@@ -45,7 +45,9 @@ export function useCronExports({
 }) {
   const { effective, runs, stale, meaning, lints } = schedule;
   const shownMeaning = schedule.shown.meaning;
-  const deployTzMismatch = zone !== DEPLOY_TZ;
+  // Unix cron (CRON_TZ) and Kubernetes (spec.timeZone) honor non-UTC zones;
+  // GitHub Actions and Vercel always execute in UTC.
+  const deployTzMismatch = zone !== DEPLOY_TZ && (target === 'gha' || target === 'vercel');
 
   const shareLink = useCallback(() => {
     const params = new URLSearchParams();
@@ -63,17 +65,13 @@ export function useCronExports({
   }, [runs, effective, shownMeaning, showToast]);
 
   const copyRunsList = useCallback(() => {
-    if (deployTzMismatch) {
-      showToast(`Preview uses ${zone}; deploy timezone is ${DEPLOY_TZ}`);
-      return;
-    }
     if (!runs.length) return;
     const lines = runs.map((run) => runText(run, zone));
     copy(
       `Next ${countOf(runs.length, 'run')} — ${effective} (${zone})\n${lines.join('\n')}`,
       'runs',
     );
-  }, [runs, effective, zone, copy, deployTzMismatch, showToast]);
+  }, [runs, effective, zone, copy]);
 
   const snippet = snippetFor(target, effective, command, zone);
   const snippetBlocked = lints.some((l) => l.level === 'error');
@@ -88,12 +86,8 @@ export function useCronExports({
   }, [copy, expression, snippetBlocked, showToast]);
 
   const copyCrontabLine = useCallback(() => {
-    if (deployTzMismatch) {
-      showToast(`Preview uses ${zone}; deploy timezone is ${DEPLOY_TZ}`);
-      return;
-    }
     copy(crontabLine(effective, command, zone, stale ? undefined : (meaning ?? undefined)), 'line');
-  }, [copy, effective, command, zone, stale, meaning, deployTzMismatch, showToast]);
+  }, [copy, effective, command, zone, stale, meaning]);
 
   const copyPlatformSnippet = useCallback(() => {
     if (snippetBlocked) {

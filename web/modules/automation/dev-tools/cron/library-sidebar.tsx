@@ -109,6 +109,15 @@ export default function LibrarySidebar(props: LibrarySidebarProps) {
     if (open) closeRef.current?.focus();
   }, [open]);
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage || event.key !== storeKey()) return;
+      setSaved(readSaved());
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   const save = useCallback(() => {
     if (!valid) return;
     const label = name.trim() || expression;

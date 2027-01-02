@@ -13,8 +13,8 @@ import { Btn, Chip, chromeText, cn, EmptyState, TextArea } from '@linearbits/sdk
 import { csvFileName } from '@erp/kit/csv';
 import { sortRowsBy } from '@erp/kit/sort';
 import { formatCount, formatMoney, formatQuantity } from '@erp/kit/format';
-import { useErpCurrency } from '@erp/hooks/useErpSession';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCurrency, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpResource, type ErpResource } from '@erp-platform/api/useErpResource';
 import { saveBlob } from '@erp-platform/api/attachments';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
@@ -290,6 +290,16 @@ function ReportView({
  */
 export default function ReportPage() {
   const access = useErpResource('ai:report-access', fetchReportAccess);
+  const session = useErpSession();
+  const epoch = session.status === 'ready' ? session.epoch : null;
+  return <ReportSession key={JSON.stringify([epoch, access.data?.reason])} access={access} />;
+}
+
+function ReportSession({
+  access,
+}: {
+  readonly access: ErpResource<Awaited<ReturnType<typeof fetchReportAccess>>>;
+}) {
   const [draft, setDraft] = useState('');
   const [asked, setAsked] = useState('');
   const [answer, setAnswer] = useState<ReportAnswer | null>(null);
@@ -297,9 +307,16 @@ export default function ReportPage() {
   const [pending, setPending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
+  const refreshInFlight = useRef<AbortController | null>(null);
   const answerRef = useRef<ReportAnswer | null>(null);
 
-  useEffect(() => () => inFlight.current?.abort(), []);
+  useEffect(
+    () => () => {
+      inFlight.current?.abort();
+      refreshInFlight.current?.abort();
+    },
+    [],
+  );
   useEffect(() => {
     answerRef.current = answer;
   }, [answer]);
@@ -311,6 +328,9 @@ export default function ReportPage() {
   const ask = async (text: string, change: boolean) => {
     const question = text.trim();
     if (!question || pending || byteLength(question) > MAX_REPORT_QUESTION_BYTES) return;
+    refreshInFlight.current?.abort();
+    refreshInFlight.current = null;
+    setRefreshing(false);
     const controller = new AbortController();
     inFlight.current?.abort();
     inFlight.current = controller;
@@ -344,22 +364,29 @@ export default function ReportPage() {
   };
 
   const refresh = async () => {
-    if (!report || refreshing) return;
+    if (!report || refreshing || pending) return;
     const refreshed = report;
     // A report made while the figures were being read again replaces this one:
     // the fresh figures of the old report must not land under the new title.
     const stillShown = () => answerRef.current?.report === refreshed;
+    const controller = new AbortController();
+    refreshInFlight.current?.abort();
+    refreshInFlight.current = controller;
     setRefreshing(true);
     setError(null);
     try {
-      const fresh = await rerunReport(refreshed.spec);
+      const fresh = await rerunReport(refreshed.spec, controller.signal);
+      if (controller.signal.aborted) return;
       setAnswer((shown) =>
         shown && shown.report === refreshed ? { ...shown, report: fresh } : shown,
       );
     } catch (failure) {
-      if (stillShown()) setError(reportError(failure));
+      if (!controller.signal.aborted && stillShown()) setError(reportError(failure));
     } finally {
-      setRefreshing(false);
+      if (refreshInFlight.current === controller) {
+        refreshInFlight.current = null;
+        setRefreshing(false);
+      }
     }
   };
 

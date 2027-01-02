@@ -99,7 +99,7 @@ func (s *defaultService) AssistantStatus(ctx context.Context) types.AssistantSta
 		status.Reason = "no_access"
 		return status
 	}
-	if s.predictions != nil {
+	if s.predictions != nil && s.predictions.CanViewAny(ctx) {
 		status.Topics = append(status.Topics, types.AssistTopic{Name: mlPredictionsToolName, Title: "ML predictions"})
 	}
 	status.Available = true
@@ -165,7 +165,7 @@ func (s *defaultService) runAssistant(ctx context.Context, conv anthropicConvers
 		byName[topic.name] = topic
 		tools = append(tools, lookup{topic: topic, access: s.erp, log: log, budget: budget})
 	}
-	if s.predictions != nil {
+	if s.predictions != nil && s.predictions.CanViewAny(ctx) {
 		tools = append(tools, mlPredictionsTool{reader: s.predictions, log: log, budget: budget})
 	}
 	tools = append(tools, flagAnomalyTool{extras: extras}, proposeActionTool{extras: extras})

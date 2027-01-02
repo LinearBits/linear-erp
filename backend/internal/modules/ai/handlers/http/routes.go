@@ -24,6 +24,9 @@ const maxAIBodyBytes = 256 * 1024 // 256 KB
 // maxChatMessageBytes is the maximum length of a single chat message.
 const maxChatMessageBytes = 4096
 
+// maxChatMessages bounds the conversation length on POST /ai/chat.
+const maxChatMessages = 40
+
 // maxAssistantAnswerBytes is the most of one of its own earlier answers the
 // assistant takes back with a follow-up question. An answer can be longer
 // than a typed message.
@@ -188,10 +191,27 @@ func (h *Routes) Mount(r interface {
 		if len(req.Messages) == 0 {
 			return nil, apperr.BadRequest("chat messages are required")
 		}
+		if len(req.Messages) > maxChatMessages {
+			return nil, apperr.BadRequest(fmt.Sprintf("a conversation holds at most %d messages; start a new one", maxChatMessages))
+		}
+		nonEmpty := 0
 		for _, msg := range req.Messages {
 			if utf8.RuneCountInString(msg.Content) > maxChatMessageBytes {
 				return nil, apperr.Validation("Message exceeds maximum length of 4096 characters")
 			}
+			switch strings.ToLower(strings.TrimSpace(msg.Role)) {
+			case "system", "user", "assistant", "model":
+			default:
+				return nil, apperr.BadRequest("a chat message's role must be system, user, assistant or model")
+			}
+			if strings.TrimSpace(msg.Content) != "" {
+				if !strings.EqualFold(strings.TrimSpace(msg.Role), "system") {
+					nonEmpty++
+				}
+			}
+		}
+		if nonEmpty == 0 {
+			return nil, apperr.BadRequest("chat messages require at least one user or assistant message")
 		}
 		return h.svc.Chat(ctx, req)
 	}))

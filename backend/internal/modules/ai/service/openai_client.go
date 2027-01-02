@@ -57,9 +57,13 @@ func (c openAIClient) GenerateText(ctx context.Context, req types.GenerateReques
 func (c openAIClient) Chat(ctx context.Context, req types.ChatRequest) (*types.GenerateResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.openAIClient.Chat")
 	defer span.End()
+	cleaned, err := normalizeChatMessages(req.Messages)
+	if err != nil {
+		return nil, err
+	}
 	model := c.resolveModel(req.Model)
-	messages := []map[string]string{}
-	for _, msg := range req.Messages {
+	messages := make([]map[string]string, 0, len(cleaned))
+	for _, msg := range cleaned {
 		role := msg.Role
 		if role == "model" {
 			role = "assistant"

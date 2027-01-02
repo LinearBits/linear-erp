@@ -89,9 +89,11 @@ export default function EdgeFunctionsPage() {
   const draftGeneration = useRef(0);
   const dirty = !sameDraft(draft, baseline);
   const atRisk = hasOwnEdits(draft, baseline);
+  const depTarget = (baseline.id ? baseline.name : draft.name).trim();
   const target = draft.name.trim();
-  const impact = useErpResource(target ? dependenciesKey('edge_function', target) : '', (signal) =>
-    target ? fetchDependencies('edge_function', target, signal) : Promise.resolve(null),
+  const impact = useErpResource(
+    depTarget ? dependenciesKey('edge_function', depTarget) : '',
+    (signal) => (depTarget ? fetchDependencies('edge_function', depTarget, signal) : Promise.resolve(null)),
   );
   const liveDependents = (impact.data?.workflows ?? []).filter((w) => w.inPublished);
   const unsaved = useUnsavedChanges(atRisk, {
@@ -154,7 +156,7 @@ export default function EdgeFunctionsPage() {
       !skipUnpublishGuard &&
       baseline.id &&
       baseline.active &&
-      !draft.active &&
+      (!draft.active || name !== baseline.name) &&
       liveDependents.length > 0
     ) {
       setConfirmUnpublish(true);
@@ -365,16 +367,22 @@ export default function EdgeFunctionsPage() {
       />
       <ConfirmDialog
         open={confirmUnpublish}
-        title={`Unpublish ${target}?`}
+        title={
+          draft.active && target !== baseline.name
+            ? `Rename ${baseline.name}?`
+            : `Unpublish ${baseline.name || target}?`
+        }
         body={
           liveDependents.length > 0
-            ? `This function is used by ${liveDependents.length} published ${liveDependents.length === 1 ? 'workflow' : 'workflows'} (${liveDependents.map((w) => w.name).join(', ')}). Live runs will fail until the function is published again or those workflows are updated.`
+            ? `This function is used by ${liveDependents.length} published ${liveDependents.length === 1 ? 'workflow' : 'workflows'} (${liveDependents.map((w) => w.name).join(', ')}). Live runs will fail until the function is published as ${baseline.name} again or those workflows are updated.`
             : 'Unpublishing stops live workflows from executing this function.'
         }
-        confirmLabel="Unpublish function"
+        confirmLabel={draft.active && target !== baseline.name ? 'Rename anyway' : 'Unpublish function'}
         busy={saving}
         onConfirm={() => void saveFn(true)}
-        onClose={() => setConfirmUnpublish(false)}
+        onClose={() => {
+          if (!saving) setConfirmUnpublish(false);
+        }}
       />
       <ConfirmDialog
         open={confirmDelete}

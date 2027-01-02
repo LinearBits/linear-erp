@@ -37,6 +37,22 @@ export function useCronRecents({
   }
 
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea !== window.localStorage || event.key !== recentKey()) return;
+      try {
+        const parsed = event.newValue ? JSON.parse(event.newValue) : [];
+        if (Array.isArray(parsed)) {
+          setRecents(parsed.filter((x): x is string => typeof x === 'string').slice(0, 8));
+        }
+      } catch {
+        setRecents([]);
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
     if (!mounted || !valid || expression === ignore) return;
     const id = window.setTimeout(() => {
       setRecents((current) => {

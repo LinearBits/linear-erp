@@ -270,8 +270,8 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
             {deployTzMismatch ? (
               <p className="tz-note is-err">
                 <TriangleAlertIcon size={12} aria-hidden="true" />
-                Preview uses {zone}; select {DEPLOY_TZ} (deploy timezone) to copy a matching line
-                without CRON_TZ.
+                Preview uses {zone}; {exports.targetLabel} always runs in {DEPLOY_TZ} — switch target
+                to Unix cron or Kubernetes, or preview in {DEPLOY_TZ}.
               </p>
             ) : tzDelta ? (
               <p className="tz-note">
@@ -364,8 +364,7 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
             onShare={exports.shareLink}
             onDownloadIcs={exports.downloadIcs}
             onCopyRuns={exports.copyRunsList}
-            copyRunsBlocked={deployTzMismatch}
-            copyRunsBlockedTitle={`Deploy timezone is ${DEPLOY_TZ}`}
+            copyRunsBlocked={false}
           />
 
           <div className="toast" role="status" aria-live="polite" data-print="hide">

@@ -186,6 +186,7 @@ export default function TemplatesPage() {
     try {
       await installTemplate(template);
       invalidateErpResources(TEMPLATES_KEY);
+      invalidateErpResources(INSTALLED_KEY);
       toast.push(`${template.name} installed for every company in the workspace`, 'success');
     } catch (err) {
       toast.push(errorMessage(err, 'Could not install this template.'), 'error');

@@ -79,6 +79,20 @@ func (r *PredictionReader) allowedTasks(ctx context.Context) ([]string, error) {
 	return allowed, nil
 }
 
+// CanViewAny reports whether the caller has company scope and permission to
+// view at least one known ML prediction task.
+func (r *PredictionReader) CanViewAny(ctx context.Context) bool {
+	if r == nil {
+		return false
+	}
+	scope := tenant.FromContext(ctx)
+	if strings.TrimSpace(scope.TenantID) == "" || strings.TrimSpace(scope.CompanyID) == "" {
+		return false
+	}
+	tasks, err := r.allowedTasks(ctx)
+	return err == nil && len(tasks) > 0
+}
+
 // List returns recent predictions filtered by optional task, entity_type, and entity_id.
 func (r *PredictionReader) List(ctx context.Context, task, entityType, entityID string, limit int) ([]aitypes.PredictionRecord, error) {
 	if r == nil || r.pool == nil {

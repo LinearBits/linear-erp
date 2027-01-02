@@ -236,7 +236,8 @@ export default function WorkflowListPage() {
   };
 
   const duplicate = async (row: WorkflowRow) => {
-    if (!mayCreate) return;
+    if (!mayCreate || saving.current) return;
+    saving.current = true;
     try {
       const doc = await getWorkflow(row.id);
       const copy = await createWorkflow(`${row.name} (Copy)`, { nodes: doc.nodes, edges: doc.edges, ...(doc.view ? { view: doc.view } : {}) }, doc.tags);
@@ -244,6 +245,8 @@ export default function WorkflowListPage() {
       toast.push(`Duplicated as “${copy.name}”.`, 'success', { label: 'Open', onClick: () => open(copy.id) });
     } catch (err) {
       toast.push(errorMessage(err, 'Could not duplicate the workflow.'), 'error');
+    } finally {
+      saving.current = false;
     }
   };
   const exportOne = async (row: WorkflowRow) => {
@@ -299,12 +302,12 @@ export default function WorkflowListPage() {
     try {
       const targets = all.filter((row) => liveSelected.has(row.id) && row.canChange && row.enabled !== enabled);
       for (const row of targets) await setWorkflowEnabled(row.id, enabled, row.updatedAt);
-      invalidateErpResources(WORKFLOWS_KEY);
       setSelected(new Set());
       toast.push(`${enabled ? 'Turned on' : 'Turned off'} ${countOf(targets.length, 'workflow')}.`, 'success');
     } catch (err) {
       toast.push(errorMessage(err, 'Could not update selected workflows.'), 'error');
     } finally {
+      invalidateErpResources(WORKFLOWS_KEY);
       setBulkBusy(false);
     }
   };
@@ -326,13 +329,13 @@ export default function WorkflowListPage() {
     try {
       const targets = all.filter((row) => liveSelected.has(row.id) && row.canChange);
       for (const row of targets) await deleteWorkflow(row.id);
-      invalidateErpResources(WORKFLOWS_KEY);
       setSelected(new Set());
       setConfirmBulkDelete(false);
       toast.push(`Deleted ${countOf(targets.length, 'workflow')}.`, 'success');
     } catch (err) {
       toast.push(errorMessage(err, 'Could not delete selected workflows.'), 'error');
     } finally {
+      invalidateErpResources(WORKFLOWS_KEY);
       setBulkBusy(false);
     }
   };

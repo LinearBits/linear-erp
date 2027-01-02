@@ -76,10 +76,14 @@ export function ShareSheet({
       activeSeq = openSeq + 1;
       setOpenSeq(activeSeq);
     }
+    setBusy(false);
+    setAdding(false);
     setSaveError(null);
     setEmail('');
     setRole('viewer');
   }
+  const latestSheetRef = useRef({ id, seq: activeSeq });
+  latestSheetRef.current = { id, seq: activeSeq };
   const sharingQuery = useErpResource<ShareSettings>(
     id ? `workflow:sharing:${id}:${activeSeq}` : null,
     (signal) => getSharing(id, signal),
@@ -97,18 +101,24 @@ export function ShareSheet({
 
   const apply = async (change: () => Promise<ShareSettings>, done?: string): Promise<boolean> => {
     const target = id;
+    const requestSeq = activeSeq;
+    const isCurrent = () =>
+      latestSheetRef.current.id === target && latestSheetRef.current.seq === requestSeq;
     setBusy(true);
     setSaveError(null);
     try {
       const next = await change();
+      if (!isCurrent()) return false;
       void sharingQuery.mutateOptimistic(next, () => Promise.resolve(next), { revalidate: false });
       if (done) toast.push(done, 'success');
       return true;
     } catch (err) {
-      setSaveError({ id: target, message: errorMessage(err, 'Could not save the sharing.') });
+      if (isCurrent()) {
+        setSaveError({ id: target, message: errorMessage(err, 'Could not save the sharing.') });
+      }
       return false;
     } finally {
-      setBusy(false);
+      if (isCurrent()) setBusy(false);
     }
   };
 

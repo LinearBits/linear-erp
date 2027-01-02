@@ -33,7 +33,10 @@ vi.mock('@erp-platform/api/client', () => ({
   erpRequest: (path: string, options: AskOptions) => state.ask(path, options),
   callErpFunction: (name: string, payload: unknown) => state.call(name, payload),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCurrency: () => 'USD',
+  useErpSession: () => ({ status: 'idle', epoch: 0 }),
+}));
 vi.mock('@erp/components/charts/TrendChart', () => ({
   TrendChart: ({
     title,
