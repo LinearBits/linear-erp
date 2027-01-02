@@ -34,6 +34,12 @@ function open(url: string) {
 }
 
 describe('docs load failures', () => {
+  it('opens an empty search without fetching the document library', () => {
+    open('/erp/docs/search');
+    expect(screen.getByText('Search the ERP docs')).toBeTruthy();
+    expect(loadSearchIndex).not.toHaveBeenCalled();
+  });
+
   it('reader offers to retry a doc that could not be loaded', async () => {
     vi.mocked(loadDoc).mockRejectedValueOnce(new Error('offline'));
     open('/erp/docs/read/linear-erp/backend/architecture');

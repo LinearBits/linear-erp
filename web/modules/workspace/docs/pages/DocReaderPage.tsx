@@ -27,7 +27,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { CopyButton } from '@erp/components/CopyButton';
 import { ErpPage } from '@erp/components/ErpPage';
 import { useBackendModuleOn } from '@erp/components/ErpRegistry';
-import { firstControl, rescueFocus } from '@erp/components/focusRescue';
+import { firstControl } from '@erp/components/focusRescue';
 import { LoadFailed } from '@erp/components/HubParts';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
@@ -39,7 +39,7 @@ import { DocBreadcrumbs, DocPager } from '../components/ReaderNav';
 import { TableOfContents } from '../components/TableOfContents';
 import { TextLink } from '../components/TextLink';
 import { docEntry } from '../lib/catalogIndex';
-import { loadDoc, peekDoc } from '../lib/content';
+import { loadDoc } from '../lib/content';
 import { tocOf } from '../lib/markdown';
 import { docsPaths } from '../lib/paths';
 import { DEFAULT_DOC_ID, isRetiredDoc, sectionById } from '../lib/sections';
@@ -116,7 +116,6 @@ function Reader({ id }: { readonly id: string }) {
   const article = useRef<HTMLElement>(null);
   const contentsRef = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
-  const retried = useRef(false);
   const [treeFor, setTreeFor] = useState<string | null>(null);
   const [treeDocked, setTreeDocked] = useScreenPref<boolean>('tree', true);
   const [outlineShown, setOutlineShown] = useScreenPref<boolean>('outline', true);
@@ -129,7 +128,7 @@ function Reader({ id }: { readonly id: string }) {
   const backendOn = useBackendModuleOn();
   const canPublishToKnowledge = backendOn('knowledge') && can('documents:create');
   const showTree = treeFor === id;
-  const doc = useLoaded(id, loadDoc, peekDoc);
+  const doc = useLoaded(id, loadDoc);
   const parsed = doc.status === 'ready' ? doc.value : undefined;
   const toc = useMemo(() => (parsed ? tocOf(parsed) : []), [parsed]);
   const body = useMemo(() => (parsed ? withoutTitle(parsed.blocks) : []), [parsed]);
@@ -144,12 +143,6 @@ function Reader({ id }: { readonly id: string }) {
   const href = useHref({ pathname: docsPaths.doc(id), hash: current ? `#${current.id}` : '' });
 
   usePageKeys({ '/': { run: () => void navigate(docsPaths.search()), label: 'Search the docs' } });
-
-  useEffect(() => {
-    if (!retried.current || doc.status === 'error') return;
-    retried.current = false;
-    rescueFocus(() => (article.current ? firstControl(article.current) : null));
-  }, [doc.status]);
 
   useEffect(() => {
     if (!showTree) return undefined;
@@ -316,7 +309,7 @@ function Reader({ id }: { readonly id: string }) {
                   title="Could not load this doc."
                   hint="Check your connection and try again."
                   onRetry={() => {
-                    retried.current = true;
+                    if (article.current) firstControl(article.current)?.focus();
                     doc.retry();
                   }}
                 />

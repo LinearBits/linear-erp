@@ -4,35 +4,31 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 type Loaded<T> =
+  | { readonly status: 'idle' }
   | { readonly status: 'loading' }
   | { readonly status: 'ready'; readonly value: T }
   | { readonly status: 'error'; readonly retry: () => void };
 
-/**
- * The value `load(key)` resolves to, reloaded when `key` changes. `peek`
- * returns an already-loaded value so a revisit renders without a loading frame.
- */
 export function useLoaded<T>(
   key: string,
-  load: (key: string) => Promise<T>,
-  peek?: (key: string) => { readonly value: T } | undefined,
+  load: (key: string, signal: AbortSignal) => Promise<T>,
+  enabled = true,
 ): Loaded<T> {
   const { queryClient } = useAppRuntime();
-  const [attempt, setAttempt] = useState(0);
   const query = useQuery(
     {
-      queryKey: ['erp', 'docs', 'loaded', key, attempt],
-      queryFn: () => load(key),
+      queryKey: ['erp', 'docs', 'loaded', key],
+      queryFn: async ({ signal }) => ({ value: await load(key, signal) }),
+      enabled,
       retry: false,
       staleTime: Infinity,
     },
     queryClient,
   );
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  if (query.isSuccess) return { status: 'ready', value: query.data };
-  if (query.isError) return { status: 'error', retry };
-  const cached = peek?.(key);
-  return cached ? { status: 'ready', value: cached.value } : { status: 'loading' };
+  if (!enabled) return { status: 'idle' };
+  if (query.isSuccess) return { status: 'ready', value: query.data.value };
+  if (query.isError) return { status: 'error', retry: () => void query.refetch() };
+  return { status: 'loading' };
 }
 
 function prefersReducedMotion(): boolean {
