@@ -86,7 +86,7 @@ export function MergeSheet({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" inert={busy}>
         {error && <ErpFormError>{error}</ErpFormError>}
         {!second && (
           <Field

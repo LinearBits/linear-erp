@@ -114,6 +114,7 @@ export function StepSheet({
       <Sheet
         open={move !== null}
         onClose={close}
+        busy={busy}
         title={move ? `${STEP_LABEL[move.step]} ${name}` : ''}
         subtitle={subtitle}
         footer={
@@ -144,6 +145,7 @@ export function StepSheet({
               rows={4}
               autoFocus
               required={required}
+              disabled={busy}
               onChange={(e) => state.setNote(e.target.value)}
             />
           </Field>

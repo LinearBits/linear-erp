@@ -28,7 +28,6 @@ func RegisterFunctions(registry *functions.Registry, svc *Service) {
 			return crud.ApplyEntityActionLocked(ctx, svc.deps, crud.ApplyActionConfig{
 				EntityName:    subscriptionstypes.EntityCustomerSubscription,
 				DefaultAction: "cancelsubscription",
-				CRUD:          svc.deps.CRUD,
 				Actions: map[string]crud.ActionFunc{
 					"cancelsubscription": func(ctx context.Context, data map[string]any) error {
 						return svc.CancelSubscription(ctx, data, req.Reason)

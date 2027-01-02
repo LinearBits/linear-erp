@@ -134,4 +134,19 @@ describe('BalanceActions', () => {
       clock.mockRestore();
     }
   });
+
+  it('marks the form inert while submitting a balance posting', () => {
+    let resolveCall: () => void = () => {};
+    mocks.call.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveCall = () => resolve({});
+      }),
+    );
+    openSheet();
+    const form = screen.getByRole('form', { name: 'Settle balance due' }) as HTMLFormElement;
+    expect(form.inert).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(form.inert).toBe(true);
+    resolveCall();
+  });
 });

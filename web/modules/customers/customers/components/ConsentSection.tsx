@@ -197,7 +197,7 @@ function ConsentSheet({
         </>
       }
     >
-      <form id={formId} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
+      <form id={formId} inert={busy} onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
         {error && <ErpFormError>{error}</ErpFormError>}
         <Field label="About" hint={CONSENTS.find((c) => c.kind === kind)?.hint}>
           <select

@@ -214,6 +214,7 @@ export function BalanceActions({
           id={formId}
           ref={formRef}
           noValidate
+          inert={busy}
           aria-label={TITLES[action ?? 'goodwill']}
           onSubmit={(event) => void submit(event)}
         >

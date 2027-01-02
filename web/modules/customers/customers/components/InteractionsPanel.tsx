@@ -179,6 +179,7 @@ function LogForm({
     <form
       ref={formRef}
       noValidate
+      inert={saving}
       onSubmit={(event) => void submit(event)}
       aria-label="Log an interaction"
       data-print="hide"

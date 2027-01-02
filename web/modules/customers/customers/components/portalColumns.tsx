@@ -67,7 +67,15 @@ const status = (options: Parameters<typeof optionFor>[0]): Column => ({
 });
 
 export const purchaseColumns = (money: Money): readonly Column[] => [
-  reference('invoice_number', 'Receipt'),
+  {
+    key: 'invoice_number',
+    header: 'Receipt',
+    render: (r) => (
+      <span className="font-medium text-ink">
+        {text(r['invoice_number']) || text(r['sale_number']) || String(r.id)}
+      </span>
+    ),
+  },
   day('sale_date', 'Date'),
   status(SALE_STATUSES),
   amount('total', 'Total', money, true),

@@ -349,7 +349,7 @@ export default function CustomerPortalPage() {
             {activeTab === 'purchases' && (
               <PortalTable
                 key={`purchases:${customerId}`}
-                searchFields={['invoice_number']}
+                searchFields={['invoice_number', 'sale_number']}
                 currency={currency}
                 title="Recent purchases"
                 label="Recent purchases"

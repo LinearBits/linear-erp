@@ -31,14 +31,12 @@ export default defineModule({
     {
       path: '',
       title: 'Support desk',
-      permission: 'tickets:view',
       icon: KanbanSquareIcon,
       load: () => import('./pages/SupportDeskPage'),
     },
     {
       path: 'queue',
       title: 'Queue',
-      permission: 'tickets:view',
       icon: ListOrderedIcon,
       load: () => import('./pages/QueuePage'),
     },
