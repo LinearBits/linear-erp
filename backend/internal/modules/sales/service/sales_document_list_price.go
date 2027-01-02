@@ -25,6 +25,36 @@ func (s *DefaultService) salesDocumentListPrice(ctx context.Context, doc map[str
 	return res.FinalPrice.InexactFloat64(), nil
 }
 
+// documentPriceProducts shares the minimum-price rows with list pricing.
+// Only the discount check also needs the variants' prices.
+func (s *DefaultService) documentPriceProducts(
+	ctx context.Context,
+	lines []salesDocumentLine,
+	withVariants bool,
+) (map[string]map[string]any, error) {
+	if s.catalogLookup == nil {
+		return nil, nil
+	}
+	products, variants := make(map[string]struct{}, len(lines)), map[string]struct{}{}
+	for _, line := range lines {
+		if line.ProductID == "" {
+			continue
+		}
+		products[line.ProductID] = struct{}{}
+		if withVariants && line.VariantID != "" && line.Quantity > 0 {
+			variants[line.VariantID] = struct{}{}
+		}
+	}
+	rows, err := documentCatalogRows(ctx, s.catalogLookup, "Product", products)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := documentCatalogRows(ctx, s.catalogLookup, "ProductVariant", variants); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
 // salesOrderListGross is what the order's lines come to at the till's prices
 // (each line at its typed price, or its list price when that is higher), and
 // the steepest cut one line takes from its list price, line discount

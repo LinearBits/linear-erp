@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -11,9 +12,11 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/approvalchain"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
@@ -461,5 +464,58 @@ func TestSalesOrderLineWithoutAPriceTakesTheListPrice(t *testing.T) {
 	}
 	if got := conv.ToFloat64(items[1].(map[string]any)["unit_price"]); got != 0 {
 		t.Fatalf("a line sent at 0 = %v, want it kept at 0", got)
+	}
+}
+
+func TestSalesOrderApprovalBatchesPricesAndKeepsLargestLineDiscount(t *testing.T) {
+	svc, repo, ctx := salesOrderApprovalFixture(t)
+	counting := &readCountingCRUD{CRUDPort: crud.NewCRUDPort(repo), gets: map[string]int{}, lists: map[string]int{}}
+	svc.catalogLookup = plugincaps.NewCRUDCatalogLookup(counting)
+	svc.pricing = testPricingEngine(counting)
+	svc.auth = cappedAuthPort{maxDiscount: 10}
+	items := make([]any, 100)
+	for i := range items {
+		id, variant := fmt.Sprintf("item-%d", i), fmt.Sprintf("red-%d", i)
+		repo.Seed("Product", map[string]any{
+			"id": id, "name": id, "tenant_id": "t1", "company_id": "c1", "price": 50.0,
+		})
+		repo.Seed("ProductVariant", map[string]any{
+			"id": variant, "product_id": id, "tenant_id": "t1", "company_id": "c1", "is_active": true,
+			"pricing_mode": "fixed", "price": 100.0,
+		})
+		price := 100.0
+		if i == len(items)-1 {
+			price = 60
+		}
+		items[i] = map[string]any{
+			"product_id": id, "product_variant_id": variant, "quantity": 1.0, "unit_price": price, "subtotal": price,
+		}
+	}
+	order := approvalOrder(9960)
+	order["items"] = items
+	delete(order, "customer_id")
+	patch := map[string]any{"status": salesOrderConfirmed}
+	if err := svc.salesOrderConfirmGate(ctx, order, patch); err != nil {
+		t.Fatal(err)
+	}
+	if patch["status"] != salesOrderPendingApproval || !strings.Contains(conv.AsString(patch["approval_note"]), "40% discount") {
+		t.Fatalf("expected approval for the last line's discount, got %v", patch)
+	}
+	if counting.lists["Product"] != 1 || counting.lists["ProductVariant"] != 1 || counting.lists["PriceList"] != 1 ||
+		counting.gets["Product"] != 0 || counting.gets["ProductVariant"] != 0 || counting.gets["Company"] != 1 {
+		t.Fatalf("approval pricing reads = lists %v, gets %v", counting.lists, counting.gets)
+	}
+}
+
+func TestSalesOrderApprovalRejectsVariantOfAnotherProduct(t *testing.T) {
+	svc, repo, ctx := salesOrderApprovalFixture(t)
+	repo.Seed("ProductVariant", map[string]any{
+		"id": "foreign", "product_id": "another", "tenant_id": "t1", "company_id": "c1", "is_active": true,
+	})
+	order := approvalOrder(100)
+	conv.ExtractItems(order["items"])[0].(map[string]any)["product_variant_id"] = "foreign"
+	patch := map[string]any{"status": salesOrderConfirmed}
+	if err := svc.salesOrderConfirmGate(ctx, order, patch); !apperr.IsNotFound(err) {
+		t.Fatalf("expected variant mismatch to stop confirmation, got %v", err)
 	}
 }
