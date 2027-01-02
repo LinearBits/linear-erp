@@ -5178,6 +5178,7 @@
     "saveOnlinePayments",
     "saveOpeningBalances",
     "savePermissionPair",
+    "savePosTerminalConfig",
     "savePrivacySettings",
     "saveReportSchedule",
     "saveStockCountLines",
@@ -5929,6 +5930,10 @@
       "split_payments",
       "subtotal",
       "tax",
+      "tax_exempt_approval_token",
+      "tax_exempt_certificate",
+      "tax_exempt_override",
+      "tax_exempt_reason",
       "tenant_id",
       "tip_amount",
       "total",
@@ -6161,6 +6166,7 @@
       "hire_date",
       "mobile",
       "password",
+      "pos_pin",
       "pos_role",
       "position",
       "role",
@@ -7533,6 +7539,7 @@
     "provisionNewTenant": [
       "country",
       "currency",
+      "enabled_modules",
       "host",
       "industry",
       "owner_email",
@@ -8173,6 +8180,15 @@
       "mode",
       "reason",
       "second"
+    ],
+    "savePosTerminalConfig": [
+      "cart_settings",
+      "display_settings",
+      "favorite_categories",
+      "favorite_products",
+      "keyboard_shortcuts",
+      "payment_settings",
+      "register_id"
     ],
     "savePrivacySettings": [
       "answer_days",

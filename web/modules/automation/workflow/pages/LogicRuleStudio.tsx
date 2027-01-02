@@ -175,9 +175,11 @@ export function LogicRuleStudio({
   };
   /** Opens the editor on a copy of what runs, as it is or as a tree, or on a new rule. */
   const write = (from?: WriteFrom, shape?: 'tree') => {
-    keepFocus(() =>
-      document.getElementById(RULE_EDITOR)?.querySelector<HTMLElement>('input, select, textarea'),
-    );
+    keepFocus(() => {
+      const editor = document.getElementById(RULE_EDITOR);
+      const cell = editor?.querySelector('[data-rule-row] [data-rule-cell]');
+      return (cell ?? editor)?.querySelector<HTMLElement>('input, select, textarea');
+    });
     if (!from) start();
     else if (shape) {
       const opened = openDocument(from.content);
