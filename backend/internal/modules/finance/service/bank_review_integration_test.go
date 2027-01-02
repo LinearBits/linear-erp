@@ -37,17 +37,17 @@ func TestBankReviewAcrossPages(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`INSERT INTO erp.tenants (id, name) VALUES ($1::uuid, 'Statement pages')`, tn)
-	exec(`INSERT INTO erp.companies (id, tenant_id, name, currency) VALUES ($1, $2::uuid, 'Pages', 'USD')`, co, tn)
-	exec(`INSERT INTO erp.chart_of_accounts (id, tenant_id, company_id, account_type, account_subtype)
+	exec(`INSERT INTO tenants (id, name) VALUES ($1::uuid, 'Statement pages')`, tn)
+	exec(`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2::uuid, 'Pages', 'USD')`, co, tn)
+	exec(`INSERT INTO chart_of_accounts (id, tenant_id, company_id, account_type, account_subtype)
 		VALUES ($1, $2::uuid, $1, 'asset', 'bank')`, co, tn)
-	exec(`INSERT INTO erp.journals (id, tenant_id, company_id, journal_number, journal_date, status, reference_number)
+	exec(`INSERT INTO journals (id, tenant_id, company_id, journal_number, journal_date, status, reference_number)
 		SELECT $1 || '-j' || n, $2::uuid, $1, 'JR-' || lpad(n::text, 3, '0'),
 			'2026-09-30'::date + (n > 205)::int, 'posted', 'REF-' || (206-n)
 		FROM generate_series(1,206) n`, co, tn)
-	exec(`INSERT INTO erp.transaction_ledgers (id, tenant_id, company_id, journal_id, account_id, debit)
+	exec(`INSERT INTO transaction_ledgers (id, tenant_id, company_id, journal_id, account_id, debit)
 		SELECT $1 || '-l' || n, $2::uuid, $1, $1 || '-j' || n, $1, 10 FROM generate_series(1,206) n`, co, tn)
-	exec(`INSERT INTO erp.bank_statement_lines (id, tenant_id, company_id, account_id, statement_date, amount, reference, line_hash)
+	exec(`INSERT INTO bank_statement_lines (id, tenant_id, company_id, account_id, statement_date, amount, reference, line_hash)
 		SELECT $1 || '-s' || lpad(n::text, 3, '0'), $2::uuid, $1, $1,
 			'2026-09-30'::date + (n > 205)::int, 10, 'REF-' || n, n::text FROM generate_series(1,206) n`, co, tn)
 	mock := newCompanyMock()

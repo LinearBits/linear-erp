@@ -33,14 +33,14 @@ WITH ledger_rows (id, account_id, journal_id, number, day, description, referenc
 			OR strpos(to_char(s.statement_date, 'YYYY-MM-DD'), $12) > 0
 			OR strpos(round(s.amount, $7)::text, $12) > 0
 			OR (s.ledger_id IS NOT NULL AND EXISTS (
-				SELECT 1 FROM erp.transaction_ledgers t
-				JOIN erp.journals j ON j.tenant_id = t.tenant_id AND j.company_id = t.company_id AND j.id = t.journal_id
+				SELECT 1 FROM transaction_ledgers t
+				JOIN journals j ON j.tenant_id = t.tenant_id AND j.company_id = t.company_id AND j.id = t.journal_id
 				WHERE t.tenant_id = s.tenant_id AND t.company_id = s.company_id
 					AND (t.id = s.ledger_id OR t.id IN (
-						SELECT m.ledger_id FROM erp.bank_statement_matches m
+						SELECT m.ledger_id FROM bank_statement_matches m
 						WHERE m.tenant_id = s.tenant_id AND m.company_id = s.company_id AND m.statement_line_id = s.id))
 					AND strpos(lower(j.journal_number), $12) > 0))) AS visible
-	FROM erp.bank_statement_lines s
+	FROM bank_statement_lines s
 	WHERE NOT $8 AND s.tenant_id = $1::uuid AND s.company_id = $2 AND s.account_id = $3
 		AND s.statement_date >= $4 AND s.statement_date < $5
 ), ranked AS (
@@ -102,7 +102,7 @@ func (r *PostgresRepository) BankStatementLinesByID(
 		return nil, err
 	}
 	return scanBankStatementLines(r.Querier(ctx).Query(ctx, `SELECT `+bankStatementLineColumns+`
-		FROM erp.bank_statement_lines
+		FROM bank_statement_lines
 		WHERE tenant_id = $1::uuid AND company_id = $2 AND account_id = $3 AND id = ANY($4)
 		ORDER BY statement_date, created_at, id LIMIT $5`, tenantID, companyID, accountID, ids, len(ids)))
 }
