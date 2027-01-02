@@ -346,15 +346,14 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 					}
 					parts = append(parts, frag)
 					args = na
-				}
-				remainingOps := make(map[string]any, len(opMap))
-				for opKey, opVal := range opMap {
-					if opKey != "$in" {
-						remainingOps[opKey] = opVal
+					if len(opMap) == 1 {
+						continue
 					}
+					opMap = maps.CloneAny(opMap)
+					delete(opMap, "$in")
 				}
-				if len(remainingOps) > 0 {
-					frags, na, err := buildNumericFilter(columnExpr, remainingOps, baseIdx, args)
+				if len(opMap) > 0 {
+					frags, na, err := buildNumericFilter(columnExpr, opMap, baseIdx, args)
 					if err != nil {
 						return nil, nil, err
 					}
@@ -371,7 +370,7 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 				parts = append(parts, "FALSE")
 				continue
 			}
-			parts = append(parts, fmt.Sprintf("%s = $%d", columnExpr, baseIdx+len(args)))
+			parts = append(parts, columnExpr+" = $"+strconv.Itoa(baseIdx+len(args)))
 			args = append(args, v)
 		}
 	}

@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -22,22 +23,28 @@ func buildRelationFilter(k string, inVal any, baseIdx int, args []any) (sqlFragm
 	if len(sl) > 500 {
 		return "", args, apperr.BadRequest(fmt.Sprintf("invalid $in value for %s: exceeds 500 values", k))
 	}
-	filtered := make([]any, 0, len(sl))
+	var fragment strings.Builder
+	fragment.Grow(len(k) + len(" IN ()") + len(sl)*len("$500, "))
+	fragment.WriteString(k)
+	fragment.WriteString(" IN (")
+	newArgs = slices.Grow(args, len(sl))
+	var digits [20]byte
 	for _, one := range sl {
 		if s, ok := one.(string); ok && s == noOwnerColumnID {
 			continue
 		}
-		filtered = append(filtered, one)
+		if len(newArgs) > len(args) {
+			fragment.WriteString(", ")
+		}
+		fragment.WriteByte('$')
+		fragment.Write(strconv.AppendInt(digits[:0], int64(baseIdx+len(newArgs)), 10))
+		newArgs = append(newArgs, one)
 	}
-	if len(filtered) == 0 {
+	if len(newArgs) == len(args) {
 		return "FALSE", args, nil
 	}
-	placeholders := make([]string, len(filtered))
-	for i := range filtered {
-		placeholders[i] = fmt.Sprintf("$%d", baseIdx+len(args)+i)
-	}
-	frag := fmt.Sprintf("%s IN (%s)", k, strings.Join(placeholders, ", "))
-	return frag, append(args, filtered...), nil
+	fragment.WriteByte(')')
+	return fragment.String(), newArgs, nil
 }
 
 // buildNumericFilter appends comparison fragments for $eq, $ne, $gte, $lte, $gt, $lt (and the
