@@ -10,6 +10,7 @@ import {
 } from './assignments';
 import {
   buildMatrix,
+  customRoleGrants,
   addedGrants,
   extraActions,
   grantFor,
@@ -43,6 +44,41 @@ describe('permission matrix', () => {
     expect(grants(grantFor(index, 'customer'), 'edit')).toBe(true);
     expect(grants(grantFor(index, 'customer'), 'delete')).toBe(false);
     expect(extraActions(grantFor(index, 'approvalworkflow'))).toEqual(['approve']);
+  });
+
+  it('indexes custom rules once and keeps refusals ahead of explicit and inherited grants', () => {
+    let reads = 0;
+    const permissions = Array.from({ length: 100 }, (_, i) => ({
+      get resource() {
+        reads++;
+        return `area-${i}`;
+      },
+      action: 'edit',
+      granted: true,
+    }));
+    const index = customRoleGrants({
+      base: { '*': ['admin'], customer: ['view', 'delete'] },
+      scope: 'company',
+      fields: [],
+      ownRecords: [],
+      permissions: [
+        ...permissions,
+        { resource: 'customer', action: 'edit', granted: true },
+        { resource: 'customer', action: 'delete', granted: false },
+        { resource: 'customer', action: 'delete', granted: true },
+      ],
+      never: [
+        { resource: '*', action: 'export' },
+        { resource: ' Customers ', action: 'EDIT' },
+        { resource: 'approvals', action: '*' },
+      ],
+    });
+    expect([...grantFor(index, 'customer').actions]).toEqual(['view']);
+    expect(grants(grantFor(index, 'approvalworkflow'), 'view')).toBe(false);
+    expect(grants(grantFor(index, 'area-51'), 'edit')).toBe(true);
+    expect(grants(grantFor(index, 'area-51'), 'export')).toBe(false);
+    expect(grants(grantFor(index, 'other'), 'export')).toBe(false);
+    expect(reads).toBe(permissions.length);
   });
 
   it('treats a * row as every resource and admin as every action', () => {
