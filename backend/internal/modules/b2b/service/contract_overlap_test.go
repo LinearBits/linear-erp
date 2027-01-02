@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 	"time"
 
@@ -48,5 +49,36 @@ func TestActivateContractRefusesAnOverlappingActiveContract(t *testing.T) {
 				t.Fatalf("stored status %v, want %s", stored["status"], want)
 			}
 		})
+	}
+}
+
+func TestActivateContractDetectsOverlapBeyondFirstPage(t *testing.T) {
+	mock, ctx := withStoredContract(t, map[string]any{
+		"id": "draft", "tenant_id": "t1", "company_id": "c1", "contract_number": "B2B-NEW",
+		"customer_id": "cust-1", "status": "draft", "start_date": "2027-06-01", "end_date": "2027-06-30",
+	})
+	rows := make([]map[string]any, 0, int(overlapPageSize)+1)
+	for i := range int(overlapPageSize) {
+		day := fmt.Sprintf("2026-%02d-%02d", (i/28)+1, (i%28)+1)
+		rows = append(rows, map[string]any{
+			"id": fmt.Sprintf("past-%03d", i), "tenant_id": "t1", "company_id": "c1",
+			"contract_number": fmt.Sprintf("B2B-%03d", i), "customer_id": "cust-1",
+			"status": "active", "start_date": day, "end_date": day,
+		})
+	}
+	rows = append(rows, map[string]any{
+		"id": "page2-overlap", "tenant_id": "t1", "company_id": "c1",
+		"contract_number": "B2B-PAGE2", "customer_id": "cust-1",
+		"status": "active", "start_date": "2027-06-10", "end_date": "2027-06-20",
+	})
+	mock.Seed(b2btypes.EntityB2bContract, rows...)
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, New(depstest.New(crud.NewCRUDPort(mock))))
+	_, err := reg.Dispatch(ctx, "activateContract", json.RawMessage(`{"id":"draft"}`))
+	if !apperr.IsConflict(err) {
+		t.Fatalf("activate past-page-1 overlap: err %v, want conflict", err)
+	}
+	if stored, _ := mock.Get(ctx, b2btypes.EntityB2bContract, "draft"); stored["status"] != "draft" {
+		t.Fatalf("stored status %v, want draft", stored["status"])
 	}
 }

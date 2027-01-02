@@ -122,9 +122,11 @@ export function endingByMonth(
   months = 12,
   currency?: string,
 ): readonly MonthEnding[] {
+  const validToday = day(today);
+  if (!validToday) return [];
   const out: { -readonly [K in keyof MonthEnding]: MonthEnding[K] }[] = [];
-  let year = Number(today.slice(0, 4));
-  let month = Number(today.slice(5, 7));
+  let year = Number(validToday.slice(0, 4));
+  let month = Number(validToday.slice(5, 7));
   for (let i = 0; i < months; i += 1) {
     const key = `${year}-${String(month).padStart(2, '0')}`;
     out.push({

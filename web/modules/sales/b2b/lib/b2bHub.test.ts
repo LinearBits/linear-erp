@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import b2bModule from '../module';
 import {
   activeValue,
   endingByMonth,
@@ -92,5 +93,21 @@ describe('b2b hub', () => {
     expect(expiryBuckets(mixed, today, 'USD').find((b) => b.key === '30')?.value).toBe(120);
     const [gold] = tierSummary([{ id: 'g', name: 'Gold', currency: 'kwd' }], mixed, 'USD');
     expect([gold?.contracts, gold?.value, gold?.currency]).toEqual([3, 120, 'KWD']);
+  });
+
+  it('returns no months instead of throwing on an invalid today string', () => {
+    expect(endingByMonth(contracts, 'not-a-date')).toEqual([]);
+    expect(endingByMonth(contracts, '2026-11-31')).toEqual([]);
+  });
+
+  it('marks contracts archivable only outside active status and editable before termination', () => {
+    const contractsSurface = b2bModule.entities?.find((e) => e.entity === 'B2bContract');
+    const tiersSurface = b2bModule.entities?.find((e) => e.entity === 'B2bTier');
+    expect(contractsSurface?.allowDelete).toBe(true);
+    expect(contractsSurface?.deletableIn).toEqual(['draft', 'terminated']);
+    expect(
+      contractsSurface?.fields.find((f) => f.key === 'contract_value')?.editableIn,
+    ).toEqual(['draft', 'active']);
+    expect(tiersSurface?.allowDelete).toBe(true);
   });
 });
