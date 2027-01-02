@@ -53,8 +53,13 @@
   --control-raised: var(--surface);
   --control: var(--control-raised);
   --primary-solid: var(--accent);
-  --primary-solid-hover: oklch(from var(--primary-solid) calc(l - 0.04) c h);
   --primary-solid-foreground: var(--accent-contrast);
+  /* Move away from the label's lightness, including presets with dark labels. */
+  --primary-solid-hover: color-mix(
+    in oklab,
+    var(--primary-solid) 92%,
+    oklch(from var(--primary-solid-foreground) calc(1 - l) 0 0)
+  );
   --primary-bright: oklch(from var(--accent) max(l, 0.7) max(c, 0.15) h);
   --destructive-solid: var(--bad);
   --destructive-solid-hover: oklch(from var(--destructive-solid) calc(l - 0.04) c h);
