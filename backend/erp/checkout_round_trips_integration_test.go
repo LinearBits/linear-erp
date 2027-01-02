@@ -22,9 +22,20 @@ const (
 // that a longer cart costs no more: nothing in checkout may go to the
 // database once per line.
 func TestCheckoutRoundTrips(t *testing.T) {
+	t.Run("without ticketing", func(t *testing.T) {
+		checkCheckoutRoundTrips(t, 0, "ticketing")
+	})
+	t.Run("with ticketing", func(t *testing.T) {
+		// Ticketing looks up the whole cart's product IDs in a single query.
+		checkCheckoutRoundTrips(t, 1)
+	})
+}
+
+func checkCheckoutRoundTrips(t *testing.T, ticketLookupTrips int, disabledApps ...string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	s := openCheckoutShop(ctx, t)
+	s := openCheckoutShopWithout(ctx, t, disabledApps...)
 
 	// The fewest of several sales: one may reload a cache whose time is up.
 	fewest := func(body func() map[string]any) int {
@@ -37,8 +48,8 @@ func TestCheckoutRoundTrips(t *testing.T) {
 		}
 		return least
 	}
-	require.LessOrEqual(t, fewest(func() map[string]any { return s.cashSale(ctx) }), cashSaleTrips, "cash sale")
-	require.LessOrEqual(t, fewest(func() map[string]any { return s.mixedSale(ctx, 0) }), mixedSaleTrips, "mixed sale")
+	require.LessOrEqual(t, fewest(func() map[string]any { return s.cashSale(ctx) }), cashSaleTrips+ticketLookupTrips, "cash sale")
+	require.LessOrEqual(t, fewest(func() map[string]any { return s.mixedSale(ctx, 0) }), mixedSaleTrips+ticketLookupTrips, "mixed sale")
 
 	plain := func(lines int) int {
 		return fewest(func() map[string]any {
