@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { PlusIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, INPUT_CLS, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { countOf, formatDate, formatQuantity } from '@erp/kit/format';
@@ -37,7 +37,12 @@ function SerialsFound({
   const [typed, setTyped] = useState('');
   const [note, setNote] = useState('');
   const expected = units.serial_numbers;
-  const extra = found.filter((serial) => !expected.includes(serial));
+  const expectedSet = useMemo(() => new Set(expected), [expected]);
+  const counted = useMemo(() => new Set(found), [found]);
+  const extra = useMemo(
+    () => found.filter((serial) => !expectedSet.has(serial)),
+    [found, expectedSet],
+  );
 
   const change = (next: readonly string[]) => {
     onDirty();
@@ -49,7 +54,7 @@ function SerialsFound({
       .map((s) => s.trim())
       .filter(Boolean);
     if (serials.length === 0) return;
-    const fresh = [...new Set(serials)].filter((s) => !found.includes(s));
+    const fresh = [...new Set(serials)].filter((s) => !counted.has(s));
     change([...found, ...fresh]);
     setNote(
       fresh.length === 0
@@ -99,7 +104,7 @@ function SerialsFound({
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--accent)]"
-                  checked={found.includes(serial)}
+                  checked={counted.has(serial)}
                   onChange={(e) =>
                     change(
                       e.target.checked ? [...found, serial] : found.filter((s) => s !== serial),

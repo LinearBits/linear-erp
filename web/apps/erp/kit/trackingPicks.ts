@@ -55,10 +55,34 @@ function fillBatches(batches: readonly BatchOption[], quantity: number): readonl
   const picks: BatchPick[] = [];
   let left = quantity;
   for (const batch of batches) {
+    if (left <= 0) break;
     const take = round(Math.min(left, batch.quantity));
     if (take <= 0) continue;
     picks.push({ batch_number: batch.batchNumber, quantity: take });
     left = round(left - take);
+  }
+  return picks;
+}
+
+function resolveBatches(
+  batches: readonly BatchOption[] | null,
+  selected: LinePicks['batches'],
+  quantity: number,
+  byDefault: PickDefault,
+): readonly BatchPick[] {
+  if (!batches || !(quantity > 0)) return [];
+  if (!selected) {
+    if (byDefault === 'certain' && batches.length !== 1) {
+      const total = batches.reduce((sum, batch) => sum + batch.quantity, 0);
+      if (Math.abs(total - quantity) >= EPSILON) return [];
+    }
+    return fillBatches(batches, quantity);
+  }
+  const picks: BatchPick[] = [];
+  for (const { batchNumber } of batches) {
+    if (!Object.hasOwn(selected, batchNumber)) continue;
+    const amount = Number(selected[batchNumber] ?? 0);
+    if (amount !== 0) picks.push({ batch_number: batchNumber, quantity: amount });
   }
   return picks;
 }
@@ -70,28 +94,11 @@ export function resolvePicks(
   byDefault: PickDefault,
 ): ResolvedPicks {
   const serials = options.serials;
-  const batches = options.batches;
-  const total = (batches ?? []).reduce((sum, batch) => sum + batch.quantity, 0);
-  const noChoice = (batches ?? []).length === 1 || Math.abs(total - quantity) < EPSILON;
+  const allRequired =
+    byDefault === 'certain' && serials?.length === quantity && options.serialCount === quantity;
   return {
-    serials:
-      serials === null
-        ? []
-        : (picks.serials ??
-          (byDefault === 'certain' && serials.length === quantity ? serials : [])),
-    batches:
-      batches === null || !(quantity > 0)
-        ? []
-        : picks.batches
-          ? batches
-              .map((batch) => ({
-                batch_number: batch.batchNumber,
-                quantity: Number((picks.batches?.[batch.batchNumber] ?? '').trim() || 0),
-              }))
-              .filter((pick) => pick.quantity !== 0)
-          : byDefault === 'earliest' || noChoice
-            ? fillBatches(batches, quantity)
-            : [],
+    serials: serials === null ? [] : (picks.serials ?? (allRequired ? serials : [])),
+    batches: resolveBatches(options.batches, picks.batches, quantity, byDefault),
   };
 }
 
@@ -108,9 +115,13 @@ export function picksError(
       return `Choose ${formatQuantity(quantity)} serial number${quantity === 1 ? '' : 's'}; ${chosen.serials.length} chosen.`;
   }
   if (options.batches) {
+    const available = new Map<string, number>();
+    for (const batch of options.batches) {
+      if (!available.has(batch.batchNumber)) available.set(batch.batchNumber, batch.quantity);
+    }
     let sum = 0;
     for (const pick of chosen.batches) {
-      const most = options.batches.find((b) => b.batchNumber === pick.batch_number)?.quantity ?? 0;
+      const most = available.get(pick.batch_number) ?? 0;
       if (!Number.isFinite(pick.quantity) || pick.quantity < 0)
         return `Enter a quantity of 0 or more for batch ${pick.batch_number}.`;
       if (pick.quantity > most + EPSILON)

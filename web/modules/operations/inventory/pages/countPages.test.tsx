@@ -499,23 +499,26 @@ describe('CountSheetPage', () => {
     );
   });
 
-  it('counts a tracked item by its serial numbers', async () => {
-    server.lines.set('p3', { product_id: 'p3', expected: 2, tracks_serials: true });
-    await openSheet();
-    fireEvent.click(await screen.findByRole('button', { name: 'Serial numbers of Drill' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Drill' });
-    fireEvent.click(await within(sheet).findByRole('checkbox', { name: 'S2' }));
-    const typed = within(sheet).getByRole('textbox', { name: /Serial number/ });
-    fireEvent.change(typed, { target: { value: 'S8' } });
-    fireEvent.submit(typed.closest('form')!);
-    expect(within(sheet).getByText('S8')).toBeTruthy();
-    fireEvent.submit(typed.closest('form')!);
-    await saved();
-    expect(server.lines.get('p3')).toMatchObject({
-      counted_quantity: 2,
-      serial_numbers: ['S2', 'S8'],
-    });
-  });
+  it.each(['S8', 'S2, S8, S8'])(
+    'counts a tracked item by its serial numbers with %s',
+    async (input) => {
+      server.lines.set('p3', { product_id: 'p3', expected: 2, tracks_serials: true });
+      await openSheet();
+      fireEvent.click(await screen.findByRole('button', { name: 'Serial numbers of Drill' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Drill' });
+      fireEvent.click(await within(sheet).findByRole('checkbox', { name: 'S2' }));
+      const typed = within(sheet).getByRole('textbox', { name: /Serial number/ });
+      fireEvent.change(typed, { target: { value: input } });
+      fireEvent.submit(typed.closest('form')!);
+      expect(within(sheet).getByText('S8')).toBeTruthy();
+      fireEvent.submit(typed.closest('form')!);
+      await saved();
+      expect(server.lines.get('p3')).toMatchObject({
+        counted_quantity: 2,
+        serial_numbers: ['S2', 'S8'],
+      });
+    },
+  );
 
   it('hides the books from a counter when the company counts blind', async () => {
     server.blind = true;

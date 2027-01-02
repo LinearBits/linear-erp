@@ -51,3 +51,16 @@ describe('tracking picks', () => {
     expect(linePicksText({})).toBe('');
   });
 });
+
+it('does not auto-select a partial serial list when more stock is available', () => {
+  const options = { ...serials, serialCount: 10 };
+  expect(resolvePicks(options, NO_PICKS, 2, 'certain').serials).toEqual([]);
+});
+
+it('treats a batch named like an object property as an ordinary unfilled batch', () => {
+  const options = {
+    ...batches,
+    batches: [{ batchNumber: 'constructor', expiryDate: '', quantity: 1 }],
+  };
+  expect(resolvePicks(options, { serials: null, batches: {} }, 1, 'certain').batches).toEqual([]);
+});
