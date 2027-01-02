@@ -167,10 +167,21 @@ func TestRoomStateAndKickCrossReplicas(t *testing.T) {
 
 	reps[0].hub.setLocked(ctx, room, true)
 	waitFor(t, "lock to reach replica B", func() bool { return reps[1].hub.isLocked(room) })
+	for _, peer := range []*client{guest, other} {
+		if msg := peer.expect("lock"); msg["locked"] != true {
+			t.Fatalf("guest was not told to stop editing: %v", msg)
+		}
+	}
 	guest.send(map[string]any{"type": "op", "op": map[string]any{"kind": "upsert"}})
 	guest.send(map[string]any{"type": "op", "op": map[string]any{"kind": "cursor"}})
 	if got := other.expect("op"); got["op"].(map[string]any)["kind"] != "cursor" {
 		t.Fatalf("a locked guest's element op was relayed: %v", got)
+	}
+	reps[1].hub.setLocked(ctx, room, false)
+	for _, peer := range []*client{guest, other} {
+		if msg := peer.expect("lock"); msg["locked"] != false {
+			t.Fatalf("guest was not told editing resumed: %v", msg)
+		}
 	}
 
 	// Interviewer socket on replica B, registered directly.
