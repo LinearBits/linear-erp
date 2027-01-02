@@ -81,6 +81,10 @@ const artAliases = new Map([
   ['tickets', 'docs'],
 ]);
 
+export function AppCardIcon({ icon: Icon }: { readonly icon: LucideIcon }) {
+  return <Icon aria-hidden="true" className="erp-app-card__icon" strokeWidth={1.65} />;
+}
+
 export function AppCardArt({
   appId,
   moduleId,

@@ -26,7 +26,7 @@ function blocksFor(selector: string, source = css): string[] {
 }
 
 describe('erp.css', () => {
-  it('keeps grouped app cards and launcher matches in two columns with original artwork colors', () => {
+  it('keeps grouped app cards and launcher matches in two columns with category-colored icons', () => {
     const cards = readCssBundle(
       fileURLToPath(new URL('../components/AppCard.css', import.meta.url)),
     );
@@ -36,7 +36,7 @@ describe('erp.css', () => {
       );
     }
     expect(blocksFor('.erp-app-deck', cards).join()).toContain('grid-template-columns: subgrid');
-    expect(cards).not.toContain('grayscale(');
+    expect(blocksFor('.erp-app-card__icon', cards).join()).toContain('color: var(--eh-ink)');
   });
 
   it('shares compact table and form rules across ERP routes, admin, sheets and modal portals', () => {

@@ -106,7 +106,6 @@
   position: absolute;
   inset: -1%;
   background-size: 400% 400%;
-  transition: transform 280ms ease-out;
 }
 
 .erp-app-art [data-sheet='core'] {
@@ -119,17 +118,16 @@
   background-image: url('./app-art/services.webp');
 }
 
-.erp-app-card .erp-app-art {
+.erp-app-card__icon {
+  box-sizing: border-box;
+  flex: none;
   align-self: start;
   inline-size: var(--card-art);
+  block-size: var(--card-art);
+  padding: 0.625rem;
   border-radius: 0.5rem;
-  color: var(--text);
-  background: var(--surface-200);
-}
-
-.erp-app-card .erp-app-art > svg {
-  inline-size: 55%;
-  block-size: 55%;
+  color: var(--eh-ink);
+  background: var(--eh-soft);
 }
 
 .erp-app-card__body {
@@ -209,8 +207,10 @@
 }
 
 @container erp-app-card (max-width: 14rem) {
-  .erp-app-card .erp-app-art {
+  .erp-app-card__icon {
     inline-size: 2.25rem;
+    block-size: 2.25rem;
+    padding: 0.5rem;
   }
 
   .erp-app-card__body {
@@ -238,15 +238,10 @@
     border-color: color-mix(in srgb, var(--eh-ink) 45%, var(--border-default));
     box-shadow: 0 3px 9px color-mix(in srgb, var(--text) 5%, transparent);
   }
-
-  .erp-app-card:is(a, :has(a, button:enabled)):hover .erp-app-art [data-sheet] {
-    transform: scale(1.015);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .erp-app-card,
-  .erp-app-card .erp-app-art [data-sheet] {
+  .erp-app-card {
     transition: none;
     transform: none !important;
   }

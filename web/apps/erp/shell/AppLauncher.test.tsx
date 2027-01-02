@@ -447,11 +447,13 @@ describe('AppLauncherGrid', () => {
     expect(document.activeElement).toBe(below);
   });
 
-  it('keeps illustrations on the page and the header menu compact', () => {
+  it('uses inline SVG icons on the app cards and keeps the header menu compact', () => {
     const { container, rerender } = render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
-    expect(container.querySelector('[data-app-art="finance"] [data-sheet="core"]')).toBeTruthy();
+    const finance = container.querySelector('[data-app-id="finance"]');
+    expect(finance?.querySelector('svg.erp-app-card__icon[aria-hidden="true"]')).toBeTruthy();
+    expect(container.querySelector('.erp-app-card [data-sheet]')).toBeNull();
     rerender(<AppLauncherGrid apps={APPS} variant="menu" onOpen={vi.fn()} />);
-    expect(container.querySelector('[data-app-art]')).toBeNull();
+    expect(container.querySelector('.erp-app-card__icon, [data-app-art]')).toBeNull();
     expect(screen.getByRole('link', { name: 'Finance' })).toBeTruthy();
   });
 

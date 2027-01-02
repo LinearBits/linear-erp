@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { hueForCategory, type PlatformCategory } from '@linearbits/sdk';
-import { AppCardArt } from '@erp/components/AppCardArt';
+import { AppCardIcon } from '@erp/components/AppCardArt';
 import type { ErpScreenRef } from '@erp/hooks/useErpPrefs';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
 import { isModuleInProductMode } from '@/lib/navigation/productMode';
@@ -150,7 +150,7 @@ export function ErpHomeModuleCard({
     </>
   ) : (
     <>
-      <AppCardArt appId={module.id} icon={Icon} />
+      <AppCardIcon icon={Icon} />
       <span className="erp-app-card__body">
         <span className="erp-app-card__title">{module.title}</span>
         <span className="erp-app-card__description line-clamp-3">{module.description}</span>

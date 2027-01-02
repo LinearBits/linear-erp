@@ -91,7 +91,7 @@ a.erp-launcher__tile:is(:hover, :focus-visible) .erp-launcher__icon {
     padding-inline-end: 2.5rem;
   }
 
-  .erp-launcher__open .erp-app-art {
+  .erp-launcher__open .erp-app-card__icon {
     grid-row: 1 / 3;
   }
 

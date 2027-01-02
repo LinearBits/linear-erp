@@ -1,5 +1,5 @@
 import { ArrowUpRightIcon, LockIcon, PinIcon as Pin, PinOffIcon } from 'lucide-react';
-import { AppCardArt } from '../components/AppCardArt';
+import { AppCardIcon } from '../components/AppCardArt';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import type { LauncherApp, LockedLauncherApp } from './launcherApps';
 
@@ -113,7 +113,7 @@ export function LauncherTile({
       >
         {card ? (
           <>
-            <AppCardArt appId={app.id} icon={Icon} />
+            <AppCardIcon icon={Icon} />
             <span className="erp-app-card__body">
               <span className="erp-app-card__title">{app.title}</span>
               {hint && <span className="erp-app-card__description">{hint}</span>}
@@ -174,7 +174,7 @@ export function LockedLauncherTile({
   const Icon = app.icon;
   const body = card ? (
     <>
-      <AppCardArt appId={app.id} icon={Icon} />
+      <AppCardIcon icon={Icon} />
       <span className="erp-app-card__body">
         <span className="erp-app-card__title">{app.title}</span>
         <span className="erp-app-card__footer">

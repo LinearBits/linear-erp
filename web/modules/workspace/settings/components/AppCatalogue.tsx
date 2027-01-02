@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { PuzzleIcon } from 'lucide-react';
 import { hueForCategory, PLATFORM_CATEGORIES } from '@linearbits/sdk';
 import { Chip, chromeText, cn } from '@linearbits/sdk/ui';
-import { AppCardArt } from '@erp/components/AppCardArt';
+import { AppCardIcon } from '@erp/components/AppCardArt';
 import { useErpConfiguration } from '@erp/hooks/useErpConfiguration';
 import type { TenantApp } from '../lib/apps';
 
@@ -90,11 +90,7 @@ export function AppCatalogue({
             <ul aria-label={category} className="erp-app-deck">
               {group.map(({ app, presentation }) => (
                 <li className="erp-app-card" key={app.id}>
-                  <AppCardArt
-                    appId={app.id}
-                    moduleId={presentation?.id}
-                    icon={presentation?.icon ?? PuzzleIcon}
-                  />
+                  <AppCardIcon icon={presentation?.icon ?? PuzzleIcon} />
                   <div className="erp-app-card__body">
                     <h4 className="erp-app-card__title">{app.title}</h4>
                     <AppBadges app={app} />
