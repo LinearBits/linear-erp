@@ -152,7 +152,7 @@ func (s *service) UnbindDevice(ctx context.Context, tenantID, companyID, deviceI
 	var deviceCompany string
 	err := s.inTx(ctx, func(txCtx context.Context) error {
 		var err error
-		if deviceCompany, err = s.store.RevokeDevice(txCtx, tenantID, companyID, deviceID); err != nil {
+		if deviceCompany, err = s.store.RevokeDeviceInDB(txCtx, tenantID, companyID, deviceID); err != nil {
 			return err
 		}
 		return s.publishRecordEvent(txCtx, tenantID, recordEvent{
@@ -163,6 +163,12 @@ func (s *service) UnbindDevice(ctx context.Context, tenantID, companyID, deviceI
 	if err != nil {
 		return logPOSSessionError(
 			ctx, "pos_session.device.revoke_failed", "unbind_device", "revoke_device", err,
+			slog.String("device_id", deviceID),
+		)
+	}
+	if err := s.store.InvalidateRevokedDevice(ctx, tenantID, deviceID); err != nil {
+		return logPOSSessionError(
+			ctx, "pos_session.device.revoke_failed", "unbind_device", "invalidate_device", err,
 			slog.String("device_id", deviceID),
 		)
 	}

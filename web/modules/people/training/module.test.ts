@@ -12,11 +12,13 @@ const enrollments = () => {
 };
 
 describe('training module', () => {
-  it('sets the employee and course only when enrolling, since the server refuses a change', () => {
+  it('sets the employee and course only when enrolling, and restricts course picker to active courses', () => {
     const keys = (isNew: boolean) => formFields(enrollments(), isNew).map((field) => field.key);
     expect(keys(true)).toEqual(expect.arrayContaining(['employee_id', 'course_id']));
     expect(keys(false)).not.toContain('employee_id');
     expect(keys(false)).not.toContain('course_id');
+    const courseField = formFields(enrollments(), true).find((field) => field.key === 'course_id');
+    expect(courseField?.refFilter).toEqual({ status: 'active' });
   });
 
   it('edits an enrollment only while it is open: the server refuses a completed or cancelled one', () => {

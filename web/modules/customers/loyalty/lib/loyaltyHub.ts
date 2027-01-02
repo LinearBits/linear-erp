@@ -257,8 +257,10 @@ export function tierProgress(account: ErpRecord, ladder: readonly TierStep[]): T
   const heldName = String(account['tier'] ?? '')
     .trim()
     .toLowerCase();
-  const heldId = String(account['tier_id'] ?? '');
-  const held = ladder.find((step) => step.id === heldId || step.name.toLowerCase() === heldName);
+  const heldId = String(account['tier_id'] ?? '').trim();
+  const held = ladder.find(
+    (step) => (heldId !== '' && step.id === heldId) || step.name.toLowerCase() === heldName,
+  );
   return {
     reached,
     next,
@@ -364,7 +366,8 @@ export function adjustBody(input: {
   readonly balance: number | null;
   readonly key: string;
 }): AdjustResult {
-  if (!input.customerId) return { ok: false, field: 'customer', error: 'Choose the customer.' };
+  const customerId = input.customerId.trim();
+  if (!customerId) return { ok: false, field: 'customer', error: 'Choose the customer.' };
   const points = Number(input.points);
   if (!Number.isInteger(points) || points <= 0) {
     return { ok: false, field: 'points', error: 'Points are a whole number above zero.' };
@@ -389,7 +392,7 @@ export function adjustBody(input: {
   return {
     ok: true,
     body: {
-      customer_id: input.customerId,
+      customer_id: customerId,
       points,
       reference_type: reason,
       reference_id: reference ? `${reference}#${input.key}` : `manual-${input.key}`,

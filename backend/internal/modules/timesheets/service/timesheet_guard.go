@@ -68,16 +68,31 @@ func (s *Service) guardTimesheetUpdate(ctx context.Context, id string, merged ma
 	if err != nil {
 		return err
 	}
-	if lockedTimesheetStatuses[strings.ToLower(strings.TrimSpace(conv.AsString(stored["status"])))] {
+	storedStatus := strings.ToLower(strings.TrimSpace(conv.AsString(stored["status"])))
+	if storedStatus == "archived" || conv.ToBool(stored["archived"]) || conv.ToBool(stored["voided"]) {
+		return apperr.Conflict("an archived or voided timesheet cannot be edited")
+	}
+	if lockedTimesheetStatuses[storedStatus] {
 		for k, v := range merged {
 			if lifecycleFields[k] {
 				continue
 			}
-			if old, ok := stored[k]; ok && fmt.Sprint(old) != fmt.Sprint(v) {
+			old, ok := stored[k]
+			if !ok {
+				if v != nil {
+					return apperr.Conflict(lockedTimesheetMessage(conv.AsString(stored["status"])))
+				}
+				continue
+			}
+			if !sameTimesheetValue(k, old, v) {
 				return apperr.Conflict(lockedTimesheetMessage(conv.AsString(stored["status"])))
 			}
 		}
 		return nil
+	}
+	newStatus := strings.ToLower(strings.TrimSpace(conv.AsString(merged["status"])))
+	if newStatus != "" && newStatus != storedStatus {
+		return apperr.Validation("use the timesheet workflow actions to change status")
 	}
 	// The patch may move one side of the period only: the order is checked on
 	// the merged row.
@@ -173,27 +188,45 @@ func (s *Service) checkTimesheet(ctx context.Context, id string, data map[string
 		"company_id":   scope.CompanyID,
 		"period_start": map[string]any{"$lte": to.Format("2006-01-02")},
 		"period_end":   map[string]any{"$gte": from.Format("2006-01-02")},
+		"status":       map[string]any{"$ne": "archived"},
 		"__skip_total": true,
 	}
-	rows, _, err := s.deps.CRUD.List(ctx, "Timesheet", filter, 50, 0)
-	if err != nil {
-		return fmt.Errorf("check overlapping timesheets: %w", err)
-	}
-	for _, ts := range rows {
-		if conv.AsString(ts["id"]) == id || conv.AsString(ts["employee_id"]) != employeeID {
-			continue
+	const batch = pagination.InternalScanBatch
+	for offset := int32(0); ; offset += batch {
+		rows, _, err := s.deps.CRUD.List(ctx, "Timesheet", filter, batch, offset)
+		if err != nil {
+			return fmt.Errorf("check overlapping timesheets: %w", err)
 		}
-		// Same rule as timesheets_employee_no_overlap.
-		if st := strings.ToLower(strings.TrimSpace(conv.AsString(ts["status"]))); st == "archived" || conv.ToBool(ts["archived"]) || conv.ToBool(ts["voided"]) {
-			continue
+		for _, ts := range rows {
+			if conv.AsString(ts["id"]) == id || conv.AsString(ts["employee_id"]) != employeeID {
+				continue
+			}
+			// Same rule as timesheets_employee_no_overlap.
+			if st := strings.ToLower(strings.TrimSpace(conv.AsString(ts["status"]))); st == "archived" || conv.ToBool(ts["archived"]) || conv.ToBool(ts["voided"]) {
+				continue
+			}
+			tsFrom, ok1 := entryDate(ts["period_start"])
+			tsTo, ok2 := entryDate(ts["period_end"])
+			if ok1 && ok2 && !tsTo.Before(from) && !tsFrom.After(to) {
+				return apperr.Conflict("the employee already has a timesheet covering part of this period: " + conv.AsString(ts["name"]))
+			}
 		}
-		tsFrom, ok1 := entryDate(ts["period_start"])
-		tsTo, ok2 := entryDate(ts["period_end"])
-		if ok1 && ok2 && !tsTo.Before(from) && !tsFrom.After(to) {
-			return apperr.Conflict("the employee already has a timesheet covering part of this period: " + conv.AsString(ts["name"]))
+		if len(rows) < int(batch) {
+			break
 		}
 	}
 	return nil
+}
+
+func sameTimesheetValue(key string, old, next any) bool {
+	if strings.HasPrefix(key, "period_") || key == "submitted_at" {
+		if d1, ok1 := entryDate(old); ok1 {
+			if d2, ok2 := entryDate(next); ok2 && d1.Equal(d2) {
+				return true
+			}
+		}
+	}
+	return fmt.Sprint(old) == fmt.Sprint(next)
 }
 
 // requireCompanyEmployee fails unless employeeID is an employee of the

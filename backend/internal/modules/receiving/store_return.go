@@ -49,7 +49,7 @@ type returnedLine struct {
 // receiptBillDoc is the receipt's supplier bill as a return reads it.
 type receiptBillDoc struct {
 	ID, Status, Currency, SupplierID string
-	ExchangeRate, Total              float64
+	ExchangeRate, Subtotal, Total    float64
 	Items                            []map[string]any
 }
 
@@ -180,6 +180,7 @@ func (s *postgresGoodsReceiptStore) ReceiptBill(ctx context.Context, scope recei
 		Currency:     conv.AsString(row["currency"]),
 		SupplierID:   conv.AsString(row["supplier_id"]),
 		ExchangeRate: conv.ToFloat64(row["exchange_rate"]),
+		Subtotal:     conv.ToFloat64(row["subtotal"]),
 		Total:        conv.ToFloat64(row["total"]),
 	}
 	if doc.Items, err = decodeItems(row["items"]); err != nil {

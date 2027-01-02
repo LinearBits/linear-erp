@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react';
 import { CODE_LANGUAGES, type CodeLanguage } from '../shared/code-languages';
 import { readStoredJson } from '../shared/storage';
 import { useCopied } from '../shared/useCopied';
@@ -48,6 +48,7 @@ export function useUuidWorkspace() {
   const [pasteText, setPasteText] = useState('');
   const [pasteError, setPasteError] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const prefsDirty = useRef(false);
 
   const activeNamespace = namespaceFor(nsChoice, customNs);
   const namespaceValid = nsChoice !== 'custom' || parseUuid(customNs) !== null;
@@ -104,6 +105,7 @@ export function useUuidWorkspace() {
 
   const chooseVersion = useCallback(
     (nextVersion: UuidVersion) => {
+      prefsDirty.current = true;
       setVersion(nextVersion);
       const minted = generator.mintUuid(nextVersion, { namespace: activeNamespace, name: nsName });
       if (minted) {
@@ -126,7 +128,10 @@ export function useUuidWorkspace() {
     [version, chooseVersion],
   );
 
-  // v3/v5 are deterministic, so editing the namespace or name should update the
+  const selectLanguage = useCallback((next: SetStateAction<CodeLanguage>) => {
+    prefsDirty.current = true;
+    setLanguage(next);
+  }, []);
   // identifier immediately. Driven from the input handlers rather than an
   // effect on [version, namespace, name]: an effect would also re-fire after a
   // paste or a pin restore and silently overwrite the identifier the user just
@@ -214,7 +219,7 @@ export function useUuidWorkspace() {
   }, [generator]);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!hydrated || !prefsDirty.current) return;
     try {
       window.localStorage.setItem(uuidKey('uuid-prefs'), JSON.stringify({ version, language }));
     } catch {
@@ -222,17 +227,38 @@ export function useUuidWorkspace() {
     }
   }, [hydrated, version, language]);
 
-  // History can be cleared from another tab (or restored via the Settings
-  // panel's import flow); re-hydrate so a stale in-memory copy in this tab
-  // doesn't silently resurrect removed entries.
+  // History, recents, and prefs can sync from cloud hydration or another tab.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== uuidKey('uuid-history') || event.storageArea !== window.localStorage)
-        return;
-      try {
-        setHistory(event.newValue ? sanitizeHistory(JSON.parse(event.newValue)) : []);
-      } catch {
-        // Ignore malformed writes from elsewhere.
+      if (event.storageArea !== window.localStorage) return;
+      if (event.key === uuidKey('uuid-history')) {
+        try {
+          setHistory(event.newValue ? sanitizeHistory(JSON.parse(event.newValue)) : []);
+        } catch {
+          // Ignore malformed writes from elsewhere.
+        }
+      } else if (event.key === uuidKey('uuid-prefs')) {
+        prefsDirty.current = false;
+        const stored = readStoredJson(uuidKey('uuid-prefs'));
+        if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
+          const { version: v, language: l } = stored as {
+            version?: UuidVersion;
+            language?: CodeLanguage;
+          };
+          if (v && VERSIONS.includes(v)) setVersion(v);
+          if (l && CODE_LANGUAGES.includes(l)) setLanguage(l);
+        }
+      } else if (event.key === uuidKey('uuid-recents')) {
+        const stored = readStoredJson(uuidKey('uuid-recents'));
+        if (Array.isArray(stored)) {
+          setRecents(
+            stored
+              .filter(
+                (entry): entry is string => typeof entry === 'string' && parseUuid(entry) !== null,
+              )
+              .slice(0, 8),
+          );
+        }
       }
     };
     window.addEventListener('storage', onStorage);
@@ -303,7 +329,7 @@ export function useUuidWorkspace() {
     changeCustomNs,
     changeNsName,
     language,
-    setLanguage,
+    setLanguage: selectLanguage,
     copied,
     copy,
     mounted,

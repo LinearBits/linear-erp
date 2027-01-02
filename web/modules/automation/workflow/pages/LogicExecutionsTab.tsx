@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
-import { ActivityIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { ActivityIcon, GitForkIcon } from 'lucide-react';
+import { Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { decisionWords } from '@erp/components/automationWords';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RuleAskedBy } from '@erp/components/RuleAskedBy';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -96,12 +97,18 @@ function Run({
   ruleWords,
   rule,
   names,
+  onViewFlow,
 }: RunWords & {
   readonly run: LogicExecutionRow;
   readonly rule: TriedRule | null;
   readonly names: RecordNames;
+  readonly onViewFlow?: ((run: LogicExecutionRow) => void) | undefined;
 }) {
   const { label, tone, detail } = outcomeOf(run, words);
+  const { trace } = useMemo(
+    () => parseRuleAnswer({ output: run.output, trace: run.trace }),
+    [run.output, run.trace],
+  );
   return (
     <li className="px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -124,11 +131,37 @@ function Run({
             <RuleAskedBy by={run.askedBy} />
           </span>
         )}
-        {run.createdAt && (
-          <span className={cn(chromeText.xs, 'ms-auto text-ink3')}>
-            <Timestamp value={run.createdAt} />
-          </span>
-        )}
+        <span className="ms-auto flex items-center gap-2">
+          {onViewFlow ? (
+            <Btn
+              size="xs"
+              variant="ghost"
+              icon={<GitForkIcon className="size-3" aria-hidden="true" />}
+              onClick={() => onViewFlow(run)}
+            >
+              View flow
+            </Btn>
+          ) : (
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: run.logicKey,
+                executionId: run.id,
+                trace: trace.length > 0 ? trace : undefined,
+                duration: run.durationMs && run.durationMs > 0 ? `${run.durationMs} ms` : undefined,
+                entityType: run.entityType || undefined,
+                entityId: run.entityId || undefined,
+              }}
+            >
+              View flow
+            </LogicFlowButton>
+          )}
+          {run.createdAt && (
+            <span className={cn(chromeText.xs, 'text-ink3')}>
+              <Timestamp value={run.createdAt} />
+            </span>
+          )}
+        </span>
       </div>
       {detail && <p className={cn(chromeText.sm, 'm-0 mt-1 wrap-anywhere text-ink2')}>{detail}</p>}
       <details className="mt-1">
@@ -150,6 +183,7 @@ export function ExecutionsTab({
   ruleWords,
   rule,
   example,
+  onViewFlow,
 }: RunWords & {
   readonly executions: readonly LogicExecutionRow[] | undefined;
   readonly ready: boolean;
@@ -158,6 +192,8 @@ export function ExecutionsTab({
   readonly rule: TriedRule | null;
   /** All there is of the rule is an example, whose answers the ERP does not act on. */
   readonly example: boolean;
+  /** Optional handler to show this run's path inside an already-open canvas dialog. */
+  readonly onViewFlow?: ((run: LogicExecutionRow) => void) | undefined;
 }) {
   const named = useMemo(
     () =>
@@ -199,6 +235,7 @@ export function ExecutionsTab({
                 ruleWords={ruleWords}
                 rule={rule}
                 names={names}
+                onViewFlow={onViewFlow}
               />
             ))}
           </ul>

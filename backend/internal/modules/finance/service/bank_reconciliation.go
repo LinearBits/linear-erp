@@ -172,7 +172,10 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 		return nil, fmt.Errorf("load sign-offs: %w", err)
 	}
 	markOffsetLines(decimals, earlier, ledger)
-	booked := append(slices.Clone(earlier), ledger...)
+	booked := ledger
+	if len(earlier) != 0 {
+		booked = slices.Concat(earlier, ledger)
+	}
 	out := &types.BankReconciliation{
 		AccountID: accountID, From: from.Format("2006-01-02"), To: to.Format("2006-01-02"),
 		StatementLines: statement, LedgerLines: ledger, EarlierLines: earlier,
@@ -186,9 +189,11 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 	open := statement
 	if signedOff != nil {
 		out.SignedOffTo = signedOff.StatementDate.Format(time.DateOnly)
-		open = slices.DeleteFunc(slices.Clone(statement), func(l types.BankStatementLine) bool {
-			return !l.StatementDate.After(signedOff.StatementDate)
-		})
+		if len(rules) != 0 {
+			open = slices.DeleteFunc(slices.Clone(statement), func(l types.BankStatementLine) bool {
+				return !l.StatementDate.After(signedOff.StatementDate)
+			})
+		}
 	}
 	out.RuleMatches = matchBankRules(open, booked, rules, decimals)
 	if out.StatementLines == nil {
@@ -217,115 +222,155 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 	return out, nil
 }
 
+type bankMatchKey struct {
+	amount, day int64
+	reference   string
+}
+
+type bankMatchIndex struct {
+	decimals  int
+	amounts   map[float64]int64
+	available map[int64]bool
+	queues    map[bankMatchKey][]int
+	taken     []bool
+}
+
+func bankMatchDay(date time.Time) int64 {
+	return date.UTC().Truncate(24*time.Hour).Unix() / 86400
+}
+
+func (m *bankMatchIndex) minor(amount float64) (int64, bool) {
+	if minor, ok := m.amounts[amount]; ok {
+		return minor, true
+	}
+	return bankMatchAmount(amount, m.decimals)
+}
+
+func newBankMatchIndex(ledger []types.BankLedgerLine, decimals int) *bankMatchIndex {
+	open := 0
+	for i := range ledger {
+		if ledger[i].MatchedLineID == "" && !ledger[i].Offset {
+			open++
+		}
+	}
+	m := &bankMatchIndex{
+		decimals:  decimals,
+		amounts:   make(map[float64]int64, open),
+		available: make(map[int64]bool, open),
+		queues:    make(map[bankMatchKey][]int, open),
+		taken:     make([]bool, len(ledger)),
+	}
+	for j, line := range ledger {
+		if line.MatchedLineID != "" || line.Offset {
+			continue
+		}
+		amount, valid := m.minor(line.Amount)
+		if !valid {
+			continue
+		}
+		m.amounts[line.Amount] = amount
+		m.available[amount] = true
+		key := bankMatchKey{amount: amount, day: bankMatchDay(line.Date)}
+		m.queues[key] = append(m.queues[key], j)
+		if ref := strings.ToLower(strings.TrimSpace(line.Reference)); ref != "" {
+			key.reference = ref
+			m.queues[key] = append(m.queues[key], j)
+		}
+	}
+	return m
+}
+
+// Each ledger line may appear in both a reference queue and a fallback queue.
+// Discard claimed prefixes once, even when many lines share the same amount.
+func (m *bankMatchIndex) first(key bankMatchKey) int {
+	queue := m.queues[key]
+	start := 0
+	for start < len(queue) && m.taken[queue[start]] {
+		start++
+	}
+	if start > 0 {
+		m.queues[key] = queue[start:]
+	}
+	if start == len(queue) {
+		return -1
+	}
+	return queue[start]
+}
+
+func (m *bankMatchIndex) take(key bankMatchKey, gap int64) int {
+	key.day -= gap
+	selected := m.first(key)
+	// Reference ties favor the earlier day. Other ties follow ledger input order.
+	if gap > 0 && (selected < 0 || key.reference == "") {
+		key.day += 2 * gap
+		if later := m.first(key); later >= 0 && (selected < 0 || later < selected) {
+			selected = later
+		}
+	}
+	if selected >= 0 {
+		m.taken[selected] = true
+	}
+	return selected
+}
+
+func (m *bankMatchIndex) takeReference(key bankMatchKey) int {
+	if key.reference != "" {
+		for gap := int64(0); gap <= bankMatchDays; gap++ {
+			if j := m.take(key, gap); j >= 0 {
+				return j
+			}
+		}
+	}
+	return -1
+}
+
 // suggestBankMatches pairs unmatched lines of the same amount within
 // bankMatchDays UTC calendar days: first a ledger line carrying the statement
 // line's reference (a payment number on the bank line), then nearest dates and
 // input order first.
 func suggestBankMatches(statement []types.BankStatementLine, ledger []types.BankLedgerLine, decimals int) []types.BankMatchSuggestion {
+	if len(statement) == 0 || len(ledger) == 0 {
+		return []types.BankMatchSuggestion{}
+	}
+	m := newBankMatchIndex(ledger, decimals)
+	if len(m.queues) == 0 {
+		return []types.BankMatchSuggestion{}
+	}
 	type candidate struct {
-		index  int
-		amount int64
-		day    int64
-	}
-	type queue struct {
-		indices []int
-		next    int
-	}
-	type referenceKey struct {
+		id          string
 		amount, day int64
-		reference   string
 	}
-	dayOf := func(date time.Time) int64 {
-		year, month, day := date.UTC().Date()
-		return time.Date(year, month, day, 0, 0, 0, 0, time.UTC).Unix() / 86400
-	}
-	queues := make(map[int64]map[int64]*queue)
-	references := make(map[referenceKey][]int)
-	for j, line := range ledger {
-		if line.MatchedLineID != "" || line.Offset {
+	pending := make([]candidate, 0, len(statement))
+	out := make([]types.BankMatchSuggestion, 0, min(len(statement), len(ledger)))
+	for _, line := range statement {
+		if line.LedgerID != "" {
 			continue
 		}
-		amount, valid := bankMatchAmount(line.Amount, decimals)
-		if !valid {
+		amount, valid := m.minor(line.Amount)
+		if !valid || !m.available[amount] {
 			continue
 		}
-		if queues[amount] == nil {
-			queues[amount] = make(map[int64]*queue)
+		key := bankMatchKey{
+			amount: amount, day: bankMatchDay(line.StatementDate),
+			reference: strings.ToLower(strings.TrimSpace(line.Reference)),
 		}
-		day := dayOf(line.Date)
-		if queues[amount][day] == nil {
-			queues[amount][day] = &queue{}
-		}
-		queues[amount][day].indices = append(queues[amount][day].indices, j)
-		if ref := strings.ToLower(strings.TrimSpace(line.Reference)); ref != "" {
-			key := referenceKey{amount, day, ref}
-			references[key] = append(references[key], j)
-		}
-	}
-	candidates := make([]candidate, 0, len(statement))
-	for i, st := range statement {
-		if st.LedgerID == "" {
-			if amount, valid := bankMatchAmount(st.Amount, decimals); valid {
-				candidates = append(candidates, candidate{i, amount, dayOf(st.StatementDate)})
-			}
-		}
-	}
-	ledgerTaken := make([]bool, len(ledger))
-	first := func(q *queue) int {
-		if q == nil {
-			return -1
-		}
-		for q.next < len(q.indices) && ledgerTaken[q.indices[q.next]] {
-			q.next++
-		}
-		if q.next == len(q.indices) {
-			return -1
-		}
-		return q.indices[q.next]
-	}
-	used := make([]bool, len(statement))
-	out := []types.BankMatchSuggestion{}
-	for _, st := range candidates {
-		ref := strings.ToLower(strings.TrimSpace(statement[st.index].Reference))
-		if ref == "" {
+		if j := m.takeReference(key); j >= 0 {
+			out = append(out, types.BankMatchSuggestion{StatementLineID: line.ID, LedgerID: ledger[j].LedgerID})
 			continue
 		}
-		for gap := int64(0); gap <= bankMatchDays && !used[st.index]; gap++ {
-			for _, day := range []int64{st.day - gap, st.day + gap} {
-				key := referenceKey{st.amount, day, ref}
-				indices := references[key]
-				if len(indices) == 0 {
-					continue
-				}
-				j := indices[0]
-				references[key] = indices[1:]
-				ledgerTaken[j], used[st.index] = true, true
-				out = append(out, types.BankMatchSuggestion{StatementLineID: statement[st.index].ID, LedgerID: ledger[j].LedgerID})
-				break
-			}
-		}
+		pending = append(pending, candidate{line.ID, amount, key.day})
 	}
-	for gap := int64(0); gap <= bankMatchDays; gap++ {
-		for _, st := range candidates {
-			if used[st.index] {
+	for gap := int64(0); gap <= bankMatchDays && len(pending) > 0; gap++ {
+		unmatched := pending[:0]
+		for _, line := range pending {
+			j := m.take(bankMatchKey{amount: line.amount, day: line.day}, gap)
+			if j < 0 {
+				unmatched = append(unmatched, line)
 				continue
 			}
-			byDay := queues[st.amount]
-			selected := byDay[st.day-gap]
-			ledgerIndex := first(selected)
-			if other := byDay[st.day+gap]; gap > 0 {
-				if index := first(other); index >= 0 && (ledgerIndex < 0 || index < ledgerIndex) {
-					selected, ledgerIndex = other, index
-				}
-			}
-			if ledgerIndex < 0 {
-				continue
-			}
-			selected.next++
-			ledgerTaken[ledgerIndex] = true
-			used[st.index] = true
-			out = append(out, types.BankMatchSuggestion{StatementLineID: statement[st.index].ID, LedgerID: ledger[ledgerIndex].LedgerID})
+			out = append(out, types.BankMatchSuggestion{StatementLineID: line.id, LedgerID: ledger[j].LedgerID})
 		}
+		pending = unmatched
 	}
 	return out
 }

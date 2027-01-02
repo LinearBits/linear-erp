@@ -177,10 +177,11 @@ func TestNormalizeCommissionRuleUpdate(t *testing.T) {
 			}
 		}},
 		"bad rate":        {data: map[string]any{"rate_percent": []string{"x"}}, wantErr: true},
-		"negative rate":   {data: map[string]any{"rate_percent": -1}, wantErr: true},
-		"over percentage": {data: map[string]any{"commission_type": "percentage", "rate_percent": 101}, wantErr: true},
-		"empty status":    {data: map[string]any{"status": " "}, wantErr: true},
-		"bad status":      {data: map[string]any{"status": "pending"}, wantErr: true},
+		"negative rate":            {data: map[string]any{"rate_percent": -1}, wantErr: true},
+		"over percentage":          {data: map[string]any{"commission_type": "percentage", "rate_percent": 101}, wantErr: true},
+		"empty status":             {data: map[string]any{"status": " "}, wantErr: true},
+		"bad status":               {data: map[string]any{"status": "pending"}, wantErr: true},
+		"pos channel with earn_on": {data: map[string]any{"sales_channel": "pos", "earn_on": "paid"}, wantErr: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := NormalizeCommissionRuleUpdate(ctx, tc.data)

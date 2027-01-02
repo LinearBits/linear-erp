@@ -7,11 +7,13 @@ import {
   CircleUserIcon,
   ClipboardCheckIcon,
   NetworkIcon,
+  StoreIcon,
   UsersIcon,
 } from 'lucide-react';
 import { erpModulePath } from '@erp/erpPaths';
 import { formatCount } from '@erp/kit/format';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { useBackendModuleOn } from '@erp/components/ErpRegistry';
 import { HubLink } from '@erp/components/HubParts';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 
@@ -26,6 +28,7 @@ export function PeopleScreens({
   readonly departmentCount: number | undefined;
 }) {
   const can = useErpCan();
+  const on = useBackendModuleOn();
   return (
     <OverviewLinks label="People screens">
       <HubLink
@@ -83,6 +86,14 @@ export function PeopleScreens({
         hint="Departments, managers, headcount"
         meta={departmentCount === undefined ? undefined : formatCount(departmentCount)}
       />
+      {on('pos') && can('pos:manage') && (
+        <HubLink
+          to={erpModulePath('pos', 'staff')}
+          icon={StoreIcon}
+          title="Till staff & PINs"
+          hint="Manage staff access to the till"
+        />
+      )}
       <HubLink
         to={erpModulePath('hr', 'me')}
         icon={CircleUserIcon}

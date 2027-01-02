@@ -41,6 +41,12 @@ type ProcessSaleRequest struct {
 	// bound to the session and the manual discount) for a manual discount above
 	// the cashier's cap.
 	DiscountApprovalToken string `json:"discount_approval_token,omitempty"`
+	// TaxExemptOverride exempts the entire sale from tax when approved by a
+	// manager PIN/token (approval.ActionTaxExemptOverride) with a reason.
+	TaxExemptOverride      bool   `json:"tax_exempt_override,omitempty"`
+	TaxExemptReason        string `json:"tax_exempt_reason,omitempty"`
+	TaxExemptCertificate   string `json:"tax_exempt_certificate,omitempty"`
+	TaxExemptApprovalToken string `json:"tax_exempt_approval_token,omitempty"`
 	// GiftCards are the cards the sale redeems: [{card_id, amount}], amounts
 	// in whole cents. GiftCardTokens maps each card_id to the redemption
 	// token its PIN check (POST /giftcards/verify) returned.
@@ -165,6 +171,11 @@ type ProcessSaleItem struct {
 	// IsServiceCharge marks the line the server adds for the sale's service
 	// charge; a request never sends one.
 	IsServiceCharge bool `json:"is_service_charge,omitempty"`
+	// IsCustom marks an ad-hoc non-inventory misc/open-price line rung up at
+	// the till (e.g. alteration, delivery fee, unlisted item). Taxable defaults
+	// to true when nil; false exempts that line from tax.
+	IsCustom bool  `json:"is_custom,omitempty"`
+	Taxable  *bool `json:"taxable,omitempty"`
 }
 
 // SaleLineTax is one tax rule's part of a sale line's tax.

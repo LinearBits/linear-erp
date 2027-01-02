@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Btn, chromeText, cn, Skeleton } from '@linearbits/sdk/ui';
 import { NO_PICKS, type LinePicks } from '@erp/kit/trackingPicks';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { LoadFailed } from '@erp/components/HubParts';
 import { TrackingPicker } from '@erp/components/SellableTracking';
-import { Sheet } from '@erp/components/Sheet';
 import type { CartLine } from '../lib/cart';
 import { errorText } from '../lib/errors';
 import { lookupCode } from '../lib/posApi';
@@ -57,8 +57,10 @@ export function UnitsSheet({
   };
   useWedgeScanner((code) => void onScan(code), serials);
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       title={serials ? `Serial numbers of ${line.name}` : `Batches of ${line.name}`}
       subtitle={
@@ -120,6 +122,6 @@ export function UnitsSheet({
           {notice}
         </p>
       )}
-    </Sheet>
+    </ErpDialog>
   );
 }

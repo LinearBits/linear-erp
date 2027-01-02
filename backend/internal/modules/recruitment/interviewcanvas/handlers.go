@@ -1,6 +1,7 @@
 package interviewcanvas
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -90,6 +91,46 @@ func (h *Handler) MountAuthed(r chi.Router) {
 		r.With(h.requirePermission(plugincaps.ActionEdit)).Post("/sessions/{id}/end", h.EndSession)
 		r.With(h.requirePermission(plugincaps.ActionEdit)).Post("/sessions/{id}/reopen", h.ReopenSession)
 		r.With(h.requirePermission(plugincaps.ActionEdit)).Post("/sessions/{id}/rotate-token", h.RotateToken)
+		r.With(h.requirePermission(plugincaps.ActionView)).Post("/ws-ticket", h.IssueWSTicket)
+	})
+}
+
+// IssueWSTicket handles POST /interview-canvas/ws-ticket for cookie- and bearer-authenticated
+// interviewers so browser sessions can authenticate the WebSocket handshake via a short-lived ticket.
+func (h *Handler) IssueWSTicket(w http.ResponseWriter, r *http.Request) {
+	logging.SetRequestLogTarget(r.Context(), "recruitment", "interview_canvas_ws_ticket")
+	var raw string
+	const bearer = "Bearer "
+	if header := r.Header.Get("Authorization"); len(header) > len(bearer) && strings.EqualFold(header[:len(bearer)], bearer) {
+		raw = strings.TrimSpace(header[len(bearer):])
+	}
+	if raw == "" {
+		claims := platformhttp.UserFromContext(r.Context())
+		if claims == nil {
+			platformhttp.RespondError(w, r, apperr.Unauthorized("not authenticated"))
+			return
+		}
+		if h.jwt == nil {
+			platformhttp.RespondError(w, r, apperr.ServiceUnavailable("websocket auth not available"))
+			return
+		}
+		wsClaims := *claims
+		wsClaims.ID = ""
+		var err error
+		raw, err = h.jwt.GenerateTokenFromClaimsWithTTL(&wsClaims, time.Minute)
+		if err != nil {
+			platformhttp.RespondError(w, r, apperr.Internal("failed to issue websocket token", err))
+			return
+		}
+	}
+	ticket, exp := platformhttp.IssueWSTicket(raw)
+	if ticket == "" {
+		platformhttp.RespondError(w, r, apperr.ServiceUnavailable("could not issue a websocket ticket"))
+		return
+	}
+	platformhttp.RespondJSON(w, http.StatusOK, map[string]any{
+		"ticket":     ticket,
+		"expires_at": exp.UTC().Format(time.RFC3339),
 	})
 }
 
@@ -128,6 +169,10 @@ func (h *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
 	scope := tenant.FromContext(r.Context())
 	if scope.TenantID == "" {
 		platformhttp.RespondError(w, r, apperr.BadRequest("tenant context required"))
+		return
+	}
+	if strings.TrimSpace(scope.CompanyID) == "" {
+		platformhttp.RespondError(w, r, apperr.BadRequest("company context required"))
 		return
 	}
 	jobApplicationID := strings.TrimSpace(body.JobApplicationID)
@@ -235,6 +280,18 @@ func (h *Handler) UpdateSession(w http.ResponseWriter, r *http.Request) {
 		platformhttp.RespondError(w, r, apperr.BadRequest("notes too long"))
 		return
 	}
+	if err := validateJSONShape(body.Canvas, false, "canvas must be a JSON object"); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	if err := validateJSONShape(body.Questions, true, "questions must be a JSON array"); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
+	if err := validateJSONShape(body.Rubric, true, "rubric must be a JSON array"); err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
 	patch := UpdatePatch{
 		Canvas:           body.Canvas,
 		Questions:        body.Questions,
@@ -330,6 +387,28 @@ func (h *Handler) GetPublicSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	platformhttp.RespondJSON(w, http.StatusOK, toPublicDTO(row))
+}
+
+func validateJSONShape(raw json.RawMessage, wantArray bool, msg string) error {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 {
+		return nil
+	}
+	if bytes.Equal(trimmed, []byte("null")) {
+		return apperr.BadRequest(msg)
+	}
+	if wantArray {
+		var dst []any
+		if err := json.Unmarshal(trimmed, &dst); err != nil {
+			return apperr.BadRequest(msg)
+		}
+		return nil
+	}
+	var dst map[string]any
+	if err := json.Unmarshal(trimmed, &dst); err != nil {
+		return apperr.BadRequest(msg)
+	}
+	return nil
 }
 
 /* ------------------------------------------------------------------ */

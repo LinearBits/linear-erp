@@ -141,6 +141,19 @@ afterEach(() => {
 });
 
 describe('ProcurementHubPage', () => {
+  it('keeps one purchase and reorder command alongside the other purchasing shortcuts', () => {
+    renderHub();
+    expect(screen.getByRole('link', { name: 'New purchase order' }).getAttribute('href')).toBe(
+      '/erp/purchasing/new-order',
+    );
+    expect(screen.getByRole('link', { name: 'Reorder suggestions' }).getAttribute('href')).toBe(
+      '/erp/purchasing/reorder',
+    );
+    expect(screen.getByRole('link', { name: 'New RFQ' }).getAttribute('href')).toBe(
+      '/erp/purchasing/new-rfq',
+    );
+  });
+
   it('filters the board and list by stage and delivery and exports just the visible orders', async () => {
     const today = localIsoDay();
     mocks.orders = [

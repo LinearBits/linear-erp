@@ -38,9 +38,6 @@ func reservationHoldsTable(status string) bool {
 	return false
 }
 
-// checkTableAvailability rejects a booking whose party does not fit the
-// table layout's seat capacity, or whose table layout is already fully booked
-// (table_count tables, at least one) at any moment the party would sit there.
 func (s *Service) checkTableAvailability(ctx context.Context, id string, data map[string]any) error {
 	if data == nil {
 		return nil
@@ -192,15 +189,16 @@ func (s *Service) PrepareReservationUpdate(ctx context.Context, stored, patch ma
 		switch depositStatus(merged) {
 		case depositDue:
 			patch["deposit_status"], patch["deposit_amount"] = nil, nil
+			merged["deposit_status"], merged["deposit_amount"] = nil, nil
 		case depositHeld:
 			// With Sales off it stays held, and can be returned once it is on.
 			if _, on, err := pluginkit.ResolveOptional(ctx, s.deps.Registry, pluginkit.VisitDepositsCapability); err != nil {
 				return err
 			} else if on {
 				patch["deposit_status"] = depositUsed
+				merged["deposit_status"] = depositUsed
 			}
 		}
-		return nil
 	}
 	for _, field := range []string{"table_layout_id", "reservation_time", "party_size"} {
 		if v, ok := patch[field]; ok && !sameSlotValue(v, stored[field]) {
@@ -254,14 +252,17 @@ func (s *Service) BeforeUpdateReservation(ctx context.Context, id string, data m
 			return err
 		}
 	}
-	// Seating a waiting party gives it its table and completes it in one save.
-	// Recording a completion makes no claim of its own, so the table is checked
-	// as the booking stood: the party must fit a table that is free there.
-	if strings.EqualFold(strings.TrimSpace(conv.AsString(merged["status"])), "completed") &&
-		reservationHoldsTable(conv.AsString(stored["status"])) &&
-		!sameSlotValue(stored["table_layout_id"], merged["table_layout_id"]) {
+	// Completing a booking without changing its slot is not a new table claim.
+	// Changing table, time, or party size while seating/editing checks table availability.
+	slotChanged := !sameSlotValue(stored["table_layout_id"], merged["table_layout_id"]) ||
+		!sameSlotValue(stored["reservation_time"], merged["reservation_time"]) ||
+		!sameSlotValue(stored["party_size"], merged["party_size"])
+	if strings.EqualFold(strings.TrimSpace(conv.AsString(merged["status"])), "completed") {
+		if !slotChanged {
+			return nil
+		}
 		seated := maps.Clone(merged)
-		seated["status"] = stored["status"]
+		seated["status"] = "confirmed"
 		return s.checkTableAvailability(ctx, id, seated)
 	}
 	return s.checkTableAvailability(ctx, id, merged)

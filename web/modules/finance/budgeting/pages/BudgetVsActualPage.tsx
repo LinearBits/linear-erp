@@ -10,6 +10,7 @@ import {
   WalletIcon,
 } from 'lucide-react';
 import { announce } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { countOf, currencyMinorUnits, formatCount, formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
@@ -20,6 +21,7 @@ import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/C
 import { DataTable } from '@erp/components/DataTable';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { useListCursor } from '@erp/components/pageKeys';
@@ -80,7 +82,7 @@ export default function BudgetVsActualPage() {
   const decimals = currencyMinorUnits(currency);
   const navigate = useNavigate();
   const money = useCallback((value: number) => formatMoney(value, currency), [currency]);
-  const thisYear = new Date().getFullYear();
+  const thisYear = Number(localIsoDay().slice(0, 4));
   const [rawYear, setRawYear] = useQueryParam('year', '');
   const [budget, setBudget] = useQueryParam('budget', '');
   const [orders, setOrders] = useQueryParam('orders', '');
@@ -126,6 +128,8 @@ export default function BudgetVsActualPage() {
         show,
         query: shownQuery,
         unusedHidden: !showUnused,
+        budgetName: budget ? budgets.get(budget) : undefined,
+        ordersOnly: orders === '1',
       })
     : undefined;
   const openLine = useCallback(
@@ -154,6 +158,15 @@ export default function BudgetVsActualPage() {
       description="Each approved budget line against what the ledger shows for its account over its period, and what purchase orders have committed."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'budgeting.overage_policy',
+              title: 'Budget overage policy',
+            }}
+          >
+            Overage policy flow
+          </LogicFlowButton>
           <ButtonLink size="sm" variant="quiet" to={budgetingPath('budgets')}>
             Budgets
           </ButtonLink>

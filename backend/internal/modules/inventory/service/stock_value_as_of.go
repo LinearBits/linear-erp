@@ -299,7 +299,7 @@ var inventoryAccountNames = map[string]string{
 // with the ledger balance of the account each symbol posts to at the end of
 // asOf. nil when finance is not in use or the caller may not see the ledger.
 func (s *DefaultService) stockValueAccounts(ctx context.Context, scope tenant.ResolvedScope, asOf string, stock map[string]float64, decimals int) ([]types.StockValueAccount, error) {
-	if s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "journalentry", plugincaps.ActionView) != nil {
+	if s.auth != nil && s.auth.CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), "journalentry", plugincaps.ActionView) != nil {
 		//nolint:nilerr // intentional fallback/not-found return
 		return nil, nil
 	}

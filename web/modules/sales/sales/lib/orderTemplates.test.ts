@@ -36,7 +36,11 @@ const lay = (
     allowed: () => true,
     today: TODAY,
   });
-const context = { refLabels: new Map([['c1', 'Northwind']]), fallbackCurrency: 'USD' };
+const context = {
+  refLabels: new Map([['c1', 'Northwind']]),
+  fallbackCurrency: 'USD',
+  today: TODAY,
+};
 
 describe('documents to start from', () => {
   it('name fields and choices their document has, and sell only in words on an invoice', () => {

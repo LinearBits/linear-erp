@@ -170,7 +170,7 @@ export default function SupportDeskPage() {
   const now = useNow();
 
   const entity = kind?.entity ?? 'Ticket';
-  const fields = kind ? supportFields(kind) : [];
+  const fields = kind ? [...supportFields(kind), 'updated_at', 'raw_payload'] : [];
   const active = useReviewResource(kind ? `entity:${entity}:desk:active` : null, (signal) =>
     listEntities(entity, {
       size: ACTIVE_LIMIT,

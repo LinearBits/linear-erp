@@ -70,4 +70,39 @@ describe('PosSecurityPanel', () => {
     await waitFor(() => expect(leaving()).toBe(false));
     expect((await days()).value).toBe('14');
   });
+
+  it('uses "any" mode, validates TTL and CIDR format, and syncs draft with server response', async () => {
+    vi.mocked(fetchPosSecurityPolicy).mockResolvedValue({
+      pairingMode: 'any',
+      deviceTtlDays: 30,
+      allowedCidrs: [],
+      fingerprintRequired: false,
+    });
+    show();
+    const select = (await screen.findByLabelText(/How a till is paired/)) as HTMLSelectElement;
+    expect(select.value).toBe('any');
+
+    fireEvent.change(await days(), { target: { value: '0' } });
+    fireEvent.submit((await days()).closest('form')!);
+    expect(await screen.findByText(/whole number of days from 1 to 3650/)).toBeTruthy();
+    expect(updatePosSecurityPolicy).not.toHaveBeenCalled();
+
+    fireEvent.change(await days(), { target: { value: '400' } });
+    const cidrs = screen.getByLabelText(/Allowed networks/);
+    fireEvent.change(cidrs, { target: { value: '192.168.1.10' } });
+    fireEvent.submit((await days()).closest('form')!);
+    expect(await screen.findByText(/Use CIDR notation with a mask/)).toBeTruthy();
+    expect(updatePosSecurityPolicy).not.toHaveBeenCalled();
+
+    fireEvent.change(cidrs, { target: { value: '192.168.1.10/32' } });
+    vi.mocked(updatePosSecurityPolicy).mockResolvedValue({
+      pairingMode: 'any',
+      deviceTtlDays: 365,
+      allowedCidrs: ['192.168.1.10/32'],
+      fingerprintRequired: false,
+    });
+    fireEvent.submit((await days()).closest('form')!);
+    await waitFor(() => expect(updatePosSecurityPolicy).toHaveBeenCalled());
+    expect((await days()).value).toBe('365');
+  });
 });

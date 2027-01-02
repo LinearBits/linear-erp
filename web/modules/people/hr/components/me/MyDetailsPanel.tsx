@@ -57,6 +57,7 @@ export function MyDetailsPanel({ profile }: { readonly profile: MyProfile }) {
             autoComplete="tel"
             value={phone}
             maxLength={32}
+            disabled={saving}
             onChange={(e) => {
               setPhone(e.target.value);
               setSaved(false);
@@ -69,6 +70,7 @@ export function MyDetailsPanel({ profile }: { readonly profile: MyProfile }) {
               autoComplete="off"
               value={emergencyName}
               maxLength={200}
+              disabled={saving}
               onChange={(e) => {
                 setEmergencyName(e.target.value);
                 setSaved(false);
@@ -81,6 +83,7 @@ export function MyDetailsPanel({ profile }: { readonly profile: MyProfile }) {
               autoComplete="off"
               value={emergencyPhone}
               maxLength={32}
+              disabled={saving}
               onChange={(e) => {
                 setEmergencyPhone(e.target.value);
                 setSaved(false);
@@ -92,7 +95,7 @@ export function MyDetailsPanel({ profile }: { readonly profile: MyProfile }) {
           <p className={cn(chromeText.xs, 'flex-1 text-ink3')}>
             HR keeps your job, pay and bank details.
           </p>
-          <Btn type="submit" variant="primary" disabled={!changed} loading={saving}>
+          <Btn type="submit" variant="primary" disabled={!changed || saving} loading={saving}>
             Save
           </Btn>
         </div>

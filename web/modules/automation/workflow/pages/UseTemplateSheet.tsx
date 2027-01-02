@@ -43,6 +43,7 @@ export function UseTemplateSheet({
   return (
     <Sheet
       open
+      size="lg"
       onClose={onClose}
       title={`Use “${template.name}”`}
       subtitle="It makes a workflow of your own that you can change. It starts turned off."

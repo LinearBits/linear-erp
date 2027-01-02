@@ -19,6 +19,7 @@ const DECIDED_BEFORE = 'superseded';
 
 /** The versions of a rule: what each changed, writing on from one, and having one decide again. */
 export function RevisionsTab({
+  ruleKey,
   versions,
   read,
   words,
@@ -30,6 +31,7 @@ export function RevisionsTab({
   mayPublish,
   actions,
 }: {
+  readonly ruleKey?: string | undefined;
   /** Undefined until they are read. */
   readonly versions: readonly WorkflowRevision[] | undefined;
   readonly read: ReadState;
@@ -124,6 +126,7 @@ export function RevisionsTab({
         )}
       </ReadGate>
       <LogicRevisionDiffSheet
+        ruleKey={ruleKey}
         revision={compared}
         earlier={earlier}
         words={words}

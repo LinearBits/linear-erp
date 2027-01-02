@@ -57,6 +57,7 @@ describe('RepeatInvoiceButton', () => {
     const day = addDays(localIsoDay(), 10);
     fireEvent.change(screen.getByLabelText(/First new invoice/), { target: { value: day } });
     fireEvent.change(screen.getByLabelText('Repeats'), { target: { value: 'quarterly' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Delivery/ }));
     fireEvent.click(screen.getByLabelText(/Email each one/));
     submit();
     await waitFor(() => expect(push).toHaveBeenCalledWith('The invoice now repeats', 'success'));
@@ -75,6 +76,7 @@ describe('RepeatInvoiceButton', () => {
   it('does not email drafts', async () => {
     invoke.mockResolvedValue({ id: 's-1' });
     open();
+    fireEvent.click(screen.getByRole('button', { name: /Next: Delivery/ }));
     fireEvent.click(screen.getByLabelText(/Email each one/));
     fireEvent.click(screen.getByLabelText(/Issue each invoice/));
     expect((screen.getByLabelText(/Email each one/) as HTMLInputElement).disabled).toBe(true);

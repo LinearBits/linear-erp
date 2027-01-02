@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, ChevronRightIcon, Undo2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, focusRing, TextArea, useToast } from '@linearbits/sdk/ui';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { ConfirmDialog } from '@erp/components/Sheet';
 import { Timestamp } from '@erp/components/Timestamp';
@@ -19,7 +20,13 @@ import { errorMessage } from '../lib/workflowApi';
 import { useLogicStudioReads } from './useLogicStudioReads';
 
 /** The change against what decides now, or the whole rule where nothing does. */
-function WhatWouldChange({ change }: { readonly change: PendingRuleChange }) {
+function WhatWouldChange({
+  change,
+  title,
+}: {
+  readonly change: PendingRuleChange;
+  readonly title: string;
+}) {
   const { bundle, guide, hook, words, running } = useLogicStudioReads(change.ruleKey, {
     versions: false,
     runs: false,
@@ -29,8 +36,27 @@ function WhatWouldChange({ change }: { readonly change: PendingRuleChange }) {
   const decides = !running?.example && (before?.tables.length ?? 0) > 0;
   const known = words !== undefined && (bundle.data === null || before !== undefined);
   const read = !words ? (bundle.error || !hook ? bundle : guide) : (running?.read ?? bundle);
+  const afterDoc = after.tables[0]?.content;
+  const beforeDoc = before && decides ? before.tables[0]?.content : undefined;
   return (
     <ReadGate read={read} ready={known} what="what would change">
+      {afterDoc !== undefined && (
+        <div className="mb-2">
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: change.ruleKey,
+              title,
+              content: afterDoc,
+              contentLabel: 'Proposed',
+              compareContent: beforeDoc,
+              compareLabel: 'Current',
+            }}
+          >
+            {beforeDoc !== undefined ? 'Compare on canvas' : 'View on canvas'}
+          </LogicFlowButton>
+        </div>
+      )}
       {words &&
         (before && decides ? (
           <RuleChangeList
@@ -171,7 +197,7 @@ export function LogicWaitingChange({
       </button>
       {open && (
         <div className="ps-5">
-          <WhatWouldChange change={change} />
+          <WhatWouldChange change={change} title={title} />
         </div>
       )}
       {mine ? (

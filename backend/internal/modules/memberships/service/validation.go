@@ -47,21 +47,8 @@ func NormalizeMemberCreate(ctx context.Context, data map[string]any) error {
 
 	entityplugin.NormalizeNullableString(data, "member_number")
 
-	if val, ok := data["joined_at"]; ok {
-		if joinedAt := strings.TrimSpace(conv.AsString(val)); joinedAt == "" {
-			data["joined_at"] = nil
-		} else {
-			data["joined_at"] = joinedAt
-		}
-	}
-
-	if val, ok := data["expires_at"]; ok {
-		if expiresAt := strings.TrimSpace(conv.AsString(val)); expiresAt == "" {
-			data["expires_at"] = nil
-		} else {
-			data["expires_at"] = expiresAt
-		}
-	}
+	normalizeMemberDateField(data, "joined_at")
+	normalizeMemberDateField(data, "expires_at")
 
 	if email := strings.TrimSpace(conv.AsString(data["email"])); email != "" {
 		data["email"] = strings.ToLower(email)
@@ -78,22 +65,76 @@ func NormalizeMemberCreate(ctx context.Context, data map[string]any) error {
 	return CheckMemberDates(ctx, data)
 }
 
+func normalizeMemberDateField(data map[string]any, field string) {
+	val, ok := data[field]
+	if !ok {
+		return
+	}
+	switch v := val.(type) {
+	case time.Time:
+		if v.IsZero() {
+			data[field] = nil
+		}
+		return
+	case *time.Time:
+		if v == nil || v.IsZero() {
+			data[field] = nil
+		} else {
+			data[field] = *v
+		}
+		return
+	}
+	if trimmed := strings.TrimSpace(conv.AsString(val)); trimmed == "" {
+		data[field] = nil
+	} else {
+		data[field] = trimmed
+	}
+}
+
+func memberDateLocation(val any, fallback *time.Location) *time.Location {
+	switch v := val.(type) {
+	case time.Time:
+		if !v.IsZero() {
+			return v.Location()
+		}
+	case *time.Time:
+		if v != nil && !v.IsZero() {
+			return v.Location()
+		}
+	}
+	if stored, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(conv.AsString(val))); err == nil {
+		return stored.Location()
+	}
+	return fallback
+}
+
+func memberDateInstant(val any, zone *time.Location) (time.Time, bool) {
+	switch v := val.(type) {
+	case time.Time:
+		if !v.IsZero() {
+			return v, true
+		}
+		return time.Time{}, false
+	case *time.Time:
+		if v != nil && !v.IsZero() {
+			return *v, true
+		}
+		return time.Time{}, false
+	}
+	return memberInstant(strings.TrimSpace(conv.AsString(val)), zone)
+}
+
 // CheckMemberDates refuses an expiry before the join date (the database's
 // members_customer_lifecycle_chk). An update runs it on the stored member
 // merged with the patch, which may carry one of the two dates.
 func CheckMemberDates(_ context.Context, data map[string]any) error {
-	joinedRaw := strings.TrimSpace(conv.AsString(data["joined_at"]))
-	expiresRaw := strings.TrimSpace(conv.AsString(data["expires_at"]))
 	// The database reads a value without an offset in its session time zone:
 	// the offset a stored value comes back with.
 	zone := time.UTC
-	for _, raw := range []string{joinedRaw, expiresRaw} {
-		if stored, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-			zone = stored.Location()
-		}
-	}
-	joined, hasJoined := memberInstant(joinedRaw, zone)
-	expires, hasExpiry := memberInstant(expiresRaw, zone)
+	zone = memberDateLocation(data["joined_at"], zone)
+	zone = memberDateLocation(data["expires_at"], zone)
+	joined, hasJoined := memberDateInstant(data["joined_at"], zone)
+	expires, hasExpiry := memberDateInstant(data["expires_at"], zone)
 	if hasJoined && hasExpiry && expires.Before(joined) {
 		return apperr.Validation("expires_at must be on or after joined_at")
 	}
@@ -122,8 +163,8 @@ func NormalizeMemberUpdate(_ context.Context, data map[string]any) error {
 		return err
 	}
 	entityplugin.NormalizeNullableString(data, "membership_tier_id")
-	entityplugin.NormalizeNullableString(data, "joined_at")
-	entityplugin.NormalizeNullableString(data, "expires_at")
+	normalizeMemberDateField(data, "joined_at")
+	normalizeMemberDateField(data, "expires_at")
 	entityplugin.NormalizeNullableString(data, "member_number")
 	entityplugin.NormalizeNullableStringCase(data, "email", true)
 	entityplugin.NormalizeNullableString(data, "phone")

@@ -96,6 +96,9 @@ func ValidateSeedFiles(seedDataDir string, profile string) error {
 	if err := validateSeedFileCoverage(seedDataDir, profile); err != nil {
 		return err
 	}
+	if err := validateCatalogAndStaffQuality(seedDataDir, profile); err != nil {
+		return err
+	}
 	return validateSeedReferentialIntegrity(seedDataDir, profile)
 }
 

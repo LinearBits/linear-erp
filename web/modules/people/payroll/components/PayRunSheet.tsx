@@ -126,6 +126,7 @@ export function PayRunSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={`Pay employees: ${runName}`}
@@ -149,72 +150,83 @@ export function PayRunSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        {unpaidError ? (
-          <LoadFailed
-            bare
-            title="Could not load who is still to be paid."
-            error={unpaidError}
-            onRetry={unpaid.reload}
-          />
-        ) : !unpaid.data ? (
-          <Skeleton ariaLabel="Loading who is still to be paid" className="h-24 w-full" />
-        ) : people.length === 0 ? (
-          <p className={cn(chromeText.sm, 'text-ink2')}>
-            Nobody is owed money. This marks the remaining payslips as paid.
-          </p>
-        ) : (
-          <fieldset className="flex flex-col gap-2 border-0 p-0" disabled={paying}>
-            <legend className={cn(chromeText.xs, 'pb-1 font-medium text-ink2')}>
-              {`Who is paid now (${formatCount(chosen.length)} of ${formatCount(people.length)})`}
-            </legend>
-            {unpaid.data.withoutAccount.length > 0 && unpaid.data.transfers.length > 0 && (
-              <Segments
-                label="Choose who is paid"
-                options={GROUPS}
-                value={group}
-                disabled={paying}
-                onChange={pick}
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-5',
+            (unpaidError || !unpaid.data || people.length > 0) && 'lg:grid-cols-2 lg:items-start',
+          )}
+        >
+          <div className="min-w-0">
+            {unpaidError ? (
+              <LoadFailed
+                bare
+                title="Could not load who is still to be paid."
+                error={unpaidError}
+                onRetry={unpaid.reload}
               />
-            )}
-            <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
-              {people.map((person) => (
-                <label
-                  key={person.payslipId}
-                  className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}
-                >
-                  <input
-                    type="checkbox"
-                    checked={!skipped.has(person.payslipId)}
-                    aria-invalid={invalid === 'people' || undefined}
-                    onChange={() => {
-                      setInvalid(null);
-                      setSkipped((prior) => {
-                        const next = new Set(prior);
-                        if (!next.delete(person.payslipId)) next.add(person.payslipId);
-                        return next;
-                      });
-                    }}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{person.name}</span>
-                    <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                      {person.account
-                        ? [person.bank, person.account].filter(Boolean).join(' · ')
-                        : 'No bank account'}
-                    </span>
-                  </span>
-                  <span className="erp-num">{money(person.amount)}</span>
-                </label>
-              ))}
-            </div>
-            {invalid === 'people' && (
-              <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                Choose at least one person.
+            ) : !unpaid.data ? (
+              <Skeleton ariaLabel="Loading who is still to be paid" className="h-24 w-full" />
+            ) : people.length === 0 ? (
+              <p className={cn(chromeText.sm, 'text-ink2')}>
+                Nobody is owed money. This marks the remaining payslips as paid.
               </p>
+            ) : (
+              <fieldset className="flex flex-col gap-2 border-0 p-0" disabled={paying}>
+                <legend className={cn(chromeText.xs, 'pb-1 font-medium text-ink2')}>
+                  {`Who is paid now (${formatCount(chosen.length)} of ${formatCount(people.length)})`}
+                </legend>
+                {unpaid.data.withoutAccount.length > 0 && unpaid.data.transfers.length > 0 && (
+                  <Segments
+                    label="Choose who is paid"
+                    options={GROUPS}
+                    value={group}
+                    disabled={paying}
+                    onChange={pick}
+                  />
+                )}
+                <div className="flex max-h-96 flex-col gap-1 overflow-y-auto">
+                  {people.map((person) => (
+                    <label
+                      key={person.payslipId}
+                      className={cn(chromeText.sm, 'flex items-center gap-2 text-ink')}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={!skipped.has(person.payslipId)}
+                        aria-invalid={invalid === 'people' || undefined}
+                        onChange={() => {
+                          setInvalid(null);
+                          setSkipped((prior) => {
+                            const next = new Set(prior);
+                            if (!next.delete(person.payslipId)) next.add(person.payslipId);
+                            return next;
+                          });
+                        }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{person.name}</span>
+                        <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                          {person.account
+                            ? [person.bank, person.account].filter(Boolean).join(' · ')
+                            : 'No bank account'}
+                        </span>
+                      </span>
+                      <span className="erp-num">{money(person.amount)}</span>
+                    </label>
+                  ))}
+                </div>
+                {invalid === 'people' && (
+                  <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                    Choose at least one person.
+                  </p>
+                )}
+              </fieldset>
             )}
-          </fieldset>
-        )}
-        <PaymentFields payment={payment} disabled={paying} />
+          </div>
+          <div className="min-w-0">
+            <PaymentFields payment={payment} disabled={paying} />
+          </div>
+        </div>
       </form>
       {prompt}
     </Sheet>

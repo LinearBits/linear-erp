@@ -245,4 +245,26 @@ describe('Clocking in at the locked till', () => {
     lock();
     expect(screen.queryByRole('button', { name: 'Clock in' })).toBeNull();
   });
+
+  it('switches from Quick PIN to badge mode when a wedge badge scan arrives', async () => {
+    cashierPinLogin.mockResolvedValue({ userId: 'u-karim' });
+    render(
+      <TerminalLock
+        register="Register 1"
+        cashiers={staff}
+        loading={false}
+        problem={null}
+        onRefresh={vi.fn()}
+        onSignedIn={onSignedIn}
+        quickPinEnabled
+      />,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: /Quick PIN/ }));
+    scan('7788001');
+    typePin('1234');
+    fireEvent.click(unlock());
+    await waitFor(() =>
+      expect(cashierPinLogin).toHaveBeenCalledWith({ pin: '1234', badgeId: '7788001' }),
+    );
+  });
 });

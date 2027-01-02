@@ -6,6 +6,7 @@ import { ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { Sheet } from '@erp/components/Sheet';
 import { Segments } from '@erp/components/Segments';
 import { previewBasis, type CommissionPreview, type SimulatedChannel } from '../lib/preview';
@@ -72,7 +73,10 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
       </Btn>
       <Sheet
         open={open}
-        onClose={() => setOpen(false)}
+        size="lg"
+        onClose={() => {
+          if (!busy) setOpen(false);
+        }}
         title="Commission simulator"
         subtitle="Preview the commission rule and payout for a sale or an invoice."
         footer={
@@ -80,7 +84,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             <Btn variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               Close
             </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
+            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready || busy}>
               {busy ? 'Calculating…' : 'Preview payout'}
             </Btn>
           </>
@@ -91,17 +95,22 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             label="What was sold through"
             options={CHANNELS}
             value={channel}
+            disabled={busy}
             onChange={setChannel}
           />
-          <Field label="Employee" required>
-            <RefPicker
-              entity="Employee"
-              name="comm_emp"
-              label="Employee"
-              value={employeeId}
-              onChange={setEmployeeId}
-            />
-          </Field>
+          <div inert={busy || undefined}>
+            <Field label="Employee" required>
+              <RefPicker
+                entity="Employee"
+                name="comm_emp"
+                label="Employee"
+                value={employeeId}
+                onChange={(id) => {
+                  if (!busy) setEmployeeId(id);
+                }}
+              />
+            </Field>
+          </div>
           <Field
             label={channel === 'invoice' ? 'Invoice total before tax' : 'Pre-tax sale total'}
             required
@@ -112,6 +121,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
               min="0"
               step="any"
               value={saleTotal}
+              disabled={busy}
               onChange={(e) => setSaleTotal(e.target.value)}
             />
           </Field>
@@ -129,10 +139,24 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <ButtonLink to={ruleStudioPath('commissions.calculate')}>
+            <LogicFlowButton
+              target={{ kind: 'rule', id: 'commissions.calculate', title: 'Commission rule' }}
+            >
+              Commission rule flow
+            </LogicFlowButton>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'commissions.clawback_policy',
+                title: 'Clawback policy',
+              }}
+            >
+              Clawback flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.calculate')}>
               Edit commission rule
             </ButtonLink>
-            <ButtonLink to={ruleStudioPath('commissions.clawback_policy')}>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('commissions.clawback_policy')}>
               Edit clawback policy
             </ButtonLink>
           </div>

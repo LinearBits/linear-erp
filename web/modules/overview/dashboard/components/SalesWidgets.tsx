@@ -8,7 +8,7 @@ import {
   StoreIcon,
   WalletIcon,
 } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -31,7 +31,6 @@ import type { WidgetSpan } from '../lib/dashboardLayout';
 import { peakPoint, salesReportLink } from '../lib/dashboardWidgets';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { SPAN_CLASS, WidgetFrame } from '@erp/components/customWidgets/WidgetFrame';
-import { NoSalesInPeriod } from '@erp/components/customWidgets/WidgetStates';
 import { WIDGET_ICONS } from './widgetIcons';
 
 /** What every sales widget reads: the shaped period and the viewer's display choices. */
@@ -58,18 +57,25 @@ export interface CompareRead {
 export interface SalesWidgetProps {
   readonly ctx: SalesContext;
   readonly span: WidgetSpan;
+  readonly offerLonger?: boolean;
 }
 
-const HEADLINE = 'text-[length:var(--fs-2xl)] leading-tight font-semibold tabular-nums';
+const HEADLINE = 'erp-widget-value';
 
 /** "No sales in this period", offering the next longer period when there is one. */
-function QuietPeriod({ ctx }: { readonly ctx: SalesContext }) {
-  const next = longerPeriod(ctx.period);
+function QuietPeriod({ ctx, offerLonger }: Pick<SalesWidgetProps, 'ctx' | 'offerLonger'>) {
+  const next = offerLonger ? longerPeriod(ctx.period) : null;
   return (
-    <NoSalesInPeriod
-      longerLabel={next ? dashboardPeriod(next).label : undefined}
-      onLonger={next ? () => ctx.setPeriod(next) : undefined}
-    />
+    <div className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+      <span>
+        No sales<span className="@max-[20rem]/widget:sr-only"> in this period</span>
+      </span>
+      {next && (
+        <Btn size="sm" variant="ghost" onClick={() => ctx.setPeriod(next)}>
+          Show {dashboardPeriod(next).label}
+        </Btn>
+      )}
+    </div>
   );
 }
 
@@ -87,10 +93,10 @@ export function NoSalesYet() {
       )}
     >
       <EmptyState
-        className="py-10"
+        className="py-2.5"
         icon={<ShoppingCartIcon />}
         title="No sales yet"
-        hint="Ring up a sale at the till or record one in Sales. Takings, best sellers and payment methods show up here as soon as the first sale is booked."
+        hint="Your first sale will populate revenue, best sellers and payments."
         action={
           (pos || sales) && (
             <div className="flex flex-wrap justify-center gap-2">
@@ -138,11 +144,12 @@ export function KpiWidget({
   return (
     <ErpStack tight className={cn('min-w-0', SPAN_CLASS.full)}>
       {(view.salesVisible || view.customersVisible || view.ordersVisible || view.stockVisible) && (
-        <KpiRow label="Headline figures">
+        <KpiRow label="Headline figures" className="erp-dashboard-figures">
           {view.salesVisible && (
             <StatTile
               label={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
               icon={WalletIcon}
+              hue="emerald"
               value={money(view.revenue)}
               change={comparisons ? view.growth : undefined}
               changeNote={changeNote}
@@ -156,6 +163,7 @@ export function KpiWidget({
               <StatTile
                 label="Sales"
                 icon={ShoppingCartIcon}
+                hue="sky"
                 value={formatCount(view.salesCount)}
                 hint={windowLabel}
                 change={comparisons ? compare?.countChange : undefined}
@@ -166,6 +174,7 @@ export function KpiWidget({
               <StatTile
                 label="Average sale"
                 icon={ReceiptTextIcon}
+                hue="violet"
                 value={money(view.averageSale)}
                 hint="Per sale, before returns"
                 change={comparisons ? compare?.averageChange : undefined}
@@ -177,6 +186,7 @@ export function KpiWidget({
             <StatTile
               label="Customers"
               icon={StoreIcon}
+              hue="rose"
               value={formatCount(view.customers)}
               hint="On file"
               to={
@@ -190,8 +200,9 @@ export function KpiWidget({
             <StatTile
               label="Open orders"
               icon={LayoutGridIcon}
+              hue="orange"
               value={formatCount(view.pendingOrders)}
-              hint="Pending, confirmed or in progress"
+              hint="Awaiting fulfillment"
               to={
                 on(['sales']) && can('sales_orders:view')
                   ? erpModulePath('sales', 'orders')
@@ -203,8 +214,9 @@ export function KpiWidget({
             <StatTile
               label="Low stock"
               icon={PackageSearchIcon}
+              hue={view.lowStock > 0 ? 'amber' : 'teal'}
               value={formatCount(view.lowStock)}
-              hint={view.lowStock > 0 ? 'Products at or below reorder level' : 'Nothing to reorder'}
+              hint={view.lowStock > 0 ? 'At or below reorder level' : 'Nothing to reorder'}
               tone={view.lowStock > 0 ? 'warn' : 'neutral'}
               to={
                 on(['inventory']) && can('stocklevel:view')
@@ -235,7 +247,7 @@ export function KpiWidget({
   );
 }
 
-export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
+export function RevenueWidget({ ctx, span, offerLonger = true }: SalesWidgetProps) {
   const { view, period, currency, windowLabel, reportLink, charts, comparisons } = ctx;
   const meta = dashboardPeriod(period);
   const money = (value: number) => formatMoney(value, currency);
@@ -243,13 +255,14 @@ export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
   return (
     <WidgetFrame
       icon={WIDGET_ICONS.revenue}
+      hue="emerald"
       title={view.netRevenueAvailable ? 'Net revenue' : 'Sales revenue'}
       span={span}
       meta={windowLabel}
       more={reportLink ? { label: 'Sales report', to: reportLink } : undefined}
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 pb-2">
-        <span className={cn('erp-hero__title', HEADLINE)}>{money(view.revenue)}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
+        <span className={cn(HEADLINE, 'text-[var(--eh-ink)]')}>{money(view.revenue)}</span>
         {comparisons && view.growth !== null && (
           <Chip tone={view.growth >= 0 ? 'good' : 'bad'}>
             {`${formatChange(view.growth)} vs ${meta.previous}`}
@@ -262,14 +275,14 @@ export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
         )}
       </div>
       {charts && !view.trendVisible ? (
-        <p className={cn(chromeText.sm, 'py-4 text-ink3')}>Daily revenue is unavailable.</p>
+        <p className={cn(chromeText.sm, 'text-ink3')}>Daily revenue is unavailable.</p>
       ) : meta.days === 1 && view.salesStatsVisible ? (
-        <p className={cn(chromeText.sm, 'py-4 text-ink3')}>
+        <p className={cn(chromeText.sm, 'text-ink3')}>
           {countOf(view.salesCount, 'sale')} so far today.
-          {charts && ' Pick 7 days or more to see a trend.'}
+          {charts && ' Select 7 days or more for a trend.'}
         </p>
       ) : view.trendVisible && !view.periodActive ? (
-        <QuietPeriod ctx={ctx} />
+        <QuietPeriod ctx={ctx} offerLonger={offerLonger} />
       ) : (
         charts &&
         view.trendVisible && (
@@ -284,8 +297,8 @@ export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
         )
       )}
       {view.trendVisible && view.periodActive && meta.days > 1 && (
-        <details className={cn(chromeText.sm, 'mt-2 text-ink2')}>
-          <summary className="cursor-pointer font-medium">Daily details</summary>
+        <details className={cn(chromeText.sm, 'mt-1 border-t border-border-muted pt-1 text-ink2')}>
+          <summary className="cursor-pointer font-medium hover:text-ink">Daily details</summary>
           <div className="mt-1 max-h-64 overflow-auto">
             <table aria-label="Daily sales details" className="w-full tabular-nums">
               <thead>
@@ -329,7 +342,7 @@ export function RevenueWidget({ ctx, span }: SalesWidgetProps) {
   );
 }
 
-export function SalesCountWidget({ ctx, span }: SalesWidgetProps) {
+export function SalesCountWidget({ ctx, span, offerLonger = true }: SalesWidgetProps) {
   const { view, period, windowLabel, charts } = ctx;
   const meta = dashboardPeriod(period);
   const points = useMemo(() => view.trend.map((p) => ({ ...p, value: p.count })), [view.trend]);
@@ -338,12 +351,13 @@ export function SalesCountWidget({ ctx, span }: SalesWidgetProps) {
     <WidgetFrame
       icon={WIDGET_ICONS['sales-count']}
       title="Sales per day"
+      hue="orange"
       span={span}
       meta={windowLabel}
       more={ctx.reportLink ? { label: 'Sales report', to: ctx.reportLink } : undefined}
     >
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-1 pb-2">
-        <span className={cn(HEADLINE, 'text-ink')}>{formatCount(view.salesCount)}</span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1">
+        <span className={cn(HEADLINE, 'text-[var(--eh-ink)]')}>{formatCount(view.salesCount)}</span>
         {busiest && meta.days > 1 && (
           <span className={cn(chromeText.xs, 'text-ink3')}>
             Busiest {dayLongLabel(busiest.date)} · {formatCount(busiest.value)}
@@ -352,12 +366,10 @@ export function SalesCountWidget({ ctx, span }: SalesWidgetProps) {
       </div>
       {meta.days === 1 ? (
         charts && (
-          <p className={cn(chromeText.sm, 'py-4 text-ink3')}>
-            Pick 7 days or more to see sales day by day.
-          </p>
+          <p className={cn(chromeText.sm, 'text-ink3')}>Select 7 days or more for a trend.</p>
         )
       ) : !view.periodActive ? (
-        <QuietPeriod ctx={ctx} />
+        <QuietPeriod ctx={ctx} offerLonger={offerLonger} />
       ) : (
         charts && (
           <TrendChart

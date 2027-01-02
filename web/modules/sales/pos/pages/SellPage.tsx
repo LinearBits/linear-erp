@@ -6,15 +6,15 @@ import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { isTypingTarget } from '@erp/components/pageKeys';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
-import { CartPanel } from '../components/CartPanel';
-import { OnlineOrdersButton, OnlineOrdersWaiting } from '../components/OnlineOrderNotes';
+import { OnlineOrdersWaiting } from '../components/OnlineOrderNotes';
 import { OrderHead } from '../components/OrderHead';
 import { ProductSearch } from '../components/ProductSearch';
-import { RegisterBar, type RegisterStation } from '../components/RegisterBar';
+import type { RegisterStation } from '../components/RegisterBar';
 import { RegisterScreen, type RegisterView } from '../components/RegisterScreen';
+import { SellCartPane } from '../components/SellCartPane';
 import { type SellConfirming } from '../components/SellConfirm';
+import { SellHeaderBar } from '../components/SellHeaderBar';
 import { type SellPanel } from '../components/SellPanels';
-import { SoldByField } from '../components/SoldByField';
 import { TillStart } from '../components/TillPicker';
 import { AGE_ASKED, useAgeCheck } from '../components/useAgeCheck';
 import { useCheckout } from '../components/useCheckout';
@@ -22,19 +22,20 @@ import { useKitchenOrder } from '../components/useKitchenOrder';
 import { useLineKeypad } from '../components/useLineKeypad';
 import { useLineRemoval } from '../components/useLineRemoval';
 import { useLineUnits } from '../components/useLineUnits';
-import { heldFor, useOnlineOrders } from '../components/useOnlineOrders';
+import { useOnlineOrders } from '../components/useOnlineOrders';
 import { useOrderInHand } from '../components/useOrderInHand';
 import { usePanelNotice } from '../components/usePanelNotice';
 import { useScanToSale, type ScannedItem } from '../components/useScanToSale';
 import { touchScreen, useSearchFocus } from '../components/useSearchFocus';
+import { useSellCockpit } from '../components/useSellCockpit';
 import { useSellDisplay } from '../components/useSellDisplay';
+import { useSellPaletteActions } from '../components/useSellPaletteActions';
 import { useStartPayment } from '../components/useStartPayment';
 import { useTillFeatures } from '../components/useTillFeatures';
 import { useTillInHand } from '../components/useTillInHand';
 import { useTillKeys } from '../components/useTillKeys';
 import { withMinAge } from '../lib/ageCheck';
 import { addToCart, itemsInCart, markFired, setLineQuantity } from '../lib/cart';
-import { GIFT_CARDS_OFFLINE } from '../lib/giftCardSale';
 import { TRACKED_OFFLINE, withTracks } from '../lib/lineTracking';
 import { measuredUnit, quantitiesByProduct, sellsPastStock } from '../lib/measured';
 import { recordSold, useOftenSold } from '../lib/oftenSold';
@@ -53,17 +54,15 @@ const SellOverlays = lazy(() =>
 );
 
 /**
- * The till. Without one it asks which to ring up on; with one it is the register, over the whole
- * window: tap a photo, scan, or search; weigh what is sold by weight; discount a line or the
- * order; keep several orders open; take any mix of cash, card, gift cards, and points; print the
- * receipt; take a return; pay cash in or out and close the drawer.
+ * The Precision Retail Cockpit till: auto-launches when one open till is ready
+ * or floats the Till Command Dialog; pairs a compact catalog with a high-density
+ * cart, Fast Exact Cash, Shift Pulse cash guardrail, and instant F-key workflow.
  */
 export default function SellPage({
   terminalRegisterId,
   station,
 }: {
   readonly terminalRegisterId?: string | undefined;
-  /** The cashier on a paired terminal, who locks the till instead of leaving it. */
   readonly station?: RegisterStation | undefined;
 }) {
   const can = useErpCan();
@@ -72,21 +71,26 @@ export default function SellPage({
   const [category, setCategory] = useQueryParam('cat', '');
   const till = useTillInHand({ terminalRegisterId, onChanged: () => setCategory(null) });
   const { picked, colleague, session } = till;
-  const features = useTillFeatures(session ? String(session['register_id'] ?? '') : '');
-  const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn, bookingsOn, layawayOn } =
-    features;
+  const registerId = session ? String(session['register_id'] ?? '') : '';
+  const sessionId = session ? String(session.id ?? '') : '';
+  const features = useTillFeatures(registerId);
+  const { online, hospitalityMode, giftCardsOn, giftCardsKnown, tipsOn } = features;
   useEffect(() => {
     void printerManager.reconnectSaved();
   }, []);
+
   const cartRef = useRef<HTMLDivElement>(null);
   const productsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const focusSearch = useSearchFocus(searchRef);
-  const registerId = session ? String(session['register_id'] ?? '') : '';
   const order = useOrderInHand();
   const { lines, setLines, customerId, couponCode, exchangeCredit, selected } = order;
   const [view, setView] = useState<RegisterView>('products');
-  const [keypadMode, setKeypadMode] = useViewMode(KEYPAD_MODES, 'shown', 'number-pad');
+  const [keypadMode, setKeypadMode] = useViewMode(
+    KEYPAD_MODES,
+    touchScreen() ? 'shown' : 'hidden',
+    'number-pad',
+  );
   const [panel, setPanel] = useState<SellPanel | null>(null);
   const [confirming, setConfirming] = useState<SellConfirming | null>(null);
   const [clearKey, setClearKey] = useState(0);
@@ -109,42 +113,128 @@ export default function SellPage({
     cartDiscount: order.discount,
     couponCode,
     onlineOrder: order.onlineOrder !== null,
+    taxExemptOverride: order.taxExemptOverride !== null,
     serviceCharge: kitchen.serviceCharge,
     companyCurrency,
     shownProducts,
   });
-  const {
-    rates,
-    prices,
-    customerName: shopperName,
-    storeCreditBalance,
-    stockByProduct,
-    stockByVariant,
-    stockOf,
-    taxRates,
-    currency,
-    decimals,
-    exempt,
-    loyalty,
-    appliedPromotions,
-    couponDiscount,
-    promotionsLoading,
-    reloadPromotions,
-    totals,
-    units,
-    estimate,
-  } = pricing;
+  const { rates, prices, customerName: shopperName, stockOf, taxRates, currency, decimals, promotionsLoading, reloadPromotions, totals, units, estimate } = pricing;
   const lineUnits = useLineUnits({ lines, warehouseId: pricing.warehouseId, online });
   const problem = pricing.problem ?? lineUnits.blocked;
   const money = (n: number) => formatMoney(n, currency || undefined);
-  const paying = panel?.kind === 'pay';
   const age = useAgeCheck({ sale: order.generation, lines });
   const asksAge = age.asking && panel === null && confirming === null;
-  const covered = panel !== null || confirming !== null || asksAge;
-  const { notice, say } = usePanelNotice(panel ?? confirming ?? (asksAge ? AGE_ASKED : null));
 
   const setQuantity = (key: string, quantity: number) =>
     setLines((current) => setLineQuantity(current, key, quantity));
+  const clearCart = () => {
+    order.replace(null);
+    setView('products');
+    kitchen.restore();
+    focusSearch();
+  };
+  const resumeCart = (cart: ParkedCart) => {
+    order.replace(cart);
+    kitchen.restore(cart);
+  };
+  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
+  const checkout = useCheckout({
+    session,
+    registerId,
+    lines,
+    units,
+    totals: estimate ? null : totals,
+    customerId,
+    customerName: shopperName,
+    cartDiscount: order.discount,
+    appliedPromotions: pricing.appliedPromotions,
+    couponCode,
+    couponDiscount: pricing.couponDiscount,
+    currency,
+    decimals,
+    money,
+    shortOfStock: sellsPastStock(lines, stockOf),
+    unitsOf: lineUnits.payloadOf,
+    verifiedAge: age.verifiedAge,
+    orderType: kitchen.orderType,
+    salesRepId: order.salesRepId,
+    onlineOrder: order.onlineOrder,
+    orderNote: order.orderNote,
+    taxExemptOverride: order.taxExemptOverride,
+    kitchen: hospitalityMode ? kitchen.settlement : undefined,
+    onCompleted: (saleId) => {
+      recordSold(
+        registerId,
+        lines.filter((l) => !l.giftCard && !l.isCustom).map((l) => l.productId),
+      );
+      if (hospitalityMode) kitchen.settle(saleId);
+      if (order.onlineOrder) web.reload();
+    },
+    onRefused: () => {
+      prices.reload();
+      rates.reload();
+      kitchen.reloadService();
+      reloadPromotions();
+      lineUnits.reload();
+    },
+    onTrackingNeeded: (productIds, tracks) => {
+      setLines((current) => withTracks(current, productIds, tracks));
+      setPanel(null);
+    },
+    onAgeNeeded: (productIds, minAge) => {
+      setLines((current) => withMinAge(current, productIds, minAge));
+      setPanel(null);
+    },
+    onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
+  });
+  const { receipt, lastSaleId } = checkout;
+  useUnsavedChanges(lines.length > 0 && receipt === null, { keptOnLeave: true });
+  const inHand = {
+    lines, discount: order.discount, customerId, couponCode, note: order.orderNote,
+    exchangeCredit, table: kitchen.table, ticketIds: kitchen.ticketIds,
+    orderType: kitchen.orderType, salesRepId: order.salesRepId, onlineOrder: order.onlineOrder,
+  };
+  useCartDraft({
+    registerId,
+    sessionId,
+    draft: inHand,
+    keep: receipt === null && !checkout.busy && !checkout.unsettled,
+    onRestore: resumeCart,
+  });
+  const priced = !!totals && !prices.loading && !promotionsLoading;
+  const shownTotal = estimate ? estimate.totals?.total : totals?.total;
+  const newSale = (next: SellPanel | null = null) => {
+    clearCart();
+    checkout.reset();
+    setPanel(next);
+  };
+  const cockpit = useSellCockpit({
+    registerId,
+    lines,
+    totals: estimate ? null : totals,
+    priced,
+    problem,
+    decimals,
+    money,
+    hasOnlineOrder: order.onlineOrder !== null,
+    hasExchangeCredit: exchangeCredit !== null,
+    cashAccepted: pricing.tenders.data?.cash !== false,
+    age,
+    lineUnits,
+    checkout,
+    onSetPanel: setPanel,
+    onNewSale: newSale,
+    onChangeLine: order.changeLine,
+  });
+
+  const covered =
+    panel !== null ||
+    confirming !== null ||
+    asksAge ||
+    cockpit.switcherOpen ||
+    cockpit.variantSwap !== null;
+  const { notice, say } = usePanelNotice(panel ?? confirming ?? (asksAge ? AGE_ASKED : null));
+
   const removeLine = useLineRemoval({
     order: order.generation,
     covered,
@@ -179,101 +269,11 @@ export default function SellPage({
       setPanel({ kind: 'weigh', item });
       return;
     }
-    // A scale barcode carries its weight; everything else adds one.
     setLines((current) => addToCart(current, line, line.quantity));
     select(line.key);
+    cockpit.playCue('scan-ok');
     if (line.tracks === 'serial' && !serial) setPanel({ kind: 'units', key: line.key });
     void recordPosProductClick(line.productId);
-  };
-  const clearCart = () => {
-    order.replace(null);
-    setView('products');
-    keypad.reset();
-    kitchen.restore();
-    focusSearch();
-  };
-  const resumeCart = (cart: ParkedCart) => {
-    order.replace(cart);
-    keypad.reset();
-    kitchen.restore(cart);
-  };
-  const inCart = useMemo(() => quantitiesByProduct(lines), [lines]);
-  const checkout = useCheckout({
-    session,
-    registerId,
-    lines,
-    units,
-    // Nothing is booked on figures the server is still working out.
-    totals: estimate ? null : totals,
-    customerId,
-    customerName: shopperName,
-    cartDiscount: order.discount,
-    appliedPromotions,
-    couponCode,
-    couponDiscount,
-    currency,
-    decimals,
-    money,
-    shortOfStock: sellsPastStock(lines, stockOf),
-    unitsOf: lineUnits.payloadOf,
-    verifiedAge: age.verifiedAge,
-    orderType: kitchen.orderType,
-    salesRepId: order.salesRepId,
-    onlineOrder: order.onlineOrder,
-    kitchen: hospitalityMode ? kitchen.settlement : undefined,
-    onCompleted: (saleId) => {
-      recordSold(
-        registerId,
-        lines.filter((l) => !l.giftCard).map((l) => l.productId),
-      );
-      if (hospitalityMode) kitchen.settle(saleId);
-      if (order.onlineOrder) web.reload();
-    },
-    onRefused: () => {
-      prices.reload();
-      rates.reload();
-      kitchen.reloadService();
-      reloadPromotions();
-      lineUnits.reload();
-    },
-    onTrackingNeeded: (productIds, tracks) => {
-      setLines((current) => withTracks(current, productIds, tracks));
-      setPanel(null);
-    },
-    onAgeNeeded: (productIds, minAge) => {
-      setLines((current) => withMinAge(current, productIds, minAge));
-      setPanel(null);
-    },
-    onSavedOffline: () => setOfflinePendingCount((n) => n + 1),
-  });
-  const { receipt, lastSaleId } = checkout;
-  useUnsavedChanges(lines.length > 0 && receipt === null, { keptOnLeave: true });
-  const sessionId = session ? String(session.id ?? '') : '';
-  const inHand = {
-    lines,
-    discount: order.discount,
-    customerId,
-    couponCode,
-    exchangeCredit,
-    table: kitchen.table,
-    ticketIds: kitchen.ticketIds,
-    orderType: kitchen.orderType,
-    salesRepId: order.salesRepId,
-    onlineOrder: order.onlineOrder,
-  };
-  useCartDraft({
-    registerId,
-    sessionId,
-    draft: inHand,
-    // A failed payment that may have booked is not kept: a reload would offer the
-    // cart again under a new idempotency key and could book it twice.
-    keep: receipt === null && !checkout.busy && !checkout.unsettled,
-    onRestore: resumeCart,
-  });
-  const newSale = (next: SellPanel | null = null) => {
-    clearCart();
-    checkout.reset();
-    setPanel(next);
   };
 
   const openDisplay = useSellDisplay({
@@ -285,7 +285,7 @@ export default function SellPage({
     customerName: shopperName,
     receipt,
     lines,
-    paying,
+    paying: panel?.kind === 'pay',
     units,
     totals,
   });
@@ -293,35 +293,38 @@ export default function SellPage({
   const parking = useSaleParking({
     registerId,
     sessionId,
-    sale: {
-      ...inHand,
-      customerName: shopperName,
-      total: (totals ?? estimate?.totals)?.total ?? 0,
+    sale: { ...inHand, customerName: shopperName, total: (totals ?? estimate?.totals)?.total ?? 0 },
+    onRestore: (cart) => {
+      resumeCart(cart);
+      keypad.reset();
     },
-    onRestore: resumeCart,
-    onClear: clearCart,
+    onClear: () => {
+      clearCart();
+      keypad.reset();
+    },
     kitchenBusy: kitchen.firing,
   });
 
   const { lookupTyped } = useScanToSale({
     saleKey: `${registerId}:${order.generation}`,
     enabled: !!session && !covered && !parking.busy,
-    // The sheet that asks for a serial number takes the scan itself.
     covered: !!session && covered && panel?.kind !== 'units',
     makeWay: () => {
-      if (!paying || !receipt) return false;
+      if (panel?.kind !== 'pay' || !receipt) return false;
       newSale();
       return true;
     },
-    onMissed: say,
+    onMissed: (msg) => {
+      cockpit.playCue('scan-miss');
+      say(msg);
+    },
     onItem: add,
     onCustomer: order.changeCustomer,
     onCoupon: order.setCouponCode,
+    onSale: (saleId) => setPanel({ kind: 'receipt', saleId }),
     onScanned: () => setClearKey((n) => n + 1),
   });
 
-  const priced = !!totals && !prices.loading && !promotionsLoading;
-  const shownTotal = estimate ? estimate.totals?.total : totals?.total;
   const payment = useStartPayment({
     sale: order.generation,
     lines,
@@ -338,6 +341,38 @@ export default function SellPage({
   useTillKeys(!!session && !covered && !parking.busy, {
     onPay: () => payment.open(),
     onPark: () => void parking.park(),
+    onCommandPalette: () => setPanel({ kind: 'command-palette' }),
+    onShortcuts: () => setPanel({ kind: 'shortcuts' }),
+    onCustomer360: () => setPanel({ kind: 'customer-360' }),
+    onPriceCheck: () => setPanel({ kind: 'price-check' }),
+    onDiscount: () => {
+      if (lines.length > 0) setPanel({ kind: 'cart-discount' });
+    },
+    onReturn: can('pos:access') ? () => setPanel({ kind: 'return' }) : undefined,
+    onCashOut: can('cash_movements:create')
+      ? () => setPanel({ kind: 'cash', direction: 'out' })
+      : undefined,
+    onLastReceipt: lastSaleId ? () => setPanel({ kind: 'last-receipt' }) : undefined,
+    onOpenDrawer: cockpit.openDrawer,
+    onShiftReport: () => setPanel({ kind: 'x-report' }),
+  });
+  const paletteActions = useSellPaletteActions({
+    hasLines: lines.length > 0,
+    hasLastReceipt: Boolean(lastSaleId),
+    canAccessPos: can('pos:access'),
+    canMoveCash: can('cash_movements:create'),
+    canCloseTill: can('cashier_sessions:edit'),
+    canSwitchTill: !terminalRegisterId,
+    soundEnabled: cockpit.prefs.soundEnabled,
+    cartSide: cockpit.prefs.cartSide,
+    onSetPanel: setPanel,
+    onPark: () => void parking.park(),
+    onOpenDrawer: cockpit.openDrawer,
+    onOpenDisplay: openDisplay,
+    onToggleSound: () => cockpit.setSoundEnabled(!cockpit.prefs.soundEnabled),
+    onToggleCartSide: () =>
+      cockpit.setCartSide(cockpit.prefs.cartSide === 'left' ? 'right' : 'left'),
+    onSwitchTill: () => cockpit.setSwitcherOpen(true),
   });
   const usual = useOftenSold(registerId, order.generation);
   const overlays = covered ? (
@@ -355,6 +390,7 @@ export default function SellPage({
         selectedTable={kitchen.table}
         pricing={pricing}
         checkout={checkout}
+        cockpit={cockpit}
         lineUnits={lineUnits}
         stockOf={stockOf}
         web={web}
@@ -364,6 +400,7 @@ export default function SellPage({
         age={age}
         notice={notice}
         money={money}
+        onPickTill={till.pick}
         onOpenPayShare={(share) => payment.openShare(share.toFixed(decimals))}
         onSetQuantity={setQuantity}
         onWeighed={(item, quantity) => {
@@ -379,6 +416,16 @@ export default function SellPage({
             current.some((l) => l.key === line.key) ? current : addToCart(current, line, 1),
           )
         }
+        onAddCustomLine={(line) => {
+          setLines((current) => addToCart(current, line, line.quantity));
+          select(line.key);
+          cockpit.playCue('tap');
+        }}
+        onAddItem={add}
+        onReorderItems={(items) => {
+          for (const item of items) add(item);
+        }}
+        paletteActions={paletteActions}
         onNewSale={newSale}
         onSetPanel={setPanel}
         onTillClosed={(closed) => {
@@ -389,7 +436,10 @@ export default function SellPage({
         onSelectTable={kitchen.setTable}
         onClearTable={() => kitchen.setTable(null)}
         onDropCart={(cart) => void parking.drop(cart.id)}
-        onClearCart={clearCart}
+        onClearCart={() => {
+          clearCart();
+          keypad.reset();
+        }}
         onCloseConfirm={() => setConfirming(null)}
         restoreFocusTo={searchRef}
         onFocusSearch={focusSearch}
@@ -426,6 +476,7 @@ export default function SellPage({
       title={`Sell · ${register}`}
       busy={parking.busy}
       view={view}
+      cartSide={cockpit.prefs.cartSide}
       onView={(next) => {
         setView(next);
         window.requestAnimationFrame(() => {
@@ -440,37 +491,30 @@ export default function SellPage({
       amount={lines.length > 0 && shownTotal !== undefined ? money(shownTotal) : null}
       amountUpdating={!priced}
       bar={
-        <RegisterBar
+        <SellHeaderBar
+          session={session}
           register={register}
-          detail={String(session['cashier_name'] ?? '').trim()}
           station={station}
-          onExit={till.leave}
-          orderTitle={
-            kitchen.table?.label || order.onlineOrder?.number || shopperName || 'This order'
-          }
-          orderCount={count}
-          carts={parking.carts}
-          money={money}
-          onNewOrder={lines.length > 0 ? () => void parking.park() : null}
-          onResume={(id) => void parking.resume(id)}
-          onDrop={(cart) => setConfirming({ kind: 'drop', cart })}
+          terminalRegisterId={terminalRegisterId}
+          currency={currency}
+          count={count}
+          shopperName={shopperName}
+          tableLabel={kitchen.table?.label}
+          order={order}
+          parking={parking}
+          web={web}
+          cockpit={cockpit}
           online={online}
-          offlinePending={offlinePendingCount}
-          onOfflineQueue={() => setPanel({ kind: 'offline-queue' })}
-          onlineOrders={<OnlineOrdersButton web={web} onOpen={openOnlineOrders} />}
-          onReturn={can('pos:access') ? () => setPanel({ kind: 'return' }) : null}
-          onOrders={can('pos:access') ? () => setPanel({ kind: 'orders' }) : null}
-          onCash={
-            can('cash_movements:create')
-              ? (direction) => setPanel({ kind: 'cash', direction })
-              : null
-          }
-          onLastReceipt={lastSaleId ? () => setPanel({ kind: 'last-receipt' }) : null}
-          onShiftReport={() => setPanel({ kind: 'x-report' })}
-          onCloseTill={can('cashier_sessions:edit') ? () => setPanel({ kind: 'close' }) : null}
-          onCustomerDisplay={openDisplay}
+          offlinePendingCount={offlinePendingCount}
+          lastSaleId={lastSaleId}
           keypadShown={keypadMode === 'shown'}
+          can={can}
+          money={money}
+          onExit={till.leave}
           onToggleKeypad={() => setKeypadMode(keypadMode === 'shown' ? 'hidden' : 'shown')}
+          onOpenDisplay={openDisplay}
+          onSetPanel={setPanel}
+          onConfirm={setConfirming}
         />
       }
       above={
@@ -490,91 +534,48 @@ export default function SellPage({
           category={category}
           onCategory={(id) => {
             setCategory(id);
-            // The category box (a shop with many) would keep the next scan to itself.
             if (isTypingTarget(document.activeElement)) focusSearch();
           }}
           inputRef={searchRef}
           clearKey={clearKey}
           scannerReady={!covered}
-          stockByProduct={stockByProduct}
-          stockByVariant={stockByVariant}
+          warehouseId={pricing.warehouseId}
+          stockByProduct={pricing.stockByProduct}
+          stockByVariant={pricing.stockByVariant}
+          stockCheckedIds={pricing.stockCheckedIds}
           inCart={inCart}
           oftenSold={usual}
+          favoriteProducts={cockpit.prefs.favoriteProducts}
+          onToggleFavorite={cockpit.toggleFavorite}
+          density={cockpit.prefs.catalogDensity}
+          onDensityChange={cockpit.setCatalogDensity}
           autoFocus={!touchScreen()}
           onEnterCode={lookupTyped}
           onShown={setShownProducts}
         />
       }
       order={
-        <CartPanel
-          lines={lines}
-          units={units}
-          stockOf={stockOf}
-          totals={totals}
-          estimate={estimate}
-          cartDiscount={order.discount}
-          customerId={customerId}
-          exempt={exempt}
-          loyalty={loyalty}
-          storeCreditBalance={storeCreditBalance}
-          appliedPromotions={appliedPromotions}
-          couponCode={couponCode}
-          promoProblem={pricing.promoProblem}
-          exchangeCredit={exchangeCredit}
-          prepaid={heldFor(web.orders, order.onlineOrder)}
-          hospitalityMode={hospitalityMode}
-          pricesIncludeTax={taxRates?.pricesIncludeTax === true}
+        <SellCartPane
+          session={session}
+          order={order}
+          pricing={pricing}
+          features={features}
+          web={web}
+          lineUnits={lineUnits}
           problem={problem}
-          offlinePrices={pricing.offlinePrices}
-          pricing={prices.loading || promotionsLoading}
-          payWaiting={payment.waiting}
-          accepted={pricing.tenders.data ?? undefined}
+          keypad={keypad}
+          keypadShown={keypadMode === 'shown'}
+          payment={payment}
+          cockpit={cockpit}
           money={money}
-          selectedKey={selected?.key ?? null}
-          typing={keypad.pending}
-          keypad={
-            keypadMode === 'shown'
-              ? { press: keypad.press, enabled: keypad.editable, decimals: keypad.decimals }
-              : null
-          }
           onSelect={select}
-          onCustomer={(id) => {
-            order.changeCustomer(id);
-            focusSearch();
-          }}
-          onCoupon={(code) => {
-            order.setCouponCode(code);
-            focusSearch();
-          }}
-          onClearExchange={() => order.setExchangeCredit(null)}
           onQuantity={setQuantity}
           onRemoveLine={(key) => void removeLine(key)}
-          onMeasure={(key) => setPanel({ kind: 'weigh-line', key })}
-          onEditLine={(key, edit) => setPanel({ kind: 'line', key, edit })}
-          onEditModifiers={(key) => setPanel({ kind: 'modifiers', key })}
-          trackingOf={(line) => ({
-            text: lineUnits.textOf(line),
-            problem: lineUnits.problemOf(line),
-            onChoose: () => setPanel({ kind: 'units', key: line.key }),
-          })}
-          onCartDiscount={() => setPanel({ kind: 'cart-discount' })}
-          onGiftCard={giftCardsOn ? () => setPanel({ kind: 'gift-card' }) : undefined}
-          onBooking={bookingsOn && customerId ? () => setPanel({ kind: 'booking' }) : undefined}
-          onSetAside={layawayOn ? () => setPanel({ kind: 'layaway' }) : undefined}
-          giftCardBlocked={online ? null : GIFT_CARDS_OFFLINE}
-          soldBy={
-            features.asksSalesperson && (
-              <SoldByField
-                cashierId={String(session['cashier_id'] ?? '')}
-                cashierName={String(session['cashier_name'] ?? '').trim()}
-                value={order.salesRepId}
-                onChange={order.setSalesRepId}
-              />
-            )
-          }
           onPark={() => void parking.park()}
-          onClear={() => setConfirming({ kind: 'clear' })}
-          onPay={payment.open}
+          onToggleKeypad={() => setKeypadMode(keypadMode === 'shown' ? 'hidden' : 'shown')}
+          onSetPanel={setPanel}
+          onConfirm={setConfirming}
+          onFocusSearch={focusSearch}
         />
       }
     >

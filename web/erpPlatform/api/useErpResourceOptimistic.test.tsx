@@ -101,4 +101,32 @@ describe('useErpResource optimistic updates', () => {
     });
     await waitFor(() => expect(result.current.data).toEqual(['server-latest']));
   });
+
+  it('restarts the read instead of sticking at loading: true when rollback restores a loading snapshot', async () => {
+    let calls = 0;
+    let resolveFirst!: (val: string) => void;
+    const load = vi.fn(() => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<string>((res) => {
+          resolveFirst = res;
+        });
+      }
+      return Promise.resolve('recovered');
+    });
+    const { result } = renderHook(() => useErpResource('items:loading-rb', load));
+    expect(result.current.loading).toBe(true);
+
+    await act(async () => {
+      await expect(
+        result.current.mutateOptimistic('optimistic', async () => {
+          throw new Error('boom');
+        }),
+      ).rejects.toThrow('boom');
+    });
+    resolveFirst('stale');
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.data).toBe('recovered');
+    expect(load).toHaveBeenCalledTimes(2);
+  });
 });

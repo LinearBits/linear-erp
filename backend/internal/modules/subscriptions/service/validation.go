@@ -179,8 +179,12 @@ func normalizeSubscriptionCurrency(data map[string]any, isUpdate bool) error {
 }
 
 func normalizeSubscriptionAmount(data map[string]any) error {
-	if _, ok := data["amount"]; !ok || data["amount"] == nil {
+	val, ok := data["amount"]
+	if !ok {
 		return nil
+	}
+	if val == nil {
+		return apperr.Validation("amount must be a positive number")
 	}
 	amount, err := validate.RequirePositiveFloatPresent(data, "amount", "amount must be a positive number")
 	if err != nil {
@@ -195,11 +199,14 @@ func normalizeSubscriptionAmount(data map[string]any) error {
 
 func normalizeBillingCycle(data map[string]any, required bool) error {
 	val, ok := data["billing_cycle"]
-	if !ok || val == nil {
+	if !ok {
 		if required {
 			return apperr.Validation("billing_cycle is required")
 		}
 		return nil
+	}
+	if val == nil {
+		return apperr.Validation("billing_cycle is required")
 	}
 	cycle := strings.ToLower(strings.TrimSpace(conv.AsString(val)))
 	switch cycle {

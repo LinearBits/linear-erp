@@ -59,7 +59,9 @@ func (s *DefaultService) guardVariantTracking(ctx context.Context, stored, patch
 		next = map[string]any{}
 	}
 	maps.Copy(next, patch)
-	if !turnsTrackingOn(stored, next) {
+	movingProduct := stored != nil && patch != nil && patch["product_id"] != nil &&
+		conv.AsString(next["product_id"]) != conv.AsString(stored["product_id"])
+	if !tracked(next) || (!turnsTrackingOn(stored, next) && !movingProduct) {
 		return nil
 	}
 	product, err := s.repo.Get(ctx, "Product", conv.AsString(next["product_id"]))
@@ -72,6 +74,50 @@ func (s *DefaultService) guardVariantTracking(ctx context.Context, stored, patch
 	}
 	if !catalogrow.ProductTracksStock(product) {
 		return apperr.Validation("only goods kept in stock can be tracked by serial number or batch")
+	}
+	return nil
+}
+
+// guardProductChildrenTracking prevents parent product edits from creating
+// mixed serial/batch conflicts or unstocked parents above tracked active variants.
+func (s *DefaultService) guardProductChildrenTracking(ctx context.Context, productID string, stored, patch map[string]any) error {
+	if s.repo == nil || productID == "" {
+		return nil
+	}
+	next := maps.Clone(stored)
+	if next == nil {
+		next = map[string]any{}
+	}
+	maps.Copy(next, patch)
+	nextSerial := conv.ToBool(next["track_serial_numbers"])
+	nextBatch := conv.ToBool(next["track_batches"])
+	nextStocked := catalogrow.ProductTracksStock(next)
+	needSerialCheck := nextSerial || nextBatch
+	needStockCheck := !nextStocked && (catalogrow.ProductTracksStock(stored) || turnsTrackingOn(stored, next))
+	if !needSerialCheck && !needStockCheck {
+		return nil
+	}
+	for offset := int32(0); ; offset += 200 {
+		variants, _, err := s.repo.List(ctx, "ProductVariant", map[string]any{"product_id": productID, "__skip_total": true}, 200, offset)
+		if err != nil {
+			return err
+		}
+		for _, v := range variants {
+			if conv.ToBool(v["archived"]) {
+				continue
+			}
+			vSerial := conv.ToBool(v["track_serial_numbers"])
+			vBatch := conv.ToBool(v["track_batches"])
+			if (nextSerial && vBatch) || (nextBatch && vSerial) {
+				return errBothTracked()
+			}
+			if needStockCheck && (vSerial || vBatch) {
+				return apperr.Validation("only goods kept in stock can be tracked by serial number or batch")
+			}
+		}
+		if len(variants) < 200 {
+			break
+		}
 	}
 	return nil
 }

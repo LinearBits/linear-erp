@@ -1,14 +1,19 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
-  Btn,
   cn,
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   INPUT_CLS,
   QuickFillChips,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
+import { localIsoDay } from '@erp/kit/days';
 import { addAttachment, ATTACHMENT_ACCEPT } from '@erp-platform/api/attachments';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
@@ -49,6 +54,8 @@ export function AddDocumentSheet({
   const [failedTries, setFailedTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const tabIds = useMemo(() => ['details', 'dates'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: requestId });
   useEffect(() => {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
@@ -72,6 +79,7 @@ export function AddDocumentSheet({
           : null;
     setWrong(problem);
     if (problem) {
+      tabs.setActiveTab(problem === 'expires' ? 'dates' : 'details');
       setFailedTries((n) => n + 1);
       return;
     }
@@ -112,8 +120,38 @@ export function AddDocumentSheet({
       setSaving(false);
     }
   };
+  const detailsErr = wrong === 'type' || wrong === 'title';
+  const detailsReady = Boolean(type && (type !== 'other' || title.trim()));
+  const datesErr = wrong === 'expires';
+  const datesSet = (issued ? 1 : 0) + (expires ? 1 : 0) + (scan ? 1 : 0);
+  const stepTabItems: readonly DialogStepTabItem<'details' | 'dates'>[] = [
+    {
+      id: 'details',
+      label: 'Details',
+      description: detailsErr
+        ? '1 error'
+        : detailsReady
+          ? (DOCUMENT_TYPES.find((o) => o.value === type)?.label ?? 'Selected')
+          : 'Required',
+      status: detailsErr ? 'error' : detailsReady ? 'complete' : 'pending',
+    },
+    {
+      id: 'dates',
+      label: 'Dates & File',
+      description: datesErr
+        ? '1 error'
+        : scan
+          ? scan.name
+          : datesSet > 0
+            ? `${datesSet} set`
+            : 'Optional',
+      status: datesErr ? 'error' : datesSet > 0 ? 'complete' : 'optional',
+    },
+  ];
+
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title="Add a document"
@@ -122,16 +160,33 @@ export function AddDocumentSheet({
           ? 'Only you and the people who check staff documents can open it.'
           : 'Only the employee and the people who check staff documents can open it.'
       }
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={FORM_ID}
+            surface="overlay"
+          aria-label="Form sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
+      shortcutHint={null}
       footer={
-        <>
-          <DialogShortcutHint label="to add" className="me-auto" />
-          <Btn variant="quiet" disabled={saving} onClick={close}>
-            Back
-          </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={saving}>
-            {saving ? 'Saving…' : 'Add document'}
-          </Btn>
-        </>
+        <DialogStepFooter
+          stepIndex={tabs.stepIndex}
+          stepCount={tabs.stepCount}
+          nextStepLabel={tabs.nextTabId === 'dates' ? 'Dates & File' : undefined}
+          onBack={tabs.goBack}
+          onNext={tabs.goNext}
+          onCancel={close}
+          leading={<DialogShortcutHint label="to add" />}
+          formId={FORM_ID}
+          submitLabel="Add document"
+          submittingLabel="Saving…"
+          submitting={saving}
+          allowEarlySubmit
+        />
       }
     >
       <form
@@ -142,89 +197,102 @@ export function AddDocumentSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        <Field
-          label="Document"
-          required
-          error={wrong === 'type' ? 'Choose what kind of document it is.' : undefined}
-        >
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
-            value={type}
-            required
-            disabled={saving}
-            onChange={(e) => setType(e.target.value)}
-          >
-            <option value="">Choose…</option>
-            {DOCUMENT_TYPES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {type === 'other' && (
-          <Field label="Name" required error={wrong === 'title' ? 'Name the document.' : undefined}>
-            <TextInput
-              value={title}
-              maxLength={120}
+        {tabs.activeTab === 'details' ? (
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'details')}>
+            <Field
+              label="Document"
               required
-              disabled={saving}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-          </Field>
+              error={wrong === 'type' ? 'Choose what kind of document it is.' : undefined}
+            >
+              <select
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={type}
+                required
+                disabled={saving}
+                onChange={(e) => setType(e.target.value)}
+              >
+                <option value="">Choose…</option>
+                {DOCUMENT_TYPES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            {type === 'other' && (
+              <Field
+                label="Name"
+                required
+                error={wrong === 'title' ? 'Name the document.' : undefined}
+              >
+                <TextInput
+                  value={title}
+                  maxLength={120}
+                  required
+                  disabled={saving}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </Field>
+            )}
+            <Field label="Number">
+              <TextInput
+                value={number}
+                maxLength={100}
+                autoComplete="off"
+                disabled={saving}
+                onChange={(e) => setNumber(e.target.value)}
+              />
+            </Field>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'dates')}>
+            <Field label="Issued">
+              <TextInput
+                type="date"
+                value={issued}
+                disabled={saving}
+                onChange={(e) => setIssued(e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Expires"
+              hint="Leave it blank if it does not run out."
+              error={wrong === 'expires' ? 'It expires before it was issued.' : undefined}
+              quickFill={
+                <QuickFillChips
+                  label="Quick expiry dates"
+                  activeValue={expires}
+                  disabled={saving}
+                  onPick={setExpires}
+                  options={[1, 2, 5].map((years) => {
+                    const anchor = issued || localIsoDay();
+                    const [y = 2000, m = 1, d = 1] = anchor.split('-').map(Number);
+                    const next = new Date(Date.UTC(y + years, m - 1, d));
+                    // Clamp Feb 29 -> Feb 28 when the target year is not a leap year.
+                    if (next.getUTCMonth() !== m - 1) next.setUTCDate(0);
+                    return { label: `+${years}y`, value: next.toISOString().slice(0, 10) };
+                  })}
+                />
+              }
+            >
+              <TextInput
+                type="date"
+                value={expires}
+                disabled={saving}
+                onChange={(e) => setExpires(e.target.value)}
+              />
+            </Field>
+            <Field label="Scan or photo" hint="A picture or a PDF.">
+              <input
+                type="file"
+                accept={ATTACHMENT_ACCEPT}
+                className={INPUT_CLS}
+                disabled={saving}
+                onChange={(e) => setScan(e.target.files?.[0] ?? null)}
+              />
+            </Field>
+          </div>
         )}
-        <Field label="Number">
-          <TextInput
-            value={number}
-            maxLength={100}
-            autoComplete="off"
-            disabled={saving}
-            onChange={(e) => setNumber(e.target.value)}
-          />
-        </Field>
-        <Field label="Issued">
-          <TextInput
-            type="date"
-            value={issued}
-            disabled={saving}
-            onChange={(e) => setIssued(e.target.value)}
-          />
-        </Field>
-        <Field
-          label="Expires"
-          hint="Leave it blank if it does not run out."
-          error={wrong === 'expires' ? 'It expires before it was issued.' : undefined}
-          quickFill={
-            <QuickFillChips
-              label="Quick expiry dates"
-              activeValue={expires}
-              disabled={saving}
-              onPick={setExpires}
-              options={[1, 2, 5].map((years) => {
-                const base = issued ? new Date(`${issued}T00:00:00`) : new Date();
-                base.setFullYear(base.getFullYear() + years);
-                const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
-                return { label: `+${years}y`, value: iso };
-              })}
-            />
-          }
-        >
-          <TextInput
-            type="date"
-            value={expires}
-            disabled={saving}
-            onChange={(e) => setExpires(e.target.value)}
-          />
-        </Field>
-        <Field label="Scan or photo" hint="A picture or a PDF.">
-          <input
-            type="file"
-            accept={ATTACHMENT_ACCEPT}
-            className={INPUT_CLS}
-            disabled={saving}
-            onChange={(e) => setScan(e.target.files?.[0] ?? null)}
-          />
-        </Field>
       </form>
       {prompt}
     </Sheet>

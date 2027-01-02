@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
-import { dayMediumLabel } from '@erp/kit/days';
+import { dayMediumLabel, isoDayOf } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent, monthLabel } from '@erp/kit/format';
 import { StatusChip } from '@erp/components/CommerceBlocks';
@@ -168,8 +168,8 @@ export function RenewList({
     <ul aria-label="Contracts to renew" className="m-0 flex list-none flex-col p-0">
       {rows.map((row) => {
         const id = String(row.id ?? '');
-        const end = String(row['end_date'] ?? '').slice(0, 10);
-        const past = end < today;
+        const end = isoDayOf(row['end_date']) ?? '';
+        const past = end !== '' && end < today;
         return (
           <li key={id}>
             <Link
@@ -197,7 +197,7 @@ export function RenewList({
               <span className={cn(chromeText.sm, 'erp-num w-24 shrink-0 text-ink')}>
                 {formatMoney(
                   Number(row['contract_value']) || 0,
-                  String(row['currency'] ?? '') || currency,
+                  String(row['currency'] ?? '').trim() || currency,
                 )}
               </span>
             </Link>

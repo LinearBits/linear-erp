@@ -291,9 +291,10 @@ func (s *DefaultService) ReverseDocumentReturn(ctx context.Context, tenantID, cu
 func (s *DefaultService) RestoreVoidedCreditNotePoints(ctx context.Context, tenantID, customerID, invoiceID, creditNoteID string) error {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.RestoreVoidedCreditNotePoints")
 	defer span.End()
+	customerID = strings.TrimSpace(customerID)
 	invID := strings.TrimSpace(invoiceID)
 	cnID := strings.TrimSpace(creditNoteID)
-	if strings.TrimSpace(customerID) == "" || invID == "" || cnID == "" {
+	if customerID == "" || invID == "" || cnID == "" {
 		return apperr.Validation("customer_id, invoice_id and credit_note_id are required")
 	}
 	ctx, resolved, err := resolveLoyaltyScope(ctx, tenantID)
@@ -368,7 +369,10 @@ func (s *DefaultService) RestoreVoidedCreditNotePoints(ctx context.Context, tena
 func (s *DefaultService) RestoreReturnPoints(ctx context.Context, tenantID, customerID, saleID, returnID string, points float64) (float64, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.RestoreReturnPoints")
 	defer span.End()
-	if strings.TrimSpace(customerID) == "" || strings.TrimSpace(saleID) == "" || strings.TrimSpace(returnID) == "" {
+	customerID = strings.TrimSpace(customerID)
+	saleID = strings.TrimSpace(saleID)
+	returnID = strings.TrimSpace(returnID)
+	if customerID == "" || saleID == "" || returnID == "" {
 		return 0, apperr.Validation("customer_id, sale_id and return_id are required")
 	}
 	if !validPointAmount(points) {

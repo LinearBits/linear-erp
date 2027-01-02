@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { callErpFunction } from '@erp-platform/api/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -209,5 +210,54 @@ describe('PerformanceHubPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(reloads[GOALS]).toHaveBeenCalledTimes(1);
     expect(reloads[REVIEWS]).not.toHaveBeenCalled();
+  });
+
+  it('locks transitions on an in-flight review card until its save finishes', async () => {
+    const callMock = vi.mocked(callErpFunction);
+    callMock.mockReset();
+    let resolveMove!: () => void;
+    callMock.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveMove = resolve;
+        }),
+    );
+    const original = answers[REVIEWS];
+    answers[REVIEWS] = {
+      items: [
+        {
+          id: 'r-draft',
+          employee_id: 'e1',
+          reviewer_id: 'e2',
+          review_period_start: '2026-01-01',
+          review_period_end: '2026-06-30',
+          overall_score: 4,
+          status: 'draft',
+        },
+      ],
+      total: 1,
+      truncated: false,
+    };
+    try {
+      renderHub();
+      const card = document.querySelector('[data-board-card="r-draft"]') as HTMLElement;
+      fireEvent.change(within(card).getByLabelText('Move to another stage'), {
+        target: { value: 'submitted' },
+      });
+      fireEvent.click(within(card).getByRole('button', { name: 'Move' }));
+      expect(callMock).toHaveBeenCalledTimes(1);
+      // Wait for moved + movingIds state update: card moves column and hides further moves while saving.
+      await waitFor(() => {
+        const updatedCard = document.querySelector('[data-board-card="r-draft"]') as HTMLElement;
+        expect(within(updatedCard).queryByLabelText('Move to another stage')).toBeNull();
+      });
+      resolveMove();
+      await waitFor(() => {
+        const settledCard = document.querySelector('[data-board-card="r-draft"]') as HTMLElement;
+        expect(within(settledCard).getByLabelText('Move to another stage')).toBeTruthy();
+      });
+    } finally {
+      answers[REVIEWS] = original;
+    }
   });
 });

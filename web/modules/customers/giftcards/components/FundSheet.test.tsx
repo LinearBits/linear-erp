@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   announce: vi.fn(),
   drawersError: null as string | null,
+  drawersItems: [{ id: 's1', register_name: 'Front', session_number: 'S-1' }] as Record<string, unknown>[],
 }));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -18,8 +19,8 @@ vi.mock('../lib/giftCardsApi', () => ({
   invalidateGiftCards: vi.fn(),
   useOpenDrawers: () => ({
     data: {
-      items: [{ id: 's1', register_name: 'Front', session_number: 'S-1' }],
-      total: 1,
+      items: mocks.drawersItems,
+      total: mocks.drawersItems.length,
     },
     error: mocks.drawersError,
     errorStatus: null,
@@ -38,6 +39,7 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   mocks.drawersError = null;
+  mocks.drawersItems = [{ id: 's1', register_name: 'Front', session_number: 'S-1' }];
 });
 
 function openIssue(onClose = vi.fn()) {
@@ -93,5 +95,28 @@ describe('FundSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('clears form error and rotates idempotency key when edited after a failure, and clears stale closed till', async () => {
+    mocks.issue.mockRejectedValueOnce(new Error('Conflict'));
+    const sheet = () => (
+      <FundSheet target={{ kind: 'issue' }} currency="USD" onClose={vi.fn()} onIssued={vi.fn()} />
+    );
+    const view = render(sheet());
+    fireEvent.change(amount(), { target: { value: '25' } });
+    await fireEvent.click(screen.getByRole('button', { name: 'Issue card' }));
+    await screen.findByText(/Conflict/);
+    const firstKey = mocks.issue.mock.calls[0]?.[0]?.idempotencyKey;
+
+    fireEvent.change(amount(), { target: { value: '30' } });
+    expect(screen.queryByText(/Conflict/)).toBeNull();
+    mocks.issue.mockResolvedValueOnce({ id: 'g9', cardNumber: 'GC-9', pin: '1111' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Issue card' }));
+    const secondKey = mocks.issue.mock.calls[1]?.[0]?.idempotencyKey;
+    expect(secondKey).not.toBe(firstKey);
+
+    mocks.drawersItems = [];
+    view.rerender(sheet());
+    expect((screen.getByLabelText(/Into the drawer of/) as HTMLSelectElement).value).toBe('');
   });
 });

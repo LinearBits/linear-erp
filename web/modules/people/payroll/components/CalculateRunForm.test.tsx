@@ -163,4 +163,17 @@ describe('CalculateRunForm', () => {
     expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', true);
     expect(screen.getByText(/Could not load employees/)).toBeTruthy();
   });
+
+  it('explains and lets the user clear an unmatched pre-selected employee', () => {
+    state.leavers = [{ id: 'e-1', full_name: 'Mona Ali', termination_date: '2026-06-10' }];
+    render(
+      <MemoryRouter initialEntries={['/erp/payroll/run?final=e-missing&day=2026-06-10']}>
+        <CalculateRunForm companyId="co-1" runs={[]} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/1 selected employee is not in the loaded employee list/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear missing' }));
+    expect(screen.getByRole('button', { name: 'Calculate run' })).toHaveProperty('disabled', false);
+  });
 });

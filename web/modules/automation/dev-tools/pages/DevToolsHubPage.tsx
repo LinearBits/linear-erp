@@ -4,7 +4,7 @@ import { useQueryText, useQueryParam } from '@erp/hooks/useQueryParam';
 import { ErpPage } from '@erp/components/ErpPage';
 import { HubLink, SearchField } from '@erp/components/HubParts';
 import { matchTerms } from '@erp/kit/termSearch';
-import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
+import { ErpColumns, ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { erpModulePath } from '@erp/erpPaths';
 import { DEV_TOOLS_MODULE_ID, TOOLS, type ToolMeta } from '../shared/tools';
 
@@ -46,7 +46,7 @@ export default function DevToolsHubPage() {
     kind === 'tool' ? [] : REFERENCE.filter((tool) => matches(tool.title, tool.description));
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={WrenchIcon}
       title="Developer tools"
       description="Build schedules, convert timestamps and work with identifiers in your browser."
@@ -90,25 +90,50 @@ export default function DevToolsHubPage() {
             />
           </div>
         </div>
-        {tools.length === 0 && guides.length === 0 && (
+        {tools.length === 0 && guides.length === 0 ? (
           <p role="status">No matching tools or guides</p>
-        )}
-        {tools.length > 0 && (
-          <ErpSection
-            title="Tools"
-            icon={WrenchIcon}
-            count={tools.length}
-            description="Saved schedules, bookmarks, countdowns, pins and history can sync to your account."
-            padded
-            landmark
-          >
-            <ToolLinks tools={tools} label="Developer tools" />
-          </ErpSection>
-        )}
-        {guides.length > 0 && (
-          <ErpSection title="Reference" icon={BookOpenIcon} count={guides.length} padded landmark>
-            <ToolLinks tools={guides} label="Reference guides" />
-          </ErpSection>
+        ) : tools.length > 0 && guides.length > 0 ? (
+          <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
+            <ErpSection
+              title="Tools"
+              icon={WrenchIcon}
+              count={tools.length}
+              description="Saved schedules, bookmarks, countdowns, pins and history can sync to your account."
+              padded
+              landmark
+            >
+              <ToolLinks tools={tools} label="Developer tools" />
+            </ErpSection>
+            <ErpSection title="Reference" icon={BookOpenIcon} count={guides.length} padded landmark>
+              <ToolLinks tools={guides} label="Reference guides" />
+            </ErpSection>
+          </ErpColumns>
+        ) : (
+          <>
+            {tools.length > 0 && (
+              <ErpSection
+                title="Tools"
+                icon={WrenchIcon}
+                count={tools.length}
+                description="Saved schedules, bookmarks, countdowns, pins and history can sync to your account."
+                padded
+                landmark
+              >
+                <ToolLinks tools={tools} label="Developer tools" />
+              </ErpSection>
+            )}
+            {guides.length > 0 && (
+              <ErpSection
+                title="Reference"
+                icon={BookOpenIcon}
+                count={guides.length}
+                padded
+                landmark
+              >
+                <ToolLinks tools={guides} label="Reference guides" />
+              </ErpSection>
+            )}
+          </>
         )}
       </ErpStack>
     </ErpPage>

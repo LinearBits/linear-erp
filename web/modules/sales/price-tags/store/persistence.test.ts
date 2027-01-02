@@ -1277,6 +1277,73 @@ describe('per-account project storage', () => {
     meta: { ...doc.meta, name, updatedAt: new Date(Date.now()).toISOString() },
   });
 
+  it.each(['finish', 'switch account', 'stop'])(
+    'limits concurrent project reads and preserves project order on %s',
+    async (mode) => {
+      const docs = Array.from({ length: 11 }, (_, i) => {
+        const doc = validDoc(`Remote ${i}`);
+        doc.meta.updatedAt = new Date(Date.UTC(2026, 0, 12 - i)).toISOString();
+        return doc;
+      });
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await withCloud(
+        { hold },
+        async (cloud, fetchMock) => {
+          const reads = () =>
+            fetchMock.mock.calls.filter(([url]) => url.includes('/project.')).length;
+          const autosave = startAutosave();
+          try {
+            await vi.advanceTimersByTimeAsync(1);
+            expect(reads()).toBe(4);
+            if (mode === 'switch account') {
+              cloud.set('projects.index.v1', []);
+              signIn('account-b');
+            }
+            if (mode === 'stop') autosave.stop();
+            release();
+            await vi.advanceTimersByTimeAsync(10);
+            expect(reads()).toBe(mode === 'finish' ? docs.length : 4);
+            expect(names()).toEqual(mode === 'finish' ? docs.map((doc) => doc.meta.name) : []);
+          } finally {
+            release();
+            if (mode !== 'stop') autosave.stop();
+          }
+        },
+        [
+          ['projects.index.v1', docs.map((doc) => doc.meta)],
+          ...docs.map((doc): [string, unknown] => [`project.${doc.meta.id}`, doc]),
+        ],
+      );
+    },
+  );
+
+  it('skips a mismatched project document and still adopts the next project', async () => {
+    const missing = validDoc('Missing');
+    const other = validDoc('Different project');
+    const good = validDoc('Available');
+    await withCloud(
+      {},
+      async () => {
+        const autosave = startAutosave();
+        try {
+          await vi.advanceTimersByTimeAsync(10);
+          expect(names()).toEqual(['Available']);
+          expect(loadProject(other.meta.id)).toBeNull();
+        } finally {
+          autosave.stop();
+        }
+      },
+      [
+        ['projects.index.v1', [missing.meta, good.meta]],
+        [`project.${missing.meta.id}`, other],
+        [`project.${good.meta.id}`, good],
+      ],
+    );
+  });
+
   it('does not bring back a project deleted while its upload was waiting', async () => {
     await withCloud({}, async (cloud) => {
       const doomed = validDoc('Doomed');

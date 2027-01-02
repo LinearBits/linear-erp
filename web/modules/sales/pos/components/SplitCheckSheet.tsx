@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Btn, chromeText, cn, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { splitCheckBySeat } from '../lib/posHospitalityApi';
 import type { SplitCheckItem } from '../lib/splitCheck';
@@ -46,8 +46,10 @@ export function SplitCheckSheet({
   const pending = !items || (split.loading && !split.data);
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       title="Split check"
       subtitle="Calculate separate guest checks by seat or evenly."
@@ -140,6 +142,6 @@ export function SplitCheckSheet({
               </>
             )}
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

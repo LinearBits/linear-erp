@@ -131,11 +131,20 @@ func (s *DefaultService) refuseB2BOrderBelowMinimum(ctx context.Context, order m
 		return nil
 	}
 	d := money.Decimals(currency)
-	// What the customer pays for the goods, as the discount check reads it.
+	rate, known, err := s.documentRate(ctx, order)
+	if err != nil {
+		return err
+	}
+	if !known {
+		return apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s; add one under Finance > Exchange Rates before confirming this order",
+			strings.ToUpper(strings.TrimSpace(conv.AsString(order["currency"])))))
+	}
+	// What the customer pays for the goods, in the company's currency.
 	goods := conv.ToFloat64(order["subtotal"])
 	if conv.ToBool(company["prices_include_tax"]) {
 		goods = conv.ToFloat64(order["total"])
 	}
+	goods = money.Round(goods*rate, d)
 	if money.ToMinor(goods, d) >= money.ToMinor(minimum, d) {
 		return nil
 	}

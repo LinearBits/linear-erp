@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/pgkit"
@@ -184,7 +185,8 @@ func appendSafeFilterClauses(where []string, args []any, filters []store.FilterO
 			continue
 		}
 		var op string
-		switch strings.ToLower(f.Op) {
+		operator := strings.ToLower(f.Op)
+		switch operator {
 		case "eq", "=", "":
 			op = "="
 		case "neq", "!=", "<>":
@@ -203,47 +205,12 @@ func appendSafeFilterClauses(where []string, args []any, filters []store.FilterO
 			idx := len(args)
 			where = append(where, sqlbuilder.TextMatch(col, idx))
 			continue
-		case "in":
-			vals, ok := normalizeInValues(f.Value)
-			if !ok {
-				continue
+		case "in", "notin", "not_in", "nin":
+			clause, next := listFilterClause(col, f.Value, operator != "in", args)
+			if clause != "" {
+				where = append(where, clause)
+				args = next
 			}
-			if len(vals) == 0 {
-				where = append(where, "FALSE")
-				continue
-			}
-			if len(vals) > maxInListPlaceholders {
-				// A long list goes as one array parameter. It used to be cut
-				// to its first 500 values, silently losing rows.
-				args = append(args, inListText(vals))
-				where = append(where, fmt.Sprintf("%s::text = ANY($%d::text[])", col, len(args)))
-				continue
-			}
-			ph := make([]string, 0, len(vals))
-			for _, v := range vals {
-				args = append(args, v)
-				ph = append(ph, fmt.Sprintf("$%d", len(args)))
-			}
-			where = append(where, fmt.Sprintf("%s IN (%s)", col, strings.Join(ph, ", ")))
-			continue
-		case "notin", "not_in", "nin":
-			vals, ok := normalizeInValues(f.Value)
-			if !ok || len(vals) == 0 {
-				continue
-			}
-			if len(vals) > maxInListPlaceholders {
-				// Cut to 500 values, NOT IN returned rows the caller excluded.
-				// (Like NOT IN, a NULL column value matches neither form.)
-				args = append(args, inListText(vals))
-				where = append(where, fmt.Sprintf("%s::text <> ALL($%d::text[])", col, len(args)))
-				continue
-			}
-			ph := make([]string, 0, len(vals))
-			for _, v := range vals {
-				args = append(args, v)
-				ph = append(ph, fmt.Sprintf("$%d", len(args)))
-			}
-			where = append(where, fmt.Sprintf("%s NOT IN (%s)", col, strings.Join(ph, ", ")))
 			continue
 		default:
 			continue
@@ -257,6 +224,30 @@ func appendSafeFilterClauses(where []string, args []any, filters []store.FilterO
 // maxInListPlaceholders is the longest in / not_in list sent as one
 // placeholder per value; longer lists are compared as text against one array.
 const maxInListPlaceholders = 500
+
+func listFilterClause(col string, value any, negated bool, args []any) (string, []any) {
+	var text []string
+	if ids, ok := value.([]string); ok && len(ids) > maxInListPlaceholders {
+		text = slices.Clone(ids)
+	} else {
+		vals, ok := normalizeInValues(value)
+		if !ok || (negated && len(vals) == 0) {
+			return "", args
+		}
+		if len(vals) == 0 {
+			return "FALSE", args
+		}
+		if len(vals) <= maxInListPlaceholders {
+			return sqlbuilder.InList(col, len(args)+1, len(vals), negated), append(args, vals...)
+		}
+		text = inListText(vals)
+	}
+	args = append(args, text)
+	if negated {
+		return fmt.Sprintf("%s::text <> ALL($%d::text[])", col, len(args)), args
+	}
+	return fmt.Sprintf("%s::text = ANY($%d::text[])", col, len(args)), args
+}
 
 // inListText renders list values as the text Postgres compares col::text with.
 func inListText(vals []any) []string {

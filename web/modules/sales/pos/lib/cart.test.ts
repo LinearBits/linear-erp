@@ -4,6 +4,7 @@ import {
   allocateMinor,
   cartTotals,
   discountBadge,
+  duplicateCartLine,
   lineDiscountMinor,
   lineNote,
   markFired,
@@ -315,5 +316,22 @@ describe('POS cart lines and the kitchen', () => {
     expect(lineNote({ discount: { kind: 'price', value: 0, reason: 'comp' } }, usd)).toBe(
       'Price override to 0.00: comp',
     );
+  });
+
+  it('clears firedQuantity when duplicating a custom cart line', () => {
+    const custom: CartLine = {
+      key: 'custom:1',
+      productId: '',
+      name: 'Custom Cake',
+      isCustom: true,
+      listPrice: 30,
+      quantity: 2,
+      firedQuantity: 2,
+      tax: null,
+    };
+    const next = duplicateCartLine([custom], 'custom:1');
+    expect(next).toHaveLength(2);
+    expect(next[1]?.firedQuantity).toBeUndefined();
+    expect(unfiredLines(next).map((u) => [u.line.key, u.quantity])).toEqual([[next[1]!.key, 1]]);
   });
 });

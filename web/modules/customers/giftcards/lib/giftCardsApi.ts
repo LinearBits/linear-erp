@@ -1,4 +1,5 @@
 import { collectPages } from '@erp/kit/collectPages';
+import { localDayStart } from '@erp/kit/days';
 import { labelFields, pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import {
   erpRequest,
@@ -79,7 +80,7 @@ export function useGiftCardFigures(monthStart: string) {
         listEntities('GiftCard', { filter: { status: 'ACTIVE' }, size: 1, fields: ['id'], signal }),
         readGiftCardOutstanding(signal),
         listEntities('GiftCard', {
-          filter: { created_at: { $gte: monthStart } },
+          filter: { created_at: { $gte: localDayStart(monthStart) } },
           size: 1,
           fields: ['id'],
           signal,
@@ -359,8 +360,7 @@ export function useCardLedger(cardId: string) {
       const read = await collectPages(
         (page, size) =>
           listEntities('GiftCardTransaction', {
-            q: cardId,
-            searchFields: ['gift_card_id'],
+            filter: { gift_card_id: cardId },
             sort: '-created_at',
             page,
             size,
@@ -370,7 +370,7 @@ export function useCardLedger(cardId: string) {
         { maxPages: Infinity },
       );
       const rows = read.items.filter((row) => row['gift_card_id'] === cardId);
-      return { rows, cards: await replacementNumbers(rows, signal) };
+      return { rows, cards: await replacementNumbers(rows, signal), truncated: read.truncated };
     },
   );
 }

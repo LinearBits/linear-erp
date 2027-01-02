@@ -32,7 +32,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
-  useErpResource: (key: string) => {
+  useErpResource: (key: string | null) => {
+    if (key === null) return { data: undefined, error: null, loading: false };
     if (key.startsWith('workflow:dependencies:')) return state.deps;
     return state.catalog;
   },

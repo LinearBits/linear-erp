@@ -6,6 +6,7 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/finance/types" //nolint:depguard
@@ -159,6 +160,7 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 		return nil, err
 	}
 	var out []refundSource
+	location := sync.OnceValue(func() *time.Location { return s.companyLocation(ctx, companyID) })
 	for _, note := range notes {
 		if !invoiceStatusAcceptsPayment(crud.Stringify(note["status"])) {
 			continue
@@ -178,7 +180,7 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 		if err != nil {
 			return nil, err
 		}
-		date := s.creditDay(ctx, companyID, note["invoice_date"], note["created_at"])
+		date := creditDay(note["invoice_date"], note["created_at"], location)
 		out = append(out, refundSource{
 			kind: types.AllocationCreditNote, id: crud.Stringify(note["id"]), number: crud.Stringify(note["invoice_number"]),
 			currency: documentCurrency(note, base), date: date, rate: rate, open: open, used: used, row: note,
@@ -188,11 +190,21 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 	if err != nil {
 		return nil, err
 	}
+	var preview *refundPaymentPreview
+	if reader, ok := s.financeRepo.(paymentCreditReader); ok && !lock && len(ids) > 0 {
+		preview, err = s.previewPaymentCredits(ctx, reader, tenantID, companyID, ids, base)
+		if err != nil {
+			return nil, err
+		}
+	}
 	for _, id := range ids {
 		var payment map[string]any
-		if lock {
+		switch {
+		case lock:
 			payment, err = s.lockPaymentRow(ctx, tenantID, companyID, id)
-		} else {
+		case preview != nil:
+			payment = preview.payments[id]
+		default:
 			payment, err = s.payments.Repo().Get(ctx, "Payment", id)
 		}
 		if err != nil && !apperr.IsNotFound(err) {
@@ -202,7 +214,12 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 			!paymentStatusPostable(crud.Stringify(payment["status"])) || conv.ToBool(payment["voided"]) || payment["voided_at"] != nil {
 			continue
 		}
-		open, err := s.paymentCreditOpen(ctx, tenantID, companyID, payment, base)
+		var open float64
+		if preview != nil {
+			open, err = preview.open(tenantID, companyID, payment, base)
+		} else {
+			open, err = s.paymentCreditOpen(ctx, tenantID, companyID, payment, base)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +230,7 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 		if err != nil {
 			return nil, err
 		}
-		date := s.creditDay(ctx, companyID, payment["paid_at"], payment["created_at"])
+		date := creditDay(payment["paid_at"], payment["created_at"], location)
 		out = append(out, refundSource{
 			kind: types.AllocationPayment, id: id, number: crud.Stringify(payment["payment_number"]),
 			currency: documentCurrency(payment, base), date: date, rate: rate, open: open,
@@ -251,7 +268,7 @@ func (s *DefaultService) refundSources(ctx context.Context, tenantID, companyID 
 // creditDay is the day a credit dates from: its document date (a day picked
 // is that day; a moment is its day in the company's timezone), else the day
 // it was created.
-func (s *DefaultService) creditDay(ctx context.Context, companyID string, date, created any) time.Time {
+func creditDay(date, created any, location func() *time.Location) time.Time {
 	t := parseJournalDate(date)
 	if t.IsZero() {
 		t = parseJournalDate(created)
@@ -259,7 +276,7 @@ func (s *DefaultService) creditDay(ctx context.Context, companyID string, date, 
 	if t.IsZero() {
 		return t
 	}
-	return s.accountingDay(ctx, companyID, t, true)
+	return accountingDayAt(t, true, location)
 }
 
 // openCreditNotes are the party's issued credit notes with something left

@@ -12,7 +12,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { addDays, localIsoDay } from '@erp/kit/days';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { Sheet } from '@erp/components/Sheet';
@@ -182,12 +182,10 @@ export function RequestLoanSheet({
               activeValue={first}
               disabled={sending}
               onPick={setFirst}
-              options={[0, 14, 30].map((days) => {
-                const d = new Date();
-                d.setDate(d.getDate() + days);
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                return { label: days === 0 ? 'Today' : `+${days}d`, value: iso };
-              })}
+              options={[0, 14, 30].map((days) => ({
+                label: days === 0 ? 'Today' : `+${days}d`,
+                value: addDays(today, days),
+              }))}
             />
           }
         >

@@ -291,10 +291,11 @@ func (h *EntityHandler) handleRollback(w http.ResponseWriter, r *http.Request) {
 		if err := entitypolicy.CheckGenericStatusChange(entity, parent, target); err != nil {
 			return err
 		}
-		if err := entitypolicy.CheckProtectedFieldChange(entity, parent, target); err != nil {
+		restorable := sanitizeRollbackTarget(entity, target)
+		if err := entitypolicy.CheckProtectedFieldChange(entity, parent, restorable); err != nil {
 			return err
 		}
-		if err := h.checkRestorableFields(ctx, entity, parent, target); err != nil {
+		if err := h.checkRestorableFields(ctx, entity, parent, restorable); err != nil {
 			return err
 		}
 		item, err = svc.Rollback(ctx, revisionID)
@@ -394,4 +395,24 @@ func entityResourceLocation(r *http.Request, entity string, item map[string]any)
 	}
 	base := strings.TrimSuffix(r.URL.Path, "/")
 	return base + "/" + id
+}
+
+// sanitizeRollbackTarget builds the same field subset that CRUDService.Rollback
+// restores so protected-field and column-edit checks never reject system or
+// restricted snapshot attributes that Rollback strips before writing.
+func sanitizeRollbackTarget(entity string, target map[string]any) map[string]any {
+	payload := make(map[string]any, len(target))
+	for k, v := range target {
+		switch k {
+		case "id", "tenant_id", "company_id", "created_at", "updated_at", "deleted_at", "version":
+			continue
+		default:
+			payload[k] = v
+		}
+	}
+	entitypolicy.StripRestrictedPayloadFields(entity, payload)
+	if values, ok := payload[customfields.Column].(map[string]any); ok {
+		payload[customfields.Column] = customfields.Snapshot(values)
+	}
+	return payload
 }

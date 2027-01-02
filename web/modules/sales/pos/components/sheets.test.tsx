@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { useState, type ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -132,14 +133,16 @@ describe('CartDiscountSheet', () => {
   it('asks before Cancel drops a changed discount', () => {
     const onClose = vi.fn();
     render(
-      <CartDiscountSheet
-        discount={null}
-        left={50}
-        currency="USD"
-        decimals={2}
-        onApply={vi.fn()}
-        onClose={onClose}
-      />,
+      <MemoryRouter>
+        <CartDiscountSheet
+          discount={null}
+          left={50}
+          currency="USD"
+          decimals={2}
+          onApply={vi.fn()}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
     );
     fireEvent.change(screen.getByRole('textbox', { name: 'Percent off' }), {
       target: { value: '5' },
@@ -763,5 +766,37 @@ describe('CloseTillSheet', () => {
     fireEvent.change(first, { target: { value: '2' } });
     expect(fireEvent.keyDown(first, { key: 'Enter' })).toBe(false);
     expect(document.activeElement).toBe(second);
+  });
+
+  it('switches away from an online-only payment method when the till goes offline', () => {
+    const props = {
+      total: 20,
+      currency: 'USD',
+      decimals: 2,
+      hasCustomer: true,
+      loyalty: { points: 500, tier: 'Gold', rate: 0.02 },
+      accepted: {
+        cash: true,
+        card: true,
+        mobileMoney: false,
+        giftCard: true,
+        loyalty: true,
+        storeCredit: false,
+        onAccount: false,
+        layaway: false,
+      },
+      initialMethod: 'gift_card' as const,
+      receipt: null,
+      error: null,
+      busy: false,
+      onPay: vi.fn(),
+      onClose: vi.fn(),
+      onNewSale: vi.fn(),
+    };
+    const { rerender } = render(<PaymentSheet {...props} online />);
+    expect(screen.getByRole('textbox', { name: 'Card number' })).toBeTruthy();
+    rerender(<PaymentSheet {...props} online={false} />);
+    expect(screen.queryByRole('textbox', { name: 'Card number' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: /Cash received/ })).toBeTruthy();
   });
 });

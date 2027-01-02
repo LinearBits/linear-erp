@@ -201,19 +201,23 @@ export function openingDraftRows(
       ]),
     ...draft.documents
       .filter((doc) => !isBlankDocument(doc))
-      .map((doc) => [
-        draft.cutoverDate,
-        doc.side + ' ' + doc.kind,
-        doc.party_name || doc.label,
-        doc.number,
-        doc.date,
-        doc.due_date,
-        doc.currency || base,
-        doc.rate,
-        '',
-        '',
-        doc.amount,
-      ]),
+      .map((doc) => {
+        const cur = doc.currency.trim().toUpperCase();
+        const isForeign = Boolean(cur) && cur !== base.trim().toUpperCase();
+        return [
+          draft.cutoverDate,
+          doc.side + ' ' + doc.kind,
+          doc.party_name || doc.label,
+          doc.number,
+          doc.date,
+          doc.due_date,
+          cur || base,
+          isForeign ? doc.rate : '',
+          '',
+          '',
+          doc.amount,
+        ];
+      }),
   ];
 }
 
@@ -229,12 +233,14 @@ export interface OpeningPayload {
 /** What is typed, as the server takes it; `problems` by row when a figure is not one. */
 export function openingPayload(
   draft: OpeningDraft,
+  base = '',
 ): { readonly payload: OpeningPayload } | { readonly problems: ReadonlyMap<string, string> } {
   const problems = new Map<string, string>();
   const lines: OpeningLine[] = [];
   const documents: OpeningDocument[] = [];
   const lineKeys: string[] = [];
   const documentKeys: string[] = [];
+  const baseCurrency = base.trim().toUpperCase();
   for (const l of draft.lines) {
     if (isBlankLine(l)) continue;
     const debit = parseAmount(l.debit);
@@ -248,8 +254,10 @@ export function openingPayload(
   }
   for (const d of draft.documents) {
     if (isBlankDocument(d)) continue;
+    const currency = d.currency.trim().toUpperCase();
+    const isForeign = Boolean(currency) && (!baseCurrency || currency !== baseCurrency);
     const amount = parseAmount(d.amount);
-    const rate = parseAmount(d.rate);
+    const rate = isForeign ? parseAmount(d.rate) : 0;
     if (amount === null || rate === null) {
       problems.set(
         d.key,
@@ -268,7 +276,7 @@ export function openingPayload(
       number: d.number.trim(),
       date: d.date,
       due_date: d.due_date,
-      currency: d.currency.trim().toUpperCase(),
+      currency,
       rate,
       amount,
     });

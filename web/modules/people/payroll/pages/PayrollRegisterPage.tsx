@@ -88,6 +88,7 @@ function Register() {
     },
   );
   const register = resource.data;
+  const stale = resource.lastError ?? resource.error;
   const currency = register?.currency || companyCurrency;
   const money = (value: number) => formatMoney(value, currency);
   const fields = useMemo(() => (register ? registerFields(register, view) : []), [register, view]);
@@ -202,11 +203,11 @@ function Register() {
           />
         ) : (
           <>
-            {resource.error && (
+            {stale && (
               <InlineLoadFailed
                 quiet
                 what="the latest figures; the last ones read are shown"
-                error={resource.error}
+                error={stale}
                 onRetry={resource.reload}
               />
             )}
@@ -324,7 +325,7 @@ function Register() {
                     title={`Payroll register ${run ? period : month} ${viewLabel}${filtering ? ' filtered' : ''}`}
                     header={registerCsvHeader(fields)}
                     rows={() => registerCsvRows(rows, fields)}
-                    disabled={rows.length === 0}
+                    disabled={rows.length === 0 || Boolean(stale) || resource.loading}
                   />
                 }
               />

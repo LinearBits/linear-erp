@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -48,7 +49,11 @@ afterEach(() => {
 
 const show = () => {
   const onChanged = vi.fn();
-  render(<CancellationPanel recordId="a1" onChanged={onChanged} />);
+  render(
+    <MemoryRouter>
+      <CancellationPanel recordId="a1" onChanged={onChanged} />
+    </MemoryRouter>,
+  );
   return onChanged;
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -161,5 +166,40 @@ describe('CancellationPanel', () => {
     api.credit = { currencies: [{ currency: 'USD', available: 40, sources: [] }] };
     show();
     expect(screen.getByRole('button', { name: 'Refund credit' })).toBeTruthy();
+  });
+
+  it('disables the till picker and waiver note while a settlement is saving', async () => {
+    let finish: () => void = () => {};
+    api.cancellation = sold;
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press(/^Give .*40.* back$/);
+    const till = await waitFor(() => {
+      const sel = screen.getByRole('combobox') as HTMLSelectElement;
+      expect(sel.value).toBe('s1');
+      return sel;
+    });
+    press(/^Give .*40.* back$/);
+    expect(till.disabled).toBe(true);
+    finish();
+
+    cleanup();
+    api.cancellation = fee;
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press('Let the fee go');
+    const note = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: 'Staff approved' } });
+    press('Let the fee go');
+    expect(note.disabled).toBe(true);
+    finish();
   });
 });

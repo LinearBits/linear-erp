@@ -18,7 +18,7 @@ export interface HeatmapGridProps {
 }
 
 const TONE_BASE: Readonly<Record<'accent' | 'warn' | 'bad', string>> = {
-  accent: 'var(--accent, var(--eh-ink, #3ecf8e))',
+  accent: 'var(--accent, var(--eh-ink, #4acd8b))',
   warn: 'var(--warn, #d97706)',
   bad: 'var(--bad, #dc2626)',
 };

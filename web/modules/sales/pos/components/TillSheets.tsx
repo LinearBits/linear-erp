@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ArrowDownToLineIcon,
+  ArrowUpFromLineIcon,
+  CalculatorIcon,
+  DoorOpenIcon,
+} from 'lucide-react';
+import {
+  Btn,
   chromeText,
   cn,
   Field,
@@ -15,19 +22,22 @@ import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { approvalNeedFrom, type ApprovalNeed } from '../lib/approval';
 import { currencyDecimals, parseAmount } from '../lib/checkout';
+import { countedTotal, type DenominationCount } from '../lib/denominations';
 import { evaluatePosSessionOpenPolicy } from '../lib/posPolicies';
 import { openTill, recordDrawerCash } from '../lib/posApi';
 import { invalidateTills, useAttemptKey, useRegisters } from '../lib/usePos';
 import { errorText } from '../lib/errors';
+import { DenominationCounter, FloatPresets } from './DenominationCounter';
 import { useFieldErrors } from './focusHelpers';
 import { SheetForm, tillLabel } from './TillSheetParts';
 
 export { CloseTillSheet } from './CloseTillSheet';
 export { tillLabel } from './TillSheetParts';
 
-/** Opens a till on a register for the viewer (`openPosSession`). */
+/** Opens a till on a register with quick float presets and optional bill/coin count. */
 export function OpenTillSheet({
   onClose,
   onOpened,
@@ -35,7 +45,6 @@ export function OpenTillSheet({
 }: {
   readonly onClose: () => void;
   readonly onOpened?: ((session: ErpRecord) => void) | undefined;
-  /** The register this paired terminal belongs to: the only one it opens. */
   readonly terminalRegisterId?: string | undefined;
 }) {
   const toast = useToast();
@@ -48,6 +57,8 @@ export function OpenTillSheet({
   const rows = ownRows.length > 0 ? ownRows : allRows;
   const [registerId, setRegisterId] = useState('');
   const [float, setFloat] = useState('');
+  const [showDenoms, setShowDenoms] = useState(false);
+  const [denoms, setDenoms] = useState<DenominationCount>({});
   const [autoDefaults, setAutoDefaults] = useState({ registerId: '', float: '' });
   const autoPickedRegister = useRef(false);
   const attempt = useAttemptKey('open-till');
@@ -134,6 +145,12 @@ export function OpenTillSheet({
   return (
     <SheetForm
       onClose={onClose}
+      size={showDenoms ? 'large' : 'medium'}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
+          <DoorOpenIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       approval={
         approval
           ? {
@@ -163,6 +180,7 @@ export function OpenTillSheet({
     >
       {(error ?? registers.error) && <ErpFormError>{error ?? registers.error}</ErpFormError>}
       <Field
+        dense
         label="Register"
         required
         error={fields.errorOf('register')}
@@ -189,28 +207,76 @@ export function OpenTillSheet({
           ))}
         </select>
       </Field>
-      <Field
-        label="Opening cash"
-        hint="The float counted into the drawer."
-        error={fields.errorOf('float')}
-      >
-        <TextInput
-          inputMode="decimal"
-          autoComplete="off"
-          value={float}
-          placeholder={formatMoney(0, currency)}
-          onChange={(e) => setFloat(e.target.value)}
+      <div className="flex flex-col gap-2">
+        <div className="flex items-end gap-2">
+          <Field
+            dense
+            label="Opening cash"
+            hint="The float counted into the drawer."
+            error={fields.errorOf('float')}
+            className="flex-1"
+          >
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              value={float}
+              placeholder={formatMoney(0, currency)}
+              onChange={(e) => setFloat(e.target.value)}
+            />
+          </Field>
+          <Btn
+            size="sm"
+            variant={showDenoms ? 'primary' : 'ghost'}
+            className="mb-5 shrink-0"
+            icon={<CalculatorIcon className="size-3.5" />}
+            onClick={() => setShowDenoms((v) => !v)}
+          >
+            Bills
+          </Btn>
+        </div>
+        <FloatPresets
+          currency={currency}
+          active={parsedFloat}
+          onPick={(amount) => {
+            setFloat(String(amount));
+            setDenoms({});
+          }}
         />
-      </Field>
-      <Field label="Notes">
+        {showDenoms && (
+          <DenominationCounter
+            currency={currency}
+            count={denoms}
+            compact
+            onChange={(next) => {
+              setDenoms(next);
+              const sum = countedTotal(next, currency);
+              setFloat(sum > 0 ? String(sum) : '0');
+            }}
+          />
+        )}
+      </div>
+      <Field dense label="Notes">
         <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       {openPolicy.data && (!openPolicy.data.allowed || openPolicy.data.requireManager) && (
-        <p className={cn(chromeText.xs, openPolicy.data.allowed ? 'text-warn' : 'text-bad')}>
-          {openPolicy.data.rejectionReason ||
-            (openPolicy.data.requireManager
-              ? 'Opening policy requires manager verification for this float.'
-              : 'Session opening is restricted by store policy.')}
+        <p
+          className={cn(
+            chromeText.xs,
+            'flex flex-wrap items-center gap-x-2 gap-y-1',
+            openPolicy.data.allowed ? 'text-warn' : 'text-bad',
+          )}
+        >
+          <span>
+            {openPolicy.data.rejectionReason ||
+              (openPolicy.data.requireManager
+                ? 'Opening policy requires manager verification for this float.'
+                : 'Session opening is restricted by store policy.')}
+          </span>
+          <LogicFlowInlineLink
+            target={{ kind: 'rule', id: 'pos.session.open', title: 'Till open policy' }}
+          >
+            View rule flow
+          </LogicFlowInlineLink>
         </p>
       )}
     </SheetForm>
@@ -220,7 +286,7 @@ export function OpenTillSheet({
 const REASON_TYPE = { in: 'cash_in', out: 'cash_out' } as const;
 const OTHER = '__other';
 
-/** Pay in (a float from the safe) or pay out (a drop to it) on an open till. */
+/** Pay in (float from safe) or pay out (safe drop) with optional bill/coin count. */
 export function CashSheet({
   session,
   direction,
@@ -248,6 +314,8 @@ export function CashSheet({
     return type === 'both' || type === REASON_TYPE[direction];
   });
   const [amount, setAmount] = useState('');
+  const [showDenoms, setShowDenoms] = useState(false);
+  const [denoms, setDenoms] = useState<DenominationCount>({});
   const [reasonId, setReasonId] = useState('');
   const [autoReasonId, setAutoReasonId] = useState('');
   const autoPickedReason = useRef(false);
@@ -310,6 +378,16 @@ export function CashSheet({
   return (
     <SheetForm
       onClose={onClose}
+      size={showDenoms ? 'large' : 'medium'}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
+          {direction === 'in' ? (
+            <ArrowDownToLineIcon className="size-4" aria-hidden="true" />
+          ) : (
+            <ArrowUpFromLineIcon className="size-4" aria-hidden="true" />
+          )}
+        </span>
+      }
       approval={
         approval
           ? {
@@ -335,10 +413,10 @@ export function CashSheet({
       formRef={fields.formRef}
       onSubmit={() => void submit()}
     >
-      <p className={cn(chromeText.sm, 'text-ink3')}>
+      <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
         {direction === 'in'
           ? 'Cash added to the drawer from the safe.'
-          : 'Cash taken from the drawer to the safe.'}
+          : 'Cash taken from the drawer to the safe (safe drop).'}
       </p>
       {error && <ErpFormError>{error}</ErpFormError>}
       {reasons.error && (
@@ -349,17 +427,42 @@ export function CashSheet({
           onRetry={reasons.reload}
         />
       )}
-      <Field label="Amount" required error={fields.errorOf('amount')}>
-        <TextInput
-          inputMode="decimal"
-          autoComplete="off"
-          value={amount}
-          required
-          placeholder={formatMoney(0, currency)}
-          onChange={(e) => setAmount(e.target.value)}
-        />
-      </Field>
-      <Field label="Reason" required error={fields.errorOf('reason')}>
+      <div className="flex flex-col gap-2">
+        <div className="flex items-end gap-2">
+          <Field dense label="Amount" required error={fields.errorOf('amount')} className="flex-1">
+            <TextInput
+              inputMode="decimal"
+              autoComplete="off"
+              value={amount}
+              required
+              placeholder={formatMoney(0, currency)}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Field>
+          <Btn
+            size="sm"
+            variant={showDenoms ? 'primary' : 'ghost'}
+            className="shrink-0"
+            icon={<CalculatorIcon className="size-3.5" />}
+            onClick={() => setShowDenoms((v) => !v)}
+          >
+            Count bills
+          </Btn>
+        </div>
+        {showDenoms && (
+          <DenominationCounter
+            currency={currency}
+            count={denoms}
+            compact
+            onChange={(next) => {
+              setDenoms(next);
+              const sum = countedTotal(next, currency);
+              setAmount(sum > 0 ? String(sum) : '');
+            }}
+          />
+        )}
+      </div>
+      <Field dense label="Reason" required error={fields.errorOf('reason')}>
         <select
           className={INPUT_CLS}
           value={reasonId}
@@ -376,7 +479,7 @@ export function CashSheet({
         </select>
       </Field>
       {reasonId === OTHER && (
-        <Field label="Other reason" required error={fields.errorOf('other')}>
+        <Field dense label="Other reason" required error={fields.errorOf('other')}>
           <TextInput
             placeholder="Change for the parking meter"
             value={other}
@@ -385,7 +488,7 @@ export function CashSheet({
           />
         </Field>
       )}
-      <Field label="Notes">
+      <Field dense label="Notes">
         <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
     </SheetForm>

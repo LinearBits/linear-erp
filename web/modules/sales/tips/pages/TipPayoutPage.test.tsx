@@ -542,4 +542,25 @@ describe('TipPayoutPage', () => {
     expect(message).toBeTruthy();
     expect(document.activeElement).toBe(message);
   });
+
+  it('clears a previously picked till when it is no longer open after reload', () => {
+    withTips();
+    state.tills = {
+      items: [
+        { id: 'ses-1', session_number: 'S-1', register_id: 'reg-1', register_name: 'Front' },
+        { id: 'ses-2', session_number: 'S-2', register_id: 'reg-2', register_name: 'Back' },
+      ],
+    };
+    const view = open('/erp/tips?employee=emp-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Cash from a till' }));
+    const till = screen.getByLabelText(/^Open till/) as HTMLSelectElement;
+    fireEvent.change(till, { target: { value: 'ses-1' } });
+    expect(till.value).toBe('ses-1');
+
+    state.tills = {
+      items: [{ id: 'ses-2', session_number: 'S-2', register_id: 'reg-2', register_name: 'Back' }],
+    };
+    view.rerender(tree('/erp/tips?employee=emp-1'));
+    expect((screen.getByLabelText(/^Open till/) as HTMLSelectElement).value).toBe('');
+  });
 });

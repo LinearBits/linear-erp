@@ -221,6 +221,18 @@ describe('ErpHome', () => {
     expect(screen.queryByText('Retired screen')).toBeNull();
   });
 
+  it('shortens record IDs without changing the saved destination', () => {
+    const path = '/erp/docs/read/linear-pad/intro';
+    const label = 'Doc · B509ea0b 4ae7 4b64 9185 91178cac58ac';
+    updateErpPrefs((prefs) =>
+      withRecent(prefs, ERP_PERSONAL_SCOPE, { path, label, moduleId: 'docs' }),
+    );
+    renderHome();
+    const recent = screen.getByRole('link', { name: 'Doc · B509ea0b…58ac' });
+    expect(recent.getAttribute('href')).toBe(path);
+    expect(recent.getAttribute('title')).toBe(label);
+  });
+
   it('shows the parent document on recent screens with the same title', () => {
     const pad = '/erp/docs/read/linear-pad/intro';
     const tools = '/erp/docs/read/linear-tools/intro';

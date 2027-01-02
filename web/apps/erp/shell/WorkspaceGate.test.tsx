@@ -360,17 +360,15 @@ describe('WorkspacePicker', () => {
     expect(screen.queryByRole('dialog', { name: 'New workspace' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
     const dialog = screen.getByRole('dialog', { name: 'New workspace' });
-    const create = within(dialog).getByRole<HTMLButtonElement>('button', {
-      name: 'Create workspace',
-    });
     fireEvent.change(within(dialog).getByLabelText('Business name'), {
       target: { value: 'Cairo Trading' },
     });
-    expect(create.disabled).toBe(true);
+    expect(within(dialog).queryByRole('button', { name: 'Create workspace' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Next: Region & Tax/ }));
     fireEvent.change(within(dialog).getByLabelText('Company country'), {
       target: { value: 'Egypt' },
     });
-    fireEvent.click(create);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create workspace' }));
     await waitFor(() =>
       expect(onCreated).toHaveBeenCalledWith({ tenantId: 'new-tenant', companyId: 'new-company' }),
     );

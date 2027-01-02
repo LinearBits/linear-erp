@@ -33,13 +33,15 @@ export function useRegisterStock(
   warehouseId: string,
   shown: readonly string[],
   inCart: readonly string[],
+  ready = true,
 ) {
+  const scopeKey = warehouseId || '__company__';
   const emptyLevels = useMemo<ReadonlyMap<string, Level>>(() => new Map(), []);
   const [state, setState] = useState<{
-    readonly warehouseId: string;
+    readonly scopeKey: string;
     readonly levels: ReadonlyMap<string, Level>;
-  }>(() => ({ warehouseId, levels: emptyLevels }));
-  const levels = state.warehouseId === warehouseId ? state.levels : emptyLevels;
+  }>(() => ({ scopeKey, levels: emptyLevels }));
+  const levels = state.scopeKey === scopeKey ? state.levels : emptyLevels;
   const levelsRef = useRef(levels);
   levelsRef.current = levels;
   /** The latest read asked for each product: an earlier one that ends later is dropped. */
@@ -47,7 +49,7 @@ export function useRegisterStock(
 
   const read = useCallback(
     async (productIds: readonly string[]) => {
-      if (!warehouseId || productIds.length === 0) return;
+      if (!ready || productIds.length === 0) return;
       const controller = new AbortController();
       for (const id of productIds) asked.current.set(id, controller);
       const found = await fetchRegisterStockLevels(
@@ -59,16 +61,16 @@ export function useRegisterStock(
       for (const id of mine) asked.current.delete(id);
       if (controller.signal.aborted || mine.length === 0) return;
       setState((current) => {
-        const next = new Map(current.warehouseId === warehouseId ? current.levels : undefined);
+        const next = new Map(current.scopeKey === scopeKey ? current.levels : undefined);
         for (const id of mine) {
           const stock = found?.get(id);
           if (stock) next.set(id, { stock, at: Date.now() });
           else next.delete(id);
         }
-        return { warehouseId, levels: next };
+        return { scopeKey, levels: next };
       });
     },
-    [warehouseId],
+    [warehouseId, scopeKey, ready],
   );
 
   useEffect(() => {
@@ -77,7 +79,7 @@ export function useRegisterStock(
       for (const controller of reads.values()) controller.abort();
       reads.clear();
     };
-  }, [warehouseId]);
+  }, [scopeKey]);
 
   const wanted = useMemo(
     () => [...new Set([...shown, ...inCart])].filter(Boolean),
@@ -88,13 +90,14 @@ export function useRegisterStock(
   const shownKey = shown.join(',');
   const cartKey = [...new Set(inCart)].sort().join(',');
   useEffect(() => {
+    if (!ready) return;
     const oldest = Date.now() - FRESH_MS;
     const due = wantedRef.current.filter(
       (id) => !asked.current.has(id) && !((levelsRef.current.get(id)?.at ?? 0) > oldest),
     );
     for (let i = 0; i < due.length; i += PRODUCTS_PER_READ)
       void read(due.slice(i, i + PRODUCTS_PER_READ));
-  }, [read, shownKey, cartKey]);
+  }, [read, ready, shownKey, cartKey]);
 
   useEffect(() => {
     const onRefresh = (event: Event) => {
@@ -117,7 +120,9 @@ export function useRegisterStock(
   return useMemo(() => {
     const byProduct: Record<string, number> = {};
     const byVariant: Record<string, number> = {};
+    const checkedIds = new Set<string>();
     for (const [id, { stock }] of levels) {
+      checkedIds.add(id);
       if (stock.total !== undefined) byProduct[id] = stock.total;
       Object.assign(byVariant, stock.variants);
     }
@@ -130,6 +135,6 @@ export function useRegisterStock(
         ? (byVariant[line.variantId] ??
           (levels.get(line.productId)?.stock.bundle ? byProduct[line.productId] : undefined))
         : byProduct[line.productId];
-    return { byProduct, byVariant, stockOf };
+    return { byProduct, byVariant, stockOf, checkedIds };
   }, [levels]);
 }

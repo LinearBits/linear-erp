@@ -140,4 +140,103 @@ describe('SpreadsheetCell', () => {
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(mocks.pushUndo).toHaveBeenCalledTimes(1);
   });
+
+  it('follows a saved switch through refresh, undo and redo', async () => {
+    const field = { key: 'enabled', label: 'Enabled', type: 'boolean' as const };
+    const renderCell = (enabled: boolean, updatedAt?: string) => (
+      <SpreadsheetCell
+        surface={surface}
+        field={field}
+        record={{ id: 'p1', name: 'Lamp', enabled, updated_at: updatedAt }}
+        mayEdit
+        rowsHeld={false}
+        onSaved={vi.fn()}
+      >
+        {enabled ? 'Yes' : 'No'}
+      </SpreadsheetCell>
+    );
+    mocks.updateEntity.mockResolvedValue({ id: 'p1', enabled: true, updated_at: 'v2' });
+    const view = render(renderCell(false, 'v1'));
+    const toggle = screen.getByRole('switch');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(mocks.pushUndo).toHaveBeenCalledTimes(1));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    view.rerender(renderCell(true, 'v2'));
+    view.rerender(renderCell(false, 'v3'));
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    view.rerender(renderCell(true, 'v4'));
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('isolates switch activation but lets workspace shortcuts through', () => {
+    const keyDown = vi.fn();
+    render(
+      <div onKeyDown={keyDown}>
+        <SpreadsheetCell
+          surface={surface}
+          field={{ key: 'enabled', label: 'Enabled', type: 'boolean' }}
+          record={{ id: 'p1', enabled: true }}
+          mayEdit
+          rowsHeld={false}
+          onSaved={vi.fn()}
+        >
+          Yes
+        </SpreadsheetCell>
+      </div>,
+    );
+    const toggle = screen.getByRole('switch');
+    fireEvent.keyDown(toggle, { key: 'Enter' });
+    fireEvent.keyDown(toggle, { key: ' ' });
+    expect(keyDown).not.toHaveBeenCalled();
+    fireEvent.keyDown(toggle, { key: 'z', metaKey: true });
+    fireEvent.keyDown(toggle, { key: 'z', ctrlKey: true, shiftKey: true });
+    expect(keyDown).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a read-only switch inert without opening the row', () => {
+    const open = vi.fn();
+    render(
+      <div onClick={open}>
+        <SpreadsheetCell
+          surface={surface}
+          field={{ key: 'enabled', label: 'Enabled', type: 'boolean' }}
+          record={{ id: 'p1', enabled: true }}
+          mayEdit={false}
+          rowsHeld={false}
+          onSaved={vi.fn()}
+        >
+          Yes
+        </SpreadsheetCell>
+      </div>,
+    );
+    const toggle = screen.getByRole('switch', { checked: true });
+    expect(toggle.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(toggle);
+    expect(open).not.toHaveBeenCalled();
+    expect(mocks.updateEntity).not.toHaveBeenCalled();
+  });
+
+  it('prevents duplicate saves and restores the previous switch state after a failed save', async () => {
+    mocks.updateEntity.mockRejectedValue(new Error('Failed'));
+    render(
+      <SpreadsheetCell
+        surface={surface}
+        field={{ key: 'enabled', label: 'Enabled', type: 'boolean' }}
+        record={{ id: 'p1', enabled: false }}
+        mayEdit
+        rowsHeld={false}
+        onSaved={vi.fn()}
+      >
+        No
+      </SpreadsheetCell>,
+    );
+    const toggle = screen.getByRole('switch', { checked: false });
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(toggle.getAttribute('aria-busy')).toBe('true');
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'));
+    expect(mocks.updateEntity).toHaveBeenCalledTimes(1);
+    expect(mocks.pushUndo).not.toHaveBeenCalled();
+  });
 });

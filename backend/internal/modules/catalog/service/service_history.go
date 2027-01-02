@@ -77,13 +77,13 @@ func (s *DefaultService) GetProductEditHistory(
 			return nil, fmt.Errorf("list variant revisions: %w", err)
 		}
 		revisions = append(productRevs, variantRevs...)
-		sort.SliceStable(revisions, func(i, j int) bool {
-			return revisions[i].CreatedAt.After(revisions[j].CreatedAt)
-		})
-		if len(revisions) > historyLimit {
-			revisions = revisions[:historyLimit]
-		}
 		total = productTotal + variantTotal
+	}
+	sort.SliceStable(revisions, func(i, j int) bool {
+		return revisions[i].CreatedAt.After(revisions[j].CreatedAt)
+	})
+	if len(revisions) > historyLimit {
+		revisions = revisions[:historyLimit]
 	}
 
 	items := make([]types.ProductEditHistory, 0, len(revisions))
@@ -178,7 +178,8 @@ func (s *DefaultService) RollbackProductEditHistory(ctx context.Context, history
 		if err != nil {
 			return err
 		}
-		item = &revItem
+		redacted := s.readableHistory(txCtx, revItem)
+		item = &redacted
 		return nil
 	})
 

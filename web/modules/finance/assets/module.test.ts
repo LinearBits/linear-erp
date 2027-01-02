@@ -12,4 +12,9 @@ describe('assets module', () => {
       formatDate('2026-12-13'),
     );
   });
+
+  it('allows archiving fixed assets from the register surface', () => {
+    const register = assets.entities?.find((s) => s.id === 'register');
+    expect(register?.allowDelete).toBe(true);
+  });
 });

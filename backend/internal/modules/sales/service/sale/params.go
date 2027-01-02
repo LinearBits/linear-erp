@@ -92,6 +92,13 @@ type Params struct {
 	CouponDiscount *decimal.Decimal
 	// DiscountApprovalToken approves a manual discount above the cashier's cap.
 	DiscountApprovalToken string
+	// TaxExemptOverride requests an order-level tax exemption; always requires
+	// a manager-approved TaxExemptApprovalToken and non-empty TaxExemptReason.
+	TaxExemptOverride      bool
+	TaxExemptReason        string
+	TaxExemptCertificate   string
+	TaxExemptApprovalToken string
+	TaxExemptRecord        *types.SaleTaxExemptOverride
 	// GiftCardTokens are the redemption tokens of the redeemed gift cards, by card id.
 	GiftCardTokens map[string]string
 	IdempotencyKey string

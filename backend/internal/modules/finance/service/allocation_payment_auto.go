@@ -290,7 +290,6 @@ func (s *DefaultService) allocatedBase(ctx context.Context, tenantID, companyID,
 }
 
 func (s *DefaultService) allocatedBaseForAllocations(ctx context.Context, tenantID, companyID string, allocs []types.InvoiceAllocation, base string) (float64, error) {
-	d := money.Decimals(base)
 	refs := make([]plugincaps.EntityRef, len(allocs))
 	for i, a := range allocs {
 		refs[i] = plugincaps.EntityRef{Entity: "Invoice", ID: a.InvoiceID}
@@ -299,9 +298,16 @@ func (s *DefaultService) allocatedBaseForAllocations(ctx context.Context, tenant
 	if err != nil {
 		return 0, fmt.Errorf("load allocated invoices: %w", err)
 	}
+	return allocatedBaseFromInvoices(tenantID, companyID, allocs, base, func(id string) map[string]any {
+		return invoices[plugincaps.EntityRef{Entity: "Invoice", ID: id}]
+	})
+}
+
+func allocatedBaseFromInvoices(tenantID, companyID string, allocs []types.InvoiceAllocation, base string, invoice func(string) map[string]any) (float64, error) {
+	d := money.Decimals(base)
 	var total float64
-	for i, a := range allocs {
-		inv := invoices[refs[i]]
+	for _, a := range allocs {
+		inv := invoice(a.InvoiceID)
 		if inv == nil || crud.Stringify(inv["tenant_id"]) != tenantID || crud.Stringify(inv["company_id"]) != companyID {
 			return 0, apperr.NotFound("Invoice", a.InvoiceID)
 		}

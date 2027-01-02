@@ -18,7 +18,7 @@ import {
 } from './checkout';
 import { isGiftCardLine } from './giftCardSale';
 import { acceptedTenders, loyaltyBalance } from './posApi';
-import { fetchPosInitData, resolvePosRegisterContext } from './posRegisterApi';
+import { loadRegisterContext, warehouseFromRegisterPayload } from './posRegisterApi';
 import { tillAccount } from './tillMethods';
 import type { ServiceChargeRule } from './tableService';
 import { useRegisterStock } from './useRegisterStock';
@@ -30,14 +30,7 @@ interface PriceRow {
   readonly error?: string | undefined;
 }
 
-const asObj = (v: unknown): Record<string, unknown> | null =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-
-const warehouseIdOf = (ctx: Record<string, unknown> | null | undefined): string => {
-  const reg = asObj(ctx?.['register']);
-  const id = reg?.['warehouse_id'] ?? ctx?.['warehouse_id'];
-  return typeof id === 'string' ? id : '';
-};
+const warehouseIdOf = warehouseFromRegisterPayload;
 
 /** Whether today is inside the coupon's valid_from..valid_to days in the company's time zone (the server's whole-day rule). */
 export function couponValidToday(coupon: Record<string, unknown>, timeZone?: string): boolean {
@@ -97,24 +90,14 @@ function lineDiscountsOf(
   ).lineDiscounts;
 }
 
-/**
- * What the till reads to price the sale in hand: the register's context, the
- * tax rates, the customer and their points/store credit, stock levels, active
- * promotions, the accepted tenders, and the server's price for every line,
- * folded into the cart's totals. A gift card line is priced at the amount it
- * loads: it is not a catalog product, and no promotion or discount touches it.
- * With the server out of reach a line keeps the last price the server gave it
- * here, else its catalog price, so the shop goes on selling (`offlinePrices`);
- * the server prices the sale again when it syncs and holds one that differs.
- * While a changed cart is priced, `estimate` holds its figures at those same
- * last known prices, to look at; only `totals` and `units` are ever charged.
- */
+/** Prices the active till cart from register context, tax rates, customer rules, stock, and promos. */
 export function useTillPricing({
   registerId,
   customerId,
   lines,
   cartDiscount,
   couponCode = '',
+  taxExemptOverride = false,
   onlineOrder = false,
   serviceCharge = null,
   companyCurrency,
@@ -125,6 +108,7 @@ export function useTillPricing({
   readonly lines: readonly CartLine[];
   readonly cartDiscount: CartDiscount | null;
   readonly couponCode?: string | undefined;
+  readonly taxExemptOverride?: boolean | undefined;
   /** The cart came from the online page, which a rule on promotions may treat on its own. */
   readonly onlineOrder?: boolean | undefined;
   /** What this order's type adds (`serviceChargeOn`). */
@@ -135,21 +119,7 @@ export function useTillPricing({
 }) {
   const registerContext = useErpResource(
     registerId ? `pos:register-context:${registerId}` : null,
-    async (signal) => {
-      const [ctxRes, initRes] = await Promise.allSettled([
-        resolvePosRegisterContext(registerId, signal),
-        fetchPosInitData(registerId, 'register_only', signal),
-      ]);
-      if (ctxRes.status === 'rejected' && initRes.status === 'rejected') {
-        throw ctxRes.reason instanceof Error
-          ? ctxRes.reason
-          : new Error('Could not initialize register context.');
-      }
-      return {
-        ctx: ctxRes.status === 'fulfilled' ? ctxRes.value : null,
-        init: initRes.status === 'fulfilled' ? initRes.value : null,
-      };
-    },
+    (signal) => loadRegisterContext(registerId, signal),
   );
   const rates = useErpResource('pos:tax-rates', async (signal) => {
     const parsed = parseSaleTaxRates(await callErpFunction('getSaleTaxRates', {}, signal));
@@ -169,10 +139,19 @@ export function useTillPricing({
   const tenders = useErpResource(registerId ? `pos:tenders:${registerId}` : null, (signal) =>
     acceptedTenders(registerId, signal),
   );
-  const warehouseId = warehouseIdOf(registerContext.data?.ctx);
-  const catalogLines = useMemo(() => lines.filter((l) => !isGiftCardLine(l)), [lines]);
+  const warehouseId =
+    warehouseIdOf(registerContext.data?.ctx) || warehouseIdOf(registerContext.data?.init);
+  const catalogLines = useMemo(
+    () => lines.filter((l) => !isGiftCardLine(l) && !l.isCustom),
+    [lines],
+  );
   const cartProducts = useMemo(() => catalogLines.map((l) => l.productId), [catalogLines]);
-  const stock = useRegisterStock(warehouseId, shownProducts, cartProducts);
+  const stock = useRegisterStock(
+    warehouseId,
+    shownProducts,
+    cartProducts,
+    Boolean(warehouseId || registerContext.data),
+  );
   const priceKey = catalogLines.length
     ? `pos:prices:${customerId}:${catalogLines.map((l) => `${l.key}x${l.quantity}`).join(',')}`
     : null;
@@ -224,21 +203,11 @@ export function useTillPricing({
     return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offlinePrices, prices.data, catalogLines, customerId, registerId, priceCurrency]);
-  const reads = [prices, rates, registerContext];
-  const readsRef = useRef(reads);
-  readsRef.current = reads;
-  useEffect(() => {
-    const again = () => {
-      for (const read of readsRef.current) if (read.error) read.reload();
-    };
-    window.addEventListener('online', again);
-    return () => window.removeEventListener('online', again);
-  }, []);
 
   const taxRates: SaleTaxRates | undefined = rates.data;
   const currency = taxRates?.currency || companyCurrency || '';
   const decimals = currencyDecimals(currency);
-  const exempt = customer.data?.['tax_exempt'] === true;
+  const exempt = taxExemptOverride || customer.data?.['tax_exempt'] === true;
   const chargePct = serviceCharge?.pct ?? 0;
   const chargeTaxed = serviceCharge?.taxed === true;
   const orderCharge = useMemo(
@@ -273,6 +242,10 @@ export function useTillPricing({
         nextUnits.push(line.giftCard.amount);
         continue;
       }
+      if (line.isCustom) {
+        nextUnits.push(line.listPrice ?? 0);
+        continue;
+      }
       const priced = rows[row] ?? {};
       row += 1;
       const catalogPrice = Number(priced.final_price);
@@ -289,7 +262,7 @@ export function useTillPricing({
     if (!resolvedUnits || 'problem' in resolvedUnits) return null;
     const out: { line: CartLine; unit: number; at: number }[] = [];
     lines.forEach((line, i) => {
-      if (!line.giftCard) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
+      if (!line.giftCard && !line.isCustom) out.push({ line, unit: resolvedUnits.units[i] ?? 0, at: i });
     });
     return out;
   }, [resolvedUnits, lines]);
@@ -420,6 +393,16 @@ export function useTillPricing({
   });
 
   const promoDiscount = promos.data?.totalDiscount ?? 0;
+  const reads = [prices, rates, registerContext, tenders, promos];
+  const readsRef = useRef(reads);
+  readsRef.current = reads;
+  useEffect(() => {
+    const again = () => {
+      for (const read of readsRef.current) if (read.error) read.reload();
+    };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, []);
   /** Per cart line, the promotions the server places on it (none for a gift card). */
   const promoLines = useMemo(() => {
     const shares = promos.data?.lineDiscounts ?? [];
@@ -496,6 +479,7 @@ export function useTillPricing({
     const answered = resolvedUnits && 'units' in resolvedUnits ? resolvedUnits.units : null;
     const known = lines.map((line, i) => {
       if (line.giftCard) return line.giftCard.amount;
+      if (line.isCustom) return line.listPrice ?? 0;
       const settled = answered?.[i];
       if (settled !== undefined) return settled;
       const saved = lastKnownPrice(line);
@@ -564,8 +548,10 @@ export function useTillPricing({
     warehouseId,
     stockByProduct: stock.byProduct,
     stockByVariant: stock.byVariant,
+    stockCheckedIds: stock.checkedIds,
     stockOf: stock.stockOf,
     customerName: customerId && customer.data ? pickRecordLabel(customer.data) : '',
+    customerBalance: customerId ? Number(customer.data?.['account_balance'] ?? 0) || 0 : 0,
     storeCreditBalance,
     /** What the customer owes and may still charge, or null when they may not buy on account. */
     account,

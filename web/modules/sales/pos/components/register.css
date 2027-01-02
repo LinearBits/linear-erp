@@ -25,7 +25,7 @@
 /* The host's connection notice sits over the products, never over the ways to pay. */
 @media (min-width: 768px) {
   :root[data-pos-register='true'] .connection-notice-frame {
-    inset-inline-end: auto;
+    inset-inline-start: auto;
     max-width: 26rem;
   }
 }
@@ -46,13 +46,130 @@
   background: var(--bg);
   color: var(--text);
   padding-block-end: env(safe-area-inset-bottom);
+
+  /* Semantic money color palette (WCAG AA in both light and dark modes) */
+  --pos-money-price: oklch(0.45 0.14 156);
+  --pos-money-total: oklch(0.41 0.16 156);
+  --pos-money-discount: oklch(0.55 0.16 52);
+  --pos-money-tax: oklch(0.48 0.12 242);
+  --pos-money-change: oklch(0.45 0.15 154);
+  --pos-money-due: oklch(0.52 0.17 26);
+  --pos-money-credit: oklch(0.46 0.14 176);
+
+  /* Tactile elevation tokens */
+  --pos-shadow-1: 0 1px 2px oklch(0 0 0 / 0.07), 0 1px 3px oklch(0 0 0 / 0.05);
+  --pos-shadow-2: 0 6px 16px -4px oklch(0 0 0 / 0.12), 0 2px 6px -2px oklch(0 0 0 / 0.07);
+  --pos-shadow-dock: 0 -4px 16px -6px oklch(0 0 0 / 0.1);
+}
+
+:root.dark .pos-register,
+:root.dark .erp-overlay {
+  --pos-money-price: oklch(0.79 0.14 156);
+  --pos-money-total: oklch(0.84 0.15 156);
+  --pos-money-discount: oklch(0.8 0.14 66);
+  --pos-money-tax: oklch(0.76 0.11 235);
+  --pos-money-change: oklch(0.81 0.15 154);
+  --pos-money-due: oklch(0.75 0.16 26);
+  --pos-money-credit: oklch(0.8 0.13 176);
+  --pos-shadow-1: 0 1px 2px oklch(0 0 0 / 0.28), 0 1px 3px oklch(0 0 0 / 0.2);
+  --pos-shadow-2: 0 10px 24px -6px oklch(0 0 0 / 0.42), 0 2px 6px -2px oklch(0 0 0 / 0.28);
+  --pos-shadow-dock: 0 -8px 20px -8px oklch(0 0 0 / 0.38);
+}
+
+.pos-money--price {
+  color: var(--pos-money-price, oklch(0.45 0.14 156));
+}
+
+.pos-money--total {
+  color: var(--pos-money-total, oklch(0.41 0.16 156));
+}
+
+.pos-money--discount {
+  color: var(--pos-money-discount, oklch(0.55 0.16 52));
+}
+
+.pos-money--tax {
+  color: var(--pos-money-tax, oklch(0.48 0.12 242));
+}
+
+.pos-money--change {
+  color: var(--pos-money-change, oklch(0.45 0.15 154));
+}
+
+.pos-money--due {
+  color: var(--pos-money-due, oklch(0.52 0.17 26));
+}
+
+.pos-money--credit {
+  color: var(--pos-money-credit, oklch(0.46 0.14 176));
+}
+
+.pos-elev-1 {
+  box-shadow: var(--pos-shadow-1);
+}
+
+.pos-elev-2 {
+  box-shadow: var(--pos-shadow-2);
+}
+
+.pos-elev-dock {
+  box-shadow: var(--pos-shadow-dock);
+}
+
+.pos-tile {
+  box-shadow: var(--pos-shadow-1);
+  transition:
+    border-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow 180ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pos-tile:enabled:hover {
+    box-shadow: var(--pos-shadow-2);
+    transform: translateY(-2px);
+  }
+}
+
+.pos-tile:enabled:active {
+  transform: scale(0.985);
+}
+
+.pos-total-card {
+  background: color-mix(in oklab, var(--pos-money-total, var(--accent)) 9%, var(--surface));
+  border: 1px solid color-mix(in oklab, var(--pos-money-total, var(--accent)) 28%, var(--border));
+  box-shadow: var(--pos-shadow-1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-tile,
+  .pos-tile:enabled:hover,
+  .pos-tile:enabled:active {
+    transition: none;
+    transform: none;
+  }
 }
 
 .pos-register__body {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr) clamp(21rem, 30vw, 27rem);
+  grid-template-columns: clamp(22.5rem, 30vw, 27.5rem) minmax(0, 1fr);
   min-height: 0;
+}
+
+.pos-register[data-cart-side='right'] .pos-register__body {
+  grid-template-columns: minmax(0, 1fr) clamp(22.5rem, 30vw, 27.5rem);
+}
+
+.pos-register[data-cart-side='right'] .pos-register__order {
+  order: 2;
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--border);
+}
+
+.pos-register[data-cart-side='right'] .pos-register__products {
+  order: 1;
 }
 
 .pos-register__pane {
@@ -64,12 +181,48 @@
 }
 
 .pos-register__order {
-  border-inline-start: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   background: var(--surface);
+}
+
+.pos-register__products {
+  background: var(--bg);
 }
 
 .pos-register__switch {
   display: none;
+}
+
+/* Keep auto-focused scan search crisp without overpowering the register toolbar. */
+.pos-register .erp-search .shared-input:focus,
+.pos-register .erp-search .shared-input:focus-visible {
+  outline: none;
+  border-color: var(--eh-line);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent) 22%, transparent);
+}
+
+/* Thin, visible scrollbars so overflowing products and categories stay discoverable. */
+.pos-scroll,
+.pos-rail {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--text) 24%, transparent) transparent;
+}
+
+.pos-scroll::-webkit-scrollbar,
+.pos-rail::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pos-scroll::-webkit-scrollbar-thumb,
+.pos-rail::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--text) 24%, transparent);
+  border-radius: 999px;
+}
+
+.pos-scroll::-webkit-scrollbar-track,
+.pos-rail::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .pos-catalog {
@@ -84,20 +237,21 @@
   flex-direction: column;
   flex-shrink: 0;
   gap: 2px;
-  width: 9.5rem;
-  padding: 0.75rem 0.5rem;
+  width: 9rem;
+  padding: 0.5rem 0.375rem;
   overflow-y: auto;
   overscroll-behavior: contain;
   border-inline-end: 1px solid var(--border);
+  background: color-mix(in oklab, var(--surface) 45%, var(--bg));
 }
 
 .pos-rail__item {
-  min-height: 2.5rem;
+  min-height: 2rem;
   overflow-wrap: anywhere;
 }
 
 .pos-rail__item--child {
-  margin-inline-start: 0.75rem;
+  margin-inline-start: 0.625rem;
 }
 
 @media (pointer: coarse) {
@@ -144,14 +298,14 @@
   }
 }
 
-/* A phone: the products or the order, with a switch between them at the thumb. */
+/* A phone: the order or the products, with a switch between them at the thumb. */
 @media (max-width: 767px) {
   .pos-register__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .pos-register__order {
-    border-inline-start: 0;
+    border-inline-end: 0;
   }
 
   .pos-register[data-view='products'] .pos-register__order,
@@ -161,7 +315,7 @@
 
   .pos-register__switch {
     display: grid;
-    grid-template-columns: 1fr 2fr;
+    grid-template-columns: 2fr 1fr;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     border-block-start: 1px solid var(--border);
@@ -171,6 +325,10 @@
 
 /* A short window keeps the order's lines in view before the number pad. */
 @media (max-height: 620px) {
+  .pos-order__pad-label {
+    display: none;
+  }
+
   .pos-order__pad {
     grid-template-columns: 1fr;
   }
@@ -186,14 +344,14 @@
   }
 }
 
-/* The shared menu's trigger, at the height of the bar's other buttons. */
+/* The shared menu's trigger, aligned with the sleek 32px cockpit bar buttons. */
 .pos-register__menu button[aria-expanded] {
-  height: 2.5rem;
-  padding-inline: 0.75rem;
+  height: 2rem;
+  padding-inline: 0.625rem;
 }
 
 @media (pointer: coarse) {
   .pos-register__menu button[aria-expanded] {
-    height: 2.75rem;
+    height: 2.5rem;
   }
 }

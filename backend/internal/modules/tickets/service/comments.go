@@ -23,6 +23,9 @@ func (s *Service) NormalizeNewTicketComment(ctx context.Context, data map[string
 	if err != nil || ticket == nil {
 		return apperr.Validation("ticket " + ticketID + " was not found")
 	}
+	if conv.ToBool(ticket["archived"]) || conv.ToBool(ticket["voided"]) {
+		return apperr.Validation("the ticket is archived; restore it before commenting")
+	}
 	if entityplugin.StatusOf(ticket) == "closed" {
 		return apperr.Validation("the ticket is closed; open a new ticket to pick the conversation up again")
 	}

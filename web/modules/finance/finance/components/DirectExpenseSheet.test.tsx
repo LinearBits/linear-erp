@@ -53,6 +53,7 @@ it('books the supplier and the tax on the receipt, and refuses tax above the amo
   );
   type(/^Amount/, '114');
   type(/^Description/, 'Printer ink');
+  fireEvent.click(screen.getByRole('button', { name: /Next: Vendor & Tax/i }));
   type(/^Bought from/, 'Corner stationer');
   type(/^Tax included/, '200');
   const submit = () =>
@@ -96,6 +97,7 @@ it('says that a receipt is at hand, and what the expense did to its budget', asy
 
   type(/^Amount/, '500');
   type(/^Description/, 'Electricity');
+  fireEvent.click(screen.getByRole('tab', { name: /Accounting & Files/i }));
   fireEvent.change(screen.getByLabelText(/^Receipt/), {
     target: { files: [new File(['x'], 'bill.pdf', { type: 'application/pdf' })] },
   });

@@ -184,6 +184,13 @@ describe('PeopleHubPage', () => {
     const links = screen.getByRole('navigation', { name: 'People screens' });
     expect(within(links).getByRole('link', { name: /^Employees/ })).toBeTruthy();
     expect(within(links).queryByRole('link', { name: /^Leave approvals/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Leave approvals/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /^Org chart/ })).toBeTruthy();
+    expect(
+      within(links)
+        .getByRole('link', { name: /^Till staff/ })
+        .getAttribute('href'),
+    ).toBe('/erp/pos/staff');
   });
 
   it('shows headcount, who is out today, and when the figures were read', () => {

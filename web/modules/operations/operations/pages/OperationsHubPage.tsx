@@ -14,14 +14,12 @@ import { listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useQueryParam } from '@erp/hooks/useQueryParam';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
-import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { CustomWidgetsSection } from '@erp/components/customWidgets/CustomWidgetsSection';
 import { HubLink, KpiRow, LoadFailed } from '@erp/components/HubParts';
 import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { Timestamp } from '@erp/components/Timestamp';
 import { StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { readChainProgress, requestLabel } from '../lib/approvalChain';
@@ -308,70 +306,22 @@ export default function OperationsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={ClipboardListIcon}
       eyebrow="Operations"
       title="Operations"
       description="Approvals waiting for a decision, spreadsheet imports, and data exports."
       actions={
-        <>
-          {reads.length > 0 && (
-            <RefreshButton
-              loading={reads.some((read) => read.loading)}
-              onClick={reloadAll}
-              updatedAt={reads.map((read) => read.updatedAt)}
-            />
-          )}
-          {canApprovals && (
-            <ButtonLink to={INBOX} variant="ghost" icon={<InboxIcon className="size-3.5" />}>
-              Approvals inbox
-            </ButtonLink>
-          )}
-          {canImports && (
-            <ButtonLink
-              to={IMPORT_WIZARD}
-              variant="primary"
-              icon={<UploadIcon className="size-3.5" />}
-            >
-              Import a file
-            </ButtonLink>
-          )}
-        </>
+        reads.length > 0 && (
+          <RefreshButton
+            loading={reads.some((read) => read.loading)}
+            onClick={reloadAll}
+            updatedAt={reads.map((read) => read.updatedAt)}
+          />
+        )
       }
     >
       <ErpStack>
-        <StudioQuickActions
-          label="Operations quick actions"
-          actions={
-            [
-              ...(canApprovals
-                ? [
-                    {
-                      id: 'inbox',
-                      label: 'Approvals inbox',
-                      icon: InboxIcon,
-                      to: INBOX,
-                      primary: true,
-                    },
-                  ]
-                : []),
-              ...(canImports
-                ? [
-                    { id: 'import', label: 'Import wizard', icon: UploadIcon, to: IMPORT_WIZARD },
-                    {
-                      id: 'monitor',
-                      label: 'Import monitor',
-                      icon: ListChecksIcon,
-                      to: IMPORT_MONITOR,
-                    },
-                  ]
-                : []),
-              ...(canExport
-                ? [{ id: 'export', label: 'Export data', icon: FileDownIcon, to: EXPORT }]
-                : []),
-            ] satisfies StudioQuickAction[]
-          }
-        />
         <KpiRow label="Operations at a glance">
           {canApprovals &&
             (pendingApprovals.data || pendingApprovals.error ? (
@@ -427,6 +377,14 @@ export default function OperationsHubPage() {
             />
           )}
 
+          {canImports && (
+            <HubLink
+              icon={ListChecksIcon}
+              title="Import monitor"
+              hint="Check progress and review rejected rows."
+              to={IMPORT_MONITOR}
+            />
+          )}
           {canExport && (
             <HubLink
               icon={FileDownIcon}

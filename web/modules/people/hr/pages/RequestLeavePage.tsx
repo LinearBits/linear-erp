@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarPlusIcon, SendIcon } from 'lucide-react';
 import {
@@ -8,6 +8,8 @@ import {
   cn,
   Field,
   INPUT_CLS,
+  Sheet,
+  SheetCancel,
   TextArea,
   TextInput,
   useToast,
@@ -23,9 +25,7 @@ import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
-import { ErpGrid, ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
-import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { errorText } from '../lib/errors';
 import type { MyLeaveType } from '../lib/selfService';
 import { loadMyLeave } from '../components/me/loaders';
@@ -55,6 +55,7 @@ export default function RequestLeavePage() {
   // The server lets only HR book somebody else's leave (`leaveSubject`).
   const can = useErpCan();
   const hr = can('employees:edit');
+  const formId = useId();
   const ownLeave = useReviewResource(hr ? null : 'hr:my-leave', loadMyLeave);
   const [initial] = useState(() => ({
     employeeId: hr ? (params.get('employee') ?? '') : '',
@@ -118,10 +119,6 @@ export default function RequestLeavePage() {
       startDate !== initial.startDate ||
       endDate !== initial.endDate ||
       reason.trim() !== '');
-  const { guard, prompt } = useUnsavedChanges(dirty, {
-    title: 'Discard this request?',
-    body: 'The leave request has not been sent.',
-  });
   const backTo = (employee: string) =>
     from === 'me' || !can('employees:view')
       ? erpModulePath('hr', 'me')
@@ -235,75 +232,110 @@ export default function RequestLeavePage() {
       title="Request leave"
       description="Weekends and public holidays are not counted as leave days."
     >
-      <ErpSection padded className="max-w-xl">
-        <ErpStack as="form" ref={formRef} onSubmit={(e) => void submit(e)}>
-          {error && error !== shownRefusal && <ErpFormError>{error}</ErpFormError>}
-          {hr && (
-            <Field label="Employee" hint="Leave empty to request for yourself.">
-              <RefPicker
-                entity="Employee"
-                name="employee_id"
-                value={employeeId}
-                onChange={(value) => {
-                  if (!sending) {
-                    setEmployeeId(value);
-                    setError(null);
-                  }
-                }}
-              />
-            </Field>
-          )}
-          <div
-            onPointerDownCapture={() => {
-              leaveTypeInteracted.current = true;
-            }}
-            onChangeCapture={() => {
-              leaveTypeInteracted.current = true;
-            }}
-          >
-            <Field
-              label="Leave type"
-              required
-              {...(ownLeave.error ? { error: 'Your leave types could not be loaded.' } : {})}
+      <Sheet
+        open
+        size="lg"
+        title="Request leave"
+        subtitle="Weekends and public holidays are not counted as leave days."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <CalendarPlusIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        dirty={dirty}
+        busy={sending}
+        onClose={() => void navigate(backTo(initial.employeeId))}
+        footer={
+          <>
+            <SheetCancel />
+            <Btn
+              type="submit"
+              form={formId}
+              variant="primary"
+              icon={<SendIcon className="size-3.5" />}
+              disabled={!typeAvailable || sent}
+              loading={sending}
             >
-              {hr ? (
+              Send request
+            </Btn>
+          </>
+        }
+      >
+        <form
+          id={formId}
+          ref={formRef}
+          onSubmit={(e) => void submit(e)}
+          className="flex flex-col gap-4"
+        >
+          {error && error !== shownRefusal && <ErpFormError>{error}</ErpFormError>}
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+            {hr && (
+              <Field label="Employee" hint="Leave empty to request for yourself.">
                 <RefPicker
-                  entity="LeaveType"
-                  name="leave_type_id"
-                  filter={{ is_active: true }}
-                  autoSelect="sole"
-                  value={leaveTypeId}
-                  onChange={(id) => {
-                    if (sending) return;
-                    setError(null);
-                    if (!leaveTypeInteracted.current && leaveTypeId === '' && id !== '') {
-                      setAutoLeaveTypeId(id);
+                  entity="Employee"
+                  name="employee_id"
+                  value={employeeId}
+                  onChange={(value) => {
+                    if (!sending) {
+                      setEmployeeId(value);
+                      setError(null);
                     }
-                    setLeaveTypeId(id);
                   }}
-                  required
                 />
-              ) : (
-                <select
-                  name="leave_type_id"
-                  className={cn(INPUT_CLS, 'erp-select')}
-                  value={leaveTypeId}
-                  disabled={sending}
-                  onChange={(e) => {
-                    setLeaveTypeId(e.target.value);
-                    setError(null);
-                  }}
-                  required
-                >
-                  <option value="">Choose a leave type</option>
-                  {(ownLeave.data?.leaveTypes ?? []).map((type) => (
-                    <option key={type.id} value={type.id}>
-                      {typeLabel(type)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
+              </Field>
+            )}
+            <div
+              onPointerDownCapture={() => {
+                leaveTypeInteracted.current = true;
+              }}
+              onChangeCapture={() => {
+                leaveTypeInteracted.current = true;
+              }}
+            >
+              <Field
+                label="Leave type"
+                required
+                {...(ownLeave.error ? { error: 'Your leave types could not be loaded.' } : {})}
+              >
+                {hr ? (
+                  <RefPicker
+                    entity="LeaveType"
+                    name="leave_type_id"
+                    filter={{ is_active: true }}
+                    autoSelect="sole"
+                    value={leaveTypeId}
+                    onChange={(id) => {
+                      if (sending) return;
+                      setError(null);
+                      if (!leaveTypeInteracted.current && leaveTypeId === '' && id !== '') {
+                        setAutoLeaveTypeId(id);
+                      }
+                      setLeaveTypeId(id);
+                    }}
+                    required
+                  />
+                ) : (
+                  <select
+                    name="leave_type_id"
+                    className={cn(INPUT_CLS, 'erp-select')}
+                    value={leaveTypeId}
+                    disabled={sending}
+                    onChange={(e) => {
+                      setLeaveTypeId(e.target.value);
+                      setError(null);
+                    }}
+                    required
+                  >
+                    <option value="">Choose a leave type</option>
+                    {(ownLeave.data?.leaveTypes ?? []).map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {typeLabel(type)}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
             <Btn
@@ -345,7 +377,7 @@ export default function RequestLeavePage() {
               Clear dates
             </Btn>
           </div>
-          <ErpGrid min="11rem" fit>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="First day" required>
               <TextInput
                 type="date"
@@ -355,7 +387,6 @@ export default function RequestLeavePage() {
                   setError(null);
                   setDateError(null);
                   setStartDate(e.target.value);
-                  // One day off is the common case, and a last day before the first is no leave.
                   if (!endDate || endDate < e.target.value) setEndDate(e.target.value);
                 }}
                 required
@@ -375,9 +406,9 @@ export default function RequestLeavePage() {
                 required
               />
             </Field>
-          </ErpGrid>
+          </div>
           {validDates && (
-            <p className={cn(chromeText.sm, 'text-ink2')}>
+            <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
               {countOf(calendarDays, 'calendar day')}
             </p>
           )}
@@ -396,7 +427,7 @@ export default function RequestLeavePage() {
           >
             {shownRefusal && <p className={cn(chromeText.xs, 'text-warn')}>{shownRefusal}</p>}
             {shownPreview && (
-              <div className="rounded-[var(--radius)] border border-edge bg-panel2 px-[var(--erp-panel-pad,0.75rem)] py-2.5">
+              <div className="rounded-[var(--radius)] border border-edge bg-surface-75 px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
                     {`Working days: ${formatQuantity(shownPreview.working_days ?? shownPreview.days ?? 0)}`}
@@ -432,27 +463,8 @@ export default function RequestLeavePage() {
               </div>
             )}
           </div>
-          <div className="flex justify-end gap-2">
-            <Btn
-              variant="quiet"
-              disabled={sending}
-              onClick={() => guard(() => void navigate(backTo(initial.employeeId)))}
-            >
-              Cancel
-            </Btn>
-            <Btn
-              type="submit"
-              variant="primary"
-              icon={<SendIcon className="size-3.5" />}
-              disabled={!typeAvailable || sent}
-              loading={sending}
-            >
-              Send request
-            </Btn>
-          </div>
-        </ErpStack>
-      </ErpSection>
-      {prompt}
+        </form>
+      </Sheet>
     </ErpPage>
   );
 }

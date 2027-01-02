@@ -30,9 +30,25 @@ type RecordReader interface {
 	Get(ctx context.Context, entity, id string) (map[string]any, error)
 }
 
+type recordReadRouter struct {
+	crud plugincaps.CRUDPort
+}
+
+func (r recordReadRouter) Get(ctx context.Context, entity, id string) (map[string]any, error) {
+	if !strings.EqualFold(entity, "Comment") {
+		if svc := crud.Get(entity); svc != nil {
+			return svc.Get(ctx, id)
+		}
+	}
+	if r.crud == nil {
+		return nil, apperr.NotFound(entity, id)
+	}
+	return r.crud.Get(ctx, entity, id)
+}
+
 // NewCommentReadService is the Comment service the entities API serves.
 func NewCommentReadService(deps pluginkit.ServiceDeps) crud.Service {
-	return newCommentReadService(NewCommentService(deps), deps.CRUD, pluginkit.AuthorizationFromRegistry(deps.Registry))
+	return newCommentReadService(NewCommentService(deps), recordReadRouter{crud: deps.CRUD}, pluginkit.AuthorizationFromRegistry(deps.Registry))
 }
 
 func newCommentReadService(svc crud.Service, records RecordReader, authz plugincaps.AuthorizationPort) *commentReadService {
@@ -217,15 +233,31 @@ func (c *commentReadService) SearchPage(ctx context.Context, query string, limit
 		unscanned = max(total-int64(scanned), 0)
 	}
 	total := int64(len(readable)) + unscanned
-	if unscanned > 0 && offset+limit > len(readable) {
-		rows, _, err := c.Service.SearchPage(ctx, query, limit, offset)
+	out := pagination.Slice(readable, offset, limit)
+	rawOffset := scanned + max(offset-len(readable), 0)
+	for unscanned > 0 && len(out) < limit {
+		rows, _, err := c.Service.SearchPage(ctx, query, limit, rawOffset)
 		if err != nil {
 			return nil, 0, err
 		}
+		if len(rows) == 0 {
+			break
+		}
 		kept, _ := c.keepSeen(ctx, rows, seen)
-		return kept, total, nil
+		need := limit - len(out)
+		if len(kept) > need {
+			kept = kept[:need]
+		}
+		out = append(out, kept...)
+		rawOffset += len(rows)
+		if len(rows) < limit {
+			break
+		}
 	}
-	return pagination.Slice(readable, offset, limit), total, nil
+	if out == nil {
+		out = []map[string]any{}
+	}
+	return out, total, nil
 }
 
 // requireRecord refuses a comment on a record the caller may not view.

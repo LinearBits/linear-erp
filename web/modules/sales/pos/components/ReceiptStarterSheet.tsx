@@ -14,10 +14,10 @@ import { formatMoney } from '@erp/kit/format';
 import { createEntity } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCompany } from '@erp/hooks/useErpSession';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpSwitch } from '@erp/components/PageKit';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { blankProblem } from '@erp/components/templates/textTemplate';
 import { TextTemplateBar } from '@erp/components/templates/TextTemplateBar';
 import { useTemplateFacts } from '@erp/components/templates/useTemplateFacts';
@@ -137,15 +137,18 @@ export function ReceiptStarterSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="xlarge"
+      hue="emerald"
+      padded={false}
       onClose={() => guard(onClose)}
       busy={busy}
       title="Ready-made receipts"
       subtitle="Pick one, change what you like, and watch the receipt."
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" loading={busy} onClick={() => void save()}>
             Add this receipt
           </Btn>
@@ -285,6 +288,6 @@ export function ReceiptStarterSheet({
         </div>
       </div>
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

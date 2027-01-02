@@ -1,8 +1,8 @@
+import { countStatuses } from '@erp/kit/groupedCounts';
 import { listEntities } from '@erp-platform/api/client';
 
 /** The statuses the hub counts, in lifecycle order. */
 export const STATUSES = ['pending', 'active', 'paused', 'overdue', 'cancelled'] as const;
-type SubscriptionStatus = (typeof STATUSES)[number];
 
 const PAGE_SIZE = 200;
 
@@ -29,6 +29,7 @@ async function listSubscriptions(filter: Record<string, unknown>, signal: AbortS
       filter,
       sort: 'id',
       page,
+      countMode: page === 1 ? 'exact' : 'pending',
       size: PAGE_SIZE,
       fields: FIELDS,
       signal,
@@ -49,7 +50,7 @@ async function listSubscriptions(filter: Record<string, unknown>, signal: AbortS
  * window. The paused preview and status counts use bounded queries.
  */
 export async function loadSubscriptions(signal: AbortSignal, churnFrom: string) {
-  const [billing, paused, cancelled, ...counts] = await Promise.all([
+  const [billing, paused, cancelled, { counts }] = await Promise.all([
     listSubscriptions({ status: { $in: ['active', 'overdue'] } }, signal),
     listEntities('CustomerSubscription', {
       filter: { status: 'paused' },
@@ -59,22 +60,12 @@ export async function loadSubscriptions(signal: AbortSignal, churnFrom: string) 
       signal,
     }),
     listSubscriptions({ status: 'cancelled', cancelled_at: { $gte: churnFrom } }, signal),
-    ...STATUSES.map((status) =>
-      listEntities('CustomerSubscription', {
-        filter: { status },
-        size: 1,
-        fields: ['id'],
-        signal,
-      }).then((p) => p.total),
-    ),
+    countStatuses('CustomerSubscription', STATUSES, signal),
   ]);
   return {
     billing,
     paused: paused.items,
     cancelled,
-    counts: Object.fromEntries(STATUSES.map((s, i) => [s, counts[i] ?? 0])) as Record<
-      SubscriptionStatus,
-      number
-    >,
+    counts,
   };
 }

@@ -42,6 +42,7 @@ import { DataTable } from '@erp/components/DataTable';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField, noMatchesEmpty } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -180,6 +181,7 @@ function CountReview({ id }: { readonly id: string }) {
   const statusChip = COUNT_STATUS[status] ?? COUNT_STATUS['draft']!;
 
   const act = async (step: Step) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -190,6 +192,8 @@ function CountReview({ id }: { readonly id: string }) {
       invalidateErpResources('entity:StockCount:');
       if (result?.status === 'pending_approval') {
         invalidateErpResources('entity:ApprovalWorkflow:');
+        invalidateErpResources('operations:inbox');
+        invalidateErpResources('operations:hub');
         toast.push(`Sent for approval. ${result.approval_note ?? ''}`.trim(), 'info');
         return;
       }
@@ -263,6 +267,15 @@ function CountReview({ id }: { readonly id: string }) {
       }
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'inventory.adjustment_policy',
+              title: 'Stock adjustment policy',
+            }}
+          >
+            Adjustment policy flow
+          </LogicFlowButton>
           {awaiting && chained && (
             <TextLink to={erpModulePath('operations', 'approvals')} size="sm">
               Waiting for approval: decide it in Approvals
@@ -565,7 +578,7 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('reopen')}
-        onClose={() => setConfirm(null)}
+        onClose={() => { if (!busy) setConfirm(null); }}
       />
       <ConfirmDialog
         open={confirm === 'cancel'}
@@ -576,7 +589,7 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('cancel')}
-        onClose={() => setConfirm(null)}
+        onClose={() => { if (!busy) setConfirm(null); }}
       />
     </ErpPage>
   );

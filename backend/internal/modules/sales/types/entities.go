@@ -56,8 +56,19 @@ type Sale struct {
 	// AgeCheck is the check of the buyer's age, for a sale that needed one,
 	// persisted in raw_payload under "age_check".
 	AgeCheck *SaleAgeCheck `json:"age_check,omitempty" db:"-"`
+	// TaxExemptOverride records an approved order-level tax exemption, persisted
+	// in raw_payload under "tax_exempt_override".
+	TaxExemptOverride *SaleTaxExemptOverride `json:"tax_exempt_override,omitempty" db:"-"`
 	// OrderType is dine_in, takeaway or delivery for a table-service order.
 	OrderType string `json:"order_type,omitempty" db:"order_type"`
+}
+
+// SaleTaxExemptOverride is the audited record of a manager-approved order-level
+// tax exemption taken at the till.
+type SaleTaxExemptOverride struct {
+	Reason      string `json:"reason"`
+	Certificate string `json:"certificate,omitempty"`
+	ApprovedBy  string `json:"approved_by,omitempty"`
 }
 
 // SaleAgeCheck is what a sale keeps of the buyer's age check: the age the

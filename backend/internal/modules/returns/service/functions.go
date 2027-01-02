@@ -31,14 +31,38 @@ type returnMetricsRequest struct {
 	From string `json:"from"`
 }
 
+type validateReturnInput struct {
+	TenantID             string                      `json:"tenant_id"`
+	CompanyID            string                      `json:"company_id"`
+	SaleID               string                      `json:"sale_id"`
+	Reason               string                      `json:"reason"`
+	ReturnWindowDays     int                         `json:"return_window_days"`
+	ApprovalToken        string                      `json:"approval_token"`
+	RestockingFeePercent *float64                    `json:"restocking_fee_percent"`
+	Items                []plugincaps.ReturnItemItem `json:"items"`
+}
+
 // RegisterFunctions wires return validation and list KPIs into the platform
 // function registry. Returns are processed (refund, restock, journal) only by
 // the sales module's processReturn.
 func RegisterFunctions(registry *functions.Registry, port ReturnsProcessPort, metrics ReturnMetricsStore) {
-	functions.RegisterTyped(registry, "validateReturn", func(ctx context.Context, req plugincaps.ValidateReturnRequest) (any, error) {
+	functions.RegisterTyped(registry, "validateReturn", func(ctx context.Context, input validateReturnInput) (any, error) {
 		// A preview pays nothing out: a cashier sees what the refund comes to,
 		// then processReturn asks for refund authority or a manager's approval.
-		req.SkipRefundAuthority = true
+		req := plugincaps.ValidateReturnRequest{
+			TenantID:            input.TenantID,
+			CompanyID:           input.CompanyID,
+			SaleID:              input.SaleID,
+			Reason:              input.Reason,
+			ReturnWindowDays:    input.ReturnWindowDays,
+			ApprovalToken:       input.ApprovalToken,
+			Items:               input.Items,
+			SkipRefundAuthority: true,
+		}
+		if input.RestockingFeePercent != nil {
+			req.RestockingFeePercent = *input.RestockingFeePercent
+			req.RestockingFeeGiven = true
+		}
 		return port.ValidateReturn(withReturnPreview(ctx), req)
 	}, functions.WithPermission("return", plugincaps.ActionView), functions.WithReadOnly())
 	functions.RegisterTyped(registry, "getReturnMetrics",

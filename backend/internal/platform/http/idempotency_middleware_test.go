@@ -459,3 +459,58 @@ func TestIdempotencyMiddleware_DoesNotCacheVerificationAndReturnWindowRefusals(t
 		})
 	}
 }
+
+type failingClaimIdempotencyStore struct {
+	err error
+}
+
+func (s failingClaimIdempotencyStore) claim(context.Context, string, []byte, time.Duration) ([]byte, bool, error) {
+	return nil, false, s.err
+}
+func (s failingClaimIdempotencyStore) complete(context.Context, string, []byte, []byte, time.Duration) error {
+	return nil
+}
+func (s failingClaimIdempotencyStore) release(context.Context, string, []byte) error {
+	return nil
+}
+
+func TestIdempotencyMiddleware_ClaimCancellationReturns499(t *testing.T) {
+	handler := newIdempotencyMiddleware(failingClaimIdempotencyStore{err: context.Canceled})(
+		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		}),
+	)
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, idemCall{key: "k-cancel", body: `{}`}.request())
+	if rr.Code != 499 {
+		t.Fatalf("status = %d, want 499 (%s)", rr.Code, rr.Body.String())
+	}
+	if rr.Header().Get("Retry-After") != "" {
+		t.Fatalf("unexpected Retry-After header on canceled request: %q", rr.Header().Get("Retry-After"))
+	}
+}
+
+func TestIdempotencyMiddleware_DistinctQueryStringsDoNotCollide(t *testing.T) {
+	var runs atomic.Int32
+	handler := newIdempotencyMiddleware(newMemoryIdempotencyStore())(
+		http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			run := runs.Add(1)
+			w.WriteHeader(http.StatusOK)
+			_, _ = fmt.Fprintf(w, `{"run":%d,"q":%q}`, run, r.URL.RawQuery)
+		}),
+	)
+	reqA := idemCall{key: "k-query", body: `{}`}.request()
+	reqA.URL.RawQuery = "a=1"
+	reqB := idemCall{key: "k-query", body: `{}`}.request()
+	reqB.URL.RawQuery = "a=2"
+	rrA := httptest.NewRecorder()
+	handler.ServeHTTP(rrA, reqA)
+	rrB := httptest.NewRecorder()
+	handler.ServeHTTP(rrB, reqB)
+	if rrA.Code != http.StatusOK || rrB.Code != http.StatusOK {
+		t.Fatalf("codes = %d, %d", rrA.Code, rrB.Code)
+	}
+	if runs.Load() != 2 || rrB.Header().Get(IdempotentReplayedHeader) == "true" {
+		t.Fatalf("runs=%d replayed=%q; distinct query strings collided", runs.Load(), rrB.Header().Get(IdempotentReplayedHeader))
+	}
+}

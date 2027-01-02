@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { RepeatIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   Field,
   focusRing,
   INPUT_CLS,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { localIsoDay } from '@erp/kit/days';
@@ -81,6 +86,8 @@ function RepeatInvoiceSheet({
   const [failedTries, setFailedTries] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const tabIds = useMemo(() => ['schedule', 'delivery'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: String(record.id) });
   useEffect(() => {
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
@@ -106,6 +113,7 @@ function RepeatInvoiceSheet({
     };
     setWrong(problems);
     if (Object.keys(problems).length > 0) {
+      tabs.setActiveTab('schedule');
       setFailedTries((n) => n + 1);
       return;
     }
@@ -130,21 +138,62 @@ function RepeatInvoiceSheet({
     }
   };
   const check = cn(chromeText.sm, 'flex items-start gap-2 text-ink');
+  const scheduleErrCount = Object.keys(wrong).length;
+  const scheduleReady = Boolean(name.trim() && next);
+  const freqLabel = RECURRING_FREQUENCIES.find((o) => o.value === frequency)?.label ?? frequency;
+  const stepTabItems: readonly DialogStepTabItem<'schedule' | 'delivery'>[] = [
+    {
+      id: 'schedule',
+      label: 'Schedule',
+      description:
+        scheduleErrCount > 0
+          ? `${scheduleErrCount} ${scheduleErrCount === 1 ? 'error' : 'errors'}`
+          : scheduleReady
+            ? freqLabel
+            : 'Required',
+      status: scheduleErrCount > 0 ? 'error' : scheduleReady ? 'complete' : 'pending',
+    },
+    {
+      id: 'delivery',
+      label: 'Delivery',
+      description: !issue ? 'Save as drafts' : email ? 'Auto-issue & email' : 'Auto-issue',
+      status: 'complete',
+    },
+  ];
+
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title="Make this invoice recurring"
       subtitle="New invoices with the same customer, lines and terms. This one stays as it is."
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={FORM_ID}
+            surface="overlay"
+          aria-label="Recurring invoice sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
+      shortcutHint={null}
       footer={
-        <>
-          <Btn variant="quiet" disabled={saving} onClick={close}>
-            Cancel
-          </Btn>
-          <Btn type="submit" form={FORM_ID} variant="primary" loading={saving}>
-            {saving ? 'Saving…' : 'Make recurring'}
-          </Btn>
-        </>
+        <DialogStepFooter
+          stepIndex={tabs.stepIndex}
+          stepCount={tabs.stepCount}
+          nextStepLabel={tabs.nextTabId === 'delivery' ? 'Delivery' : undefined}
+          onBack={tabs.goBack}
+          onNext={tabs.goNext}
+          onCancel={close}
+          formId={FORM_ID}
+          submitLabel="Make recurring"
+          submittingLabel="Saving…"
+          submitting={saving}
+          allowEarlySubmit
+        />
       }
     >
       <form
@@ -155,77 +204,84 @@ function RepeatInvoiceSheet({
         className="flex flex-col gap-3"
       >
         {error && <ErpFormError>{error}</ErpFormError>}
-        <Field label="Name" required error={wrong['name']}>
-          <TextInput
-            placeholder="Monthly retainer"
-            value={name}
-            maxLength={120}
-            required
-            disabled={saving}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Field label="Repeats">
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
-            value={frequency}
-            disabled={saving}
-            onChange={(e) => setFrequency(e.target.value)}
-          >
-            {RECURRING_FREQUENCIES.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="First new invoice"
-          required
-          hint="Later ones fall on the same day."
-          error={wrong['next']}
-        >
-          <TextInput
-            type="date"
-            value={next}
-            min={today}
-            required
-            disabled={saving}
-            onChange={(e) => setNext(e.target.value)}
-          />
-        </Field>
-        <Field
-          label="Last date"
-          hint="Leave it blank if it goes on until you end it."
-          error={wrong['end']}
-        >
-          <TextInput
-            type="date"
-            value={end}
-            disabled={saving}
-            onChange={(e) => setEnd(e.target.value)}
-          />
-        </Field>
-        <label className={check}>
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={issue}
-            disabled={saving}
-            onChange={(e) => setIssue(e.target.checked)}
-          />
-          Issue each invoice by itself. Off, each one waits as a draft.
-        </label>
-        <label className={cn(check, !issue && 'text-ink3')}>
-          <input
-            type="checkbox"
-            className="mt-0.5"
-            checked={issue && email}
-            disabled={saving || !issue}
-            onChange={(e) => setEmail(e.target.checked)}
-          />
-          Email each one to the customer, with its PDF
-        </label>
+        {tabs.activeTab === 'schedule' ? (
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'schedule')}>
+            <Field label="Name" required error={wrong['name']}>
+              <TextInput
+                placeholder="Monthly retainer"
+                value={name}
+                maxLength={120}
+                required
+                disabled={saving}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </Field>
+            <Field label="Repeats">
+              <select
+                className={cn(INPUT_CLS, 'erp-select')}
+                value={frequency}
+                disabled={saving}
+                onChange={(e) => setFrequency(e.target.value)}
+              >
+                {RECURRING_FREQUENCIES.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="First new invoice"
+              required
+              hint="Later ones fall on the same day."
+              error={wrong['next']}
+            >
+              <TextInput
+                type="date"
+                value={next}
+                min={today}
+                required
+                disabled={saving}
+                onChange={(e) => setNext(e.target.value)}
+              />
+            </Field>
+            <Field
+              label="Last date"
+              hint="Leave it blank if it goes on until you end it."
+              error={wrong['end']}
+            >
+              <TextInput
+                type="date"
+                value={end}
+                disabled={saving}
+                onChange={(e) => setEnd(e.target.value)}
+              />
+            </Field>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3" {...dialogTabPanelProps(FORM_ID, 'delivery')}>
+            <label className={check}>
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={issue}
+                disabled={saving}
+                onChange={(e) => setIssue(e.target.checked)}
+              />
+              Issue each invoice by itself. Off, each one waits as a draft.
+            </label>
+            <label className={cn(check, !issue && 'text-ink3')}>
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={issue && email}
+                disabled={saving || !issue}
+                onChange={(e) => setEmail(e.target.checked)}
+              />
+              Email each one to the customer, with its PDF
+            </label>
+          </div>
+        )}
       </form>
       {prompt}
     </Sheet>

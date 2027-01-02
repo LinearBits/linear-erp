@@ -590,4 +590,54 @@ describe('PosTerminalPage', () => {
       expect(screen.queryByLabelText('PIN')).toBeNull();
     });
   });
+
+  it('clears an active cashier session on 401 roster reload and hides Admin direct bind when idle', async () => {
+    verifyTerminal.mockResolvedValue({
+      deviceId: 'dev-1',
+      registerId: 'reg-dt-1',
+      registerName: 'Downtown Till 1',
+      tenantId: 't-1',
+      companyId: 'c-1',
+    });
+    fetchTerminalCashiers.mockResolvedValueOnce([
+      {
+        userId: 'u-dana',
+        employeeId: 'e',
+        fullName: 'Dana',
+        roleTier: 'cashier',
+        role: 'cashier',
+        roleName: '',
+        badgeIds: [],
+      },
+    ]);
+    cashierPinLogin.mockResolvedValueOnce({
+      sessionToken: '',
+      expiresAt: 0,
+      userId: 'u-dana',
+      roleTier: 'cashier',
+      registerId: 'reg-dt-1',
+      companyId: 'c-1',
+      permissions: null,
+    });
+    render(<PosTerminalPage />);
+    fireEvent.change(await screen.findByLabelText('PIN'), { target: { value: '1111' } });
+    fireEvent.click(screen.getByRole('button', { name: /unlock/i }));
+    await screen.findByTestId('mock-sell-page');
+    clearPosTerminalSession.mockClear();
+
+    cashierPinLogin.mockResolvedValueOnce({
+      sessionToken: 'jwt-reconnected',
+      expiresAt: 9999999999,
+      userId: 'u-dana',
+      roleTier: 'cashier',
+      registerId: 'reg-dt-1',
+      companyId: 'c-1',
+      permissions: null,
+    });
+    fetchTerminalCashiers.mockRejectedValueOnce(new ErpApiError('device revoked', 401));
+    await act(async () => void window.dispatchEvent(new Event('online')));
+    expect(await screen.findByPlaceholderText('1234 5678')).toBeTruthy();
+    expect(clearPosTerminalSession).toHaveBeenCalled();
+    expect(screen.queryByRole('tab', { name: /Admin direct bind/ })).toBeNull();
+  });
 });

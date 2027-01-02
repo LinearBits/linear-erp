@@ -3,10 +3,11 @@ import {
   ArrowUpIcon,
   CircleCheckIcon,
   CopyIcon,
+  PlusIcon,
   Trash2Icon,
   TriangleAlertIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import type { RuleOption, RuleVocabulary } from '../lib/ruleFields';
 import { AnswerCell } from './AnswerCell';
 import type { CellMarks } from './CellInputs';
@@ -55,7 +56,7 @@ const marksFor = (id: string, problem: string | null, found: readonly TableProbl
       }
     : {};
 
-/** One row: what must be so, what then happens, a note, and what moves the row. */
+/** One row: selection checkbox, index + health chip, conditions, answers, note, and row actions. */
 export function GridRow({
   id,
   doc,
@@ -64,29 +65,38 @@ export function GridRow({
   words,
   roles,
   decided,
+  compact = false,
+  selected = false,
+  duplicate = false,
+  shadowed = false,
   problems,
+  onSelect,
   onCondition,
   onAnswer,
   onNote,
   onMove,
+  onInsertBelow,
   onCopy,
   onRemove,
 }: {
-  /** Starts the ids of what is said about the row's cells. */
   readonly id: string;
   readonly doc: DecisionTableDoc;
   readonly row: DecisionRuleRow;
   readonly index: number;
   readonly words: RuleVocabulary;
   readonly roles: readonly RuleOption[];
-  /** The row decided in the last try. */
   readonly decided: boolean;
-  /** What the server found in the row. */
+  readonly compact?: boolean | undefined;
+  readonly selected?: boolean | undefined;
+  readonly duplicate?: boolean | undefined;
+  readonly shadowed?: boolean | undefined;
   readonly problems: readonly TableProblem[];
+  readonly onSelect?: ((checked: boolean) => void) | undefined;
   readonly onCondition: (field: string, cell: DecisionCellCondition) => void;
   readonly onAnswer: (field: string, value: string) => void;
   readonly onNote: (note: string) => void;
   readonly onMove: (delta: -1 | 1) => void;
+  readonly onInsertBelow?: (() => void) | undefined;
   readonly onCopy: () => void;
   readonly onRemove: () => void;
 }) {
@@ -94,10 +104,12 @@ export function GridRow({
   const whole = problems.filter((problem) => !problem.field);
   const at = (side: ColumnSide, field: string) =>
     problems.filter((problem) => problem.side === side && problem.field === field);
+  const padY = compact ? 'py-1' : 'py-1.5';
   const cellProps = (side: ColumnSide, field: string) => ({
     'data-rule-cell': cellKey(number, side, field),
     className: cn(
-      'px-1.5 py-1.5 align-top max-md:block max-md:border-0 max-md:p-0',
+      'px-1.5 align-top max-md:block max-md:border-0 max-md:p-0',
+      padY,
       side === 'output' && field === doc.outputs[0] && 'border-s border-edge',
     ),
   });
@@ -111,24 +123,60 @@ export function GridRow({
       <tr
         {...rowMark(number)}
         data-row-key={row.id}
+        onKeyDown={(event) => {
+          if (!event.altKey) return;
+          if (event.key === 'ArrowUp' && index > 0) {
+            event.preventDefault();
+            onMove(-1);
+          } else if (event.key === 'ArrowDown' && index < doc.rules.length - 1) {
+            event.preventDefault();
+            onMove(1);
+          }
+        }}
         className={cn(
-          'max-md:grid max-md:gap-2.5 max-md:p-2.5',
+          'group max-md:grid max-md:gap-2.5 max-md:p-2.5',
           decided && 'bg-goodbg/50',
+          selected && !decided && 'bg-accentbg/35',
+          shadowed && !decided && 'opacity-70',
           whole.length > 0 && 'border-b-0',
         )}
       >
         <th
           scope="row"
-          className="erp-num px-2 py-2.5 text-end align-top text-xs font-normal text-ink3 max-md:p-0 max-md:text-start"
-        >
-          <span className="md:hidden">Row </span>
-          {number}
-          {decided && (
-            <span className="ms-1 inline-flex text-good" title="This row decided in the last try">
-              <CircleCheckIcon aria-hidden="true" className="size-3" />
-              <span className="sr-only">Decided in the last try</span>
-            </span>
+          className={cn(
+            'erp-num sticky start-0 z-[1] bg-inherit px-2 text-end align-top text-xs font-normal text-ink3 max-md:static max-md:p-0 max-md:text-start',
+            compact ? 'py-1.5' : 'py-2.5',
           )}
+        >
+          <span className="inline-flex items-center gap-1.5">
+            {onSelect && (
+              <input
+                type="checkbox"
+                aria-label={`Select row ${number}`}
+                checked={selected}
+                onChange={(event) => onSelect(event.target.checked)}
+                className="size-3.5 rounded border-edge accent-accent"
+              />
+            )}
+            <span className="md:hidden">Row </span>
+            {number}
+            {decided && (
+              <span className="inline-flex text-good" title="This row decided in the last try">
+                <CircleCheckIcon aria-hidden="true" className="size-3" />
+                <span className="sr-only">Decided in the last try</span>
+              </span>
+            )}
+            {shadowed && (
+              <Chip tone="bad" icon={null} className="px-1 py-0">
+                Unreachable
+              </Chip>
+            )}
+            {duplicate && !shadowed && (
+              <Chip tone="warn" icon={null} className="px-1 py-0">
+                Dup
+              </Chip>
+            )}
+          </span>
         </th>
         {doc.inputs.map((path, column) => {
           const field = columnField('input', path, words);
@@ -174,22 +222,32 @@ export function GridRow({
             </td>
           );
         })}
-        <td className="min-w-[10rem] border-s border-edge px-1.5 py-1.5 align-top max-md:border-0 max-md:p-0">
+        <td
+          className={cn(
+            'min-w-[8.5rem] border-s border-edge px-1.5 align-top max-md:border-0 max-md:p-0',
+            padY,
+          )}
+        >
           <input
             type="text"
             aria-label={`Row ${number} note`}
-            className={cn(INPUT_CLS, 'text-xs')}
+            className={cn(INPUT_CLS, 'text-xs', compact && 'h-7 py-0.5')}
             value={row.description ?? ''}
-            placeholder="Note for yourself"
+            placeholder="Note"
             onChange={(event) => onNote(event.target.value)}
           />
         </td>
-        <td className="px-1.5 py-1.5 text-end align-top whitespace-nowrap max-md:p-0 max-md:text-start">
+        <td
+          className={cn(
+            'px-1.5 text-end align-top whitespace-nowrap max-md:p-0 max-md:text-start',
+            padY,
+          )}
+        >
           <Btn
             size="xs"
             variant="quiet"
             aria-label={`Move row ${number} up`}
-            title="Move up"
+            title="Move up (Alt+↑)"
             data-move={-1}
             disabled={index === 0}
             icon={<ArrowUpIcon aria-hidden="true" className="size-3" />}
@@ -199,12 +257,22 @@ export function GridRow({
             size="xs"
             variant="quiet"
             aria-label={`Move row ${number} down`}
-            title="Move down"
+            title="Move down (Alt+↓)"
             data-move={1}
             disabled={index === doc.rules.length - 1}
             icon={<ArrowDownIcon aria-hidden="true" className="size-3" />}
             onClick={() => onMove(1)}
           />
+          {onInsertBelow && (
+            <Btn
+              size="xs"
+              variant="quiet"
+              aria-label={`Insert row below row ${number}`}
+              title="Insert below"
+              icon={<PlusIcon aria-hidden="true" className="size-3" />}
+              onClick={onInsertBelow}
+            />
+          )}
           <Btn
             size="xs"
             variant="quiet"

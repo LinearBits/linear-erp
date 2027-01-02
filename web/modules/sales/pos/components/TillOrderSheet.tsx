@@ -1,15 +1,24 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ArrowLeftIcon, PrinterIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Skeleton, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatQuantity } from '@erp/kit/format';
+import { readUnlessRefused } from '@erp-platform/api/optionalRead';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
+import { PrintHtmlPreview } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
-import { orderSlip, printOrderSlip, type TillOrderResult } from '../lib/orderSlip';
+import { companyDetails } from '../lib/offlineReceipt';
+import {
+  orderSlip,
+  orderSlipHtml,
+  orderSlipMeta,
+  printOrderSlip,
+  type TillOrderResult,
+} from '../lib/orderSlip';
 import type { TillTenders } from '../lib/posApi';
 import { paymentLabel } from '../lib/tender';
 import {
@@ -70,6 +79,10 @@ export function TillOrderSheet({
   const read = useErpResource(tillOrderKey(registerId, target), (signal) =>
     getTillOrder(registerId, target, signal),
   );
+  const companyRecord = useErpResource(
+    company?.id ? `pos:order-slip-company:${company.id}` : null,
+    () => readUnlessRefused(companyDetails(company!.id)),
+  );
   const data = read.data;
   const order = data?.order;
   const layaway = order?.layaway;
@@ -84,6 +97,12 @@ export function TillOrderSheet({
           event: { kind: 'paid', amount: first.amount, method: first.payment_method } as const,
         }
       : null);
+  const slipHtml = useMemo(() => {
+    if (!data) return '';
+    const slip = orderSlip(data, shown?.event ?? { kind: 'standing' });
+    const { store, when, till } = orderSlipMeta(company, session, companyRecord.data);
+    return orderSlipHtml(slip, store, when, till);
+  }, [company, companyRecord.data, data, session, shown?.event]);
 
   const print = async (view: TillOrder) => {
     setPrinting(true);
@@ -141,6 +160,7 @@ export function TillOrderSheet({
   return (
     <Sheet
       open
+      size={data && order ? 'xl' : 'md'}
       onClose={onClose}
       title={
         order ? (target.document === 'order' ? order.number : `Quotation ${order.number}`) : 'Order'
@@ -185,90 +205,99 @@ export function TillOrderSheet({
           <Skeleton className="h-40 w-full" ariaLabel="Loading the order" />
         )
       ) : (
-        <div className="flex flex-col gap-3">
-          {shown && (
-            <p role="status" className={cn(chromeText.sm, 'm-0 font-medium text-good')}>
-              {shown.said}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusChip
-              option={tillOrderStatus({
-                status: order.status,
-                collect_by: layaway?.collect_by,
-                late: layaway?.late,
-                state: layaway?.state,
-              })}
-            />
-            {layaway?.cancel_reason && (
-              <span className={cn(chromeText.xs, 'text-ink3')}>{layaway.cancel_reason}</span>
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-3">
+            {shown && (
+              <p role="status" className={cn(chromeText.sm, 'm-0 font-medium text-good')}>
+                {shown.said}
+              </p>
             )}
-          </div>
-          <ul aria-label="Items" className="m-0 flex list-none flex-col gap-1 p-0">
-            {data.lines.map((line) => (
-              <li key={line.line} className={cn(chromeText.sm, 'flex justify-between gap-3')}>
-                <span className="min-w-0 break-words text-ink">
-                  {`${formatQuantity(line.quantity)} × ${line.name}`}
-                </span>
-                <span className="erp-num shrink-0 text-ink">{money(line.total)}</span>
-              </li>
-            ))}
-          </ul>
-          <dl className={cn(chromeText.sm, 'm-0 flex flex-col gap-1 border-t border-edge pt-2')}>
-            <Row label="Total">{money(order.total)}</Row>
-            {order.asked > 0 && !layaway && (
-              <Row label="Deposit asked for">{money(order.asked)}</Row>
-            )}
-            <Row label="Paid so far">{money(order.paid + order.held)}</Row>
-            {order.awaiting_refund > 0 && (
-              <Row label="Refund waiting for approval">{money(order.awaiting_refund)}</Row>
-            )}
-            <Row label="Left to pay" strong>
-              {money(order.left_to_pay)}
-            </Row>
-          </dl>
-          {order.deposits.length > 0 && (
-            <ul
-              aria-label="Payments taken"
-              className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
-            >
-              {order.deposits
-                .filter((deposit) => deposit.status !== 'voided')
-                .map((deposit) => (
-                  <li key={deposit.id} className="flex justify-between gap-3">
-                    <span>
-                      {[dayMediumLabel(deposit.paid_on), paymentLabel(deposit.payment_method)].join(
-                        ' · ',
-                      )}
-                    </span>
-                    <span className="erp-num">{money(deposit.amount)}</span>
-                  </li>
-                ))}
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip
+                option={tillOrderStatus({
+                  status: order.status,
+                  collect_by: layaway?.collect_by,
+                  late: layaway?.late,
+                  state: layaway?.state,
+                })}
+              />
+              {layaway?.cancel_reason && (
+                <span className={cn(chromeText.xs, 'text-ink3')}>{layaway.cancel_reason}</span>
+              )}
+            </div>
+            <ul aria-label="Items" className="m-0 flex list-none flex-col gap-1 p-0">
+              {data.lines.map((line) => (
+                <li key={line.line} className={cn(chromeText.sm, 'flex justify-between gap-3')}>
+                  <span className="min-w-0 break-words text-ink">
+                    {`${formatQuantity(line.quantity)} × ${line.name}`}
+                  </span>
+                  <span className="erp-num shrink-0 text-ink">{money(line.total)}</span>
+                </li>
+              ))}
             </ul>
-          )}
-          {!order.can_take && !paidUp && order.take_refusal && layaway?.state !== 'cancelled' && (
-            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{order.take_refusal}</p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Btn
-              size="sm"
-              icon={<PrinterIcon className="size-3.5" />}
-              loading={printing}
-              onClick={() => void print(data)}
-            >
-              Print a slip
-            </Btn>
-            {aside && (
-              <Btn size="sm" variant="quiet" onClick={() => setStep('cancel')}>
-                Cancel this layaway
-              </Btn>
+            <dl className={cn(chromeText.sm, 'm-0 flex flex-col gap-1 border-t border-edge pt-2')}>
+              <Row label="Total">{money(order.total)}</Row>
+              {order.asked > 0 && !layaway && (
+                <Row label="Deposit asked for">{money(order.asked)}</Row>
+              )}
+              <Row label="Paid so far">{money(order.paid + order.held)}</Row>
+              {order.awaiting_refund > 0 && (
+                <Row label="Refund waiting for approval">{money(order.awaiting_refund)}</Row>
+              )}
+              <Row label="Left to pay" strong>
+                {money(order.left_to_pay)}
+              </Row>
+            </dl>
+            {order.deposits.length > 0 && (
+              <ul
+                aria-label="Payments taken"
+                className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
+              >
+                {order.deposits
+                  .filter((deposit) => deposit.status !== 'voided')
+                  .map((deposit) => (
+                    <li key={deposit.id} className="flex justify-between gap-3">
+                      <span>
+                        {[dayMediumLabel(deposit.paid_on), paymentLabel(deposit.payment_method)].join(
+                          ' · ',
+                        )}
+                      </span>
+                      <span className="erp-num">{money(deposit.amount)}</span>
+                    </li>
+                  ))}
+              </ul>
             )}
-            {!layaway && free > 0 && mayPay && (
-              <Btn size="sm" variant="quiet" onClick={() => setStep('refund')}>
-                Pay money back
-              </Btn>
+            {!order.can_take && !paidUp && order.take_refusal && layaway?.state !== 'cancelled' && (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{order.take_refusal}</p>
             )}
+            <div className="flex flex-wrap gap-2">
+              <Btn
+                size="sm"
+                icon={<PrinterIcon className="size-3.5" />}
+                loading={printing}
+                onClick={() => void print(data)}
+              >
+                Print a slip
+              </Btn>
+              {aside && (
+                <Btn size="sm" variant="quiet" onClick={() => setStep('cancel')}>
+                  Cancel this layaway
+                </Btn>
+              )}
+              {!layaway && free > 0 && mayPay && (
+                <Btn size="sm" variant="quiet" onClick={() => setStep('refund')}>
+                  Pay money back
+                </Btn>
+              )}
+            </div>
           </div>
+          <PrintHtmlPreview
+            title="Order slip print preview"
+            badge="72 mm slip"
+            html={slipHtml}
+            maxWidth="22rem"
+            hint="Matches the slip sent to the receipt printer or browser."
+          />
         </div>
       )}
     </Sheet>

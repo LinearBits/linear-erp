@@ -16,9 +16,9 @@ const css = readCssBundle(fileURLToPath(new URL('./erp.css', import.meta.url))).
 );
 
 /** Every declaration block whose selector list names `selector` exactly. */
-function blocksFor(selector: string): string[] {
+function blocksFor(selector: string, source = css): string[] {
   const blocks: string[] = [];
-  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selectors = match[1]!.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
     if (selectors.includes(selector)) blocks.push(match[2]!);
   }
@@ -26,6 +26,118 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('keeps grouped app cards and launcher matches in two columns with category-colored icons', () => {
+    const cards = readCssBundle(
+      fileURLToPath(new URL('../components/AppCard.css', import.meta.url)),
+    );
+    for (const selector of ['.erp-app-groups', '.erp-app-deck.erp-launcher__matches']) {
+      expect(blocksFor(selector, cards).join()).toContain(
+        'grid-template-columns: repeat(2, minmax(0, 1fr))',
+      );
+    }
+    expect(blocksFor('.erp-app-deck', cards).join()).toContain('grid-template-columns: subgrid');
+    expect(blocksFor('.erp-app-card__icon', cards).join()).toContain('color: var(--eh-ink)');
+  });
+
+  it('shares compact table and form rules across ERP routes, admin, sheets and modal portals', () => {
+    const density = readCssBundle(fileURLToPath(new URL('./erp-density.css', import.meta.url)));
+    const admin = readCssBundle(
+      fileURLToPath(new URL('../../../erpPlatform/console.css', import.meta.url)),
+    );
+    for (const entry of [
+      readCssBundle(fileURLToPath(new URL('./erp.css', import.meta.url))),
+      admin,
+    ]) {
+      expect(entry).toContain(density);
+    }
+    for (const scope of [
+      '.erp-view',
+      '.erp-platform',
+      '.erp-overlay',
+      '.erp-dialog',
+      "[data-slot='sectioned-dialog-overlay']",
+      "[role='alertdialog']",
+    ]) {
+      expect(density).toContain(scope);
+    }
+    expect(density).toContain(':root:has(.erp-view, .erp-platform)');
+    expect(density).toContain('padding: var(--erp-cell-y) var(--erp-cell-x)');
+    expect(density).toContain('row-gap: var(--erp-form-gap)');
+    expect(density).toContain('max(0.75rem, 12px)');
+    expect(density).toContain('--erp-touch-target: max(2.75rem, 44px)');
+  });
+
+  it('keeps widget values and padding compact across ERP densities', () => {
+    const root = blocksFor(':root').join();
+    expect(root).toContain('--erp-widget-value-size: 1.125rem');
+    expect(root).toContain('--erp-widget-padding: 0.3125rem 0.5rem');
+    for (const selector of ['.erp-stat', '.erp-overview > *', '.erp-metric-strip > div']) {
+      expect(blocksFor(selector).join()).toContain('padding: var(--erp-widget-padding)');
+    }
+    expect(blocksFor(".erp-app[data-density='comfortable']").join()).toContain(
+      '--erp-widget-padding: 0.375rem 0.625rem',
+    );
+    expect(blocksFor(".erp-app[data-density='spacious']").join()).toContain(
+      '--erp-widget-padding: 0.5rem 0.75rem',
+    );
+    const value = blocksFor('.erp-widget-value').join();
+    expect(value).toContain('font-size: var(--erp-widget-value-size)');
+    expect(value).toContain('font-weight: 500');
+  });
+
+  it('separates summary cards on every page, including loading and wrapped rows', () => {
+    expect(blocksFor(':root').join()).toContain('--erp-widget-gap: clamp(0.5rem, 1cqi, 0.75rem)');
+    for (const selector of ['.erp-kpis', '.erp-overview', '.erp-metric-strip']) {
+      expect(blocksFor(selector).join()).toContain('gap: var(--erp-widget-gap)');
+    }
+    expect(css).toMatch(/\[role='status'\][^{]+> \.erp-stat[^{]+\{\s*gap: var\(--erp-widget-gap\)/);
+    expect(css).not.toMatch(/\.erp-kpis[^{]*\{[^}]*\bgap:\s*(?:0|1px)\s*;/);
+    expect(blocksFor('.erp-kpis > .erp-stat').join()).not.toMatch(/border(?:-radius)?:\s*0;/);
+  });
+
+  it.each([
+    ['../components/overviewLinks.css', '.erp-overview-links'],
+    ['../../../erpPlatform/console.css', '.erp-platform-figures'],
+    [
+      '../../../modules/sales/price-tags/dashboard/dashboard-workspace.css',
+      '.erp-price-tags .dash-stats',
+    ],
+  ])('keeps %s on the shared widget spacing scale', (file, selector) => {
+    const styles = readCssBundle(fileURLToPath(new URL(file, import.meta.url)));
+    const row = styles.split(`${selector} {`)[1]?.split('}')[0];
+    expect(row).toContain('gap: var(--erp-widget-gap');
+  });
+
+  it('sizes module figures within their own row and keeps the compact and regular cards together', () => {
+    expect(css).toContain('.erp-page[data-erp-module-home]');
+    expect(css).toContain('& .erp-studio-statbar {');
+    expect(css).toContain('container: erp-figures / inline-size');
+    expect(css).toContain('@container erp-figures (width < 18rem)');
+    expect(css).toMatch(
+      /@container erp-figures \(min-width: 57rem\)\s*\{\s*--columns: var\(--large-columns, 6\)/,
+    );
+    expect(css).toMatch(/@container erp-figures \(min-width: 78rem\)\s*\{\s*--columns: 8/);
+  });
+
+  it('includes neutral metrics and preserves semantic status colors', () => {
+    expect(css).toContain(
+      "& [data-erp-hue]:not([data-tone='good'], [data-tone='warn'], [data-tone='bad'])",
+    );
+  });
+
+  it.each([
+    ['green', ['emerald', 'teal', 'lime', 'rose']],
+    ['blue', ['indigo', 'sky', 'cyan', 'slate']],
+    ['yellow', ['amber', 'orange', 'violet', 'fuchsia']],
+  ] as const)('maps ERP category accents to %s in both themes', (color, hues) => {
+    const token = `--erp-${color}-ink`;
+    expect(css.split(`${token}:`)).toHaveLength(3);
+    for (const hue of hues) {
+      const rules = blocksFor(`&[data-erp-hue='${hue}']`);
+      expect(rules.join()).toContain(`--eh-ink: var(${token})`);
+    }
+  });
+
   it.each([
     '.app-context-tabs__icon',
     '.app-context__chip',

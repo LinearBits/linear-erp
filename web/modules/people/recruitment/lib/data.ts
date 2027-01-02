@@ -1,8 +1,8 @@
+import { countStatuses } from '@erp/kit/groupedCounts';
 import { erpRequest, listEntities } from '@erp-platform/api/client';
 import { unwrapData } from '@erp-platform/api/http';
 import {
   APPLICATION_FIELDS,
-  emptyCounts,
   POSTING_FIELDS,
   STAGES,
   toApplication,
@@ -41,19 +41,11 @@ export async function loadApplications(
   };
 }
 
-/** Exact counts per stage: one count read each. */
 export async function loadStageCounts(signal: AbortSignal): Promise<StageCounts> {
-  const counts = emptyCounts();
-  await Promise.all(
-    STAGES.map(async (stage) => {
-      const page = await listEntities('JobApplication', {
-        size: 1,
-        fields: ['id'],
-        filter: { status: stage.id },
-        signal,
-      });
-      counts[stage.id] = page.total;
-    }),
+  const { counts } = await countStatuses(
+    'JobApplication',
+    STAGES.map((stage) => stage.id),
+    signal,
   );
   return counts;
 }
@@ -69,6 +61,16 @@ export async function loadPostings(signal: AbortSignal): Promise<Posting[]> {
 }
 
 /* ── Interview rooms (`/api/v1/plugins/recruitment/interview-canvas`) ─────── */
+
+export const INTERVIEW_WS_SUBPROTOCOL = 'linearbits.interview.v1';
+
+export async function fetchInterviewWsTicket(signal?: AbortSignal): Promise<string> {
+  const res = await erpRequest<{ readonly ticket?: string }>(
+    '/api/v1/plugins/recruitment/interview-canvas/ws-ticket',
+    { method: 'POST', signal },
+  );
+  return typeof res?.ticket === 'string' ? res.ticket : '';
+}
 
 const SESSIONS = '/api/v1/plugins/recruitment/interview-canvas/sessions';
 

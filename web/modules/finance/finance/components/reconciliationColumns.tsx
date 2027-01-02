@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookCheckIcon, Link2Icon, ListPlusIcon, UnlinkIcon } from 'lucide-react';
 import { Btn, Chip, chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -265,36 +266,33 @@ export function MatchCell({
       </span>
     );
   }
+  // Another statement may have taken a previous pick or suggestion since the last read.
+  const suggestion = suggested && candidates.find((line) => line.ledger_id === suggested);
+  const selected =
+    (picked && candidates.find((line) => line.ledger_id === picked)) ||
+    suggestion ||
+    candidates[0]!;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5" data-print="hide">
-      {suggested && (
+      {suggestion && (
         <Chip tone="accent" icon={null}>
           Suggested
         </Chip>
       )}
-      <select
-        aria-label="Ledger line to match"
-        className={cn(INPUT_CLS, 'erp-select w-auto max-w-56 py-0.5')}
-        value={picked}
+      <LedgerSelect
+        candidates={candidates}
+        selected={selected}
         disabled={!canWrite || pending}
-        onChange={(e) => onPick(e.target.value)}
-      >
-        {candidates.map((c) => (
-          <option key={c.ledger_id} value={c.ledger_id}>
-            {c.journal_number} · {dayMediumLabel(c.date.slice(0, 10))}
-            {c.reference ? ` · ${c.reference}` : ''}
-          </option>
-        ))}
-      </select>
+        onPick={onPick}
+      />
       {canWrite && (
         <>
           <Btn
             size="xs"
-            variant={suggested ? 'primary' : 'quiet'}
+            variant={suggestion ? 'primary' : 'quiet'}
             icon={<Link2Icon className="size-3" />}
-            disabled={!picked}
             loading={pending}
-            onClick={() => onMatch(picked)}
+            onClick={() => onMatch(selected.ledger_id)}
           >
             {pending ? 'Matching…' : 'Match'}
           </Btn>
@@ -302,5 +300,40 @@ export function MatchCell({
         </>
       )}
     </span>
+  );
+}
+
+function LedgerSelect({
+  candidates,
+  selected,
+  disabled,
+  onPick,
+}: {
+  readonly candidates: readonly BankLedgerLine[];
+  readonly selected: BankLedgerLine;
+  readonly disabled: boolean;
+  readonly onPick: (id: string) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  // Common amounts can have thousands of options for every statement row.
+  const shown = !expanded && candidates.length > 50 ? [selected] : candidates;
+  return (
+    <select
+      aria-label="Ledger line to match"
+      className={cn(INPUT_CLS, 'erp-select w-auto max-w-56 py-0.5')}
+      value={selected.ledger_id}
+      disabled={disabled}
+      onFocus={() => setExpanded(true)}
+      onPointerDown={() => setExpanded(true)}
+      onBlur={() => setExpanded(false)}
+      onChange={(e) => onPick(e.target.value)}
+    >
+      {shown.map((c) => (
+        <option key={c.ledger_id} value={c.ledger_id}>
+          {c.journal_number} · {dayMediumLabel(c.date.slice(0, 10))}
+          {c.reference ? ` · ${c.reference}` : ''}
+        </option>
+      ))}
+    </select>
   );
 }

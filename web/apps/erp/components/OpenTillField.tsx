@@ -16,6 +16,7 @@ export function OpenTillField({
   value,
   error,
   instead = 'card or bank transfer',
+  disabled = false,
   onChange,
 }: {
   readonly label: string;
@@ -23,6 +24,7 @@ export function OpenTillField({
   readonly error?: string | undefined;
   /** What to choose when no till can be. */
   readonly instead?: string | undefined;
+  readonly disabled?: boolean | undefined;
   readonly onChange: (till: OpenTill | null) => void;
 }) {
   const allowed = useErpCan()('cashier_sessions:view');
@@ -68,7 +70,7 @@ export function OpenTillField({
         <select
           className={INPUT_CLS}
           value={value?.sessionId ?? ''}
-          disabled={!allowed}
+          disabled={!allowed || disabled}
           onChange={(e) => onChange(tillOf(e.target.value))}
         >
           <option value="">{tills.loading ? 'Loading open tills…' : 'Choose a till'}</option>

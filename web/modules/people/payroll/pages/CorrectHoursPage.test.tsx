@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -190,7 +190,9 @@ describe('CorrectHoursPage', () => {
     const why = () => screen.getByLabelText<HTMLInputElement>(/^Why/);
     fireEvent.change(why(), { target: { value: 'forgot' } });
     fireEvent.change(day(), { target: { value: '2026-06-09' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Cancel' }),
+    );
     expect(day().value).toBe('2026-06-08');
     expect(why().value).toBe('forgot');
     await act(async () => {

@@ -5,7 +5,8 @@ import { countOf } from '@erp/kit/format';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
-import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
@@ -81,7 +82,7 @@ export function PayoutForm({
   const attempt = useRef<{ signature: string; key: string } | null>(null);
   const row = owed.find((o) => o.employeeId === employeeId);
 
-  const tills = useErpResource(
+  const tills = useReviewResource(
     method === 'cash' ? 'entity:CashierSession:tips-open' : null,
     (signal) =>
       listEntities('CashierSession', {
@@ -92,14 +93,16 @@ export function PayoutForm({
         signal,
       }),
   );
+  const tillItems = tills.data?.items ?? [];
+  const till = tillItems.find((s) => s.id === sessionId);
+  const effectiveSessionId = tills.data && !till ? '' : sessionId;
   useEffect(() => {
-    if (method !== 'cash' || sessionId !== '' || autoTillPicked.current) return;
-    const items = tills.data?.items ?? [];
-    if (items.length === 1 && typeof items[0]?.id === 'string') {
+    if (method !== 'cash' || effectiveSessionId !== '' || autoTillPicked.current) return;
+    if (tillItems.length === 1 && typeof tillItems[0]?.id === 'string') {
       autoTillPicked.current = true;
-      setSessionId(items[0].id);
+      setSessionId(tillItems[0].id);
     }
-  }, [method, sessionId, tills.data]);
+  }, [method, effectiveSessionId, tillItems]);
   const tillsFailed = Boolean(tills.error) && !tills.data;
   const formError =
     error && (error.field === null || (error.field === 'till' && method === 'cash' && tillsFailed))
@@ -110,16 +113,15 @@ export function PayoutForm({
     event.preventDefault();
     if (!mayPayout || busy || incomplete) return;
     if (!employeeId || !row) return fail('Choose an employee who is owed tips.', 'employee');
-    const till = (tills.data?.items ?? []).find((s) => s.id === sessionId);
     const registerId = till ? String(till['register_id'] ?? '') : '';
-    if (method === 'cash' && (!sessionId || !registerId)) {
+    if (method === 'cash' && (!effectiveSessionId || !registerId)) {
       return fail('Choose the open till the cash comes out of.', 'till');
     }
     const body = {
       employee_id: employeeId,
       up_to: upTo,
       method,
-      ...(method === 'cash' ? { session_id: sessionId, register_id: registerId } : {}),
+      ...(method === 'cash' ? { session_id: effectiveSessionId, register_id: registerId } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
     };
     const signature = JSON.stringify(body);
@@ -192,8 +194,11 @@ export function PayoutForm({
           >
             <select
               className={INPUT_CLS}
-              value={sessionId}
-              onChange={(e) => setSessionId(e.target.value)}
+              value={effectiveSessionId}
+              onChange={(e) => {
+                autoTillPicked.current = true;
+                setSessionId(e.target.value);
+              }}
               disabled={!tills.data}
               aria-busy={tills.loading}
               required

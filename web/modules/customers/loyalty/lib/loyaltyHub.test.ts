@@ -295,6 +295,11 @@ describe('adjust drafts', () => {
   it('puts each refusal on its field', () => {
     const base = { ...adjustDraft(), balance: null, key: 'k' };
     expect(adjustBody(base)).toMatchObject({ ok: false, field: 'customer' });
+    expect(adjustBody({ ...base, customerId: '   ' })).toMatchObject({ ok: false, field: 'customer' });
+    expect(adjustBody({ ...base, customerId: ' c1 ' })).toMatchObject({
+      ok: true,
+      body: expect.objectContaining({ customer_id: 'c1' }),
+    });
     expect(adjustBody({ ...base, customerId: 'c', points: '0' })).toMatchObject({
       ok: false,
       field: 'points',
@@ -303,6 +308,12 @@ describe('adjust drafts', () => {
       ok: false,
       field: 'reason',
     });
+  });
+
+  it('does not treat a blank tier_id as matching an untiered step id', () => {
+    const ladder = [{ id: '', name: 'Bronze', required: 100, discount: 0 }];
+    const progress = tierProgress({ total_earned: 150, tier: '', tier_id: '   ' }, ladder);
+    expect(progress.promotable).toBe(true);
   });
 });
 

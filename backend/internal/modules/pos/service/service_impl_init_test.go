@@ -23,6 +23,7 @@ func TestDefaultService_GetPosInitData_RegisterOnly(t *testing.T) {
 		"id": "reg-1", "tenant_id": "t1", "company_id": "c1", "name": "Front",
 	})
 	svc := newPOSTestService(repo)
+	svc.(*DefaultService).inventoryLookup = registerStockInventory{}
 	ctx := tenant.WithScope(
 		context.Background(),
 		tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"},
@@ -39,6 +40,9 @@ func TestDefaultService_GetPosInitData_RegisterOnly(t *testing.T) {
 	}
 	if out.Data.Register == nil || out.Data.Register.ID != "reg-1" {
 		t.Fatalf("%+v", out.Data.Register)
+	}
+	if out.Data.StockWarehouseID != "wh-first" {
+		t.Fatalf("expected fallback stock_warehouse_id=wh-first in register_only mode, got %q", out.Data.StockWarehouseID)
 	}
 }
 

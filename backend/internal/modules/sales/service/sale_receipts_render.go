@@ -79,6 +79,13 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 	if len(templates) > 0 {
 		applyReceiptTemplate(document, templates[0])
 	}
+	if override := extractTaxExemptOverride(saleRow); override != "" {
+		if existing := strings.TrimSpace(crud.Stringify(document["footer"])); existing != "" {
+			document["footer"] = existing + "\n" + override
+		} else {
+			document["footer"] = override
+		}
+	}
 
 	refunded := 0.0
 	const returnPageSize int32 = 500
@@ -243,6 +250,9 @@ func (s *DefaultService) saleReceiptContext(ctx context.Context, repo plugincaps
 			return nil, err
 		}
 		if customer != nil {
+			if strings.TrimSpace(crud.Stringify(party["name"])) == "" {
+				party["name"] = strings.TrimSpace(crud.Stringify(conv.FirstNonNil(customer["full_name"], customer["name"], customer["company_name"])))
+			}
 			party["tax_id"] = crud.Stringify(conv.FirstNonNil(customer["tax_id"], customer["tax_number"]))
 		}
 	}
@@ -282,4 +292,30 @@ func saleRowPricesIncludeTax(saleRow map[string]any) bool {
 	net := conv.ToFloat64(saleRow["subtotal"]) - conv.ToFloat64(saleRow["discount"])
 	total := conv.ToFloat64(saleRow["total"])
 	return math.Abs(total-net) < math.Abs(total-(net+tax))
+}
+
+func extractTaxExemptOverride(saleRow map[string]any) string {
+	var raw map[string]any
+	if direct, ok := saleRow["tax_exempt_override"].(map[string]any); ok {
+		raw = direct
+	} else if rp, ok := saleRow["raw_payload"].(map[string]any); ok {
+		if nested, ok := rp["tax_exempt_override"].(map[string]any); ok {
+			raw = nested
+		}
+	}
+	if raw == nil {
+		return ""
+	}
+	reason := strings.TrimSpace(crud.Stringify(raw["reason"]))
+	cert := strings.TrimSpace(crud.Stringify(raw["certificate"]))
+	if reason == "" && cert == "" {
+		return ""
+	}
+	if cert != "" && reason != "" {
+		return "Tax exempt: " + reason + " (Cert #" + cert + ")"
+	}
+	if cert != "" {
+		return "Tax exempt (Cert #" + cert + ")"
+	}
+	return "Tax exempt: " + reason
 }

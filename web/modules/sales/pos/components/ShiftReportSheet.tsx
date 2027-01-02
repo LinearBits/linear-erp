@@ -6,6 +6,7 @@ import { formatDateTime, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { PrintHtmlPreview } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import { currencyDecimals } from '../lib/checkout';
 import { ledgerStanding } from '../lib/endOfDay';
@@ -248,7 +249,45 @@ export function ShiftReportSheet({
 
   const incomplete = report.data?.incomplete === true || (!report.data && !!report.error);
   const title = mode === 'z' ? 'Z-Report · End of shift' : 'X-Report · Mid-shift snapshot';
-  const generatedAt = formatDateTime(new Date().toISOString());
+  const [generatedAt] = useState(() => formatDateTime(new Date().toISOString()));
+  const tillName = tillLabel(session) || sessionId;
+
+  const printRowItems: readonly (readonly [string, string])[] = [
+    ['Transactions', String(stats.txCount)],
+    ['Gross sales', shown(stats.grossSales)],
+    ['Discounts', money(stats.discounts)],
+    ['Tax collected', shown(stats.tax)],
+    ['Tips', money(stats.tips)],
+    ['Refunds', shown(stats.refunds)],
+    ['Net sales', shown(stats.netSales)],
+    ['Opening float', money(stats.opening)],
+    ['Cash sales', shown(stats.cashSales)],
+    ['Card sales', shown(stats.cardSales)],
+    ...stats.otherSales.map((sale) => [sale.label, money(sale.amount)] as const),
+    ['Paid in', money(stats.cashIn)],
+    ['Paid out', money(stats.cashOut)],
+    ...(stats.expected !== null || stats.blind
+      ? ([['Expected drawer', shown(stats.expected)]] as const)
+      : []),
+    ...(mode === 'z' && stats.counted !== null
+      ? ([['Counted drawer', money(stats.counted)]] as const)
+      : []),
+    ...(mode === 'z' && stats.variance !== null
+      ? ([['Variance', money(stats.variance)]] as const)
+      : []),
+    ...afterClose,
+  ];
+  const reportHtml =
+    `<!doctype html><html><body style="font-family:system-ui,sans-serif;padding:20px;max-width:340px;margin:0 auto;color:#111;background:#fff">` +
+    `<h2 style="margin:0 0 4px">${escHtml(title)}</h2>` +
+    `<p style="margin:0 0 12px;color:#555;font-size:12px">${escHtml(tillName)} · ${escHtml(generatedAt)}</p>` +
+    `<table style="width:100%;border-collapse:collapse;font-size:13px;border-top:1px solid #ccc;border-bottom:1px solid #ccc">${printRowItems
+      .map(
+        ([k, v]) =>
+          `<tr><td style="padding:3px 0;color:#444">${escHtml(k)}</td><td style="padding:3px 0;text-align:right;font-variant-numeric:tabular-nums"><strong>${escHtml(v)}</strong></td></tr>`,
+      )
+      .join('')}</table>` +
+    `</body></html>`;
 
   // ESC/POS prints one byte a character: the no-break space and currency
   // symbols Intl writes come out as stray glyphs and push the columns over.
@@ -334,44 +373,7 @@ export function ShiftReportSheet({
       toast.push('Allow pop-ups to print the shift report.', 'warn');
       return;
     }
-    const rowItems: readonly (readonly [string, string])[] = [
-      ['Transactions', String(stats.txCount)],
-      ['Gross sales', shown(stats.grossSales)],
-      ['Discounts', money(stats.discounts)],
-      ['Tax collected', shown(stats.tax)],
-      ['Tips', money(stats.tips)],
-      ['Refunds', shown(stats.refunds)],
-      ['Net sales', shown(stats.netSales)],
-      ['Opening float', money(stats.opening)],
-      ['Cash sales', shown(stats.cashSales)],
-      ['Card sales', shown(stats.cardSales)],
-      ...stats.otherSales.map((sale) => [sale.label, money(sale.amount)] as const),
-      ['Paid in', money(stats.cashIn)],
-      ['Paid out', money(stats.cashOut)],
-      ...(stats.expected !== null || stats.blind
-        ? ([['Expected drawer', shown(stats.expected)]] as const)
-        : []),
-      ...(mode === 'z' && stats.counted !== null
-        ? ([['Counted drawer', money(stats.counted)]] as const)
-        : []),
-      ...(mode === 'z' && stats.variance !== null
-        ? ([['Variance', money(stats.variance)]] as const)
-        : []),
-      ...afterClose,
-    ];
-    const rows = rowItems
-      .map(
-        ([k, v]) =>
-          `<tr><td style="padding:3px 0;color:#444">${escHtml(k)}</td><td style="padding:3px 0;text-align:right;font-variant-numeric:tabular-nums"><strong>${escHtml(v)}</strong></td></tr>`,
-      )
-      .join('');
-    win.document.write(
-      `<!doctype html><html><body style="font-family:system-ui,sans-serif;padding:20px;max-width:340px;margin:0 auto">` +
-        `<h2 style="margin:0 0 4px">${escHtml(title)}</h2>` +
-        `<p style="margin:0 0 12px;color:#555;font-size:12px">${escHtml(tillLabel(session) || sessionId)} · ${escHtml(generatedAt)}</p>` +
-        `<table style="width:100%;border-collapse:collapse;font-size:13px;border-top:1px solid #ccc;border-bottom:1px solid #ccc">${rows}</table>` +
-        `</body></html>`,
-    );
+    win.document.write(reportHtml);
     win.document.close();
     win.focus();
     win.print();
@@ -380,9 +382,10 @@ export function ShiftReportSheet({
   return (
     <Sheet
       open
+      size="xl"
       onClose={onClose}
       title={title}
-      subtitle={tillLabel(session) || sessionId}
+      subtitle={tillName}
       footer={
         <>
           <Btn variant="quiet" onClick={onClose}>
@@ -413,69 +416,82 @@ export function ShiftReportSheet({
       {report.loading && !report.data ? (
         <Skeleton className="h-48 w-full" ariaLabel="Loading shift report" />
       ) : (
-        <div className="flex flex-col gap-4">
-          {incomplete && (
-            <ErpFormError>
-              Part of this shift could not be read, so these figures are incomplete and the report
-              cannot be printed.{' '}
-              <Btn variant="quiet" onClick={report.reload}>
-                Read it again
-              </Btn>
-            </ErpFormError>
-          )}
-          <p className={cn(chromeText.xs, 'text-ink3')}>Generated {generatedAt}</p>
-          <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
-            <Row label="Completed sales" value={String(stats.txCount)} />
-            {stats.voidCount > 0 && <Row label="Voided sales" value={String(stats.voidCount)} />}
-            {stats.refundCount > 0 && (
-              <Row label="Returns / refunds" value={String(stats.refundCount)} />
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-4">
+            {incomplete && (
+              <ErpFormError>
+                Part of this shift could not be read, so these figures are incomplete and the report
+                cannot be printed.{' '}
+                <Btn variant="quiet" onClick={report.reload}>
+                  Read it again
+                </Btn>
+              </ErpFormError>
             )}
-            <Row label="Gross sales" value={shown(stats.grossSales)} />
-            <Row label="Discounts" value={minus(stats.discounts)} />
-            <Row label="Tax collected" value={shown(stats.tax)} />
-            {stats.tips > 0 && <Row label="Tips collected" value={money(stats.tips)} />}
-            <Row label="Refunds" value={stats.refunds === null ? HIDDEN : minus(stats.refunds)} />
-            <Row label="Net sales" value={shown(stats.netSales)} strong />
-          </dl>
-          <dl
-            className={cn(
-              chromeText.sm,
-              'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-edge pt-3',
+            <p className={cn(chromeText.xs, 'text-ink3')}>Generated {generatedAt}</p>
+            <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
+              <Row label="Completed sales" value={String(stats.txCount)} />
+              {stats.voidCount > 0 && <Row label="Voided sales" value={String(stats.voidCount)} />}
+              {stats.refundCount > 0 && (
+                <Row label="Returns / refunds" value={String(stats.refundCount)} />
+              )}
+              <Row label="Gross sales" value={shown(stats.grossSales)} />
+              <Row label="Discounts" value={minus(stats.discounts)} />
+              <Row label="Tax collected" value={shown(stats.tax)} />
+              {stats.tips > 0 && <Row label="Tips collected" value={money(stats.tips)} />}
+              <Row label="Refunds" value={stats.refunds === null ? HIDDEN : minus(stats.refunds)} />
+              <Row label="Net sales" value={shown(stats.netSales)} strong />
+            </dl>
+            <dl
+              className={cn(
+                chromeText.sm,
+                'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 border-t border-edge pt-3',
+              )}
+            >
+              <Row label="Opening float" value={money(stats.opening)} />
+              <Row label="Cash sales" value={shown(stats.cashSales)} />
+              <Row label="Card sales" value={shown(stats.cardSales)} />
+              {stats.otherSales.map((sale) => (
+                <Row key={sale.label} label={sale.label} value={money(sale.amount)} />
+              ))}
+              <Row label="Paid in" value={money(stats.cashIn)} />
+              <Row label="Paid out" value={money(stats.cashOut)} />
+              <Row
+                label="Expected cash in drawer"
+                value={stats.expected === null ? 'Blind close' : money(stats.expected)}
+                strong
+              />
+              {mode === 'z' && stats.counted !== null && (
+                <Row label="Counted cash" value={money(stats.counted)} strong />
+              )}
+              {mode === 'z' && stats.variance !== null && (
+                <Row label="Variance" value={money(stats.variance)} strong />
+              )}
+            </dl>
+            {afterClose.length > 0 && (
+              <div className="flex flex-col gap-1.5 border-t border-edge pt-3">
+                <p className={cn(chromeText.xs, 'text-ink3')}>
+                  Offline sales and returns rung before the till was force-closed and synced after
+                  it. They are not in the figures above or the drawer the close counted.
+                </p>
+                <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
+                  {afterClose.map(([label, value]) => (
+                    <Row key={label} label={label} value={value} />
+                  ))}
+                </dl>
+              </div>
             )}
-          >
-            <Row label="Opening float" value={money(stats.opening)} />
-            <Row label="Cash sales" value={shown(stats.cashSales)} />
-            <Row label="Card sales" value={shown(stats.cardSales)} />
-            {stats.otherSales.map((sale) => (
-              <Row key={sale.label} label={sale.label} value={money(sale.amount)} />
-            ))}
-            <Row label="Paid in" value={money(stats.cashIn)} />
-            <Row label="Paid out" value={money(stats.cashOut)} />
-            <Row
-              label="Expected cash in drawer"
-              value={stats.expected === null ? 'Blind close' : money(stats.expected)}
-              strong
-            />
-            {mode === 'z' && stats.counted !== null && (
-              <Row label="Counted cash" value={money(stats.counted)} strong />
-            )}
-            {mode === 'z' && stats.variance !== null && (
-              <Row label="Variance" value={money(stats.variance)} strong />
-            )}
-          </dl>
-          {afterClose.length > 0 && (
-            <div className="flex flex-col gap-1.5 border-t border-edge pt-3">
-              <p className={cn(chromeText.xs, 'text-ink3')}>
-                Offline sales and returns rung before the till was force-closed and synced after it.
-                They are not in the figures above or the drawer the close counted.
-              </p>
-              <dl className={cn(chromeText.sm, 'grid grid-cols-[1fr_auto] gap-x-4 gap-y-1.5')}>
-                {afterClose.map(([label, value]) => (
-                  <Row key={label} label={label} value={value} />
-                ))}
-              </dl>
-            </div>
-          )}
+          </div>
+          <PrintHtmlPreview
+            title={`${mode.toUpperCase()}-Report print preview`}
+            badge={printerManager.isConnected() ? 'Thermal / Browser' : 'Receipt copy'}
+            html={reportHtml}
+            maxWidth="24rem"
+            hint={
+              incomplete
+                ? 'Printing is disabled until all figures load.'
+                : 'Matches the printed shift report.'
+            }
+          />
         </div>
       )}
     </Sheet>

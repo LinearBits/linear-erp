@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   currencyDecimals,
   ledgerCandidates,
+  indexLedgerCandidates,
   parseBankStatement,
   parseCsvRows,
   readStatementAmount,
@@ -169,6 +170,34 @@ describe('bank reconciliation', () => {
         (l) => l.ledger_id,
       ),
     ).toEqual(['l2', 'l1']);
+  });
+
+  it('indexes each amount once and keeps nearest-first ties stable by ledger order', () => {
+    let reads = 0;
+    const input = ['2026-11-03', '2026-11-05', '2026-11-04'].map((date, i) => ({
+      ...ledger[0]!,
+      date,
+      ledger_id: String(i),
+      get amount() {
+        reads++;
+        return -1.234;
+      },
+    }));
+    const candidates = indexLedgerCandidates(
+      [...input, { ...input[0]!, offset: true }, ...ledger],
+      3,
+    );
+    reads = 0;
+    const line = { amount: -1.234, statement_date: '2026-11-04' };
+    expect(candidates(line).map((l) => l.ledger_id)).toEqual(['2', '0', '1']);
+    expect(candidates({ ...line, statement_date: '2026-11-06' }).map((l) => l.ledger_id)).toEqual([
+      '1',
+      '2',
+      '0',
+    ]);
+    expect(candidates({ ...line, amount: -1.233 })).toEqual([]);
+    expect(candidates({ ...line, amount: 100 }).map((l) => l.ledger_id)).toEqual(['l2', 'l1']);
+    expect(reads).toBe(0);
   });
 
   it('summarizes the reconciliation', () => {

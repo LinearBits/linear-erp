@@ -234,12 +234,8 @@ func NormalizeLoyaltyRewardCreate(_ context.Context, data map[string]any) error 
 	if err := entityplugin.RequireTrimmedStrings(data, loyaltyRewardRequiredStrings, false); err != nil {
 		return err
 	}
-	if val, ok := data["points_cost"]; ok && val != nil {
-		cost, okFloat := conv.AsFloat64(val)
-		if !okFloat || cost < 0 {
-			return apperr.Validation("points_cost must be a non-negative number")
-		}
-		data["points_cost"] = cost
+	if err := normalizeRewardPointsCost(data); err != nil {
+		return err
 	}
 	if err := entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: loyaltyRewardStatuses, Default: "available", Message: "invalid loyalty reward status"}, false); err != nil {
 		return err
@@ -259,14 +255,23 @@ func NormalizeLoyaltyRewardUpdate(_ context.Context, data map[string]any) error 
 	if err := entityplugin.RequireTrimmedStrings(data, loyaltyRewardRequiredStrings, true); err != nil {
 		return err
 	}
-	if val, ok := data["points_cost"]; ok && val != nil {
-		cost, okFloat := conv.AsFloat64(val)
-		if !okFloat || cost < 0 {
-			return apperr.Validation("points_cost must be a non-negative number")
-		}
-		data["points_cost"] = cost
+	if err := normalizeRewardPointsCost(data); err != nil {
+		return err
 	}
 	return entityplugin.NormalizeStatusRule(data, entityplugin.StatusRule{Allowed: loyaltyRewardStatuses, Default: "", Message: "invalid loyalty reward status"}, true)
+}
+
+func normalizeRewardPointsCost(data map[string]any) error {
+	val, ok := data["points_cost"]
+	if !ok || val == nil {
+		return nil
+	}
+	cost, okFloat := conv.AsFloat64(val)
+	if !okFloat || math.IsNaN(cost) || math.IsInf(cost, 0) || cost < 0 {
+		return apperr.Validation("points_cost must be a non-negative number")
+	}
+	data["points_cost"] = cost
+	return nil
 }
 
 // GuardLoyaltyRewardUpdate keeps a generic save from redeeming a reward.
@@ -280,10 +285,12 @@ func GuardLoyaltyRewardUpdate(ctx context.Context, data map[string]any, stored m
 	if crud.IsLifecyclePersist(ctx) {
 		return nil
 	}
-	if stored != nil && conv.AsString(data["redeemed_at"]) != conv.AsString(stored["redeemed_at"]) {
+	if _, hasRedeemedAt := data["redeemed_at"]; hasRedeemedAt && stored != nil &&
+		conv.AsString(data["redeemed_at"]) != conv.AsString(stored["redeemed_at"]) {
 		return apperr.Validation("redeemed_at is set by redeemReward")
 	}
-	if strings.EqualFold(conv.AsString(stored["status"]), "redeemed") &&
+	if _, hasCost := data["points_cost"]; hasCost &&
+		strings.EqualFold(conv.AsString(stored["status"]), "redeemed") &&
 		conv.ToFloat64(data["points_cost"]) != conv.ToFloat64(stored["points_cost"]) {
 		return apperr.Validation("a redeemed reward keeps its points cost")
 	}

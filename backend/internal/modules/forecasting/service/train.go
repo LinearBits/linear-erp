@@ -287,8 +287,10 @@ func companyLocation(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope)
 	if err != nil {
 		return nil, fmt.Errorf("read company timezone: %w", err)
 	}
-	if loc, err := time.LoadLocation(strings.TrimSpace(tz)); err == nil && tz != "" {
-		return loc, nil
+	if name := strings.TrimSpace(tz); name != "" {
+		if loc, err := time.LoadLocation(name); err == nil && loc != time.Local {
+			return loc, nil
+		}
 	}
 	return time.UTC, nil
 }

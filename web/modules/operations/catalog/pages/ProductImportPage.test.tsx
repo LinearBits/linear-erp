@@ -192,4 +192,31 @@ describe('ProductImportPage', () => {
     await waitFor(() => expect(mocks.call).toHaveBeenCalledTimes(3));
     expect(keyOf(2)).toBe(keyOf(1));
   });
+
+  it('includes rows with opening-stock errors in the Error rows filter', async () => {
+    paste('name,sku\nMug,M1\nCup,C2');
+    mocks.call.mockResolvedValueOnce({
+      dry_run: false,
+      total: 2,
+      created: 1,
+      updated: 0,
+      skipped: 0,
+      failed: 1,
+      rows: [
+        { row: 1, name: 'Mug', sku: 'M1', action: 'create' },
+        {
+          row: 2,
+          name: 'Cup',
+          sku: 'C2',
+          action: 'create',
+          error: 'product saved, but opening stock failed: locked',
+        },
+      ],
+    });
+    fireEvent.click(importButton());
+    await screen.findByText(/opening stock failed/);
+    fireEvent.click(screen.getByRole('button', { name: /Error rows/ }));
+    expect(screen.getByText('C2')).toBeTruthy();
+    expect(screen.queryByText('M1')).toBeNull();
+  });
 });

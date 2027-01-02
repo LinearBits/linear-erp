@@ -148,7 +148,7 @@ Suites can be narrowed in three places. They do not follow one another, so set e
 
 **Frontend filtering.** The host's Vite plugin `web/scripts/viteErpSuites.mts` reads `VITE_ERP_SUITES`, then rewrites the glob patterns in [`moduleRegistry.ts`](../web/apps/erp/shell/moduleRegistry.ts), [`fieldMetadata.ts`](../web/apps/erp/kit/fieldMetadata.ts) and [`moduleMenu.ts`](../web/apps/erp/shell/moduleMenu.ts) so unselected modules never enter the bundle. The kernel always stays. An unknown suite name stops the build. The selected suites are split into chunks named `erp-suite-<suite>` beside the shared `erp-core`. Vitest ignores the setting so tests see every module.
 
-**Workspace filtering.** Some modules, such as Sales and Finance, are always on. The others are optional, and a workspace stores its choice for each one. The API checks that choice before it runs a module's route, and the web shell hides a module when none of its backend modules is enabled. `TENANT_TOGGLEABLE_PLUGINS` lists the optional modules a workspace administrator may turn on. The [backend guide](../backend/README.md#modules) says which modules start on.
+**Workspace filtering.** All installed ERP modules start enabled in every workspace. Essential apps and built-in services stay on. Optional apps inherit the workspace setting unless the company has an override. The API checks the effective setting before running a module's route, and the web shell hides an app when none of its backend modules is enabled. Member permissions still apply. The [backend guide](../backend/README.md#modules) explains initial selections and the controls for turning apps back on.
 
 ### What a plan covers
 
@@ -362,6 +362,8 @@ There is no separate ERP sign-in when embedded. People use their LinearBits sess
 - otherwise the member acts without a workspace.
 
 Resolved claims are cached for 10 seconds. Joining or creating a workspace clears that member's entries at once. The [ERP app guide](../web/apps/erp/README.md#session) describes the same flow from the browser's side.
+
+When an operator creates a workspace for someone else, provisioning rejects an operator email with HTTP 409 instead of creating a second account for that address. The platform owner's self-service flow is separate.
 
 ### Sign-in rules of a workspace
 

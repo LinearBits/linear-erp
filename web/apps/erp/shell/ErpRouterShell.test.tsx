@@ -16,6 +16,7 @@ vi.mock('@/platform/config/siteConfigContext', () => ({
 }));
 vi.mock('@erp/shell/moduleRegistry', () => ({
   ERP_MODULES: [],
+  loadLogicFlowDialog: async () => ({ default: () => null }),
   loadSharedWorkflowPage: async () => ({
     default: function SharedWorkflowFixture() {
       const { token } = useParams();
@@ -156,7 +157,7 @@ it('keeps /erp/site accessible for signed-in members without demo clutter', asyn
   open('/erp/site');
   expect(
     await screen.findByRole('heading', {
-      name: /Decisions change dynamically\. Operations stay in sync\./i,
+      name: /One system for stock, sales, and books\./i,
     }),
   ).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Request a demo/i })).toBeNull();
@@ -172,6 +173,6 @@ it('redirects legacy /erp/features/:slug routes to the owning Level 3 module anc
 
 it('redirects /erp/features to /erp/product', async () => {
   open('/erp/features');
-  expect(await screen.findByRole('heading', { name: /All \d+ Linear ERP modules/i })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /^All \d+ Linear ERP modules$/ })).toBeTruthy();
   expect(screen.getByTestId('loc').textContent).toBe('/erp/product');
 });

@@ -16,16 +16,17 @@ type inventoryHubSQLStats struct {
 	Incomplete bool
 }
 
-// queryInventoryHubSQLStats counts the hub figures. products is catalog's
+// queryInventoryHubSQLStatsForBranches counts the hub figures. products is catalog's
 // census of the company's live products (catalog.stock_facts): it gives the
 // product total and the products that track inventory, whose stock decides
 // which are out of stock. stocked is catalog's sellable stock items with their
 // thresholds (catalog.stock_facts StockedItems), the items checked for low
 // stock.
-func queryInventoryHubSQLStats(
+func queryInventoryHubSQLStatsForBranches(
 	ctx context.Context,
 	pool db.Pool,
 	tenantID, companyID, warehouseID string,
+	branches []string,
 	products plugincaps.ProductCensus,
 	stocked []plugincaps.StockedItem,
 ) (inventoryHubSQLStats, error) {
@@ -40,7 +41,7 @@ func queryInventoryHubSQLStats(
 	if trackedIDs == nil {
 		trackedIDs = []string{}
 	}
-	items, _, err := RuledItemsParam(ctx, pool, tenantID, companyID, stocked, nil)
+	items, _, err := RuledItemsParam(ctx, pool, tenantID, companyID, stocked, branches)
 	if err != nil {
 		return stats, err
 	}
@@ -50,7 +51,7 @@ func queryInventoryHubSQLStats(
 	// products with an item at or below its reorder level, out of stock ones
 	// included. An item is low on its stock over every warehouse; with a
 	// warehouse filter the count keeps the low products that warehouse stocks.
-	err = pool.QueryRow(ctx, productfields.LowStockProductsCTE(6)+`,
+	err = pool.QueryRow(ctx, productfields.LowStockProductsInCTE(6, 7)+`,
 		stock AS (
 			SELECT
 				product_id,
@@ -60,6 +61,7 @@ func queryInventoryHubSQLStats(
 				AND company_id = $2
 				AND deleted_at IS NULL
 				AND ($3 = '' OR warehouse_id = $3)
+				AND ($7::text[] IS NULL OR warehouse_id = ANY($7::text[]))
 			GROUP BY product_id
 		),
 		tracked_stats AS (
@@ -72,10 +74,12 @@ func queryInventoryHubSQLStats(
 			(SELECT COUNT(*) FROM low_products p WHERE $3 = '' OR EXISTS (
 					SELECT 1 FROM stock_levels sl
 					WHERE sl.tenant_id = $1 AND sl.company_id = $2 AND sl.deleted_at IS NULL
-						AND sl.warehouse_id = $3 AND sl.product_id = p.product_id))::bigint,
+						AND sl.warehouse_id = $3
+						AND ($7::text[] IS NULL OR sl.warehouse_id = ANY($7::text[]))
+						AND sl.product_id = p.product_id))::bigint,
 			COUNT(*) FILTER (WHERE qty <= 0)::bigint
 		FROM tracked_stats
-	`, tenantID, companyID, warehouseID, trackedIDs, products.Total, items).Scan(
+	`, tenantID, companyID, warehouseID, trackedIDs, products.Total, items, branches).Scan(
 		&stats.TotalProducts,
 		&stats.LowStockCount,
 		&stats.OutOfStockCount,

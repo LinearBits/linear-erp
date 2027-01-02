@@ -115,3 +115,22 @@ func TestCommentIsSignedWithTheAccountNameNotTheRequest(t *testing.T) {
 		t.Fatalf("user_name = %#v, want none for an account that cannot be read", got)
 	}
 }
+
+func TestNormalizeCommentUpdateAcceptsMatchingBulkID(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Comment", map[string]any{
+		"id": "c1", "tenant_id": "t1", "company_id": "c1",
+		"entity_type": "Task", "entity_id": "task-1", "content": "orig", "created_by_id": "u1",
+	})
+	deps := depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo), Config: testutil.Config()})
+	comments := NewCommentService(deps)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{UserID: "u1", TenantID: "t1", CompanyID: "c1"})
+
+	updated, err := comments.Update(ctx, "c1", map[string]any{"id": "c1", "is_pinned": true})
+	if err != nil || updated["is_pinned"] != true {
+		t.Fatalf("bulk-style matching id update failed: updated=%#v err=%v", updated, err)
+	}
+	if _, err := comments.Update(ctx, "c1", map[string]any{"id": "other", "is_pinned": true}); err == nil {
+		t.Fatal("mismatched id in comment update must be rejected")
+	}
+}

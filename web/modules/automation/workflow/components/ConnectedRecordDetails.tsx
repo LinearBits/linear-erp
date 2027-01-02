@@ -9,6 +9,7 @@ import {
   newWorkflowPath,
 } from '@erp/components/automationIndex';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ApprovalChainRow } from '@erp/components/EntityAutomationsApprovals';
 import {
@@ -149,7 +150,17 @@ export function ConnectedRecordDetails({
           ) : (
             complete && (
               <AutomationNote>
-                {`No chain covers ${records}. The built-in rule “Approval routing” says who approves one.`}
+                {`No chain covers ${records}. The built-in rule “`}
+                <LogicFlowInlineLink
+                  target={{
+                    kind: 'rule',
+                    id: 'approval.route',
+                    title: 'Approval routing',
+                  }}
+                >
+                  Approval routing
+                </LogicFlowInlineLink>
+                {`” says who approves one.`}
               </AutomationNote>
             )
           )}

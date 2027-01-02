@@ -27,6 +27,8 @@ export const POS_PRODUCT_FIELDS = [
   'image_url',
   'unit_of_measure',
   'packaging',
+  'track_inventory',
+  'description',
   'requires_age_verification',
   'min_age',
   'track_serial_numbers',
@@ -217,12 +219,19 @@ export async function loadPosProducts(input: {
   readonly category: string;
   readonly often: boolean;
   readonly oftenSold: readonly string[];
+  readonly pinned?: boolean | undefined;
+  readonly pinnedIds?: readonly string[] | undefined;
   readonly page: number;
   readonly pageSize: number;
   readonly signal?: AbortSignal | undefined;
 }) {
   const scope = sharedSnapshotScope();
-  const { query, category, often, oftenSold, page, pageSize, signal } = input;
+  const { query, category, often, oftenSold, pinned, pinnedIds = [], page, pageSize, signal } =
+    input;
+  const subsetIds = pinned ? pinnedIds : often ? oftenSold : null;
+  if (subsetIds && subsetIds.length === 0 && !query) {
+    return { items: [], total: 0, hasMore: false };
+  }
   try {
     const res = await listEntities('Product', {
       ...(query ? { q: query, searchFields: ['name', 'sku', 'barcode'] } : {}),
@@ -231,8 +240,8 @@ export async function loadPosProducts(input: {
         available_in_pos: true,
         ...(query || !category
           ? {}
-          : often
-            ? { id: { $in: oftenSold } }
+          : subsetIds
+            ? { id: { $in: subsetIds } }
             : { category_id: category }),
       },
       sort: 'name',
@@ -252,10 +261,12 @@ export async function loadPosProducts(input: {
         const matched = searchSnapshotProducts(
           snap.catalog,
           query,
-          often || query ? undefined : category,
+          subsetIds || query ? undefined : category,
         );
         const filtered =
-          often && !query ? matched.filter((p) => oftenSold.includes(String(p.id ?? ''))) : matched;
+          subsetIds && !query
+            ? matched.filter((p) => subsetIds.includes(String(p.id ?? '')))
+            : matched;
         const start = page * pageSize;
         return {
           items: filtered.slice(start, start + pageSize),

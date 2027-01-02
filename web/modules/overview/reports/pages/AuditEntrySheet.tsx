@@ -318,6 +318,7 @@ export function EntrySheet({
   return (
     <Sheet
       open={id !== null}
+      size="lg"
       onClose={onClose}
       title={entry ? entryTitle(entry) : 'Audit entry'}
       subtitle={entry ? formatDateTime(entry['created_at'], { seconds: true }) : undefined}

@@ -126,6 +126,7 @@ describe('RefundCreditSheet', () => {
     const { onClose, onRefunded } = sheet();
     fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: '120' } });
     fireEvent.change(screen.getByLabelText(/^Paid from/), { target: { value: 'acc-1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Details & Notes/ }));
     fireEvent.change(screen.getByLabelText(/^Reference/), { target: { value: 'TRF-1' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Record refund' }));

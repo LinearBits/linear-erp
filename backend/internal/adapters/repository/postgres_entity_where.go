@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -20,6 +21,18 @@ import (
 // jsonPathFilterKey is the one JSON path form a filter key may take: a column
 // and a quoted key, e.g. metadata->>'product_id'.
 var jsonPathFilterKey = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*->>'[a-zA-Z_][a-zA-Z0-9_]*'$`)
+
+// jsonDotPathFilterKey matches safe single-level dot-notation JSONB filter keys
+// permitted by entitypolicy.ValidateFilterFields (e.g. raw_payload.is_rfq).
+var jsonDotPathFilterKey = regexp.MustCompile(`^(metadata|raw_payload)\.([a-zA-Z_][a-zA-Z0-9_]*)$`)
+
+func parseJSONDotPathFilter(key string) (column, field string, ok bool) {
+	m := jsonDotPathFilterKey.FindStringSubmatch(key)
+	if len(m) != 3 {
+		return "", "", false
+	}
+	return m[1], m[2], true
+}
 
 const (
 	includeDeletedFilterKey = "include_deleted"
@@ -239,17 +252,24 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 				continue
 			}
 			if !safeColumn.MatchString(k) && !strings.HasPrefix(k, customfields.Prefix) {
-				if !strings.Contains(k, "->>") {
-					return nil, nil, apperr.BadRequest("invalid filter field: " + k)
-				}
-				// The key is written into the SQL as it is, and it comes from the
-				// request past the filter allowlist: anything but column->>'key'
-				// on a column that is not a secret, naming a key that is not a
-				// secret, is refused.
-				column, jsonKey, _ := strings.Cut(k, "->>")
-				if !jsonPathFilterKey.MatchString(k) || entitypolicy.IsSecretField(column) ||
-					entitypolicy.IsSecretField(strings.Trim(jsonKey, "'")) {
-					return nil, nil, apperr.BadRequest("invalid json path filter: " + k)
+				if _, jsonKey, isDot := parseJSONDotPathFilter(k); isDot {
+					if entitypolicy.IsSecretField(jsonKey) || entitypolicy.IsSecretInput(jsonKey) {
+						return nil, nil, apperr.BadRequest("invalid json path filter: " + k)
+					}
+				} else {
+					if !strings.Contains(k, "->>") {
+						return nil, nil, apperr.BadRequest("invalid filter field: " + k)
+					}
+					// The key is written into the SQL as it is, and it comes from the
+					// request past the filter allowlist: anything but column->>'key'
+					// on a column that is not a secret, naming a key that is not a
+					// secret, is refused.
+					column, jsonKey, _ := strings.Cut(k, "->>")
+					trimmedJSONKey := strings.Trim(jsonKey, "'")
+					if !jsonPathFilterKey.MatchString(k) || entitypolicy.IsSecretField(column) ||
+						entitypolicy.IsSecretField(trimmedJSONKey) || entitypolicy.IsSecretInput(trimmedJSONKey) {
+						return nil, nil, apperr.BadRequest("invalid json path filter: " + k)
+					}
 				}
 			}
 			keys = append(keys, k)
@@ -289,6 +309,22 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 			//     ON <table> ((metadata->>'product_id'));
 			// Index creation must live in a migration; it cannot be done from here.
 			columnExpr := k
+			if col, jsonKey, isDot := parseJSONDotPathFilter(k); isDot {
+				if _, isOp := v.(map[string]any); isOp {
+					columnExpr = fmt.Sprintf("(%s->>'%s')", col, jsonKey)
+				} else if v == nil {
+					parts = append(parts, fmt.Sprintf("((%s->'%s') IS NULL OR (%s->'%s') = 'null'::jsonb)", col, jsonKey, col, jsonKey))
+					continue
+				} else {
+					rawJSON, err := json.Marshal(map[string]any{jsonKey: v})
+					if err != nil {
+						return nil, nil, apperr.BadRequest("invalid json path filter: " + k)
+					}
+					parts = append(parts, fmt.Sprintf("%s @> $%d::jsonb", col, baseIdx+len(args)))
+					args = append(args, string(rawJSON))
+					continue
+				}
+			}
 
 			if (k == "tenant_id" || k == "company_id") && entitypolicy.IncludesNullTenantRows(entityKey) {
 				// Global entities surface both tenant-owned rows AND platform-seeded rows
@@ -346,15 +382,14 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 					}
 					parts = append(parts, frag)
 					args = na
-				}
-				remainingOps := make(map[string]any, len(opMap))
-				for opKey, opVal := range opMap {
-					if opKey != "$in" {
-						remainingOps[opKey] = opVal
+					if len(opMap) == 1 {
+						continue
 					}
+					opMap = maps.CloneAny(opMap)
+					delete(opMap, "$in")
 				}
-				if len(remainingOps) > 0 {
-					frags, na, err := buildNumericFilter(columnExpr, remainingOps, baseIdx, args)
+				if len(opMap) > 0 {
+					frags, na, err := buildNumericFilter(columnExpr, opMap, baseIdx, args)
 					if err != nil {
 						return nil, nil, err
 					}
@@ -371,7 +406,7 @@ func buildWhereParts(entity string, filters map[string]any, baseIdx int) ([]stri
 				parts = append(parts, "FALSE")
 				continue
 			}
-			parts = append(parts, fmt.Sprintf("%s = $%d", columnExpr, baseIdx+len(args)))
+			parts = append(parts, columnExpr+" = $"+strconv.Itoa(baseIdx+len(args)))
 			args = append(args, v)
 		}
 	}

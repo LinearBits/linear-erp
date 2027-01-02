@@ -74,8 +74,14 @@ func mountCustomDomainRoutes(mux *http.ServeMux, rt *Runtime, appRouter http.Han
 	mux.HandleFunc("PUT /api/extension-storage/{extension}/{key}", handleExtStoragePut(rt, ports))
 	mux.HandleFunc("DELETE /api/extension-storage/{extension}/{key}", handleExtStorageDelete(rt, ports))
 	mux.HandleFunc("GET /api/auth/me", handleCustomDomainMe(rt, ports))
-	mux.HandleFunc("POST /api/auth/login", forwardAuthPath(appRouter, "/api/v1/public/auth/login"))
-	mux.HandleFunc("POST /api/auth/logout", forwardAuthPath(appRouter, "/api/v1/auth/logout"))
+	if ports != nil && ports.Client != nil {
+		// The workspace bridge resolves a Core session cookie, not the native ERP access token.
+		mux.HandleFunc("POST /api/auth/login", forwardCoreAuth(ports.cfg, "/api/auth/login"))
+		mux.HandleFunc("POST /api/auth/logout", forwardCoreAuth(ports.cfg, "/api/auth/logout"))
+	} else {
+		mux.HandleFunc("POST /api/auth/login", forwardAuthPath(appRouter, "/api/v1/public/auth/login"))
+		mux.HandleFunc("POST /api/auth/logout", forwardAuthPath(appRouter, "/api/v1/auth/logout"))
+	}
 	mux.HandleFunc("POST /api/auth/exchange", handleCustomDomainExchange(rt, ports))
 }
 

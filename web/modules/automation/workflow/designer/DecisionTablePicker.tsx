@@ -5,6 +5,7 @@ import { useAutomationAccess } from '@erp/components/automationAccess';
 import { newRulePath, ruleStudioPath } from '@erp/components/automationIndex';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { humanize } from '@erp/kit/entity';
 import { formatList } from '@erp/kit/format';
 import { ChoicePicker } from '../components/ChoicePicker';
@@ -148,8 +149,13 @@ export function DecisionTablePicker({
               </span>
             )}
             {access.rules && (
-              <span className="mt-1.5 block">
-                <ButtonLink to={ruleStudioPath(table.logicKey)}>Open the table</ButtonLink>
+              <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <LogicFlowButton target={{ kind: 'table', id: table.id, title: table.name }}>
+                  View decision tree
+                </LogicFlowButton>
+                <ButtonLink size="xs" variant="quiet" to={ruleStudioPath(table.logicKey)}>
+                  Open the table
+                </ButtonLink>
               </span>
             )}
           </Hint>

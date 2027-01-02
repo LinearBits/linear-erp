@@ -74,6 +74,7 @@ export function erpFieldClauseChip(field: ErpEntityField, currency?: string | nu
     return <SyntaxClauseChip>json</SyntaxClauseChip>;
   }
   if (field.type === 'ref' && field.refEntity) {
+    if (field.refEntity.toLowerCase() === field.label.toLowerCase()) return undefined;
     return <SyntaxClauseChip>{field.refEntity}</SyntaxClauseChip>;
   }
   return undefined;

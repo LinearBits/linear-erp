@@ -291,7 +291,12 @@ func (s *DefaultService) postBreakageJournal(
 // BREAKAGE_REVERSAL entry), which takes a manager. The card is ACTIVE with
 // value on it, else EXHAUSTED.
 func (s *DefaultService) reinstateExpiredCard(ctx context.Context, tenantID string, card *types.GiftCard, data map[string]any, now time.Time, loc *time.Location) error {
-	open, err := s.repo.OpenBreakage(ctx, tenantID, card.ID)
+	openCtx := ctx
+	if scope := tenant.FromContext(ctx); strings.TrimSpace(scope.CompanyID) == "" && card.CompanyID != "" {
+		scope.CompanyID = card.CompanyID
+		openCtx = tenant.WithScope(ctx, scope)
+	}
+	open, err := s.repo.OpenBreakage(openCtx, tenantID, card.ID)
 	if err != nil {
 		return err
 	}

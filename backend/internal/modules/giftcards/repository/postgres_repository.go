@@ -71,8 +71,24 @@ func (r *postgresRepository) getByExactCode(ctx context.Context, tenantID, compa
 	return &c, nil
 }
 
+func (r *postgresRepository) CodeInUse(ctx context.Context, tenantID, companyID, code string) (bool, error) {
+	ctx = r.ReadCtx(ctx)
+	code = strings.TrimSpace(code)
+	upper := strings.ToUpper(code)
+	var exists bool
+	err := r.Querier(ctx).QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1
+			FROM gift_cards
+			WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL
+			  AND (card_number = $3 OR card_number = $4)
+		)`, tenantID, companyID, code, upper).Scan(&exists)
+	return exists, err
+}
+
 func (r *postgresRepository) GetByID(ctx context.Context, tenantID, cardID string) (*types.GiftCard, error) {
 	ctx = r.ReadCtx(ctx)
+	companyID := giftCardCompanyID(ctx)
 	query := `
 		SELECT id, tenant_id, company_id, created_at, updated_at,
 		       card_number,
@@ -83,10 +99,10 @@ func (r *postgresRepository) GetByID(ctx context.Context, tenantID, cardID strin
 		       expiry_date,
 		       COALESCE(customer_id, '') AS customer_id
 		FROM gift_cards
-		WHERE tenant_id = $1 AND id = $2 AND ` + giftCardActiveFilter
+		WHERE tenant_id = $1 AND ($2 = '' OR company_id = $2) AND id = $3 AND ` + giftCardActiveFilter
 	var c types.GiftCard
 	var expiresAt *time.Time
-	err := r.Querier(ctx).QueryRow(ctx, query, tenantID, cardID).Scan(
+	err := r.Querier(ctx).QueryRow(ctx, query, tenantID, companyID, cardID).Scan(
 		&c.ID, &c.TenantID, &c.CompanyID, &c.CreatedAt, &c.UpdatedAt,
 		&c.Code, &c.InitialBalance, &c.CurrentBalance, &c.Currency, &c.Status, &expiresAt, &c.CustomerID,
 	)
@@ -147,7 +163,7 @@ func (r *postgresRepository) MarkExpired(ctx context.Context, tenantID, cardID s
 		return false, types.ErrChargeNotApplied
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE gift_cards SET status = 'EXPIRED', updated_at = NOW()
+		UPDATE gift_cards SET status = 'EXPIRED', updated_at = NOW(), version = COALESCE(version, 0) + 1
 		WHERE id = $1 AND tenant_id = $2 AND company_id = $3
 		  AND `+giftCardActiveFilter+`
 		  AND expiry_date IS NOT NULL AND expiry_date <= $4
@@ -168,7 +184,8 @@ func (r *postgresRepository) ChargeAtomic(ctx context.Context, tenantID, cardID 
 		UPDATE gift_cards SET
 			balance = balance - $1,
 			status = CASE WHEN balance - $1 <= 0 THEN 'EXHAUSTED' ELSE status END,
-			updated_at = $2
+			updated_at = $2,
+			version = COALESCE(version, 0) + 1
 		WHERE id = $3 AND tenant_id = $4 AND company_id = $5
 		  AND ` + giftCardActiveFilter + `
 		  AND UPPER(COALESCE(status, '')) = 'ACTIVE'
@@ -197,7 +214,8 @@ func (r *postgresRepository) LoadAtomic(ctx context.Context, tenantID, cardID st
 		UPDATE gift_cards SET
 			balance = balance + $1,
 			status = 'ACTIVE',
-			updated_at = $2
+			updated_at = $2,
+			version = COALESCE(version, 0) + 1
 		WHERE id = $3 AND tenant_id = $4 AND company_id = $5
 		  AND ` + giftCardActiveFilter + `
 		  AND UPPER(COALESCE(status, '')) IN ('ACTIVE', 'EXHAUSTED')
@@ -227,7 +245,7 @@ func (r *postgresRepository) FindLedgerByReference(ctx context.Context, tenantID
 		       COALESCE(description, ''), COALESCE(raw_payload->>'funding_request_hash', '')
 		FROM gift_card_transactions
 		WHERE tenant_id = $1 AND gift_card_id = $2 AND transaction_type = $3
-		  AND reference_type = $4 AND reference_id = $5
+		  AND reference_type = $4 AND reference_id = $5 AND deleted_at IS NULL
 		LIMIT 1
 	`
 	var l types.GiftCardLedger
@@ -305,7 +323,8 @@ func (r *postgresRepository) RefundAtomic(ctx context.Context, tenantID, cardID 
 		UPDATE gift_cards SET
 			balance = COALESCE(balance, 0) + $1,
 			status = CASE WHEN UPPER(COALESCE(status, '')) = 'EXHAUSTED' THEN 'ACTIVE' ELSE status END,
-			updated_at = $2
+			updated_at = $2,
+			version = COALESCE(version, 0) + 1
 		WHERE id = $3 AND tenant_id = $4 AND company_id = $5 AND deleted_at IS NULL
 		  AND UPPER(COALESCE(status, '')) IN ('ACTIVE', 'EXHAUSTED')
 		  AND (expiry_date IS NULL OR expiry_date > $6)
@@ -323,10 +342,22 @@ func (r *postgresRepository) RefundAtomic(ctx context.Context, tenantID, cardID 
 	return newBalance, newStatus, nil
 }
 
+func (r *postgresRepository) LockByIDIncludingArchived(ctx context.Context, tenantID, cardID string) (*types.GiftCard, error) {
+	return r.lockCard(ctx, tenantID, giftCardCompanyID(ctx), cardID, false)
+}
+
 func (r *postgresRepository) LockByID(ctx context.Context, tenantID, cardID string) (*types.GiftCard, error) {
 	companyID := giftCardCompanyID(ctx)
 	if companyID == "" {
 		return nil, nil
+	}
+	return r.lockCard(ctx, tenantID, companyID, cardID, true)
+}
+
+func (r *postgresRepository) lockCard(ctx context.Context, tenantID, companyID, cardID string, activeOnly bool) (*types.GiftCard, error) {
+	filter := `deleted_at IS NULL`
+	if activeOnly {
+		filter = giftCardActiveFilter
 	}
 	query := `
 		SELECT id, tenant_id, company_id, created_at, updated_at,
@@ -338,7 +369,7 @@ func (r *postgresRepository) LockByID(ctx context.Context, tenantID, cardID stri
 		       expiry_date,
 		       COALESCE(customer_id, '') AS customer_id
 		FROM gift_cards
-		WHERE tenant_id = $1 AND company_id = $2 AND id = $3 AND ` + giftCardActiveFilter + `
+		WHERE tenant_id = $1 AND ($2 = '' OR company_id = $2) AND id = $3 AND ` + filter + `
 		FOR UPDATE`
 	var c types.GiftCard
 	var expiresAt *time.Time
@@ -416,7 +447,8 @@ func (r *postgresRepository) VoidFundingAtomic(ctx context.Context, tenantID, ca
 				WHEN COALESCE(balance, 0) - $1 <= 0 AND UPPER(COALESCE(status, '')) = 'ACTIVE' THEN 'EXHAUSTED'
 				ELSE status
 			END,
-			updated_at = $2
+			updated_at = $2,
+			version = COALESCE(version, 0) + 1
 		WHERE id = $3 AND tenant_id = $4 AND company_id = $5 AND deleted_at IS NULL
 		  AND COALESCE(balance, 0) >= $1
 		RETURNING balance, status

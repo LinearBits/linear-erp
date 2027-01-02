@@ -17,6 +17,7 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { CopyButton } from '@erp/components/CopyButton';
 import { useAutomationAccess } from '@erp/components/automationAccess';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Sheet } from '@erp/components/Sheet';
 import { errorText, formatPoints } from '../lib/loyaltyHub';
@@ -37,8 +38,13 @@ const CHANNELS = [
   { value: 'wholesale', label: 'Wholesale' },
 ];
 
+const finiteNum = (value: unknown, fallback = 0): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+};
+
 const earned = (result: SimResult) => {
-  const points = Number(result.points_earned);
+  const points = finiteNum(result.points_earned);
   return `${formatPoints(points)} ${points === 1 ? 'pt' : 'pts'}`;
 };
 
@@ -83,10 +89,10 @@ export function PointsSimulatorSheet({
       set(value);
     };
 
-  const ready = Boolean(customerId) && Number.isFinite(Number(amount)) && Number(amount) > 0;
+  const ready = Boolean(customerId.trim()) && Number.isFinite(Number(amount)) && Number(amount) > 0;
   const quote = (source: string) =>
     callErpFunction<SimResult>('calculateLoyaltyPoints', {
-      customer_id: customerId,
+      customer_id: customerId.trim(),
       amount,
       channel: source,
     });
@@ -116,6 +122,12 @@ export function PointsSimulatorSheet({
     setComparison(next);
     setResult(next[CHANNELS.findIndex((source) => source.value === channel)] ?? null);
     setBusy(false);
+    const rejected = answers.find(
+      (answer): answer is PromiseRejectedResult => answer.status === 'rejected',
+    );
+    if (rejected && next.every((item) => item === null)) {
+      toast.push(errorText(rejected.reason, 'Points comparison failed.'), 'error');
+    }
   };
   const channelLabel = CHANNELS.find((source) => source.value === channel)?.label;
   const balances =
@@ -126,6 +138,7 @@ export function PointsSimulatorSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={close}
       title="Simulate loyalty points"
       subtitle="Preview points earned, active tier multiplier, and rate for a purchase."
@@ -213,8 +226,8 @@ export function PointsSimulatorSheet({
               </div>
               <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{earned(result)}</p>
               <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                Rate: {formatPoints(Number(result.points_rate ?? 0))} pts/unit · Multiplier:{' '}
-                {formatPoints(Number(result.multiplier ?? 1))}×
+                Rate: {formatPoints(finiteNum(result.points_rate, 0))} pts/unit · Multiplier:{' '}
+                {formatPoints(finiteNum(result.multiplier, 1))}×
               </p>
               {balances && (
                 <p className={cn(chromeText.sm, 'mt-2 text-ink2')}>Projected balance: {balances}</p>
@@ -250,8 +263,22 @@ export function PointsSimulatorSheet({
         </div>
         {editRules && (
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <ButtonLink to={ruleStudioPath('loyalty.calculate')}>Edit earn rule</ButtonLink>
-            <ButtonLink to={ruleStudioPath('loyalty.validate_redemption')}>
+            <LogicFlowButton target={{ kind: 'rule', id: 'loyalty.calculate', title: 'Loyalty earn rule' }}>
+              Earn rule flow
+            </LogicFlowButton>
+            <LogicFlowButton
+              target={{
+                kind: 'rule',
+                id: 'loyalty.validate_redemption',
+                title: 'Loyalty redemption rule',
+              }}
+            >
+              Redemption flow
+            </LogicFlowButton>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.calculate')}>
+              Edit earn rule
+            </ButtonLink>
+            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.validate_redemption')}>
               Edit redemption rule
             </ButtonLink>
           </div>

@@ -186,7 +186,7 @@ func (s *Service) companyTimezone(ctx context.Context, data map[string]any) (str
 	if q == nil {
 		q = s.deps.DB
 	}
-	if tenantID == "" || companyID == "" {
+	if tenantID == "" || companyID == "" || q == nil {
 		return "", nil
 	}
 	rows, err := q.Query(ctx, `SELECT COALESCE(timezone, '') FROM companies WHERE id = $1 AND tenant_id = $2::uuid`, companyID, tenantID)

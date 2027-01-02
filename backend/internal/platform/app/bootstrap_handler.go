@@ -552,12 +552,11 @@ func (h *bootstrapHandler) loadPluginSummaries(ctx context.Context, tenantID, su
 		enabled = mergeCompanyEnablementOverrides(enabled, overrides)
 	}
 
-	isSystem := tenant.IsSystemTenant(tenantID)
 	out := make([]bootstrapPluginSummary, 0, len(mans))
 	for _, m := range mans {
 		out = append(out, bootstrapPluginSummary{
 			ID:       m.ID,
-			Enabled:  resolvePluginEnabledForTenant(m, enabled, isSystem),
+			Enabled:  pluginkit.ShopModuleEnabledForTenant(m, enabled),
 			Core:     pluginkit.IsEssentialShopModule(m),
 			ShopRole: pluginkit.ShopRole(m),
 		})

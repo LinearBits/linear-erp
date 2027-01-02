@@ -27,3 +27,9 @@ func TestListFrequentProductsSQL_OnlySellableProducts(t *testing.T) {
 		}
 	}
 }
+
+func TestListFrequentProductsSQL_DeterministicOrder(t *testing.T) {
+	if !strings.Contains(frequentProductsSQL, "ORDER BY click_count DESC, id ASC") {
+		t.Fatalf("frequent products query must break ties deterministically by id ASC: %s", frequentProductsSQL)
+	}
+}

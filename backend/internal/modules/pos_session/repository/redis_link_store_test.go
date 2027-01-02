@@ -112,3 +112,35 @@ func TestNumericCodeIsNotOverwrittenOrFreedByAnotherLink(t *testing.T) {
 		t.Fatalf("claim of the code = %+v, %v; want tenant-a's link", claimed, err)
 	}
 }
+
+func TestRemoveUnclaimedByLinkID_RejectsClaimedAndForeignTenant(t *testing.T) {
+	mr, err := miniredis.Run()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mr.Close()
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
+	defer rdb.Close()
+	ctx := context.Background()
+	store := NewRedisLinkStore(rdb)
+
+	link := &types.PendingLink{
+		LinkID:       "link-revoke-1",
+		TenantID:     "tenant-a",
+		PairingToken: "tok-revoke-1",
+		NumericCode:  "22223333",
+		ExpiresAt:    time.Now().Add(time.Minute),
+	}
+	if err := store.Put(ctx, link, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := store.RemoveUnclaimedByLinkID(ctx, "tenant-b", link.LinkID); err != nil || found {
+		t.Fatalf("foreign tenant revoke = (%v, %v), want (false, nil)", found, err)
+	}
+	if _, err := store.AtomicClaim(ctx, link.NumericCode, 5); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := store.RemoveUnclaimedByLinkID(ctx, "tenant-a", link.LinkID); !errors.Is(err, ErrLinkAlreadyClaimed) || found {
+		t.Fatalf("claimed revoke = (%v, %v), want (false, ErrLinkAlreadyClaimed)", found, err)
+	}
+}

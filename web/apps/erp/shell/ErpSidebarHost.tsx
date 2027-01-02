@@ -12,12 +12,14 @@ import {
 import { XIcon } from 'lucide-react';
 import {
   cn,
+  DEFAULT_SIDEBAR_BEHAVIOR,
   focusRing,
   RADIUS_CTRL,
   useHoverExpandSidebar,
   type SidebarBehavior,
 } from '@linearbits/sdk/ui';
 import { setUnifiedRailCollapsed } from '@/lib/chrome/unifiedRail';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
@@ -35,7 +37,10 @@ import {
   withSidebarBehavior,
 } from '@erp/hooks/useErpPrefs';
 import { useAutoWorkspaceConnect } from '@erp/hooks/useAutoWorkspaceConnect';
+import { useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
 import { ERP_RAIL_EXPANDED_W, useCompactErpRail } from './ErpRailSkeleton';
+import { AppLauncherMenu } from './AppLauncherMenu';
+import { ErpMobileCompanyPicker } from './ErpHeaderContext';
 import { ErpSidebarContent } from './ErpSidebarContent';
 
 const DEFAULT_RAIL_PX = 216;
@@ -70,10 +75,12 @@ export function ErpSidebarHost({
 }) {
   const runtime = useAppRuntime();
   useAutoWorkspaceConnect();
+  const directory = useErpWorkspaces({ background: true });
   const prefs = useErpPrefs();
   const pathname = useAppPathname();
   const isWorkspacesDirectory =
     pathname === ERP_PATHS.workspaces || pathname.startsWith(`${ERP_PATHS.workspaces}/`);
+  const isJobsRoute = pathname === '/jobs' || pathname.startsWith('/jobs/');
   const [appBehavior, setSharedBehavior] = useAppSidebarBehavior();
   const persistentRailRef = useRef<HTMLElement>(null);
   const compactTablet = useCompactErpRail();
@@ -116,9 +123,12 @@ export function ErpSidebarHost({
     }
   }, [appBehavior, prefs.sidebarBehavior]);
 
-  const behavior: SidebarBehavior = hasExplicitAppSidebarBehavior()
+  const hasExplicitBehavior = hasExplicitAppSidebarBehavior();
+  const behavior: SidebarBehavior = hasExplicitBehavior
     ? appBehavior
-    : prefs.sidebarBehavior;
+    : isJobsRoute && prefs.sidebarBehavior === DEFAULT_SIDEBAR_BEHAVIOR
+      ? 'open'
+      : prefs.sidebarBehavior;
 
   const handleChangeBehavior = useCallback(
     (next: SidebarBehavior) => {
@@ -266,8 +276,16 @@ export function ErpSidebarHost({
   }, [mobileOpen]);
 
   if (mobileOpen) {
+    const isErpWorkspaceRoute =
+      !isWorkspacesDirectory &&
+      (pathname === ERP_PATHS.home || pathname.startsWith(`${ERP_PATHS.home}/`));
     return (
-      <WorkspaceDrawer onClose={onCloseMobile} footer={mobileFooter}>
+      <WorkspaceDrawer
+        onClose={onCloseMobile}
+        footer={mobileFooter}
+        showCompanyPicker={isErpWorkspaceRoute}
+        canLaunchPlatformAdmin={directory.data?.canLaunchPlatformAdmin === true}
+      >
         {(close) => (
           <ErpSidebarContent
             collapsed={false}
@@ -339,10 +357,14 @@ function WorkspaceDrawer({
   children,
   onClose,
   footer,
+  showCompanyPicker = false,
+  canLaunchPlatformAdmin = false,
 }: {
   readonly children: (close: () => void) => ReactNode;
   readonly onClose?: (() => void) | undefined;
   readonly footer?: ReactNode;
+  readonly showCompanyPicker?: boolean | undefined;
+  readonly canLaunchPlatformAdmin?: boolean | undefined;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -424,7 +446,16 @@ function WorkspaceDrawer({
         className="erp-rail flex h-full min-h-0 flex-col bg-dash-sidebar"
       >
         <div className="erp-rail__drawer-heading flex shrink-0 items-center justify-between gap-2 border-b border-border-default">
-          <span className="text-sm font-semibold text-ink">Workspace navigation</span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <AppLauncherMenu
+              canLaunchPlatformAdmin={canLaunchPlatformAdmin}
+              onOpen={(href) => {
+                close();
+                navigateToAppUrl(href);
+              }}
+            />
+            <span className="truncate text-sm font-semibold text-ink">Workspace navigation</span>
+          </div>
           <button
             tabIndex={0}
             ref={closeButtonRef}
@@ -440,6 +471,11 @@ function WorkspaceDrawer({
             <XIcon aria-hidden="true" className="size-5" />
           </button>
         </div>
+        {showCompanyPicker ? (
+          <div className="shrink-0 border-b border-border-default pt-2">
+            <ErpMobileCompanyPicker onSelected={close} />
+          </div>
+        ) : null}
         {children(close)}
         {footer && (
           <div className="erp-rail__drawer-footer shrink-0 border-t border-border-default">

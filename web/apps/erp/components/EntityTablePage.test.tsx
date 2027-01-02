@@ -120,6 +120,59 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('Entity table switches', () => {
+  it.each(['/', '/?group=active'])('keeps each switch under its own header at %s', async (url) => {
+    renderPage(
+      defineEntitySurface({
+        ...deletable,
+        fields: [
+          ...fields,
+          { key: 'active', label: 'Active', type: 'boolean', column: true, editableIn: ['open'] },
+          { key: 'code', label: 'Code', type: 'text', column: true },
+          { key: 'status', label: 'Status', type: 'text', column: false },
+          { key: 'enabled', label: 'Enabled', type: 'boolean', column: true },
+        ],
+        actions: [{ id: 'hold', label: 'Hold', run: vi.fn(), done: 'Held' }],
+      }),
+      url,
+    );
+    const row = (await screen.findByText('Order 1')).closest('tr')!;
+    const table = row.closest('table')!;
+    for (const label of ['Active', 'Enabled']) {
+      const header = within(table).getByRole<HTMLTableCellElement>('columnheader', {
+        name: `${label} Resize ${label.toLowerCase()} column`,
+      });
+      const cell = within(row)
+        .getByRole('switch', { name: `Toggle ${label} for Order 1` })
+        .closest('td')!;
+      expect(header.classList.contains('erp-switch-column')).toBe(true);
+      expect(cell.classList.contains('erp-switch-column')).toBe(true);
+      expect(cell.cellIndex).toBe(header.cellIndex);
+      expect(cell.querySelectorAll('button')).toHaveLength(1);
+      expect(header.querySelector('[data-col-resize]')?.getAttribute('data-col-resize')).toBe(
+        label.toLowerCase(),
+      );
+    }
+    expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeTruthy();
+    expect(listEntities).toHaveBeenCalledWith(
+      'SalesOrder',
+      expect.objectContaining({ fields: expect.arrayContaining(['updated_at', 'status']) }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Choose columns' }));
+    expect(screen.getByTestId('column-menu').closest('.erp-scroll-fade')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Enabled left' }));
+    const pinned = within(table).getByRole<HTMLTableCellElement>('columnheader', {
+      name: 'Enabled Resize enabled column',
+    });
+    expect(pinned.cellIndex).toBe(1);
+    expect(pinned.classList.contains('erp-col-pinned')).toBe(true);
+    expect(pinned.style.position).not.toBe('relative');
+    expect(row.cells[1]?.querySelector('[role="switch"]')?.getAttribute('aria-label')).toBe(
+      'Toggle Enabled for Order 1',
+    );
+  });
+});
+
 describe('EntityTablePage keys', () => {
   it('pages with comma and period within bounds and leaves search input alone', async () => {
     renderPage();
@@ -150,9 +203,10 @@ describe('EntityTablePage keys', () => {
 
   it('jumps directly to a selected row density', () => {
     renderPage();
-    fireEvent.click(screen.getByRole('button', { name: 'Row density: Comfortable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Row density: Compact' }));
     const compact = screen.getByRole<HTMLInputElement>('radio', { name: 'Compact' });
     const spacious = screen.getByRole<HTMLInputElement>('radio', { name: 'Spacious' });
+    expect(compact.checked).toBe(true);
     fireEvent.click(spacious);
     expect(spacious.checked).toBe(true);
     expect(compact.checked).toBe(false);
@@ -447,6 +501,30 @@ describe('EntityTablePage views', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New order' }));
     const again = await screen.findByRole('dialog', { name: 'New order' });
     expect(within(again).queryByDisplayValue('Counter sale')).toBeNull();
+  });
+
+  it('keeps search and creation visible when list tools are collapsed on a phone', async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    const narrow = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const media = matchMedia(query);
+      if (query === '(max-width: 639px)') Object.defineProperty(media, 'matches', { value: true });
+      return media;
+    });
+    try {
+      renderPage(defineEntitySurface({ ...boardSurface, allowCreate: true }));
+      const toggle = await screen.findByRole('button', { name: 'List tools' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(screen.getByRole('searchbox', { name: 'Search Orders' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'New order' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Table layout' })).toBeNull();
+      fireEvent.click(toggle);
+      expect(screen.getByRole('button', { name: 'Table layout' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Copy list link' })).toBeTruthy();
+      fireEvent.click(toggle);
+      expect(screen.queryByRole('button', { name: 'Copy list link' })).toBeNull();
+    } finally {
+      narrow.mockRestore();
+    }
   });
 
   it('puts New at the end of the filter row, once, with its shortcut and focus return', async () => {

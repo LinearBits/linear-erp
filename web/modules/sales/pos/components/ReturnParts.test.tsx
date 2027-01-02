@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { measuredUnit } from '../lib/measured';
@@ -37,21 +38,27 @@ const pick = (patch: Partial<ReturnPick> = {}): ReturnPick => ({
 describe('ReturnPolicyNote', () => {
   it('shows a block as an alert, a restocking fee as a note, and nothing otherwise', () => {
     const { rerender, container } = render(
-      <ReturnPolicyNote
-        policy={{ allowed: false, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
-      />,
+      <MemoryRouter>
+        <ReturnPolicyNote
+          policy={{ allowed: false, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByRole('alert').textContent).toMatch(/Store return policy blocks/);
     rerender(
-      <ReturnPolicyNote
-        policy={{ allowed: true, restockingFeePct: 12.5, rejectionReason: '', usedLogic: true }}
-      />,
+      <MemoryRouter>
+        <ReturnPolicyNote
+          policy={{ allowed: true, restockingFeePct: 12.5, rejectionReason: '', usedLogic: true }}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByText(/12.5% restocking fee applies/)).toBeTruthy();
     rerender(
-      <ReturnPolicyNote
-        policy={{ allowed: true, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
-      />,
+      <MemoryRouter>
+        <ReturnPolicyNote
+          policy={{ allowed: true, restockingFeePct: 0, rejectionReason: '', usedLogic: true }}
+        />
+      </MemoryRouter>,
     );
     expect(container.textContent).toBe('');
   });

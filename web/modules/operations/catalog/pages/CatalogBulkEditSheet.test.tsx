@@ -60,6 +60,7 @@ describe('CatalogBulkEditSheet', () => {
     ];
     mocks.call.mockResolvedValue({ updated: 2, failed: 0 });
     openSheet();
+    fireEvent.click(screen.getByRole('tab', { name: /Tax & Fields/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Update 2 products' }));
     expect(mocks.call).not.toHaveBeenCalled();
 
@@ -76,6 +77,7 @@ describe('CatalogBulkEditSheet', () => {
   it('sets the tax category of every product, offering the ones in use', async () => {
     mocks.call.mockResolvedValue({ updated: 2, failed: 0 });
     openSheet();
+    fireEvent.click(screen.getByRole('tab', { name: /Tax & Fields/ }));
     const category = screen.getByRole('combobox', { name: 'Tax category' });
     const offered = document.getElementById(category.getAttribute('list')!)!;
     expect([...offered.querySelectorAll('option')].map((o) => o.value)).toEqual(['Food']);
@@ -91,6 +93,7 @@ describe('CatalogBulkEditSheet', () => {
 
   it('puts an impossible tax rate on its field and focuses it instead of saving', () => {
     openSheet();
+    fireEvent.click(screen.getByRole('tab', { name: /Tax & Fields/ }));
     fireEvent.change(tax(), { target: { value: '150' } });
     fireEvent.click(screen.getByRole('button', { name: 'Update 2 products' }));
     expect(tax().getAttribute('aria-invalid')).toBe('true');

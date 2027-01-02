@@ -218,3 +218,30 @@ func TestNormalizeB2bCurrencyIsAnISOCode(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeB2bContractBlankTierIDBecomesNil(t *testing.T) {
+	ctx := context.Background()
+	for _, blank := range []any{"", "  "} {
+		create := map[string]any{"contract_number": "C-3", "customer_id": "cust-1", "tier_id": blank}
+		if err := NormalizeB2bContractCreate(ctx, create); err != nil {
+			t.Fatalf("create with blank tier_id %#v: %v", blank, err)
+		}
+		if val, present := create["tier_id"]; !present || val != nil {
+			t.Fatalf("create tier_id = (%v, %v), want (nil, true)", val, present)
+		}
+		update := map[string]any{"tier_id": blank}
+		if err := NormalizeB2bContractUpdate(ctx, update); err != nil {
+			t.Fatalf("update with blank tier_id %#v: %v", blank, err)
+		}
+		if val, present := update["tier_id"]; !present || val != nil {
+			t.Fatalf("update tier_id = (%v, %v), want (nil, true)", val, present)
+		}
+	}
+	trimmed := map[string]any{"tier_id": "  tier-1  "}
+	if err := NormalizeB2bContractUpdate(ctx, trimmed); err != nil {
+		t.Fatalf("trimmed tier_id update: %v", err)
+	}
+	if trimmed["tier_id"] != "tier-1" {
+		t.Fatalf("trimmed tier_id = %#v, want tier-1", trimmed["tier_id"])
+	}
+}

@@ -1,4 +1,4 @@
-import { memoizePure, once } from '@/lib/utils/pureMemo';
+import { memoizePure } from '@/lib/utils/pureMemo';
 import { DOC_CATALOG } from '../content/catalog';
 import { parseMarkdown, type ParsedMarkdown } from './markdown';
 import { buildSearchIndex, type SearchIndex, type SearchSource } from './search';
@@ -17,37 +17,34 @@ export function docFileIds(): string[] {
   return Object.keys(docFiles).map((path) => path.slice(DOC_PREFIX.length, -'.md'.length));
 }
 
-const loadDocMemo = memoizePure((id: string): Promise<ParsedMarkdown | undefined> => {
+const parseDoc = memoizePure(parseMarkdown);
+
+/** Cache successful parses only, so a failed import or parse can be retried. */
+export async function loadDoc(id: string): Promise<ParsedMarkdown | undefined> {
   const load = docFiles[`${DOC_PREFIX}${id}.md`];
-  return load ? load().then(parseMarkdown) : Promise.resolve(undefined);
-});
-
-/** A doc's parsed Markdown, loaded once per session. */
-export function loadDoc(id: string): Promise<ParsedMarkdown | undefined> {
-  return loadDocMemo(id);
+  return load ? parseDoc(await load()) : undefined;
 }
 
-/** A doc already loaded this session (TanStack Query caches loaded docs in `useLoaded`). */
-export function peekDoc(_id: string): { readonly value: ParsedMarkdown | undefined } | undefined {
-  return undefined;
-}
+const DOCS_IN_FLIGHT = 8;
 
-export function peekSearchIndex(): { readonly value: SearchIndex } | undefined {
-  return undefined;
-}
-
-/** Every doc as one search index, built on first use. */
-export const loadSearchIndex = once((): Promise<SearchIndex> =>
-  Promise.all(
-    DOC_CATALOG.map(async (entry): Promise<SearchSource | null> => {
-      const parsed = await loadDoc(entry.id);
-      if (!parsed) return null;
-      return {
+export async function loadSearchIndex(signal?: AbortSignal): Promise<SearchIndex> {
+  const sources: SearchSource[] = [];
+  for (let start = 0; start < DOC_CATALOG.length; start += DOCS_IN_FLIGHT) {
+    signal?.throwIfAborted();
+    const entries = DOC_CATALOG.slice(start, start + DOCS_IN_FLIGHT);
+    const documents = await Promise.all(entries.map((entry) => loadDoc(entry.id)));
+    entries.forEach((entry, i) => {
+      const parsed = documents[i];
+      if (!parsed) return;
+      const section = sectionOf(entry.id);
+      sources.push({
         key: entry.id,
         title: entry.title,
-        group: sectionById(sectionOf(entry.id))?.label ?? sectionOf(entry.id),
+        group: sectionById(section)?.label ?? section,
         blocks: parsed.blocks,
-      };
-    }),
-  ).then((docs) => buildSearchIndex(docs.filter((doc): doc is SearchSource => doc !== null))),
-);
+      });
+    });
+  }
+  signal?.throwIfAborted();
+  return buildSearchIndex(sources);
+}

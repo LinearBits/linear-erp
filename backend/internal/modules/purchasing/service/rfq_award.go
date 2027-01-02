@@ -214,11 +214,20 @@ func awardedRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[str
 	if poID == "" || supplierID == "" {
 		return "", nil
 	}
+	return findAwardedRFQOfOrder(ctx, port, poID, supplierID)
+}
+
+func findAwardedRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, poID, supplierID string) (string, error) {
+	if poID == "" {
+		return "", nil
+	}
 	const pageSize int32 = 200
 	for offset := int32(0); ; offset += pageSize {
-		page, _, err := port.List(ctx, types.EntityRFQ, map[string]any{
-			"status": rfqAwarded, "awarded_supplier_id": supplierID, "__skip_total": true,
-		}, pageSize, offset)
+		filter := map[string]any{"status": rfqAwarded, "__skip_total": true}
+		if supplierID != "" {
+			filter["awarded_supplier_id"] = supplierID
+		}
+		page, _, err := port.List(ctx, types.EntityRFQ, filter, pageSize, offset)
 		if err != nil {
 			return "", err
 		}
@@ -238,7 +247,7 @@ func awardedRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[str
 // cancelled: the need is still open and another quote can be awarded.
 func reopenRFQOfOrder(ctx context.Context, port plugincaps.CRUDPort, po map[string]any) error {
 	poID := conv.AsString(po["id"])
-	rfqID, err := awardedRFQOfOrder(ctx, port, po)
+	rfqID, err := findAwardedRFQOfOrder(ctx, port, poID, "")
 	if err != nil || rfqID == "" {
 		return err
 	}

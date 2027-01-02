@@ -387,7 +387,7 @@ describe('ERP platform administration', () => {
     expect(screen.getByText('accounting')).toBeTruthy();
     expect(screen.queryByText('inventory')).toBeNull();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Disable Knowledge' }).disabled,
+      screen.getByRole<HTMLButtonElement>('switch', { name: 'Knowledge enabled' }).disabled,
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Clear tenant filter' }));
     expect(screen.getByText('inventory')).toBeTruthy();
@@ -713,8 +713,12 @@ describe('Tenant modules', () => {
     expect(screen.getByText('Knowledge')).toBeTruthy();
     expect(screen.getByText('knowledge_management')).toBeTruthy();
     expect(screen.queryByText('inventory')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Disable Accounting' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Knowledge' }));
+    const locked = screen.getByRole<HTMLButtonElement>('switch', { name: 'Accounting enabled' });
+    expect(locked.disabled).toBe(true);
+    expect(locked.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(locked);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Knowledge enabled', checked: false }));
     await waitFor(() => expect(invalidateErpResources).toHaveBeenCalledWith('platform:enablement'));
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, request] = fetchSpy.mock.calls[0]!;
@@ -880,6 +884,7 @@ describe('Billing plan access', () => {
     );
     const overview = within(dialog.getByLabelText('Plan overview'));
     expect(overview.getByText('—')).toBeTruthy();
+    fireEvent.click(dialog.getByRole('button', { name: /Next: Pricing/ }));
     fireEvent.change(dialog.getByDisplayValue('USD'), { target: { value: 'E' } });
     expect(overview.getAllByText('—')).toHaveLength(3);
   });
@@ -896,10 +901,12 @@ describe('Billing plan access', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     open();
+    fireEvent.click(editor().getByRole('tab', { name: /Modules & Limits/ }));
     fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Keep editing' }));
     fireEvent.click(editor().getByRole('checkbox', { name: 'crm' }));
+    fireEvent.click(editor().getByRole('tab', { name: /^Plan/ }));
     fireEvent.change(editor().getByDisplayValue('Growth'), { target: { value: 'Scale' } });
     cancel();
     fireEvent.click(ask().getByRole('button', { name: 'Discard changes' }));
@@ -921,6 +928,7 @@ describe('Billing plan access', () => {
     render(<ErpPlatformConsole tab="billing" canManage isOwner />);
     fireEvent.click(screen.getByRole('button', { name: 'Edit Growth' }));
     const editor = within(screen.getByRole('dialog', { name: 'Edit plan · pro' }));
+    fireEvent.click(editor.getByRole('button', { name: /Next: Pricing/ }));
     const monthly = editor.getByRole<HTMLInputElement>('textbox', { name: 'Monthly price' });
     expect(monthly.value).toBe('12.00');
     expect(editor.queryByRole('checkbox', { name: 'Core' })).toBeNull();
@@ -929,6 +937,8 @@ describe('Billing plan access', () => {
     fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
     expect(savePlatformPlan).not.toHaveBeenCalled();
     fireEvent.change(monthly, { target: { value: '19.99' } });
+    fireEvent.click(editor.getByRole('button', { name: /Next: Modules & Limits/ }));
+    expect(editor.queryByRole('checkbox', { name: 'Core' })).toBeNull();
     fireEvent.click(editor.getByRole('checkbox', { name: 'Point of sale' }));
     fireEvent.click(editor.getByRole('checkbox', { name: 'Customers' }));
     fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
@@ -956,6 +966,30 @@ describe('Billing plan access', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(changeTab).toHaveBeenCalledExactlyOnceWith('users');
     expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('validates unmounted billing tabs and switches to the failing tab on submit', () => {
+    reads.set('platform:plans', { data: [plan] });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    const editor = within(screen.getByRole('dialog', { name: 'New billing plan' }));
+
+    // Jump straight to Modules & Limits without filling Plan code/name.
+    fireEvent.click(editor.getByRole('tab', { name: /Modules & Limits/ }));
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    expect(savePlatformPlan).not.toHaveBeenCalled();
+    expect(editor.getByRole('tab', { name: /^Plan/ }).getAttribute('aria-selected')).toBe('true');
+
+    // Fill Plan tab but leave monthly/yearly prices invalid and submit from Modules & Limits.
+    fireEvent.change(editor.getByPlaceholderText('growth'), { target: { value: 'starter' } });
+    fireEvent.change(editor.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Starter' } });
+    fireEvent.click(editor.getByRole('tab', { name: /Pricing/ }));
+    fireEvent.change(editor.getByLabelText(/Monthly price/), { target: { value: 'bad' } });
+    fireEvent.click(editor.getByRole('tab', { name: /Modules & Limits/ }));
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    expect(savePlatformPlan).not.toHaveBeenCalled();
+    expect(editor.getByRole('tab', { name: /Pricing/ }).getAttribute('aria-selected')).toBe('true');
   });
 });
 

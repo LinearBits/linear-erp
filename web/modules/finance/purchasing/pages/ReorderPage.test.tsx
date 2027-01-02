@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -427,5 +427,20 @@ describe('ReorderPage', () => {
       /new-transfer\?from=main&to=north&item=p1%7C%7C6$/,
     );
     expect(screen.queryByText('Nothing needs reordering')).toBeNull();
+  });
+
+  it('renders a dash for negative or non-finite line totals and shows unassigned supplier picker', () => {
+    mocks.suggestions = [{ ...MUG, key: '|p-un|', productId: 'p-un', supplierId: '', unitCost: 5 }];
+    renderPage();
+    const table = screen.getByRole('table');
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity of Mug' }), {
+      target: { value: '-3' },
+    });
+    expect(within(table).queryByText(/-\$15/)).toBeNull();
+    fireEvent.change(screen.getByRole('spinbutton', { name: 'Quantity of Mug' }), {
+      target: { value: '1e309' },
+    });
+    expect(within(table).queryByText('$0.00')).toBeNull();
+    expect(screen.getByRole('combobox', { name: 'Supplier' })).toBeTruthy();
   });
 });

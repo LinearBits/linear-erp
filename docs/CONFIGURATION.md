@@ -22,7 +22,7 @@ Never commit a real value for a secret. Use placeholders in examples.
 | `ERP_ENABLED` | `auto` | `auto` starts the ERP when the database holds its tables. `true` makes a boot failure fatal. `false` turns the runtime off. |
 | `VITE_ERP_SUITES` | all suites | Comma-separated suites in the web build, for example `commerce,supply`. The kernel is always included. Read when the web app is built. |
 | `LINEARBITS_REQUIRE_ERP_SOURCE` | unset | `1` makes the host's web build fail when this repository is not checked out beside it. |
-| `TENANT_TOGGLEABLE_PLUGINS` | empty (CLI/Docker shop defaults to `*`) | Optional backend modules a workspace administrator may turn on, as a comma-separated list. `*` allows all. Empty allows only those that ship switched on. |
+| `TENANT_TOGGLEABLE_PLUGINS` | empty (CLI/Docker shop defaults to `*`) | Comma-separated list of additional modules a workspace administrator may re-enable. `*` allows all. Empty allows Payroll, Collaboration, Knowledge and apps included in the workspace plan. All installed apps start enabled regardless of this setting. |
 
 Suite names are `commerce`, `supply`, `finance`, `people`, `crm-ops`, `analytics` and `automation`. [Architecture](ARCHITECTURE.md#three-independent-switches) explains how these switches differ. All ERP database tables reside together in the unified `erp` PostgreSQL schema (`erp, public` session search path); see the host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).
 
@@ -116,6 +116,14 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `WORKSPACE_EXPORT_KEEP_DAYS` | `7` | How long an owner can download a copy of the workspace before its file is removed. |
 | `WORKSPACE_DELETION_GRACE_DAYS` | `30` | How long an owner can restore a deleted workspace, from 7 to 365 days. A change counts for later deletions. |
 | `WORKSPACE_ERASURE_ENABLED` | `false` | Erases deleted workspaces for good once that time is over. See below. |
+
+### Daily exchange rates
+
+At 00:15 UTC the `exchange-rates` job imports [Frankfurter reference rates](https://frankfurter.dev/) for active companies with Finance enabled. No API key is needed. Allow outbound HTTPS to `api.frankfurter.dev`. The server requests one USD history for all workspaces, sending only dates and the reference currency.
+
+Each active currency in the company's catalog is paired with the company base currency. Both sides use the latest common publication date in the last week, up to the company's local day. A rate already recorded for that date in either direction takes precedence. Later dates get separate entries. Check **Finance → Exchange rates** for the source and date. Where a specific bank or statutory rate is required, enter or edit the rate for that date.
+
+The scheduler catches up after downtime and retries failed runs. An unavailable quote leaves existing history and age limits in force. To pause imports, add `exchange-rates` to `JOBS_ON_HOLD`. Operators can use **Run now** in the platform console's Health tab.
 
 ### Erasing deleted workspaces
 

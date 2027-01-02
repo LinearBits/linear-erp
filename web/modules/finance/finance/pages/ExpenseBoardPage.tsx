@@ -28,6 +28,7 @@ import { loadPendingApprovals } from '@erp/hooks/usePendingApprovals';
 import { withPendingApproval } from '@erp/kit/pendingApprovals';
 import { actionWhenFields, pendingApprovalOf } from '@erp/kit/actionRules';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { KpiStripSkeleton, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { DataTable } from '@erp/components/DataTable';
 import { ErpBoard } from '@erp/components/ErpBoard';
@@ -301,6 +302,15 @@ export default function ExpenseBoardPage() {
       description="Move expenses from draft to paid, see where the money went by category, and check each expense's receipts."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'finance.expense_policy',
+              title: 'Expense policy',
+            }}
+          >
+            Expense policy flow
+          </LogicFlowButton>
           {(canRecordPaid || canRecordPetty) && (
             <Btn
               size="sm"

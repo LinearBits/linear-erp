@@ -75,14 +75,16 @@ func (c geminiClient) GenerateText(ctx context.Context, req types.GenerateReques
 func (c geminiClient) Chat(ctx context.Context, req types.ChatRequest) (*types.GenerateResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.geminiClient.Chat")
 	defer span.End()
+	cleaned, err := normalizeChatMessages(req.Messages)
+	if err != nil {
+		return nil, err
+	}
 	model := c.resolveModel(req.Model)
-	contents := []any{}
+	contents := make([]any, 0, len(cleaned))
 	var systemParts []string
-	for _, msg := range req.Messages {
+	for _, msg := range cleaned {
 		if msg.Role == "system" {
-			if msg.Content != "" {
-				systemParts = append(systemParts, msg.Content)
-			}
+			systemParts = append(systemParts, msg.Content)
 			continue
 		}
 

@@ -19,6 +19,9 @@ const AdvisoryLockKeyPOSReconciliation int64 = 0x6c62_6a6f_6206
 // AdvisoryLockKeyRecurringJournals gates the daily recurring-journal generation job.
 const AdvisoryLockKeyRecurringJournals int64 = 0x6c62_6a6f_6207
 
+// AdvisoryLockKeyExchangeRates gates the daily company exchange rate import.
+const AdvisoryLockKeyExchangeRates int64 = 0x6c62_6a6f_631a
+
 // AdvisoryLockKeySubscriptionRenewals gates the daily subscription renewal job.
 const AdvisoryLockKeySubscriptionRenewals int64 = 0x6c62_6a6f_620b
 

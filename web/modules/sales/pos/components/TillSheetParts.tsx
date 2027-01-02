@@ -2,9 +2,9 @@ import { useId, type ComponentProps, type FormEvent, type ReactNode, type RefObj
 import { Btn } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { ErpApiError } from '@erp-platform/api/http';
-import { ManagerApproval } from './ManagerApproval';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog, type ErpDialogSize } from '@erp/components/ErpDialog';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
+import { ManagerApproval } from './ManagerApproval';
 
 /** A till as cashiers name it: register · session · cashier. */
 export function tillLabel(session: ErpRecord): string {
@@ -21,14 +21,16 @@ export function refusalReason(err: unknown): string | null {
 }
 
 /**
- * A till sheet's form: Cancel and the submit button in the footer, Enter
- * submits, and a `dirty` form asks before Cancel, Escape, or the close button
- * drop what was typed.
+ * Centered compact dialog form for till controls (Open Till, Cash In/Out,
+ * Close Till): Cancel & Submit in footer, Enter submits, dirty-check on leave.
  */
 export function SheetForm({
   onClose,
   title,
   subtitle,
+  leading,
+  size = 'medium',
+  padded = true,
   submitLabel,
   busy,
   dirty = false,
@@ -40,6 +42,9 @@ export function SheetForm({
   readonly onClose: () => void;
   readonly title: string;
   readonly subtitle?: string | undefined;
+  readonly leading?: ReactNode;
+  readonly size?: ErpDialogSize | undefined;
+  readonly padded?: boolean | undefined;
   readonly submitLabel: string;
   readonly busy: boolean;
   readonly dirty?: boolean | undefined;
@@ -54,11 +59,15 @@ export function SheetForm({
   const { guard, prompt } = useUnsavedChanges(dirty);
   const leave = () => guard(onClose);
   return (
-    <Sheet
+    <ErpDialog
       open
       onClose={busy ? () => undefined : leave}
+      size={size}
+      hue="emerald"
+      padded={padded}
       title={title}
       subtitle={subtitle}
+      leading={leading}
       footer={
         <>
           <Btn variant="quiet" onClick={leave} disabled={busy}>
@@ -81,7 +90,7 @@ export function SheetForm({
         id={formId}
         inert={approval ? true : undefined}
         noValidate
-        className="flex flex-col gap-3"
+        className={padded ? 'flex flex-col gap-3' : 'flex flex-col'}
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
           if (!busy && !approval) onSubmit();
@@ -89,8 +98,12 @@ export function SheetForm({
       >
         {children}
       </form>
-      {approval && <ManagerApproval {...approval} />}
+      {approval && (
+        <div className={padded ? 'mt-3' : 'border-t border-edge p-4'}>
+          <ManagerApproval {...approval} />
+        </div>
+      )}
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

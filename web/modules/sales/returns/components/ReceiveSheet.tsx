@@ -101,6 +101,7 @@ export function ReceiveSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title="What arrived"
@@ -146,7 +147,8 @@ export function ReceiveSheet({
               Reset changes
             </Btn>
           </div>
-          <ul aria-label="Items" className="m-0 flex list-none flex-col gap-2 p-0">
+          <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+            <ul aria-label="Items" className="m-0 flex list-none flex-col gap-2 p-0">
             {items.map((item) => {
               const parts = draft[item.id] ?? [];
               const remaining = check.remaining[item.id] ?? 0;
@@ -174,7 +176,11 @@ export function ReceiveSheet({
                       index={index}
                       only={parts.length === 1}
                       part={part}
-                      sourceLine={item.sourceLine === null ? undefined : source?.[item.sourceLine]}
+                      sourceLine={
+                        item.sourceLine === null
+                          ? undefined
+                          : source?.find((line) => line.line === item.sourceLine)
+                      }
                       error={shown ? check.errors[`${item.id}:${part.key}`] : undefined}
                       onChange={(next) =>
                         setParts(
@@ -229,7 +235,8 @@ export function ReceiveSheet({
                 </li>
               );
             })}
-          </ul>
+            </ul>
+          </fieldset>
         </form>
       </Sheet>
       {prompt}

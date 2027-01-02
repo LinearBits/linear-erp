@@ -8,7 +8,9 @@ import {
   cn,
   EmptyStatePresentational,
   FilterPopover,
+  HoverStack,
   INPUT_CLS,
+  type UiTone,
 } from '@linearbits/sdk/ui';
 import { formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -110,6 +112,28 @@ interface AccessSummary {
     | null;
 }
 
+function semanticRoleTone(label: string): UiTone {
+  const lower = label.toLowerCase();
+  if (lower.includes('admin') || lower.includes('owner')) return 'warn';
+  if (lower.includes('cashier') || lower.includes('sales') || lower.includes('pos')) return 'good';
+  if (
+    lower.includes('manager') ||
+    lower.includes('supervisor') ||
+    lower.includes('accountant') ||
+    lower.includes('inventory')
+  ) {
+    return 'accent';
+  }
+  return 'default';
+}
+
+function semanticStatusTone(status: string): UiTone {
+  if (status === 'active') return 'good';
+  if (status === 'invited' || status === 'pending') return 'warn';
+  if (status === 'inactive' || status === 'suspended' || status === 'disabled') return 'bad';
+  return 'muted';
+}
+
 const peopleColumns = (
   rolesById: ReadonlyMap<string, readonly string[]>,
 ): DataTableColumn<Person>[] => [
@@ -124,7 +148,9 @@ const peopleColumns = (
     // A till-only person has no mailbox: the stored address is a placeholder.
     render: (p) =>
       isTillOnly(p) ? (
-        'Till only'
+        <Chip tone="good" icon={null}>
+          Till only
+        </Chip>
       ) : (
         <span className="inline-flex min-w-0 items-center gap-1">
           <span className="truncate">{p.email}</span>
@@ -139,13 +165,16 @@ const peopleColumns = (
       const names = rolesById.get(p.id);
       if (!names?.length) return <span className="text-ink3">—</span>;
       return (
-        <span className="flex flex-wrap gap-1">
-          {names.map((name) => (
-            <Chip key={name} tone="accent" icon={null}>
-              {name}
-            </Chip>
-          ))}
-        </span>
+        <HoverStack
+          label={`Roles for ${personName(p)}`}
+          trayTitle="Assigned roles"
+          maxCollapsed={2}
+          items={names.map((name) => ({
+            id: `${p.id}-${name}`,
+            label: name,
+            tone: semanticRoleTone(name),
+          }))}
+        />
       );
     },
   },
@@ -155,7 +184,7 @@ const peopleColumns = (
     render: (p) => {
       const status = (p.status ?? 'active').toLowerCase();
       return (
-        <Chip tone={status === 'active' ? 'good' : 'muted'} icon={null}>
+        <Chip tone={semanticStatusTone(status)} icon={null}>
           {status === 'active' ? 'Active' : roleLabel(status)}
         </Chip>
       );

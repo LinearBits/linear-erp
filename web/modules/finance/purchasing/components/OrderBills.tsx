@@ -210,7 +210,8 @@ function IssueForm({
     if (date && due && due < date) {
       return setError('Due date cannot be earlier than the invoice date.');
     }
-    if (!(amount > 0)) return setError("Enter the total on the supplier's invoice.");
+    if (!Number.isFinite(amount) || !(amount > 0))
+      return setError("Enter the total on the supplier's invoice.");
     const payload = {
       purchase_order_id: orderId,
       supplier_invoice_ref: ref.trim(),

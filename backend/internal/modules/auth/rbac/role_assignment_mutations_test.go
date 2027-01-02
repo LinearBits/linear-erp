@@ -926,9 +926,7 @@ func TestRevokeUserRole_ScheduledGrantNeedsTheRankOfAnActiveOne(t *testing.T) {
 		"role_type": "company_admin", "status": "active", "is_active": true,
 		"valid_from": time.Now().Add(time.Hour).UTC(),
 	})
-	ctx := tenant.WithScope(context.Background(), tenant.Scope{
-		TenantID: "t1", CompanyID: "c1", UserID: "manager", Role: "manager",
-	})
+	ctx := managerWithAccessControl(t, "manager")
 	if _, err := svc.RevokeUserRole(ctx, authtypes.RevokeUserRoleRequest{AssignmentID: "scheduled-admin"}); !errors.Is(err, authtypes.ErrCannotAssignRole) {
 		t.Fatalf("manager cancelled a scheduled company_admin grant: err=%v", err)
 	}

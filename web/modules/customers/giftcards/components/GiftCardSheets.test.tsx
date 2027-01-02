@@ -75,4 +75,28 @@ describe('CardSheet', () => {
     expect(screen.queryByRole('button', { name: 'Replace card' })).toBeNull();
     expect(screen.getByText(/still holds \$20\.00, so it can’t be cancelled/)).toBeTruthy();
   });
+
+  it('keeps Previous/Next navigation enabled when stale while disabling mutations', () => {
+    render(
+      <MemoryRouter>
+        <CardSheet
+          card={{ ...CARD, status: 'ACTIVE', balance: 0 }}
+          currency="USD"
+          busy={false}
+          stale
+          onClose={vi.fn()}
+          onTopUp={vi.fn()}
+          onResetPin={vi.fn()}
+          onCancelCard={vi.fn()}
+          onReplaceCard={vi.fn()}
+          onPrevious={vi.fn()}
+          onNext={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect((screen.getByRole('button', { name: 'Previous card' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Next card' }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole('button', { name: 'Top up' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Cancel card' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

@@ -16,6 +16,35 @@ func mustNotMention(t *testing.T, name string, payload map[string]any, words ...
 	}
 }
 
+func TestOutboundEventPayloadMixedSeparators(t *testing.T) {
+	t.Parallel()
+	got := OutboundEventPayload("order.created", map[string]any{
+		"  Bank-Account NUMBER ": "private",
+		"API KEY":                "private",
+		"Token Count":            42,
+		"Pay Roll_Run":           map[string]any{"Net Pay": "private", "id": "p1"},
+	})
+	mustNotMention(t, "mixed separators", got, "private")
+	if payroll, ok := got["Pay Roll_Run"].(map[string]any); !ok || payroll["id"] != "p1" || got["Token Count"] != 42 {
+		t.Fatalf("safe fields lost: %v", got)
+	}
+}
+
+func BenchmarkOutboundEventPayload(b *testing.B) {
+	payload := map[string]any{
+		"id": "o1", "customer_id": "c1", "created_at": "2026-12-26",
+		"items": []any{
+			map[string]any{"id": "i1", "quantity": 2, "price": 1.5, "sku": "A"},
+			map[string]any{"id": "i2", "quantity": 3, "price": 2.5, "sku": "B"},
+		},
+		"payment": map[string]any{"card_number": "private", "amount": 10.5},
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		OutboundEventPayload("order.created", payload)
+	}
+}
+
 func TestOutboundEventPayloadDropsPayAndCredentials(t *testing.T) {
 	employee := map[string]any{
 		"id": "e1", "full_name": "Nour Samir", "email": "nour@example.test", "job_title": "Cashier",

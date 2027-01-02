@@ -20,7 +20,7 @@
 }
 
 .erp-record-properties__list > div {
-  padding-block: 0.625rem;
+  padding-block: var(--erp-cell-y, 0.625rem);
   min-inline-size: 0;
   border-block-end: 1px solid var(--border-muted, var(--border));
 }

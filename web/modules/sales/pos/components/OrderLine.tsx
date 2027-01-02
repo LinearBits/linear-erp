@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import {
   BarcodeIcon,
   ChefHatIcon,
+  CopyPlusIcon,
+  LayersIcon,
   MinusIcon,
   PercentIcon,
   PlusIcon,
@@ -24,10 +26,9 @@ function LineButton({
   onClick,
   className,
 }: {
-  /** Accessible name; the visible text when there is any starts it. */
   readonly label: string;
   readonly text?: string | undefined;
-  readonly icon: ReactNode;
+  readonly icon?: ReactNode;
   readonly onClick: () => void;
   readonly className?: string | undefined;
 }) {
@@ -42,7 +43,7 @@ function LineButton({
       className={cn(
         chromeText.xs,
         focusRing,
-        'inline-flex min-h-9 min-w-10 touch-manipulation items-center justify-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-2.5 font-medium text-ink transition-colors hover:border-[var(--eh-ink)] pointer-coarse:min-h-11 pointer-coarse:min-w-11 motion-reduce:transition-none',
+        'inline-flex h-7 min-w-7 touch-manipulation items-center justify-center gap-1 rounded-[calc(var(--radius)-2px)] border border-edge bg-panel px-2 font-medium text-ink transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:border-[var(--eh-line)] hover:bg-panel2 active:scale-[0.97] pointer-coarse:min-h-10 pointer-coarse:min-w-10 motion-reduce:transition-none',
         className,
       )}
     >
@@ -53,8 +54,9 @@ function LineButton({
 }
 
 /**
- * One line of the order. Tapping it selects it: the number pad then acts on
- * it, and its own buttons open under it.
+ * Compact precision order line. Tapping selects it and reveals a single-row
+ * inline quick-edit strip: -/+, quick qty chips (×2/×3/×5), swap variant,
+ * duplicate line, discount, note, modifiers, and remove.
  */
 export function OrderLine({
   line,
@@ -70,6 +72,8 @@ export function OrderLine({
   onRemove,
   onMeasure,
   onEdit,
+  onDuplicate,
+  onSwapVariant,
   onModifiers,
   tracking,
 }: {
@@ -78,7 +82,6 @@ export function OrderLine({
   readonly amount: { readonly gross: number; readonly lineDiscount: number } | undefined;
   readonly inStock: number | undefined;
   readonly selected: boolean;
-  /** A half-typed quantity the line cannot take yet ("0."). */
   readonly typing: string | null;
   readonly hospitality: boolean;
   readonly money: (n: number) => string;
@@ -87,8 +90,9 @@ export function OrderLine({
   readonly onRemove: () => void;
   readonly onMeasure?: (() => void) | undefined;
   readonly onEdit: (what: LineEdit) => void;
+  readonly onDuplicate?: (() => void) | undefined;
+  readonly onSwapVariant?: (() => void) | undefined;
   readonly onModifiers?: (() => void) | undefined;
-  /** The serial numbers or batches a tracked line takes, and what is still wrong with them. */
   readonly tracking?:
     | { readonly text: string; readonly problem: string | null; readonly onChoose: () => void }
     | undefined;
@@ -102,7 +106,7 @@ export function OrderLine({
     if (selected) row.current?.scrollIntoView?.({ block: 'nearest' });
   }, [selected, line.quantity]);
   return (
-    <li ref={row} className={cn('border-b border-edge', selected && 'bg-[var(--eh-soft)]')}>
+    <li ref={row} className={cn('border-b border-edge/60', selected && 'bg-[var(--eh-soft)]/70')}>
       <button
         tabIndex={0}
         type="button"
@@ -111,22 +115,25 @@ export function OrderLine({
         onClick={onSelect}
         className={cn(
           focusRing,
-          'flex min-h-12 w-full touch-manipulation items-start gap-2.5 px-3 py-2 text-start focus-visible:ring-inset focus-visible:ring-offset-0',
-          selected && 'shadow-[inset_3px_0_var(--accent)] rtl:shadow-[inset_-3px_0_var(--accent)]',
+          'flex min-h-10 w-full touch-manipulation items-start gap-2 px-2.5 py-1.5 text-start transition-colors hover:bg-panel2/40 focus-visible:ring-inset focus-visible:ring-offset-0 motion-reduce:transition-none',
+          selected &&
+            'shadow-[inset_3px_0_var(--accent)] hover:bg-transparent rtl:shadow-[inset_-3px_0_var(--accent)]',
         )}
       >
         <span
           className={cn(
-            chromeText.sm,
-            'min-w-8 shrink-0 rounded-[calc(var(--radius)-2px)] border px-1.5 text-center font-semibold tabular-nums',
-            selected ? 'border-[var(--eh-ink)] bg-panel text-ink' : 'border-edge text-ink2',
+            chromeText.xs,
+            'min-w-8 shrink-0 rounded-[calc(var(--radius)-2px)] border px-1 py-0.5 text-center leading-tight font-semibold tabular-nums',
+            selected
+              ? 'border-[var(--eh-line)] bg-panel text-[var(--eh-ink)]'
+              : 'border-edge bg-panel/60 text-ink2',
           )}
         >
           {quantity}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn(chromeText.sm, 'line-clamp-2 font-medium text-ink')}>
-            <bdi>{line.name}</bdi>
+          <span className={cn(chromeText.sm, 'line-clamp-1 font-medium text-ink')}>
+            <bdi dir="auto">{line.name}</bdi>
           </span>
           <span className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-1.5 text-ink3')}>
             {unitPrice === undefined
@@ -134,8 +141,13 @@ export function OrderLine({
               : unit
                 ? `${money(unitPrice)}/${unit.id}`
                 : `${money(unitPrice)} each`}
+            {line.isCustom && (
+              <span className="rounded bg-panel2 px-1 font-medium text-ink2">
+                {line.taxable === false ? 'Custom · Tax-free' : 'Custom'}
+              </span>
+            )}
             {badge && (
-              <span className="rounded bg-panel2 px-1 font-medium text-[var(--eh-ink)]">
+              <span className="pos-money--discount rounded bg-warnbg/70 px-1.5 font-semibold">
                 {badge}
               </span>
             )}
@@ -161,17 +173,17 @@ export function OrderLine({
             {tracking?.problem && <span className="font-medium text-warn">{tracking.problem}</span>}
             {notes && (
               <span className="truncate italic">
-                <bdi>{notes}</bdi>
+                <bdi dir="auto">{notes}</bdi>
               </span>
             )}
           </span>
         </span>
-        <span className={cn(chromeText.sm, 'erp-num shrink-0 font-semibold text-ink')}>
+        <span className={cn(chromeText.sm, 'pos-money--price erp-num shrink-0 font-bold')}>
           {!amount ? (
             '…'
           ) : amount.lineDiscount > 0 ? (
             <>
-              <s className="block font-normal text-ink3">{money(amount.gross)}</s>
+              <s className="block text-xs font-normal text-ink3">{money(amount.gross)}</s>
               {money(amount.gross - amount.lineDiscount)}
             </>
           ) : (
@@ -183,7 +195,7 @@ export function OrderLine({
         <div
           role="group"
           aria-label={`Change ${line.name}`}
-          className="flex flex-wrap gap-1.5 px-3 pb-2"
+          className="flex flex-wrap items-center gap-1 px-2.5 pb-2"
         >
           {unit
             ? onMeasure && (
@@ -198,16 +210,38 @@ export function OrderLine({
                 <>
                   <LineButton
                     label={`One less ${line.name}`}
-                    icon={<MinusIcon aria-hidden="true" className="size-4" />}
+                    icon={<MinusIcon aria-hidden="true" className="size-3.5" />}
                     onClick={() => (line.quantity > 1 ? onQuantity(line.quantity - 1) : onRemove())}
                   />
                   <LineButton
                     label={`One more ${line.name}`}
-                    icon={<PlusIcon aria-hidden="true" className="size-4" />}
+                    icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
                     onClick={() => onQuantity(line.quantity + 1)}
                   />
+                  {!line.tracks &&
+                    ([2, 3, 5] as const).map((preset) => (
+                      <LineButton
+                        key={preset}
+                        label={`Set quantity of ${line.name} to ${preset}`}
+                        text={`×${preset}`}
+                        className={cn(
+                          'tabular-nums',
+                          line.quantity === preset &&
+                            'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]',
+                        )}
+                        onClick={() => onQuantity(preset)}
+                      />
+                    ))}
                 </>
               )}
+          {line.variantId && onSwapVariant && (
+            <LineButton
+              label={`Swap variant for ${line.name}`}
+              text="Variant"
+              icon={<LayersIcon aria-hidden="true" className="size-3.5" />}
+              onClick={onSwapVariant}
+            />
+          )}
           {tracking && (
             <LineButton
               label={`${line.tracks === 'serial' ? 'Serial numbers' : 'Batches'} of ${line.name}`}
@@ -228,17 +262,24 @@ export function OrderLine({
             icon={<StickyNoteIcon aria-hidden="true" className="size-3.5" />}
             onClick={() => onEdit('note')}
           />
+          {onDuplicate && !line.appointmentId && line.tracks !== 'serial' && (
+            <LineButton
+              label={`Duplicate ${line.name}`}
+              icon={<CopyPlusIcon aria-hidden="true" className="size-3.5" />}
+              onClick={onDuplicate}
+            />
+          )}
           {hospitality && onModifiers && (
             <LineButton
               label={`Modifiers for ${line.name}`}
-              icon={<ChefHatIcon aria-hidden="true" className="size-4" />}
+              icon={<ChefHatIcon aria-hidden="true" className="size-3.5" />}
               onClick={onModifiers}
             />
           )}
           <LineButton
             label={`Remove ${line.name}`}
-            icon={<Trash2Icon aria-hidden="true" className="size-4" />}
-            className="ms-auto text-bad"
+            icon={<Trash2Icon aria-hidden="true" className="size-3.5" />}
+            className="ms-auto text-bad hover:border-bad/40 hover:bg-badbg/40"
             onClick={onRemove}
           />
         </div>

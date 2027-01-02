@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -164,12 +165,11 @@ func (s *DomainService) purchaseOrderBudgetCharges(ctx context.Context, po map[s
 	if err != nil {
 		return nil, 0, err
 	}
-	// With tax-inclusive supplier prices the stored tax is backed out.
-	inclusive, err := taxsettings.PurchasePricesIncludeTax(ctx, port, conv.AsString(po["company_id"]))
+	taxTotal := conv.ToFloat64(po["tax_total"])
+	net, err := s.purchaseOrderBudgetNet(ctx, port, po, items, decimals, taxTotal)
 	if err != nil {
 		return nil, 0, err
 	}
-	net, _ := purchaseOrderTotals(po, items, decimals, conv.ToFloat64(po["tax_total"]), inclusive)
 	if net <= 0 {
 		return nil, 0, nil
 	}
@@ -210,4 +210,30 @@ func (s *DomainService) purchaseOrderBudgetCharges(ctx context.Context, po map[s
 		return nil, 0, err
 	}
 	return plugincaps.InventoryJournalLines(values, accounts, money.Round(net*rate, base), base, true, ""), rate, nil
+}
+
+// purchaseOrderBudgetNet returns the PO's net goods amount using the stored
+// PO's own tax-inclusive vs. tax-exclusive totals when determinable, falling
+// back to the current company tax setting otherwise.
+func (s *DomainService) purchaseOrderBudgetNet(ctx context.Context, port plugincaps.CRUDPort, po map[string]any, items []map[string]any, decimals int, taxTotal float64) (float64, error) {
+	storedSub, storedTotal := conv.ToFloat64(po["subtotal"]), conv.ToFloat64(po["total"])
+	if taxTotal > 0 && storedSub > 0 && storedTotal > 0 {
+		exclSub, exclTotal := purchaseOrderTotals(po, items, decimals, taxTotal, false)
+		inclSub, inclTotal := purchaseOrderTotals(po, items, decimals, taxTotal, true)
+		const tol = 1e-6
+		exclMatches := math.Abs(exclSub-storedSub) < tol && math.Abs(exclTotal-storedTotal) < tol
+		inclMatches := math.Abs(inclSub-storedSub) < tol && math.Abs(inclTotal-storedTotal) < tol
+		if inclMatches && !exclMatches {
+			return inclSub, nil
+		}
+		if exclMatches && !inclMatches {
+			return exclSub, nil
+		}
+	}
+	inclusive, err := taxsettings.PurchasePricesIncludeTax(ctx, port, conv.AsString(po["company_id"]))
+	if err != nil {
+		return 0, err
+	}
+	net, _ := purchaseOrderTotals(po, items, decimals, taxTotal, inclusive)
+	return net, nil
 }

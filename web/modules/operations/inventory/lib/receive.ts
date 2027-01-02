@@ -121,7 +121,7 @@ const packFields = (entry: LineEntry, tracked: Tracked) =>
     : {};
 
 /** The control a receiving problem points at: a field of the form, or of one line. */
-export type ReceiveField = 'supplier' | 'item' | 'quantity' | 'serials' | 'batch' | 'cost';
+export type ReceiveField = 'supplier' | 'date' | 'item' | 'quantity' | 'serials' | 'batch' | 'cost';
 
 /** Why a receipt cannot be sent, and the field to fix (`line` names the line it is on). */
 export interface ReceiveProblem {

@@ -26,7 +26,7 @@ export function ErpPanel({
       )}
     >
       {(title || actions) && (
-        <header className="flex flex-wrap items-center gap-2 rounded-t-[var(--radius)] border-b border-edge px-3 py-2">
+        <header className="flex flex-wrap items-center gap-1.5 rounded-t-[var(--radius)] border-b border-edge px-3 py-1.5">
           {title && (
             <h2
               id={id}
@@ -202,11 +202,11 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-platform-metric erp-stat relative flex h-full min-w-0 flex-col gap-1 rounded-[var(--erp-card-radius)] border border-edge bg-panel px-3 py-2.5',
+        'erp-platform-metric erp-stat relative flex h-full min-w-0 flex-col gap-0.5 rounded-[var(--erp-card-radius)] border border-edge bg-panel px-2 py-1',
         to && 'hover:border-[var(--eh-line,var(--border-strong))]',
       )}
     >
-      <dt className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 font-medium text-ink3')}>
+      <dt className={cn(chromeText.xs, 'flex min-w-0 items-center gap-1.5 text-ink3')}>
         {Icon && (
           <span aria-hidden="true" className="erp-chip size-5">
             <Icon className="size-3" />
@@ -214,11 +214,11 @@ export function StatTile({
         )}
         <span className="min-w-0 break-words">{label}</span>
       </dt>
-      <dd className="m-0 flex min-w-0 flex-col gap-1">
+      <dd className="m-0 flex min-w-0 flex-col gap-0.5">
         <span
           dir={/^[\d.,+\-\s/%]+$/.test(value.trim()) ? 'ltr' : undefined}
           className={cn(
-            'text-lg leading-tight font-semibold tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
+            'text-base leading-tight font-medium tabular-nums [overflow-wrap:anywhere] [unicode-bidi:isolate]',
             TILE_VALUE_TONE[tone],
           )}
         >

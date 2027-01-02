@@ -8,7 +8,7 @@ import { answerLabel, type RuleVocabulary } from '../lib/ruleFields';
 import { matchedRows } from '../lib/ruleTrials';
 import { branchLabel, isOtherwise, type DecisionGraph, type GraphNode } from './graph';
 import { linkFrom, stepsInOrder } from './graphEdit';
-import type { TraceStep } from './trace';
+import { EMPTY_PATH, tracePath, type TraceStep } from './trace';
 import { TreeCanvas } from './TreeCanvas';
 import { treeWords } from './treeWords';
 
@@ -92,10 +92,22 @@ export function TreeSentences({
   readonly trace?: readonly TraceStep[] | undefined;
 }) {
   const [drawn, setDrawn] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const known = useMemo(() => treeWords(graph, words), [graph, words]);
+  const path = useMemo(
+    () => (trace && trace.length > 0 ? tracePath(graph, trace) : EMPTY_PATH),
+    [graph, trace],
+  );
   const steps = stepsInOrder(graph).filter(
     (node) => node.kind !== 'request' && node.kind !== 'response',
   );
+  const handleSelect = (id: string | null) => {
+    setSelectedId(id);
+    if (!id) return;
+    const el = document.querySelector<HTMLElement>(`[${STEP_MARK}="${CSS.escape(id)}"]`);
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    el?.focus?.({ preventScroll: true });
+  };
   return (
     <div className="space-y-2">
       <Btn
@@ -107,14 +119,30 @@ export function TreeSentences({
       >
         {drawn ? 'Hide the picture' : 'Show it as a picture'}
       </Btn>
-      {drawn && <TreeCanvas graph={graph} words={known} />}
+      {drawn && (
+        <TreeCanvas
+          graph={graph}
+          words={known}
+          trace={trace ?? null}
+          path={path}
+          selectedId={selectedId}
+          onSelect={handleSelect}
+        />
+      )}
       <ol aria-label="The steps of the rule" className="m-0 grid list-none gap-2 p-0">
         {steps.map((node, index) => (
           <li
             key={node.id}
             {...{ [STEP_MARK]: node.id }}
             tabIndex={-1}
-            className={cn(RADIUS_CTRL, 'min-w-0 space-y-1.5 border border-edge p-2.5 outline-none')}
+            onClick={() => setSelectedId(node.id)}
+            className={cn(
+              RADIUS_CTRL,
+              'min-w-0 cursor-pointer space-y-1.5 border p-2.5 outline-none transition-colors',
+              selectedId === node.id
+                ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]/50'
+                : 'border-edge hover:bg-panel2/40',
+            )}
           >
             <p className="m-0 text-sm font-medium wrap-anywhere text-ink">
               {index + 1}. {node.name}

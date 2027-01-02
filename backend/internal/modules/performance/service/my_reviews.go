@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"time"
 
 	performancetypes "github.com/LinearBits/linear-erp/internal/modules/performance/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -44,6 +47,10 @@ type MyReview struct {
 // theirs without performance_review:view. Only the caller's employee record
 // in the current company is ever read. Payload: {}.
 func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, error) {
+	scope := tenant.FromContext(ctx)
+	if scope.IsCustomer() || scope.TenantID == "" || scope.CompanyID == "" || scope.UserID == "" {
+		return nil, apperr.Forbidden("sign in to a company to view your performance reviews")
+	}
 	port := s.deps.CRUD
 	employeeID, err := callerEmployeeID(ctx, port)
 	if err != nil {
@@ -52,7 +59,6 @@ func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, erro
 	if employeeID == "" {
 		return nil, apperr.Validation("your user is not linked to an employee record in this company")
 	}
-	scope := tenant.FromContext(ctx)
 	rows, err := port.QueryEntityData(ctx, performancetypes.EntityPerformanceReview, plugincaps.QueryPageParams{
 		Filters: map[string]any{
 			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "employee_id": employeeID,
@@ -64,25 +70,20 @@ func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	reviewers := map[string]string{}
-	reviews := []MyReview{}
+	byReviewer := make(map[string][]int)
+	reviews := make([]MyReview, 0, len(rows))
 	for _, row := range rows {
 		if conv.AsString(row["employee_id"]) != employeeID || !myReviewStatuses[conv.AsString(row["status"])] {
 			continue
 		}
-		reviewerID := conv.AsString(row["reviewer_id"])
-		name, seen := reviewers[reviewerID]
-		if !seen {
-			if reviewer, err := port.Get(ctx, "Employee", reviewerID); err == nil {
-				name = conv.AsString(reviewer["full_name"])
-			} else if !apperr.IsNotFound(err) {
-				return nil, err
-			}
-			reviewers[reviewerID] = name
+		reviewerID, err := entityid.ValidateParam("id", conv.AsString(row["reviewer_id"]))
+		if err != nil {
+			return nil, err
 		}
+		byReviewer[reviewerID] = append(byReviewer[reviewerID], len(reviews))
 		review := MyReview{
 			ID: conv.AsString(row["id"]), Name: conv.AsString(row["name"]), Description: conv.AsString(row["description"]),
-			Status: conv.AsString(row["status"]), ReviewerName: name,
+			Status:            conv.AsString(row["status"]),
 			ReviewPeriodStart: timeString(row["review_period_start"], time.DateOnly),
 			ReviewPeriodEnd:   timeString(row["review_period_end"], time.DateOnly),
 			ReviewDate:        timeString(row["review_date"], time.DateOnly),
@@ -95,7 +96,31 @@ func (s *Service) GetMyReviews(ctx context.Context, _ map[string]any) (any, erro
 		}
 		reviews = append(reviews, review)
 	}
+	if err := s.fillReviewerNames(ctx, reviews, byReviewer); err != nil {
+		return nil, err
+	}
 	return map[string]any{"reviews": reviews}, nil
+}
+
+func (s *Service) fillReviewerNames(ctx context.Context, reviews []MyReview, byReviewer map[string][]int) error {
+	if len(byReviewer) == 0 {
+		return nil
+	}
+	scope := tenant.FromContext(ctx)
+	rows, err := s.deps.CRUD.ListData(ctx, "Employee", map[string]any{
+		"tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+		"id":               map[string]any{"$in": slices.Collect(maps.Keys(byReviewer))},
+		"include_archived": true, "__fields": []string{"id", "full_name"},
+	}, myReviewLimit, 0)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		for _, i := range byReviewer[conv.AsString(row["id"])] {
+			reviews[i].ReviewerName = conv.AsString(row["full_name"])
+		}
+	}
+	return nil
 }
 
 // timeString is a date or timestamp column in layout ("" when unset). A

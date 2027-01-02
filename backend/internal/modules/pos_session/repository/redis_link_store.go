@@ -46,6 +46,10 @@ const linkRateGlobalClaimKey = "pos:link:rate:claim:global"
 // caller draws a new one. Numeric codes share one key space across tenants.
 var ErrNumericCodeInUse = errors.New("numeric pairing code in use")
 
+// ErrLinkAlreadyClaimed means the link was already claimed before it could be
+// revoked.
+var ErrLinkAlreadyClaimed = errors.New("pairing link already claimed")
+
 func (ls *RedisLinkStore) Put(ctx context.Context, link *types.PendingLink, ttl time.Duration) error {
 	if ls.rdb == nil {
 		if ls.db != nil {
@@ -266,6 +270,72 @@ func (ls *RedisLinkStore) LookupByLinkID(ctx context.Context, linkID string) (*t
 		return nil, err
 	}
 	return &link, nil
+}
+
+var revokeUnclaimedScript = redis.NewScript(`
+local data = redis.call('GET', KEYS[1])
+if not data then
+	return "not_found"
+end
+local ok, link = pcall(cjson.decode, data)
+if not ok then
+	return "not_found"
+end
+if ARGV[1] ~= "" and link.tenant_id ~= ARGV[1] then
+	return "not_found"
+end
+if link.claimed then
+	return "already_claimed"
+end
+redis.call('DEL', KEYS[1])
+if KEYS[2] ~= "" then redis.call('DEL', KEYS[2]) end
+if KEYS[3] ~= "" then
+	local ndata = redis.call('GET', KEYS[3])
+	if ndata then
+		local nok, nlink = pcall(cjson.decode, ndata)
+		if nok and nlink.link_id == link.link_id then
+			redis.call('DEL', KEYS[3])
+		end
+	end
+end
+return "ok"
+`)
+
+// RemoveUnclaimedByLinkID atomically deletes a pending link only if it still
+// belongs to tenantID (when non-empty) and has not been claimed.
+func (ls *RedisLinkStore) RemoveUnclaimedByLinkID(ctx context.Context, tenantID, linkID string) (bool, error) {
+	if ls.rdb == nil {
+		if ls.db != nil {
+			return ls.pgRemoveUnclaimedByLinkID(ctx, tenantID, linkID)
+		}
+		return false, nil
+	}
+	link, err := ls.LookupByLinkID(ctx, linkID)
+	if err != nil {
+		return false, err
+	}
+	if link == nil || (tenantID != "" && link.TenantID != tenantID) {
+		return false, nil
+	}
+	if link.Claimed {
+		return false, ErrLinkAlreadyClaimed
+	}
+	numKey := ""
+	if link.NumericCode != "" {
+		numKey = linkNumericKey(link.NumericCode)
+	}
+	res, err := revokeUnclaimedScript.Run(ctx, ls.rdb, []string{linkIDKey(linkID), linkTokenKey(link.PairingToken), numKey}, tenantID).Text()
+	if err != nil {
+		return false, err
+	}
+	switch res {
+	case "already_claimed":
+		return false, ErrLinkAlreadyClaimed
+	case "ok":
+		return true, nil
+	default:
+		return false, nil
+	}
 }
 
 func (ls *RedisLinkStore) RemoveByLinkID(ctx context.Context, linkID string) (bool, error) {

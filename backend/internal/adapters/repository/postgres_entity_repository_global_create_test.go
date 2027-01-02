@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -268,5 +269,25 @@ func TestCoerceWholeNumber_IntegerColumns(t *testing.T) {
 	}
 	if got := coerceWholeNumber(12.5); got != 12.5 {
 		t.Fatalf("fractional float changed: %#v", got)
+	}
+	if got := coerceWholeNumber(float64(math.MinInt64)); got != int64(math.MinInt64) {
+		t.Fatalf("minimum integer changed: %T(%v)", got, got)
+	}
+	const firstOverflow = float64(1 << 63)
+	if got := coerceWholeNumber(firstOverflow); got != firstOverflow {
+		t.Fatalf("overflowing number coerced to %T(%v)", got, got)
+	}
+}
+
+func TestBuildInsertPartsKeepsValuesInColumnOrder(t *testing.T) {
+	t.Parallel()
+	payload := map[string]any{"qty": 3.0, "code": "A", "price": 1.5}
+	cols, vals, args, err := buildInsertParts(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(cols, ",") != "code,price,qty" || strings.Join(vals, ",") != "$1,$2,$3" ||
+		len(args) != 3 || args[0] != "A" || args[1] != 1.5 || args[2] != int64(3) {
+		t.Fatalf("columns %v, placeholders %v, arguments %#v", cols, vals, args)
 	}
 }

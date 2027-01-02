@@ -41,6 +41,15 @@ describe('budgeting presentation', () => {
     expect(shownLinesNote(1, 40, { show: 'near', query: '', unusedHidden: true })).toBe(
       'Showing 1 of 40 lines: near the limit and used lines only.',
     );
+    expect(
+      shownLinesNote(2, 40, {
+        show: 'all',
+        query: '',
+        unusedHidden: false,
+        budgetName: 'Operating',
+        ordersOnly: true,
+      }),
+    ).toBe('Showing 2 of 40 lines: in Operating and on order only.');
   });
 
   it('shows a line period as dates in the viewer locale, not raw days', () => {

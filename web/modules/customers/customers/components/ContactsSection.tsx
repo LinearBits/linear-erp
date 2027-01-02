@@ -227,7 +227,13 @@ function ContactSheet({
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
+      <form
+        id={formId}
+        noValidate
+        inert={busy}
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-3"
+      >
         {error && <ErpFormError>{error}</ErpFormError>}
         <Field label="Name" required error={checked && noName ? 'Enter their name.' : undefined}>
           <TextInput

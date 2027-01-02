@@ -112,6 +112,7 @@ function DepositStep({
         <Segments<PaidBy>
           label={action === 'take' ? 'Paid by' : 'Returned by'}
           value={form.method}
+          disabled={saving}
           onChange={(method) => change({ method })}
           options={PAID_BY}
         />
@@ -120,6 +121,7 @@ function DepositStep({
         <OpenTillField
           label="Till"
           value={form.sessionId ? form : null}
+          disabled={saving}
           error={tried ? problems.till : undefined}
           onChange={(till) =>
             change({ sessionId: till?.sessionId ?? '', registerId: till?.registerId ?? '' })
@@ -141,6 +143,7 @@ function DepositStep({
             placeholder="Canceled a day ahead, so the deposit goes back."
             rows={2}
             maxLength={500}
+            disabled={saving}
             value={form.reason}
             onChange={(e) => change({ reason: e.target.value })}
           />

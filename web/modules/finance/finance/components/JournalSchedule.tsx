@@ -181,7 +181,10 @@ export function JournalScheduleSection({
     typeof record['recurring_source_id'] === 'string' ? record['recurring_source_id'] : '';
   const problem = typeof record['schedule_problem'] === 'string' ? record['schedule_problem'] : '';
   const live = status === 'posted' || status === 'pending';
-  const editable = (live || (status === 'reversed' && state.stored.reverseOn !== '')) && canPost;
+  const canEditRepeat =
+    canRepeat && !sourceId && (live || (status === 'reversed' && state.stored.reverseOn !== ''));
+  const canEditReverse = live && canPost;
+  const editable = canEditRepeat || canEditReverse;
   const summary = scheduleSummary(state.stored, status);
   if (record['is_auto_generated'] === true || record['dedupe_key']) return null;
   if (!editable && summary.length === 0 && !sourceId && !problem) return null;
@@ -235,9 +238,9 @@ export function JournalScheduleSection({
             problems={state.problems}
             journalDate={journalDate}
             today={today}
-            canRepeat={canRepeat && !sourceId}
+            canRepeat={canEditRepeat}
             canPost={canPost}
-            canReverse={status !== 'reversed'}
+            canReverse={canEditReverse}
             onChange={state.change}
           />
         )}

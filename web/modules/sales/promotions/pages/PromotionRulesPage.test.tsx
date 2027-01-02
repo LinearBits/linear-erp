@@ -296,4 +296,16 @@ describe('PromotionRulesPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalled();
   });
+
+  it('renders expired and cancelled promotions read-only', () => {
+    for (const status of ['expired', 'cancelled'] as const) {
+      cleanup();
+      read.data = { ...promotion, status };
+      renderRules();
+      expect(screen.queryByRole('button', { name: 'Save rules' })).toBeNull();
+      expect(
+        screen.getByText(`This promotion is ${status} and can no longer be edited.`),
+      ).toBeTruthy();
+    }
+  });
 });

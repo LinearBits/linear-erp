@@ -277,9 +277,13 @@ func (h purchaseOrderHooks) normalizeLineUpdate(ctx context.Context, id string, 
 		return err
 	}
 	if _, changed := firstChangedField(patch, current, []string{"product_id", "product_variant_id"}); changed {
+		if desc, sent := patch["description"]; !sent || strings.TrimSpace(conv.AsString(desc)) == "" {
+			merged["description"] = ""
+		}
 		if err := requireOrderableProducts(ctx, h.port, []map[string]any{merged}); err != nil {
 			return err
 		}
+		patch["description"] = merged["description"]
 	}
 	patch["line_total"] = purchaseOrderLineNet(merged, decimals)
 	return nil

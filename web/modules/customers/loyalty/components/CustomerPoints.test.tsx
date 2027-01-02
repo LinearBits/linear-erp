@@ -161,4 +161,28 @@ describe('loyalty on the customer page', () => {
     expect(within(table).getByText('Taken back')).toBeTruthy();
     expect(within(table).getByText('−20')).toBeTruthy();
   });
+
+  it('renders em dashes instead of NaN for non-numeric ledger fields', () => {
+    api.ledger = {
+      data: {
+        items: [
+          {
+            id: 'l-bad',
+            transaction_type: 'EARN',
+            reference_type: 'SALE',
+            points: 'bad',
+            balance_after: 'not-a-number',
+            created_at: '2026-12-03T10:00:00Z',
+          },
+        ],
+        total: 1,
+      },
+      error: null,
+      loading: false,
+      reload: vi.fn(),
+    };
+    show(<CustomerPointsHistory {...props} />);
+    expect(screen.queryByText(/NaN/)).toBeNull();
+    expect(screen.queryByText(/Net on this page/)).toBeNull();
+  });
 });

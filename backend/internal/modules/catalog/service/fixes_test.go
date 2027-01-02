@@ -426,12 +426,14 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 		want      []string
 		listCalls int
 	}{
-		{"SHARED", false, []string{"product", "customer", "coupon"}, 6},
+		{"SHARED", false, []string{"product", "customer", "coupon"}, 9},
 		{"SHARED", true, []string{"product"}, 0},
-		{"CARD", false, []string{"customer"}, 6},
+		{"CARD", false, []string{"customer"}, 9},
 		{"CARD", true, []string{"customer"}, 2},
 		{"SN-7", true, []string{"serial"}, 1},
-		{"NOTHING", true, nil, 7},
+		{"SL-1001", true, []string{"sale"}, 8},
+		{"INV-2027-01", true, []string{"invoice"}, 10},
+		{"NOTHING", true, nil, 10},
 	} {
 		repo := &countingCatalogRepo{stubCatalogEntityRepo: &stubCatalogEntityRepo{list: map[string][]map[string]any{
 			"Customer": {
@@ -440,6 +442,8 @@ func TestLookupBarcode_FirstMatchStopsAtTheProduct(t *testing.T) {
 			},
 			"Coupon":       {{"id": "co1", "code": "SHARED", "company_id": "c1"}},
 			"SerialNumber": {{"id": "s1", "serial": "SN-7", "status": "available", "product_id": "p1", "product_variant_id": "v1", "company_id": "c1"}},
+			"Sale":         {{"id": "sale-1", "sale_number": "SL-1001", "customer_name": "Mona", "company_id": "c1"}},
+			"Invoice":      {{"id": "inv-1", "invoice_number": "INV-2027-01", "customer_name": "Omar", "company_id": "c1"}},
 		}}}
 		svc := newFixesTestService(repo.stubCatalogEntityRepo, nil).(*DefaultService)
 		svc.repo, svc.authz = repo, viewOnly{}
@@ -546,5 +550,48 @@ func TestVariantImportErrorLabel_NamesTheFailedRowWhenOnlyAnIDIsKnown(t *testing
 	}
 	if got := variantImportErrorLabel(byID, ""); got != byID.ProductID {
 		t.Fatalf("label = %q, want the product id as the last resort", got)
+	}
+}
+
+func TestValidateProductMoveUniqueness_RefusesTargetDuplicateName(t *testing.T) {
+	repo := &stubCatalogEntityRepo{
+		get: map[string]map[string]any{
+			"Product:p1": {"id": "p1", "name": "Mug", "sku": "MUG-1", "company_id": "c1"},
+		},
+		list: map[string][]map[string]any{
+			"Product": {
+				{"id": "p1", "name": "Mug", "sku": "MUG-1", "company_id": "c1"},
+				{"id": "p2", "name": "Mug", "sku": "OTHER", "company_id": "c2"},
+			},
+		},
+		updatedRowsByID: map[string]map[string]any{},
+	}
+	svc := newFixesTestService(repo, stubCompanyAccess{"c2": true})
+	res, err := svc.BulkUpdateProducts(fixesTestCtx(), []types.BulkProductUpdateRow{
+		{ID: "p1", Data: map[string]any{"company_id": "c2"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Updated != 0 || len(res.Errors) != 1 || !strings.Contains(res.Errors[0], "already exists") {
+		t.Fatalf("expected target duplicate name refusal, got %+v", res)
+	}
+}
+
+func TestListProductsByNames_ChunksOver500Names(t *testing.T) {
+	names := make([]string, 550)
+	products := make([]map[string]any, 550)
+	for i := range names {
+		names[i] = fmt.Sprintf("Product %d", i)
+		products[i] = map[string]any{"id": fmt.Sprintf("id-%d", i), "name": names[i], "company_id": "c1"}
+	}
+	repo := &stubCatalogEntityRepo{
+		list:        map[string][]map[string]any{"Product": products},
+		listPageCap: 500,
+	}
+	svc := newFixesTestService(repo, nil).(*DefaultService)
+	found, err := svc.listProductsByNames(fixesTestCtx(), names, "c1")
+	if err != nil || len(found) != 550 {
+		t.Fatalf("listProductsByNames = len %d, err %v", len(found), err)
 	}
 }

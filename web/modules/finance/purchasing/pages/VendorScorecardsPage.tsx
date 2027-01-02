@@ -57,9 +57,7 @@ function Comparison({
   const rows = [
     {
       label: 'Grade and score',
-      values: cards.map((card) =>
-        card.score === null ? 'Not scored' : `${card.grade} · ${card.score}`,
-      ),
+      values: cards.map((card) => gradeCopy(card).label),
     },
     ...measures[0]!.map(({ label }, index) => ({
       label,
@@ -435,6 +433,7 @@ export default function VendorScorecardsPage() {
         )}
       </ErpStack>
       <Sheet
+        size="xl"
         open={comparing && selected.length === 2}
         onClose={() => setComparing(false)}
         title="Compare suppliers"
@@ -444,6 +443,7 @@ export default function VendorScorecardsPage() {
         )}
       </Sheet>
       <Sheet
+        size="lg"
         open={openCard !== undefined}
         onClose={() => setOpen(null)}
         title={openCard ? nameOf(openCard) : ''}

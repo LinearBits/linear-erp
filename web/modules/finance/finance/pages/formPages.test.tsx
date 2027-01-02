@@ -236,6 +236,27 @@ describe('Deposit on an order', () => {
       (screen.getByRole('button', { name: 'Record deposit' }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
+
+  it('locks Cancel and mode tabs while a deposit submission is in flight', async () => {
+    let settle!: (value: unknown) => void;
+    mocks.answers['sales:deposits:order:so-1'] = ORDER;
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        }),
+    );
+    renderAt(<RecordPaymentPage />, '/erp/finance/page?mode=deposit&order=so-1&account=a1');
+    fireEvent.click(screen.getByRole('button', { name: 'Record deposit' }));
+    const cancel = screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement;
+    expect(cancel.disabled).toBe(true);
+    fireEvent.click(cancel);
+    expect(location()).toBe('/erp/finance/page?mode=deposit&order=so-1&account=a1');
+    fireEvent.click(screen.getByRole('tab', { name: /Record payment/i }));
+    expect(location()).toContain('mode=deposit');
+    settle({});
+    await waitFor(() => expect(location()).toContain('/erp/finance/payments'));
+  });
 });
 
 describe('Record payment', () => {
@@ -375,6 +396,7 @@ describe('Record payment', () => {
   });
 
   it('sends a payment retried after a failure under the same key, and refuses nothing paid', async () => {
+    mocks.create.mockClear();
     mocks.answers['entity:Invoice:payment:inv'] = { currency: 'USD', balance_due: 25 };
     renderAt(<RecordPaymentPage />, '/erp/finance/record-payment?invoice=inv&party=c');
     const amount = screen.getByLabelText(/^Amount/) as HTMLInputElement;
@@ -483,7 +505,7 @@ describe('Record payment', () => {
 
   it('keeps the operation in the URL', () => {
     renderAt(<RecordPaymentPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Apply credit note' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Apply credit note/i }));
     expect(location()).toContain('mode=credit-note');
     const submits = screen
       .getAllByRole('button', { name: 'Apply credit note' })

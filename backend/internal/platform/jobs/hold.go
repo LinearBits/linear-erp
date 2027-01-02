@@ -11,6 +11,7 @@ import (
 var dailyJobs = []string{
 	"attachments-purge",
 	"depreciation-run",
+	"exchange-rates",
 	"pos-reconciliation",
 	"recurring-journals",
 	"reorder-drafts",

@@ -130,7 +130,7 @@ export default function LoyaltyHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={AwardIcon}
       eyebrow="Loyalty"
       title="Loyalty"

@@ -49,6 +49,10 @@ func (s *service) signSessionToken(c *claims.Claims) (string, error) {
 func (s *service) validateDeviceToken(ctx context.Context, token string) (*claims.Claims, error) {
 	cl, err := s.deps.JWT.ValidateToken(ctx, token)
 	if err != nil {
+		if errors.Is(err, claims.ErrAuthInfraFailure) {
+			_ = logPOSSessionError(ctx, "pos_session.device.auth_infra_failed", "validate_device_token", "validate_token", err)
+			return nil, errors.Join(errDeviceCheckUnavailable, err)
+		}
 		return nil, err
 	}
 	if cl.Role != types.RoleDevice {

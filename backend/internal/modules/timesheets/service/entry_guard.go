@@ -138,8 +138,12 @@ func (s *Service) entryTimesheet(ctx context.Context, entry map[string]any) (map
 	if ts == nil || conv.AsString(ts["company_id"]) != tenant.FromContext(ctx).CompanyID {
 		return nil, apperr.Validation("timesheet_id is not a timesheet of this company")
 	}
-	if status := strings.ToLower(strings.TrimSpace(conv.AsString(ts["status"]))); lockedTimesheetStatuses[status] {
-		return nil, apperr.Conflict("the " + status + " timesheet " + conv.AsString(ts["name"]) + " cannot be changed")
+	if status := strings.ToLower(strings.TrimSpace(conv.AsString(ts["status"]))); lockedTimesheetStatuses[status] || status == "archived" || conv.ToBool(ts["archived"]) || conv.ToBool(ts["voided"]) {
+		label := status
+		if label == "" || label == "draft" || label == "rejected" {
+			label = "archived or voided"
+		}
+		return nil, apperr.Conflict("the " + label + " timesheet " + conv.AsString(ts["name"]) + " cannot be changed")
 	}
 	return ts, nil
 }
@@ -162,15 +166,48 @@ func (s *Service) guardManualTime(ctx context.Context, id string, entry map[stri
 		"status":       "active",
 		"__skip_total": true,
 	}
-	counts := func(row map[string]any) bool {
-		return conv.AsString(row["id"]) != id && conv.AsString(row["employee_id"]) == employeeID &&
-			!isAttendanceEntry(row) && entityplugin.StatusOf(row) != "voided" && !conv.ToBool(row["voided"]) && !conv.ToBool(row["archived"])
+	liveSheets := map[string]bool{}
+	isLiveSheet := func(sheetID string) (bool, error) {
+		sheetID = strings.TrimSpace(sheetID)
+		if sheetID == "" {
+			return true, nil
+		}
+		if live, ok := liveSheets[sheetID]; ok {
+			return live, nil
+		}
+		ts, err := s.deps.CRUD.Get(ctx, "Timesheet", sheetID)
+		if err != nil {
+			if apperr.ToCode(err) == apperr.CodeNotFound {
+				liveSheets[sheetID] = false
+				return false, nil
+			}
+			return false, err
+		}
+		st := strings.ToLower(strings.TrimSpace(conv.AsString(ts["status"])))
+		live := ts != nil && st != "archived" && !conv.ToBool(ts["archived"]) && !conv.ToBool(ts["voided"])
+		liveSheets[sheetID] = live
+		return live, nil
+	}
+	counts := func(row map[string]any) (bool, error) {
+		if conv.AsString(row["id"]) == id || conv.AsString(row["employee_id"]) != employeeID ||
+			isAttendanceEntry(row) || entityplugin.StatusOf(row) == "voided" || conv.ToBool(row["voided"]) || conv.ToBool(row["archived"]) {
+			return false, nil
+		}
+		return isLiveSheet(conv.AsString(row["timesheet_id"]))
 	}
 	dayKey := day.Format(time.DateOnly)
 	filters["work_date"] = dayKey
 	total := money.ToMinor(conv.ToFloat64(entry["hours"]), 2)
 	err := s.scanEntries(ctx, filters, func(row map[string]any) error {
-		if rowDay, ok := entryDate(row["work_date"]); ok && rowDay.Equal(day) && counts(row) {
+		rowDay, hasDay := entryDate(row["work_date"])
+		if !hasDay || !rowDay.Equal(day) {
+			return nil
+		}
+		okCount, err := counts(row)
+		if err != nil {
+			return err
+		}
+		if okCount {
 			total += money.ToMinor(conv.ToFloat64(row["hours"]), 2)
 		}
 		if total > money.ToMinor(maxDayHours, 2) {
@@ -191,8 +228,9 @@ func (s *Service) guardManualTime(ctx context.Context, id string, entry map[stri
 	filters["clock_in"] = map[string]any{"$lt": to.Format(time.RFC3339Nano)}
 	filters["clock_out"] = map[string]any{"$gt": from.Format(time.RFC3339Nano)}
 	return s.scanEntries(ctx, filters, func(row map[string]any) error {
-		if !counts(row) {
-			return nil
+		okCount, err := counts(row)
+		if err != nil || !okCount {
+			return err
 		}
 		zone := entryZone(row["clock_in"], row["clock_out"])
 		start, hasStart, _ := entryInstant(row["clock_in"], zone)

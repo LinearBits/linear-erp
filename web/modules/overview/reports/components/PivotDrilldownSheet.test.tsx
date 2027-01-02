@@ -113,4 +113,30 @@ describe('PivotDrilldownSheet & pivotCellRecords', () => {
     expect(screen.queryByText('INV-101')).toBeNull();
     expect(screen.getByText('INV-102')).toBeTruthy();
   });
+
+  it('falls back to the company currency when a row currency is blank whitespace', () => {
+    const entity = PIVOT_ENTITIES[0]!;
+    render(
+      <MemoryRouter>
+        <PivotDrilldownSheet
+          entity={entity}
+          currency="USD"
+          measure={{ aggregate: 'sum', field: 'total' }}
+          onClose={() => undefined}
+          selection={{
+            rowKey: 'card',
+            rowLabel: 'Card',
+            colKey: null,
+            colLabel: null,
+            valueText: '$12.00',
+            records: [
+              { id: 'r1', total: 5, currency: '  ' },
+              { id: 'r2', total: 7, currency: 'USD' },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText(/Total shown/).textContent).toContain('$12.00');
+  });
 });

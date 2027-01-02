@@ -2,22 +2,26 @@ import type { MouseEventHandler, ReactNode } from 'react';
 import {
   ActivityIcon,
   ArrowLeftIcon,
+  DownloadIcon,
   FlaskConicalIcon,
   HistoryIcon,
+  MoreHorizontalIcon,
   Redo2Icon,
   RocketIcon,
   SaveIcon,
   Undo2Icon,
+  UploadIcon,
 } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpMenu } from '@erp/components/ErpMenu';
 import { erpModulePath } from '@erp/erpPaths';
 import { EnabledSwitch } from '../components/EnabledSwitch';
 import { isApplePlatform } from '../components/keys';
 
 /**
- * The designer's buttons: where to go, history, the switch, test and save.
- * What changes its words keeps its width, so nothing moves under the pointer while somebody edits.
+ * Compact single-row designer header: keeps primary actions visible and tucks
+ * secondary actions (Runs, Export/Import JSON, Save template) into `•••`.
  */
 export function DesignerActions({
   workflowId,
@@ -42,6 +46,8 @@ export function DesignerActions({
   onTest,
   onSave,
   onPublish,
+  onExportJson,
+  onImportJson,
   leaveVia,
   saveTemplate,
 }: {
@@ -51,9 +57,7 @@ export function DesignerActions({
   readonly dirty: boolean;
   readonly saving: boolean;
   readonly publishing: boolean;
-  /** A version waits for somebody to approve it. */
   readonly pending: boolean;
-  /** The company wants somebody else to approve a version before it runs. */
   readonly needsApproval: boolean;
   readonly canSave: boolean;
   readonly canUndo: boolean;
@@ -68,11 +72,10 @@ export function DesignerActions({
   readonly onToggle: (next: boolean) => void;
   readonly onTest: () => void;
   readonly onSave: () => void;
-  /** Absent for somebody who may not publish. */
   readonly onPublish?: (() => void) | undefined;
-  /** Click handler for a link out of the designer (asks first while there are unsaved changes). */
+  readonly onExportJson?: (() => void) | undefined;
+  readonly onImportJson?: (() => void) | undefined;
   readonly leaveVia: (to: string) => MouseEventHandler<HTMLAnchorElement>;
-  /** Shown to people who may create workflows, once there is a step to keep. */
   readonly saveTemplate?: ReactNode;
 }) {
   const apple = isApplePlatform();
@@ -88,15 +91,6 @@ export function DesignerActions({
       >
         All workflows
       </ButtonLink>
-      <ButtonLink
-        to={runsPath}
-        variant="quiet"
-        icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
-        title="View runs"
-        onClick={leaveVia(runsPath)}
-      >
-        <span className="max-[100rem]:sr-only">View runs</span>
-      </ButtonLink>
       <Btn
         variant="quiet"
         icon={<HistoryIcon aria-hidden="true" className="size-3.5" />}
@@ -105,7 +99,64 @@ export function DesignerActions({
       >
         <span className="max-[100rem]:sr-only">Versions</span>
       </Btn>
-      {saveTemplate}
+      {(onExportJson || onImportJson || saveTemplate) && (
+        <ErpMenu
+          label="More workflow actions"
+          align="end"
+          icon={<MoreHorizontalIcon className="size-3.5" aria-hidden="true" />}
+        >
+          {(close) => (
+            <div className="flex min-w-44 flex-col">
+              <ButtonLink
+                to={runsPath}
+                size="sm"
+                variant="quiet"
+                className="justify-start"
+                icon={<ActivityIcon aria-hidden="true" className="size-3.5" />}
+                onClick={(event) => {
+                  close();
+                  leaveVia(runsPath)(event);
+                }}
+              >
+                View runs
+              </ButtonLink>
+              {onExportJson && (
+                <Btn
+                  size="sm"
+                  variant="quiet"
+                  className="justify-start"
+                  icon={<DownloadIcon aria-hidden="true" className="size-3.5" />}
+                  onClick={() => {
+                    close();
+                    onExportJson();
+                  }}
+                >
+                  Export JSON
+                </Btn>
+              )}
+              {editable && onImportJson && (
+                <Btn
+                  size="sm"
+                  variant="quiet"
+                  className="justify-start"
+                  icon={<UploadIcon aria-hidden="true" className="size-3.5" />}
+                  onClick={() => {
+                    close();
+                    onImportJson();
+                  }}
+                >
+                  Import JSON…
+                </Btn>
+              )}
+              {saveTemplate && (
+                <div className="border-t border-edge pt-1 mt-1" onClick={close}>
+                  {saveTemplate}
+                </div>
+              )}
+            </div>
+          )}
+        </ErpMenu>
+      )}
       {editable && (
         <>
           <Btn
@@ -139,7 +190,7 @@ export function DesignerActions({
       {mayRun && (
         <Btn
           variant="ghost"
-          className="md:min-w-[7.9rem]"
+          className="md:min-w-[7.5rem]"
           loading={startingTest}
           icon={<FlaskConicalIcon aria-hidden="true" className="size-3.5" />}
           disabled={(saving && !startingTest) || conflict || (dirty && !editable)}
@@ -153,7 +204,7 @@ export function DesignerActions({
         <>
           <Btn
             variant={onPublish ? 'ghost' : 'primary'}
-            className="md:min-w-[6.8rem]"
+            className="md:min-w-[6.5rem]"
             loading={saving}
             icon={<SaveIcon aria-hidden="true" className="size-3.5" />}
             disabled={!canSave && !saving}
@@ -164,7 +215,7 @@ export function DesignerActions({
           {onPublish && (
             <Btn
               variant="primary"
-              className={needsApproval ? 'md:min-w-[11rem]' : 'md:min-w-[7.2rem]'}
+              className={needsApproval ? 'md:min-w-[10.5rem]' : 'md:min-w-[6.8rem]'}
               loading={publishing}
               icon={<RocketIcon aria-hidden="true" className="size-3.5" />}
               disabled={conflict || saving || publishing || pending}

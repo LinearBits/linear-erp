@@ -461,6 +461,7 @@ export default function BillMatchingPage() {
         )}
       </ErpStack>
       <Sheet
+        size="lg"
         open={openBill !== undefined}
         onClose={() => setOpen(null)}
         title={openBill ? `${openBill.supplier_name || 'Supplier'} · ${billName(openBill)}` : ''}

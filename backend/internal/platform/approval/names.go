@@ -19,6 +19,7 @@ var actionNames = map[string]string{
 	ActionApplyDiscount:        "Discount",
 	ActionPettyCash:            "Petty cash",
 	ActionCashOut:              "Cash out",
+	ActionTaxExemptOverride:    "Tax-exempt override",
 }
 
 // ActionName is an approval action as people read it ("Discount").

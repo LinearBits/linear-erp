@@ -126,9 +126,12 @@ func (s *DefaultService) stockAdjustmentBeforeCreateHook(ctx context.Context, da
 	if err != nil {
 		return err
 	}
-	// Refuse an invalid tracking selection before routing approval.
+	// Refuse an invalid tracking selection or foreign warehouse before routing approval.
 	tracked := adj.trackedMove()
 	if _, err := s.checkTrackedSelection(ctx, &tracked); err != nil {
+		return err
+	}
+	if _, err := s.ownedWarehouseName(ctx, resolved.TenantID, resolved.CompanyID, adj.warehouseID); err != nil {
 		return err
 	}
 	scope := tenant.FromContext(ctx)

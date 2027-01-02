@@ -180,4 +180,15 @@ describe('ProductPartsTab', () => {
     open({ id: 'unread' });
     expect(await screen.findByText(/Could not load its parts/)).toBeTruthy();
   });
+
+  it('confirms before switching variants when parts have unsaved edits', async () => {
+    sizes = [{ id: 'xl', name: 'Large', product_id: 'box' }];
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add part' }));
+    const picker = screen.getByLabelText('Parts for') as HTMLSelectElement;
+    fireEvent.change(picker, { target: { value: 'xl' } });
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(dialog.querySelector('button')!);
+    expect(picker.value).toBe('');
+  });
 });

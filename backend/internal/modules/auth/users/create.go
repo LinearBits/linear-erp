@@ -15,6 +15,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/access"
+	"github.com/LinearBits/linear-erp/internal/modules/auth/auditscope"
 	authrepo "github.com/LinearBits/linear-erp/internal/modules/auth/repository"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types" //nolint:depguard
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -483,7 +484,7 @@ func (s *Service) publishUserCreated(ctx context.Context, user *types.User, role
 		events.MarkRecordChange(record, events.RecordCreated, "", user.Status)); err != nil {
 		return err
 	}
-	s.audit.Write(ctx, "User", user.ID, "user_created", map[string]any{
+	s.audit.Write(auditscope.ContextForAudit(ctx, user), "User", user.ID, "user_created", map[string]any{
 		"email": user.Email, "role": role, "company_id": user.DefaultCompanyID,
 	})
 	return nil

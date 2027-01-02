@@ -10,9 +10,11 @@ import (
 
 	types "github.com/LinearBits/linear-erp/internal/modules/payroll/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/pkg/entityid"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/hrsettings"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -278,24 +280,50 @@ func (p *payrollRunPort) settlementLines(ctx context.Context, scope tenant.Scope
 func (p *payrollRunPort) settlementPaidBy(ctx context.Context, scope tenant.Scope, out *types.Settlement) error {
 	items, err := allRows(ctx, p.crud.List, types.EntityPayrollPayItem, map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "source_type": types.PayItemSourceSettlement, "source_id": out.ID,
+		"__fields": []string{"id", "status", "paid_in_run_id", "payslip_id"},
 	})
 	if err != nil {
 		return err
 	}
-	seen := map[string]bool{}
+	firstSlip := make(map[string]string)
+	var ids []string
 	for _, item := range items {
 		runID := mapString(item, "paid_in_run_id")
-		switch {
-		case conv.FirstString(item, "status") == types.PayItemApproved:
+		if conv.FirstString(item, "status") == types.PayItemApproved {
 			out.Waiting++
-		case runID != "" && !seen[runID]:
-			seen[runID] = true
-			run, err := p.crud.Get(ctx, types.EntityPayrollRun, runID)
-			if err != nil {
-				return err
+			continue
+		}
+		if runID == "" {
+			continue
+		}
+		runID, err := entityid.ValidateParam("id", runID)
+		if err != nil {
+			return err
+		}
+		if _, seen := firstSlip[runID]; !seen {
+			firstSlip[runID] = mapString(item, "payslip_id")
+			ids = append(ids, runID)
+		}
+	}
+	for batch := range slices.Chunk(ids, pagination.InternalScanBatch) {
+		rows, err := p.crud.ListData(ctx, types.EntityPayrollRun, map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "id": map[string]any{"$in": batch},
+			"__fields": []string{"id", "run_number", "status"},
+		}, int32(len(batch)), 0)
+		if err != nil {
+			return err
+		}
+		byID := make(map[string]map[string]any, len(rows))
+		for _, row := range rows {
+			byID[mapString(row, "id")] = row
+		}
+		for _, id := range batch {
+			run, found := byID[id]
+			if !found {
+				return apperr.NotFound(types.EntityPayrollRun, id)
 			}
 			out.Runs = append(out.Runs, types.SettlementRun{
-				ID: runID, RunNumber: mapString(run, "run_number"), Status: mapString(run, "status"), PayslipID: mapString(item, "payslip_id"),
+				ID: id, RunNumber: mapString(run, "run_number"), Status: mapString(run, "status"), PayslipID: firstSlip[id],
 			})
 		}
 	}

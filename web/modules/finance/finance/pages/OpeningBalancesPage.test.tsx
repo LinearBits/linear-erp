@@ -290,4 +290,33 @@ describe('OpeningBalancesPage', () => {
     expect(screen.getByText('No opening balances yet')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save and check' })).toBeNull();
   });
+
+  it('clears a stale exchange rate when an unpaid document returns to the base currency', () => {
+    show(
+      checked({
+        documents: [
+          {
+            side: 'receivable',
+            kind: 'invoice',
+            party_id: 'c1',
+            party_name: 'Acme Ltd',
+            number: 'A-1',
+            date: '2025-11-30',
+            currency: 'EUR',
+            rate: 1.15,
+            amount: 100,
+          },
+        ],
+      }),
+    );
+    const currencyInput = screen.getByLabelText('Invoice 1 currency') as HTMLInputElement;
+    const rateInput = screen.getByLabelText('Invoice 1 exchange rate') as HTMLInputElement;
+    fireEvent.change(rateInput, { target: { value: 'not-a-rate' } });
+    fireEvent.change(currencyInput, { target: { value: 'USD' } });
+    expect(rateInput.disabled).toBe(true);
+    expect(rateInput.value).toBe('');
+    fireEvent.change(currencyInput, { target: { value: 'GBP' } });
+    expect(rateInput.disabled).toBe(false);
+    expect(rateInput.value).toBe('');
+  });
 });

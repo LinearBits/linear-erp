@@ -23,22 +23,18 @@
 :root {
   /* color-scheme is owned by index.css (:root light / :root.dark dark) so the
      app toggle — not the OS — drives light-dark() tokens; do not redeclare it here. */
-  /* The mint-saas defaults also apply when no preset has loaded. */
-  --bg: #fcfcfc;
+  /* The mint-saas defaults (Supabase Studio light) also apply when no preset has loaded. */
+  --bg: #fdfdfd;
   --surface: #ffffff;
   --surface-2: #f3f3f3;
-  --surface-75: color-mix(in srgb, var(--surface-2) 50%, var(--surface));
+  --surface-75: var(--surface);
   --surface-100: var(--surface);
   --surface-200: var(--surface-2);
   --surface-300: color-mix(in srgb, var(--text) 6%, var(--surface-2));
   --card-radius: clamp(0px, calc(var(--radius, 0.375rem) * 1.333), 0.75rem);
-  --card-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.9), 0 1px 2px hsl(0 0% 0% / 0.04),
-    0 2px 6px -4px hsl(0 0% 0% / 0.06);
-  --card-shadow-hover:
-    inset 0 1px 0 hsl(0 0% 100% / 0.95), 0 4px 14px -6px hsl(0 0% 0% / 0.1),
-    0 1px 3px hsl(0 0% 0% / 0.05);
-  --card-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.45) 0%, transparent 50%);
+  --card-shadow: none;
+  --card-shadow-hover: none;
+  --card-sheen: none;
   --ease-ui-out: cubic-bezier(0.23, 1, 0.32, 1);
   --studio: var(--bg);
   --alternative: var(--surface-75);
@@ -51,120 +47,146 @@
   --foreground-muted: color-mix(in oklab, var(--text-3) 78%, var(--bg));
   --tertiary-foreground: var(--foreground-muted);
 
-  /* Sunk-field & raised-control surface roles */
-  --field-alpha: 0.02;
-  --field: color-mix(in srgb, black 2%, transparent);
+  /* Sunk-field & raised-control surface roles (Supabase semantic.css) */
+  --field-alpha: 0.015;
+  --field: oklch(0 0 0 / var(--field-alpha));
   --control-raised: var(--surface);
   --control: var(--control-raised);
   --primary-solid: var(--accent);
-  --primary-solid-hover: oklch(from var(--primary-solid) calc(l - 0.045) c h);
   --primary-solid-foreground: var(--accent-contrast);
-  --primary-bright: color-mix(in oklab, var(--accent) 85%, white);
+  /* Move away from the label's lightness, including presets with dark labels. */
+  --primary-solid-hover: color-mix(
+    in oklab,
+    var(--primary-solid) 92%,
+    oklch(from var(--primary-solid-foreground) calc(1 - l) 0 0)
+  );
+  --primary-bright: oklch(from var(--accent) max(l, 0.7) max(c, 0.15) h);
+  --destructive-solid: var(--bad);
+  --destructive-solid-hover: oklch(from var(--destructive-solid) calc(l - 0.04) c h);
+  --destructive-solid-foreground: var(--bad-contrast);
 
-  /* Stepped numeric brand & status scales derived from the active preset */
+  /* Supabase raised-control-surface & button edge shadows */
+  --button-shadow-opacity: 0.04;
+  --button-edge-strength: 0.6;
+  --button-edge-color: 0deg 0% 0%;
+  --button-shadow-drop: 0 1px 3px 0 hsl(0deg 0% 0% / var(--button-shadow-opacity));
+  --button-shadow-raised:
+    var(--button-shadow-drop),
+    inset 0 1px 0 0 hsl(var(--button-edge-color) / calc(0.04 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.06 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.1 * var(--button-edge-strength)));
+  --button-edge-default:
+    inset 0 1px 0 0 hsl(var(--button-edge-color) / calc(0.04 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(0deg 0% 0% / calc(0.06 * var(--button-edge-strength))),
+    inset 0 -1px 0 0 hsl(0deg 0% 0% / calc(0.06 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.1 * var(--button-edge-strength)));
+  --button-shadow-default: var(--button-shadow-drop), var(--button-edge-default);
+
+  /* Stepped numeric brand & status scales (Supabase light.css; brand follows active preset hue) */
   --brand-default: var(--accent);
-  --brand-600: color-mix(in oklab, var(--accent) 78%, var(--text));
-  --brand-500: var(--accent);
-  --brand-400: color-mix(in oklab, var(--accent) 60%, var(--surface));
-  --brand-300: color-mix(in oklab, var(--accent) 36%, var(--surface));
-  --brand-200: color-mix(in oklab, var(--accent) 18%, var(--surface));
-  --warning-600: color-mix(in oklab, var(--warn) 82%, var(--text));
-  --warning-500: var(--warn);
-  --warning-400: color-mix(in oklab, var(--warn) 58%, var(--surface));
-  --warning-300: color-mix(in oklab, var(--warn) 34%, var(--surface));
-  --warning-200: color-mix(in oklab, var(--warn) 16%, var(--surface));
-  --destructive-default: var(--bad);
-  --destructive-600: color-mix(in oklab, var(--bad) 84%, var(--text));
-  --destructive-500: var(--bad);
-  --destructive-400: color-mix(in oklab, var(--bad) 58%, var(--surface));
-  --destructive-300: color-mix(in oklab, var(--bad) 34%, var(--surface));
-  --destructive-200: color-mix(in oklab, var(--bad) 16%, var(--surface));
-  --secondary-default: oklch(0.65 0.2 280);
-  --secondary-400: color-mix(in oklab, var(--secondary-default) 56%, var(--surface));
-  --secondary-200: color-mix(in oklab, var(--secondary-default) 20%, var(--surface));
+  --brand-600: oklch(from var(--accent) 0.51 min(c, 0.12) h);
+  --brand-500: oklch(from var(--accent) 0.68 min(c, 0.15) h);
+  --brand-400: oklch(from var(--accent) 0.84 min(c, 0.12) h);
+  --brand-300: oklch(from var(--accent) 0.91 min(c, 0.08) h);
+  --brand-200: oklch(from var(--accent) 0.95 min(c, 0.04) h);
+  --warning-600: hsl(30.3deg 80.3% 47.8%);
+  --warning-500: hsl(36.3deg 85.7% 67.1%);
+  --warning-400: hsl(41.9deg 100% 81.8%);
+  --warning-300: hsl(44.3deg 100% 91.8%);
+  --warning-200: hsl(40deg 81.8% 97.8%);
+  --destructive-default: hsl(10.2deg 77.9% 53.9%);
+  --destructive-600: hsl(9.9deg 82% 43.5%);
+  --destructive-500: hsl(10.4deg 77.1% 79.4%);
+  --destructive-400: hsl(7.1deg 91.3% 91%);
+  --destructive-300: hsl(7.1deg 100% 96.7%);
+  --destructive-200: hsl(0deg 100% 99.4%);
+  --secondary-default: hsl(247.8deg 100% 70%);
+  --secondary-400: hsl(248.3deg 54.5% 25.9%);
+  --secondary-200: hsl(248deg 53.6% 11%);
 
   /* Supabase-aligned code-block & syntax palette (light, WCAG AA >= 4.5:1) */
-  --code-block-1: #0f766e;
-  --code-block-2: #9a5200;
-  --code-block-3: #3f6212;
-  --code-block-4: #6d28d9;
-  --code-block-5: #b33a0b;
+  --code-block-1: hsl(170.6deg 43.2% 51%);
+  --code-block-2: hsl(33.1deg 80% 52.9%);
+  --code-block-3: hsl(83.8deg 61.6% 48%);
+  --code-block-4: hsl(276.3deg 60% 52.9%);
+  --code-block-5: hsl(14deg 80.4% 58%);
   --code-bg: #f6f8fa;
-  --code-foreground: #171717;
+  --code-foreground: #030303;
   --code-highlight-bg: color-mix(in oklab, var(--accent) 11%, transparent);
   --code-line-num: #6e7781;
   --code-token-keyword: #6b21a8;
-  --code-token-function: #066b47;
-  --code-token-string: #9a4d00;
+  --code-token-function: #0e7e4e;
+  --code-token-string: #c46a0a;
   --code-token-number: #0a58b8;
   --code-token-type: #0e6c75;
-  --code-token-property: #066b47;
+  --code-token-property: #0e7e4e;
   --code-token-comment: #59636e;
   --code-token-operator: #3f3f46;
   --code-token-punctuation: #52525b;
-  --tint-emerald: #06734d;
-  --tint-emerald-bg: color-mix(in oklab, #06734d 10%, var(--surface-100));
-  --tint-emerald-line: color-mix(in oklab, #06734d 28%, var(--border-default));
+  --tint-emerald: #0e7e4e;
+  --tint-emerald-bg: color-mix(in oklab, #0e7e4e 10%, var(--surface-100));
+  --tint-emerald-line: color-mix(in oklab, #0e7e4e 28%, var(--border-default));
   --tint-sky: #0369a1;
   --tint-sky-bg: color-mix(in oklab, #0369a1 9%, var(--surface-100));
   --tint-sky-line: color-mix(in oklab, #0369a1 26%, var(--border-default));
   --tint-violet: #6d28d9;
   --tint-violet-bg: color-mix(in oklab, #6d28d9 9%, var(--surface-100));
   --tint-violet-line: color-mix(in oklab, #6d28d9 26%, var(--border-default));
-  --tint-amber: #875d00;
-  --tint-amber-bg: color-mix(in oklab, #b47800 10%, var(--surface-100));
-  --tint-amber-line: color-mix(in oklab, #b47800 28%, var(--border-default));
-  --tint-coral: #b42318;
-  --tint-coral-bg: color-mix(in oklab, #b42318 9%, var(--surface-100));
-  --tint-coral-line: color-mix(in oklab, #b42318 26%, var(--border-default));
-  --surface-rim: inset 0 1px 0 hsl(0 0% 100% / 0.85);
+  --tint-amber: #ac5800;
+  --tint-amber-bg: color-mix(in oklab, #ac5800 10%, var(--surface-100));
+  --tint-amber-line: color-mix(in oklab, #ac5800 28%, var(--border-default));
+  --tint-coral: #ab413e;
+  --tint-coral-bg: color-mix(in oklab, #ab413e 9%, var(--surface-100));
+  --tint-coral-line: color-mix(in oklab, #ab413e 26%, var(--border-default));
+  --surface-rim: none;
   --shadow-floating:
-    0 18px 40px -22px hsl(0 0% 0% / 0.14), 0 6px 16px -8px hsl(0 0% 0% / 0.08),
-    0 1px 2px hsl(0 0% 0% / 0.05);
+    0 18px 47px 0 hsl(0deg 0% 0% / 0.03), 0 7.5px 19px 0 hsl(0deg 0% 0% / 0.02),
+    0 4px 10.5px 0 hsl(0deg 0% 0% / 0.03), 0 1.2px 3.1px 0 hsl(0deg 0% 0% / 0.03),
+    0 0 0 1px hsl(0deg 0% 0% / 0.05);
 
-  --border: #e6e6e6;
+  --border: oklch(0.1 0 0 / 8.1%);
   --border-default: var(--border);
-  --border-muted: color-mix(in srgb, var(--border) 68%, transparent);
-  --border-stronger: color-mix(in oklab, var(--text) 24%, var(--border));
-  --border-control: color-mix(in oklab, var(--text) 16%, var(--border));
-  --border-control-hover: color-mix(in oklab, var(--text) 34%, var(--border));
-  --border-overlay: var(--border);
-  --border-brand: color-mix(in oklab, var(--brand-default) 35%, transparent);
-  --border-warning: color-mix(in oklab, var(--warn) 35%, transparent);
-  --border-destructive: color-mix(in oklab, var(--bad) 35%, transparent);
-  --border-info: color-mix(in oklab, var(--secondary-default) 35%, transparent);
+  --border-muted: var(--border);
+  --border-strong: oklch(0.1 0 0 / 14.6%);
+  --border-stronger: oklch(from var(--text) l calc(c * 0.5) h / 18.5%);
+  --border-control: var(--border-strong);
+  --border-control-hover: oklch(from var(--text) l calc(c * 0.5) h / 29.5%);
+  --border-overlay: oklch(from var(--text) l calc(c * 0.5) h / 14.5%);
+  --border-brand: oklch(from var(--brand-default) l c h / 30%);
+  --border-warning: oklch(from var(--warn) l c h / 30%);
+  --border-destructive: oklch(from var(--bad) l c h / 30%);
+  --border-info: oklch(from var(--secondary-default) l c h / 30%);
   --selection: color-mix(in srgb, var(--text) 7%, var(--surface));
-  --border-strong: #087550;
-  --text: #171717;
-  --text-2: #525252;
+  --text: #030303;
+  --text-2: #4b4b4b;
   --text-3: #656565;
-  --accent: #06734d;
+  --accent: #0e7e4e;
   --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
   --accent-contrast: #ffffff;
   --focus: var(--ring);
   --glow-gold: rgba(248, 214, 121, 0.12);
 
   --team0-bg: #f3f3f3;
-  --team0-stroke: #e6e6e6;
-  --team1-bg: color-mix(in srgb, #168259 22%, transparent);
-  --team1-stroke: #168259;
-  --team1-text: color-mix(in srgb, #168259 28%, var(--text));
+  --team0-stroke: oklch(0.1 0 0 / 8.1%);
+  --team1-bg: color-mix(in srgb, #0e7e4e 22%, transparent);
+  --team1-stroke: #0e7e4e;
+  --team1-text: color-mix(in srgb, #0e7e4e 28%, var(--text));
   --team2-bg: color-mix(in srgb, oklch(0.6056 0.2189 292.7172) 22%, transparent);
   --team2-stroke: oklch(0.6056 0.2189 292.7172);
   --team2-text: color-mix(in srgb, oklch(0.6056 0.2189 292.7172) 28%, var(--text));
 
-  --edge: #e6e6e6;
-  --edge-active: #087550;
+  --edge: var(--border);
+  --edge-active: #0e7e4e;
   --edge-clash: var(--bad);
-  --ring: #087550;
+  --ring: #0e7e4e;
 
-  --good: #18794e;
+  --good: #0e7e4e;
   --good-bg: color-mix(in srgb, var(--good) 22%, transparent);
   --good-contrast: #ffffff;
-  --warn: #875d00;
+  --warn: #ac5800;
   --warn-bg: color-mix(in srgb, var(--warn) 22%, transparent);
   --warn-contrast: #ffffff;
-  --bad: #b42318;
+  --bad: #ab413e;
   --bad-bg: color-mix(in srgb, var(--bad) 22%, transparent);
   --bad-contrast: #ffffff;
 
@@ -221,16 +243,16 @@
   --dojo-skin-discord-border: #dbdee1;
 
   /* shadcn / Strudel semantic tokens */
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
+  --secondary: #f3f3f3;
+  --secondary-foreground: #030303;
   --muted: #f3f3f3;
-  --muted-foreground: #525252;
-  --input: #eeeeee;
-  --sidebar: #fcfcfc;
-  --sidebar-foreground: #525252;
-  --sidebar-primary: #06734d;
+  --muted-foreground: #4b4b4b;
+  --input: oklch(0.1 0 0 / 14.6%);
+  --sidebar: #fdfdfd;
+  --sidebar-foreground: #4b4b4b;
+  --sidebar-primary: #0e7e4e;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-border: #e6e6e6;
+  --sidebar-border: oklch(0.1 0 0 / 8.1%);
 
   --radius: 0.375rem;
   --border-width: 1px;
@@ -313,23 +335,20 @@
 }
 
 :root.dark {
-  --bg: #171717;
-  --surface: #1f1f1f;
-  --surface-2: #262626;
-  --surface-75: color-mix(in srgb, var(--surface) 45%, var(--bg));
+  /* Supabase Studio dark (packages/ui/build/css/themes/dark.css + semantic.css) */
+  --bg: #131413;
+  --surface: #181a19;
+  --surface-2: #1e201f;
+  --surface-75: var(--surface);
   --surface-100: var(--surface);
   --surface-200: var(--surface-2);
-  --surface-300: color-mix(in srgb, var(--text) 7%, var(--surface-2));
-  --card-shadow:
-    inset 0 1px 0 hsl(0 0% 100% / 0.055), 0 1px 2px hsl(0 0% 0% / 0.32),
-    0 8px 20px -14px hsl(0 0% 0% / 0.52);
-  --card-shadow-hover:
-    inset 0 1px 0 hsl(0 0% 100% / 0.095), 0 10px 26px -14px hsl(0 0% 0% / 0.64),
-    0 2px 6px hsl(0 0% 0% / 0.36);
-  --card-sheen: linear-gradient(180deg, hsl(0 0% 100% / 0.032) 0%, transparent 48%);
+  --surface-300: color-mix(in srgb, var(--surface) 90%, var(--text));
+  --card-shadow: none;
+  --card-shadow-hover: none;
+  --card-sheen: none;
   --studio: var(--bg);
   --alternative: var(--surface-75);
-  --overlay: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+  --overlay: color-mix(in srgb, var(--surface) 50%, var(--surface-2));
   --dash-sidebar: var(--sidebar, var(--bg));
 
   /* Semantic surface, control, and status scales derived from active theme tokens */
@@ -338,47 +357,67 @@
   --foreground-muted: color-mix(in oklab, var(--text-3) 78%, var(--bg));
   --tertiary-foreground: var(--foreground-muted);
 
-  /* Sunk-field & raised-control surface roles (dark) */
-  --field-alpha: 0.14;
-  --field: color-mix(in srgb, black 14%, transparent);
-  --control-raised: color-mix(in srgb, white 4.5%, transparent);
+  /* Sunk-field & raised-control surface roles (dark — Supabase semantic.css) */
+  --field-alpha: 0.12;
+  --field: oklch(0 0 0 / var(--field-alpha));
+  --control-raised: oklch(1 0 0 / 2.2%);
   --control: var(--control-raised);
-  --primary-solid: oklch(from var(--accent) 0.44 min(c, 0.12) h);
-  --primary-solid-hover: oklch(from var(--primary-solid) 0.49 c h);
-  --primary-solid-foreground: oklch(from var(--accent) 0.97 calc(c * 0.04) h);
-  --primary-bright: color-mix(in oklab, var(--accent) 85%, white);
+  --primary-solid: oklch(from var(--accent) 0.43627 min(c, 0.11) h);
+  --primary-solid-hover: oklch(from var(--primary-solid) calc(l + 0.04) c h);
+  --primary-solid-foreground: oklch(from var(--accent) 0.95 0.00275 h);
+  --primary-bright: oklch(from var(--accent) max(l, 0.76) max(c, 0.15) h);
+  --destructive-solid: oklch(0.55 0.14 25);
+  --destructive-solid-hover: oklch(0.59 0.14 25);
+  --destructive-solid-foreground: #fef2f2;
 
-  /* Stepped numeric brand & status scales derived from the active preset */
+  /* Supabase raised-control-surface & button edge shadows (dark) */
+  --button-shadow-opacity: 0.2;
+  --button-edge-strength: 1;
+  --button-edge-color: 0deg 0% 100%;
+  --button-shadow-drop: 0 1px 3px 0 hsl(0deg 0% 0% / var(--button-shadow-opacity));
+  --button-shadow-raised:
+    var(--button-shadow-drop),
+    inset 0 1px 0 0 hsl(var(--button-edge-color) / calc(0.04 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.06 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.1 * var(--button-edge-strength)));
+  --button-edge-default:
+    inset 0 1px 0 0 hsl(var(--button-edge-color) / calc(0.04 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(0deg 0% 0% / calc(0.06 * var(--button-edge-strength))),
+    inset 0 -1px 0 0 hsl(0deg 0% 0% / calc(0.06 * var(--button-edge-strength))),
+    inset 0 0 0 1px hsl(var(--button-edge-color) / calc(0.1 * var(--button-edge-strength)));
+  --button-shadow-default: var(--button-shadow-drop), var(--button-edge-default);
+
+  /* Stepped numeric brand & status scales (Supabase dark.css; brand follows active preset hue) */
   --brand-default: var(--accent);
-  --brand-600: color-mix(in oklab, var(--accent) 78%, var(--text));
-  --brand-500: var(--accent);
-  --brand-400: color-mix(in oklab, var(--accent) 60%, var(--surface));
-  --brand-300: color-mix(in oklab, var(--accent) 36%, var(--surface));
-  --brand-200: color-mix(in oklab, var(--accent) 18%, var(--surface));
-  --warning-600: color-mix(in oklab, var(--warn) 82%, var(--text));
-  --warning-500: var(--warn);
-  --warning-400: color-mix(in oklab, var(--warn) 58%, var(--surface));
-  --warning-300: color-mix(in oklab, var(--warn) 34%, var(--surface));
-  --warning-200: color-mix(in oklab, var(--warn) 16%, var(--surface));
-  --destructive-default: var(--bad);
-  --destructive-600: color-mix(in oklab, var(--bad) 84%, var(--text));
-  --destructive-500: var(--bad);
-  --destructive-400: color-mix(in oklab, var(--bad) 58%, var(--surface));
-  --destructive-300: color-mix(in oklab, var(--bad) 34%, var(--surface));
-  --destructive-200: color-mix(in oklab, var(--bad) 16%, var(--surface));
+  --brand-600: oklch(from var(--accent) 0.85 calc(c * 0.85) h);
+  --brand-500: oklch(from var(--accent) 0.43627 min(c, 0.11) h);
+  --brand-400: oklch(from var(--accent) 0.27 min(c, 0.075) h);
+  --brand-300: oklch(from var(--accent) 0.23 min(c, 0.065) h);
+  --brand-200: oklch(from var(--accent) 0.14 min(c, 0.03) h);
+  --warning-600: hsl(38.9deg 100% 42.9%);
+  --warning-500: hsl(34.8deg 90.9% 21.6%);
+  --warning-400: hsl(33.2deg 100% 14.5%);
+  --warning-300: hsl(32.3deg 100% 10.2%);
+  --warning-200: hsl(36.6deg 100% 8%);
+  --destructive-default: hsl(10.2deg 77.9% 53.9%);
+  --destructive-600: hsl(9.7deg 85.2% 62.9%);
+  --destructive-500: hsl(7.9deg 71.6% 29%);
+  --destructive-400: hsl(6.7deg 60% 20.6%);
+  --destructive-300: hsl(7.5deg 51.3% 15.3%);
+  --destructive-200: hsl(10.9deg 23.4% 9.2%);
 
   /* Supabase-aligned code-block & syntax palette (dark, WCAG AA >= 4.5:1) */
-  --code-block-1: #5eead4;
-  --code-block-2: #fcd34d;
-  --code-block-3: #a3e635;
-  --code-block-4: #c4b5fd;
-  --code-block-5: #fda481;
-  --code-bg: #141414;
-  --code-foreground: #e8e8e8;
+  --code-block-1: hsl(170.8deg 43.1% 61.4%);
+  --code-block-2: hsl(33.2deg 90.3% 75.7%);
+  --code-block-3: hsl(83.8deg 61.7% 63.1%);
+  --code-block-4: hsl(276.1deg 67.7% 74.5%);
+  --code-block-5: hsl(13.8deg 89.7% 69.6%);
+  --code-bg: #111211;
+  --code-foreground: #edefee;
   --code-highlight-bg: color-mix(in oklab, var(--accent) 13%, transparent);
   --code-line-num: #6e7681;
   --code-token-keyword: #c4b5fd;
-  --code-token-function: #3ecf8e;
+  --code-token-function: #4acd8b;
   --code-token-string: #ffcda1;
   --code-token-number: #79c0ff;
   --code-token-type: #5eead4;
@@ -386,82 +425,83 @@
   --code-token-comment: #949aa4;
   --code-token-operator: #c9d1d9;
   --code-token-punctuation: #a1a1aa;
-  --tint-emerald: #3ecf8e;
-  --tint-emerald-bg: color-mix(in oklab, #3ecf8e 11%, var(--surface-100));
-  --tint-emerald-line: color-mix(in oklab, #3ecf8e 28%, var(--border-default));
+  --tint-emerald: #4acd8b;
+  --tint-emerald-bg: color-mix(in oklab, #4acd8b 11%, var(--surface-100));
+  --tint-emerald-line: color-mix(in oklab, #4acd8b 28%, var(--border-default));
   --tint-sky: #79c0ff;
   --tint-sky-bg: color-mix(in oklab, #79c0ff 11%, var(--surface-100));
   --tint-sky-line: color-mix(in oklab, #79c0ff 28%, var(--border-default));
   --tint-violet: #c4b5fd;
   --tint-violet-bg: color-mix(in oklab, #c4b5fd 11%, var(--surface-100));
   --tint-violet-line: color-mix(in oklab, #c4b5fd 28%, var(--border-default));
-  --tint-amber: #fec84b;
-  --tint-amber-bg: color-mix(in oklab, #fec84b 11%, var(--surface-100));
-  --tint-amber-line: color-mix(in oklab, #fec84b 28%, var(--border-default));
-  --tint-coral: #f97066;
-  --tint-coral-bg: color-mix(in oklab, #f97066 11%, var(--surface-100));
-  --tint-coral-line: color-mix(in oklab, #f97066 28%, var(--border-default));
-  --surface-rim: inset 0 1px 0 hsl(0 0% 100% / 0.05);
+  --tint-amber: #f2af48;
+  --tint-amber-bg: color-mix(in oklab, #f2af48 11%, var(--surface-100));
+  --tint-amber-line: color-mix(in oklab, #f2af48 28%, var(--border-default));
+  --tint-coral: #ea6a64;
+  --tint-coral-bg: color-mix(in oklab, #ea6a64 11%, var(--surface-100));
+  --tint-coral-line: color-mix(in oklab, #ea6a64 28%, var(--border-default));
+  --surface-rim: none;
   --shadow-floating:
-    0 22px 48px -20px hsl(0 0% 0% / 0.65), 0 8px 20px -10px hsl(0 0% 0% / 0.45),
-    0 1px 3px hsl(0 0% 0% / 0.32);
+    0 18px 47px 0 hsl(0deg 0% 0% / 0.15), 0 7.5px 19px 0 hsl(0deg 0% 0% / 0.1),
+    0 4px 10.5px 0 hsl(0deg 0% 0% / 0.15), 0 1.2px 3.1px 0 hsl(0deg 0% 0% / 0.15),
+    0 0 0 1px hsl(0deg 0% 100% / 0.12);
 
-  --border: #2e2e2e;
+  --border: oklch(0.95 0.0015 157.5 / 7.5%);
   --border-default: var(--border);
-  --border-muted: color-mix(in srgb, var(--border) 68%, transparent);
-  --border-stronger: color-mix(in oklab, var(--text) 20%, var(--border));
-  --border-control: color-mix(in oklab, var(--text) 14%, var(--border));
-  --border-control-hover: color-mix(in oklab, var(--text) 28%, var(--border));
-  --border-overlay: color-mix(in oklab, var(--text) 8%, var(--border));
-  --border-brand: color-mix(in oklab, var(--brand-default) 32%, transparent);
-  --border-warning: color-mix(in oklab, var(--warn) 32%, transparent);
-  --border-destructive: color-mix(in oklab, var(--bad) 32%, transparent);
-  --border-info: color-mix(in oklab, var(--secondary-default) 32%, transparent);
-  --selection: color-mix(in srgb, var(--text) 8%, var(--surface));
-  --border-strong: #3ecf8e;
-  --text: #f2f2f2;
-  --text-2: #b4b4b4;
-  --text-3: #999999;
-  --accent: #3ecf8e;
+  --border-muted: var(--border);
+  --border-strong: oklch(0.95 0.0015 157.5 / 13.5%);
+  --border-stronger: oklch(from var(--text) l calc(c * 0.5) h / 17.4%);
+  --border-control: var(--border-strong);
+  --border-control-hover: oklch(from var(--text) l calc(c * 0.5) h / 28%);
+  --border-overlay: oklch(from var(--text) l calc(c * 0.5) h / 13.4%);
+  --border-brand: oklch(from var(--brand-default) l c h / 30%);
+  --border-warning: oklch(from var(--warn) l c h / 30%);
+  --border-destructive: oklch(from var(--bad) l c h / 30%);
+  --border-info: oklch(from var(--secondary-default) l c h / 30%);
+  --selection: oklch(from var(--text) l c h / 4.9%);
+  --text: #edefee;
+  --text-2: #bcbdbc;
+  --text-3: #929292;
+  --accent: #4acd8b;
   --accent-bg: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-contrast: #09271a;
+  --accent-contrast: #0a2417;
   --focus: var(--ring);
   --glow-gold: rgba(248, 214, 121, 0.12);
 
-  --team0-bg: #262626;
-  --team0-stroke: #2e2e2e;
-  --team1-bg: color-mix(in srgb, #3ecf8e 22%, transparent);
-  --team1-stroke: #3ecf8e;
-  --team1-text: color-mix(in srgb, #3ecf8e 28%, var(--text));
+  --team0-bg: #1e201f;
+  --team0-stroke: oklch(0.95 0.0015 157.5 / 7.5%);
+  --team1-bg: color-mix(in srgb, #4acd8b 22%, transparent);
+  --team1-stroke: #4acd8b;
+  --team1-text: color-mix(in srgb, #4acd8b 28%, var(--text));
   --team2-bg: color-mix(in srgb, oklch(0.709 0.1592 293.5412) 22%, transparent);
   --team2-stroke: oklch(0.709 0.1592 293.5412);
   --team2-text: color-mix(in srgb, oklch(0.709 0.1592 293.5412) 28%, var(--text));
 
-  --edge: #2e2e2e;
-  --edge-active: #3ecf8e;
+  --edge: var(--border);
+  --edge-active: #4acd8b;
   --edge-clash: var(--bad);
-  --ring: #3ecf8e;
+  --ring: #4acd8b;
 
-  --good: #6ce9a6;
+  --good: #4acd8b;
   --good-bg: color-mix(in srgb, var(--good) 22%, transparent);
-  --good-contrast: #063321;
-  --warn: #fec84b;
+  --good-contrast: #0a2417;
+  --warn: #f2af48;
   --warn-bg: color-mix(in srgb, var(--warn) 22%, transparent);
-  --warn-contrast: #2b1d00;
-  --bad: #f97066;
+  --warn-contrast: #1f1400;
+  --bad: #ea6a64;
   --bad-bg: color-mix(in srgb, var(--bad) 22%, transparent);
-  --bad-contrast: #3b0a07;
+  --bad-contrast: #2a0806;
 
-  --secondary: #292929;
-  --secondary-foreground: #f2f2f2;
-  --muted: #262626;
-  --muted-foreground: #b4b4b4;
-  --input: #292929;
-  --sidebar: #171717;
-  --sidebar-foreground: #b4b4b4;
-  --sidebar-primary: #3ecf8e;
-  --sidebar-primary-foreground: #09271a;
-  --sidebar-border: #2e2e2e;
+  --secondary: #1e201f;
+  --secondary-foreground: #edefee;
+  --muted: #1e201f;
+  --muted-foreground: #bcbdbc;
+  --input: oklch(0.95 0.0015 157.5 / 13.5%);
+  --sidebar: #131413;
+  --sidebar-foreground: #bcbdbc;
+  --sidebar-primary: #4acd8b;
+  --sidebar-primary-foreground: #0a2417;
+  --sidebar-border: oklch(0.95 0.0015 157.5 / 7.5%);
 
   --shadow-sm: 0 1px 1px hsl(0 0% 0% / 0.16);
   --shadow-md: 0 1px 3px hsl(0 0% 0% / 0.22);

@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  AlarmClockIcon,
   BadgePercentIcon,
   FilePlus2Icon,
   FilterIcon,
   KanbanSquareIcon,
+  ReceiptTextIcon,
   ScrollTextIcon,
   ShoppingBagIcon,
   TagsIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
-import { HubLink, LoadFailed } from '@erp/components/HubParts';
-import { OverviewLinks } from '@erp/components/OverviewLinks';
+import { LoadFailed } from '@erp/components/HubParts';
+import type { DashboardAction } from '@erp/components/StudioStatBar';
 import { ErpGrid } from '@erp/components/PageKit';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney } from '@erp/kit/format';
@@ -53,39 +56,37 @@ const STEP_LINKS: Readonly<Record<FunnelStep['key'], string>> = {
 export function FunnelList({ steps }: { readonly steps: readonly FunnelStep[] }) {
   return (
     <>
-      <ol aria-label="Quote to cash funnel" className="flex flex-col gap-[var(--erp-gap,0.5rem)]">
+      <ol aria-label="Quote to cash funnel" className="flex flex-col gap-0.5">
         {steps.map((step) => (
           <li key={step.key}>
             <Link
               to={STEP_LINKS[step.key]}
               className={cn(
                 focusRing,
-                'group flex flex-col gap-1 rounded px-1 py-0.5 hover:bg-panel2',
+                'flex min-h-7 items-center gap-2 rounded px-1 hover:bg-panel2 pointer-coarse:min-h-11',
               )}
             >
-              <span className="flex items-baseline gap-2">
-                <span className={cn(chromeText.sm, 'flex-1 text-ink')}>{step.label}</span>
-                <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
-                  {formatCount(step.count)}
-                </span>
-                <span className={cn(chromeText.xs, 'erp-num w-12 text-ink3')}>
-                  {step.rate === null ? '' : percent(step.rate)}
-                </span>
-              </span>
-              <span aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-panel2">
+              <span className={cn(chromeText.sm, 'w-28 shrink-0 text-ink')}>{step.label}</span>
+              <span
+                aria-hidden="true"
+                className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel2"
+              >
                 <span
                   className={cn('block h-full rounded-full', BAR_FILL)}
                   style={{ width: `${Math.max(step.count > 0 ? 3 : 0, step.width * 100)}%` }}
                 />
               </span>
+              <span className={cn(chromeText.sm, 'erp-num min-w-8 font-semibold text-ink')}>
+                {formatCount(step.count)}
+              </span>
+              <span className={cn(chromeText.xs, 'erp-num min-w-12 text-ink3')}>
+                {step.rate === null ? '' : percent(step.rate)}
+              </span>
             </Link>
           </li>
         ))}
       </ol>
-      <FootNote className="mt-2">
-        Each step is counted on its own: orders raised without a quote count as orders, so a rate
-        can pass 100%.
-      </FootNote>
+      <FootNote className="mt-1.5">Orders without quotes can put conversion above 100%.</FootNote>
     </>
   );
 }
@@ -245,23 +246,30 @@ function LatestDocumentList({
         const id = String(row.id ?? '');
         return (
           <li key={`${kind}:${id}`}>
-            <Link to={documentPath(kind, id)} className={cn(ROW_LINK, 'px-1.5 py-1.5')}>
+            <Link
+              to={documentPath(kind, id)}
+              className={cn(ROW_LINK, 'px-1.5 py-1.5 pointer-coarse:min-h-11')}
+            >
               <span className={cn(chromeText.xs, 'hidden w-20 shrink-0 text-ink3 sm:inline')}>
                 {spec.title}
               </span>
-              <span className={cn(chromeText.sm, 'w-24 min-w-0 truncate font-medium text-ink')}>
-                <span className="sr-only sm:hidden">{`${spec.title} `}</span>
-                {text(row[spec.numberField]) || 'Draft'}
-              </span>
-              <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink2')}>
-                {text(row['customer_name'])}
+              <span
+                className={cn(chromeText.sm, 'min-w-0 flex-1 sm:flex sm:items-center sm:gap-2')}
+              >
+                <span className="block truncate font-medium text-ink sm:w-32 sm:shrink-0">
+                  <span className="text-ink3 sm:hidden">{spec.title} · </span>
+                  {text(row[spec.numberField]) || 'Draft'}
+                </span>
+                <span className="block min-w-0 flex-1 truncate text-ink2">
+                  {text(row['customer_name'])}
+                </span>
               </span>
               <StatusChip option={statusOptionOf(spec, row)} />
               <ShortDay
                 value={at}
                 className={cn(chromeText.xs, 'erp-num hidden w-14 shrink-0 text-ink3 sm:inline')}
               />
-              <span className={cn(chromeText.sm, 'erp-num w-24 shrink-0 text-ink')}>
+              <span className={cn(chromeText.sm, 'erp-num shrink-0 text-ink')}>
                 {formatMoney(num(row['total']), text(row['currency']) || currency)}
               </span>
             </Link>
@@ -297,7 +305,7 @@ export function LatestDocuments({
   }
   return (
     <EmptyState
-      className="py-6"
+      layout="inline"
       icon={<ScrollTextIcon />}
       title="No sales documents yet"
       hint="Start with a quotation or an order under New document."
@@ -384,58 +392,71 @@ export function CommercialSnapshot({
   );
 }
 
-/** Doors to the module's other screens, each shown only to those who may open it. */
-export function SalesToolLinks({ can }: { readonly can: (permission: string) => boolean }) {
-  return (
-    <OverviewLinks label="Sales tools">
-      {can('quotations:create') && (
-        <HubLink
-          to={erpModulePath('sales', 'compose')}
-          icon={FilePlus2Icon}
-          title="New document"
-          hint="A quotation or an order, line by line"
-        />
-      )}
-      {can('quotations:view') && (
-        <HubLink
-          to={erpModulePath('sales', 'pipeline')}
-          icon={KanbanSquareIcon}
-          title="Pipeline"
-          hint="Quotes and orders as a board"
-        />
-      )}
-      {can('sales_orders:view') && (
-        <HubLink
-          to={`${erpModulePath('sales', 'orders')}?status=confirmed`}
-          icon={ShoppingBagIcon}
-          title="Orders to invoice"
-          hint="Confirmed orders waiting for an invoice"
-        />
-      )}
-      {can('coupons:view') && (
-        <HubLink
-          to={erpModulePath('sales', 'coupon-usage')}
-          icon={BadgePercentIcon}
-          title="Coupon usage"
-          hint="Redemptions, limits, and batch codes"
-        />
-      )}
-      {can('customer_groups:view') && (
-        <HubLink
-          to={erpModulePath('sales', 'audiences')}
-          icon={FilterIcon}
-          title="Groups and segments"
-          hint="Who gets which discount"
-        />
-      )}
-      {can('price_lists:view') && (
-        <HubLink
-          to={erpModulePath('sales', 'price-lists')}
-          icon={TagsIcon}
-          title="Price lists"
-          hint="Product prices and quantity breaks"
-        />
-      )}
-    </OverviewLinks>
-  );
+export function salesToolActions(can: (permission: string) => boolean): DashboardAction[] {
+  const actions: DashboardAction[] = [];
+  if (can('sale:create')) {
+    actions.push({
+      id: 'pos',
+      label: 'Open till',
+      icon: ReceiptTextIcon,
+      to: erpModulePath('pos', 'sell'),
+    });
+  }
+  if (can('quotations:view')) {
+    actions.push({
+      id: 'pipeline',
+      label: 'Pipeline',
+      icon: KanbanSquareIcon,
+      to: erpModulePath('sales', 'pipeline'),
+    });
+  }
+  if (can('sales_orders:view')) {
+    actions.push(
+      {
+        id: 'promising',
+        label: 'Order promising',
+        icon: AlarmClockIcon,
+        to: erpModulePath('sales', 'promising'),
+      },
+      {
+        id: 'confirmed',
+        label: 'Orders to invoice',
+        icon: ShoppingBagIcon,
+        to: `${erpModulePath('sales', 'orders')}?status=confirmed`,
+      },
+    );
+  }
+  if (can('customers:view')) {
+    actions.push({
+      id: 'customers',
+      label: 'Customers',
+      icon: UsersIcon,
+      to: erpModulePath('customers', ''),
+    });
+  }
+  if (can('coupons:view')) {
+    actions.push({
+      id: 'coupons',
+      label: 'Coupon usage',
+      icon: BadgePercentIcon,
+      to: erpModulePath('sales', 'coupon-usage'),
+    });
+  }
+  if (can('customer_groups:view')) {
+    actions.push({
+      id: 'groups',
+      label: 'Groups and segments',
+      icon: FilterIcon,
+      to: erpModulePath('sales', 'audiences'),
+    });
+  }
+  if (can('price_lists:view')) {
+    actions.push({
+      id: 'prices',
+      label: 'Price lists',
+      icon: TagsIcon,
+      to: erpModulePath('sales', 'price-lists'),
+    });
+  }
+  return actions;
 }

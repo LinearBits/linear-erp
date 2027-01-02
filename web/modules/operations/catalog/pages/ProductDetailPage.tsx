@@ -29,6 +29,7 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { RecordActions, RecordTab, useRecordTabs } from '@erp/components/RecordExtensions';
 import { RecordTemplateButton } from '@erp/components/RecordTemplateButton';
 import { Segments } from '@erp/components/Segments';
+import { EntitySmartButtons } from '@erp/components/SmartButtonsBar';
 import { listedHealth, lowItem } from '../lib/lowStock';
 import { holdsStock, isBundle, productTab, PRODUCT_TABS } from '../lib/product';
 import {
@@ -77,13 +78,18 @@ const PRODUCT_FIELDS = [
   'requires_age_verification',
   'min_age',
   'lead_time_days',
+  'archived',
+  'archived_at',
+  'archive_reason',
   'updated_at',
 ];
 
 /** The reads behind the tab panels, by key prefix: Refresh re-reads the open one too. */
 const panelReads = (id: string) => [
   `entity:Product:history:${id}`,
-  `product-parts:${id}`,
+  `entity:Product:packs:${id}`,
+  `entity:ProductWarehouseSetting:product:${id}`,
+  `product-part`,
   `entity:StockLevel:product:${id}`,
   `entity:StockLevel:low-stock:product:${id}`,
   `entity:StockMovement:product:${id}:`,
@@ -291,7 +297,7 @@ export default function ProductDetailPage() {
           </ButtonLink>
           {stockVisible && can('stocklevel:edit') && (
             <ButtonLink
-              to={erpModulePath('inventory', 'adjust')}
+              to={`${erpModulePath('inventory', 'adjust')}?product=${encodeURIComponent(id)}`}
               icon={<SlidersHorizontalIcon aria-hidden="true" className="size-3.5" />}
             >
               Adjust stock
@@ -332,6 +338,7 @@ export default function ProductDetailPage() {
 
         <ArchivedRibbon record={p} />
         <RecordAutomationBar entity="Product" recordId={id} recordLabel={name} record={p} />
+        <EntitySmartButtons entity="Product" id={id} />
         <ProductSummary
           product={p}
           categoryName={refs.data?.get('Category')}

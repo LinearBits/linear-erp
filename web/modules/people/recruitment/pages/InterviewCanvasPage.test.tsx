@@ -167,6 +167,20 @@ describe('InterviewCanvasPage', () => {
     expect(state.request).not.toHaveBeenCalled();
   });
 
+  it('closes the restore confirmation dialog when the interview becomes read-only', () => {
+    state.fixtures.set(ROOM, session);
+    const refresh = renderRoom();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Shared scratchpad / solution code' }), {
+      target: { value: 'Draft' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore snapshot' }));
+    expect(screen.getByRole('alertdialog', { name: 'Restore the saved canvas?' })).toBeTruthy();
+
+    state.fixtures.set(ROOM, { ...session, status: 'ended' });
+    refresh();
+    expect(screen.queryByRole('alertdialog', { name: 'Restore the saved canvas?' })).toBeNull();
+  });
+
   it('keeps ended rooms read-only until the interview reopens', () => {
     state.fixtures.set(ROOM, { ...session, status: 'ended' });
     renderRoom();

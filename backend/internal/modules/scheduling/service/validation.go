@@ -101,8 +101,8 @@ func periodOf(schedule map[string]any) (schedulePeriod, error) {
 		return schedulePeriod{}, apperr.Validation("timezone must be an IANA name such as Africa/Cairo")
 	}
 	return schedulePeriod{
-		start: time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, loc),
-		end:   time.Date(end.Year(), end.Month(), end.Day()+1, 0, 0, 0, 0, loc),
+		start: localDayStart(start, loc),
+		end:   localDayStart(end.AddDate(0, 0, 1), loc),
 		loc:   loc,
 	}, nil
 }

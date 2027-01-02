@@ -145,11 +145,12 @@ describe('inviting somebody with several jobs', () => {
   it('sends every ticked role, with the branches they cover', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     tick(/^Cashier/);
     tick(/^Accountant/);
     tick(/^Night shift/);
     tick('Harbour');
-    await press('Invite');
+    await press('Add person');
     const [, body] = mocks.call.mock.calls.find(([fn]) => fn === 'createUserWithDetails') ?? [];
     expect(body.roles).toEqual([
       { role_type: 'cashier', warehouse_ids: ['w-2'] },
@@ -162,9 +163,10 @@ describe('inviting somebody with several jobs', () => {
   it('starts with no role ticked and asks for one before sending anything', async () => {
     show();
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     const ticked = screen.getAllByRole<HTMLInputElement>('checkbox').filter((box) => box.checked);
     expect(ticked).toEqual([]);
-    await press('Invite');
+    await press('Add person');
     expect(screen.getByRole('alert').textContent).toBe('Tick at least one role.');
     expect(mocks.call).not.toHaveBeenCalled();
   });
@@ -367,9 +369,70 @@ describe('a role that works only in chosen branches', () => {
       </MemoryRouter>,
     );
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
     tick(/^Night shift/);
-    await press('Invite');
+    await press('Add person');
     expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);
     expect(mocks.call).not.toHaveBeenCalled();
+  });
+
+  it('closes the review modal when saving an assignment fails so the form error is visible', async () => {
+    mocks.updateEntity.mockRejectedValueOnce(new Error('Role conflict'));
+    render(
+      <MemoryRouter>
+        <AssignmentEditor row={row({ warehouseIds: ['w-1'] })} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    tick('Harbour');
+    await press(/^Save/);
+    expect(screen.getByRole('button', { name: 'Apply access changes' })).toBeTruthy();
+    await press('Apply access changes');
+    expect(screen.queryByRole('button', { name: 'Apply access changes' })).toBeNull();
+    expect(screen.getByText('Role conflict')).toBeTruthy();
+  });
+
+  it('clears the active preset highlight when the role checklist changes and guards duplicate submits', async () => {
+    let resolveInvite!: (value: unknown) => void;
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInvite = resolve;
+        }),
+    );
+    render(
+      <MemoryRouter>
+        <InviteSheet
+          state={{ kind: 'form' }}
+          callerRole="tenant_admin"
+          companyId="c-1"
+          canInvite
+          onClose={vi.fn()}
+          onInvited={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const cashierTemplate = screen.getAllByRole('button', { name: /Cashier/i })[0]!;
+    fireEvent.click(cashierTemplate);
+    expect(cashierTemplate.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
+    tick(/^Accountant/);
+    expect(cashierTemplate.getAttribute('aria-pressed')).not.toBe('true');
+
+    const submitBtn = screen.getByRole<HTMLButtonElement>('button', { name: /Add person/i });
+    await press('Add person');
+    expect(submitBtn.disabled).toBe(true);
+    expect(
+      (screen.getByLabelText(/Initial password/).closest('fieldset') as HTMLFieldSetElement).disabled,
+    ).toBe(true);
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText(/Initial password/).closest('form')!);
+    });
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveInvite({ user: { id: 'u-9' }, setup_email_sent: true });
+    });
   });
 });

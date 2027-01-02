@@ -1,12 +1,11 @@
 # Linear ERP (`/erp`)
 
 The linear-erp tenant frontend, mounted as LinearBits' isolated ERP workspace suite (`/erp`
-overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` with `WorkspaceSwitcher` on ERP
-routes and `ProductSwitcher` on Learn/Jobs rails, and workspace onboarding for users without a
-company workspace yet): Learn's design primitives and tokens, Learn's auth, Learn's React Flow
-setup. The ERP API is the in-process runtime (`backend/erp` here, mounted by the host's
-`backend/internal/app/subsystem_erp.go`), so `/erp` talks to the same origin as the rest of
-LinearBits.
+overview, `/erp/workspace` home, mode-scoped `ErpSidebarContent` on ERP routes and `TechPrepRail`
+on Learn/Jobs rails, and workspace onboarding for users without a company workspace yet): Learn's
+design primitives and tokens, Learn's auth, Learn's React Flow setup. The ERP API is the in-process
+runtime (`backend/erp` here, mounted by the host's `backend/internal/app/subsystem_erp.go`), so
+`/erp` talks to the same origin as the rest of LinearBits.
 
 The shared rail is announced as **Workspace sidebar** in Learn, Jobs, and ERP. Its navigation
 landmark is **Workspace apps**, and the phone drawer opens as **Workspace navigation**.
@@ -39,9 +38,19 @@ scoped to the ERP product suite. Signed-in business workspace home opens at `/er
 Tech Prep workspaces mount at `/learn` and `/jobs` (leaving the workspace sidebar focused on
 `TechPrepRail` outside `/erp/*`).
 
-The ERP rail keeps the active workspace, screen filter, pinned screens and module tree together.
-Record creation and waiting approvals live in the header. On narrow screens **Workspace actions**
-groups those commands with keyboard shortcuts.
+The ERP rail keeps pinned screens above the app tree. With focus enabled, the open app comes
+first. Select an app name to visit it or its arrow to preview its screens in place. Named groups
+and **Records** fold independently and show the number of visible destinations. The screen filter
+searches across accessible apps, including folded categories. Use the arrow keys to move through
+matches, Enter to open one and Escape to clear the filter.
+
+The header owns the workspace and company pickers, active screen and pin control
+(`ErpHeaderContext` via `AppHeaderContextPortal`), the launcher, record creation and approvals.
+**Recent screens** lists accessible screens in this workspace, excluding the current screen and
+pins. **Quick calculator** applies a discount before tax, rounds each step to two decimal places
+and lets you copy the total. Closing the calculator clears the entries. Below 1024px, both tools
+are in **Workspace actions** alongside creation and approvals. On phones the launcher and company
+picker move into the drawer. Keyboard shortcuts live in the footer Help popover.
 
 ## Session
 
@@ -270,6 +279,11 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   a new record. **Copy list link** shares the current search, filters, sort and layout from the
   first page. **Sort records** offers the server-supported columns in cards, boards, review and
   grouped tables. Use `,` and `.` to move between pages in a paginated list.
+- Each boolean field has its own labeled switch column in ordinary and grouped tables. For a
+  custom table, set `className: 'erp-switch-column'` on the column and render `TableSwitch` from
+  `@erp/components/TableSwitch` with a stable accessible label. Keep row selection as checkboxes.
+  Editable switches start at the end of the data columns. **Choose columns** can move, pin or
+  hide them. Undo and redo follow the saved record version.
 - On shared create and edit forms, select the remaining required field count to jump to the first
   empty field. **Review changes** lists edited fields and opens folded options when selected.
   **Reset all changes** restores the opening values. **Undo reset** restores the draft and its
@@ -433,17 +447,17 @@ signed-in member state across devices (with GDPR Art. 20 export and Art. 17 eras
 
 ## Design system
 
-The ERP follows Supabase Studio's monochrome architectural language (`styles/erp.css`, imported by
-`ErpApp.tsx`):
+The ERP uses neutral surfaces with green, blue and yellow accents. `ErpApp.tsx` imports the shared
+styles from `styles/erp.css`.
 
 - **Tokens and chrome.** Category hue attributes (`data-erp-hue`, from `hueForCategory` in
   `@linearbits/sdk`) remain as semantic hooks, while chrome variables (`--eh`, `--eh-2`,
-  `--eh-grad`, `--eh-soft`, `--eh-soft-2`, `--eh-line`, `--eh-ink`) map onto the host's
-  Supabase-aligned neutral surfaces (`--studio`, `--dash-sidebar`, `--surface-75/100/200`,
-  `--border-default`) and single restrained emerald accent (`--accent`). Semantic tones (`good`,
-  `warn`, `bad`) stay distinct for status dots and alerts. Sheets portal out of the frame and set
-  `data-erp-hue` again; a module's own dialog uses `erp-backdrop` for the same dimmed, blurred page
-  behind it.
+  `--eh-grad`, `--eh-soft`, `--eh-soft-2`, `--eh-line`, `--eh-ink`) use neutral surfaces and the ERP
+  palette in `styles/erp-palette.css`. Green marks Customers, Finance and Automation. Blue marks
+  Overview, Operations and Workspace. Yellow marks Sales and People. Keep the original app
+  illustrations in full color. Semantic tones (`good`, `warn`, `bad`) stay distinct for status dots
+  and alerts. Sheets portal out of the frame and set `data-erp-hue` again. Module dialogs use
+  `erp-backdrop` for the same dimmed, blurred page behind them.
 - **Page frame.** `ErpPage` renders a clean `bg-studio` header with a `heading-meta` eyebrow
   breadcrumb, a monochrome icon tile, the title, optional lede, actions, view options, and a pin
   button over a hairline border. `ErpPanel` takes every `ErpSection` prop and folds by default; pass
@@ -852,7 +866,10 @@ The ERP follows Supabase Studio's monochrome architectural language (`styles/erp
   that arrive together (two reads dropped by one network failure) are merged into one sentence, so
   none is lost. Never wrap it in another live region. The card's `quiet` stays silent, for a panel
   or spot whose page already raised the failure.
-- **Module hubs.** A module without a landing page gets `shell/ModuleHub.tsx`: its tools, a live
+- **Module hubs.** On a module's landing page, `ErpPage` reuses the workspace illustration.
+  Figure cards, quick actions and shortcuts adapt to the width available inside the dashboard.
+  Detail screens and full-height canvases keep their own layout and icon.
+  A module without a landing page gets `shell/ModuleHub.tsx`: its tools, a live
   tile per surface (count + status mix + quick "New"), and its latest records.
 - **Navigation.** The unified persistent `PlatformSidebar` (`ErpSidebarHost`) shows hued module
   chips, pinned screens, foldable categories, and collapses to an icon strip (`[`). `⌘K` opens the

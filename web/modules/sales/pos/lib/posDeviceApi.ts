@@ -93,7 +93,7 @@ export async function bindDeviceDirectly(input: {
   return { deviceId, expiresAt: num(res?.['expires_at']) };
 }
 
-export type PairingMode = 'both' | 'code_only' | 'admin_only';
+export type PairingMode = 'any' | 'code_only' | 'admin_only';
 
 export interface PosSecurityPolicy {
   readonly pairingMode: PairingMode;
@@ -104,7 +104,7 @@ export interface PosSecurityPolicy {
 
 function normalizePairingMode(value: unknown): PairingMode {
   if (value === 'code_only' || value === 'admin_only') return value;
-  return 'both';
+  return 'any';
 }
 
 export async function fetchPosSecurityPolicy(signal?: AbortSignal): Promise<PosSecurityPolicy> {

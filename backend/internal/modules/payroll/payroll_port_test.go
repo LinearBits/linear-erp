@@ -482,3 +482,56 @@ func TestPayrollRunPort_PayPayrollRunPaymentAccount(t *testing.T) {
 		}
 	}
 }
+
+func TestPayrollRunPort_ZeroNetRunReplayWithPaymentID(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "approver-1"})
+	mock, finance, port := newPayrollPortFixture(t, "calculated",
+		map[string]any{"id": "slip-zero", "status": "draft", "gross_pay": 100.0, "total_deductions": 100.0, "net_pay": 0.0},
+	)
+	mock.Seed("PayrollRun", map[string]any{
+		"id": "run-1", "tenant_id": "t1", "company_id": "c1", "run_number": "PR-ZERO", "status": "calculated",
+		"total_gross": 100.0, "total_deductions": 100.0, "total_tax": 0.0, "total_net": 0.0,
+		"employee_count": 1, "created_by_id": "runner-1", "period_start": "2026-10-01", "period_end": "2026-10-31", "pay_date": "2026-10-01",
+	})
+	if _, err := port.ApprovePayrollRun(ctx, payrolltypes.PayrollRunRequest{PayrollRunID: "run-1"}); err != nil {
+		t.Fatal(err)
+	}
+	req := payrolltypes.PayPayrollRunRequest{
+		PayrollRunID: "run-1",
+		PaymentID:    "11111111-1111-4111-8111-111111111111",
+		PaymentDate:  "2026-10-01",
+	}
+	first, err := port.PayPayrollRun(ctx, req)
+	if err != nil || !first.Paid || first.TotalNetPay != 0 {
+		t.Fatalf("first zero-net pay = %+v, err=%v", first, err)
+	}
+	replay, err := port.PayPayrollRun(ctx, req)
+	if err != nil || !replay.Paid || !replay.AlreadyPaid || replay.TotalNetPay != 0 {
+		t.Fatalf("zero-net retry with payment_id = %+v, err=%v", replay, err)
+	}
+	req.PaymentDate = "2026-10-02"
+	if _, err := port.PayPayrollRun(ctx, req); !apperr.IsConflict(err) {
+		t.Fatalf("zero-net retry with mismatched payment_date = %v, want Conflict", err)
+	}
+	if len(finance.requests) != 1 {
+		t.Fatalf("journals posted = %d, want 1 (accrual only)", len(finance.requests))
+	}
+}
+
+func TestReversePayrollRun_RejectsReversalDateBeforeBookingDate(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "approver-1"})
+	_, _, port := newPayrollPortFixture(t, "calculated",
+		map[string]any{"id": "slip-1", "status": "draft", "gross_pay": 5000.0, "total_deductions": 0.0, "tax_amount": 0.0, "net_pay": 5000.0},
+	)
+	if _, err := port.ApprovePayrollRun(ctx, payrolltypes.PayrollRunRequest{PayrollRunID: "run-1"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := port.ReversePayrollRun(ctx, payrolltypes.ReversePayrollRunRequest{
+		PayrollRunID: "run-1",
+		Reason:       "Too early",
+		ReversalDate: "2026-09-01",
+	})
+	if err == nil || !apperr.IsBadRequest(err) {
+		t.Fatalf("reversal before booking date err = %v, want validation error", err)
+	}
+}

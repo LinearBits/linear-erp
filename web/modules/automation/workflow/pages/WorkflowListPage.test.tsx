@@ -61,6 +61,7 @@ vi.mock('../lib/runs', async (importOriginal) => ({
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
   useErpCan: () => (permission: string) => !mocks.denied.has(permission),
+  useErpSession: () => ({ status: 'idle', epoch: 0 }),
 }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({
@@ -251,6 +252,7 @@ describe('WorkflowListPage', () => {
     mocks.catalog = CATALOG;
     mocks.rows = [ORDERS, INVOICES, BY_HAND, ROW];
     renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'App' }), {
       target: { value: 'finance' },
     });
@@ -335,6 +337,7 @@ describe('WorkflowListPage', () => {
     mocks.rows = [ROW, { ...ORDERS, ownerName: 'Dina' }, BY_HAND];
     mocks.waiting = [{ workflowId: 'w3' }];
     renderPage();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
     fireEvent.change(screen.getByLabelText('Starts'), { target: { value: 'record' } });
     fireEvent.change(screen.getByLabelText('Owner'), { target: { value: 'Dina' } });
     fireEvent.change(screen.getByLabelText('Review'), { target: { value: 'waiting' } });

@@ -5,6 +5,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { OpenTillField } from '@erp/components/OpenTillField';
 import { ErpStack } from '@erp/components/PageKit';
 import { RefundCreditSheet, useRefundableCredit } from '@erp/components/RefundCreditSheet';
@@ -102,6 +103,7 @@ function SettleStep({
           <OpenTillField
             label="Till"
             value={form.sessionId ? form : null}
+            disabled={saving}
             onChange={(till) =>
               change({ sessionId: till?.sessionId ?? '', registerId: till?.registerId ?? '' })
             }
@@ -121,6 +123,7 @@ function SettleStep({
           placeholder="The customer is ill and calls back to rebook."
           rows={2}
           maxLength={500}
+          disabled={saving}
           value={form.reason}
           onChange={(e) => change({ reason: e.target.value })}
         />
@@ -201,7 +204,22 @@ export function CancellationPanel({
   return (
     <div className="flex flex-col gap-2">
       <p className={cn(chromeText.sm, 'm-0 text-ink')}>{cancellationText(current)}</p>
-      {why && <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{why}</p>}
+      {why && (
+        <p className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+          <span>{why}</span>
+          <LogicFlowInlineLink
+            target={{
+              kind: 'rule',
+              id: 'bookings.cancellation_policy',
+              title: 'Booking cancellation policy',
+              entityType: 'Appointment',
+              entityId: recordId,
+            }}
+          >
+            View rule flow
+          </LogicFlowInlineLink>
+        </p>
+      )}
       {current.note && (
         <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{`Note: ${current.note}`}</p>
       )}

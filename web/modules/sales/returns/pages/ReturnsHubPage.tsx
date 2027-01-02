@@ -19,12 +19,13 @@ import { callErpFunction, fetchEntitiesById, listEntities } from '@erp-platform/
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpBootstrap, useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useOwnBranches } from '@erp/hooks/useRoleView';
-import { returnRequestPath } from '@erp/hooks/useReturnRequestPath';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { NewButton } from '@erp/components/NewButton';
+import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import {
@@ -43,6 +44,7 @@ import {
   type ReturnWindowTotals,
 } from '../lib/returnsHub';
 import { LatestReturnsSection } from '../components/LatestReturnsSection';
+import { NewRmaDialog } from '../components/NewRmaDialog';
 import { loadPendingRefunds, PendingRefundsSection } from '../components/PendingRefundsSection';
 import { loadRmaBoard, RmaBoardSection } from '../components/RmaBoardSection';
 
@@ -134,6 +136,7 @@ export default function ReturnsHubPage() {
   const [showVoided, setShowVoided] = useScreenPref<boolean>('showVoided', true);
   const [selectedCurrency, setSelectedCurrency] = useState<string | null>(null);
   const [methodFilter, setMethodFilter] = useState('');
+  const [newRmaOpen, setNewRmaOpen] = useState(false);
   const today = localIsoDay();
   const from = addDays(today, -(Number(span) - 1));
   const windowLabel = dayRangeLabel(from, today);
@@ -205,13 +208,23 @@ export default function ReturnsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={RotateCcwIcon}
       eyebrow="Returns"
       title="Returns"
       description="Return authorizations waiting for review, refunds given at the till, and where each return came from."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'rma.eligibility_policy',
+              title: 'RMA eligibility policy',
+            }}
+          >
+            Return policy flow
+          </LogicFlowButton>
+          <RecordAutomationBar entity="RmaRequest" />
           <RefreshButton
             loading={
               board.loading || refunds.loading || returnMetrics.loading || pendingRefunds.loading
@@ -229,12 +242,12 @@ export default function ReturnsHubPage() {
             }}
           />
           {rmaOn && can('rma_requests:create') && (
-            <NewButton noun="RMA request" to={returnRequestPath()} />
+            <NewButton noun="RMA request" onClick={() => setNewRmaOpen(true)} />
           )}
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {refundsOn && (
           <ErpToolbar
             label="Returns view"
@@ -289,16 +302,6 @@ export default function ReturnsHubPage() {
                 : []),
               ...(rmaOn
                 ? [{ id: 'rma', label: 'RMA requests', icon: ClipboardListIcon, to: RMA_REQUESTS }]
-                : []),
-              ...(rmaOn && can('rma_requests:create')
-                ? [
-                    {
-                      id: 'new-rma',
-                      label: 'New RMA',
-                      icon: PackageXIcon,
-                      to: returnRequestPath(),
-                    },
-                  ]
                 : []),
             ] satisfies StudioQuickAction[]
           }
@@ -503,6 +506,7 @@ export default function ReturnsHubPage() {
           />
         )}
       </ErpStack>
+      {newRmaOpen && <NewRmaDialog open onClose={() => setNewRmaOpen(false)} />}
     </ErpPage>
   );
 }

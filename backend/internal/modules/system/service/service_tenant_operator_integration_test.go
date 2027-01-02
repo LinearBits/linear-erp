@@ -100,4 +100,15 @@ func TestProvisionTenantByAnOperatorCreatesOneOwnedWorkspace(t *testing.T) {
 	if _, err := svc.ProvisionTenant(opCtx, types.ProvisionTenantRequest{StoreName: "Operated Shop", Host: "x-" + host, Currency: "USD", OwnerEmail: operatorID + "@example.test"}); apperr.HTTPStatus(err) != 409 {
 		t.Fatalf("an operator named as owner: err = %v, want 409", err)
 	}
+	var duplicate bool
+	if err := pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM workspace_members
+		 WHERE lower(email) = $1 AND deleted_at IS NULL AND NOT is_platform_operator
+		UNION ALL SELECT 1 FROM tenants WHERE lower(host) = $2
+	)`, operatorID+"@example.test", "x-"+host).Scan(&duplicate); err != nil {
+		t.Fatal(err)
+	}
+	if duplicate {
+		t.Fatal("refused provisioning created a workspace or a second account for the operator")
+	}
 }

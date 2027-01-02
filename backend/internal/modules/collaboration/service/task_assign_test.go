@@ -142,4 +142,12 @@ func TestTaskAssigneeWhoMayNotViewTheTaskIsNotTold(t *testing.T) {
 	if got := notes.take(); !slices.Equal(got, []string{"omar"}) {
 		t.Fatalf("handing it to Omar notified %v, want Omar", got)
 	}
+
+	unassigned, err := tasks.Update(lead, id, map[string]any{"assigned_to": "   "})
+	if err != nil {
+		t.Fatalf("unassign with blank string: %v", err)
+	}
+	if unassigned["assigned_to"] != nil || unassigned["assigned_to_name"] != nil {
+		t.Fatalf("blank unassign left assigned_to=%#v assigned_to_name=%#v, want nil", unassigned["assigned_to"], unassigned["assigned_to_name"])
+	}
 }

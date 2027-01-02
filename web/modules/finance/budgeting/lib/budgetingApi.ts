@@ -50,13 +50,14 @@ export function fetchBudgetVsActual(
   );
 }
 
-interface ProfitLossAccounts {
-  readonly accounts?: readonly { readonly account_id: string; readonly balance: number }[] | null;
+interface TrialBalanceRows {
+  readonly rows?: readonly { readonly account_id: string; readonly balance: number }[] | null;
 }
 
 /**
  * The posted amount per account for each of the first `months` months of
- * `year` (one `getProfitLoss` per month, the current month up to `today`).
+ * `year` (one `getTrialBalance` per month so asset/inventory accounts are
+ * included alongside P&L, the current month up to `today`).
  */
 export async function fetchMonthlyActuals(
   year: number,
@@ -72,8 +73,8 @@ export async function fetchMonthlyActuals(
   });
   const statements = await Promise.all(
     spans.map((m) =>
-      callErpFunction<ProfitLossAccounts>(
-        'getProfitLoss',
+      callErpFunction<TrialBalanceRows>(
+        'getTrialBalance',
         { ...scope, date_from: m.start, date_to: m.end },
         signal,
       ),
@@ -82,7 +83,7 @@ export async function fetchMonthlyActuals(
   const out: Record<string, Record<string, number>> = {};
   spans.forEach((m, i) => {
     const byAccount: Record<string, number> = {};
-    for (const a of statements[i]?.accounts ?? []) {
+    for (const a of statements[i]?.rows ?? []) {
       byAccount[a.account_id] = (byAccount[a.account_id] ?? 0) + numberOf(a.balance);
     }
     out[m.key] = byAccount;

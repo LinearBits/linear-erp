@@ -9,6 +9,8 @@ import { OwedList } from './Leaderboard';
 /** "To pay out": approved, unpaid commission per employee, whenever it was earned. */
 export function PayOutInspector({
   owed,
+  payoutError = null,
+  onRetryPayout,
   rows,
   names,
   money,
@@ -19,6 +21,8 @@ export function PayOutInspector({
   onPayOut,
 }: {
   readonly owed: Pick<ErpResource<unknown>, 'data' | 'error' | 'reload'>;
+  readonly payoutError?: string | null | undefined;
+  readonly onRetryPayout?: (() => void) | undefined;
   readonly rows: readonly SellerRow[];
   readonly names: ReadonlyMap<string, string>;
   readonly money: (value: number) => string;
@@ -50,6 +54,20 @@ export function PayOutInspector({
           onRetry={owed.reload}
         />
       )}
+      {payoutError &&
+        (onRetryPayout ? (
+          <LoadFailed
+            quiet
+            className="m-1.5"
+            what="payout settings"
+            error={payoutError}
+            onRetry={onRetryPayout}
+          />
+        ) : (
+          <p role="alert" className={cn(chromeText.sm, 'm-1.5 text-bad')}>
+            {`Could not load payout settings. ${payoutError}`}
+          </p>
+        ))}
       {incomplete && (
         <p role="alert" className={cn(chromeText.sm, 'p-1.5 text-warn')}>
           Only part of the approved history is available. Open Approved entries to review the full

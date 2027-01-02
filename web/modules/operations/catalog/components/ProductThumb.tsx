@@ -2,9 +2,12 @@ import { hueForName } from '@linearbits/sdk';
 import { cn } from '@linearbits/sdk/ui';
 import { monogram } from '@erp/kit/supplyStock';
 
+const DISPLAYABLE_IMAGE_URL = /^(?:https?:\/\/|\/|data:image\/|blob:)/i;
+
 /**
  * A product's picture filling its frame, or a monogram on the name's hue when
- * it has none. The caller sizes and clips the frame.
+ * it has none (or carries a non-URL placeholder token like `default:product/apparel`).
+ * The caller sizes and clips the frame.
  */
 export function ProductThumb({
   name,
@@ -18,10 +21,11 @@ export function ProductThumb({
   /** Grows the picture slightly while a `group` ancestor is hovered. */
   readonly zoomOnHover?: boolean | undefined;
 }) {
-  if (image) {
+  const src = image.trim();
+  if (src && DISPLAYABLE_IMAGE_URL.test(src)) {
     return (
       <img
-        src={image}
+        src={src}
         alt=""
         loading="lazy"
         className={cn(

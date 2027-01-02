@@ -397,13 +397,14 @@ type stubAuthServiceForFunctions struct {
 	lastSetupEmailUser         *types.User
 	// lastPINChange is the target, current PIN and new PIN of the last change.
 	lastPINChange [3]string
+	pinDirectErr  error
 }
 
 func (s *stubAuthServiceForFunctions) CreateUserWithDetails(
 	_ context.Context,
 	req types.CreateUserWithDetailsRequest,
 ) (*types.User, error) {
-	return &types.User{ID: "new-user", Email: req.Email, FullName: req.FullName}, nil
+	return &types.User{ID: "new-user", EmployeeID: "emp-new-user", Email: req.Email, FullName: req.FullName}, nil
 }
 
 func (s *stubAuthServiceForFunctions) UpdatePosStaff(
@@ -627,7 +628,7 @@ func (s *stubAuthServiceForFunctions) RevokeUserRoles(
 
 func (s *stubAuthServiceForFunctions) ChangeEmployeePINDirect(_ context.Context, employeeID, currentPIN, newPIN string) error {
 	s.lastPINChange = [3]string{employeeID, currentPIN, newPIN}
-	return nil
+	return s.pinDirectErr
 }
 
 func (s *stubAuthServiceForFunctions) TrackSession(

@@ -194,7 +194,10 @@ func (s *ImportService) Create(ctx context.Context, in NewImport) (ImportRun, er
 		}
 		return err
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	return s.describe(ctx, out)
 }
 
 func checkMatching(entity, onMatch, field string) error {

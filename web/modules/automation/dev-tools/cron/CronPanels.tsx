@@ -184,11 +184,9 @@ export function ExpressionActions({
           Expression
         </button>
         <button
-          tabIndex={deployTzMismatch ? -1 : 0}
+          tabIndex={0}
           className={`copy-btn ${copied === 'line' ? 'is-done' : ''}`}
           type="button"
-          disabled={deployTzMismatch}
-          title={deployTzMismatch ? `Deploy timezone is ${deployTz}` : undefined}
           onClick={onCopyLine}
         >
           <CopyIcon done={copied === 'line'} />

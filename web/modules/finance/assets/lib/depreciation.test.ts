@@ -28,6 +28,9 @@ describe('monthly depreciation charge', () => {
     expect(monthlyCharge('straight_line', 100, 200, 12, 0, 0)).toBeNull();
     expect(monthlyCharge('straight_line', 100, 0, 0, 0, 0)).toBeNull();
     expect(monthlyCharge('sum_of_years', 100, 0, 12, 0, 0)).toBeNull();
+    expect(monthlyCharge('straight_line', 1, 0, 300, 0, 0, 2)).toBeNull();
+    expect(monthlyCharge('straight_line', 1.5, 0, 300, 0, 0, 2)).toBeNull();
+    expect(monthlyCharge('straight_line', 1, 0.999, 1, 0, 0, 2)).toBeNull();
   });
 });
 

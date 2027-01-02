@@ -406,6 +406,9 @@ describe('ProductDetailPage', () => {
       expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:history:p1'),
     );
     expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:detail:p1');
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:packs:p1');
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:grid:');
+    expect(invalidateErpResources).toHaveBeenCalledWith('entity:Product:count:');
   });
 
   it('offers no rollback of a rollback, nor to a role that may not edit products', () => {

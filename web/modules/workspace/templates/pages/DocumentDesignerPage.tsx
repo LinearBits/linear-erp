@@ -128,8 +128,13 @@ export default function DocumentDesignerPage() {
   // first answer can be a remembered copy: a newer one replaces it until
   // something is typed. A re-read after saving leaves the editor alone.
   useEffect(() => {
+    if (!templateId) {
+      if (loadedFor) setLoadedFor('');
+      if (version !== undefined) setVersion(undefined);
+      return;
+    }
     const row = loaded.data;
-    if (!row || !templateId) return;
+    if (!row) return;
     const newer = Date.parse(versionOf(row) ?? '') > Date.parse(version ?? '');
     if (loadedFor === templateId && (edited || !newer)) return;
     const opened: Snapshot = {
@@ -262,7 +267,6 @@ export default function DocumentDesignerPage() {
     if (!ready || saving.current || !can('templates:create')) return;
     setTemplateParam(null, { resets: ['from'] });
     setLoadedFor(templateId);
-    setVersion(undefined);
     setName(`${name.trim() || NEW_NAME} (copy)`);
     setBase({ name: NEW_NAME, category, content: STARTER });
   };

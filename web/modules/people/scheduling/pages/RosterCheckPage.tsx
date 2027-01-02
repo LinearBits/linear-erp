@@ -18,6 +18,7 @@ import { RosterCoverSheet } from '../components/RosterCoverSheet';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
 import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, noMatchesEmpty, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { NewButton } from '@erp/components/NewButton';
 import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
@@ -126,12 +127,6 @@ export default function RosterCheckPage() {
   const checkError = check.lastError ?? check.error;
   const scheduleError = schedules.lastError ?? schedules.error;
   const ready = Boolean(check.data && !check.loading && !checkError && !scheduleError);
-  const canOpenCover =
-    canSeeShifts &&
-    ready &&
-    check.data?.violations.some(
-      (v) => v.employee_id === coverHolder && shiftToCover(v) === coverFor,
-    );
   const matches = matchTerms(query);
   const violations = (check.data?.violations ?? []).filter(
     (v) => (!rule || rule === v.rule) && matches(names.get(v.employee_id) || v.employee_id),
@@ -205,11 +200,22 @@ export default function RosterCheckPage() {
       title="Roster check"
       description="Rest, hours and leave across a schedule, and who can cover a shift."
       actions={
-        <RefreshButton
-          loading={check.loading || schedules.loading}
-          onClick={refresh}
-          updatedAt={check.updatedAt}
-        />
+        <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'scheduling.roster_policy',
+              title: 'Roster policy',
+            }}
+          >
+            Roster policy flow
+          </LogicFlowButton>
+          <RefreshButton
+            loading={check.loading || schedules.loading}
+            onClick={refresh}
+            updatedAt={check.updatedAt}
+          />
+        </>
       }
     >
       <ErpStack>
@@ -470,7 +476,7 @@ export default function RosterCheckPage() {
           </>
         )}
       </ErpStack>
-      {coverFor && canOpenCover && (
+      {coverFor && canSeeShifts && (
         <RosterCoverSheet
           key={`${scheduleId}:${coverFor}:${rest}:${week}`}
           coverFor={coverFor}
@@ -478,7 +484,7 @@ export default function RosterCheckPage() {
           scheduleId={scheduleId}
           rules={rules}
           keyPrefix={`${CHECK_KEY}:cover:${coverFor}:${rest}:${week}`}
-          mayAssign={mayAssign && ready}
+          mayAssign={mayAssign && !checkError && !scheduleError}
           onClose={() => setCoverFor(null)}
         />
       )}

@@ -86,6 +86,7 @@ describe('OrderBills', () => {
     fireEvent.change(screen.getByLabelText('Supplier invoice number'), {
       target: { value: ' INV-9 ' },
     });
+    fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-31' } });
     fireEvent.click(screen.getByRole('button', { name: 'Issue the bills' }));
     await waitFor(() =>
@@ -94,6 +95,7 @@ describe('OrderBills', () => {
         expect.objectContaining({
           purchase_order_id: 'billed',
           supplier_invoice_ref: 'INV-9',
+          invoice_date: '2026-12-01',
           due_at: '2026-12-31',
           total: 15,
         }),
@@ -176,5 +178,20 @@ describe('OrderBills', () => {
     serve([], []);
     renderBills('empty');
     expect(await screen.findByText(/nothing to bill/)).toBeTruthy();
+  });
+
+  it('rejects non-finite invoice totals such as Infinity', async () => {
+    serve(
+      [{ id: 'r1', receipt_number: 'GRN-1' }],
+      [{ id: 'bill-r1', status: 'draft', total: 10 }],
+    );
+    renderBills('inf');
+    fireEvent.change(await screen.findByLabelText('Supplier invoice number'), {
+      target: { value: 'INV-1' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Invoice total/), { target: { value: '1e309' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Issue the bills' }));
+    expect(await screen.findByText("Enter the total on the supplier's invoice.")).toBeTruthy();
+    expect(api.callErpFunction).not.toHaveBeenCalledWith('billPurchaseOrder', expect.anything());
   });
 });

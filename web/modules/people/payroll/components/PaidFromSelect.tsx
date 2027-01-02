@@ -32,12 +32,14 @@ export function PaidFromSelect({
   value,
   onChange,
   required = false,
+  disabled = false,
   blank = 'Choose an account…',
 }: {
   readonly accounts: ErpResource<EntityPage>;
   readonly value: string;
   readonly onChange: (id: string) => void;
   readonly required?: boolean;
+  readonly disabled?: boolean;
   /** What leaving it unset says. */
   readonly blank?: string;
 }) {
@@ -48,6 +50,7 @@ export function PaidFromSelect({
       name="payment_account_id"
       value={value}
       required={required}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
     >
       <option value="">

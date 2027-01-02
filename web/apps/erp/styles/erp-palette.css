@@ -1,0 +1,198 @@
+/*
+ * Linear ERP chrome paired with Supabase Studio's architectural surfaces:
+ * clean charcoal/white cards, 1px hairline borders, and restrained OKLCH
+ * domain hues (`--eh-*`) for instant category scanning without visual noise.
+ */
+
+/* ── Palette ─────────────────────────────────────────────────────────── */
+
+[data-erp-hue] {
+  --eh: var(--accent);
+  --eh-2: var(--accent-hover, var(--accent));
+  --eh-ink: var(--accent-text, var(--accent));
+  --eh-soft: color-mix(in oklab, var(--eh) 8%, var(--surface-100, var(--surface)));
+  --eh-soft-2: color-mix(in oklab, var(--eh) 14%, var(--surface-100, var(--surface)));
+  --eh-line: color-mix(in oklab, var(--eh) 26%, var(--border-default, var(--border)));
+  --eh-contrast: var(--primary-solid-foreground, oklch(0.99 0 0));
+  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
+}
+
+:root.dark [data-erp-hue] {
+  --eh: var(--accent);
+  --eh-2: var(--accent-hover, var(--accent));
+  --eh-ink: var(--accent-text, var(--accent));
+  --eh-soft: color-mix(in oklab, var(--eh-ink) 11%, var(--surface-100, var(--surface)));
+  --eh-soft-2: color-mix(in oklab, var(--eh-ink) 18%, var(--surface-100, var(--surface)));
+  --eh-line: color-mix(in oklab, var(--eh-ink) 28%, var(--border-default, var(--border)));
+  --eh-contrast: oklch(0.985 0.004 250);
+  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
+}
+
+/* Light-mode architectural domain palette. */
+[data-erp-hue='indigo'] {
+  --eh: oklch(0.51 0.185 264);
+  --eh-2: oklch(0.45 0.195 278);
+  --eh-ink: oklch(0.44 0.175 264);
+}
+[data-erp-hue='orange'] {
+  --eh: oklch(0.57 0.165 44);
+  --eh-2: oklch(0.51 0.17 32);
+  --eh-ink: oklch(0.49 0.155 44);
+}
+[data-erp-hue='rose'] {
+  --eh: oklch(0.54 0.175 14);
+  --eh-2: oklch(0.48 0.185 356);
+  --eh-ink: oklch(0.47 0.165 14);
+}
+[data-erp-hue='emerald'] {
+  --eh: oklch(0.52 0.145 156);
+  --eh-2: oklch(0.46 0.135 166);
+  --eh-ink: oklch(0.43 0.135 156);
+}
+[data-erp-hue='violet'] {
+  --eh: oklch(0.52 0.185 294);
+  --eh-2: oklch(0.46 0.195 306);
+  --eh-ink: oklch(0.45 0.175 294);
+}
+[data-erp-hue='sky'] {
+  --eh: oklch(0.54 0.145 232);
+  --eh-2: oklch(0.48 0.155 246);
+  --eh-ink: oklch(0.45 0.135 232);
+}
+[data-erp-hue='teal'] {
+  --eh: oklch(0.52 0.115 178);
+  --eh-2: oklch(0.46 0.11 192);
+  --eh-ink: oklch(0.43 0.105 178);
+}
+[data-erp-hue='slate'] {
+  --eh: oklch(0.47 0.03 255);
+  --eh-2: oklch(0.41 0.035 258);
+  --eh-ink: oklch(0.44 0.035 255);
+}
+[data-erp-hue='amber'] {
+  --eh: oklch(0.58 0.145 72);
+  --eh-2: oklch(0.52 0.15 58);
+  --eh-ink: oklch(0.47 0.13 68);
+}
+[data-erp-hue='lime'] {
+  --eh: oklch(0.55 0.145 128);
+  --eh-2: oklch(0.49 0.14 138);
+  --eh-ink: oklch(0.44 0.13 128);
+}
+[data-erp-hue='cyan'] {
+  --eh: oklch(0.54 0.12 206);
+  --eh-2: oklch(0.48 0.125 218);
+  --eh-ink: oklch(0.44 0.115 206);
+}
+[data-erp-hue='fuchsia'] {
+  --eh: oklch(0.54 0.185 328);
+  --eh-2: oklch(0.48 0.19 342);
+  --eh-ink: oklch(0.46 0.175 328);
+}
+
+/* Dark-mode calibrated domain ink and matching gradient fills. */
+:root.dark [data-erp-hue='indigo'] {
+  --eh: oklch(0.55 0.175 264);
+  --eh-2: oklch(0.49 0.185 278);
+  --eh-ink: oklch(0.78 0.13 264);
+}
+:root.dark [data-erp-hue='orange'] {
+  --eh: oklch(0.58 0.16 44);
+  --eh-2: oklch(0.52 0.165 32);
+  --eh-ink: oklch(0.79 0.135 48);
+}
+:root.dark [data-erp-hue='rose'] {
+  --eh: oklch(0.56 0.17 14);
+  --eh-2: oklch(0.5 0.18 356);
+  --eh-ink: oklch(0.78 0.135 14);
+}
+:root.dark [data-erp-hue='emerald'] {
+  --eh: oklch(0.54 0.14 156);
+  --eh-2: oklch(0.48 0.135 166);
+  --eh-ink: oklch(0.79 0.135 156);
+}
+:root.dark [data-erp-hue='violet'] {
+  --eh: oklch(0.55 0.175 294);
+  --eh-2: oklch(0.49 0.185 306);
+  --eh-ink: oklch(0.79 0.125 294);
+}
+:root.dark [data-erp-hue='sky'] {
+  --eh: oklch(0.55 0.145 232);
+  --eh-2: oklch(0.49 0.155 246);
+  --eh-ink: oklch(0.79 0.12 228);
+}
+:root.dark [data-erp-hue='teal'] {
+  --eh: oklch(0.55 0.12 178);
+  --eh-2: oklch(0.49 0.115 192);
+  --eh-ink: oklch(0.79 0.11 178);
+}
+:root.dark [data-erp-hue='slate'] {
+  --eh: oklch(0.47 0.035 255);
+  --eh-2: oklch(0.4 0.04 258);
+  --eh-ink: oklch(0.8 0.025 250);
+}
+:root.dark [data-erp-hue='amber'] {
+  --eh: oklch(0.58 0.14 72);
+  --eh-2: oklch(0.52 0.145 58);
+  --eh-ink: oklch(0.81 0.135 76);
+}
+:root.dark [data-erp-hue='lime'] {
+  --eh: oklch(0.55 0.14 128);
+  --eh-2: oklch(0.49 0.135 138);
+  --eh-ink: oklch(0.81 0.135 130);
+}
+:root.dark [data-erp-hue='cyan'] {
+  --eh: oklch(0.55 0.125 206);
+  --eh-2: oklch(0.49 0.13 218);
+  --eh-ink: oklch(0.8 0.115 204);
+}
+:root.dark [data-erp-hue='fuchsia'] {
+  --eh: oklch(0.56 0.175 328);
+  --eh-2: oklch(0.5 0.185 342);
+  --eh-ink: oklch(0.79 0.135 328);
+}
+
+/* Keep the SDK hues in Learn and Jobs. ERP menus and sheets can portal outside the frame. */
+:root:has(.erp-app, .erp-platform, .erp-public-header) {
+  --erp-green-ink: oklch(0.44 0.111 154);
+  --erp-blue-ink: oklch(0.45 0.15 252);
+  --erp-yellow-ink: oklch(0.44 0.095 83);
+
+  &.dark {
+    --erp-green-ink: oklch(0.805 0.15 154);
+    --erp-blue-ink: oklch(0.8 0.114 249);
+    --erp-yellow-ink: oklch(0.875 0.164 95);
+  }
+
+  & [data-erp-hue]:not([data-tone='good'], [data-tone='warn'], [data-tone='bad']) {
+    &[data-erp-hue='emerald'],
+    &[data-erp-hue='teal'],
+    &[data-erp-hue='lime'],
+    &[data-erp-hue='rose'] {
+      --eh: oklch(0.515 0.125 154);
+      --eh-2: oklch(0.445 0.11 154);
+      --eh-ink: var(--erp-green-ink);
+      --eh-contrast: oklch(0.985 0 0);
+    }
+
+    &[data-erp-hue='indigo'],
+    &[data-erp-hue='sky'],
+    &[data-erp-hue='cyan'],
+    &[data-erp-hue='slate'] {
+      --eh: oklch(0.535 0.164 252);
+      --eh-2: oklch(0.46 0.15 252);
+      --eh-ink: var(--erp-blue-ink);
+      --eh-contrast: oklch(0.985 0 0);
+    }
+
+    &[data-erp-hue='amber'],
+    &[data-erp-hue='orange'],
+    &[data-erp-hue='violet'],
+    &[data-erp-hue='fuchsia'] {
+      --eh: oklch(0.86 0.166 94);
+      --eh-2: oklch(0.775 0.151 86);
+      --eh-ink: var(--erp-yellow-ink);
+      --eh-contrast: oklch(0.245 0.048 79);
+    }
+  }
+}

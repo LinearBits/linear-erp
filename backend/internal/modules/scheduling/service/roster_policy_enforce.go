@@ -61,7 +61,7 @@ func ownRuleBreaches(ctx context.Context, port plugincaps.CRUDPort, schedule map
 		stored, shifts := []WorkShift(nil), byEmployee[employeeID]
 		answer := ask(shifts)
 		if !answer.own {
-			return nil, nil
+			continue
 		}
 		// The shifts around may change what the rule is asked, a night shift
 		// among them for one, and with it how far around it looks.

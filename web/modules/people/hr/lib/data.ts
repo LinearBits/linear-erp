@@ -1,3 +1,4 @@
+import { localDayStart } from '@erp/kit/days';
 import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import {
@@ -281,6 +282,11 @@ export async function loadLeaveByStatus(
   since: string | null,
   signal: AbortSignal,
 ): Promise<LeaveWithReasons> {
+  const sinceBoundary = since
+    ? since.includes('T')
+      ? since
+      : localDayStart(since)
+    : null;
   const page = await listAll(
     'LeaveRequest',
     {
@@ -288,7 +294,7 @@ export async function loadLeaveByStatus(
       fields: [...LEAVE_FIELDS, 'reason', 'rejection_reason', 'updated_at'],
       filter: {
         status: statuses.length === 1 ? statuses[0] : { $in: [...statuses] },
-        ...(since ? { updated_at: { $gte: since } } : {}),
+        ...(sinceBoundary ? { updated_at: { $gte: sinceBoundary } } : {}),
       },
       signal,
     },

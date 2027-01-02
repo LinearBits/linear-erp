@@ -79,6 +79,7 @@ func LookupExistingSale(ctx context.Context, repo plugincaps.CRUDPort, p Params)
 func RequestHash(req types.ProcessSaleRequest) (string, error) {
 	req.QueuedAt = nil
 	req.DiscountApprovalToken = ""
+	req.TaxExemptApprovalToken = ""
 	req.GiftCardTokens = nil
 	for _, raw := range []*json.RawMessage{&req.SplitPayments, &req.AppliedPromos, &req.GiftCards} {
 		canonical, err := canonicalRawJSON(*raw)

@@ -177,4 +177,18 @@ describe('price list items', () => {
     expect(matchingItems([desk, lamp], catalog, 'd-1')).toEqual([{ row: desk, index: 0 }]);
     expect(matchingItems([desk, lamp], undefined, 'lamp')).toEqual([]);
   });
+
+  it('preserves variant_name in itemsPayload for saved variant rows', () => {
+    const result = itemsPayload([
+      row({ variantId: 'v1', variantName: 'Large · Blue', productName: 'Shirt' }),
+    ]);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.items[0]).toMatchObject({
+      product_id: 'p1',
+      variant_id: 'v1',
+      variant_name: 'Large · Blue',
+      product_name: 'Shirt',
+    });
+  });
 });

@@ -15,6 +15,7 @@ export function RegisterScreen({
   busy,
   view,
   onView,
+  cartSide = 'left',
   bar,
   above,
   products,
@@ -32,6 +33,7 @@ export function RegisterScreen({
   readonly busy: boolean;
   readonly view: RegisterView;
   readonly onView: (view: RegisterView) => void;
+  readonly cartSide?: 'left' | 'right' | undefined;
   readonly bar: ReactNode;
   /** A strip across the top of the screen (a table and its kitchen tickets). */
   readonly above?: ReactNode;
@@ -50,22 +52,26 @@ export function RegisterScreen({
     cn(
       chromeText.sm,
       focusRing,
-      'flex min-h-12 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-[var(--radius)] border px-3 font-medium',
+      'flex min-h-12 min-w-0 touch-manipulation items-center justify-center gap-2 rounded-[var(--radius)] border px-3 font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none',
       active
-        ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-ink'
+        ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-ink'
         : 'border-edge bg-panel text-ink2',
     );
   return (
     <div
       className="pos-register"
-      data-erp-hue="indigo"
+      data-erp-hue="emerald"
       data-view={view}
+      data-cart-side={cartSide}
       inert={busy}
       aria-busy={busy}
     >
       {bar}
       {above}
       <div className="pos-register__body">
+        <div ref={orderRef} tabIndex={-1} className="pos-register__pane pos-register__order">
+          {order}
+        </div>
         <div
           ref={productsRef}
           tabIndex={-1}
@@ -75,21 +81,8 @@ export function RegisterScreen({
         >
           {products}
         </div>
-        <div ref={orderRef} tabIndex={-1} className="pos-register__pane pos-register__order">
-          {order}
-        </div>
       </div>
       <nav aria-label="Show" className="pos-register__switch">
-        <button
-          tabIndex={0}
-          type="button"
-          aria-pressed={view === 'products'}
-          onClick={() => onView('products')}
-          className={tab(view === 'products')}
-        >
-          <PackageSearchIcon aria-hidden="true" className="size-4 shrink-0" />
-          Products
-        </button>
         <button
           tabIndex={0}
           type="button"
@@ -109,6 +102,16 @@ export function RegisterScreen({
               {amount}
             </strong>
           )}
+        </button>
+        <button
+          tabIndex={0}
+          type="button"
+          aria-pressed={view === 'products'}
+          onClick={() => onView('products')}
+          className={tab(view === 'products')}
+        >
+          <PackageSearchIcon aria-hidden="true" className="size-4 shrink-0" />
+          Products
         </button>
       </nav>
       {children}

@@ -23,6 +23,11 @@ const (
 	maxInstallments = 120
 )
 
+var loanProtectedFields = []string{
+	"status", "outstanding", "approved_by", "approved_at",
+	"paid_out_on", "payment_account_id", "payment_method", "payment_reference", "journal_id",
+}
+
 // LoanConfig wires EmployeeLoan: payroll staff write and edit requests; once
 // a loan is decided it moves only through payroll.
 func (s *Service) LoanConfig() entityplugin.EntityConfigMutator {
@@ -30,33 +35,39 @@ func (s *Service) LoanConfig() entityplugin.EntityConfigMutator {
 		cfg.NoArchivable = true
 		cfg.NoVoidable = true
 		cfg.BeforeCreate = func(ctx context.Context, data map[string]any) error {
+			for _, k := range loanProtectedFields {
+				delete(data, k)
+			}
 			data["status"], data["outstanding"] = types.LoanRequested, 0
 			return s.checkLoan(ctx, data)
 		}
 		cfg.BeforeUpdate = func(ctx context.Context, id string, merged map[string]any) error {
-			if err := s.requireRequestedLoan(ctx, id, "changed"); err != nil {
+			stored, err := s.requireRequestedLoan(ctx, id, "changed")
+			if err != nil {
 				return err
 			}
+			preserveFields(merged, stored, loanProtectedFields...)
 			return s.checkLoan(ctx, merged)
 		}
 		cfg.BeforeDelete = func(ctx context.Context, id string) error {
-			return s.requireRequestedLoan(ctx, id, "deleted")
+			_, err := s.requireRequestedLoan(ctx, id, "deleted")
+			return err
 		}
 	}
 }
 
-func (s *Service) requireRequestedLoan(ctx context.Context, id, verb string) error {
+func (s *Service) requireRequestedLoan(ctx context.Context, id, verb string) (map[string]any, error) {
 	stored, err := s.deps.CRUD.Get(ctx, types.EntityEmployeeLoan, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if stored == nil {
-		return apperr.NotFound(types.EntityEmployeeLoan, id)
+		return nil, apperr.NotFound(types.EntityEmployeeLoan, id)
 	}
 	if status := mapString(stored, "status"); status != types.LoanRequested {
-		return apperr.Conflict("only a loan nobody decided on yet can be " + verb)
+		return nil, apperr.Conflict("only a loan nobody decided on yet can be " + verb)
 	}
-	return nil
+	return stored, nil
 }
 
 // checkLoan validates a loan somebody writes: its employee works for the
@@ -100,7 +111,11 @@ func normalizeLoan(data map[string]any, decimals int) error {
 	if err != nil {
 		return err
 	}
-	if v, ok := conv.AsFloat64(data["installment_amount"]); !ok || v == 0 {
+	rawInst, hasInst := data["installment_amount"]
+	instText, isInstText := rawInst.(string)
+	if !hasInst || rawInst == nil || (isInstText && strings.TrimSpace(instText) == "") {
+		data["installment_amount"] = principal
+	} else if v, ok := conv.AsFloat64(rawInst); ok && v == 0 {
 		data["installment_amount"] = principal
 	}
 	instalment, err := loanAmount(data["installment_amount"], decimals, "the amount taken each month")

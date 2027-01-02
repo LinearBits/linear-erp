@@ -15,6 +15,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { CustomFieldInputs } from '@erp/components/CustomFields';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -133,6 +134,13 @@ export default function NewPurchaseOrderPage() {
       icon={ClipboardListIcon}
       eyebrow="Purchasing"
       title="New purchase order"
+      actions={
+        <LogicFlowButton
+          target={{ kind: 'rule', id: 'purchasing.po_policy', title: 'Purchase order policy' }}
+        >
+          PO policy flow
+        </LogicFlowButton>
+      }
     >
       <form ref={form} onSubmit={(event) => void submit(event)}>
         <fieldset disabled={busy} className="erp-draft-form min-w-0">

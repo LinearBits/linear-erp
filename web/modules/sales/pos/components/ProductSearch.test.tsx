@@ -63,7 +63,7 @@ describe('ProductSearch', () => {
     );
 
     expect(await screen.findByText('Green Tea')).toBeTruthy();
-    expect(screen.getByText(/12 left/)).toBeTruthy();
+    expect(screen.getByText(/In stock · 12/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Green Tea/ }).title).toContain('GT-001');
   });
 
@@ -329,5 +329,78 @@ describe('ProductSearch', () => {
     fireEvent.click(only);
     await waitFor(() => expect(onPick).toHaveBeenCalledTimes(2));
     await screen.findByRole('button', { name: /Tea/ }, { timeout: 2500 });
+  });
+
+  it('shows option count on multi-variant items and keeps search visible while picking a variant', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity) => {
+      if (entity === 'Category') return { items: [{ id: 'c1', name: 'Suits' }], total: 1 };
+      if (entity === 'Product') {
+        return {
+          items: [{ id: 'p-suit', name: 'بدله مارشيملو', price: 1315, status: 'active' }],
+          total: 1,
+        };
+      }
+      if (entity === 'ProductVariant') {
+        return {
+          items: [
+            { id: 'v1', product_id: 'p-suit', name: 'Black / 4', price: 1315, is_active: true },
+            { id: 'v2', product_id: 'p-suit', name: 'Black / 5', price: 1315, is_active: true },
+          ],
+          total: 2,
+        };
+      }
+      return { items: [], total: 0 };
+    });
+
+    render(
+      <ProductSearch
+        onPick={vi.fn()}
+        category=""
+        onCategory={vi.fn()}
+        clearKey={0}
+        scannerReady
+        inCart={new Map([['p-suit', '1']])}
+      />,
+    );
+
+    expect(await screen.findByText('2 options')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /بدله مارشيملو/ }));
+    expect(await screen.findByRole('dialog', { name: /Choose variant/ })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Variants of بدله مارشيملو' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add & keep picking/i })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compact list' }));
+    expect(await screen.findByText('In the order:')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /بدله مارشيملو/ }).textContent).toContain(
+      '2 options',
+    );
+  });
+
+  it('shows a generic Options badge when the variant page slice is incomplete', async () => {
+    vi.mocked(listEntities).mockImplementation(async (entity) => {
+      if (entity === 'Category') return { items: [], total: 0 };
+      if (entity === 'Product') {
+        return {
+          items: [{ id: 'p-suit', name: 'بدله مارشيملو', price: 1315, status: 'active' }],
+          total: 1,
+        };
+      }
+      if (entity === 'ProductVariant') {
+        return {
+          items: [
+            { id: 'v1', product_id: 'p-suit', name: 'Black / 4', price: 1315, is_active: true },
+          ],
+          total: 250,
+        };
+      }
+      return { items: [], total: 0 };
+    });
+
+    render(
+      <ProductSearch onPick={vi.fn()} category="" onCategory={vi.fn()} clearKey={0} scannerReady />,
+    );
+
+    expect(await screen.findByText('Options')).toBeTruthy();
   });
 });

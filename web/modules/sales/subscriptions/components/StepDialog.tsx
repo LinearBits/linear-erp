@@ -83,6 +83,7 @@ export function StepDialog({
             <TextArea
               placeholder="Closed for the season, starts again in the spring."
               rows={3}
+              disabled={busy}
               value={reason}
               onChange={(e) => {
                 setReason(e.target.value);

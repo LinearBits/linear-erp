@@ -25,6 +25,7 @@ import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/HubParts';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -53,7 +54,7 @@ import { errorText } from '../components/shared';
 const REQUESTS = erpModulePath('returns', 'rma-requests');
 const LINK = 'rounded text-[var(--eh-ink,var(--accent))] hover:underline';
 /** What settling a request changes, for the screens that show it. */
-const TOUCHED = ['Invoice', 'Return', 'Payment', 'SalesOrder', 'Customer', 'Sale', 'Stock'];
+const TOUCHED = ['Invoice', 'Return', 'Payment', 'SalesOrder', 'Customer', 'Sale', 'Stock', 'RmaItem'];
 
 const str = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
@@ -119,6 +120,7 @@ export default function ReturnRequestPage() {
     setOpen(null);
     setError(null);
     invalidateErpResources('entity:RmaRequest:');
+    invalidateErpResources('entity:RmaItem:');
   };
 
   const run = async (action: ErpEntityAction, reason = '') => {
@@ -231,7 +233,7 @@ export default function ReturnRequestPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <Link
           to={REQUESTS}
           className={cn(
@@ -421,8 +423,23 @@ function Facts({ row, children }: { readonly row: ErpRecord; readonly children: 
       </Fact>
       {policy && (
         <Fact label="Return policy">
-          {policy.label}
-          {policy.reason ? ` — ${policy.reason}` : ''}
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              {policy.label}
+              {policy.reason ? ` — ${policy.reason}` : ''}
+            </span>
+            <LogicFlowInlineLink
+              target={{
+                kind: 'rule',
+                id: 'rma.eligibility_policy',
+                title: 'Return eligibility policy',
+                entityType: 'RmaRequest',
+                entityId: typeof row['id'] === 'string' ? row['id'] : undefined,
+              }}
+            >
+              View rule flow
+            </LogicFlowInlineLink>
+          </span>
         </Fact>
       )}
       {str(row['rejection_reason']) && (

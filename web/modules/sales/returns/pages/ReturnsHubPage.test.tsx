@@ -316,6 +316,7 @@ describe('ReturnsHubPage', () => {
   it('shows the figures, the RMA board, and the latest returns with their days', () => {
     render(page());
     expect(screen.getByLabelText('Returns figures')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^New RMA/ })).toHaveLength(1);
     const card = document.querySelector('[data-board-card="q1"]');
     expect(card?.textContent).toContain('RMA-1');
     expect(card?.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-28');
@@ -323,7 +324,7 @@ describe('ReturnsHubPage', () => {
     expect(latest.querySelector('time')?.getAttribute('dateTime')).toBe('2026-11-27');
     expect(screen.getByText(/^Updated/)).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: 'New RMA request' }).getAttribute('aria-keyshortcuts'),
+      screen.getByRole('button', { name: 'New RMA request' }).getAttribute('aria-keyshortcuts'),
     ).toBe('n');
   });
 

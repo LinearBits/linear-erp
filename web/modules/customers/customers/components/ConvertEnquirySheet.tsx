@@ -96,7 +96,13 @@ export function ConvertEnquirySheet({
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-4">
+      <form
+        id={formId}
+        noValidate
+        inert={busy}
+        onSubmit={(e) => void submit(e)}
+        className="flex flex-col gap-4"
+      >
         {error && <ErpFormError>{error}</ErpFormError>}
         {!known && likely.error && (
           <LoadFailed

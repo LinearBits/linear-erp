@@ -161,7 +161,8 @@ func (f *fakeRoles) EnsureUserRole(ctx context.Context, userID, roleType, tenant
 // settings.
 type fakeTenants struct {
 	plugincaps.SystemLookupPort
-	getTenant func(ctx context.Context, tenantID string) (map[string]any, error)
+	getTenant     func(ctx context.Context, tenantID string) (map[string]any, error)
+	listCompanies func(ctx context.Context, tenantID string, limit, offset int32) ([]map[string]any, int64, error)
 }
 
 func (f *fakeTenants) GetTenant(ctx context.Context, tenantID string) (map[string]any, error) {
@@ -169,6 +170,13 @@ func (f *fakeTenants) GetTenant(ctx context.Context, tenantID string) (map[strin
 		return nil, nil
 	}
 	return f.getTenant(ctx, tenantID)
+}
+
+func (f *fakeTenants) ListCompanies(ctx context.Context, tenantID string, limit, offset int32) ([]map[string]any, int64, error) {
+	if f.listCompanies == nil {
+		return nil, 0, nil
+	}
+	return f.listCompanies(ctx, tenantID, limit, offset)
 }
 
 // mfaEnforcementUsers returns a user repository whose tenants' MFA policy is

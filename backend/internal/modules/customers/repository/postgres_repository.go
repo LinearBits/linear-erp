@@ -202,7 +202,7 @@ func (r *PostgresRepository) AcquireCreditIdempotencyLock(
 		return apperr.Wrap("customer acquire credit idempotency lock resolve scope", err)
 	}
 	key := tenantID + "|" + companyID + "|" + refType + "|" + refID
-	_, err := r.Querier(ctx).Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, key)
+	_, err := r.Querier(ctx).Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, key)
 	if err != nil {
 		return apperr.Wrap("customer acquire credit idempotency lock", err)
 	}

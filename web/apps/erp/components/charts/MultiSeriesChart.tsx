@@ -179,17 +179,32 @@ export function MultiSeriesChart({
           )}
 
           {useInteractiveCanvas ? (
-            <UPlotSeriesCanvas
-              labels={labels}
-              series={visible.map((s) => ({
-                label: s.label,
-                stroke: s.color,
-                values: s.values,
-              }))}
-              height={176}
-              ariaLabel={title}
-              formatAxis={formatAxis}
-            />
+            <>
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                {ticks.map((tick) => (
+                  <span
+                    key={tick.value}
+                    className={cn(
+                      'absolute inset-x-0 border-t',
+                      tick.value === 0 ? 'border-edge2' : 'border-dashed border-edge',
+                    )}
+                    style={{ top: `${tick.y}%` }}
+                  />
+                ))}
+              </div>
+              <UPlotSeriesCanvas
+                bare
+                labels={labels}
+                series={visible.map((s) => ({
+                  label: s.label,
+                  stroke: s.color,
+                  values: s.values,
+                }))}
+                yDomain={[-(6 / 86) * maxValue, (94 / 86) * maxValue]}
+                ariaLabel={title}
+                formatAxis={formatAxis}
+              />
+            </>
           ) : (
             <svg
               role="img"

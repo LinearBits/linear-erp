@@ -1,7 +1,6 @@
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import {
-  Building2Icon,
-  ChevronsUpDownIcon,
+  KeyboardIcon,
   LockIcon,
   PinIcon,
   ServerCogIcon,
@@ -13,8 +12,6 @@ import {
   chromeText,
   cn,
   focusRing,
-  INPUT_CLS,
-  RADIUS_CTRL,
   SidebarGroup,
   SidebarRowIcon,
   SidebarRowLabel,
@@ -22,41 +19,19 @@ import {
   SidebarTooltip,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
+import { isPlainLeftClick } from '@/lib/navigation/plainLeftClick';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
-import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { hueForCategory, hueForName, initialsOf } from '@linearbits/sdk';
+import { erpModulePath } from '@erp/erpPaths';
+import { hueForCategory } from '@linearbits/sdk';
 import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
-import {
-  erpPrefsScopeKey,
-  updateErpPrefs,
-  useErpPrefs,
-  withPinToggled,
-} from '@erp/hooks/useErpPrefs';
-import {
-  useErpBootstrap,
-  useErpCan,
-  useErpCompany,
-  useErpSession,
-} from '@erp/hooks/useErpSession';
-import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
-import { useErpCurrentWorkspace, useErpWorkspaces } from '@erp/hooks/useErpWorkspaces';
-import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
+import { updateErpPrefs, withPinToggled } from '@erp/hooks/useErpPrefs';
+import { getErpWsConnected, subscribeErpWsStatus } from '@erp/hooks/erpEvents';
+import { useErpBootstrap, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
+import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
-import { isModuleInProductMode } from '@/lib/navigation/productMode';
-import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
-import {
-  moduleAppRoot,
-  moduleScreens,
-  resolveModuleScreenHref,
-  savedScreenAvailable,
-  savedScreenContext,
-} from './screens';
-
-function normalizePath(path: string): string {
-  const clean = path.split(/[?#]/)[0] ?? '/';
-  if (clean.length > 1 && clean.endsWith('/')) return clean.slice(0, -1);
-  return clean || '/';
-}
+import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
+import { normalizePath, useSavedScreens } from './ErpScreenHistory';
+import { moduleAppRoot, moduleScreens, resolveModuleScreenHref } from './screens';
 
 function isHrefActive(currentPath: string, href: string, exact = false): boolean {
   const cur = normalizePath(currentPath);
@@ -137,13 +112,7 @@ export function UnifiedLink({
       aria-current={active ? 'page' : undefined}
       data-context={context && !active ? '' : undefined}
       onClick={(event) => {
-        if (
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.shiftKey &&
-          !event.altKey &&
-          event.button === 0
-        ) {
+        if (isPlainLeftClick(event)) {
           event.preventDefault();
           onSelect(href);
         }
@@ -199,102 +168,6 @@ export function RailLink({
         ) : null}
       </UnifiedLink>
     </SidebarTooltip>
-  );
-}
-
-export function WorkspaceSwitcher({
-  collapsed,
-  showTooltips = collapsed,
-  onSelect,
-}: {
-  readonly collapsed: boolean;
-  readonly showTooltips?: boolean | undefined;
-  readonly onSelect: (href: string) => void;
-}) {
-  const session = useErpSession();
-  const directory = useErpWorkspaces({ background: true });
-  const bootstrap = useErpBootstrap();
-  const workspace = useErpCurrentWorkspace();
-  const activeCompany = useErpCompany();
-  const roles = sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role);
-  const role = roles.length > 1 ? `${roles[0]} +${roles.length - 1}` : roles[0];
-
-  const isPersonal = session.status !== 'ready';
-  const tenantName = workspace?.tenantName ?? 'Workspace';
-  const name = isPersonal ? 'Select workspace' : (activeCompany?.name ?? tenantName);
-  const subtitle = isPersonal
-    ? directory.data?.workspaces.length
-      ? `${directory.data.workspaces.length} company ${directory.data.workspaces.length === 1 ? 'workspace' : 'workspaces'}`
-      : 'Personal workspace'
-    : [role ?? '', activeCompany?.name ? tenantName : ''].filter(Boolean).join(' · ');
-  const companies = bootstrap.data?.companies ?? [];
-  const companyId = (!isPersonal && session.selection.companyId) || bootstrap.data?.companyId || '';
-
-  return (
-    <div className="erp-rail__identity flex shrink-0 flex-col gap-1.5 border-b border-border-default">
-      <SidebarTooltip label={`${name} — Switch workspace`} enabled={showTooltips}>
-        <a
-          href={ERP_PATHS.workspaces}
-          onClick={(e) => {
-            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-              e.preventDefault();
-              onSelect(ERP_PATHS.workspaces);
-            }
-          }}
-          className={cn(
-            focusRing,
-            RADIUS_CTRL,
-            'erp-rail__workspace flex w-full min-w-0 items-center gap-2 text-start transition-colors hover:bg-surface-200',
-            collapsed
-              ? 'justify-center px-0'
-              : 'rounded-lg border border-border-muted bg-surface-100 px-2 py-1.5',
-          )}
-          aria-label={`Workspace: ${name}. Switch workspace`}
-        >
-          <span
-            aria-hidden="true"
-            data-erp-hue={isPersonal ? 'cyan' : hueForName(name)}
-            className={cn(chromeText.xs, 'erp-chip size-7 shrink-0 font-bold')}
-          >
-            {isPersonal ? <Building2Icon className="size-3.5" /> : initialsOf(name)}
-          </span>
-          {!collapsed && (
-            <>
-              <span className="min-w-0 flex-1">
-                <span className={cn(chromeText.sm, 'block truncate font-semibold text-ink')}>
-                  {name}
-                </span>
-                {subtitle && (
-                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{subtitle}</span>
-                )}
-              </span>
-              <ChevronsUpDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-            </>
-          )}
-        </a>
-      </SidebarTooltip>
-      {!collapsed && !isPersonal && companies.length > 1 && (
-        <label className="px-1">
-          <span className="sr-only">Company</span>
-          <select
-            className={cn(
-              INPUT_CLS,
-              'erp-select erp-rail__company border-border-control bg-field hover:border-border-control-hover',
-            )}
-            value={companyId}
-            onChange={(e) =>
-              directory.open({ tenantId: session.selection.tenantId, companyId: e.target.value })
-            }
-          >
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-    </div>
   );
 }
 
@@ -359,29 +232,6 @@ export function LearnSectionSlot({ children }: { readonly children: ReactNode })
   );
 }
 
-const ROOT_ROUTE_PREFIXES = [
-  '/erp',
-  '/learn',
-  '/jobs',
-  '/admin',
-  '/ext',
-  '/plans',
-  '/home',
-  '/profile',
-  '/account',
-];
-
-function resolvePinnedHref(rawPath: string): string {
-  if (!rawPath.startsWith('/')) return rawPath;
-  if (rawPath === '/') return '/erp';
-  if (
-    ROOT_ROUTE_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`))
-  ) {
-    return rawPath;
-  }
-  return `/erp${rawPath}`;
-}
-
 export function PinnedScreens({
   collapsed,
   showTooltips = collapsed,
@@ -391,29 +241,12 @@ export function PinnedScreens({
   readonly showTooltips?: boolean | undefined;
   readonly onSelect: (href: string) => void;
 }) {
-  const session = useErpSession();
-  const bootstrap = useErpBootstrap();
-  const can = useErpCan();
-  const viewerAccess = useErpViewerAccess();
-  const prefs = useErpPrefs();
-  const enabled = bootstrap.data?.enabledModules;
-  const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
-  const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) => {
-    const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
-    if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod)) return false;
-    if (!bootstrap.data) return true;
-    const pathname = resolvePinnedHref(screen.path).split(/[?#]/, 1)[0] ?? '';
-    return savedScreenAvailable(mod, pathname, can, enabled, viewerAccess.canViewPage);
-  });
-  if (pinned.length === 0) return null;
+  const { entries, scopeKey } = useSavedScreens('pinned');
+  if (!entries.length) return null;
   return (
-    <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed}>
+    <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed} className="erp-nav-pins">
       <ul className="flex flex-col gap-0.5" aria-label="Pinned screens">
-        {pinned.map((screen) => {
-          const module = ERP_MENU.find((m) => m.id === screen.moduleId);
-          if (!module) return null;
-          const href = resolvePinnedHref(screen.path);
-          const context = savedScreenContext(screen, pinned, module.title);
+        {entries.map(({ screen, module, href, context, icon }) => {
           const label = context ? `${screen.label} · ${context}` : screen.label;
           return (
             <li key={screen.path} className="erp-rail__pinned-row group/pin relative">
@@ -427,7 +260,7 @@ export function PinnedScreens({
                   collapsed={collapsed}
                   className={collapsed ? undefined : 'pe-7'}
                 >
-                  <SidebarRowIcon icon={module.icon} />
+                  <SidebarRowIcon icon={icon} />
                   {collapsed ? (
                     <span className="sr-only">{label}</span>
                   ) : context ? (
@@ -459,6 +292,63 @@ export function PinnedScreens({
         })}
       </ul>
     </SidebarGroup>
+  );
+}
+
+/**
+ * Quiet bottom-of-rail dock showing the viewer's active workspace role and a
+ * clickable `g` chord trigger so keyboard navigation is discoverable.
+ */
+export function ErpRailPulse() {
+  const session = useErpSession();
+  const bootstrap = useErpBootstrap();
+  const workspace = useErpCurrentWorkspace();
+  const activeCompany = useErpCompany();
+  const wsConnected = useSyncExternalStore(subscribeErpWsStatus, getErpWsConnected, () => true);
+  const isReady = session.status === 'ready';
+  const roles = isReady
+    ? sessionRoleNames(bootstrap.data?.roles, bootstrap.data?.role ?? workspace?.role)
+    : [];
+  const companySummary =
+    isReady && activeCompany
+      ? workspace?.companies.find((company) => company.id === activeCompany.id)
+      : undefined;
+  const metaParts = [roles[0] ?? 'Workspace', companySummary?.currency].filter(Boolean);
+  const metaLabel = metaParts.join(' · ');
+  const triggerJump = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-2 text-xs text-ink3">
+      <span className="flex min-w-0 items-center gap-1.5" title={metaLabel}>
+        {isReady ? (
+          <span
+            aria-label={wsConnected ? 'Live sync connected' : 'Live sync reconnecting'}
+            title={wsConnected ? 'Live sync connected' : 'Reconnecting live updates…'}
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              wsConnected ? 'bg-ok' : 'bg-warn animate-pulse motion-reduce:animate-none',
+            )}
+          />
+        ) : null}
+        <span className="min-w-0 truncate font-medium text-foreground-light">{metaLabel}</span>
+      </span>
+      <button
+        type="button"
+        tabIndex={0}
+        onClick={triggerJump}
+        aria-label="Open keyboard jump hints"
+        title="Press g to jump between modules"
+        className={cn(
+          focusRing,
+          'inline-flex shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-1.5 py-0.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink pointer-coarse:hidden',
+        )}
+      >
+        <KeyboardIcon aria-hidden="true" className="size-3 shrink-0" />
+        <kbd className="font-mono text-xs leading-none">g</kbd>
+      </button>
+    </div>
   );
 }
 

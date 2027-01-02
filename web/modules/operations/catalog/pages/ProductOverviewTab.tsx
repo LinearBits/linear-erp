@@ -94,6 +94,9 @@ function EditHistoryPanel({ productId }: { readonly productId: string }) {
       invalidateErpResources(`entity:Product:history:${productId}`);
       invalidateErpResources(`entity:Product:detail:${productId}`);
       invalidateErpResources(`entity:Product:stats:${productId}`);
+      invalidateErpResources(`entity:Product:packs:${productId}`);
+      invalidateErpResources('entity:Product:grid:');
+      invalidateErpResources('entity:Product:count:');
       invalidateErpResources(`entity:PriceHistory:product:${productId}`);
       if (target.variant) invalidateErpResources('entity:ProductVariant:');
       toast.push(

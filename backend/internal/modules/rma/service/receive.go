@@ -157,12 +157,22 @@ func checkReceivedParts(item map[string]any, in []receivedPartInput) ([]received
 			return nil, apperr.Validation(fmt.Sprintf("choose the %s serial number(s) of %s that arrived", quantityText(part.Quantity), name))
 		}
 		batched := 0.0
+		seenBatches := map[string]bool{}
 		for _, b := range p.Batches {
-			if b.BatchNumber = strings.TrimSpace(b.BatchNumber); b.BatchNumber == "" || !(b.Quantity > 0) {
+			b.BatchNumber = strings.TrimSpace(b.BatchNumber)
+			if b.BatchNumber == "" || b.Quantity == 0 {
 				continue
 			}
-			batched += b.Quantity
-			part.Batches = append(part.Batches, plugincaps.StockBatch{BatchNumber: b.BatchNumber, Quantity: b.Quantity})
+			if b.Quantity < 0 || !validate.NumericFitsScale(b.Quantity, 10, 4) {
+				return nil, apperr.Validation("enter a valid batch quantity for " + name)
+			}
+			if seenBatches[b.BatchNumber] {
+				return nil, apperr.Validation("batch " + b.BatchNumber + " is listed twice")
+			}
+			seenBatches[b.BatchNumber] = true
+			qty := money.Round(b.Quantity, money.MaxDecimals)
+			batched += qty
+			part.Batches = append(part.Batches, plugincaps.StockBatch{BatchNumber: b.BatchNumber, Quantity: qty})
 		}
 		if len(part.Batches) > 0 && math.Abs(batched-part.Quantity) > quantityEpsilon {
 			return nil, apperr.Validation("the batches of " + name + " must add up to the " + quantityText(part.Quantity) + " that arrived")

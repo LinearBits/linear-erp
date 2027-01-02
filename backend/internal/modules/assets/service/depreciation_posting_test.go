@@ -373,3 +373,70 @@ func TestActivateDepreciationSchedule(t *testing.T) {
 		})
 	}
 }
+
+func TestActivateSchedule_RejectsArchivedAndInvalidStartDate(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	svc, _, port := newPostingTestService(t, time.Date(2026, 3, 15, 0, 0, 0, 0, time.UTC), "active")
+	if _, err := port.Update(ctx, "DepreciationSchedule", "sch-1", map[string]any{"status": "draft"}); err != nil {
+		t.Fatal(err)
+	}
+	archivedSch := map[string]any{
+		"id": "sch-arch", "tenant_id": "t1", "company_id": "c1", "name": "Old",
+		"asset_id": "asset-1", "method": "straight_line", "useful_life_months": 12,
+		"salvage_value": 0.0, "status": "draft", "archived": true,
+	}
+	if err := svc.ActivateDepreciationSchedule(ctx, archivedSch); err == nil {
+		t.Fatal("archived schedule must not activate")
+	}
+	if _, err := port.Update(ctx, "FixedAsset", "asset-1", map[string]any{"archived": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ActivateDepreciationSchedule(ctx, map[string]any{
+		"id": "sch-2", "tenant_id": "t1", "company_id": "c1", "name": "Laptop",
+		"asset_id": "asset-1", "method": "straight_line", "useful_life_months": 12,
+		"salvage_value": 0.0, "status": "draft",
+	}); err == nil {
+		t.Fatal("schedule on archived asset must not activate")
+	}
+	if _, err := port.Update(ctx, "FixedAsset", "asset-1", map[string]any{"archived": false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ActivateDepreciationSchedule(ctx, map[string]any{
+		"id": "sch-3", "tenant_id": "t1", "company_id": "c1", "name": "Laptop",
+		"asset_id": "asset-1", "method": "straight_line", "useful_life_months": 12,
+		"salvage_value": 0.0, "status": "draft", "start_date": "bad-date",
+	}); err == nil {
+		t.Fatal("invalid start_date must fail activation")
+	}
+}
+
+func TestDepreciateThrough_ClosesExhaustedScheduleAndRoundsCost(t *testing.T) {
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+	svc, _, port := newPostingTestService(t, time.Date(2026, 2, 15, 0, 0, 0, 0, time.UTC), "active")
+	// Prior posted entry on sch-1 already reaches cost (300) -> depreciateThrough closes sch-1 to posted.
+	if _, err := port.Create(ctx, "DepreciationEntry", map[string]any{
+		"id": "dep-done", "tenant_id": "t1", "company_id": "c1", "schedule_id": "sch-1", "asset_id": "asset-1",
+		"period_label": "2026-01", "amount": 300.0, "status": "posted",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.depreciateThrough(ctx, tenant.ResolvedScope{Scope: tenant.Scope{TenantID: "t1", CompanyID: "c1"}}, "sch-1", time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC), 2); err != nil {
+		t.Fatalf("depreciateThrough = %v", err)
+	}
+	sch, _ := port.Get(ctx, "DepreciationSchedule", "sch-1")
+	if sch["status"] != "posted" {
+		t.Fatalf("exhausted schedule status = %v, want posted", sch["status"])
+	}
+
+	// With progress.prior == 0, postPeriod rounds purchase_cost (100.004 -> 100.00) matching salvage 100.0.
+	svc2, _, port2 := newPostingTestService(t, time.Date(2026, 2, 15, 0, 0, 0, 0, time.UTC), "active")
+	if _, err := port2.Update(ctx, "FixedAsset", "asset-1", map[string]any{"purchase_cost": 100.004}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := port2.Update(ctx, "DepreciationSchedule", "sch-1", map[string]any{"salvage_value": 100.0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc2.PostDepreciationEntry(ctx, "sch-1"); err == nil {
+		t.Fatal("sub-cent purchase_cost excess above salvage must fail instead of slipping unrounded into ComputeMonthlyCharge")
+	}
+}

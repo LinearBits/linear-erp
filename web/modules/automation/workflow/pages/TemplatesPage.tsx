@@ -186,6 +186,7 @@ export default function TemplatesPage() {
     try {
       await installTemplate(template);
       invalidateErpResources(TEMPLATES_KEY);
+      invalidateErpResources(INSTALLED_KEY);
       toast.push(`${template.name} installed for every company in the workspace`, 'success');
     } catch (err) {
       toast.push(errorMessage(err, 'Could not install this template.'), 'error');
@@ -523,7 +524,7 @@ export default function TemplatesPage() {
         )}
       </ErpStack>
       {comparing && compared.length === 2 && (
-        <Sheet open title="Compare templates" onClose={() => setComparing(false)}>
+        <Sheet open size="xl" title="Compare templates" onClose={() => setComparing(false)}>
           <ErpGrid min="16rem">
             {compared.map(({ template, needs }) => {
               const values = Object.fromEntries(

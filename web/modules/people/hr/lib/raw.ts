@@ -21,6 +21,11 @@ export function num(value: unknown): number {
 
 export function numOrNull(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
-  const n = num(value);
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
   return Number.isFinite(n) ? n : null;
 }

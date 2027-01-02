@@ -76,7 +76,7 @@ export function KioskFrame({
   useWholeWindow(title, audience);
   useAwake();
   return (
-    <div className="pos-register" data-erp-hue="indigo">
+    <div className="pos-register" data-erp-hue="emerald">
       <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-edge bg-panel px-4 py-2">
         {bar}
       </header>

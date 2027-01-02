@@ -655,3 +655,34 @@ func TestDirectInvoiceBelowMinimumPriceNeedsASupervisor(t *testing.T) {
 		t.Fatalf("an order's invoice was checked at the order: %v", err)
 	}
 }
+
+func TestDirectInvoiceMinimumPrice_ForeignCurrencyUsesDocumentDecimals(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Company", map[string]any{"id": "company-1", "tenant_id": "tenant-1", "currency": "USD"})
+	repo.Seed("Product", map[string]any{
+		"id": "p-kwd", "tenant_id": "tenant-1", "company_id": "company-1", "name": "Gold Pin", "min_price": 100.40,
+	})
+	repo.Seed("Currency", map[string]any{
+		"id": "cur-kwd", "tenant_id": "tenant-1", "code": "KWD", "decimal_places": 3, "is_active": true,
+	})
+	repo.Seed("ExchangeRate", map[string]any{
+		"id": "fx-kwd", "tenant_id": "tenant-1", "company_id": "company-1",
+		"from_currency": "KWD", "to_currency": "USD", "rate": 100.0, "effective_date": "2026-01-01",
+	})
+	crudPort := crud.NewCRUDPort(repo)
+	finRepo := &stubFinanceRepo{entityRepo: crudPort}
+	entityRepo := &stubEntityRepo{CRUDPort: crudPort, finance: finRepo}
+	registry := pluginkit.NewServiceRegistry()
+	svc := newTestService(depstest.Complete(pluginkit.ServiceDeps{CRUD: entityRepo, Registry: registry}), finRepo).(*DefaultService)
+	registry.Register(plugincaps.CapCatalogLookup, plugincaps.NewCRUDCatalogLookup(entityRepo))
+	overridePort(registry, plugincaps.CapTaxCalculation, flatVAT{rate: 14})
+	cashier := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "tenant-1", CompanyID: "company-1", UserID: "actor-1", Role: "cashier"})
+	doc := map[string]any{
+		"tenant_id": "tenant-1", "company_id": "company-1", "customer_id": "c",
+		"currency": "KWD", "invoice_date": "2026-02-01",
+		"items": []map[string]any{{"product_id": "p-kwd", "quantity": 1, "unit_price": 1.004}},
+	}
+	if err := svc.checkSalesInvoiceMinPrice(cashier, doc, invoicekind.Sales); err != nil {
+		t.Fatalf("1.004 KWD (= 100.40 USD) must meet the 100.40 USD floor: %v", err)
+	}
+}

@@ -69,12 +69,19 @@ func newPackFixture(t *testing.T) packFixture {
 		t.Fatal(err)
 	}
 	crudPort := crud.NewCRUDPort(repository.NewPostgresEntityRepository(pool))
-	return packFixture{
+	f := packFixture{
 		pool: pool, host: host, reader: reader,
 		deps:     depstest.Complete(pluginkit.ServiceDeps{CRUD: crudPort, DB: pool, Config: testutil.Config(), TxMgr: postgres.NewTxManager(pool)}),
 		tenantID: tenantID, companyID: companyID,
 		admin: tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, UserID: "pack-admin", Role: "tenant_admin"}),
 	}
+	handler := newPluginsHandler(host, reader, pool, nil, testAuthz)
+	for _, id := range []string{"promotions", "loyalty"} {
+		if w := postToggle(t, handler, id, `{"enabled":false}`, tenant.FromContext(f.admin)); w.Code != http.StatusOK {
+			t.Fatalf("disable %s before applying the pack: %d %s", id, w.Code, w.Body.String())
+		}
+	}
+	return f
 }
 
 // router serves the pack endpoints with modules wired, the edition letting

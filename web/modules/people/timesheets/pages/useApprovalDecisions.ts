@@ -10,6 +10,7 @@ import type { PendingDecision } from './ApprovalDecisionSheet';
 function refresh() {
   invalidateErpResources('entity:Timesheet:');
   invalidateErpResources('entity:TimesheetEntry:');
+  invalidateErpResources('entity:Attendance:not-on-timesheet');
 }
 
 /**

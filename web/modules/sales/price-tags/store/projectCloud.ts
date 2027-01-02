@@ -14,6 +14,7 @@ import type { ProjectDoc, ProjectSummary } from '../lib/types';
 
 const EXTENSION = 'erp-price-tags';
 const INDEX = 'projects.index.v1';
+const PROJECT_READ_LIMIT = 4;
 const cloud = createModuleStateStore(EXTENSION, { localPrefix: 'lb.erp.price-tags.' });
 
 /**
@@ -169,7 +170,7 @@ interface ProjectCloudState {
   readonly localOnly: Map<string, LocalOnlyReason | 'dismissed'>;
   readonly localOnlyListeners: Set<() => void>;
   readonly uploads: Map<string, Upload>;
-  readonly fetching: Set<string>;
+  readonly fetching: Map<string, symbol>;
   readonly lastOpened: Map<string, string>;
 }
 
@@ -181,7 +182,7 @@ function getCloudState(runtime: AppRuntime): ProjectCloudState {
       localOnly: new Map(),
       localOnlyListeners: new Set(),
       uploads: new Map(),
-      fetching: new Set(),
+      fetching: new Map(),
       lastOpened: new Map(),
     };
     rt.onAccountReset(() => {
@@ -455,16 +456,24 @@ function resumeUploads(
   host: CloudProjectHost,
   accountId: string,
   remoteIndex: ProjectSummary[],
+  listedAtStart: ReadonlyMap<string, ProjectSummary>,
   state: ProjectCloudState | null,
 ): void {
-  const listed = (id: string) => host.listProjects(accountId).some((entry) => entry.id === id);
-  for (const id of idList(PENDING_KEY, accountId)) {
-    const doc = listed(id) ? host.load(id, accountId) : null;
-    const remote = remoteIndex.find((entry) => entry.id === id);
+  const pending = idList(PENDING_KEY, accountId);
+  if (!pending.length) return;
+  const byId = new Map(remoteIndex.map((entry) => [entry.id, entry]));
+  for (const id of pending) {
+    const doc = listedAtStart.has(id) ? host.load(id, accountId) : null;
+    const remote = byId.get(id);
     if (!doc) {
       setPending(accountId, id, false);
     } else if (!remote || remote.updatedAt <= doc.meta.updatedAt) {
-      queueUpload(accountId, doc, () => listed(id), state);
+      queueUpload(
+        accountId,
+        doc,
+        () => host.listProjects(accountId).some((entry) => entry.id === id),
+        state,
+      );
     }
   }
 }
@@ -483,32 +492,44 @@ export function hydrateCloudProjects(
     const remoteIndex = host.normalizeIndex(remote);
     rememberCloudIndex(accountId, remoteIndex);
     writeJson(accountLocalKey(CLOUD_SENT_KEY, accountId), JSON.stringify(remoteIndex));
-    resumeUploads(host, accountId, remoteIndex, state);
     const stillSignedIn = () => currentAccountSession().accountId === accountId;
     const listedAtStart = new Map(host.listProjects(accountId).map((entry) => [entry.id, entry]));
+    resumeUploads(host, accountId, remoteIndex, listedAtStart, state);
     const toFetch = remoteIndex.filter((entry) => {
       const local = listedAtStart.get(entry.id);
       const newer = !local || entry.updatedAt > local.updatedAt;
       return newer || host.storedAt(entry.id, accountId) === null;
     });
     if (toFetch.length === 0) return;
-    const fetches = toFetch.map(async (entry) => {
+    // Pause uploads for queued projects too, until the newer cloud copy has been checked.
+    const run = Symbol();
+    for (const entry of toFetch) {
       const key = `${accountId}:${entry.id}`;
-      state.fetching.add(key);
-      const queued = state.uploads.get(key);
-      clearTimeout(queued?.timer);
+      state.fetching.set(key, run);
+      clearTimeout(state.uploads.get(key)?.timer);
+    }
+    const fetchProject = async (entry: ProjectSummary) => {
+      const key = `${accountId}:${entry.id}`;
+      const current = () =>
+        state.fetching.get(key) === run && state.host === host && stillSignedIn();
       let doc: ProjectDoc | null;
       try {
-        doc = host.normalizeDoc(await cloud.readCloud<unknown>(`project.${entry.id}`));
+        if (!current()) return null;
+        const value = await cloud.readCloud<unknown>(`project.${entry.id}`);
+        if (!current()) return null;
+        doc = host.normalizeDoc(value);
       } catch {
         return null;
       } finally {
-        state.fetching.delete(key);
+        if (state.fetching.get(key) === run) state.fetching.delete(key);
       }
-      if (!doc || !stillSignedIn()) return null;
+      if (!doc || doc.meta.id !== entry.id) return null;
       // Deleted here while the fetch was under way: it stays deleted.
-      const listedNow = host.listProjects(accountId).some((listed) => listed.id === entry.id);
-      if (listedAtStart.has(entry.id) && !listedNow) return null;
+      if (
+        listedAtStart.has(entry.id) &&
+        !host.listProjects(accountId).some((listed) => listed.id === entry.id)
+      )
+        return null;
       // The cloud's list can be ahead of its document, so a newer copy held here is kept.
       const held = host.storedAt(entry.id, accountId);
       if (held !== null && doc.meta.updatedAt <= held) {
@@ -528,8 +549,14 @@ export function hydrateCloudProjects(
       }
       if (pending) setPending(accountId, entry.id, false);
       return summaryOf(doc);
-    });
-    void Promise.all(fetches).then((fetched) => {
+    };
+    const fetched: (ProjectSummary | null)[] = [];
+    const entries = toFetch.entries();
+    const worker = async () => {
+      for (const [i, entry] of entries) fetched[i] = await fetchProject(entry);
+    };
+    const size = Math.min(PROJECT_READ_LIMIT, toFetch.length);
+    void Promise.all(Array.from({ length: size }, worker)).then(() => {
       if (!stillSignedIn()) return;
       // A project deleted here since its copy arrived is not listed again.
       const adopted = fetched.filter(

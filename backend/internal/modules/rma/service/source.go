@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -125,7 +126,7 @@ func (s *Service) lessOpenRequests(ctx context.Context, doc *plugincaps.ReturnDo
 		}
 		for _, item := range items {
 			line, known := conv.AsFloat64(item["source_line"])
-			if item["source_line"] == nil || !known || int(line) >= len(doc.Lines) {
+			if item["source_line"] == nil || !known || math.IsNaN(line) || math.Mod(line, 1) != 0 || int(line) < 0 || int(line) >= len(doc.Lines) {
 				continue
 			}
 			l := &doc.Lines[int(line)]
@@ -169,7 +170,11 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 		return nil, apperr.Validation("id must be a UUID")
 	}
 	var out map[string]any
-	err = s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+	source := getRmaSourceRequest{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
+	err = db.WithReadCommittedTx(ctx, s.deps.TxMgr, func(txCtx context.Context, _ db.Tx) error {
+		if err := lockSource(txCtx, plugincaps.ReturnSource{SaleID: source.SaleID, InvoiceID: source.InvoiceID}); err != nil {
+			return err
+		}
 		saved, _, err := s.deps.CRUD.List(txCtx, rmatypes.EntityRmaRequest, companyFilter(txCtx, map[string]any{"id": id}), 1, 0)
 		if err != nil {
 			return err
@@ -177,10 +182,6 @@ func (s *Service) CreateFromDocument(ctx context.Context, req createRmaFromDocum
 		if len(saved) > 0 {
 			out = saved[0]
 			return nil
-		}
-		source := getRmaSourceRequest{SaleID: strings.TrimSpace(req.SaleID), InvoiceID: strings.TrimSpace(req.InvoiceID)}
-		if err := lockSource(txCtx, plugincaps.ReturnSource{SaleID: source.SaleID, InvoiceID: source.InvoiceID}); err != nil {
-			return err
 		}
 		doc, err := s.GetRmaSource(txCtx, source)
 		if err != nil {

@@ -35,8 +35,10 @@ func (p *posStubPool) Query(ctx context.Context, sql string, args ...any) (pgx.R
 func (p *posStubPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	return p.queryRowFn(ctx, sql, args...)
 }
-func (p *posStubPool) Begin(context.Context) (pgx.Tx, error)                  { return nil, pgx.ErrTxClosed }
-func (p *posStubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) { return nil, pgx.ErrTxClosed }
+func (p *posStubPool) Begin(context.Context) (pgx.Tx, error) { return nil, pgx.ErrTxClosed }
+func (p *posStubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return nil, pgx.ErrTxClosed
+}
 
 type posStubRow struct{ fn func(dest ...any) error }
 

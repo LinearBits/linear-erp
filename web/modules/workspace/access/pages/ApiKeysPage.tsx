@@ -5,10 +5,14 @@ import {
   Chip,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
   EmptyState,
   EmptyStatePresentational,
   INPUT_CLS,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { countOf, formatCount } from '@erp/kit/format';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -28,7 +32,7 @@ import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { isKeyExpired, listApiKeys, revokeApiKey, rollApiKey, type ApiKey } from '../lib/api';
 import { CopyValue } from '../components/CopyValue';
-import { CreateKeyForm } from './CreateKeyForm';
+import { CreateKeyForm, type CreateKeyTab, type CreateKeyTabSummary } from './CreateKeyForm';
 import { scopeLabels } from '../lib/apiKeyAreas';
 import { API_KEY_SORTS, sortApiKeys, type ApiKeySort } from '../lib/apiKeySort';
 import { errorText } from '../lib/format';
@@ -67,6 +71,14 @@ function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) 
   const [sheet, setSheet] = useState<SheetState>({ kind: 'closed' });
   const [creating, setCreating] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [keySummary, setKeySummary] = useState<CreateKeyTabSummary>({
+    detailsReady: false,
+    detailsErr: false,
+    scopeCount: 1,
+    scopesErr: false,
+  });
+  const keyTabIds = useMemo<readonly CreateKeyTab[]>(() => ['details', 'permissions'], []);
+  const keyTabs = useDialogTabs(keyTabIds, { resetKey: sheet.kind });
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
@@ -354,30 +366,73 @@ function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) 
       )}
 
       <Sheet
+        size="lg"
         open={sheet.kind !== 'closed'}
         onClose={creating ? () => undefined : closeSheet}
         title={sheet.kind === 'secret' ? `Copy the key for ${sheet.name}` : 'New API key'}
         subtitle={sheet.kind === 'secret' ? 'Shown once' : 'For one system that connects here'}
+        scrollResetKey={sheet.kind === 'create' ? keyTabs.activeTab : undefined}
+        tabs={
+          sheet.kind === 'create' ? (
+            <DialogStepTabs
+              idPrefix={formId}
+            surface="overlay"
+              aria-label="API key sections"
+              items={
+                [
+                  {
+                    id: 'details',
+                    label: 'Key & Limits',
+                    description: keySummary.detailsErr
+                      ? 'Check fields'
+                      : keySummary.detailsReady
+                        ? 'Ready'
+                        : 'Name required',
+                    status: keySummary.detailsErr
+                      ? 'error'
+                      : keySummary.detailsReady
+                        ? 'complete'
+                        : 'pending',
+                  },
+                  {
+                    id: 'permissions',
+                    label: 'Permissions',
+                    description: keySummary.scopesErr
+                      ? '1 error'
+                      : `${keySummary.scopeCount} selected`,
+                    status: keySummary.scopesErr
+                      ? 'error'
+                      : keySummary.scopeCount > 0
+                        ? 'complete'
+                        : 'pending',
+                  },
+                ] satisfies readonly DialogStepTabItem<CreateKeyTab>[]
+              }
+              value={keyTabs.activeTab}
+              onChange={keyTabs.setActiveTab}
+            />
+          ) : undefined
+        }
+        shortcutHint={sheet.kind === 'create' ? null : undefined}
         footer={
           sheet.kind === 'secret' ? (
             <Btn variant="primary" onClick={() => setSheet({ kind: 'closed' })}>
               Done
             </Btn>
           ) : (
-            <>
-              <Btn variant="quiet" disabled={creating} onClick={closeSheet}>
-                Cancel
-              </Btn>
-              <Btn
-                type="submit"
-                form={formId}
-                variant="primary"
-                loading={creating}
-                disabled={!canCreate}
-              >
-                Create key
-              </Btn>
-            </>
+            <DialogStepFooter
+              stepIndex={keyTabs.stepIndex}
+              stepCount={keyTabs.stepCount}
+              nextStepLabel={keyTabs.nextTabId === 'permissions' ? 'Permissions' : undefined}
+              onBack={keyTabs.goBack}
+              onNext={keyTabs.goNext}
+              onCancel={closeSheet}
+              formId={formId}
+              submitLabel="Create key"
+              submitDisabled={!canCreate}
+              submitting={creating}
+              allowEarlySubmit={canCreate && keySummary.detailsReady && keySummary.scopeCount > 0}
+            />
           )
         }
       >
@@ -393,6 +448,9 @@ function CompanyKeys({ companyId }: { readonly companyId: string | undefined }) 
           <CreateKeyForm
             formId={formId}
             companyId={companyId}
+            activeTab={keyTabs.activeTab}
+            onJumpTab={keyTabs.setActiveTab}
+            onSummaryChange={setKeySummary}
             onBusy={setCreating}
             onDirtyChange={setDraftDirty}
             onCreated={(name, secret) => {

@@ -1,10 +1,13 @@
 package service
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/modules/templates/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 func TestNormalizeSavedTemplate(t *testing.T) {
@@ -86,6 +89,15 @@ func TestNormalizeSavedTemplate(t *testing.T) {
 		})
 		if err == nil {
 			t.Fatal("expected error for oversized payload")
+		}
+	})
+
+	t.Run("blocks customer portal scopes", func(t *testing.T) {
+		ctx := tenant.WithScope(context.Background(), tenant.Scope{
+			TenantID: "t1", CompanyID: "c1", UserID: "u1", CustomerID: "cust-1", Role: "customer",
+		})
+		if _, err := requireCompanyScope(ctx); !apperr.IsForbidden(err) {
+			t.Fatalf("customer portal scope error = %v, want forbidden", err)
 		}
 	})
 }

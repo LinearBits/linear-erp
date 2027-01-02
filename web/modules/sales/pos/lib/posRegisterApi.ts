@@ -46,6 +46,50 @@ export async function fetchPosInitData(
   );
 }
 
+/** Extracts the first non-empty warehouse ID from a register context or POS init payload. */
+export const warehouseFromRegisterPayload = (
+  ctx: Record<string, unknown> | null | undefined,
+): string => {
+  const data = asRecord(ctx?.['data']);
+  const reg = asRecord(ctx?.['register']) ?? asRecord(data?.['register']);
+  for (const candidate of [
+    reg?.['warehouse_id'],
+    ctx?.['stock_warehouse_id'],
+    data?.['stock_warehouse_id'],
+    ctx?.['warehouse_id'],
+  ]) {
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+  }
+  return '';
+};
+
+/** Loads till register context, preferring register_only init to avoid redundant 404s on legacy registers. */
+export async function loadRegisterContext(
+  registerId: string,
+  signal?: AbortSignal,
+): Promise<{
+  readonly ctx: Record<string, unknown> | null;
+  readonly init: Record<string, unknown> | null;
+}> {
+  let init: Record<string, unknown> | null = null;
+  let initErr: unknown = null;
+  try {
+    init = await fetchPosInitData(registerId, 'register_only', signal);
+  } catch (err) {
+    initErr = err;
+  }
+  if (init && warehouseFromRegisterPayload(init)) return { ctx: null, init };
+  try {
+    const ctx = await resolvePosRegisterContext(registerId, signal);
+    return { ctx, init };
+  } catch (ctxErr) {
+    if (init) return { ctx: null, init };
+    throw (initErr ?? ctxErr) instanceof Error
+      ? ((initErr ?? ctxErr) as Error)
+      : new Error('Could not initialize register context.');
+  }
+}
+
 /** The company's till staff: all of them, as an approver on a second page would never be offered. */
 export async function fetchPosUsers(signal?: AbortSignal): Promise<readonly ErpRecord[]> {
   const res = await callErpFunction<unknown>('getPosUsers', { size: 500 }, signal);
@@ -220,11 +264,14 @@ export async function fetchRegisterStockLevels(
   productIds: readonly string[],
   signal: AbortSignal,
 ): Promise<ReadonlyMap<string, ProductStock>> {
-  if (!warehouseId || productIds.length === 0) return new Map();
+  if (productIds.length === 0) return new Map();
   const page = await loadPages(
     'StockLevel',
     {
-      filter: { warehouse_id: warehouseId, product_id: { $in: productIds } },
+      filter: {
+        ...(warehouseId ? { warehouse_id: warehouseId } : {}),
+        product_id: { $in: productIds },
+      },
       fields: ['id', 'product_id', 'product_variant_id', 'quantity_on_hand'],
     },
     signal,
@@ -258,13 +305,15 @@ export async function fetchRegisterStockLevels(
       stock.variants[variantId] = (stock.variants[variantId] ?? 0) + qty;
   }
   const unstocked = productIds.filter((id) => !found.get(id)?.total);
-  for (const row of await bundleSupply(warehouseId, unstocked, signal)) {
-    const stock = found.get(row.product_id);
-    if (!stock) continue;
-    if (!stock.bundle) Object.assign(stock, { total: undefined, variants: {}, bundle: true });
-    const count = measuredUnit(row.unit_of_measure) ? row.available : Math.floor(row.available);
-    if (row.variant_id) stock.variants[row.variant_id] = count;
-    else if (!row.problem) stock.total = count;
+  if (warehouseId) {
+    for (const row of await bundleSupply(warehouseId, unstocked, signal)) {
+      const stock = found.get(row.product_id);
+      if (!stock) continue;
+      if (!stock.bundle) Object.assign(stock, { total: undefined, variants: {}, bundle: true });
+      const count = measuredUnit(row.unit_of_measure) ? row.available : Math.floor(row.available);
+      if (row.variant_id) stock.variants[row.variant_id] = count;
+      else if (!row.problem) stock.total = count;
+    }
   }
   for (const stock of found.values())
     if (stock.bundle) stock.total ??= Math.max(0, ...Object.values(stock.variants));

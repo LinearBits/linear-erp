@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,15 +24,13 @@ func buildInsertParts(payload map[string]any) ([]string, []string, []any, error)
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	cols := make([]string, 0, len(keys))
-	vals := make([]string, 0, len(keys))
-	args := make([]any, 0, len(keys))
+	vals := make([]string, len(keys))
+	args := make([]any, len(keys))
 	for idx, k := range keys {
-		cols = append(cols, k)
-		vals = append(vals, fmt.Sprintf("$%d", idx+1))
-		args = append(args, coerceWholeNumber(payload[k]))
+		vals[idx] = "$" + strconv.Itoa(idx+1)
+		args[idx] = coerceWholeNumber(payload[k])
 	}
-	return cols, vals, args, nil
+	return keys, vals, args, nil
 }
 
 // coerceWholeNumber turns a JSON number (float64) that is a whole integer into
@@ -41,7 +40,8 @@ func coerceWholeNumber(v any) any {
 	if !ok || math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) {
 		return v
 	}
-	if f > math.MaxInt64 || f < math.MinInt64 {
+	// float64 rounds MaxInt64 up to 2^63, which is outside int64.
+	if f >= 1<<63 || f < math.MinInt64 {
 		return v
 	}
 	return int64(f)
@@ -75,15 +75,19 @@ func userRoleRequiresAuthUserID(payload map[string]any) bool {
 
 // unknownPayloadColumns returns the payload keys the target table has no
 // column for; callers reject the write rather than lose the fields.
-func (r *PostgresEntityRepository) unknownPayloadColumns(ctx context.Context, table string, payload map[string]any) []string {
+func (r *PostgresEntityRepository) unknownPayloadColumns(ctx context.Context, table string, payload map[string]any) ([]string, error) {
 	var unknown []string
 	for key := range payload {
-		if !r.tableHasColumn(ctx, table, key) {
+		exists, err := r.columnExistsErr(ctx, table, key)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
 			unknown = append(unknown, key)
 		}
 	}
 	sort.Strings(unknown)
-	return unknown
+	return unknown, nil
 }
 
 func validateWriteScope(entityKey string, scope tenant.Scope) error {
@@ -261,9 +265,9 @@ func (r *PostgresEntityRepository) dropUnknownFilterColumns(ctx context.Context,
 		if specialKeys[key] {
 			continue
 		}
-		if strings.Contains(key, "->>") || strings.HasPrefix(key, customfields.Prefix) {
-			// Allow JSONB path expressions like "metadata->>'product_id'", and
-			// the company's own fields, which readCustomFilters checks.
+		if _, _, isDotJSON := parseJSONDotPathFilter(key); isDotJSON || strings.Contains(key, "->>") || strings.HasPrefix(key, customfields.Prefix) {
+			// Allow JSONB path expressions like "metadata->>'product_id'" or
+			// "raw_payload.is_rfq", and the company's own fields.
 			continue
 		}
 		if exists, known := r.columnExists(ctx, table, key); known && !exists {

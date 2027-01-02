@@ -115,11 +115,12 @@ export default defineModule({
       title: 'Notifications',
       icon: BellIcon,
       permission: 'notifications:view',
-      load: () => import('./pages/NotificationsPage'),
+      load: () => import('./pages/NotificationsHubPage'),
     },
     {
       path: 'notification-preferences',
       title: 'Notification preferences',
+      nav: false,
       icon: SlidersHorizontalIcon,
       load: () => import('./pages/NotificationPreferencesPage'),
     },

@@ -33,6 +33,9 @@ export function scheduleProjection(
     salvage: num(schedule['salvage_value']),
     lifeMonths: num(schedule['useful_life_months']),
     startDate: fieldText(schedule, 'start_date'),
+    closed:
+      fieldText(schedule, 'status').toLowerCase() === 'posted' ||
+      fieldText(asset, 'status').toLowerCase() === 'disposed',
     entries: entries
       .filter((e) => !ofOther(e))
       .map((e) => ({ month: entryMonth(e), amount: num(e['amount']) })),

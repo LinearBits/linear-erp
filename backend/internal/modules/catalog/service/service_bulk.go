@@ -183,6 +183,50 @@ func movedProduct(companyID string) map[string]any {
 	}
 }
 
+func (s *DefaultService) validateProductMoveUniqueness(
+	ctx context.Context,
+	locked map[string]any,
+	patch map[string]any,
+	newCompanyID string,
+) error {
+	productID := crud.Stringify(locked["id"])
+	merged := maps.Clone(locked)
+	if merged == nil {
+		merged = map[string]any{}
+	}
+	maps.Copy(merged, patch)
+	merged["company_id"] = newCompanyID
+	targetScope := tenant.FromContext(ctx)
+	targetScope.CompanyID = newCompanyID
+	targetCtx := tenant.WithScope(ctx, targetScope)
+	if err := s.rejectDuplicateFields(targetCtx, "Product", productID, merged, productUniqueFields); err != nil {
+		return err
+	}
+	if err := s.requireUniqueSKU(targetCtx, "Product", productID, map[string]any{"company_id": newCompanyID, "sku": merged["sku"]}); err != nil {
+		return err
+	}
+	if err := s.requireUniqueBarcodes(targetCtx, "Product", productID, newCompanyID, merged); err != nil {
+		return err
+	}
+	variants, err := pagination.ScanCapped(maxVariantsPerCompanyMove+1, func(limit, offset int32) ([]map[string]any, error) {
+		page, _, listErr := s.repo.List(ctx, "ProductVariant", pagination.SkipTotal(map[string]any{"product_id": productID}), limit, offset)
+		return page, listErr
+	})
+	if err != nil {
+		return err
+	}
+	for _, v := range variants {
+		vid := crud.Stringify(v["id"])
+		if vid == "" {
+			continue
+		}
+		if err := s.requireUniqueSKU(targetCtx, "ProductVariant", vid, map[string]any{"company_id": newCompanyID, "sku": v["sku"]}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // askAboutMove puts a move to the rule on changed products of the company that
 // product leaves. The rule can refuse it; what it would fill in belongs to
 // that company.
@@ -342,6 +386,9 @@ func (s *DefaultService) bulkUpdateProduct(
 		}
 	}
 	if moving {
+		if err := s.validateProductMoveUniqueness(ctx, locked[0], u.Data, newCompanyID); err != nil {
+			return err
+		}
 		participants, err := s.productMoveParticipants(ctx)
 		if err != nil {
 			return err

@@ -95,12 +95,13 @@ describe('useCardLedger', () => {
     expect(mocks.listEntities).toHaveBeenCalledWith(
       'GiftCardTransaction',
       expect.objectContaining({
-        q: 'g1',
+        filter: { gift_card_id: 'g1' },
         page: 2,
         fields: expect.arrayContaining(['reference_id']),
       }),
     );
     expect(read.rows).toHaveLength(230);
+    expect((read as { truncated?: boolean }).truncated).toBe(false);
     expect(read.rows.every((row) => row.gift_card_id === 'g1')).toBe(true);
     expect(read.cards).toEqual({});
     expect(mocks.byId).not.toHaveBeenCalled();

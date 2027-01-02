@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -119,58 +118,56 @@ func salesDocumentCustomerName(ctx context.Context, port plugincaps.CRUDPort, cu
 // variant.
 func checkSalesDocumentLines(ctx context.Context, catalog plugincaps.CatalogLookupPort, doc map[string]any) error {
 	items := conv.ExtractItems(doc["items"])
+	if len(items) > docpricing.MaxLines {
+		return apperr.Validation(fmt.Sprintf("a document has at most %d lines", docpricing.MaxLines))
+	}
 	if len(items) == 0 || catalog == nil {
 		return nil
 	}
-	productIDs, variantIDs := []string{}, []string{}
+	productIDs, variantIDs, plain := map[string]struct{}{}, map[string]struct{}{}, map[string]struct{}{}
 	for _, item := range items {
 		line, ok := item.(map[string]any)
 		if !ok {
 			return apperr.Validation("items must be a list of lines")
 		}
-		if id := strings.TrimSpace(conv.AsString(line["product_id"])); id != "" && !slices.Contains(productIDs, id) {
-			productIDs = append(productIDs, id)
+		productID := strings.TrimSpace(conv.AsString(line["product_id"]))
+		if productID == "" {
+			continue
 		}
-		if id := strings.TrimSpace(conv.AsString(line["product_variant_id"])); id != "" && !slices.Contains(variantIDs, id) {
-			variantIDs = append(variantIDs, id)
+		productIDs[productID] = struct{}{}
+		if id := strings.TrimSpace(conv.AsString(line["product_variant_id"])); id != "" {
+			variantIDs[id] = struct{}{}
+		} else {
+			plain[productID] = struct{}{}
 		}
 	}
 	if len(productIDs) == 0 {
 		return nil
 	}
-	productRows, _, err := catalog.ListProductRecords(ctx, map[string]any{"id": map[string]any{"$in": productIDs}}, int32(len(productIDs)), 0)
+	products, err := documentCatalogRows(ctx, catalog, "Product", productIDs)
 	if err != nil {
 		return err
 	}
-	products := make(map[string]map[string]any, len(productRows))
-	for _, row := range productRows {
-		products[conv.AsString(row["id"])] = row
+	variants, err := documentCatalogRows(ctx, catalog, "ProductVariant", variantIDs)
+	if err != nil {
+		return err
 	}
-	variants := map[string]map[string]any{}
-	if len(variantIDs) > 0 {
-		rows, _, err := catalog.ListVariantRecords(ctx, map[string]any{"id": map[string]any{"$in": variantIDs}, "is_active": true}, int32(len(variantIDs)), 0)
-		if err != nil {
-			return err
-		}
-		for _, row := range rows {
-			variants[conv.AsString(row["id"])] = row
-		}
+	hasVariants, err := productsMatchingVariants(ctx, catalog, plain, map[string]any{"is_active": true})
+	if err != nil {
+		return err
 	}
-	// hasVariants: whether a product a line names without a variant is sold
-	// only as one of its variants.
-	hasVariants := map[string]bool{}
-	for _, item := range items {
-		line := item.(map[string]any)
-		productID := strings.TrimSpace(conv.AsString(line["product_id"]))
-		if _, seen := hasVariants[productID]; seen || productID == "" || strings.TrimSpace(conv.AsString(line["product_variant_id"])) != "" {
-			continue
-		}
-		rows, _, err := catalog.ListVariantRecords(ctx, map[string]any{"product_id": productID, "is_active": true}, 1, 0)
-		if err != nil {
-			return err
-		}
-		hasVariants[productID] = len(rows) > 0
+	if err := nameDocumentProducts(items, products, variants, hasVariants); err != nil {
+		return err
 	}
+	doc["items"] = items
+	return nil
+}
+
+func nameDocumentProducts(
+	items []any,
+	products, variants map[string]map[string]any,
+	hasVariants map[string]struct{},
+) error {
 	for _, item := range items {
 		line := item.(map[string]any)
 		productID := strings.TrimSpace(conv.AsString(line["product_id"]))
@@ -183,6 +180,7 @@ func checkSalesDocumentLines(ctx context.Context, catalog plugincaps.CatalogLook
 		}
 		name := strings.TrimSpace(conv.AsString(product["name"]))
 		variantID := strings.TrimSpace(conv.AsString(line["product_variant_id"]))
+		_, needsVariant := hasVariants[productID]
 		switch {
 		case variantID != "":
 			variant, ok := variants[variantID]
@@ -192,13 +190,39 @@ func checkSalesDocumentLines(ctx context.Context, catalog plugincaps.CatalogLook
 			if v := strings.TrimSpace(conv.AsString(variant["name"])); v != "" {
 				name += " - " + v
 			}
-		case hasVariants[productID]:
+		case needsVariant:
 			return apperr.Validation(fmt.Sprintf("choose the variant of %s", name))
 		}
 		if strings.TrimSpace(conv.AsString(line["product_name"])) == "" {
 			line["product_name"] = name
 		}
 	}
-	doc["items"] = items
 	return nil
+}
+
+func documentCatalogRows(
+	ctx context.Context,
+	catalog plugincaps.CatalogLookupPort,
+	entity string,
+	ids map[string]struct{},
+) (map[string]map[string]any, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	filters := map[string]any{"id": map[string]any{"$in": sortedCatalogIDs(ids)}, "__skip_total": true}
+	list := catalog.ListProductRecords
+	if entity == "ProductVariant" {
+		list = catalog.ListVariantRecords
+		filters["is_active"] = true
+	}
+	rows, _, err := list(ctx, filters, int32(len(ids)), 0)
+	if err != nil {
+		return nil, err
+	}
+	cachePricingCatalogRows(ctx, entity, rows)
+	byID := make(map[string]map[string]any, len(rows))
+	for _, row := range rows {
+		byID[conv.AsString(row["id"])] = row
+	}
+	return byID, nil
 }

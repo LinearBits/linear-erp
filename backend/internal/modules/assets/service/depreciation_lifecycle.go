@@ -9,11 +9,56 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+func (s *Service) lockAndActivateSchedule(ctx context.Context, id string) (map[string]any, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, apperr.Validation("id is required")
+	}
+	ref, err := s.crud.Get(ctx, assetstypes.EntityDepreciationSchedule, id)
+	if err != nil {
+		return nil, err
+	}
+	assetID := strings.TrimSpace(crud.Stringify(ref["asset_id"]))
+	var out map[string]any
+	err = s.deps.TxMgr.WithTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+		scope, err := tenant.ResolveScope(txCtx, "", "")
+		if err != nil {
+			return err
+		}
+		if assetID != "" {
+			if _, err := s.lockAsset(txCtx, scope, assetID); err != nil {
+				if apperr.IsNotFound(err) {
+					return apperr.Validation("the schedule's asset does not exist")
+				}
+				return err
+			}
+		}
+		schedule, err := s.lockSchedule(txCtx, scope, id)
+		if err != nil {
+			return err
+		}
+		if assetID != "" && strings.TrimSpace(crud.Stringify(schedule["asset_id"])) != assetID {
+			return apperr.Conflict("the depreciation schedule's asset changed; retry activation")
+		}
+		out, err = crud.ApplyEntityAction(txCtx, crud.ApplyActionConfig{
+			EntityName: assetstypes.EntityDepreciationSchedule,
+			CRUD:       s.crud,
+			Actions:    map[string]crud.ActionFunc{"activate": s.ActivateDepreciationSchedule},
+		}, id, "activate")
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
 
 // ActivateDepreciationSchedule transitions a draft schedule to active once it
 // can be posted: an in-service asset of the company with cost left to
@@ -23,6 +68,9 @@ import (
 func (s *Service) ActivateDepreciationSchedule(ctx context.Context, data map[string]any) error {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.ActivateDepreciationSchedule")
 	defer span.End()
+	if conv.ToBool(data["archived"]) {
+		return apperr.Validation("an archived depreciation schedule cannot be activated; restore it first")
+	}
 	if err := entityplugin.ApplyLifecycleAction(ctx, data, entityplugin.LifecycleAction{
 		Transition: entityplugin.LifecycleTransition{
 			EntityLabel:     "depreciation schedule",
@@ -82,8 +130,11 @@ func (s *Service) ActivateDepreciationSchedule(ctx context.Context, data map[str
 		data["start_date"] = s.clock().In(loc).Format(time.DateOnly)
 	}
 	start, startErr := conv.ParseDate(conv.AsString(data["start_date"]))
+	if startErr != nil {
+		return apperr.Validation("start_date must be a valid YYYY-MM-DD date")
+	}
 	bought, boughtErr := conv.ParseDate(conv.AsString(asset["purchase_date"]))
-	if startErr == nil && boughtErr == nil && start.Format("2006-01") < bought.Format("2006-01") {
+	if boughtErr == nil && start.Format("2006-01") < bought.Format("2006-01") {
 		return apperr.Validation("the depreciation schedule cannot start before the month the asset was purchased")
 	}
 	others, _, err := s.crud.List(ctx, assetstypes.EntityDepreciationSchedule, map[string]any{

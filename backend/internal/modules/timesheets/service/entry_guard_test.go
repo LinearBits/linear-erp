@@ -283,3 +283,45 @@ func TestApprovalHoursCountPaidEntriesOnly(t *testing.T) {
 		t.Fatalf("approval hours = %v, want 14", got)
 	}
 }
+
+func TestManualTimeAndEntryTimesheetIgnoreArchivedAndVoidedSheets(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = func(entity string, f map[string]any, items []map[string]any) []map[string]any {
+		var out []map[string]any
+		for _, it := range items {
+			if id, ok := f["id"].(string); ok && it["id"] != id {
+				continue
+			}
+			if emp, ok := f["employee_id"].(string); ok && it["employee_id"] != emp {
+				continue
+			}
+			out = append(out, it)
+		}
+		return out
+	}
+	repo.Seed("Employee", map[string]any{"id": "e1", "tenant_id": "t1", "company_id": "c1"})
+	repo.Seed("Timesheet",
+		map[string]any{"id": "ts-arch", "tenant_id": "t1", "company_id": "c1", "name": "Arch", "employee_id": "e1", "status": "archived", "archived": true, "period_start": "2026-09-01", "period_end": "2026-09-15"},
+		map[string]any{"id": "ts-void", "tenant_id": "t1", "company_id": "c1", "name": "Void", "employee_id": "e1", "status": "draft", "voided": true, "period_start": "2026-09-16", "period_end": "2026-09-20"},
+		map[string]any{"id": "ts-live", "tenant_id": "t1", "company_id": "c1", "name": "Live", "employee_id": "e1", "status": "draft", "period_start": "2026-09-16", "period_end": "2026-09-30"},
+	)
+	repo.Seed("TimesheetEntry",
+		map[string]any{"id": "e-arch", "tenant_id": "t1", "company_id": "c1", "timesheet_id": "ts-arch", "employee_id": "e1", "work_date": "2026-09-18", "source": "manual", "status": "active", "hours": 20.0, "clock_in": "2026-09-18T08:00:00Z", "clock_out": "2026-09-18T16:00:00Z"},
+	)
+	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	for _, sheetID := range []string{"ts-arch", "ts-void"} {
+		if _, err := svc.entryTimesheet(ctx, map[string]any{"timesheet_id": sheetID}); !apperr.IsConflict(err) {
+			t.Errorf("%s: entryTimesheet = %v, want Conflict", sheetID, err)
+		}
+	}
+	// Stranded manual entries on an archived sheet do not consume the daily 24h cap or block new clock overlaps.
+	candidate := map[string]any{
+		"timesheet_id": "ts-live", "employee_id": "e1", "work_date": "2026-09-18", "source": "manual",
+		"status": "active", "hours": 8.0, "clock_in": "2026-09-18T08:00:00Z", "clock_out": "2026-09-18T16:00:00Z",
+	}
+	if err := svc.guardManualTime(ctx, "", candidate); err != nil {
+		t.Fatalf("archived parent sheet entry blocked live sheet: %v", err)
+	}
+}

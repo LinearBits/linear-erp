@@ -3,7 +3,7 @@ import { setCompanyTimeZone } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
 import { sumOf } from './overview';
-import { loadBilled, loadPreviousInvoices } from './overviewLoad';
+import { loadBilled, loadPreviousInvoices, loadQuotations } from './overviewLoad';
 
 vi.mock('@erp-platform/api/client', () => ({ listEntities: vi.fn() }));
 
@@ -92,4 +92,28 @@ describe('loadBilled', () => {
     expect(billed.rows.map((row) => row.id)).toEqual(['today']);
     expect(billed.total).toBe(1);
   });
+});
+
+it('counts quoted, won and lost quotations together without including drafts', async () => {
+  const signal = new AbortController().signal;
+  read.mockImplementation(async (_entity, params) => ({
+    page: 1,
+    size: params?.size ?? 0,
+    items: [],
+    hasMore: false,
+    total: params?.groupBy ? 20 : 0,
+    groupCounts: params?.groupBy
+      ? { sent: 3, converted: 4, accepted: 1, rejected: 2, expired: 1, draft: 9 }
+      : undefined,
+  }));
+  expect(await loadQuotations('2026-12-01', signal)).toMatchObject({ quoted: 11, won: 5, lost: 3 });
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(read).toHaveBeenCalledWith(
+    'Quotation',
+    expect.objectContaining({
+      groupBy: 'status',
+      filter: { created_at: { $gte: expect.any(String) } },
+      signal,
+    }),
+  );
 });

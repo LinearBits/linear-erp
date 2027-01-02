@@ -39,7 +39,7 @@ func init() {
 		authz := pluginkit.AuthorizationFromRegistry(deps.Registry)
 		m := NewModule(svc, authz)
 		if deps.DB != nil {
-			m.saved = templateservice.NewSavedTemplates(templatesrepo.NewSavedTemplateStore(deps.DB), authz)
+			m.saved = templateservice.NewSavedTemplates(templatesrepo.NewSavedTemplateStore(deps.DB), authz).WithUsers(deps.CRUD)
 		}
 		return m
 	})

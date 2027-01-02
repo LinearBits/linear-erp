@@ -187,6 +187,7 @@ function PageForm({
             <TextArea
               rows={2}
               maxLength={500}
+              disabled={busy}
               value={message}
               placeholder="e.g. Use the address we send your invoices to."
               onChange={(e) => setChanges((prev) => ({ ...prev, message: e.target.value }))}

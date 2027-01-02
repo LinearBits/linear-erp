@@ -104,6 +104,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
 }));
 vi.mock('@erp/components/ErpRegistry', () => ({
   useBackendModuleOn: () => (id: string) => state.modules.has(id),
+  useRelatedSurfaces: () => [],
 }));
 vi.mock('@erp/components/RefPicker', () => ({
   RefPicker: ({

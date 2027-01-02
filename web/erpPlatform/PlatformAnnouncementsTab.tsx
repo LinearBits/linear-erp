@@ -13,6 +13,17 @@ import { PlatformCollection } from './PlatformCollection';
 import { usePlatformRead } from './usePlatformRead';
 import { ErpPanel } from './ui';
 
+function isValidActionUrl(url: string): boolean {
+  if (url === '') return true;
+  if (url.startsWith('/')) return !url.startsWith('//');
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function PlatformAnnouncementsTab({
   canManage,
   pendingFor,
@@ -30,6 +41,7 @@ export function PlatformAnnouncementsTab({
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [actionUrl, setActionUrl] = useState('');
+  const [urlError, setUrlError] = useState<string | undefined>();
   const [severity, setSeverity] = useState<'info' | 'warning' | 'critical'>('info');
   const announcements = usePlatformRead('platform:announcements', fetchPlatformAnnouncements);
   const publishing = pendingFor('platform:announcements', null);
@@ -40,6 +52,11 @@ export function PlatformAnnouncementsTab({
     const cleanMsg = message.trim();
     const cleanUrl = actionUrl.trim();
     if (!cleanTitle || !cleanMsg) return;
+    if (!isValidActionUrl(cleanUrl)) {
+      setUrlError('Enter an https:// URL or a path starting with /');
+      return;
+    }
+    setUrlError(undefined);
     await onMutate({
       resource: 'platform:announcements',
       id: null,
@@ -92,11 +109,15 @@ export function PlatformAnnouncementsTab({
               required
             />
           </Field>
-          <Field label="Action URL (optional)" dense>
+          <Field label="Action URL (optional)" error={urlError} dense>
             <TextInput
-              type="url"
+              type="text"
+              inputMode="url"
               value={actionUrl}
-              onChange={(e) => setActionUrl(e.target.value)}
+              onChange={(e) => {
+                setActionUrl(e.target.value);
+                if (urlError) setUrlError(undefined);
+              }}
               placeholder="https://… or /erp/…"
               disabled={!canManage || publishing}
             />

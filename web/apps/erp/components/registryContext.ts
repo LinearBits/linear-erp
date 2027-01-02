@@ -110,3 +110,30 @@ export function useCreatableEntitySurface(
     return null;
   }, [entity, modules, enabledModules, can]);
 }
+
+/**
+ * Finds the editable entity surface for `entity` when the owning module is
+ * enabled and the viewer holds `<resource>:edit` permission.
+ */
+export function useEditableEntitySurface(
+  entity: string | undefined,
+): { readonly module: PlatformModule; readonly surface: ErpEntitySurface } | null {
+  const { modules, enabledModules, can } = useContext(ErpRegistryContext);
+  return useMemo(() => {
+    if (!entity) return null;
+    for (const mod of modules) {
+      if (!areBackendCodesEnabled(moduleBackendCodes(mod), enabledModules)) continue;
+      for (const surface of mod.entities ?? []) {
+        if (
+          surface.entity === entity &&
+          surface.allowEdit === true &&
+          areBackendCodesEnabled(surface.backendModules, enabledModules) &&
+          can(`${surface.resource}:edit`)
+        ) {
+          return { module: mod, surface };
+        }
+      }
+    }
+    return null;
+  }, [entity, modules, enabledModules, can]);
+}

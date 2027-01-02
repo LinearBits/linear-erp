@@ -91,7 +91,11 @@ func redeemIsDiscount(tenders []saleTender, paymentMethod string) bool {
 // returnShareFields are the return columns the handlers read. A Return list
 // leaves tax and subtotal out unless asked, and without the return's tax its
 // share is its tax-inclusive total over the sale's pre-tax one.
-var returnShareFields = []string{"id", "status", "sale_id", "customer_id", "total", "tax", "subtotal"}
+var returnShareFields = []string{"id", "status", "voided", "voided_at", "sale_id", "customer_id", "total", "tax", "subtotal"}
+
+func isVoidedReturnRecord(ret map[string]any) bool {
+	return conv.ToBool(ret["voided"]) || ret["voided_at"] != nil
+}
 
 // returnedShare is the part of the sale a return refunded, compared pre-tax
 // (total − tax) on both sides and capped at the whole sale.
@@ -319,7 +323,7 @@ func (m *Module) reverseEarlierReturns(ctx context.Context, tenantID, companyID,
 		}
 		for _, ret := range rets {
 			returnID := strings.TrimSpace(crud.Stringify(ret["id"]))
-			if returnID == "" || !strings.EqualFold(strings.TrimSpace(crud.Stringify(ret["status"])), plugincaps.ReturnStatusCompleted) {
+			if returnID == "" || isVoidedReturnRecord(ret) || !strings.EqualFold(strings.TrimSpace(crud.Stringify(ret["status"])), plugincaps.ReturnStatusCompleted) {
 				continue
 			}
 			if sale == nil {
@@ -392,7 +396,7 @@ func (m *Module) onReturnCompleted(ctx context.Context, event events.Event) erro
 	if err != nil {
 		return fail("load_return", err)
 	}
-	if len(rets) == 0 || !strings.EqualFold(strings.TrimSpace(crud.Stringify(rets[0]["status"])), plugincaps.ReturnStatusCompleted) {
+	if len(rets) == 0 || isVoidedReturnRecord(rets[0]) || !strings.EqualFold(strings.TrimSpace(crud.Stringify(rets[0]["status"])), plugincaps.ReturnStatusCompleted) {
 		return nil
 	}
 	ret := rets[0]

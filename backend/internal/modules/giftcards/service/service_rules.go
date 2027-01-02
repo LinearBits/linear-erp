@@ -14,6 +14,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/validitywindow"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/rulehooks"
@@ -181,7 +182,7 @@ func (s *DefaultService) markExpired(ctx context.Context, tenantID string, card 
 	}
 	was := *card
 	card.Status = "EXPIRED"
-	if updateErr := s.withTx(ctx, func(ctx context.Context) error {
+	if updateErr := s.withTx(db.WithoutTx(ctx), func(ctx context.Context) error {
 		if marked, err := s.repo.MarkExpired(ctx, tenantID, card.ID, cutoff); err != nil || !marked {
 			return err
 		}

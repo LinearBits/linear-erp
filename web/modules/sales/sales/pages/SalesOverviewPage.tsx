@@ -22,7 +22,7 @@ import { ErpColumns, ErpSection, ErpStack, ErpSwitch } from '@erp/components/Pag
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { LoadFailed as SectionLoadFailed } from '@erp/components/HubParts';
 import { Segments } from '@erp/components/Segments';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
+import { DashboardActions } from '@erp/components/StudioStatBar';
 import { KpiStripSkeleton, LoadFailed, SeeAll } from '@erp/components/CommerceBlocks';
 import {
   funnelSteps,
@@ -45,7 +45,7 @@ import {
   CommercialSnapshot,
   FunnelList,
   LatestDocuments,
-  SalesToolLinks,
+  salesToolActions,
   TopCustomerList,
 } from '../components/OverviewLists';
 import { useOverviewLoads } from '../components/useOverviewLoads';
@@ -141,6 +141,7 @@ export default function SalesOverviewPage() {
     return source && source.data !== undefined;
   });
   const tillSales = recentTillSales.data?.sales ?? recentTillSales.data?.items ?? [];
+  const hasSnapshot = Boolean(orderMetrics.data || quoteMetrics.data || tillSales.length);
 
   const latest = useMemo(
     () =>
@@ -173,7 +174,6 @@ export default function SalesOverviewPage() {
       icon={TrendingUpIcon}
       eyebrow="Sales"
       title="Sales overview"
-      description="What is in the pipeline, how quotes become orders, invoices, and payments, and what customers still owe."
       actions={
         <>
           <Segments<Span>
@@ -197,6 +197,11 @@ export default function SalesOverviewPage() {
             </select>
           )}
           <RefreshButton loading={reading} onClick={refresh} updatedAt={updatedAt} />
+          <DashboardActions
+            label="Sales quick actions"
+            menuLabel="Sales actions"
+            actions={salesToolActions(can)}
+          />
           {can('quotations:create') && (
             <NewButton noun="document" to={erpModulePath('sales', 'compose')} />
           )}
@@ -204,64 +209,6 @@ export default function SalesOverviewPage() {
       }
     >
       <ErpStack>
-        <StudioQuickActions
-          label="Sales quick actions"
-          actions={
-            [
-              ...(can('quotations:create')
-                ? [
-                    {
-                      id: 'new-doc',
-                      label: 'New quote / order',
-                      icon: ScrollTextIcon,
-                      to: erpModulePath('sales', 'compose'),
-                      primary: true,
-                    },
-                  ]
-                : []),
-              ...(can('sale:create')
-                ? [
-                    {
-                      id: 'pos',
-                      label: 'Open till',
-                      icon: ReceiptTextIcon,
-                      to: erpModulePath('pos', 'sell'),
-                    },
-                  ]
-                : []),
-              ...(quotesOn
-                ? [
-                    {
-                      id: 'pipeline',
-                      label: 'Pipeline',
-                      icon: TargetIcon,
-                      to: erpModulePath('sales', 'pipeline'),
-                    },
-                  ]
-                : []),
-              ...(ordersOn
-                ? [
-                    {
-                      id: 'promising',
-                      label: 'Order promising',
-                      icon: AlarmClockIcon,
-                      to: erpModulePath('sales', 'promising'),
-                    },
-                  ]
-                : []),
-              ...(can('customers:view')
-                ? [
-                    {
-                      id: 'customers',
-                      label: 'Customers',
-                      icon: UsersIcon,
-                      to: erpModulePath('customers', ''),
-                    },
-                  ]
-                : []),
-            ] satisfies StudioQuickAction[]
-          }
-        />
         {quotes.error && (
           <LoadFailed
             what="quotations"
@@ -361,13 +308,13 @@ export default function SalesOverviewPage() {
                   />
                 ) : (
                   <EmptyState
-                    className="py-8"
+                    layout="inline"
                     icon={<ReceiptTextIcon />}
                     title="Nothing invoiced in this window"
                     hint={
                       codes.size > 1
                         ? `No invoices in ${currency || 'the selected currency'}.`
-                        : 'Create an invoice from a confirmed order, or issue a draft invoice.'
+                        : 'Invoice a confirmed order or issue a draft.'
                     }
                     action={
                       ordersOn ? (
@@ -451,13 +398,13 @@ export default function SalesOverviewPage() {
                 <Skeleton className="m-1.5 h-32" />
               ) : leaders.length === 0 ? (
                 <EmptyState
-                  className="py-6"
+                  layout="inline"
                   icon={<UsersIcon />}
                   title="No billed customers in this window"
                   hint={
                     codes.size > 1
                       ? `No customers billed in ${currency || 'the selected currency'}.`
-                      : 'Customers appear here once their invoices are issued.'
+                      : 'Issue an invoice to see the customer here.'
                   }
                   action={
                     <ButtonLink to={`${erpModulePath('sales', 'invoices')}?status=draft`}>
@@ -491,7 +438,7 @@ export default function SalesOverviewPage() {
           </ErpColumns>
         )}
 
-        <ErpColumns template={WIDE_LEFT}>
+        <ErpColumns template={hasSnapshot ? WIDE_LEFT : 'minmax(0, 1fr)'}>
           <ErpSection
             title="Latest documents"
             icon={ScrollTextIcon}
@@ -518,14 +465,14 @@ export default function SalesOverviewPage() {
             />
           </ErpSection>
 
-          <ErpSection title="Sales tools" bodyClassName="p-2">
-            <SalesToolLinks can={can} />
-          </ErpSection>
-
-          {(orderMetrics.data || quoteMetrics.data || recentTillSales.data) && (
+          {hasSnapshot && (
             <ErpSection
               title="Live commercial snapshot"
-              actions={<SeeAll to={erpModulePath('pos', 'sales')}>All till sales</SeeAll>}
+              actions={
+                can('sales:view') && (
+                  <SeeAll to={erpModulePath('pos', 'sales')}>All till sales</SeeAll>
+                )
+              }
               padded
             >
               <CommercialSnapshot

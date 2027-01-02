@@ -496,6 +496,7 @@ export default function IndustryPacksPage() {
         {content}
       </ErpStack>
       <Sheet
+        size="lg"
         open={reviewing}
         onClose={busy ? () => undefined : () => setConfirming(null)}
         title={pack ? `Apply the ${pack.name}` : 'Apply pack'}

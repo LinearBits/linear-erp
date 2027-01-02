@@ -161,6 +161,9 @@ func (s *serviceImpl) companyTemplate(ctx context.Context, scope tenant.Scope, c
 // companyPartials are the company's partials by name; they replace built-in
 // partials of the same name.
 func (s *serviceImpl) companyPartials(ctx context.Context, tenantID, companyID string) (map[string]string, error) {
+	if strings.TrimSpace(tenantID) == "" || strings.TrimSpace(companyID) == "" {
+		return map[string]string{}, nil
+	}
 	rows, err := s.repo.ListPartials(ctx, tenantID, companyID)
 	if err != nil {
 		return nil, fmt.Errorf("load template partials: %w", err)

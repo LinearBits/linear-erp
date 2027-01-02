@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useToast } from '@linearbits/sdk/ui';
-import { replaceCartLine, type CartDiscount, type CartLine } from '../lib/cart';
+import {
+  duplicateCartLine,
+  replaceCartLine,
+  type CartDiscount,
+  type CartLine,
+  type TaxExemptOverride,
+} from '../lib/cart';
 import type { OnlineOrderRef, ParkedCart } from '../lib/parked';
 import type { ExchangeCreditSelection } from './ReturnSheet';
 
@@ -20,11 +26,16 @@ export function useOrderInHand() {
   const [salesRepId, setSalesRepId] = useState('');
   const [exchangeCredit, setExchangeCredit] = useState<ExchangeCreditSelection | null>(null);
   const [onlineOrder, setOnlineOrder] = useState<OnlineOrderRef | null>(null);
+  const [orderNote, setOrderNote] = useState('');
+  const [taxExemptOverride, setTaxExemptOverride] = useState<TaxExemptOverride | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // Emptied by hand, the next sale is somebody else's: it must not finish the online order.
   const empty = lines.length === 0;
   useEffect(() => {
-    if (empty) setOnlineOrder(null);
+    if (empty) {
+      setOnlineOrder(null);
+      setTaxExemptOverride(null);
+      setOrderNote('');
+    }
   }, [empty]);
   // Without a pick it is the last line rung up. Once the picked line is gone it is none, so
   // nothing typed next lands on another line.
@@ -49,6 +60,10 @@ export function useOrderInHand() {
     onlineOrder,
     /** Sells what is in the cart as an ordinary sale; the online order stays open. */
     releaseOnlineOrder: () => setOnlineOrder(null),
+    orderNote,
+    setOrderNote,
+    taxExemptOverride,
+    setTaxExemptOverride,
     selected,
     setSelectedKey,
     /** Puts a resumed cart in hand, or an empty order. */
@@ -61,7 +76,12 @@ export function useOrderInHand() {
       setSalesRepId(cart?.salesRepId ?? '');
       setExchangeCredit(cart?.exchangeCredit ?? null);
       setOnlineOrder(cart?.onlineOrder ?? null);
+      setOrderNote(cart?.note ?? '');
+      setTaxExemptOverride(null);
       setSelectedKey(null);
+    },
+    duplicateLine: (key: string) => {
+      setLines((current) => duplicateCartLine(current, key));
     },
     /** An edited line can merge into another; the pick follows it. */
     changeLine: (key: string, next: CartLine) => {

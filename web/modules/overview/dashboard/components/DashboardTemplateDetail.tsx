@@ -42,41 +42,54 @@ export function DashboardTemplateDetail({
   const companyWidgets = (payload.companyWidgets ?? []).flatMap((id) => widgetPreset(id) ?? []);
   const period = periodName(payload.period);
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-3">
       {description && <p className={cn(chromeText.sm, 'm-0 text-ink2')}>{description}</p>}
       <DashboardLayoutPicture large widgets={widgets} isBlocked={(id) => blockOf(id) !== null} />
-      <dl className={cn(chromeText.xs, 'm-0 flex flex-wrap gap-x-4 gap-y-1')}>
+      <dl
+        className={cn(
+          chromeText.xs,
+          'm-0 flex flex-wrap gap-x-4 gap-y-1 rounded-[var(--radius)] bg-panel2 px-3 py-2',
+        )}
+      >
         {period && <Fact name="Period">{period}</Fact>}
         {payload.charts !== undefined && (
           <Fact name="Trend charts">{payload.charts ? 'On' : 'Off'}</Fact>
         )}
         {payload.comparisons !== undefined && (
-          <Fact name="Compare with the period before">{payload.comparisons ? 'On' : 'Off'}</Fact>
+          <Fact name="Compare periods">{payload.comparisons ? 'On' : 'Off'}</Fact>
         )}
       </dl>
       <section aria-labelledby={showsId} className="flex flex-col gap-2">
         <h3 id={showsId} className={HEADING}>
-          What you will see
+          {countOf(widgets.length, 'widget')}
         </h3>
         {blocked > 0 && (
           <p role="note" className={cn(chromeText.xs, 'm-0 text-warn')}>
-            {`${countOf(blocked, 'widget')} of ${widgets.length} will not show for you. The rest work as usual.`}
+            {`${countOf(blocked, 'widget')} of ${widgets.length} unavailable`}
           </p>
         )}
-        <ol className="m-0 grid list-none grid-cols-1 gap-x-4 gap-y-2.5 p-0 sm:grid-cols-2">
+        <ol className="m-0 grid list-none grid-cols-1 gap-2 p-0 sm:grid-cols-2">
           {widgets.map(({ id, span }) => {
             const meta = widgetMeta(id);
             const Icon = WIDGET_ICONS[id];
             const block = blockOf(id);
             return (
-              <li key={id} className="flex min-w-0 items-start gap-2">
+              <li
+                key={id}
+                className="flex min-w-0 items-start gap-2 rounded-[var(--radius)] border border-edge px-2.5 py-2"
+              >
                 <span aria-hidden="true" className="erp-chip mt-0.5 size-6 shrink-0">
                   <Icon className="size-3.5" />
                 </span>
-                <span className="min-w-0">
-                  <span className={cn(chromeText.sm, 'block font-medium text-ink')}>
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      chromeText.sm,
+                      'flex flex-wrap items-baseline justify-between gap-1 font-medium text-ink',
+                    )}
+                  >
                     {meta.title}
-                    <span className={cn(chromeText.xs, 'ms-1.5 font-normal text-ink3')}>
+                    <span className={cn(chromeText.xs, 'font-normal text-[var(--eh-ink)]')}>
                       {spanName(span)}
                     </span>
                   </span>
@@ -101,8 +114,7 @@ export function DashboardTemplateDetail({
             Goes well with
           </h3>
           <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-            These are not part of the template. A widget you save here shows for everyone in the
-            company, so check it in the builder first.
+            Widgets you publish here appear for everyone in the company.
           </p>
           <ul className="m-0 flex list-none flex-col gap-2 p-0">
             {companyWidgets.map((item) => (

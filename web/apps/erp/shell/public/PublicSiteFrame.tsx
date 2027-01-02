@@ -6,9 +6,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  ArrowRightIcon,
   BriefcaseBusinessIcon,
   Building2Icon,
   CheckCircle2Icon,
@@ -23,7 +22,6 @@ import { useAuthOptional } from '@/platform/session/authContext';
 import { useAppHeader } from '@/shell/AppHeaderContext';
 import { LandingShell } from '@/shell/landing/LandingShell';
 import type { LandingCrumb } from '@/shell/landing/LandingBreadcrumb';
-import { LandingLink } from '@/shell/landing/LandingPrimitives';
 import { ERP_PATHS } from '@erp/erpPaths';
 import { usePadAccountId } from '@erp/hooks/useErpWorkspaces';
 import { submitDemoRequest } from '@erp/platform/publicApi';
@@ -164,64 +162,6 @@ export function PublicSiteFrame({
     >
       {children}
     </LandingShell>
-  );
-}
-
-/**
- * Signed-in replacement for cold demo request forms across all ERP public pages.
- */
-export function ErpSignedInActionBand({
-  heading = 'Ready to work in Linear ERP?',
-  moduleHref,
-  moduleLabel,
-}: {
-  readonly heading?: string;
-  readonly moduleHref?: string;
-  readonly moduleLabel?: string;
-}) {
-  const { selfServe } = useWorkspaceCreation();
-  const navigate = useNavigate();
-  const onNavigate = (href: string, event?: MouseEvent<HTMLAnchorElement>) => {
-    if (event) {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-        return;
-      }
-      event.preventDefault();
-    }
-    void navigate(href);
-  };
-
-  return (
-    <section
-      aria-label="Open ERP workspace"
-      className="lb-card flex flex-wrap items-center justify-between gap-4 p-5 sm:p-6"
-    >
-      <div className="max-w-2xl">
-        <h2 className="text-base font-bold text-foreground">{heading}</h2>
-        <p className="mt-1 text-xs text-foreground-light">
-          {selfServe
-            ? 'You’re signed in with your LinearBits account. Open your workspace or set up a company directly.'
-            : 'You’re signed in with your LinearBits account. Open your workspace or check invitations in Workspaces.'}
-        </p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <LandingLink
-          href={moduleHref ?? ERP_PATHS.workspace}
-          onNavigate={onNavigate}
-          className="lb-btn lb-btn--primary lb-btn--sm"
-        >
-          <span>{moduleLabel ? `Open ${moduleLabel}` : 'Open ERP Workspace'}</span>
-          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-        </LandingLink>
-        <Link
-          to={selfServe ? ERP_PATHS.onboarding : ERP_PATHS.workspaces}
-          className="lb-btn lb-btn--ghost lb-btn--sm"
-        >
-          <Building2Icon className="size-3.5" aria-hidden="true" />
-          <span>{selfServe ? 'Create company workspace' : 'Switch workspace'}</span>
-        </Link>
-      </div>
-    </section>
   );
 }
 

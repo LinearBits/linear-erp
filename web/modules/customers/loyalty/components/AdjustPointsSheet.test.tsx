@@ -162,4 +162,29 @@ describe('AdjustPointsSheet', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     expect((points() as HTMLInputElement).value).toBe('100');
   });
+
+  it('disables form controls while saving and resets initialCustomer when closed', async () => {
+    let finish!: (res: unknown) => void;
+    mocks.request.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const view = render(<AdjustPointsSheet open={false} onClose={vi.fn()} customerId="c1" />);
+    view.rerender(<AdjustPointsSheet open={false} onClose={vi.fn()} customerId="c2" />);
+    view.rerender(<AdjustPointsSheet open onClose={vi.fn()} customerId="c2" />);
+    expect((screen.getByRole('textbox', { name: 'Customer' }) as HTMLInputElement).value).toBe('c2');
+
+    await act(async () => {
+      fireEvent.submit(points().closest('form') as HTMLFormElement);
+    });
+    expect((points() as HTMLInputElement).disabled).toBe(true);
+    expect((points().closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
+    expect((screen.getByRole('textbox', { name: 'Reference' }) as HTMLInputElement).disabled).toBe(
+      true,
+    );
+    await act(async () => finish({ status: 'success' }));
+    expect((points() as HTMLInputElement).disabled).toBe(false);
+  });
 });

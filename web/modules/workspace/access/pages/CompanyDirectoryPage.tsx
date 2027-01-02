@@ -389,6 +389,7 @@ export default function CompanyDirectoryPage() {
         </ErpStack>
       )}
       <Sheet
+        size="lg"
         open={Boolean(selectedId)}
         onClose={() => select(null)}
         title={selected ? str(selected, 'name') || 'Company' : 'Company'}

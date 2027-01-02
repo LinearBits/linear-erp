@@ -29,6 +29,13 @@ const state = vi.hoisted(() => ({
   tillAppOn: false,
 }));
 
+const payoutMock = vi.hoisted(() => ({
+  data: { with_payroll: false } as { with_payroll: boolean } | undefined,
+  error: null as string | null,
+  loading: false,
+  reload: vi.fn(),
+}));
+
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null, loader: (signal: AbortSignal) => unknown) => {
@@ -39,7 +46,9 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         ? { ...state.owed, errorStatus: null, reload: state.reloadOwed }
         : key === 'entity:CashierSession:open-tills'
           ? { ...IDLE, data: { items: state.tills }, errorStatus: null, reload: vi.fn() }
-          : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
+          : key === 'fn:getCommissionPayout:'
+            ? { ...payoutMock, errorStatus: null }
+            : { data: undefined, error: null, errorStatus: null, loading: false, reload: vi.fn() };
   },
 }));
 vi.mock('@erp-platform/api/client', () => ({
@@ -154,6 +163,10 @@ afterEach(() => {
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   state.entries = IDLE;
   state.owed = IDLE;
+  payoutMock.data = { with_payroll: false };
+  payoutMock.error = null;
+  payoutMock.loading = false;
+  payoutMock.reload.mockReset();
   state.reloadEntries.mockReset();
   state.reloadOwed.mockReset();
   state.toast.mockReset();
@@ -195,6 +208,33 @@ describe('CommissionsHubPage', () => {
     expect(screen.getByText(/Only part of the approved history/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Pay out Ana Ruiz' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Approved, not paid: $20.00' })).toBeNull();
+  });
+
+  it('withholds payout action and shows payout-setting retry when payout settings fail to load', () => {
+    loaded();
+    state.owed.data = {
+      items: [{ id: 'e-9', employee_id: 'emp-1', commission_amount: 20, status: 'approved' }],
+      total: 1,
+    };
+    payoutMock.data = undefined;
+    payoutMock.error = 'Service unavailable';
+    render(page());
+    expect(screen.queryByRole('button', { name: 'Pay out Ana Ruiz' })).toBeNull();
+    expect(screen.getByText(/Could not load payout settings\. Service unavailable/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(payoutMock.reload).toHaveBeenCalledOnce();
+  });
+
+  it('withholds payout action while payout settings are still loading', () => {
+    loaded();
+    state.owed.data = {
+      items: [{ id: 'e-9', employee_id: 'emp-1', commission_amount: 20, status: 'approved' }],
+      total: 1,
+    };
+    payoutMock.data = undefined;
+    payoutMock.loading = true;
+    render(page());
+    expect(screen.queryByRole('button', { name: 'Pay out Ana Ruiz' })).toBeNull();
   });
 
   it('ranks the employees and shows what is owed once loaded', () => {

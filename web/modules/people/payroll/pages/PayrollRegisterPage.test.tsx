@@ -154,4 +154,20 @@ describe('PayrollRegisterPage', () => {
     expect(state.keys).toEqual([]);
     expect(screen.getByText('Pay details are hidden')).toBeTruthy();
   });
+
+  it('disables CSV export while loading or stale after a refresh failure', () => {
+    state.resource = { data: register(), error: null, loading: true };
+    show('?month=2026-06');
+    expect(
+      (screen.getByRole('button', { name: /Download .* as CSV/i }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    cleanup();
+    (state.resource as { lastError?: string | null }).lastError = 'Network timeout';
+    state.resource.loading = false;
+    show('?month=2026-06');
+    expect(screen.getByText(/Could not load the latest figures/)).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: /Download .* as CSV/i }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
 });

@@ -73,7 +73,7 @@ export function PivotDrilldownSheet({
   const metric = entity.measures.find((m) => m.field === measure.field);
   const field = metric?.field;
   const codeOf = (row: Row) =>
-    String(row[entity.currencyField ?? 'currency'] ?? currency ?? '')
+    (String(row[entity.currencyField ?? 'currency'] ?? '').trim() || currency || '')
       .trim()
       .toUpperCase();
   const filtered = useMemo(() => {
@@ -120,6 +120,7 @@ export function PivotDrilldownSheet({
 
   return (
     <Sheet
+      size="xl"
       open={selection !== null}
       onClose={() => {
         setQuery('');

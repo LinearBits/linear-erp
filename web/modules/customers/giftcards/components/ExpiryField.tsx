@@ -3,6 +3,7 @@ import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk
 import type { ErpRecord } from '@erp/kit/entity';
 import { localDayOf, localIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
+import { ErpApiError } from '@erp-platform/api/http';
 import { effectiveCardStatus, errorText, formatDay } from '../lib/giftCards';
 import { invalidateGiftCards, setGiftCardExpiry } from '../lib/giftCardsApi';
 
@@ -33,7 +34,11 @@ export function ExpiryField({
   const status = String(card['status'] ?? '').toUpperCase();
   const expired = String(effectiveCardStatus(card)).toUpperCase() === 'EXPIRED';
   const shown = card['expiry_date'] ? formatDay(card['expiry_date']) : 'Never';
-  if (!mayEdit || (status !== 'ACTIVE' && status !== 'EXPIRED') || typeof card.id !== 'string') {
+  if (
+    !mayEdit ||
+    (status !== 'ACTIVE' && status !== 'EXPIRED' && status !== 'EXHAUSTED') ||
+    typeof card.id !== 'string'
+  ) {
     return <>{shown}</>;
   }
   const cardId = card.id;
@@ -70,6 +75,10 @@ export function ExpiryField({
         'success',
       );
     } catch (err) {
+      if (err instanceof ErpApiError && (err.status === 409 || err.status === 412)) {
+        invalidateGiftCards();
+        setEditing(false);
+      }
       toast.push(errorText(err, 'The expiry was not saved.'), 'error');
     } finally {
       submitting.current = false;

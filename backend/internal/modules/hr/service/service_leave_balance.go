@@ -135,6 +135,67 @@ func (s *DefaultService) carryForward(ctx context.Context, employeeID string, lt
 	}
 }
 
+// simulateLeaveAvailability computes per-year available days for a request
+// across all years it spans, carrying the post-draw reduction in carry-over
+// from each year into the next (matching drawLeaveBalance + carryForward).
+func (s *DefaultService) simulateLeaveAvailability(ctx context.Context, lt map[string]any, employeeID string, daysByYear map[int]float64, end time.Time) (map[int]float64, error) {
+	leaveTypeID := conv.AsString(lt["id"])
+	limit := conv.ToFloat64(lt["carry_over_max_days"])
+	paid := true
+	if p, ok := lt["is_paid"].(bool); ok {
+		paid = p
+	}
+	byYear := map[int]float64{}
+	var prevYear int
+	var deltaFromPrev float64
+	for i, year := range sortedYears(daysByYear) {
+		if i > 0 && year != prevYear+1 {
+			deltaFromPrev = 0
+		}
+		row, err := s.leaveBalanceRow(ctx, employeeID, leaveTypeID, year)
+		if err != nil {
+			return nil, err
+		}
+		available, capped, err := s.leaveAvailable(ctx, employeeID, lt, row, year, lastDayIn(year, end))
+		if err != nil {
+			return nil, err
+		}
+		if capped {
+			available = money.Round(available+deltaFromPrev, leaveDayDecimals)
+			byYear[year] = available
+		}
+		if !capped || !paid || limit <= 0 {
+			deltaFromPrev = 0
+			prevYear = year
+			continue
+		}
+		carryBefore, err := s.leaveCarryIn(ctx, employeeID, lt, year+1)
+		if err != nil {
+			return nil, err
+		}
+		var balBeforeDraw float64
+		if row != nil {
+			balBeforeDraw = conv.ToFloat64(row["balance"]) + deltaFromPrev
+		} else {
+			acc, err := s.leaveAccrualFor(ctx, lt, employeeID)
+			if err != nil {
+				return nil, err
+			}
+			opening, err := s.leaveOpening(ctx, employeeID, lt, acc, year)
+			if err != nil {
+				return nil, err
+			}
+			balBeforeDraw = opening + deltaFromPrev
+		}
+		drawn := math.Min(math.Max(0, daysByYear[year]), math.Max(0, available))
+		newBal := money.Round(balBeforeDraw-drawn, leaveDayDecimals)
+		carryAfter := money.Round(math.Min(limit, math.Max(0, newBal)), leaveDayDecimals)
+		deltaFromPrev = money.Round(carryAfter-carryBefore, leaveDayDecimals)
+		prevYear = year
+	}
+	return byYear, nil
+}
+
 // refuseOverBalance refuses a request needing more days in a year than the
 // employee has for that year by the request's last day in it, by the rule
 // approval draws with (leaveAvailable). Unpaid leave with no balance row is
@@ -144,15 +205,12 @@ func (s *DefaultService) refuseOverBalance(ctx context.Context, employeeID, leav
 	if err != nil {
 		return err
 	}
+	byYear, err := s.simulateLeaveAvailability(ctx, lt, employeeID, daysByYear, end)
+	if err != nil {
+		return err
+	}
 	for _, year := range sortedYears(daysByYear) {
-		row, err := s.leaveBalanceRow(ctx, employeeID, leaveTypeID, year)
-		if err != nil {
-			return err
-		}
-		available, capped, err := s.leaveAvailable(ctx, employeeID, lt, row, year, lastDayIn(year, end))
-		if err != nil {
-			return err
-		}
+		available, capped := byYear[year]
 		if need := daysByYear[year]; capped && need > available {
 			return insufficientLeave(lt, need, year, available)
 		}

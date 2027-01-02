@@ -449,6 +449,7 @@ export default function WebhookDeliveriesPage() {
         </ErpStack>
       </ErpStack>
       <Sheet
+        size="lg"
         open={openId !== null}
         onClose={() => setDelivery(null)}
         title={open ? webhookEventLabel(open.event) : 'Delivery details'}

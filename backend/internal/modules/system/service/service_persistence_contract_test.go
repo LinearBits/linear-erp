@@ -37,6 +37,7 @@ func (m *recordingTxManager) WithSerializableTx(ctx context.Context, fn db.TxFun
 type provisioningSystemRepo struct {
 	repomock.NoOp
 	calls        []string
+	starterCodes []string
 	allCallsInTx bool
 	// existing is the workspace the caller already belongs to.
 	existing  repository.OwnerWorkspace
@@ -182,7 +183,8 @@ func (r *provisioningSystemRepo) SeedCoreTenantModules(ctx context.Context, _, _
 	return nil
 }
 
-func (r *provisioningSystemRepo) EnableStarterTenantModules(ctx context.Context, _ string, _ []string, _ string) error {
+func (r *provisioningSystemRepo) EnableStarterTenantModules(ctx context.Context, _ string, codes []string, _ string) error {
+	r.starterCodes = codes
 	r.record(ctx, "enable_starter_modules")
 	return nil
 }
@@ -225,6 +227,32 @@ func shopRequest() types.ProvisionTenantRequest {
 	return types.ProvisionTenantRequest{
 		StoreName: " Spice House ", Host: "SpiceHouse", Currency: "egp",
 		Timezone: "Africa/Cairo", Industry: "Retail", SalesTaxRate: new(14.0), OwnerPOSPIN: "4821",
+	}
+}
+
+func TestProvisionTenantRespectsAppSelectionAcrossIndustries(t *testing.T) {
+	for _, tc := range []struct {
+		industry        string
+		selection, want []string
+	}{
+		{"", nil, nil},
+		{"Retail", nil, nil},
+		{"Retail", []string{}, []string{}},
+		{"services", []string{"knowledge", "loyalty"}, []string{"knowledge_management", "loyalty"}},
+	} {
+		repo := &provisioningSystemRepo{}
+		svc, _ := provisioningServiceWithout(repo)
+		req := shopRequest()
+		req.OwnerPOSPIN = ""
+		req.Industry, req.EnabledModules = tc.industry, tc.selection
+		if _, err := svc.ProvisionTenant(signupOwnerContext(), req); err != nil {
+			t.Fatal(err)
+		}
+		got := repo.starterCodes
+		if !slices.Contains(repo.calls, "enable_starter_modules") ||
+			(got == nil) != (tc.want == nil) || !slices.Equal(got, tc.want) {
+			t.Errorf("industry %q, selection %#v: got %#v, want %#v", tc.industry, tc.selection, got, tc.want)
+		}
 	}
 }
 

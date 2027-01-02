@@ -76,27 +76,30 @@ var outboundEmployeeKeys = func() map[string]bool {
 }()
 
 func outboundKey(key string) string {
-	return strings.NewReplacer("-", "", "_", "", " ", "").Replace(strings.ToLower(strings.TrimSpace(key)))
+	return strings.ReplaceAll(NormalizeEntity(key), " ", "")
 }
 
 func isOutboundSecretKey(key string) bool {
+	return isOutboundSecret(key, outboundKey(key))
+}
+
+func isOutboundSecret(key, normalized string) bool {
 	if IsSecretField(strings.ToLower(strings.TrimSpace(key))) {
 		return true
 	}
-	k := outboundKey(key)
-	if k == "" || outboundTokenCounters[k] {
+	if normalized == "" || outboundTokenCounters[normalized] {
 		return false
 	}
-	if outboundSecretKeys[k] {
+	if outboundSecretKeys[normalized] {
 		return true
 	}
 	for _, tok := range outboundSecretTokens {
-		if strings.Contains(k, tok) {
+		if strings.Contains(normalized, tok) {
 			return true
 		}
 	}
 	for _, suffix := range outboundSecretSuffixes {
-		if strings.HasSuffix(k, suffix) {
+		if strings.HasSuffix(normalized, suffix) {
 			return true
 		}
 	}
@@ -144,7 +147,7 @@ func outboundMap(m map[string]any, in outboundContext) map[string]any {
 		if in.employee && k == "custom_fields" {
 			continue
 		}
-		if isOutboundSecretKey(k) || outboundPayKeys[nk] ||
+		if isOutboundSecret(k, nk) || outboundPayKeys[nk] ||
 			(in.employee && outboundEmployeeKeys[nk]) || (in.payroll && outboundPayrollKeys[nk]) {
 			continue
 		}

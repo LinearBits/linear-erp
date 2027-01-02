@@ -68,6 +68,7 @@ export function ReasonSheet({
               rows={4}
               maxLength={1000}
               required
+              disabled={busy}
               onChange={(event) => setReason(event.target.value)}
             />
           </Field>

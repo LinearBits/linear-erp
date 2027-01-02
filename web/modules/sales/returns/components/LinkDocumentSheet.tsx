@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
 import { callErpFunction } from '@erp-platform/api/client';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from './shared';
 import { SourcePicker, sourcePayload, type PickedSource } from './SourcePicker';
 
@@ -46,8 +46,10 @@ export function LinkDocumentSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       dirty={picked.id !== ''}
       busy={busy}
@@ -55,7 +57,7 @@ export function LinkDocumentSheet({
       subtitle={title}
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn type="submit" form={formId} variant="primary" loading={busy}>
             Link it
           </Btn>
@@ -82,6 +84,6 @@ export function LinkDocumentSheet({
           }}
         />
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

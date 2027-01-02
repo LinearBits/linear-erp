@@ -1,19 +1,12 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { ArrowLeftIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { ArrowLeftIcon, LayoutTemplateIcon } from 'lucide-react';
 import {
   RecordTemplateDialog,
   TemplateGallery,
   type RecordTemplateField,
 } from '@linearbits/shared/templates/ui';
-import {
-  Btn,
-  chromeText,
-  cn,
-  DialogFooter,
-  DialogHeader,
-  SectionedDialog,
-  useToast,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { countOf } from '@erp/kit/format';
 import { widgetMeta, type DashboardWidgetId } from '../lib/dashboardLayout';
 import {
@@ -101,7 +94,6 @@ export function DashboardTemplatesDialog({
   readonly canConfigure: boolean;
   readonly restoreFocusTo?: RefObject<HTMLElement | null> | undefined;
 }) {
-  const titleId = useId();
   const toast = useToast();
   const { view, gallery, use } = useDashboardTemplates(board);
   const [picked, setPicked] = useState<DashboardTemplate | null>(null);
@@ -114,8 +106,7 @@ export function DashboardTemplatesDialog({
   useEffect(() => {
     if (lastPicked.current === pickedId) return;
     lastPicked.current = pickedId;
-    bodyRef.current?.scrollTo({ top: 0 });
-    bodyRef.current?.focus();
+    bodyRef.current?.focus({ preventScroll: true });
   }, [pickedId]);
 
   const close = () => {
@@ -135,28 +126,47 @@ export function DashboardTemplatesDialog({
 
   return (
     <>
-      <SectionedDialog
+      <ErpDialog
         open={open}
         onClose={close}
         size="xlarge"
-        labelledBy={titleId}
+        scrollResetKey={pickedId}
+        title={picked?.title ?? 'Dashboard templates'}
+        subtitle={picked?.when ?? 'Choose a layout for your dashboard.'}
+        leading={
+          <span className="erp-chip size-8">
+            <LayoutTemplateIcon className="size-4" aria-hidden="true" />
+          </span>
+        }
         restoreFocusTo={restoreFocusTo}
+        footer={
+          picked && (
+            <>
+              <p className={cn(chromeText.xs, 'm-0 me-auto text-ink3')}>
+                {pickedId === current?.id
+                  ? 'Current layout'
+                  : 'Replaces your layout. You can undo this.'}
+              </p>
+              <Btn
+                icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
+                onClick={() => setPicked(null)}
+              >
+                All templates
+              </Btn>
+              <Btn
+                variant="primary"
+                onClick={() => {
+                  use(picked);
+                  close();
+                }}
+              >
+                Use this dashboard
+              </Btn>
+            </>
+          )
+        }
       >
-        <DialogHeader
-          id={titleId}
-          title={picked ? picked.title : 'Dashboard templates'}
-          description={
-            picked
-              ? picked.when
-              : 'Start from a dashboard made for your work. It changes yours only.'
-          }
-          onClose={close}
-        />
-        <div
-          ref={bodyRef}
-          tabIndex={-1}
-          className="min-h-0 flex-1 overflow-y-auto p-4 outline-none"
-        >
+        <div ref={bodyRef} tabIndex={-1} className="min-w-0 outline-none">
           {picked ? (
             <DashboardTemplateDetail
               template={picked}
@@ -167,6 +177,7 @@ export function DashboardTemplatesDialog({
           ) : (
             <TemplateGallery
               {...gallery}
+              className="gap-2"
               categories={DASHBOARD_TEMPLATE_CATEGORIES}
               activeId={current?.id}
               searchLabel="Search dashboard templates"
@@ -188,37 +199,13 @@ export function DashboardTemplatesDialog({
                 return [
                   countOf(widgets.length, 'widget'),
                   ...(period ? [period] : []),
-                  ...(blocked > 0 ? [`${blocked} not shown to you`] : []),
+                  ...(blocked > 0 ? [`${blocked} unavailable`] : []),
                 ].join(' · ');
               }}
             />
           )}
         </div>
-        {picked && (
-          <DialogFooter>
-            <p className={cn(chromeText.xs, 'm-0 me-auto text-ink3')}>
-              {pickedId === current?.id
-                ? 'Your dashboard has these widgets now.'
-                : 'Replaces your own arrangement. You can undo it right after.'}
-            </p>
-            <Btn
-              icon={<ArrowLeftIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />}
-              onClick={() => setPicked(null)}
-            >
-              All templates
-            </Btn>
-            <Btn
-              variant="primary"
-              onClick={() => {
-                use(picked);
-                close();
-              }}
-            >
-              Use this dashboard
-            </Btn>
-          </DialogFooter>
-        )}
-      </SectionedDialog>
+      </ErpDialog>
       <RecordTemplateDialog
         open={draft !== null}
         onClose={() => setDraft(null)}

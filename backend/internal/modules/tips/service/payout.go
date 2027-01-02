@@ -93,10 +93,12 @@ func payoutID(tenantID, companyID, key string) string {
 func sumTips(rows []tipRow) (decimal.Decimal, string, error) {
 	total := decimal.Zero
 	currency := ""
+	seen := false
 	for _, r := range rows {
 		c := strings.ToUpper(strings.TrimSpace(r.Currency))
-		if currency == "" {
+		if !seen {
 			currency = c
+			seen = true
 		} else if c != currency {
 			return decimal.Zero, "", apperr.Validation("the employee's unpaid tips are in more than one currency; pay them out separately")
 		}

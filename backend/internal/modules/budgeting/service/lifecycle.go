@@ -2,8 +2,11 @@ package service
 
 import (
 	"context"
+	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
 
@@ -17,9 +20,34 @@ import (
 func (s *Service) applyTransition(ctx context.Context, spanName, label string, data map[string]any, transition entityplugin.LifecycleTransition) error {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service."+spanName)
 	defer span.End()
+	if conv.ToBool(data["archived"]) {
+		return apperr.Validation("an archived " + label + " cannot change status; restore it first")
+	}
+	if label == "budget line" {
+		if err := s.RejectArchivedParentBudget(ctx, data); err != nil {
+			return err
+		}
+	}
 	transition.EntityLabel = label
 	transition.RequiredMessage = label + " is required"
 	return entityplugin.ApplyLifecycleAction(ctx, data, entityplugin.LifecycleAction{Transition: transition})
+}
+
+// RejectArchivedParentBudget refuses mutations or transitions on a budget line
+// whose parent budget has been archived.
+func (s *Service) RejectArchivedParentBudget(ctx context.Context, line map[string]any) error {
+	if s == nil || s.deps.CRUD == nil {
+		return nil
+	}
+	budgetID := strings.TrimSpace(conv.AsString(line["budget_id"]))
+	if budgetID == "" {
+		return nil
+	}
+	budget, err := s.deps.CRUD.Get(ctx, "Budget", budgetID)
+	if err == nil && budget != nil && conv.ToBool(budget["archived"]) {
+		return apperr.Validation("cannot modify or approve lines of an archived budget")
+	}
+	return nil
 }
 
 // CloseBudget ends an approved budget: its lines are no longer enforced.

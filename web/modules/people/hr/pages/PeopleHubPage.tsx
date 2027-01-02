@@ -1,14 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  CalendarPlusIcon,
-  ClockIcon,
-  CoffeeIcon,
-  HourglassIcon,
-  NetworkIcon,
-  UserCheckIcon,
-  UserPlusIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { CalendarPlusIcon, CoffeeIcon, HourglassIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 import { Chip, chromeText, cn, EmptyState } from '@linearbits/sdk/ui';
 import { matchTerms } from '@erp/kit/termSearch';
 import { Btn, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -27,7 +18,6 @@ import { RefreshButton } from '@erp/components/RefreshButton';
 import { BreakdownList, StatTile, StatTileSkeleton } from '@erp/components/charts/StatParts';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
 import { SeeAll, LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { loadLeaveOverlapping, loadPendingLeave } from '../lib/data';
 import { useDepartments, useLeaveTypeNames, useStaff } from '../hooks/hooks';
 import { profileLink } from '../lib/links';
@@ -113,7 +103,7 @@ export default function PeopleHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={UsersIcon}
       eyebrow="HR"
       title="People hub"
@@ -140,56 +130,6 @@ export default function PeopleHubPage() {
       }
     >
       <ErpStack>
-        <StudioQuickActions
-          label="HR quick actions"
-          actions={
-            [
-              {
-                id: 'employees',
-                label: 'Employees',
-                icon: UsersIcon,
-                to: erpModulePath('hr', 'employees'),
-                primary: true,
-              },
-              {
-                id: 'approvals',
-                label: 'Leave approvals',
-                icon: UserCheckIcon,
-                to: erpModulePath('hr', 'approvals'),
-              },
-              {
-                id: 'calendar',
-                label: 'Leave calendar',
-                icon: CalendarPlusIcon,
-                to: erpModulePath('hr', 'leave-calendar'),
-              },
-              {
-                id: 'clock',
-                label: 'Time clock',
-                icon: ClockIcon,
-                to: erpModulePath('hr', 'time-clock'),
-              },
-              {
-                id: 'onboarding',
-                label: 'Onboarding',
-                icon: UserPlusIcon,
-                to: erpModulePath('hr', 'onboarding'),
-              },
-              {
-                id: 'org',
-                label: 'Org chart',
-                icon: NetworkIcon,
-                to: erpModulePath('hr', 'org-chart'),
-              },
-              {
-                id: 'till-staff',
-                label: 'Till staff & PINs',
-                icon: UsersIcon,
-                to: erpModulePath('pos', 'staff'),
-              },
-            ] satisfies StudioQuickAction[]
-          }
-        />
         {staff.data && staff.lastError && (
           <RefreshFailed quiet what="staff" error={staff.lastError} onRetry={staff.reload} />
         )}
@@ -278,7 +218,7 @@ export default function PeopleHubPage() {
           departmentCount={departments.data ? activeDepartments : undefined}
         />
 
-        <ErpColumns cols={3}>
+        <ErpColumns cols={checksPapers ? 3 : 2}>
           <ErpSection
             title="Out today"
             description="On approved leave today, and when each is back."
@@ -367,81 +307,15 @@ export default function PeopleHubPage() {
           </ErpSection>
 
           {checksPapers && <ComingUpCard dates={dates} />}
+        </ErpColumns>
 
-          {!staffFailed && (
-            <ErpSection
-              title="New and upcoming hires"
-              description={`Hired in the last ${HIRE_WINDOW_DAYS} days, or starting soon.`}
-              count={staff.data ? filteredHires.length : undefined}
-              padded
-            >
-              {!staff.data ? (
-                <ListSkeleton />
-              ) : hires.recent.length + hires.upcoming.length === 0 ? (
-                <EmptyState
-                  icon={<UserPlusIcon />}
-                  title="No recent hires"
-                  hint={`People hired in the last ${HIRE_WINDOW_DAYS} days appear here.`}
-                />
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-2">
-                    <SearchField
-                      label="Find hires"
-                      placeholder="Name or job title"
-                      value={hireQuery}
-                      onChange={setHireQuery}
-                    />
-                    <select
-                      className={INPUT_CLS}
-                      aria-label="Hire date period"
-                      value={hirePeriod}
-                      onChange={(event) => setHirePeriod(event.target.value)}
-                    >
-                      <option value="">Recent and upcoming</option>
-                      <option value="upcoming">Upcoming</option>
-                      <option value="recent">Recent</option>
-                    </select>
-                  </div>
-                  {!hireList.length && <p role="status">No matching hires</p>}
-                  <ul className="flex flex-col">
-                    {hireList.map((person: Person) => {
-                      const hired = person.hireDate ?? today;
-                      const ahead = hired > today;
-                      return (
-                        <PersonLine
-                          key={person.id}
-                          to={profileLink(person.id)}
-                          name={person.name}
-                          detail={person.title || 'No job title'}
-                          aside={
-                            <Chip tone={ahead ? 'accent' : 'good'} icon={null} className="shrink-0">
-                              {ahead
-                                ? `Starts ${dayRangeLabel(hired, hired)}`
-                                : dayRangeLabel(hired, hired)}
-                            </Chip>
-                          }
-                        />
-                      );
-                    })}
-                  </ul>
-                  {filteredHires.length > 8 && (
-                    <Btn size="sm" variant="quiet" onClick={() => setAllHires(!allHires)}>
-                      {allHires ? 'Show first eight hires' : 'Show all matching hires'}
-                    </Btn>
-                  )}
-                </>
-              )}
-            </ErpSection>
-          )}
-
-          {!staffFailed && (
+        {!staffFailed && (
+          <ErpColumns template="minmax(0, 2fr) minmax(0, 1fr)">
             <ErpSection
               title="Headcount by department"
               description="Current staff per department, largest first."
               count={staff.data && departments.data ? depts.length : undefined}
               padded
-              className="lg:col-span-2"
             >
               {departments.error && !departments.data ? (
                 <LoadFailed
@@ -471,9 +345,7 @@ export default function PeopleHubPage() {
                 />
               )}
             </ErpSection>
-          )}
 
-          {!staffFailed && (
             <ErpSection
               title="Employment status"
               description="Current staff by how they are employed."
@@ -497,8 +369,75 @@ export default function PeopleHubPage() {
                 />
               )}
             </ErpSection>
-          )}
-        </ErpColumns>
+          </ErpColumns>
+        )}
+
+        {!staffFailed && (
+          <ErpSection
+            title="New and upcoming hires"
+            description={`Hired in the last ${HIRE_WINDOW_DAYS} days, or starting soon.`}
+            count={staff.data ? filteredHires.length : undefined}
+            padded
+          >
+            {!staff.data ? (
+              <ListSkeleton />
+            ) : hires.recent.length + hires.upcoming.length === 0 ? (
+              <EmptyState
+                icon={<UserPlusIcon />}
+                title="No recent hires"
+                hint={`People hired in the last ${HIRE_WINDOW_DAYS} days appear here.`}
+              />
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-2">
+                  <SearchField
+                    label="Find hires"
+                    placeholder="Name or job title"
+                    value={hireQuery}
+                    onChange={setHireQuery}
+                  />
+                  <select
+                    className={INPUT_CLS}
+                    aria-label="Hire date period"
+                    value={hirePeriod}
+                    onChange={(event) => setHirePeriod(event.target.value)}
+                  >
+                    <option value="">Recent and upcoming</option>
+                    <option value="upcoming">Upcoming</option>
+                    <option value="recent">Recent</option>
+                  </select>
+                </div>
+                {!hireList.length && <p role="status">No matching hires</p>}
+                <ul className="grid grid-cols-1 gap-x-4 md:grid-cols-2">
+                  {hireList.map((person: Person) => {
+                    const hired = person.hireDate ?? today;
+                    const ahead = hired > today;
+                    return (
+                      <PersonLine
+                        key={person.id}
+                        to={profileLink(person.id)}
+                        name={person.name}
+                        detail={person.title || 'No job title'}
+                        aside={
+                          <Chip tone={ahead ? 'accent' : 'good'} icon={null} className="shrink-0">
+                            {ahead
+                              ? `Starts ${dayRangeLabel(hired, hired)}`
+                              : dayRangeLabel(hired, hired)}
+                          </Chip>
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+                {filteredHires.length > 8 && (
+                  <Btn size="sm" variant="quiet" onClick={() => setAllHires(!allHires)}>
+                    {allHires ? 'Show first eight hires' : 'Show all matching hires'}
+                  </Btn>
+                )}
+              </>
+            )}
+          </ErpSection>
+        )}
 
         <MlInsightsPanel title="People ML signals" taskPrefixes={['hr.', 'churn.', 'people.']} />
         <CustomWidgetsSection dashboardKey="hr" currency={currency} />

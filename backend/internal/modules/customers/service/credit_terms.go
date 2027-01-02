@@ -98,8 +98,9 @@ func (s *DefaultService) guardCreditTerms(ctx context.Context, id string, data m
 	if !hasAllow || allow == nil || conv.ToBool(allow) == curAllow {
 		delete(data, "allow_credit")
 	}
-	if !limitChanged && !grantsCredit {
-		if hasPending && curAllow && hasAllow && allow == false {
+	zeroDisable := limitChanged && newLimit == 0 && !grantsCredit && (!curAllow || (hasAllow && allow == false))
+	if (!limitChanged && !grantsCredit) || zeroDisable {
+		if hasPending && (zeroDisable || (curAllow && hasAllow && allow == false)) {
 			data[requestedCreditLimitField] = nil
 		}
 		return nil
@@ -208,8 +209,9 @@ func (s *DefaultService) applyRequestedCreditLimit(ctx context.Context, customer
 	patch := map[string]any{requestedCreditLimitField: nil}
 	switch decision {
 	case approvalchain.StatusApproved:
-		patch["credit_limit"] = conv.ToFloat64(requested)
-		patch["allow_credit"] = true
+		approvedLimit := conv.ToFloat64(requested)
+		patch["credit_limit"] = approvedLimit
+		patch["allow_credit"] = approvedLimit > 0
 	case approvalchain.StatusRejected:
 	default:
 		return nil, nil, apperr.Validation("unknown approval decision " + decision)

@@ -40,7 +40,8 @@ WITH staff AS (
 			SELECT 1 FROM employee_documents n
 			WHERE n.tenant_id = d.tenant_id AND n.company_id = d.company_id AND n.employee_id = d.employee_id AND n.id <> d.id
 				AND n.doc_type = d.doc_type AND (d.doc_type <> 'other' OR LOWER(n.title) = LOWER(d.title))
-				AND n.deleted_at IS NULL AND n.status <> 'rejected' AND n.expires_on > d.expires_on)
+				AND n.deleted_at IS NULL AND n.status <> 'rejected'
+				AND (n.expires_on > d.expires_on OR (n.expires_on IS NULL AND n.created_at >= d.created_at)))
 	UNION ALL
 	SELECT 'contract', c.id, c.employee_id, c.contract_type, c.ends_on
 	FROM employment_contracts c
@@ -62,7 +63,7 @@ WITH staff AS (
 		AND NOT EXISTS (
 			SELECT 1 FROM training_enrollments n
 			WHERE n.tenant_id = e.tenant_id AND n.company_id = e.company_id AND n.course_id = e.course_id AND n.employee_id = e.employee_id
-				AND n.id <> e.id AND n.status = 'completed' AND n.voided IS NOT TRUE AND n.completed_at > e.completed_at)
+				AND n.id <> e.id AND n.status = 'completed' AND n.voided IS NOT TRUE AND NOT COALESCE(n.archived, false) AND n.completed_at > e.completed_at)
 )
 SELECT d.kind, d.record_id, d.employee_id, s.full_name, s.user_id, d.what, d.due_on
 FROM dates d JOIN staff s ON s.id = d.employee_id

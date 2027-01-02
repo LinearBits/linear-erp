@@ -20,8 +20,17 @@ export function AutomationSection({
   return (
     <section aria-label={title} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={cn(chromeText.xs, 'm-0 font-semibold tracking-wide text-ink3 uppercase')}>
-          {count === undefined ? title : `${title} (${count})`}
+        <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
+          {count === undefined ? (
+            title
+          ) : (
+            <>
+              {title}{' '}
+              <span className="font-mono text-[12px] font-normal text-ink3 tabular-nums">
+                ({count})
+              </span>
+            </>
+          )}
         </h3>
         {action}
       </div>

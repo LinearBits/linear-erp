@@ -63,16 +63,10 @@ export function subscribeClockSkew(listener: () => void, runtime: AppRuntime): (
   };
 }
 
-/**
- * Computes and stores drift from a standard HTTP `Date` header value on
- * `runtime`, or broadcasts a stateless `window` event when called from a
- * runtime-free transport layer (such as `http.ts`).
- * Ignores missing or unparseable dates.
- */
-export function observeServerDateHeader(
+function applyServerDateHeader(
   dateHeader: string | null | undefined,
-  nowMs: number = Date.now(),
-  runtime: AppRuntime = currentAppRuntime(),
+  nowMs: number,
+  runtime: AppRuntime,
 ): void {
   if (!dateHeader) return;
   const serverMs = Date.parse(dateHeader);
@@ -90,13 +84,38 @@ export function observeServerDateHeader(
   emit(store);
 }
 
+/**
+ * Computes and stores drift from a standard HTTP `Date` header value on
+ * `runtime`, and broadcasts a `CLOCK_SKEW_EVENT` window sample when invoked
+ * without an explicit runtime (e.g. from the stateless `http.ts` transport) so
+ * isolated mounted `AppRuntime` instances update in sync.
+ * Ignores missing or unparseable dates.
+ */
+export function observeServerDateHeader(
+  dateHeader: string | null | undefined,
+  nowMs: number = Date.now(),
+  runtime?: AppRuntime,
+): void {
+  if (!dateHeader) return;
+  const serverMs = Date.parse(dateHeader);
+  if (!Number.isFinite(serverMs)) return;
+  applyServerDateHeader(dateHeader, nowMs, runtime ?? currentAppRuntime());
+  if (!runtime && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent<ClockSkewSampleDetail>(CLOCK_SKEW_EVENT, {
+        detail: { dateHeader, nowMs },
+      }),
+    );
+  }
+}
+
 /** Subscribes `runtime` to HTTP `Date` samples dispatched by `observeServerDateHeader`. */
 export function listenForClockSkewEvents(runtime: AppRuntime): () => void {
   if (typeof window === 'undefined') return () => undefined;
   const onSample = (event: Event) => {
     const detail = (event as CustomEvent<ClockSkewSampleDetail>).detail;
     if (!detail) return;
-    observeServerDateHeader(detail.dateHeader, detail.nowMs, runtime);
+    applyServerDateHeader(detail.dateHeader, detail.nowMs, runtime);
   };
   window.addEventListener(CLOCK_SKEW_EVENT, onSample);
   return () => window.removeEventListener(CLOCK_SKEW_EVENT, onSample);

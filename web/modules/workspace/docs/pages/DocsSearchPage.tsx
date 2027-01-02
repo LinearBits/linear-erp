@@ -12,12 +12,12 @@ import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { useLoaded } from '../components/hooks';
 import { ROW_FOCUS, ROW_LIST, ROW_PAD } from '../components/rows';
 import { TextLink } from '../components/TextLink';
-import { loadSearchIndex, peekSearchIndex } from '../lib/content';
+import { DOC_CATALOG } from '../content/catalog';
+import { loadSearchIndex } from '../lib/content';
 import { docsPaths } from '../lib/paths';
 import { groupHits, searchIndex, type SearchHit } from '../lib/search';
 
-const loadIndex = () => loadSearchIndex();
-const peekIndex = () => peekSearchIndex();
+const loadIndex = (_key: string, signal: AbortSignal) => loadSearchIndex(signal);
 const RESULT_LIMIT = 60;
 
 function hitPath(hit: SearchHit): string {
@@ -93,7 +93,7 @@ export default function DocsSearchPage() {
   const inputRef = useRef<HTMLInputElement>(null);
   const statusId = `${idPrefix}-status`;
   const deferred = useDeferredValue(query);
-  const index = useLoaded('index', loadIndex, peekIndex);
+  const index = useLoaded('index', loadIndex, Boolean(deferred.trim()));
   const [cursor, setCursor] = useState<{ query: string; at: number }>({ query: '', at: 0 });
   const [showSnippets, setShowSnippets] = useScreenPref<boolean>('snippets', true);
   const [bySection, setBySection] = useScreenPref<boolean>('bySection', false);
@@ -238,12 +238,12 @@ export default function DocsSearchPage() {
         >
           {index.status === 'loading'
             ? 'Indexing the docs…'
-            : index.status === 'ready' && deferred.trim()
+            : index.status === 'ready'
               ? page === 0
                 ? showingOf(hits.length, matched.length, 'result')
                 : `${formatCount(start + 1)}–${formatCount(start + hits.length)} of ${formatCount(matched.length)} results`
-              : index.status === 'ready'
-                ? `${countOf(index.value.size, 'page')} indexed`
+              : index.status === 'idle'
+                ? countOf(DOC_CATALOG.length, 'page')
                 : ''}
         </p>
         {deferred.trim() && (
@@ -263,7 +263,7 @@ export default function DocsSearchPage() {
             }}
           />
         )}
-        {index.status === 'ready' && !deferred.trim() && (
+        {index.status === 'idle' && (
           <EmptyState
             icon={<SearchIcon />}
             title="Search the ERP docs"

@@ -175,7 +175,10 @@ export function RefusedStockUnitsSheet({
               label="Warehouse"
               filter={{ is_active: true }}
               value={warehouse}
-              onChange={setWarehouse}
+              onChange={(next) => {
+                setWarehouse(next);
+                setPicked({});
+              }}
               allowCreate={false}
               autoSelect="default"
               placeholder="Choose a warehouse"

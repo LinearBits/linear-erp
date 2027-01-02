@@ -3,6 +3,7 @@ package service
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
@@ -44,13 +45,33 @@ func calendarDay(instant time.Time, loc *time.Location) time.Time {
 	return time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// requireEmployee checks that the employee exists in the caller's company.
+// requireEmployee checks that the employee exists and is not archived in the caller's company.
 func requireEmployee(ctx context.Context, port plugincaps.CRUDPort, id, field string) error {
-	if _, err := port.Get(ctx, "Employee", id); err != nil {
+	emp, err := port.Get(ctx, "Employee", id)
+	if err != nil {
 		if apperr.IsNotFound(err) {
 			return apperr.Validation(field + " " + id + " is not an employee of this company")
 		}
 		return err
+	}
+	if conv.ToBool(emp["archived"]) {
+		return apperr.Validation(field + " " + id + " is archived")
+	}
+	return nil
+}
+
+// requireActiveEmployee additionally requires the employee has not left the company.
+func requireActiveEmployee(ctx context.Context, port plugincaps.CRUDPort, id, field string) error {
+	emp, err := port.Get(ctx, "Employee", id)
+	if err != nil {
+		if apperr.IsNotFound(err) {
+			return apperr.Validation(field + " " + id + " is not an employee of this company")
+		}
+		return err
+	}
+	status := strings.ToLower(strings.TrimSpace(conv.AsString(emp["employment_status"])))
+	if conv.ToBool(emp["archived"]) || status == "terminated" || status == "resigned" {
+		return apperr.Validation(field + " " + id + " is no longer employed")
 	}
 	return nil
 }

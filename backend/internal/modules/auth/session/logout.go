@@ -109,11 +109,17 @@ func (s *Service) Logout(ctx context.Context, userID, sessionID, refreshToken st
 
 	scope := tenant.FromContext(ctx)
 	var closed []string
+	companyID := scope.CompanyID
 	// Platform and pre-workspace accounts have no tenant-scoped tracking rows.
-	if scope.TenantID != "" && sessionID != "" && s.endTrackedSession(ctx, sessionID, "logged_out") {
-		closed = []string{trackedSessionRowID(sessionID)}
+	if scope.TenantID != "" && sessionID != "" {
+		if closedCompany, ok := s.endTrackedSession(ctx, sessionID, "logged_out"); ok {
+			closed = []string{trackedSessionRowID(sessionID)}
+			if closedCompany != "" {
+				companyID = closedCompany
+			}
+		}
 	}
-	s.publishLogoutEvents(ctx, scope.TenantID, scope.CompanyID, userID, closed)
+	s.publishLogoutEvents(ctx, scope.TenantID, companyID, userID, closed)
 	return nil
 }
 
@@ -132,10 +138,10 @@ func (s *Service) revokeSession(ctx context.Context, sessionID string) error {
 }
 
 // endTrackedSession closes the tracked row of sessionID with status. It
-// reports whether an open row was closed.
-func (s *Service) endTrackedSession(ctx context.Context, sessionID, status string) bool {
+// returns the owning company ID and whether an open row was closed.
+func (s *Service) endTrackedSession(ctx context.Context, sessionID, status string) (string, bool) {
 	now := time.Now().UTC()
-	_, err := s.crud.Update(ctx, "UserSession", trackedSessionRowID(sessionID), map[string]any{
+	companyID, err := s.updateTrackedSessionAcrossCompanies(ctx, trackedSessionRowID(sessionID), map[string]any{
 		"status": status, "is_active": false, "ended_at": now, "logout_date": now, "updated_at": now,
 	})
 	if err != nil {
@@ -146,9 +152,76 @@ func (s *Service) endTrackedSession(ctx context.Context, sessionID, status strin
 				logging.ErrorAttr(err),
 			)
 		}
-		return false
+		return "", false
 	}
-	return true
+	return companyID, true
+}
+
+// updateTrackedSessionAcrossCompanies updates rowID under the caller's company
+// first, and when not found (e.g. switched companies or logout via refresh
+// token without company header) resolves the owning company in the tenant.
+func (s *Service) updateTrackedSessionAcrossCompanies(
+	ctx context.Context,
+	rowID string,
+	data map[string]any,
+) (string, error) {
+	if s.crud == nil {
+		return "", apperr.NotFound("UserSession", rowID)
+	}
+	scope := tenant.FromContext(ctx)
+	if scope.CompanyID != "" {
+		if _, err := s.crud.Update(ctx, "UserSession", rowID, data); err == nil {
+			return scope.CompanyID, nil
+		} else if !apperr.IsNotFound(err) && !errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+	}
+	if scope.TenantID == "" {
+		return "", apperr.NotFound("UserSession", rowID)
+	}
+	if s.directory.HasPool() {
+		ownerCompanyID, err := s.directory.FindSessionCompany(ctx, scope.TenantID, rowID)
+		if err != nil {
+			return "", err
+		}
+		if ownerCompanyID != "" && ownerCompanyID != scope.CompanyID {
+			targetScope := scope
+			targetScope.CompanyID = ownerCompanyID
+			if _, err := s.crud.Update(tenant.WithScope(ctx, targetScope), "UserSession", rowID, data); err != nil {
+				return "", err
+			}
+			return ownerCompanyID, nil
+		}
+		return "", apperr.NotFound("UserSession", rowID)
+	}
+	if s.tenants != nil {
+		companies, _, err := s.tenants.ListCompanies(ctx, scope.TenantID, 100, 0)
+		if err != nil {
+			return "", err
+		}
+		for _, company := range companies {
+			cid, _ := company["id"].(string)
+			cid = strings.TrimSpace(cid)
+			if cid == "" || cid == scope.CompanyID {
+				continue
+			}
+			targetScope := scope
+			targetScope.CompanyID = cid
+			if _, updErr := s.crud.Update(tenant.WithScope(ctx, targetScope), "UserSession", rowID, data); updErr == nil {
+				return cid, nil
+			} else if !apperr.IsNotFound(updErr) && !errors.Is(updErr, pgx.ErrNoRows) {
+				return "", updErr
+			}
+		}
+	}
+	if scope.CompanyID == "" {
+		if _, err := s.crud.Update(ctx, "UserSession", rowID, data); err == nil {
+			return "", nil
+		} else {
+			return "", err
+		}
+	}
+	return "", apperr.NotFound("UserSession", rowID)
 }
 
 // touchTrackedSession records activity on the tracked row of the sign-in a
@@ -161,7 +234,7 @@ func (s *Service) touchTrackedSession(ctx context.Context, user *authtypes.User,
 		TenantID: identity.TenantID, CompanyID: identity.CompanyID, UserID: user.ID, Role: identity.Role,
 	})
 	now := time.Now().UTC()
-	if _, err := s.crud.Update(rowCtx, "UserSession", trackedSessionRowID(identity.SessionID), map[string]any{
+	if _, err := s.updateTrackedSessionAcrossCompanies(rowCtx, trackedSessionRowID(identity.SessionID), map[string]any{
 		"last_activity": now, "updated_at": now,
 	}); err != nil && !apperr.IsNotFound(err) && !errors.Is(err, pgx.ErrNoRows) {
 		logging.InfraEvent(ctx, slog.LevelWarn, "auth.session.touch_failed",

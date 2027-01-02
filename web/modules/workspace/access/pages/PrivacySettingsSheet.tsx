@@ -68,6 +68,7 @@ function SettingsForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canEdit || busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -98,7 +99,7 @@ function SettingsForm({
             <Btn variant="quiet" disabled={busy} onClick={close}>
               Cancel
             </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={busy}>
+            <Btn type="submit" form={formId} variant="primary" disabled={busy} loading={busy}>
               Save rules
             </Btn>
           </>
@@ -110,7 +111,7 @@ function SettingsForm({
       }
     >
       <form id={formId} onSubmit={(e) => void submit(e)}>
-        <fieldset disabled={!canEdit} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+        <fieldset disabled={!canEdit || busy} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           {error && <ErpFormError>{error}</ErpFormError>}
           <Field label="An erased customer is called" required>
             <TextInput

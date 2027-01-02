@@ -6,6 +6,7 @@ import {
   CalculatorIcon,
   CalendarClockIcon,
   ClipboardCheckIcon,
+  CoinsIcon,
   Grid3x3Icon,
   PackageOpenIcon,
   PackagePlusIcon,
@@ -16,6 +17,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
+  Btn,
   chromeText,
   cn,
   EmptyState,
@@ -43,8 +45,8 @@ import { OverviewLinks } from '@erp/components/OverviewLinks';
 import { ErpColumns, ErpSection, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
 import { RefusedStockPanel } from '../components/RefusedStockPanel';
+import { AdjustStockSheet } from './AdjustStockSheet';
 import { refreshStock } from '../lib/fields';
 import {
   DASHBOARD_RANGES,
@@ -82,12 +84,6 @@ const QUICK_LINKS: readonly {
   },
   { path: 'flow', label: 'Stock flow', icon: ActivityIcon, permission: 'stockmovement:view' },
   { path: 'expiry', label: 'Expiry', icon: CalendarClockIcon, permission: 'batch:view' },
-  {
-    path: 'adjust',
-    label: 'Adjust stock',
-    icon: SlidersHorizontalIcon,
-    permission: 'stocklevel:edit',
-  },
   {
     path: 'new-transfer',
     label: 'New transfer',
@@ -137,6 +133,7 @@ export default function InventoryDashboardPage() {
       : (ownBranches[0] ?? '');
   const [pickedWarehouse, setPickedWarehouse] = useState(false);
   const [allShortcutsOpen, setAllShortcutsOpen] = useScreenPref<boolean>('shortcutsAll', false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const canSeeWarehouses = can('warehouse:view');
   const canSeeMovements = can('stockmovement:view');
   const flow = useMovementPreview(range, warehouseId, canSeeMovements);
@@ -191,7 +188,7 @@ export default function InventoryDashboardPage() {
       icon={BoxesIcon}
       eyebrow="Inventory"
       title="Inventory"
-      description="What your stock is worth, what is running low, and how stock moved in and out."
+      description="Stock levels, valuation and movements"
       actions={
         <>
           {(warehouseId || (canSeeWarehouses && warehouseRows.length > 0)) && (
@@ -217,6 +214,17 @@ export default function InventoryDashboardPage() {
               </select>
             </label>
           )}
+          {can('stocklevel:edit') && (
+            <Btn
+              size="sm"
+              variant="primary"
+              icon={<SlidersHorizontalIcon className="size-3.5" />}
+              aria-haspopup="dialog"
+              onClick={() => setAdjustOpen(true)}
+            >
+              Adjust stock
+            </Btn>
+          )}
           <RefreshButton
             loading={stats.loading || low.loading || flow.movements.loading || warehouses.loading}
             onClick={() => {
@@ -233,7 +241,7 @@ export default function InventoryDashboardPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {s?.stats_incomplete && (
           <p className={cn(chromeText.xs, 'rounded-[var(--radius)] bg-warnbg px-3 py-2 text-warn')}>
             Some counts could not be totalled just now; refresh in a moment.
@@ -263,20 +271,6 @@ export default function InventoryDashboardPage() {
             retryLabel="Retry"
           />
         )}
-        {links.length > 0 && (
-          <StudioQuickActions
-            label="Inventory quick actions"
-            actions={
-              links.slice(0, 7).map((l) => ({
-                id: l.path,
-                label: l.label,
-                icon: l.icon,
-                to: erpModulePath('inventory', l.path),
-                primary: l.path === 'count',
-              })) satisfies StudioQuickAction[]
-            }
-          />
-        )}
         {!s ? (
           statsError ? null : (
             <KpiStripSkeleton />
@@ -287,6 +281,7 @@ export default function InventoryDashboardPage() {
             {can('inventory_reports:view') && (
               <StatTile
                 label="Stock value"
+                icon={CoinsIcon}
                 value={
                   s.valuation_incomplete || typeof s.total_value !== 'number'
                     ? '—'
@@ -297,11 +292,13 @@ export default function InventoryDashboardPage() {
             )}
             <StatTile
               label="Products"
+              icon={BoxesIcon}
               value={scopedCount(s.total_products)}
-              hint={warehouseId ? 'Stocked here' : 'In the catalog'}
+              hint="In the catalog"
             />
             <StatTile
               label="Low stock"
+              icon={AlertTriangleIcon}
               value={scopedCount(s.low_stock_count)}
               hint="Products at or below reorder level"
               tone={!s.stats_incomplete && (s.low_stock_count ?? 0) > 0 ? 'warn' : 'neutral'}
@@ -309,6 +306,7 @@ export default function InventoryDashboardPage() {
             />
             <StatTile
               label="Out of stock"
+              icon={PackageOpenIcon}
               value={scopedCount(s.out_of_stock_count)}
               hint="Nothing on hand"
               tone={!s.stats_incomplete && (s.out_of_stock_count ?? 0) > 0 ? 'bad' : 'neutral'}
@@ -324,7 +322,7 @@ export default function InventoryDashboardPage() {
           <ErpSection
             title="Shortcuts"
             count={links.length}
-            padded
+            className="min-w-0"
             actions={
               links.length > 4 ? (
                 <button
@@ -435,6 +433,15 @@ export default function InventoryDashboardPage() {
         />
         <CustomWidgetsSection dashboardKey="inventory" currency={currency} />
       </ErpStack>
+      <AdjustStockSheet
+        open={adjustOpen}
+        initialWarehouse={warehouseId}
+        onClose={() => setAdjustOpen(false)}
+        onSaved={() => {
+          setAdjustOpen(false);
+          refreshStock();
+        }}
+      />
     </ErpPage>
   );
 }

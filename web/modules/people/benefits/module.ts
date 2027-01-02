@@ -52,6 +52,7 @@ export default defineModule({
       searchFields: ['name', 'plan_code', 'provider_name'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       statusTabs: ['active', 'draft', 'retired'],
       loadPresets: () => import('./lib/benefitPresets').then((m) => m.BENEFIT_PLAN_PRESETS),
       loadStarterTemplates: () =>
@@ -168,8 +169,11 @@ export default defineModule({
       resource: 'benefit_enrollments',
       titleField: 'employee_id',
       defaultSort: '-enrollment_date',
+      searchFields: ['employee_id', 'description', 'termination_reason', 'status'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
+      deletableIn: ['terminated'],
       statusTabs: ['active', 'terminated'],
       actions: [
         {

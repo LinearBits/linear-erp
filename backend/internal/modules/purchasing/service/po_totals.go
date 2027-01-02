@@ -82,7 +82,7 @@ func purchaseOrderLocked(status string) bool {
 }
 
 // purchaseOrderFrozenFields cannot change once the order is submitted.
-var purchaseOrderFrozenFields = []string{"order_number", "supplier_id", "currency", "discount_total", "tax_total"}
+var purchaseOrderFrozenFields = []string{"order_number", "supplier_id", "currency", "discount_total", "tax_total", "warehouse_id", "shipping_address"}
 
 var purchaseOrderApprovalFields = []string{"approved_at", "approved_by", "rejection_reason"}
 
@@ -170,9 +170,6 @@ func (h purchaseOrderHooks) normalizeOrderUpdate(ctx context.Context, id string,
 	if err := NormalizePurchaseOrderUpdate(ctx, patch); err != nil {
 		return err
 	}
-	if err := h.moveToWarehouse(ctx, id, patch); err != nil {
-		return err
-	}
 	touchesTotals := false
 	for _, f := range []string{"discount_total", "tax_total", "subtotal", "total"} {
 		if _, ok := patch[f]; ok {
@@ -212,6 +209,9 @@ func (h purchaseOrderHooks) normalizeOrderUpdate(ctx context.Context, id string,
 		delete(patch, "subtotal")
 		delete(patch, "total")
 		return nil
+	}
+	if err := h.moveToWarehouse(ctx, id, patch); err != nil {
+		return err
 	}
 	if currency, ok := patch["currency"]; ok && !strings.EqualFold(strings.TrimSpace(conv.AsString(currency)), strings.TrimSpace(conv.AsString(stored["currency"]))) {
 		items, _, err := h.port.List(ctx, "PurchaseOrderItem", map[string]any{

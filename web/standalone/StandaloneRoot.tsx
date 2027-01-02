@@ -1,8 +1,19 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Button, TextInput } from '@linearbits/design/ui/formControls';
+import { DialogFooter, DialogHeader, SectionedDialog } from '@linearbits/design/ui/SectionedDialog';
 import { configureExtensionStorageTarget } from '@linearbits/shell-kit/persistence/moduleState';
 import { hostsLearnPadOnThisOrigin, serviceApiUrl } from '@linearbits/shared/api';
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { BrowserRouter, Navigate, useMatch } from 'react-router-dom';
 import { AppHeaderProvider } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 import { AppConfirmDialogHost } from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';
 import { ToastProvider } from '@linearbits/shell-kit/chrome/ToastProvider';
@@ -51,79 +62,96 @@ function authEndpoint(path: string): string {
 
 function AuthDialogHost({ auth }: { auth: AuthApi }) {
   const req = useAuthDialogRequest();
-  const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
+  return req ? <SignInDialog key={req.id} auth={auth} request={req} /> : null;
+}
+
+function SignInDialog({
+  auth,
+  request,
+}: {
+  auth: AuthApi;
+  request: NonNullable<ReturnType<typeof useAuthDialogRequest>>;
+}) {
+  const titleId = useId();
+  const descriptionId = useId();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (!req) return null;
+  const cancel = () => closeAuthDialog({ signedIn: false }, request.id);
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
+    const fields = new FormData(e.currentTarget);
     setSubmitting(true);
     setError(null);
-    const res = await auth.signInPassword(identifier, password);
+    const res = await auth.signInPassword(
+      String(fields.get('identifier')).trim(),
+      String(fields.get('password')),
+    );
     setSubmitting(false);
     if (res.error) {
       setError(res.error);
       return;
     }
-    closeAuthDialog({ signedIn: true }, req.id);
+    closeAuthDialog({ signedIn: true }, request.id);
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sign in to Linear ERP"
-      className="fixed inset-0 z-[var(--z-auth,240)] grid place-items-center bg-black/60 p-4"
+    <SectionedDialog
+      open
+      size="small"
+      labelledBy={titleId}
+      describedBy={descriptionId}
+      restoreFocusTo={request.anchorRef}
+      onClose={cancel}
+      busy={submitting}
+      className="bg-surface-100"
     >
-      <div className="w-full max-w-sm rounded-xl border border-border-default bg-surface-100 p-5 shadow-xl">
-        <h2 className="text-base font-semibold text-foreground">Sign in to Linear ERP</h2>
-        <p className="mt-1 text-xs text-foreground-light">
-          Use your LinearBits account credentials to access your ERP workspace.
-        </p>
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-foreground-light">Email or username</span>
-            <input
-              type="text"
+      <form onSubmit={handleSubmit} className="min-h-0 overflow-y-auto" aria-busy={submitting}>
+        <DialogHeader
+          id={titleId}
+          title="Sign in to Linear ERP"
+          descriptionId={descriptionId}
+          description="Use your LinearBits account to access your ERP workspace."
+        />
+        <div className="erp-sign-in-fields grid gap-3 p-4">
+          <label className="grid min-w-0 gap-1 text-xs font-medium text-ink2">
+            Email or username
+            <TextInput
+              name="identifier"
+              autoComplete="username"
+              autoCapitalize="none"
               required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full rounded-md border border-border-default bg-surface-200 px-3 py-1.5 text-sm text-foreground"
+              readOnly={submitting}
             />
           </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-foreground-light">Password</span>
-            <input
+          <label className="grid min-w-0 gap-1 text-xs font-medium text-ink2">
+            Password
+            <TextInput
+              name="password"
               type="password"
+              autoComplete="current-password"
               required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-border-default bg-surface-200 px-3 py-1.5 text-sm text-foreground"
+              readOnly={submitting}
             />
           </label>
-          {error ? <p className="text-xs text-bad">{error}</p> : null}
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => closeAuthDialog({ signedIn: false }, req.id)}
-              className="rounded-md border border-border-default px-3 py-1.5 text-xs font-medium text-foreground-light"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast disabled:opacity-60"
-            >
-              {submitting ? 'Signing in…' : 'Sign in'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          {error ? (
+            <p role="alert" className="col-span-full wrap-anywhere text-sm text-bad">
+              {error}
+            </p>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="default" onClick={cancel} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" loading={submitting}>
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </DialogFooter>
+      </form>
+    </SectionedDialog>
   );
 }
 
@@ -135,60 +163,62 @@ const DEFAULT_PROVIDERS: AuthProviderCapabilities = {
   signup: { enabled: true },
 };
 
+type SessionProfile = NonNullable<AuthApi['profile']>;
+type SessionResponse = SessionProfile & {
+  user_id?: string;
+  profile?: SessionProfile;
+  account?: SessionProfile;
+  user?: SessionProfile;
+};
+
+async function readSession() {
+  const res = await fetch(authEndpoint('/api/auth/me'), {
+    headers: { Accept: 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  if (!res.ok || res.status === 204) return null;
+  const data = (await res.json()) as SessionResponse | null;
+  if (!data || data.is_anonymous) return null;
+  const profile = data.profile ?? data.user ?? data.account ?? (data.id ? data : null);
+  const id = profile?.id || data.user_id;
+  if (profile?.is_anonymous || typeof id !== 'string' || !id.trim()) return null;
+  return { id, profile };
+}
+
 function StandaloneAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState<AuthApi['profile']>(null);
   const [epoch, setEpoch] = useState(0);
 
-  const refreshProfile = useCallback(async () => {
+  const version = useRef(0);
+  const verifySession = useCallback(async () => {
+    const current = ++version.current;
     setLoading(true);
-    try {
-      const res = await fetch(authEndpoint('/api/auth/me'), {
-        headers: { Accept: 'application/json' },
-        credentials: 'include',
-      });
-      if (!res.ok) {
-        setUserId(null);
-        setProfile(null);
-        writeSignedInHint(false);
-        publishAccountSession({ id: null, anonymous: true });
-        return;
-      }
-      const data = (await res.json()) as {
-        user?: {
-          id?: string;
-          display_name?: string;
-          avatar_seed?: string;
-          email?: string;
-          admin_role?: string;
-        };
-        account?: { id?: string; display_name?: string; email?: string; admin_role?: string };
-        user_id?: string;
-        profile?: AuthApi['profile'];
-      } | null;
-      const p =
-        data?.profile ??
-        (data?.user as AuthApi['profile']) ??
-        (data?.account as AuthApi['profile']) ??
-        null;
-      const id = data?.user_id || p?.id || data?.user?.id || data?.account?.id || null;
-      setUserId(id);
-      setProfile(p);
-      setEpoch((n) => n + 1);
-      writeSignedInHint(Boolean(id), id ?? undefined);
-      publishAccountSession({ id, anonymous: !id });
-    } catch {
-      setUserId(null);
-      setProfile(null);
-    } finally {
-      setLoading(false);
-    }
+    const session = await readSession().catch(() => null);
+    if (current !== version.current) return false;
+    const id = session?.id ?? null;
+    setUserId(id);
+    setProfile(session?.profile ?? null);
+    setEpoch((n) => n + 1);
+    writeSignedInHint(Boolean(id), id ?? undefined);
+    publishAccountSession({ id, anonymous: !id });
+    setLoading(false);
+    return Boolean(id);
   }, []);
+
+  const refreshProfile = useCallback(async () => {
+    await verifySession();
+  }, [verifySession]);
 
   useEffect(() => {
     void refreshProfile();
-    return registerAccountSessionRefresh(() => void refreshProfile());
+    const unsubscribe = registerAccountSessionRefresh(() => void refreshProfile());
+    return () => {
+      version.current++;
+      unsubscribe();
+    };
   }, [refreshProfile]);
 
   const auth = useMemo<AuthApi>(
@@ -232,16 +262,19 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',
-            body: JSON.stringify({ identifier, email: identifier, password }),
+            body: JSON.stringify({ email: identifier, password }),
           });
           if (!res.ok) {
             const body = (await res.json().catch(() => null)) as {
-              error?: string;
+              error?: string | { message?: string };
               message?: string;
             } | null;
-            return { error: body?.message || body?.error || 'Invalid credentials.' };
+            const error = typeof body?.error === 'string' ? body.error : body?.error?.message;
+            return { error: body?.message || error || 'Invalid credentials.' };
           }
-          await refreshProfile();
+          if (!(await verifySession())) {
+            return { error: 'Your session could not be verified. Please sign in again.' };
+          }
           return {};
         } catch {
           return { error: 'Unable to reach authentication service.' };
@@ -250,16 +283,18 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
       forgotPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       resetPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       signOut: async () => {
-        await fetch(authEndpoint('/api/auth/logout'), {
+        const response = await fetch(authEndpoint('/api/auth/logout'), {
           method: 'POST',
           credentials: 'include',
-        }).catch(() => undefined);
-        await refreshProfile();
+        }).catch(() => null);
+        if (!response || (!response.ok && response.status !== 401) || (await verifySession())) {
+          return { error: 'Could not sign out. Please try again.' };
+        }
         return {};
       },
       refreshProfile,
     }),
-    [epoch, loading, profile, refreshProfile, userId],
+    [epoch, loading, profile, refreshProfile, userId, verifySession],
   );
 
   return (
@@ -268,6 +303,10 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
       <AuthDialogHost auth={auth} />
     </AuthContext.Provider>
   );
+}
+
+function StandaloneRoutes() {
+  return useMatch('/erp/*') ? <ErpApp /> : <Navigate to="/erp" replace />;
 }
 
 export function StandaloneRoot() {
@@ -290,10 +329,7 @@ export function StandaloneRoot() {
               <AppHeaderProvider>
                 <BrowserRouter>
                   <AppConfirmDialogHost />
-                  <Routes>
-                    <Route path="/erp/*" element={<ErpApp />} />
-                    <Route path="*" element={<Navigate to="/erp" replace />} />
-                  </Routes>
+                  <StandaloneRoutes />
                 </BrowserRouter>
               </AppHeaderProvider>
             </StandaloneAuthProvider>

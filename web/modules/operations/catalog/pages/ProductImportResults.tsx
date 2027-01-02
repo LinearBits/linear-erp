@@ -35,11 +35,21 @@ export function ProductImportResults({
     { value: '', label: 'All', count: matches.length },
   ];
   for (const value of ['error', 'skip', 'update', 'create'] as const) {
-    const count = matches.filter((row) => row.action === value).length;
+    const count = matches.filter((row) =>
+      value === 'error'
+        ? row.action === 'error' || Boolean(row.error)
+        : row.action === value && !row.error,
+    ).length;
     if (count || action === value)
       options.push({ value, label: `${ROW_ACTIONS[value]} rows`, count });
   }
-  const visible = action ? matches.filter((row) => row.action === action) : matches;
+  const visible = action
+    ? matches.filter((row) =>
+        action === 'error'
+          ? row.action === 'error' || Boolean(row.error)
+          : row.action === action && !row.error,
+      )
+    : matches;
   const details = (row: ProductImportRowOutcome) => {
     if (row.error) return row.error;
     const parts: string[] = [];

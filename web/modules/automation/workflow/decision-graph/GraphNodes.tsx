@@ -120,9 +120,11 @@ const StepCardNode = memo(function StepCardNode({ id, data, selected }: NodeProp
           <TriangleAlertIcon aria-label={problem} className="size-4 shrink-0 text-warn" />
         )}
       </header>
-      <p className={cn(nodeText.xs, 'm-0 line-clamp-2 px-3 pb-3 text-ink2 wrap-anywhere')}>
-        {nodeSummary(step, words)}
-      </p>
+      <div className="px-3 pb-3">
+        <p className={cn(nodeText.xs, 'm-0 line-clamp-2 text-ink2 wrap-anywhere')}>
+          {nodeSummary(step, words)}
+        </p>
+      </div>
       {step.kind === 'switch' ? (
         <ul className="border-t border-edge py-1" aria-label={`Ways out of ${step.name}`}>
           {step.branches.map((branch) => {

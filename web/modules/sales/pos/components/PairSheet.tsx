@@ -14,9 +14,10 @@ import {
 } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { CopyButton } from '@erp/components/CopyButton';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { QrSvg } from '@erp/components/QrSvg';
-import { ConfirmDialog, Sheet, SheetCancel } from '@erp/components/Sheet';
+import { ConfirmDialog } from '@erp/components/Sheet';
 import { revokePairingCode } from '../lib/posApi';
 import {
   formatPairingCode,
@@ -217,8 +218,10 @@ export function PairSheet({
   const qrHref = link ? pairingAbsoluteUrl(link.qrUrl, link.pairingToken) : '';
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       dirty={link === null && label.trim() !== ''}
       busy={busy}
@@ -227,7 +230,7 @@ export function PairSheet({
       footer={
         <>
           {!live ? <DialogShortcutHint label="to generate" className="me-auto" /> : null}
-          <SheetCancel>Close</SheetCancel>
+          <ErpDialogCancel>Close</ErpDialogCancel>
           {live ? (
             <Btn variant="danger" onClick={() => setConfirmRevoke(true)} loading={busy}>
               Revoke
@@ -429,6 +432,6 @@ export function PairSheet({
         }}
         onConfirm={() => void revoke()}
       />
-    </Sheet>
+    </ErpDialog>
   );
 }

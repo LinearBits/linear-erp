@@ -28,6 +28,7 @@ type FinanceModule struct {
 	db              db.Pool
 	txMgr           db.TxManager
 	outbox          events.OutboxWriter
+	egress          pluginkit.EgressPort
 	isPluginEnabled func(ctx context.Context, tenantID, pluginID string) bool
 	ledgerOnce      sync.Once
 	ledger          *journalRequests
@@ -57,6 +58,7 @@ func init() {
 		mod.db = deps.DB
 		mod.txMgr = deps.TxMgr
 		mod.outbox = deps.Outbox
+		mod.egress = deps.EgressPort
 		mod.isPluginEnabled = deps.IsPluginEnabled
 		mod.onlinePay = deps.OnlinePay
 		service.HandleOnlineInvoicePayments(deps.OnlinePay, svc)
@@ -70,6 +72,13 @@ func (m *FinanceModule) RegisterJobs(jdeps pluginkit.BackgroundJobDeps, register
 	if enabledFn == nil {
 		enabledFn = func(context.Context, string, string) bool { return false }
 	}
+	rates := service.NewExchangeRateJob(pool, m.txMgr, m.egress, enabledFn)
+	register(pluginkit.BackgroundJobSpec{
+		Name: "exchange-rates",
+		Run: func(ctx context.Context) {
+			jobs.RunDailyAt(ctx, pool, "exchange-rates", jobs.AdvisoryLockKeyExchangeRates, 15*time.Minute, rates.RunDaily)
+		},
+	})
 	journalSchedules := service.NewJournalScheduleJob(pool, m.svc, enabledFn)
 	register(pluginkit.BackgroundJobSpec{
 		Name: "recurring-journals",

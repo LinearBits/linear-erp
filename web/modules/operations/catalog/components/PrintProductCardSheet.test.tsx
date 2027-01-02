@@ -34,6 +34,10 @@ describe('PrintProductCardSheet', () => {
     expect(screen.getByText('Espresso Beans 1kg')).toBeTruthy();
     expect(screen.getByText('ESP-1KG')).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Barcode 6221000123456' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Print preview' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show SKU' }));
+    expect(screen.queryByText('ESP-1KG')).toBeNull();
 
     // The styled page prints: a bare frame would drop the card's look.
     const print = vi.fn();

@@ -58,3 +58,16 @@ func TestKnowledgeManifestDocumentVersionStaysAppendable(t *testing.T) {
 	}
 	t.Fatal("documentversion entity missing from knowledge manifest")
 }
+
+func TestKnowledgeManifestDocumentIsSoftDeletable(t *testing.T) {
+	for _, entity := range knowledgeManifest.Entities {
+		if entity.Name != "document" {
+			continue
+		}
+		if entity.PolicyFlags&pluginkit.FlagSoftDeletable == 0 {
+			t.Fatalf("Document policy flags = %d, must include FlagSoftDeletable", entity.PolicyFlags)
+		}
+		return
+	}
+	t.Fatal("document entity missing from knowledge manifest")
+}

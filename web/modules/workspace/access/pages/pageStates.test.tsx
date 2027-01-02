@@ -750,7 +750,7 @@ describe('People', () => {
   it('asks before an invitation with typed details is dropped', () => {
     renderAt(<PeoplePage />);
     press('n');
-    const sheet = screen.getByRole('dialog', { name: 'Invite a person' });
+    const sheet = screen.getByRole('dialog', { name: 'Add person & employee' });
     const email = within(sheet).getByRole('textbox', { name: 'Email' });
     fireEvent.change(email, { target: { value: 'not-an-email' } });
     fireEvent.submit(email.closest('form')!);
@@ -759,7 +759,7 @@ describe('People', () => {
     fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
     const ask = screen.getByRole('alertdialog', { name: 'Discard changes?' });
     fireEvent.click(within(ask).getByRole('button', { name: 'Discard changes' }));
-    expect(screen.queryByRole('dialog', { name: 'Invite a person' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Add person & employee' })).toBeNull();
   });
 });
 

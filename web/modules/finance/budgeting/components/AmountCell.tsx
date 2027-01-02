@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { cn, focusRing } from '@linearbits/sdk/ui';
 import { parseCellAmount, roundAmount } from '../lib/budgetGrid';
 
@@ -20,14 +20,27 @@ export function AmountCell({
   readonly disabled: boolean;
   readonly saving: boolean;
   readonly decimals?: number | undefined;
-  readonly onCommit: (amount: number) => void;
+  readonly onCommit: (amount: number) => unknown;
 }) {
   const shown = value ? String(roundAmount(value, decimals)) : '';
   const [draft, setDraft] = useState(shown);
   const [invalid, setInvalid] = useState(false);
-  useEffect(() => setDraft(shown), [shown]);
+  const lastSubmittedRef = useRef<string | null>(null);
+  const prevSavingRef = useRef(saving);
+  useEffect(() => {
+    setDraft(shown);
+    lastSubmittedRef.current = null;
+  }, [shown]);
+  useEffect(() => {
+    if (prevSavingRef.current && !saving && lastSubmittedRef.current !== null) {
+      setDraft(shown);
+      lastSubmittedRef.current = null;
+    }
+    prevSavingRef.current = saving;
+  }, [saving, shown]);
   const commit = () => {
     if (saving) return;
+    if (lastSubmittedRef.current === draft) return;
     const typed = parseCellAmount(draft);
     if (typed === null) {
       setInvalid(true);
@@ -35,14 +48,17 @@ export function AmountCell({
     }
     setInvalid(false);
     const amount = roundAmount(typed, decimals);
-    if (Math.abs(amount - value) >= 0.5 / 10 ** decimals) onCommit(amount);
-    else setDraft(shown);
+    if (Math.abs(amount - value) >= 0.5 / 10 ** decimals) {
+      lastSubmittedRef.current = draft;
+      onCommit(amount);
+    } else setDraft(shown);
   };
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') commit();
     if (e.key === 'Escape') {
       setDraft(shown);
       setInvalid(false);
+      lastSubmittedRef.current = null;
     }
   };
   return (
@@ -55,7 +71,10 @@ export function AmountCell({
       readOnly={saving}
       aria-busy={saving || undefined}
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        lastSubmittedRef.current = null;
+      }}
       onBlur={commit}
       onKeyDown={onKey}
       className={cn(

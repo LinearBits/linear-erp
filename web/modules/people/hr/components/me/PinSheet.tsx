@@ -28,7 +28,7 @@ export function PinSheet({
   };
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (problem) return;
+    if (busy || problem) return;
     setBusy(true);
     try {
       await callErpFunction('changeEmployeePIN', {
@@ -60,6 +60,7 @@ export function PinSheet({
             inputMode="numeric"
             autoComplete="current-password"
             value={oldPin}
+            disabled={busy}
             onChange={(e) => setOldPin(pinDigits(e.target.value))}
           />
         </Field>
@@ -74,6 +75,7 @@ export function PinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={newPin}
+            disabled={busy}
             onChange={(e) => setNewPin(pinDigits(e.target.value))}
             required
           />
@@ -84,6 +86,7 @@ export function PinSheet({
             inputMode="numeric"
             autoComplete="new-password"
             value={again}
+            disabled={busy}
             onChange={(e) => setAgain(pinDigits(e.target.value))}
             required
           />

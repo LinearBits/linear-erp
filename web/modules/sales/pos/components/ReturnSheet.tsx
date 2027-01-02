@@ -2,17 +2,17 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
-import { ArrowLeftIcon, ReceiptTextIcon } from 'lucide-react';
+import { ArrowLeftIcon, ReceiptTextIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, fetchEntitiesById, getEntity } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
   GIFT_CARDS_NOT_RETURNABLE,
@@ -333,14 +333,25 @@ export function ReturnSheet({
     />
   );
 
+  const cockpitActive = !done && Boolean(record && returnable?.ok);
+  const saleRef = record
+    ? String(record['sale_number'] || record['invoice_number'] || '').trim()
+    : '';
+
   return (
-    <Sheet
+    <ErpDialog
       open
+      size={cockpitActive ? 'xlarge' : 'large'}
+      hue="emerald"
+      padded={!cockpitActive}
       onClose={busy ? () => undefined : () => guard(onClose)}
-      title={
-        done ? 'Refunded' : record ? `Return · ${String(record['sale_number'] ?? '')}` : 'Return'
+      title={done ? 'Refunded' : saleRef ? `Return · ${saleRef}` : 'Return'}
+      subtitle={done ? undefined : 'Scan a receipt or select items to refund or exchange'}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
+          <RotateCcwIcon className="size-4" aria-hidden="true" />
+        </span>
       }
-      subtitle={done ? undefined : 'Refund goods from a receipt'}
       footer={
         done ? (
           <>
@@ -434,52 +445,26 @@ export function ReturnSheet({
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-3">
-          <p className={cn(chromeText.sm, 'text-ink3')}>
-            {String(record['customer_name'] ?? '') || 'Walk-in customer'} · paid{' '}
-            {money(Number(record['total']) || 0)}
-          </p>
-          {giftCardLines > 0 && (
-            <p className={cn(chromeText.xs, 'text-ink3')}>{GIFT_CARDS_NOT_RETURNABLE}</p>
-          )}
-          {exchange.paidOut && <PaidOutCredit paid={exchange.paidOut} money={money} />}
-          {exchangeCredits}
-          <ReturnPolicyNote policy={returnPolicy.data} />
-          {waitingOffline && !error && (
-            <ErpFormError>
-              A refund of this sale is waiting in the offline queue. Sync the queue before refunding
-              more of it.
-            </ErpFormError>
-          )}
-          {error && <ErpFormError>{error}</ErpFormError>}
-          {exchangeApproval}
-          {approval && (
-            <ManagerApproval
-              key={`${approval.action}:${approval.amount ?? ''}`}
-              need={approval}
-              session={session}
-              reason={reason}
-              money={money}
-              onApproved={(token) => {
-                const tokens = refund.approve(approval.tokenField, token);
-                if (approval.action !== 'return_window_override') return submit(tokens);
-                setWindowApproval((last) => ({
-                  covers: windowFor,
-                  token,
-                  asked: (last?.asked ?? 0) + 1,
-                }));
-              }}
-            />
-          )}
-          <form
-            ref={fields.formRef}
-            noValidate
-            className="flex flex-col gap-3"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!busy && !refundBlocked) submit();
-            }}
-          >
+        <form
+          ref={fields.formRef}
+          noValidate
+          className="grid grid-cols-1 divide-y divide-edge lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:divide-x lg:divide-y-0"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && !refundBlocked) submit();
+          }}
+        >
+          <div className="flex flex-col gap-3 p-4">
+            <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
+              {String(record['customer_name'] ?? '') || 'Walk-in customer'} · paid{' '}
+              <strong className="erp-num text-ink">{money(Number(record['total']) || 0)}</strong>
+            </p>
+            {giftCardLines > 0 && (
+              <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{GIFT_CARDS_NOT_RETURNABLE}</p>
+            )}
+            {exchange.paidOut && <PaidOutCredit paid={exchange.paidOut} money={money} />}
+            {exchangeCredits}
+            <ReturnPolicyNote policy={returnPolicy.data} />
             {units.error && (
               <LoadFailed
                 quiet
@@ -496,7 +481,36 @@ export function ReturnSheet({
               onChange={setPick}
               onSelectAll={selectAll}
             />
-            <Field label="Reason" required error={fields.errorOf('reason')}>
+          </div>
+
+          <div className="flex flex-col gap-3 bg-panel2/30 p-4">
+            {waitingOffline && !error && (
+              <ErpFormError>
+                A refund of this sale is waiting in the offline queue. Sync the queue before
+                refunding more of it.
+              </ErpFormError>
+            )}
+            {error && <ErpFormError>{error}</ErpFormError>}
+            {exchangeApproval}
+            {approval && (
+              <ManagerApproval
+                key={`${approval.action}:${approval.amount ?? ''}`}
+                need={approval}
+                session={session}
+                reason={reason}
+                money={money}
+                onApproved={(token) => {
+                  const tokens = refund.approve(approval.tokenField, token);
+                  if (approval.action !== 'return_window_override') return submit(tokens);
+                  setWindowApproval((last) => ({
+                    covers: windowFor,
+                    token,
+                    asked: (last?.asked ?? 0) + 1,
+                  }));
+                }}
+              />
+            )}
+            <Field dense label="Reason" required error={fields.errorOf('reason')}>
               <TextInput
                 placeholder="Wrong size"
                 list={reasonList}
@@ -530,7 +544,7 @@ export function ReturnSheet({
                 onReference={setCardRef}
               />
             )}
-            <Field label="Notes">
+            <Field dense label="Notes">
               <TextInput
                 placeholder="Tags still on, box opened."
                 value={notes}
@@ -538,7 +552,7 @@ export function ReturnSheet({
               />
             </Field>
             {windowToken && preview.data?.valid && (
-              <p role="status" className={cn(chromeText.sm, 'text-ink')}>
+              <p role="status" className={cn(chromeText.sm, 'm-0 text-ink')}>
                 A manager let this return in. Check the refund, then confirm it.
               </p>
             )}
@@ -550,10 +564,10 @@ export function ReturnSheet({
                 onRetry={preview.reload}
               />
             )}
-          </form>
-        </div>
+          </div>
+        </form>
       )}
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

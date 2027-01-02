@@ -6,11 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const ledger = vi.hoisted(() => ({
   rows: [] as Record<string, unknown>[],
   cards: {} as Record<string, string>,
+  truncated: false,
 }));
 
 vi.mock('../lib/giftCardsApi', () => ({
   useCardLedger: () => ({
-    data: { rows: ledger.rows, cards: ledger.cards },
+    data: { rows: ledger.rows, cards: ledger.cards, truncated: ledger.truncated },
     error: null,
     errorStatus: null,
     loading: false,
@@ -24,6 +25,7 @@ afterEach(() => {
   cleanup();
   ledger.rows = [];
   ledger.cards = {};
+  ledger.truncated = false;
 });
 
 function renderLedger() {
@@ -135,5 +137,25 @@ describe('CardLedger', () => {
       screen.getByRole('link', { name: 'Replaced by card GC-0002' }).getAttribute('href'),
     ).toBe('/erp/giftcards?record=g2');
     expect(screen.getByRole('link', { name: 'Replaces an earlier card' })).toBeTruthy();
+  });
+
+  it('finds entries by reference_id and warns when the ledger is truncated', () => {
+    ledger.truncated = true;
+    ledger.rows = [
+      {
+        id: 'top1',
+        transaction_type: 'LOAD',
+        amount: 15,
+        reference_type: 'MANUAL_TOPUP',
+        reference_id: 'ui-topup-987',
+      },
+      { id: 'issue', transaction_type: 'ISSUE', amount: 25 },
+    ];
+    renderLedger();
+    expect(screen.getByText('Ledger entries are incomplete')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Find a ledger entry' }), {
+      target: { value: 'ui-topup-987' },
+    });
+    expect(screen.getByRole('table', { name: 'Ledger entries' }).querySelectorAll('tbody tr')).toHaveLength(1);
   });
 });

@@ -236,11 +236,9 @@ func (s *Service) postPeriod(txCtx context.Context, scope tenant.ResolvedScope, 
 		}
 	}
 	// This schedule depreciates the cost earlier schedules left.
-	cost := conv.ToFloat64(asset["purchase_cost"])
-	if progress.prior > 0 {
-		if cost = money.Round(cost-progress.prior, progress.decimals); cost <= salvage {
-			return nil, errFullyDepreciated
-		}
+	cost := money.Round(conv.ToFloat64(asset["purchase_cost"])-progress.prior, progress.decimals)
+	if progress.prior > 0 && cost <= salvage {
+		return nil, errFullyDepreciated
 	}
 	charge, err := ComputeMonthlyCharge(conv.AsString(schedule["method"]), cost,
 		salvage, lifeMonths, progress.posted, progress.periods, progress.decimals)
@@ -406,7 +404,7 @@ func (s *Service) scheduleAsset(ctx context.Context, schedule map[string]any) (m
 		}
 		return nil, fmt.Errorf("load asset: %w", err)
 	}
-	if asset == nil || crud.Stringify(asset["company_id"]) != crud.Stringify(schedule["company_id"]) {
+	if asset == nil || conv.ToBool(asset["archived"]) || crud.Stringify(asset["company_id"]) != crud.Stringify(schedule["company_id"]) {
 		return nil, apperr.Validation("the schedule's asset does not exist")
 	}
 	if err := requireActiveDepreciationAsset(asset); err != nil {

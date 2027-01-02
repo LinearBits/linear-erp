@@ -1,11 +1,10 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRightIcon, EllipsisIcon, type LucideIcon } from 'lucide-react';
+import { ChevronRightIcon, type LucideIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, Skeleton } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
 import type { RelatedSurface } from '@erp/kit/entityViews';
 import { relatedListPath, useRelatedCount } from './relatedRecordLinks';
-import { ErpMenu } from './ErpMenu';
 import { useRelatedSurfaces } from './ErpRegistry';
 
 export interface SmartButtonItem {
@@ -98,64 +97,135 @@ export function SmartButtonsBar({
       })}
 
       {overflow.length > 0 && (
-        <ErpMenu
+        <SmartButtonsOverflowStack
+          items={overflow}
           label="More related screens"
-          align="end"
-          icon={<EllipsisIcon aria-hidden="true" className="size-4" />}
-          text={`+${overflow.length}`}
-        >
-          {(close) => (
-            <ul className="flex w-52 flex-col gap-0.5">
-              {overflow.map((item) => {
-                const Icon = item.icon;
-                const rowCls = cn(
-                  chromeText.sm,
-                  focusRing,
-                  'flex w-full items-center gap-2 rounded px-2 py-1.5 text-ink2 hover:bg-panel2 hover:text-ink',
-                );
-                return (
-                  <li key={item.key}>
-                    {item.to ? (
-                      <Link to={item.to} onClick={close} className={rowCls}>
-                        <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        {item.value !== undefined && (
-                          <span
-                            className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}
-                          >
-                            {item.value}
-                          </span>
-                        )}
-                        <ChevronRightIcon aria-hidden="true" className="size-3 text-ink3" />
-                      </Link>
-                    ) : (
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        onClick={() => {
-                          close();
-                          item.onClick?.();
-                        }}
-                        className={rowCls}
-                      >
-                        <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-                        <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                        {item.value !== undefined && (
-                          <span
-                            className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}
-                          >
-                            {item.value}
-                          </span>
-                        )}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </ErpMenu>
+        />
       )}
+    </div>
+  );
+}
+
+/**
+ * Compact stacked deck of overflow related-module shortcuts: shows overlapping
+ * module-hue icon chips + `+N` count and smoothly expands on hover, focus, or click.
+ */
+function SmartButtonsOverflowStack({
+  items,
+  label,
+}: {
+  readonly items: readonly SmartButtonItem[];
+  readonly label: string;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const open = hovered || pinned;
+  const preview = items.slice(0, 3);
+
+  return (
+    <div
+      className="relative inline-flex"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => {
+        setHovered(false);
+        setPinned(false);
+      }}
+    >
+      <button
+        tabIndex={0}
+        type="button"
+        title={label}
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setPinned((prev) => !prev)}
+        className={cn(
+          focusRing,
+          RADIUS_CTRL,
+          'group inline-flex min-h-10 items-center gap-1.5 border border-edge/80 bg-panel px-2.5 py-1.5 text-ink2 transition-[border-color,background-color,transform] duration-150 hover:border-border-brand hover:bg-panel2 hover:text-ink active:scale-[0.98]',
+        )}
+      >
+        <span className="inline-flex items-center" aria-hidden="true">
+          {preview.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <span
+                key={item.key}
+                data-erp-hue={item.hue}
+                className={cn(
+                  'erp-chip size-5 ring-2 ring-panel transition-[margin] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none',
+                  idx > 0 && '-ms-1.5 group-hover:ms-0.5',
+                )}
+              >
+                <Icon className="size-3" />
+              </span>
+            );
+          })}
+        </span>
+        <span className={cn(chromeText.xs, 'font-mono font-semibold text-ink tabular-nums')}>
+          +{items.length}
+        </span>
+      </button>
+
+      {open ? (
+        <div
+          role="region"
+          aria-label={label}
+          className="absolute end-0 top-full z-40 pt-1.5"
+        >
+          <ul className="flex w-60 flex-col gap-0.5 rounded-[var(--radius)] border border-edge bg-panel p-1.5 shadow-lg">
+            {items.map((item) => {
+              const Icon = item.icon;
+              const rowCls = cn(
+                chromeText.sm,
+                focusRing,
+                'flex w-full items-center gap-2 rounded px-2 py-1.5 text-ink2 transition-colors hover:bg-[var(--eh-soft)] hover:text-ink',
+              );
+              const close = () => {
+                setHovered(false);
+                setPinned(false);
+              };
+              return (
+                <li key={item.key} data-erp-hue={item.hue}>
+                  {item.to ? (
+                    <Link to={item.to} onClick={close} className={rowCls}>
+                      <span className="erp-chip size-5 shrink-0" aria-hidden="true">
+                        <Icon className="size-3" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
+                      {item.value !== undefined && (
+                        <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
+                          {item.value}
+                        </span>
+                      )}
+                      <ChevronRightIcon aria-hidden="true" className="size-3 text-ink3" />
+                    </Link>
+                  ) : (
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      onClick={() => {
+                        close();
+                        item.onClick?.();
+                      }}
+                      className={rowCls}
+                    >
+                      <span className="erp-chip size-5 shrink-0" aria-hidden="true">
+                        <Icon className="size-3" />
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{item.label}</span>
+                      {item.value !== undefined && (
+                        <span className={cn(chromeText.xs, 'font-semibold text-ink tabular-nums')}>
+                          {item.value}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -235,37 +305,16 @@ export function EntitySmartButtons({
       ))}
       {overflow.length > 0 && (
         <div className="order-2">
-          <ErpMenu
+          <SmartButtonsOverflowStack
             label="More related screens"
-            align="end"
-            icon={<EllipsisIcon aria-hidden="true" className="size-4" />}
-            text={`+${overflow.length}`}
-          >
-            {(close) => (
-              <ul className="flex w-52 flex-col gap-0.5">
-                {overflow.map((item) => {
-                  const Icon = item.module.icon;
-                  return (
-                    <li key={`${item.module.id}/${item.surface.id}/${item.field.key}`}>
-                      <Link
-                        to={relatedListPath(item, id)}
-                        onClick={close}
-                        className={cn(
-                          chromeText.sm,
-                          focusRing,
-                          'flex items-center gap-2 rounded px-2 py-1.5 text-ink2 hover:bg-panel2 hover:text-ink',
-                        )}
-                      >
-                        <Icon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
-                        <span className="min-w-0 flex-1 truncate">{item.surface.title}</span>
-                        <ChevronRightIcon aria-hidden="true" className="size-3 text-ink3" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </ErpMenu>
+            items={overflow.map((item) => ({
+              key: `${item.module.id}/${item.surface.id}/${item.field.key}`,
+              icon: item.module.icon,
+              label: item.surface.title,
+              to: relatedListPath(item, id),
+              hue: hueForCategory(item.module.category),
+            }))}
+          />
         </div>
       )}
     </div>

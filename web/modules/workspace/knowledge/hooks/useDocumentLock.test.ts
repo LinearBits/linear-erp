@@ -112,4 +112,30 @@ describe('useDocumentLock', () => {
     await act(() => vi.advanceTimersByTimeAsync(LOCK_RENEW_MS));
     expect(actions()).toEqual(['lock', 'lock', 'lock']);
   });
+
+  it('clears stale lock state immediately when cleared, disabled, or switching to a pending article', async () => {
+    const { result, rerender } = renderHook(
+      ({ id, enabled }) => useDocumentLock(id, enabled),
+      { initialProps: { id: 'd1', enabled: true } },
+    );
+    await settle();
+    expect(result.current).toEqual({ locked: true, lockedBy: 'me' });
+
+    // Switching to an article whose lock request is still pending returns null immediately.
+    call.mockReturnValueOnce(new Promise(() => undefined));
+    rerender({ id: 'd2', enabled: true });
+    expect(result.current).toBeNull();
+
+    // Re-enabling d1 acquires fresh lock; clearing id or disabling returns null immediately.
+    call.mockResolvedValue({ locked: true, locked_by: 'me' });
+    rerender({ id: 'd1', enabled: true });
+    await settle();
+    expect(result.current).toEqual({ locked: true, lockedBy: 'me' });
+
+    rerender({ id: 'd1', enabled: false });
+    expect(result.current).toBeNull();
+
+    rerender({ id: '', enabled: true });
+    expect(result.current).toBeNull();
+  });
 });

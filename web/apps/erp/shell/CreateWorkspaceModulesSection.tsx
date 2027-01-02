@@ -20,25 +20,24 @@ export const STARTER_OPTIONAL_MODULES: readonly StarterOptionalModule[] = [
   { id: 'commissions', label: 'Commissions', hint: 'Sales team commission rules' },
   { id: 'rma', label: 'Returns & RMA', hint: 'Online return authorizations' },
   { id: 'subscriptions', label: 'Subscriptions', hint: 'Recurring customer billing' },
-  { id: 'support', label: 'Support desk', hint: 'Customer tickets & help articles' },
+  { id: 'memberships', label: 'Memberships', hint: 'Member tiers, enrollment & renewals' },
+  { id: 'events', label: 'Events', hint: 'Event planning & session schedules' },
+  { id: 'ticketing', label: 'Event ticketing', hint: 'Ticket types, issuance & cancellations' },
+  { id: 'support', label: 'Customer support', hint: 'Customer cases & help articles' },
+  { id: 'tickets', label: 'Helpdesk tickets', hint: 'Ticket assignments, replies & notes' },
+  { id: 'knowledge', label: 'Knowledge base', hint: 'Articles, reviews & reading lists' },
+  { id: 'collaboration', label: 'Collaboration', hint: 'Shared tasks, comments & mentions' },
+  { id: 'forecasting', label: 'Demand forecasting', hint: 'Demand forecasts & replenishment' },
+  { id: 'assets', label: 'Fixed assets', hint: 'Asset register & depreciation schedules' },
+  { id: 'budgeting', label: 'Budget planning', hint: 'Account budgets & actual spending' },
+  { id: 'payroll', label: 'Payroll', hint: 'Pay runs, adjustments & payslips' },
+  { id: 'benefits', label: 'Employee benefits', hint: 'Benefit plans & enrollment' },
+  { id: 'performance', label: 'Performance reviews', hint: 'Employee goals & reviews' },
   { id: 'timesheets', label: 'Timesheets', hint: 'Billable & staff hours tracking' },
   { id: 'scheduling', label: 'Scheduling', hint: 'Staff shift schedules & rosters' },
   { id: 'recruitment', label: 'Recruitment', hint: 'Job postings & hiring pipeline' },
   { id: 'training', label: 'Training', hint: 'Employee courses & certifications' },
 ];
-
-/** Matches backend `pluginkit.IndustryStarterPluginIDs`. */
-export const INDUSTRY_STARTER_MODULES: Readonly<Record<string, readonly string[]>> = {
-  retail: ['promotions', 'loyalty', 'giftcards'],
-  fnb: ['promotions', 'tips', 'reservations', 'scheduling'],
-  wholesale: ['b2b', 'commissions'],
-  ecommerce: ['promotions', 'rma', 'subscriptions', 'support'],
-  services: ['bookings', 'reservations', 'timesheets', 'scheduling', 'support'],
-};
-
-export function starterModulesForIndustry(industry: string): string[] {
-  return [...(INDUSTRY_STARTER_MODULES[industry.trim().toLowerCase()] ?? [])];
-}
 
 export interface InitialTeamInvite {
   readonly email: string;
@@ -122,7 +121,7 @@ export function CreateWorkspaceModulesSection({
     <>
       <SheetSection
         title="Starter modules"
-        description="Core POS, Sales, Inventory, Finance, Tax, Purchasing, HR, Payroll, Reports, and Workflows are included automatically. Pick optional apps to enable on launch."
+        description="All modules start enabled. Deselect any optional apps you want to turn off for this workspace."
       >
         <div
           role="group"

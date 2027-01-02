@@ -1,6 +1,7 @@
 package b2b
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -85,5 +86,13 @@ func TestActiveContractUpdateRefusesAnOverlap(t *testing.T) {
 	}
 	if _, err := svc.Update(ctx, "h2", map[string]any{"description": "Renewed terms"}); err != nil {
 		t.Fatalf("an edit that keeps the days: %v", err)
+	}
+	repo.Seed(b2btypes.EntityB2bContract, map[string]any{
+		"id": "ended", "tenant_id": scope.TenantID, "company_id": scope.CompanyID,
+		"contract_number": "B2B-END", "customer_id": "customer-1", "status": "terminated",
+		"contract_value": 100.0,
+	})
+	if _, err := svc.Update(ctx, "ended", map[string]any{"contract_value": 999.0}); err == nil || !strings.Contains(err.Error(), "terminated contract") {
+		t.Fatalf("editing a terminated contract: err %v, want terminated error", err)
 	}
 }

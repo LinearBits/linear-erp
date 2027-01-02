@@ -261,20 +261,19 @@
 
 .erp-price-tags .dash-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--erp-widget-gap, var(--pt-s-3));
   margin: 0 0 var(--pt-s-4);
-  overflow: hidden;
-  border: 1px solid var(--pt-line-soft);
-  border-radius: var(--pt-radius);
-  background: var(--pt-line-soft);
 }
 
 .erp-price-tags .dash-stat {
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
-  padding: 10px var(--pt-s-3);
+  padding: var(--erp-widget-padding, 6px 8px);
+  border: 1px solid var(--pt-line-soft);
+  border-radius: var(--pt-radius);
+  overflow-wrap: anywhere;
   background: var(--pt-surface);
 }
 
@@ -292,9 +291,9 @@
 
 .erp-price-tags .dash-stat dd {
   margin: 0;
-  font-size: var(--pt-text-xl);
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-size: var(--pt-text-lg);
+  font-weight: 500;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 
@@ -694,7 +693,11 @@
 
 /* ------------------------------------------------------------ responsive */
 
-@media (max-width: 1180px) {
+.erp-price-tags .dash {
+  container: price-tag-dashboard / inline-size;
+}
+
+@container price-tag-dashboard (max-width: 1180px) {
   .erp-price-tags .dash-quick {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -709,7 +712,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@container price-tag-dashboard (max-width: 960px) {
   .erp-price-tags .dash__main {
     padding: calc(var(--pt-flow) * 2) calc(var(--pt-flow) * 1.5) calc(var(--pt-flow) * 3);
   }
@@ -772,7 +775,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@container price-tag-dashboard (max-width: 640px) {
   .erp-price-tags .dash__main {
     padding: var(--pt-s-6) var(--pt-s-4) var(--pt-s-10);
   }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarCheckIcon,
   CalendarDaysIcon,
@@ -22,6 +22,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
@@ -99,6 +100,18 @@ export default function LeaveApprovalsPage() {
   const recent = useReviewResource(`entity:LeaveRequest:hr-approvals-decided:${since}`, (signal) =>
     loadLeaveByStatus(['approved', 'rejected'], since, signal),
   );
+  useEffect(() => {
+    if (!pending.data) return;
+    setDecided((current) => {
+      if (!current.size) return current;
+      const livePending = new Set(pending.data!.rows.map((row) => row.id));
+      const settledRecent = new Set((recent.data?.rows ?? []).map((row) => row.id));
+      const next = new Map(
+        [...current].filter(([id]) => livePending.has(id) && !settledRecent.has(id)),
+      );
+      return next.size === current.size ? current : next;
+    });
+  }, [pending.data, recent.data]);
   const pendingRows = useMemo(() => {
     const settled = new Set(recent.data?.rows.map((row) => row.id));
     return (pending.data?.rows ?? []).filter((row) => !settled.has(row.id));
@@ -192,33 +205,52 @@ export default function LeaveApprovalsPage() {
     waiting > 0 &&
     !items.some((item) => item.column === 'pending');
 
-  const settle = (row: LeaveRow, column: Column) => {
-    setDecided((current) => new Map(current).set(row.id, column));
+  const settle = (row: LeaveRow, column: Column | null, workflow: boolean) => {
+    if (column) {
+      setDecided((current) => new Map(current).set(row.id, column));
+    }
     invalidateErpResources('entity:LeaveRequest:');
     invalidateErpResources('entity:LeaveBalance:');
     invalidateErpResources('hr:leave-review:');
+    if (workflow) {
+      invalidateErpResources('entity:ApprovalWorkflow:');
+      invalidateErpResources('operations:inbox');
+      invalidateErpResources('operations:hub');
+    }
   };
 
   const decide = async (row: LeaveRow, column: 'approved' | 'rejected', reason = '') => {
     if (busy || !canDecide(row) || !waitingRows.some((item) => item.id === row.id)) return;
     const details = reviews.data?.get(row.id);
+    const isWorkflow = details?.decision === 'workflow';
     setBusy(row.id);
     try {
-      if (details?.decision === 'workflow') {
-        await callErpFunction('decideApprovalRequest', {
-          approval_id: details.approvalId,
-          decision: column,
-          ...(reason ? { reason } : {}),
-        });
+      let closed = true;
+      if (isWorkflow) {
+        const result = await callErpFunction<{ readonly status?: unknown } | undefined>(
+          'decideApprovalRequest',
+          {
+            approval_id: details.approvalId,
+            decision: column,
+            ...(reason ? { reason } : {}),
+          },
+        );
+        const status =
+          result && typeof result === 'object' && typeof result.status === 'string'
+            ? result.status.toLowerCase()
+            : '';
+        closed = status === '' || status === column;
       } else if (column === 'approved') {
         await callErpFunction('approveLeaveRequest', { id: row.id });
       } else {
         await callErpFunction('rejectLeaveRequest', { id: row.id, reason });
       }
-      settle(row, column);
+      settle(row, closed ? column : null, isWorkflow);
       setRejecting(null);
       toast.push(
-        `${nameOf(row.employeeId)}’s ${typeOf(row.typeId).toLowerCase()} ${column === 'approved' ? 'approved' : 'rejected'}`,
+        closed
+          ? `${nameOf(row.employeeId)}’s ${typeOf(row.typeId).toLowerCase()} ${column === 'approved' ? 'approved' : 'rejected'}`
+          : `Approval recorded for ${nameOf(row.employeeId)}’s ${typeOf(row.typeId).toLowerCase()} — waiting for the next stage`,
         'success',
       );
     } catch (err) {
@@ -305,6 +337,15 @@ export default function LeaveApprovalsPage() {
       description="Leave waiting for a decision, with what each request leaves of the balance and who else is away then. Drag a card, or use its buttons, to decide."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'hr.leave.policy',
+              title: 'Leave policy',
+            }}
+          >
+            Leave policy flow
+          </LogicFlowButton>
           <RecordAutomationBar entity="LeaveRequest" />
           <RefreshButton
             loading={loading}

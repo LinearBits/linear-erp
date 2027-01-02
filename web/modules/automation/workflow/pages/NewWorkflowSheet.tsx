@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { WorkflowIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -8,7 +9,7 @@ import {
   TextInput,
   useToast,
 } from '@linearbits/sdk/ui';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { WorkflowGraphError } from '../lib/errors';
 import { newStart, newWorkflow, startProblem } from '../lib/newWorkflow';
@@ -64,11 +65,19 @@ export function NewWorkflowSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <WorkflowIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       onClose={onClose}
       title="New workflow"
       subtitle="It starts turned off: add its steps, then turn it on."
+      className="md:max-w-[min(62rem,calc(100vw-2rem))]"
       busy={busy}
       dirty={name.trim() !== ''}
       onSubmitShortcut={() => {
@@ -76,7 +85,7 @@ export function NewWorkflowSheet({
       }}
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy}>
             Create workflow
           </Btn>
@@ -87,24 +96,36 @@ export function NewWorkflowSheet({
         ref={formRef}
         id={formId}
         noValidate
-        className="flex flex-col gap-3"
+        className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default md:grid-cols-2 md:divide-x md:divide-y-0"
         onSubmit={(submitted) => void create(submitted)}
       >
-        <Field
-          label="Name"
-          required
-          error={tried && !name.trim() ? 'Enter a name for the workflow' : undefined}
-        >
-          <TextInput
-            ref={nameRef}
-            autoFocus
+        <div className="flex min-w-0 flex-col gap-4 p-4 sm:p-5">
+          <Field
+            label="Name"
             required
-            value={name}
-            placeholder="Tell the manager about large orders"
-            onChange={({ target }) => setName(target.value)}
-          />
-        </Field>
-        <section className="flex flex-col gap-3 border-t border-edge pt-3">
+            hint="Use an action-oriented name teammates recognize in run logs."
+            error={tried && !name.trim() ? 'Enter a name for the workflow' : undefined}
+          >
+            <TextInput
+              ref={nameRef}
+              autoFocus
+              required
+              value={name}
+              placeholder="Tell the manager about large orders"
+              onChange={({ target }) => setName(target.value)}
+            />
+          </Field>
+          <LivePreviewBlock label="Rule summary">
+            <p aria-live="polite" className={cn(chromeText.sm, 'm-0 text-ink2')}>
+              {missing
+                ? 'Complete the trigger options on the right to preview.'
+                : `${startWords(start)}.`}
+            </p>
+          </LivePreviewBlock>
+          {tried && missing && <Alert tone="bad">{missing}</Alert>}
+          {problem && <Alert tone="bad">{problem}</Alert>}
+        </div>
+        <section className="flex min-w-0 flex-col gap-3 bg-surface-75/40 p-4 sm:p-5">
           <h3 className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>How it starts</h3>
           <StartFields
             start={start}
@@ -112,15 +133,8 @@ export function NewWorkflowSheet({
             manualRecordType={manualRecordType}
             onManualRecordType={setManualRecordType}
           />
-          <LivePreviewBlock label="Rule summary">
-            <p aria-live="polite" className={cn(chromeText.sm, 'm-0 text-ink2')}>
-              {missing ? 'Complete the trigger options above to preview.' : `${startWords(start)}.`}
-            </p>
-          </LivePreviewBlock>
         </section>
-        {tried && missing && <Alert tone="bad">{missing}</Alert>}
-        {problem && <Alert tone="bad">{problem}</Alert>}
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

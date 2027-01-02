@@ -65,15 +65,21 @@ func TestNormalizeGiftCardCreate(t *testing.T) {
 				}
 			},
 		},
-		{
-			name: "blank optional customer becomes nil",
-			data: map[string]any{"card_number": "GIFT-789", "customer_id": " "},
-			check: func(t *testing.T, data map[string]any) {
-				if data["customer_id"] != nil {
-					t.Fatalf("customer_id = %#v, want nil", data["customer_id"])
-				}
-			},
-		},
+		{name: "blank optional customer becomes nil", data: map[string]any{"card_number": "GIFT-789", "customer_id": " "}, check: func(t *testing.T, data map[string]any) {
+			if data["customer_id"] != nil {
+				t.Fatalf("customer_id = %#v, want nil", data["customer_id"])
+			}
+		}},
+		{name: "recipient_name is copied and removed from SQL payload", data: map[string]any{"card_number": "GC-RECIP", "recipient_name": "Sam"}, check: func(t *testing.T, data map[string]any) {
+			if data["customer_name"] != "Sam" {
+				t.Fatalf("customer_name = %#v, want Sam", data["customer_name"])
+			}
+			if _, leftover := data["recipient_name"]; leftover {
+				t.Fatalf("recipient_name must be deleted from write payload: %#v", data)
+			}
+		}},
+		{name: "past expiry rejected on create", data: map[string]any{"card_number": "GC-PAST", "expiry_date": "2020-01-01"}, wantErr: "after issued_date"},
+		{name: "already-expired create rejected even with backdated issued_date", data: map[string]any{"card_number": "GC-OLDISS", "issued_date": "2020-01-01", "expiry_date": "2020-02-01"}, wantErr: expiryBeforeTodayMessage},
 		{
 			name: "date-only expiry ends at the end of the company day",
 			data: map[string]any{"card_number": "GC-5", "expiry_date": "2027-03-01"},

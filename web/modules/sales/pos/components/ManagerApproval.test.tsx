@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApprovalNeed } from '../lib/approval';
 import { ManagerApproval } from './ManagerApproval';
 
 const call = vi.fn();
-vi.mock('@erp-platform/api/client', () => ({
+vi.mock('@erp-platform/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@erp-platform/api/client')>()),
   callErpFunction: (...args: unknown[]) => call(...args) as Promise<unknown>,
   listEntities: vi.fn(),
   fetchEntitiesById: vi.fn(),
@@ -90,7 +92,11 @@ describe('ManagerApproval', () => {
     call.mockResolvedValue({ id: 'apr-9', status: 'pending' });
     const rule = { key: 'pos.overring.policy', title: 'Discounts by hand' };
     const asks = { ...need, message: 'Discounts on lamps go through Mona', rule };
-    render(<ManagerApproval need={asks} session={session} money={money} onApproved={vi.fn()} />);
+    render(
+      <MemoryRouter>
+        <ManagerApproval need={asks} session={session} money={money} onApproved={vi.fn()} />
+      </MemoryRouter>,
+    );
     expect(screen.getByText('Discounts on lamps go through Mona')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Ask a manager' }));

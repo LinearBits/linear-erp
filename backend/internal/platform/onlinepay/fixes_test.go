@@ -103,27 +103,33 @@ func (p *stubPool) QueryRow(ctx context.Context, sql string, args ...any) pgx.Ro
 func (p *stubPool) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
 	return p.execFn(ctx, sql, args...)
 }
-func (p *stubPool) Begin(context.Context) (pgx.Tx, error)                   { return nil, errors.New("unused") }
-func (p *stubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error)  { return nil, errors.New("unused") }
+func (p *stubPool) Begin(context.Context) (pgx.Tx, error) { return nil, errors.New("unused") }
+func (p *stubPool) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	return nil, errors.New("unused")
+}
 
 type stubProvider struct {
 	name     string
 	refundFn func(ctx context.Context, key string, req RefundRequest) (*Refund, error)
 }
 
-func (p *stubProvider) Name() string                                             { return p.name }
-func (p *stubProvider) Title() string                                            { return "StubPay" }
-func (p *stubProvider) CheckKey(string) (KeyInfo, error)                         { return KeyInfo{}, nil }
-func (p *stubProvider) CheckWebhookSecret(string) error                          { return nil }
-func (p *stubProvider) Verify(context.Context, string) error                     { return nil }
-func (p *stubProvider) WebhookEvents() []string                                  { return nil }
-func (p *stubProvider) Minor(d decimal.Decimal, _ string) (int64, error)         { return d.Shift(2).IntPart(), nil }
-func (p *stubProvider) Major(m int64, _ string) decimal.Decimal                  { return decimal.New(m, -2) }
+func (p *stubProvider) Name() string                         { return p.name }
+func (p *stubProvider) Title() string                        { return "StubPay" }
+func (p *stubProvider) CheckKey(string) (KeyInfo, error)     { return KeyInfo{}, nil }
+func (p *stubProvider) CheckWebhookSecret(string) error      { return nil }
+func (p *stubProvider) Verify(context.Context, string) error { return nil }
+func (p *stubProvider) WebhookEvents() []string              { return nil }
+func (p *stubProvider) Minor(d decimal.Decimal, _ string) (int64, error) {
+	return d.Shift(2).IntPart(), nil
+}
+func (p *stubProvider) Major(m int64, _ string) decimal.Decimal { return decimal.New(m, -2) }
 func (p *stubProvider) CreateCheckout(context.Context, string, CheckoutRequest) (*Checkout, error) {
 	return nil, errors.New("unused")
 }
-func (p *stubProvider) Checkout(context.Context, string, string) (*Checkout, error) { return nil, errors.New("unused") }
-func (p *stubProvider) ExpireCheckout(context.Context, string, string) error        { return nil }
+func (p *stubProvider) Checkout(context.Context, string, string) (*Checkout, error) {
+	return nil, errors.New("unused")
+}
+func (p *stubProvider) ExpireCheckout(context.Context, string, string) error { return nil }
 func (p *stubProvider) ParseWebhook([]byte, http.Header, string, time.Time) (*Event, error) {
 	return nil, errors.New("unused")
 }
@@ -221,11 +227,11 @@ func TestRevolutCreateCheckoutSendsISOPendingExpiry(t *testing.T) {
 	}
 
 	for d, want := range map[time.Duration]string{
-		20 * time.Minute:        "PT20M",
-		60 * time.Minute:        "PT1H",
-		26 * time.Hour:          "P1DT2H",
-		45 * 24 * time.Hour:    "P30D",
-		90 * time.Second:       "PT2M",
+		20 * time.Minute:    "PT20M",
+		60 * time.Minute:    "PT1H",
+		26 * time.Hour:      "P1DT2H",
+		45 * 24 * time.Hour: "P30D",
+		90 * time.Second:    "PT2M",
 	} {
 		if got := formatRevolutPendingExpiry(d); got != want {
 			t.Errorf("formatRevolutPendingExpiry(%v) = %q, want %q", d, got, want)

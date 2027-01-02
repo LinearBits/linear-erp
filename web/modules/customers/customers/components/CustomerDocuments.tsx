@@ -1,16 +1,20 @@
+import { useState } from 'react';
 import {
+  EyeIcon,
   FileTextIcon,
   LifeBuoyIcon,
   ScrollTextIcon,
   ShoppingBagIcon,
   StoreIcon,
 } from 'lucide-react';
+import { Btn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { StatusChip } from '@erp/components/CommerceBlocks';
+import { CustomerDocumentPreviewSheet } from '@erp/components/CustomerDocumentPreviewSheet';
 import { num, text } from '../lib/customer360';
 import {
   INVOICE_STATUSES,
@@ -45,6 +49,11 @@ export function CustomerDocuments({
   readonly name: string;
 }) {
   const currency = useErpCurrency();
+  const [preview, setPreview] = useState<{
+    readonly kind: 'invoice' | 'sale';
+    readonly id: string;
+    readonly openPath: string;
+  } | null>(null);
   /** A figure in the company currency; `own` writes it in the row's own (an invoice's). */
   const amount = (key: string, header: string, own = false): DataTableColumn<ErpRecord> => ({
     key,
@@ -91,51 +100,87 @@ export function CustomerDocuments({
       );
     case 'invoices':
       return (
-        <RelatedList
-          key={kind}
-          label="Invoices"
-          entity="Invoice"
-          filter={{ ...filter, invoice_type: 'sales' }}
-          sort="-invoice_date"
-          fields={[
-            'id',
-            'invoice_number',
-            'invoice_date',
-            'due_at',
-            'status',
-            'total',
-            'balance_due',
-            'currency',
-          ]}
-          recordPath={salesDocumentPath('invoice')}
-          seeAll={inSales('invoices', customerId)}
-          empty={{ icon: <FileTextIcon />, title: 'No invoices yet' }}
-          columns={[
-            {
-              key: 'invoice_number',
-              header: 'Invoice',
-              render: (r) => text(r['invoice_number']) || 'Draft',
-            },
-            date('invoice_date', 'Date'),
-            date('due_at', 'Due'),
-            {
-              key: 'status',
-              header: 'Status',
-              render: (r) => <StatusChip option={optionFor(INVOICE_STATUSES, r['status'])} />,
-            },
-            amount('total', 'Amount', true),
-            {
-              key: 'balance_due',
-              header: 'Balance',
-              align: 'right',
-              render: (r) => (
-                <span className="erp-num">
-                  {formatMoney(invoiceOwed(r), text(r['currency']) || currency)}
-                </span>
-              ),
-            },
-          ]}
-        />
+        <>
+          <RelatedList
+            key={kind}
+            label="Invoices"
+            entity="Invoice"
+            filter={{ ...filter, invoice_type: 'sales' }}
+            sort="-invoice_date"
+            fields={[
+              'id',
+              'invoice_number',
+              'invoice_date',
+              'due_at',
+              'status',
+              'total',
+              'balance_due',
+              'currency',
+            ]}
+            recordPath={salesDocumentPath('invoice')}
+            seeAll={inSales('invoices', customerId)}
+            empty={{ icon: <FileTextIcon />, title: 'No invoices yet' }}
+            columns={[
+              {
+                key: 'invoice_number',
+                header: 'Invoice',
+                render: (r) => text(r['invoice_number']) || 'Draft',
+              },
+              date('invoice_date', 'Date'),
+              date('due_at', 'Due'),
+              {
+                key: 'status',
+                header: 'Status',
+                render: (r) => <StatusChip option={optionFor(INVOICE_STATUSES, r['status'])} />,
+              },
+              amount('total', 'Amount', true),
+              {
+                key: 'balance_due',
+                header: 'Balance',
+                align: 'right',
+                render: (r) => (
+                  <span className="erp-num">
+                    {formatMoney(invoiceOwed(r), text(r['currency']) || currency)}
+                  </span>
+                ),
+              },
+              {
+                key: '_preview',
+                header: '',
+                align: 'right',
+                render: (r) => (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<EyeIcon className="size-3" />}
+                    aria-label={`Preview invoice ${text(r['invoice_number']) || ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rid = String(r.id ?? '');
+                      if (rid) {
+                        setPreview({
+                          kind: 'invoice',
+                          id: rid,
+                          openPath: salesDocumentPath('invoice')(r) ?? '',
+                        });
+                      }
+                    }}
+                  >
+                    Preview
+                  </Btn>
+                ),
+              },
+            ]}
+          />
+          {preview && (
+            <CustomerDocumentPreviewSheet
+              kind={preview.kind}
+              id={preview.id}
+              openPath={preview.openPath}
+              onClose={() => setPreview(null)}
+            />
+          )}
+        </>
       );
     case 'quotations':
       return (
@@ -176,39 +221,75 @@ export function CustomerDocuments({
       );
     case 'sales':
       return (
-        <RelatedList
-          key={kind}
-          label="Till sales"
-          entity="Sale"
-          filter={filter}
-          sort="-sale_date"
-          fields={['id', 'sale_number', 'sale_date', 'payment_method', 'status', 'total']}
-          recordPath={recordSheetPath('pos', 'sales')}
-          seeAll={{
-            to: `${erpModulePath('pos', 'sales')}?q=${encodeURIComponent(name)}`,
-            label: 'In Point of sale',
-          }}
-          empty={{ icon: <StoreIcon />, title: 'No till sales yet' }}
-          columns={[
-            { key: 'sale_number', header: 'Sale', render: (r) => text(r['sale_number']) || '—' },
-            date('sale_date', 'Date'),
-            {
-              key: 'payment_method',
-              header: 'Paid by',
-              render: (r) => (
-                <span className="capitalize">
-                  {text(r['payment_method']).replace(/_/g, ' ') || '—'}
-                </span>
-              ),
-            },
-            {
-              key: 'status',
-              header: 'Status',
-              render: (r) => <StatusChip option={optionFor(SALE_STATUSES, r['status'])} />,
-            },
-            amount('total', 'Total'),
-          ]}
-        />
+        <>
+          <RelatedList
+            key={kind}
+            label="Till sales"
+            entity="Sale"
+            filter={filter}
+            sort="-sale_date"
+            fields={['id', 'sale_number', 'sale_date', 'payment_method', 'status', 'total']}
+            recordPath={recordSheetPath('pos', 'sales')}
+            seeAll={{
+              to: `${erpModulePath('pos', 'sales')}?q=${encodeURIComponent(name)}`,
+              label: 'In Point of sale',
+            }}
+            empty={{ icon: <StoreIcon />, title: 'No till sales yet' }}
+            columns={[
+              { key: 'sale_number', header: 'Sale', render: (r) => text(r['sale_number']) || '—' },
+              date('sale_date', 'Date'),
+              {
+                key: 'payment_method',
+                header: 'Paid by',
+                render: (r) => (
+                  <span className="capitalize">
+                    {text(r['payment_method']).replace(/_/g, ' ') || '—'}
+                  </span>
+                ),
+              },
+              {
+                key: 'status',
+                header: 'Status',
+                render: (r) => <StatusChip option={optionFor(SALE_STATUSES, r['status'])} />,
+              },
+              amount('total', 'Total'),
+              {
+                key: '_preview',
+                header: '',
+                align: 'right',
+                render: (r) => (
+                  <Btn
+                    size="xs"
+                    variant="ghost"
+                    icon={<EyeIcon className="size-3" />}
+                    aria-label={`Preview receipt ${text(r['sale_number']) || ''}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rid = String(r.id ?? '');
+                      if (rid) {
+                        setPreview({
+                          kind: 'sale',
+                          id: rid,
+                          openPath: recordSheetPath('pos', 'sales')(r) ?? '',
+                        });
+                      }
+                    }}
+                  >
+                    Receipt
+                  </Btn>
+                ),
+              },
+            ]}
+          />
+          {preview && (
+            <CustomerDocumentPreviewSheet
+              kind={preview.kind}
+              id={preview.id}
+              openPath={preview.openPath}
+              onClose={() => setPreview(null)}
+            />
+          )}
+        </>
       );
     case 'tickets':
       return (

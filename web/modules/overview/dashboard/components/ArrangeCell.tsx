@@ -96,11 +96,11 @@ export function ArrangeCell({
           setLifted(false);
         }}
         data-print="hide"
-        className="flex min-w-0 cursor-grab items-center gap-1.5 rounded-[calc(var(--radius)-2px)] bg-panel px-1.5 py-1 active:cursor-grabbing"
+        className="flex min-w-0 cursor-grab flex-wrap items-center gap-1 rounded-[calc(var(--radius)-2px)] bg-panel px-1.5 py-1 active:cursor-grabbing"
       >
         <GripVerticalIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
         <Icon aria-hidden="true" className="size-3.5 shrink-0 text-[var(--eh-ink)]" />
-        <span className={cn(chromeText.xs, 'min-w-0 flex-1 truncate font-semibold text-ink')}>
+        <span className={cn(chromeText.xs, 'min-w-0 flex-1 basis-20 font-semibold text-ink')}>
           {title}
         </span>
         {canResize(id) && <SpanPicker title={title} value={span} onChange={onResize} />}

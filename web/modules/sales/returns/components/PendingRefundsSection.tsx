@@ -18,8 +18,8 @@ import { useErpCan } from '@erp/hooks/useErpSession';
 import { LoadFailed as RefreshFailed } from '@erp/components/CommerceBlocks';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { ErpSection } from '@erp/components/PageKit';
-import { Sheet } from '@erp/components/Sheet';
 import { LoadFailed } from '@erp/components/HubParts';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { methodLabel } from '../lib/returnsHub';
@@ -250,8 +250,11 @@ export function PendingRefundsSection({
         </ErpSection>
       )}
 
-      <Sheet
+      <ErpDialog
         open={settling !== null}
+        size="small"
+        hue="emerald"
+        busy={busy}
         onClose={() => guard(close)}
         title="Mark pending refund settled"
         subtitle={
@@ -272,6 +275,7 @@ export function PendingRefundsSection({
             error={refMissing ? 'Enter the reference the refund was paid under.' : undefined}
           >
             <TextInput
+              disabled={busy}
               value={manualRef}
               onChange={(e) => {
                 setManualRef(e.target.value);
@@ -284,6 +288,7 @@ export function PendingRefundsSection({
           </Field>
           <Field label="Notes">
             <TextArea
+              disabled={busy}
               placeholder="Sent to the card used for the sale."
               rows={2}
               value={manualNote}
@@ -299,7 +304,7 @@ export function PendingRefundsSection({
             </Btn>
           </div>
         </form>
-      </Sheet>
+      </ErpDialog>
       {prompt}
     </>
   );

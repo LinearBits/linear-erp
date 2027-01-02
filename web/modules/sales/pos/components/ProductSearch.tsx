@@ -1,96 +1,57 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
 import {
-  ArrowLeftIcon,
+  Grid3X3Icon,
   LayoutGridIcon,
   ListIcon,
   PackageSearchIcon,
-  ScanBarcodeIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, EmptyState, Pager, Skeleton } from '@linearbits/sdk/ui';
-import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
+import { chromeText, cn, EmptyState, focusRing, Pager, Skeleton } from '@linearbits/sdk/ui';
+import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { BarcodeScanButton } from '@erp/components/BarcodeScanDialog';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ErpGrid, ViewToggle, type ViewToggleOption } from '@erp/components/PageKit';
 import { useViewMode } from '@erp/hooks/useScreenPref';
 import { errorText } from '../lib/errors';
 import { measuredUnit } from '../lib/measured';
-import {
-  loadPageVariants,
-  loadPosCategories,
-  loadPosProducts,
-  loadProductVariants,
-} from '../lib/posCatalogReads';
-import { CategoryRail, OFTEN_SOLD, railItems } from './CategoryRail';
+import { loadPosProducts, loadProductVariants } from '../lib/posCatalogReads';
+import type { CatalogDensity } from '../lib/usePosTerminalPrefs';
+import { CategoryRail, OFTEN_SOLD, PINNED_FAVORITES, railItems } from './CategoryRail';
+import { PosProductDetailDialog } from './PosProductDetailDialog';
 import { ProductTile, ResultButton } from './ProductItems';
+import {
+  INLINE_CATEGORIES,
+  lookupStock,
+  usePageVariants,
+  usePosCategories,
+  type PickedItem,
+  type StockLookup,
+} from './usePosCatalog';
+import { VariantPickerDialog } from './VariantPickerDialog';
+
+export type { PickedItem, StockLookup } from './usePosCatalog';
 
 const RESULT_COUNT = 48;
 /** Alt+1 … Alt+9 add the first nine products while browsing. */
 const QUICK_KEYS = 9;
 
-type Browse = 'tiles' | 'list';
-const BROWSE_MODES: readonly Browse[] = ['tiles', 'list'];
-const BROWSE_OPTIONS: readonly ViewToggleOption<Browse>[] = [
-  { value: 'tiles', label: 'Photo tiles', icon: LayoutGridIcon },
+const DENSITY_MODES: readonly CatalogDensity[] = ['ultra', 'standard', 'list'];
+const DENSITY_OPTIONS: readonly ViewToggleOption<CatalogDensity>[] = [
+  { value: 'ultra', label: 'Compact grid', icon: Grid3X3Icon },
+  { value: 'standard', label: 'Photo tiles', icon: LayoutGridIcon },
   { value: 'list', label: 'Compact list', icon: ListIcon },
 ];
-
-export interface PickedItem {
-  readonly product: ErpRecord;
-  readonly variant: ErpRecord | null;
-}
-
-/** Above this many, the categories are searched instead of listed. */
-const INLINE_CATEGORIES = 60;
-function useCategories() {
-  return useErpResource('entity:Category:pos-filter', (signal) =>
-    loadPosCategories(INLINE_CATEGORIES + 1, signal),
-  );
-}
 
 /** Loads a product's active variants; none means the product sells as itself. */
 export const variantsOf = loadProductVariants;
 
-const PAGE_VARIANTS = 200;
-
 /**
- * The active variants of every product on screen, read once per page so a tap
- * adds at once instead of asking the server first. Undefined for a product the
- * page could not answer for: its tap asks then.
- */
-function usePageVariants(products: readonly ErpRecord[]) {
-  const ids = products.map((p) => String(p.id ?? '')).filter(Boolean);
-  const page = useErpResource(
-    ids.length > 0 ? `entity:ProductVariant:pos-page:${ids.join(',')}` : null,
-    (signal) => loadPageVariants(ids, PAGE_VARIANTS, signal),
-  );
-  const items = page.data?.items;
-  const complete = !!items && !page.loading && (page.data?.total ?? items.length) <= items.length;
-  return (productId: string): readonly ErpRecord[] | undefined =>
-    complete
-      ? items.filter((v) => v['product_id'] === productId && v['is_active'] !== false)
-      : undefined;
-}
-
-/** Stock map accepted by ProductSearch (`Map` in unit tests or plain object from `useTillPricing`). */
-export type StockLookup = ReadonlyMap<string, number> | Readonly<Record<string, number>>;
-
-function lookupStock(source: StockLookup | undefined, id: string): number | undefined {
-  if (!source || !id) return undefined;
-  if (typeof (source as ReadonlyMap<string, number>).get === 'function') {
-    return (source as ReadonlyMap<string, number>).get(id);
-  }
-  const value = (source as Readonly<Record<string, number>>)[id];
-  return typeof value === 'number' ? value : undefined;
-}
-
-/**
- * The till's catalog: every category a tap away, search by name, SKU, or
- * barcode, and a photo tile for each product; tap one (or Alt+1…9) to add it.
- * A product with variants asks for one: checkout keeps the stock of such a
- * product per variant.
+ * The till's catalog: compact category rail (with Pinned favorites & Often sold),
+ * instant scan/search bar, quick in-stock/variants filters, 3 density modes,
+ * and centered `VariantPickerDialog` when tapping multi-variant products.
  */
 export function ProductSearch({
   onPick,
@@ -99,10 +60,16 @@ export function ProductSearch({
   inputRef,
   clearKey,
   scannerReady,
+  warehouseId = '',
   stockByProduct,
   stockByVariant,
+  stockCheckedIds,
   inCart,
   oftenSold = [],
+  favoriteProducts = [],
+  onToggleFavorite,
+  density: controlledDensity,
+  onDensityChange,
   autoFocus = true,
   onEnterCode,
   onShown,
@@ -111,30 +78,24 @@ export function ProductSearch({
   readonly category: string;
   readonly onCategory: (id: string) => void;
   readonly inputRef?: Ref<HTMLInputElement> | undefined;
-  /** Changes after a scan, so a code a scanner typed into the box is cleared. */
   readonly clearKey: number;
   readonly scannerReady: boolean;
+  readonly warehouseId?: string | undefined;
   readonly stockByProduct?: StockLookup | undefined;
   readonly stockByVariant?: StockLookup | undefined;
-  /** How much of each product the order holds, as its line says it. */
+  readonly stockCheckedIds?: ReadonlySet<string> | undefined;
   readonly inCart?: ReadonlyMap<string, string> | undefined;
-  /** The products this register sells most, most first. */
   readonly oftenSold?: readonly string[] | undefined;
-  /** False on a touch screen, where focus would raise the on-screen keyboard. */
+  readonly favoriteProducts?: readonly string[] | undefined;
+  readonly onToggleFavorite?: ((productId: string) => void) | undefined;
+  readonly density?: CatalogDensity | undefined;
+  readonly onDensityChange?: ((next: CatalogDensity) => void) | undefined;
   readonly autoFocus?: boolean | undefined;
-  /**
-   * Looks up a code entered before its search results arrived, so the next
-   * code typed into the emptied box is not appended to it. A miss (nothing
-   * has the code, or it needs a variant) stays quiet while `quiet()` holds and
-   * resolves false: the code goes back in the box and is searched for.
-   */
   readonly onEnterCode?: ((code: string, quiet: () => boolean) => Promise<boolean>) | undefined;
-  /** The ids of the products on screen, each time they change. */
   readonly onShown?: ((productIds: readonly string[]) => void) | undefined;
 }) {
   const currency = useErpCurrency();
   const [text, setText] = useState('');
-  // What the box holds now, for a lookup that finishes after the next keystrokes.
   const textNow = useRef(text);
   textNow.current = text;
   const [query, setQuery] = useState('');
@@ -145,13 +106,19 @@ export function ProductSearch({
     readonly product: ErpRecord;
     readonly variants: readonly ErpRecord[];
   } | null>(null);
+  const [inspecting, setInspecting] = useState<ErpRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const categories = useCategories();
-  const [browse, setBrowse] = useViewMode(BROWSE_MODES, 'tiles', 'products-view');
+  const [inStockOnly, setInStockOnly] = useState(false);
+  const [variantsOnly, setVariantsOnly] = useState(false);
+  const categories = usePosCategories();
+  const [localDensity, setLocalDensity] = useViewMode(DENSITY_MODES, 'ultra', 'products-density');
+  const density = controlledDensity ?? localDensity;
+  const setDensity = (next: CatalogDensity) => {
+    setLocalDensity(next);
+    onDensityChange?.(next);
+  };
 
-  /** Results picked since the last keystroke. They stay put a moment after each, so a second
-   * tap adds the same product and not the one that takes its place. */
   const [picks, setPicks] = useState(0);
   const holding = picks > 0 && text === '' && query !== '';
   useEffect(() => {
@@ -166,31 +133,61 @@ export function ProductSearch({
   }, [clearKey]);
 
   const often = category === OFTEN_SOLD && !query;
+  const pinnedTab = category === PINNED_FAVORITES && !query;
   const results = useErpResource(
-    `entity:Product:pos-search:${JSON.stringify([category, query, page, often ? oftenSold : []])}`,
+    `entity:Product:pos-search:${JSON.stringify([
+      category,
+      query,
+      page,
+      often ? oftenSold : [],
+      pinnedTab ? favoriteProducts : [],
+    ])}`,
     (signal) =>
       loadPosProducts({
         query,
         category,
         often,
         oftenSold,
+        pinned: pinnedTab,
+        pinnedIds: favoriteProducts,
         page,
         pageSize: RESULT_COUNT,
         signal,
       }),
   );
   const found = (results.data?.items ?? []).filter((p) => p['available_in_pos'] !== false);
-  const products = often
+  const ordered = often
     ? found.toSorted(
         (a, b) => oftenSold.indexOf(String(a.id ?? '')) - oftenSold.indexOf(String(b.id ?? '')),
       )
-    : found;
-  const pageVariants = usePageVariants(products);
-  const shownKey = products.map((p) => String(p.id ?? '')).join(',');
+    : pinnedTab
+      ? found.toSorted(
+          (a, b) =>
+            favoriteProducts.indexOf(String(a.id ?? '')) -
+            favoriteProducts.indexOf(String(b.id ?? '')),
+        )
+      : found;
+  const pageVariants = usePageVariants(ordered);
+  const products = ordered.filter((p) => {
+    const id = String(p.id ?? '');
+    if (inStockOnly) {
+      if (p['track_inventory'] !== false) {
+        const s = lookupStock(stockByProduct, id);
+        if (s !== undefined ? s <= 0 : stockCheckedIds?.has(id) === true) return false;
+      }
+    }
+    if (variantsOnly) {
+      const count = pageVariants.exact(id)?.length;
+      if (!((count !== undefined && count > 0) || pageVariants.hasAny(id))) return false;
+    }
+    return true;
+  });
+
+  const shownKey = ordered.map((p) => String(p.id ?? '')).join(',');
   useEffect(() => {
     if (shownKey) onShown?.(shownKey.split(','));
   }, [shownKey, onShown]);
-  const total = results.data?.total ?? products.length;
+  const total = results.data?.total ?? ordered.length;
   const pageCount = Math.ceil(total / RESULT_COUNT);
   const uniqueMatch = page === 0 && total === 1 && products.length === 1;
   useEffect(() => {
@@ -198,14 +195,13 @@ export function ProductSearch({
       setCursor({ key: pageKey, page: Math.max(0, pageCount - 1) });
     }
   }, [page, pageCount, pageKey, results.data, results.loading, results.error]);
-  /** The list on screen answers what is typed: not an earlier search still being replaced. */
   const settled = (holding || query === text.trim()) && !results.loading;
-  /** Enter pressed before its results arrived: what was typed, picked once they do. */
   const enterFor = useRef<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
     scroller.current?.scrollTo?.({ top: 0 });
   }, [pageKey, page]);
+
   const price = (row: ErpRecord) => {
     const value = row['price'];
     if (value == null || String(value).trim() === '') return 'Price unavailable';
@@ -222,7 +218,7 @@ export function ProductSearch({
   const pick = async (product: ErpRecord) => {
     const id = String(product.id ?? '');
     setError(null);
-    const known = pageVariants(id);
+    const known = pageVariants.exact(id);
     if (known) return take(product, known);
     setBusyId(id);
     try {
@@ -243,7 +239,6 @@ export function ProductSearch({
   });
 
   const browsing = !query;
-  const tiles = browse === 'tiles';
   useEffect(() => {
     if (!browsing || !settled || results.error || choosing || !scannerReady) return undefined;
     const onKey = (event: KeyboardEvent) => {
@@ -259,52 +254,6 @@ export function ProductSearch({
   });
 
   const unitOf = (product: ErpRecord) => measuredUnit(product['unit_of_measure'])?.id;
-  if (choosing) {
-    const label = pickRecordLabel(choosing.product);
-    return (
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
-        <div className="flex items-center gap-2">
-          <Btn
-            variant="ghost"
-            className="min-h-11"
-            icon={<ArrowLeftIcon className="size-4 rtl:-scale-x-100" />}
-            onClick={() => setChoosing(null)}
-          >
-            Back
-          </Btn>
-          <p className={cn(chromeText.title, 'min-w-0 truncate text-ink')}>
-            <bdi>{label}</bdi>: choose a variant
-          </p>
-        </div>
-        <ul
-          aria-label={`Variants of ${label}`}
-          className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,16rem),1fr))] gap-1.5"
-        >
-          {choosing.variants.map((variant) => (
-            <ResultButton
-              key={String(variant.id)}
-              title={pickRecordLabel(variant)}
-              detail={typeof variant['sku'] === 'string' ? variant['sku'] : ''}
-              price={
-                variant['price'] == null || variant['price'] === ''
-                  ? price(choosing.product)
-                  : price(variant)
-              }
-              unit={unitOf(choosing.product)}
-              stock={lookupStock(stockByVariant, String(variant.id ?? ''))}
-              framed
-              onClick={() => {
-                onPick({ product: choosing.product, variant });
-                setChoosing(null);
-                setText('');
-              }}
-            />
-          ))}
-        </ul>
-      </div>
-    );
-  }
-
   const chips = categories.data?.items ?? [];
   const picker =
     !!categories.error ||
@@ -312,12 +261,25 @@ export function ProductSearch({
     (!!categories.data &&
       !!category &&
       category !== OFTEN_SOLD &&
+      category !== PINNED_FAVORITES &&
       !chips.some((row) => row.id === category));
   const chooseCategory = (id: string) => {
     enterFor.current = null;
     setCursor(null);
+    setChoosing(null);
     onCategory(id);
   };
+  const pinnedSet = new Set(favoriteProducts);
+  const filterChip = (active: boolean) =>
+    cn(
+      chromeText.xs,
+      focusRing,
+      'inline-flex h-7 shrink-0 items-center rounded-full border px-2 font-medium transition-colors',
+      active
+        ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+        : 'border-edge bg-panel text-ink3 hover:border-[var(--eh-line)] hover:text-ink',
+    );
+
   return (
     <div className="pos-catalog">
       {picker ? (
@@ -326,7 +288,7 @@ export function ProductSearch({
             entity="Category"
             label="Product category"
             name="category_id"
-            value={category === OFTEN_SOLD ? '' : category}
+            value={category === OFTEN_SOLD || category === PINNED_FAVORITES ? '' : category}
             onChange={chooseCategory}
             placeholder="All categories"
             filter={{ is_active: true }}
@@ -337,6 +299,7 @@ export function ProductSearch({
           items={railItems(chips)}
           value={browsing ? category : ''}
           oftenSold={oftenSold.length > 0}
+          pinnedCount={favoriteProducts.length}
           onChange={chooseCategory}
         />
       )}
@@ -344,30 +307,31 @@ export function ProductSearch({
         <div
           role="search"
           aria-label="Product search"
-          className="flex shrink-0 items-center gap-2 p-3 pb-2"
+          className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-edge bg-panel/40 px-2.5 py-1.5"
         >
           <SearchField
             id="pos-product-search"
             name="pos-product-search"
             inputRef={inputRef}
             label="Search products"
-            placeholder="Search by name, SKU, or barcode"
+            placeholder="Search by name, SKU, or scan barcode (/)"
             value={text}
             onChange={(value) => {
               setCursor(null);
               setPicks(0);
+              setChoosing(null);
               setText(value);
             }}
             slashFocus
             autoFocus={autoFocus}
             autoComplete="off"
             data-pos-scan=""
-            size="lg"
             onClear={() => {
               setPicks(0);
+              setChoosing(null);
               setText('');
             }}
-            className="min-w-0 flex-1"
+            className="min-w-44 flex-1"
             onKeyDown={(e) => {
               const first = products[0];
               if (e.defaultPrevented || e.key !== 'Enter') return;
@@ -376,12 +340,10 @@ export function ProductSearch({
                 e.preventDefault();
                 enterFor.current = null;
                 setText('');
-                // Quiet only while the box is still empty to take the code back.
                 const boxEmpty = () => textNow.current === '';
                 void onEnterCode(typed, boxEmpty).then((found) => {
                   if (found) return;
                   setText((current) => (current === '' ? typed : current));
-                  // A name typed fast: its one search result is added, as Enter on it would.
                   enterFor.current = typed;
                 });
               } else if (!settled && typed) {
@@ -393,31 +355,43 @@ export function ProductSearch({
               }
             }}
           />
-          <span
-            title={
-              scannerReady
-                ? 'A barcode scanner adds the product it reads.'
-                : 'The scanner is paused while a panel is open.'
-            }
-            className={cn(
-              chromeText.xs,
-              'hidden shrink-0 items-center gap-1 lg:inline-flex',
-              scannerReady ? 'text-[var(--eh-ink)]' : 'text-ink3',
-            )}
+          <button
+            type="button"
+            aria-pressed={inStockOnly}
+            onClick={() => setInStockOnly((v) => !v)}
+            className={filterChip(inStockOnly)}
           >
-            <ScanBarcodeIcon aria-hidden="true" className="size-4" />
-            {scannerReady ? 'Scanner on' : 'Scanner paused'}
-          </span>
+            In stock
+          </button>
+          <button
+            type="button"
+            aria-pressed={variantsOnly}
+            onClick={() => setVariantsOnly((v) => !v)}
+            className={filterChip(variantsOnly)}
+          >
+            Variants
+          </button>
+          <BarcodeScanButton
+            label="Scan"
+            title={scannerReady ? 'Scan a barcode with camera, handheld scanner, or manual entry' : 'Scan a barcode'}
+            placeholder="Scan product, customer, coupon, or receipt barcode…"
+            className="pos-elev-1 h-7 rounded-full border border-edge bg-panel px-2.5 hover:border-[var(--eh-line)]"
+            onScanned={(scannedCode) => {
+              if (!onEnterCode) return setText(scannedCode);
+              void onEnterCode(scannedCode, () => false).then((matched) => { if (!matched) setText(scannedCode); });
+            }}
+          />
           <ViewToggle
             label="Show products as"
-            options={BROWSE_OPTIONS}
-            value={browse}
-            onChange={setBrowse}
+            options={DENSITY_OPTIONS}
+            value={density}
+            onChange={setDensity}
           />
         </div>
+
         <div
           ref={scroller}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-1 pb-3"
+          className="pos-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5"
         >
           {error && (
             <p role="alert" className={cn(chromeText.sm, 'px-1 text-bad')}>
@@ -434,27 +408,50 @@ export function ProductSearch({
           )}
           {results.error && products.length === 0 ? null : results.loading &&
             products.length === 0 ? (
-            <ErpGrid min="8.5rem" aria-busy="true">
-              {Array.from({ length: 8 }, (_, i) => (
+            <ErpGrid min={density === 'ultra' ? '7.25rem' : '8.5rem'} aria-busy="true">
+              {Array.from({ length: 12 }, (_, i) => (
                 <Skeleton
                   key={i}
-                  className="aspect-[4/5] w-full"
+                  className={density === 'ultra' ? 'aspect-[5/4] w-full' : 'aspect-[4/5] w-full'}
                   {...(i === 0 ? { ariaLabel: 'Searching products' } : {})}
                 />
               ))}
             </ErpGrid>
-          ) : products.length === 0 && (query || category) ? (
+          ) : products.length === 0 && (query || category || inStockOnly || variantsOnly) ? (
             <NoMatches
               bare
               query={query}
               {...(query
                 ? { hint: 'Try the SKU or barcode, or scan the item.' }
-                : {
-                    title: 'No product in this category',
-                    hint: 'Add products in the catalog, then sell them here.',
-                  })}
-              clearLabel={query ? 'Clear the search' : 'Show every category'}
-              onClear={() => (query ? setText('') : onCategory(''))}
+                : inStockOnly || variantsOnly
+                  ? {
+                      title: 'No products match the quick filters',
+                      hint: 'Clear In stock or Variants to see every item here.',
+                    }
+                  : {
+                      title:
+                        category === PINNED_FAVORITES
+                          ? 'No pinned favorites yet'
+                          : 'No product in this category',
+                      hint:
+                        category === PINNED_FAVORITES
+                          ? 'Click the star on any product tile to pin it for one-tap access.'
+                          : 'Add products in the catalog, then sell them here.',
+                    })}
+              clearLabel={
+                query
+                  ? 'Clear the search'
+                  : inStockOnly || variantsOnly
+                    ? 'Clear filters'
+                    : 'Show every category'
+              }
+              onClear={() => {
+                if (query) setText('');
+                else if (inStockOnly || variantsOnly) {
+                  setInStockOnly(false);
+                  setVariantsOnly(false);
+                } else onCategory('');
+              }}
             />
           ) : products.length === 0 ? (
             <EmptyState
@@ -463,55 +460,80 @@ export function ProductSearch({
               title="No active products yet"
               hint="Add products in the catalog, then sell them here."
             />
-          ) : tiles ? (
-            <ErpGrid
-              as="ul"
-              min="8.5rem"
-              label="Quick keys"
-              aria-busy={results.loading || undefined}
-              className={cn(results.loading && 'opacity-60')}
-            >
-              {products.map((product, i) => (
-                <ProductTile
-                  key={String(product.id)}
-                  product={product}
-                  price={price(product)}
-                  unit={unitOf(product)}
-                  inCart={inCart?.get(String(product.id ?? ''))}
-                  stock={lookupStock(stockByProduct, String(product.id ?? ''))}
-                  quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
-                  busy={busyId === product.id}
-                  disabled={busyId !== null || !settled}
-                  onClick={() => void pick(product)}
-                />
-              ))}
-            </ErpGrid>
-          ) : (
+          ) : density === 'list' ? (
             <ul
               aria-label="Products"
               aria-busy={results.loading || undefined}
-              className={cn('flex flex-col', results.loading && 'opacity-60')}
+              className={cn(
+                'm-0 flex list-none flex-col divide-y divide-edge/50 p-0',
+                results.loading && 'opacity-60',
+              )}
             >
-              {products.map((product, i) => (
-                <ResultButton
-                  key={String(product.id)}
-                  title={pickRecordLabel(product)}
-                  quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
-                  detail={[product['sku'], product['barcode']]
-                    .filter((v): v is string => typeof v === 'string' && v !== '')
-                    .join(' · ')}
-                  price={busyId === product.id ? 'Loading…' : price(product)}
-                  unit={unitOf(product)}
-                  stock={lookupStock(stockByProduct, String(product.id ?? ''))}
-                  disabled={busyId !== null || !settled}
-                  onClick={() => void pick(product)}
-                />
-              ))}
+              {products.map((product, i) => {
+                const id = String(product.id ?? '');
+                return (
+                  <ResultButton
+                    key={id}
+                    title={String(product['name'] ?? product['sku'] ?? 'Product')}
+                    inCart={inCart?.get(id)}
+                    variantCount={pageVariants.exact(id)?.length}
+                    hasVariants={pageVariants.hasAny(id)}
+                    pinned={pinnedSet.has(id)}
+                    onTogglePin={onToggleFavorite ? () => onToggleFavorite(id) : undefined}
+                    onInspect={() => setInspecting(product)}
+                    quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
+                    reserveQuickKey={browsing}
+                    detail={[product['sku'], product['barcode']]
+                      .filter((v): v is string => typeof v === 'string' && v !== '')
+                      .join(' · ')}
+                    price={busyId === product.id ? 'Loading…' : price(product)}
+                    unit={unitOf(product)}
+                    stock={lookupStock(stockByProduct, id)}
+                    trackInventory={product['track_inventory'] !== false}
+                    stockChecked={stockCheckedIds?.has(id) === true}
+                    disabled={busyId !== null || !settled}
+                    onClick={() => void pick(product)}
+                  />
+                );
+              })}
             </ul>
+          ) : (
+            <ErpGrid
+              as="ul"
+              min={density === 'ultra' ? '7.25rem' : '8.75rem'}
+              label="Quick keys"
+              aria-busy={results.loading || undefined}
+              className={cn(density === 'ultra' && 'gap-2', results.loading && 'opacity-60')}
+            >
+              {products.map((product, i) => {
+                const id = String(product.id ?? '');
+                return (
+                  <ProductTile
+                    key={id}
+                    product={product}
+                    price={price(product)}
+                    unit={unitOf(product)}
+                    inCart={inCart?.get(id)}
+                    variantCount={pageVariants.exact(id)?.length}
+                    hasVariants={pageVariants.hasAny(id)}
+                    pinned={pinnedSet.has(id)}
+                    onTogglePin={onToggleFavorite ? () => onToggleFavorite(id) : undefined}
+                    onInspect={() => setInspecting(product)}
+                    compact={density === 'ultra'}
+                    stock={lookupStock(stockByProduct, id)}
+                    stockChecked={stockCheckedIds?.has(id) === true}
+                    quickKey={browsing && i < QUICK_KEYS ? i + 1 : null}
+                    busy={busyId === product.id}
+                    disabled={busyId !== null || !settled}
+                    onClick={() => void pick(product)}
+                  />
+                );
+              })}
+            </ErpGrid>
           )}
         </div>
         {pageCount > 1 && !results.error && (
-          <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-edge px-3 py-1.5">
+          <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-edge bg-panel/60 px-2.5 py-1.5">
             <span className={cn(chromeText.xs, 'tabular-nums text-ink3')}>
               {page * RESULT_COUNT + 1}–{Math.min(total, (page + 1) * RESULT_COUNT)} of {total}{' '}
               products
@@ -528,6 +550,43 @@ export function ProductSearch({
           </div>
         )}
       </div>
+
+      {choosing && (
+        <VariantPickerDialog
+          open
+          product={choosing.product}
+          variants={choosing.variants}
+          currency={currency}
+          stockByVariant={stockByVariant}
+          onPick={(variant, qty, keepOpen) => {
+            const isWeighed = Boolean(unitOf(choosing.product));
+            onPick({
+              product: choosing.product,
+              variant,
+              ...(isWeighed ? {} : { quantity: qty }),
+            });
+            if (!keepOpen) {
+              setChoosing(null);
+              setText('');
+            }
+          }}
+          onClose={() => setChoosing(null)}
+        />
+      )}
+      {inspecting && (
+        <PosProductDetailDialog
+          open
+          product={inspecting}
+          currency={currency ?? ''}
+          currentWarehouseId={warehouseId}
+          onAddToCart={(item) => {
+            onPick(item);
+            setInspecting(null);
+          }}
+          onUpdated={() => results.reload()}
+          onClose={() => setInspecting(null)}
+        />
+      )}
     </div>
   );
 }

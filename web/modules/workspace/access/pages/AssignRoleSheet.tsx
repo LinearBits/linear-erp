@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { UserPlusIcon } from 'lucide-react';
 import {
   Btn,
   chromeText,
   cn,
   DialogShortcutHint,
+  DialogTemplateRail,
   Field,
   focusRing,
   INPUT_CLS,
@@ -31,6 +32,7 @@ import {
 } from '../lib/roleChoices';
 import { PairWarning } from '../components/PairWarning';
 import { BranchesField } from '../components/RoleChecklist';
+import { INVITE_ROLE_PRESETS, toInviteTemplateRailItems } from './invitePresets';
 
 export interface PersonOption {
   readonly id: string;
@@ -65,7 +67,13 @@ export function AssignRoleSheet({
   const [search, setSearch] = useState('');
   const [person, setPerson] = useState<PersonOption | null>(null);
   const [role, setRole] = useState('');
+  const [presetId, setPresetId] = useState<string | null>(null);
   const [branches, setBranches] = useState<readonly string[]>([]);
+  const availablePresets = useMemo(
+    () => INVITE_ROLE_PRESETS.filter((p) => Boolean(choices.find(p.roleKey))),
+    [choices],
+  );
+  const railItems = useMemo(() => toInviteTemplateRailItems(availablePresets), [availablePresets]);
   const [ends, setEnds] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +83,7 @@ export function AssignRoleSheet({
     setSearch('');
     setPerson(null);
     setRole('');
+    setPresetId(null);
     setBranches(ownBranches);
     setEnds('');
     setError(null);
@@ -139,10 +148,29 @@ export function AssignRoleSheet({
   const options = people.data?.items ?? [];
   return (
     <Sheet
+      size="lg"
       open={open}
       onClose={busy ? () => undefined : close}
       title={forPerson ? 'Add a role' : 'Give someone a role'}
       subtitle="In this company, beside the roles they already have. What each role allows adds up."
+      defaultSideRailOpen={railItems.length > 0}
+      sideRailCount={railItems.length}
+      sideRail={
+        railItems.length > 0 ? (
+          <DialogTemplateRail
+            title="Role templates"
+            items={railItems}
+            activeId={presetId}
+            searchPlaceholder="Search Admin, Cashier, Staff…"
+            onSelect={(item) => {
+              const p = availablePresets.find((x) => x.id === item.id);
+              if (!p) return;
+              setPresetId(p.id);
+              setRole(p.roleKey);
+            }}
+          />
+        ) : undefined
+      }
       footer={
         <>
           <DialogShortcutHint label="to assign" className="me-auto" />

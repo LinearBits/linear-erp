@@ -496,6 +496,10 @@
     "pattern": "/api/v1/plugins/recruitment/interview-canvas/sessions/{id}/rotate-token"
   },
   {
+    "method": "POST",
+    "pattern": "/api/v1/plugins/recruitment/interview-canvas/ws-ticket"
+  },
+  {
     "method": "GET",
     "pattern": "/api/v1/plugins/recruitment/status"
   },

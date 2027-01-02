@@ -125,6 +125,8 @@ func (s *Store) LoadCashierBundleForRegister(ctx context.Context, tenantID, comp
 		ON e.user_id = u.id::text
 		AND e.tenant_id = u.tenant_id::text
 		AND ` + activeEmployeeSQL + `
+	INNER JOIN companies c ON c.id = e.company_id AND c.tenant_id::text = e.tenant_id
+		AND c.deleted_at IS NULL AND COALESCE(c.is_active, true) AND NOT COALESCE(c.archived, false)
 	WHERE u.tenant_id = $1
 		AND ` + activeUserSQL
 	args := []any{tenantID, staffJSON}

@@ -188,10 +188,19 @@ function ArticleEditor({
     setSummary('');
     setRestoring(false);
   };
-  if (current !== base && !conflict && !saving) {
-    if (!dirty) restore();
-    else setBase(current);
-  }
+  useEffect(() => {
+    if (current === base || conflict || saving) return;
+    if (!dirty) {
+      setBase(current);
+      setDraft(current ? draftOf(current) : EMPTY_DRAFT);
+      setError(null);
+      setTitleError(null);
+      setSummary('');
+      setRestoring(false);
+    } else {
+      setBase(current);
+    }
+  }, [current, base, conflict, saving, dirty]);
   const shown = useDeferredValue(draft.content);
   const blocks = useMemo(() => articleBlocks(shown), [shown]);
   const words = useMemo(() => wordCount(shown), [shown]);

@@ -3,9 +3,10 @@ import { AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { useErpCan } from '@erp/hooks/useErpSession';
-import { rescueFocus } from '@erp/components/focusRescue';
+import { focusLanding, rescueFocus } from '@erp/components/focusRescue';
 import { ErpSection, ErpStack } from '@erp/components/PageKit';
 import { ruleStudioPath } from '@erp/components/automationIndex';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { CardLink } from './links';
 
 /**
@@ -31,7 +32,13 @@ export function ReceivedPanel({
   const can = useErpCan();
   const messageRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    rescueFocus(messageRef);
+    if (
+      !rescueFocus(messageRef) &&
+      document.activeElement?.closest('.erp-sheet header') &&
+      messageRef.current?.isConnected
+    ) {
+      focusLanding(messageRef.current);
+    }
   }, []);
   return (
     <ErpSection title="Received" padded collapsible={false}>
@@ -84,6 +91,11 @@ export function ReceivedPanel({
               Open supplier bill
             </CardLink>
           )}
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'receiving.variance_policy', title: 'Receiving variance policy' }}
+          >
+            Variance policy flow
+          </LogicFlowButton>
           <CardLink to={ruleStudioPath('receiving.variance_policy')}>Variance policy</CardLink>
           <Btn variant="quiet" onClick={onAgain}>
             {againLabel}

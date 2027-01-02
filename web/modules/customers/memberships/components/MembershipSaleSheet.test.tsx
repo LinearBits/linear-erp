@@ -170,4 +170,20 @@ describe('MembershipSaleSheet', () => {
     expect(mocks.keys).toContain('memberships:quote:m7:c1:');
     expect(mocks.keys).toContain('memberships:periods:m7');
   });
+
+  it('marks the sale form inert while submitting', () => {
+    let resolveCall: () => void = () => {};
+    mocks.quote = offer;
+    mocks.call.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveCall = () => resolve(sale);
+      }),
+    );
+    render(<MembershipSaleSheet memberId="m1" onClose={vi.fn()} />);
+    const form = document.querySelector('form') as HTMLFormElement;
+    expect(form.inert).toBe(false);
+    send(/^Renew and invoice/);
+    expect(form.inert).toBe(true);
+    resolveCall();
+  });
 });

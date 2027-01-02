@@ -4,6 +4,7 @@ import { entityNoun } from '@erp/kit/entity';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { useModuleTitle } from '@erp/components/registryContext';
 import { pluralNoun } from '@erp/kit/actionRules';
 import { erpModulePath } from '@erp/erpPaths';
@@ -110,13 +111,21 @@ export function WhereUsedPanel({
                   </Chip>
                 )}
               </div>
-              <ButtonLink
-                to={erpModulePath('workflow', `canvas/${encodeURIComponent(wf.workflowId)}`)}
-                variant="quiet"
-                icon={<ArrowUpRightIcon aria-hidden="true" className="size-3" />}
-              >
-                Open
-              </ButtonLink>
+              <span className="flex items-center gap-1">
+                <LogicFlowButton
+                  target={{ kind: 'workflow', id: wf.workflowId, title: wf.name }}
+                  label={`View flow for ${wf.name}`}
+                >
+                  View flow
+                </LogicFlowButton>
+                <ButtonLink
+                  to={erpModulePath('workflow', `canvas/${encodeURIComponent(wf.workflowId)}`)}
+                  variant="quiet"
+                  icon={<ArrowUpRightIcon aria-hidden="true" className="size-3" />}
+                >
+                  Open
+                </ButtonLink>
+              </span>
             </li>
           ))}
         </ul>

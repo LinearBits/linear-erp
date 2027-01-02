@@ -63,15 +63,21 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 			return apperr.NotFound("TicketType", typeID)
 		}
 		customerID := strings.TrimSpace(conv.AsString(req["customer_id"]))
+		reqEventID := strings.TrimSpace(conv.AsString(req["event_id"]))
+		typeEventID := strings.TrimSpace(conv.AsString(ticketType["event_id"]))
+		if reqEventID != "" && typeEventID != "" && reqEventID != typeEventID {
+			return apperr.Validation("this ticket type belongs to another event")
+		}
+		holderName := strings.TrimSpace(conv.AsString(req["name"]))
 		if price := conv.ToFloat64(ticketType["price"]); price > 0 {
-			created, err = s.billBoxOfficeTicket(txCtx, ticketType, customerID, price, units)
+			created, err = s.billBoxOfficeTicket(txCtx, ticketType, customerID, holderName, price, units)
 			return err
 		}
 		created, err = s.issueTicket(txCtx, port, issueRequest{
 			TicketTypeID: typeID,
-			EventID:      strings.TrimSpace(conv.AsString(req["event_id"])),
+			EventID:      reqEventID,
 			CustomerID:   customerID,
-			Name:         strings.TrimSpace(conv.AsString(req["name"])),
+			Name:         holderName,
 		}, s.deps.Now(txCtx), s.companyLocation(txCtx, port))
 		return err
 	})
@@ -84,7 +90,7 @@ func (s *Service) IssueNewTicket(ctx context.Context, req map[string]any) (map[s
 // billBoxOfficeTicket raises the invoice for one priced ticket and returns the
 // ticket its line issued, with the invoice's id and number. units are the ones
 // the seller named for a type sold as a tracked product.
-func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID string, price float64, units plugincaps.UnitPick) (map[string]any, error) {
+func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string]any, customerID, holderName string, price float64, units plugincaps.UnitPick) (map[string]any, error) {
 	authz := pluginkit.AuthorizationFromRegistry(s.deps.Registry)
 	if err := authz.CheckPermission(ctx, "invoice", plugincaps.ActionCreate); err != nil {
 		return nil, err
@@ -156,6 +162,12 @@ func (s *Service) billBoxOfficeTicket(ctx context.Context, ticketType map[string
 		return nil, apperr.Internal("the ticket invoice issued no ticket", nil)
 	}
 	ticket := tickets[0]
+	if holderName != "" {
+		if _, err := s.deps.CRUD.Update(ctx, "IssuedTicket", conv.AsString(ticket["id"]), map[string]any{"name": holderName}); err != nil {
+			return nil, err
+		}
+		ticket["name"] = holderName
+	}
 	ticket["invoice_number"] = invoice["invoice_number"]
 	return ticket, nil
 }
@@ -340,7 +352,12 @@ func (s *Service) requireEventAdmits(ctx context.Context, eventID string) error 
 	if err != nil || event == nil {
 		return apperr.Validation("event " + eventID + " was not found")
 	}
+	if conv.ToBool(event["archived"]) || conv.ToBool(event["voided"]) {
+		return apperr.Validation("the event was archived; its tickets cannot be redeemed")
+	}
 	switch status := entityplugin.StatusOf(event); status {
+	case "draft":
+		return apperr.Validation("the event is still a draft; its tickets cannot be redeemed")
 	case "cancelled":
 		return apperr.Validation("the event was cancelled; its tickets cannot be redeemed")
 	case "completed":

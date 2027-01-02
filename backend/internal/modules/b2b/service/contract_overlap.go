@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	openStart = "0000-01-01"
-	openEnd   = "9999-12-31"
+	openStart       = "0000-01-01"
+	openEnd         = "9999-12-31"
+	overlapPageSize = 200
 )
 
 // contractDay is a stored or sent contract date as YYYY-MM-DD ("" when unset).
@@ -54,43 +55,54 @@ func (s *Service) refuseOverlappingActiveContract(ctx context.Context, data map[
 	if _, _, err := s.deps.CRUD.ListForUpdate(ctx, "Customer", map[string]any{"id": customerID}, 1, 0); err != nil && !apperr.IsNotFound(err) {
 		return err
 	}
-	rows, _, err := s.deps.CRUD.List(ctx, b2btypes.EntityB2bContract, map[string]any{
-		"customer_id": customerID, "status": "active", "__skip_total": true,
-	}, 200, 0)
-	if err != nil {
-		return err
-	}
 	id := conv.AsString(data["id"])
 	start, end := contractPeriod(data)
-	for _, other := range rows {
-		if conv.AsString(other["id"]) == id {
-			continue
+	for offset := int32(0); ; offset += overlapPageSize {
+		rows, _, err := s.deps.CRUD.List(ctx, b2btypes.EntityB2bContract, map[string]any{
+			"customer_id": customerID, "status": "active", "__skip_total": true,
+		}, overlapPageSize, offset)
+		if err != nil {
+			return err
 		}
-		otherStart, otherEnd := contractPeriod(other)
-		if start > otherEnd || otherStart > end {
-			continue
+		for _, other := range rows {
+			if conv.AsString(other["id"]) == id {
+				continue
+			}
+			otherStart, otherEnd := contractPeriod(other)
+			if start > otherEnd || otherStart > end {
+				continue
+			}
+			number := strings.TrimSpace(conv.AsString(other["contract_number"]))
+			if number == "" {
+				number = conv.AsString(other["id"])
+			}
+			return apperr.Conflict("contract " + number + " of this customer is active over the same days; " +
+				"terminate it or end it before this contract starts, then activate this one")
 		}
-		number := strings.TrimSpace(conv.AsString(other["contract_number"]))
-		if number == "" {
-			number = conv.AsString(other["id"])
+		if len(rows) < int(overlapPageSize) {
+			break
 		}
-		return apperr.Conflict("contract " + number + " of this customer is active over the same days; " +
-			"terminate it or end it before this contract starts, then activate this one")
 	}
 	return nil
 }
 
-// GuardActiveContractUpdate holds an edit of an active contract to the rule
-// activation checks: moving its days or its customer may not make it overlap
-// another active contract of the customer. doc is the merged stored and patch
-// document the update hook receives.
+// GuardActiveContractUpdate holds an edit of a contract to its lifecycle rules:
+// terminated contracts cannot be edited, and moving an active contract's days
+// or customer may not make it overlap another active contract of the customer.
+// doc is the merged stored and patch document the update hook receives.
 func (s *Service) GuardActiveContractUpdate(ctx context.Context, id string, doc map[string]any) error {
-	if !strings.EqualFold(strings.TrimSpace(conv.AsString(doc["status"])), "active") || s.deps.CRUD == nil {
+	if s.deps.CRUD == nil {
 		return nil
 	}
 	stored, err := s.deps.CRUD.Get(ctx, b2btypes.EntityB2bContract, id)
 	if err != nil {
 		return err
+	}
+	if stored != nil && strings.EqualFold(strings.TrimSpace(conv.AsString(stored["status"])), "terminated") {
+		return apperr.Validation("a terminated contract cannot be edited")
+	}
+	if !strings.EqualFold(strings.TrimSpace(conv.AsString(doc["status"])), "active") {
+		return nil
 	}
 	if stored != nil && strings.EqualFold(strings.TrimSpace(conv.AsString(stored["status"])), "active") {
 		storedStart, storedEnd := contractPeriod(stored)

@@ -638,6 +638,29 @@ describe('OrderComposerPage', () => {
     expect(callErpFunction).not.toHaveBeenCalled();
   });
 
+  it('resets currency and requotes when switching from a foreign-currency quotation to a sales order', async () => {
+    renderComposer();
+    fireEvent.change(screen.getByLabelText(/^Currency/), { target: { value: 'EUR' } });
+    callErpFunction.mockClear();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+      target: { value: 'sole-product' },
+    });
+    expect(callErpFunction).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Document type'), { target: { value: 'SalesOrder' } });
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith(
+        'resolvePrice',
+        expect.objectContaining({ product_id: 'sole-product' }),
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLInputElement>('Unit price').value).toBe('14'),
+    );
+    expect(screen.getByLabelText('Amount').textContent).toContain('$14.00');
+    expect(screen.queryByLabelText(/^Currency/)).toBeNull();
+  });
+
   describe('a saved document', () => {
     const order = {
       id: 'so1',

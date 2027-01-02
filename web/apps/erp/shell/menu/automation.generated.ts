@@ -89,6 +89,7 @@ const menus: readonly ErpModuleMenu[] = [
         path: 'logic-changes',
         title: 'Changes to approve',
         permission: 'workflowlogic:view',
+        nav: false,
         icon: ClipboardCheck,
       },
       {

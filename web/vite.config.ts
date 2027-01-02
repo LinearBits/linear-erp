@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    define: {
+      'import.meta.env.VITE_API_SERVER_URL': JSON.stringify(env.VITE_API_SERVER_URL?.trim() || '/'),
+    },
     plugins: [
       react(),
       VitePWA({
@@ -28,8 +31,8 @@ export default defineConfig(({ mode }) => {
           start_url: base,
           scope: swScope,
           display: 'standalone',
-          theme_color: '#171717',
-          background_color: '#171717',
+          theme_color: '#131413',
+          background_color: '#131413',
         },
         workbox: {
           navigateFallback: `${base}index.html`,

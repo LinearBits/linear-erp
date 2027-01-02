@@ -1,13 +1,17 @@
 package interviewcanvas
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
+	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -128,3 +132,93 @@ func TestInterviewReadOnlyResponseDoesNotExposeGuestCredential(t *testing.T) {
 
 // recruitmentEnabled reports recruitment enabled for every tenant.
 func recruitmentEnabled(context.Context, string, string) bool { return true }
+
+func TestIssueWSTicketSupportsCookieAuthenticatedUsers(t *testing.T) {
+	jwtMgr := platformauth.NewJWTManager("test-ws-ticket-secret-key-32-bytes!", time.Minute)
+	allow := interviewAuthorization{check: func(context.Context, string, string) error { return nil }}
+	h := NewHandler(nil, jwtMgr, nil, nil, recruitmentEnabled, allow)
+
+	caller := &claims.Claims{
+		UserID:       "cookie-user-1",
+		TenantID:     "t1",
+		CompanyID:    "c1",
+		Role:         "hr",
+		RoleID:       "role-hr",
+		BaseRoleType: "employee",
+	}
+	req := httptest.NewRequest(http.MethodPost, "/interview-canvas/ws-ticket", nil)
+	req = req.WithContext(platformhttp.WithAuthenticatedClaimsContext(req.Context(), caller))
+	rec := httptest.NewRecorder()
+	h.IssueWSTicket(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("IssueWSTicket status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	var body struct {
+		Data struct {
+			Ticket string `json:"ticket"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body.Data.Ticket == "" {
+		t.Fatalf("invalid ticket response: %v %q", err, rec.Body.String())
+	}
+	rawJWT, ok := platformhttp.ConsumeWSTicket(body.Data.Ticket)
+	if !ok {
+		t.Fatal("issued ws ticket not accepted by ConsumeWSTicket")
+	}
+	verified, err := jwtMgr.ValidateToken(context.Background(), rawJWT)
+	if err != nil {
+		t.Fatalf("ticket JWT invalid: %v", err)
+	}
+	if verified.UserID != caller.UserID || verified.TenantID != caller.TenantID || verified.CompanyID != caller.CompanyID {
+		t.Fatalf("verified claims mismatch: %+v", verified)
+	}
+
+	deniedH := NewHandler(nil, jwtMgr, nil, nil, recruitmentEnabled, interviewAuthorization{
+		check: func(context.Context, string, string) error { return apperr.Forbidden("denied") },
+	})
+	deniedRouter := chi.NewRouter()
+	deniedH.MountAuthed(deniedRouter)
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodPost, "/interview-canvas/ws-ticket", nil)
+	req2 = req2.WithContext(platformhttp.WithAuthenticatedClaimsContext(req2.Context(), caller))
+	deniedRouter.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusForbidden {
+		t.Fatalf("denied IssueWSTicket status = %d, want 403", rec2.Code)
+	}
+}
+
+func TestCreateSessionRequiresCompanyScope(t *testing.T) {
+	allow := interviewAuthorization{check: func(context.Context, string, string) error { return nil }}
+	h := NewHandler(nil, nil, nil, nil, recruitmentEnabled, allow)
+	req := httptest.NewRequest(http.MethodPost, "/interview-canvas/sessions", bytes.NewBufferString(`{"title":"Interview Room"}`))
+	req = req.WithContext(tenant.WithScope(req.Context(), tenant.Scope{TenantID: "t1", UserID: "u1"}))
+	rec := httptest.NewRecorder()
+	h.CreateSession(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("CreateSession without company_id status = %d, want 400 body=%s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestUpdateSessionRejectsJSONNullAndNormalizeJSONHandlesNull(t *testing.T) {
+	if got := string(normalizeJSON(json.RawMessage("null"), "{}")); got != "{}" {
+		t.Fatalf("normalizeJSON(null, {}) = %q", got)
+	}
+	if got := string(normalizeJSON(json.RawMessage(" null "), "[]")); got != "[]" {
+		t.Fatalf("normalizeJSON(null, []) = %q", got)
+	}
+
+	allow := interviewAuthorization{check: func(context.Context, string, string) error { return nil }}
+	h := NewHandler(nil, nil, nil, nil, recruitmentEnabled, allow)
+	router := chi.NewRouter()
+	h.MountAuthed(router)
+
+	for _, payload := range []string{`{"canvas":null}`, `{"canvas":[]}`, `{"questions":null}`, `{"questions":{}}`, `{"rubric":null}`} {
+		req := httptest.NewRequest(http.MethodPatch, "/interview-canvas/sessions/s1", bytes.NewBufferString(payload))
+		req = req.WithContext(tenant.WithScope(req.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1"}))
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("payload %s returned status %d, want 400 body=%s", payload, rec.Code, rec.Body.String())
+		}
+	}
+}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BanknoteIcon } from 'lucide-react';
-import { Btn, Field, useToast } from '@linearbits/sdk/ui';
+import { Btn, DialogStepTabs, Field, Sheet, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { coerceFormValue, inputValueOf } from '@erp/kit/entity';
 import type { DepositDocument } from '@erp/kit/deposits';
@@ -11,8 +11,8 @@ import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
-import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { ErpStack, ErpToolbar } from '@erp/components/PageKit';
+import { ErpPage } from '@erp/components/ErpPage';
+import { ErpStack } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { Segments } from '@erp/components/Segments';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -50,6 +50,7 @@ import { Notice } from '../components/Notice';
 import { OpenDocumentSelect, openDocumentAmount } from '../components/OpenDocumentSelect';
 import { PaymentBalancePreview } from '../components/PaymentBalancePreview';
 import { PaymentWithholdingFields } from '../components/PaymentWithholdingFields';
+import { buildPaymentModeTabs } from '../components/paymentModeTabs';
 import { usePaymentWithholding } from '../components/usePaymentWithholding';
 import { useRetryKey } from '../components/useRetryKey';
 
@@ -64,8 +65,6 @@ const PAYMENT_INVALIDATES = [
   'fn:getWithholdingReport:',
   ...LEDGER_CACHES,
 ] as const;
-
-const FORM_PAD = 'p-[var(--erp-panel-pad,0.75rem)]';
 
 /**
  * Records a customer receipt or a supplier payment. A payment needs its party,
@@ -127,9 +126,7 @@ export default function RecordPaymentPage() {
   );
   const blocked =
     !canSubmit ||
-    Boolean(
-      target && can('invoice:view') && (document.loading || documentError || !document.data),
-    );
+    Boolean(target && can('invoice:view') && (document.loading || documentError || !document.data));
   const amount = paymentAmount(
     (mode === 'record' ? draft['amount'] : allocDraft['alloc_amount']) ?? '',
     paymentCurrency,
@@ -148,6 +145,8 @@ export default function RecordPaymentPage() {
     readonly error: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [depositBusy, setDepositBusy] = useState(false);
+  const formBusy = saving || depositBusy;
   const [saved, setSaved] = useState(false);
   const dirty =
     !saved &&
@@ -359,6 +358,16 @@ export default function RecordPaymentPage() {
     />
   );
 
+  const modeTabItems = buildPaymentModeTabs(MODES, mode, {
+    hasDeposits: depositDocuments.length > 0,
+    canAllocate: can('payment:edit'),
+    canApplyCredit: can('invoice:edit'),
+  });
+  const closePayment = () => {
+    if (formBusy) return;
+    leave(mode === 'record' || mode === 'deposit' ? back : erpModulePath('finance', 'receivables'));
+  };
+
   return (
     <ErpPage
       size="default"
@@ -368,63 +377,70 @@ export default function RecordPaymentPage() {
       description="Record a new receipt or supplier disbursement, take a deposit on an order, allocate an unapplied payment to an invoice, or apply a credit note."
       actions={<RecordAutomationBar entity="Payment" />}
     >
-      <ErpStack>
-        <ErpToolbar
-          label="Payment operations"
-          start={
-            <Segments<Mode>
-              label="Payment operation"
-              options={MODES.filter((m) =>
-                m.value === 'deposit'
-                  ? depositDocuments.length > 0
-                  : m.value === 'allocate'
-                    ? can('payment:edit')
-                    : m.value === 'credit-note'
-                      ? can('invoice:edit')
-                      : true,
-              )}
-              value={mode}
-              onChange={(next) => {
-                if (saving) return;
-                setMode(next, { push: true });
-                setError(null);
-                setFieldError(null);
-              }}
-            />
-          }
-        />
-        {!canSubmit && <Notice>You need permission for this payment operation.</Notice>}
-        {documentError && (
-          <Notice>
-            {documentError}{' '}
-            <Btn size="sm" variant="quiet" onClick={document.reload}>
-              Retry
-            </Btn>
-          </Notice>
-        )}
-        {mode === 'deposit' ? (
-          <DepositPayment
-            documents={depositDocuments}
-            document={deposit.document}
-            id={deposit.id}
-            accountId={params.get('account') ?? ''}
-            reference={params.get('reference') ?? ''}
-            onDocument={(document) => setDeposit({ document, id: '' })}
-            onPick={(id) => setDeposit((current) => ({ ...current, id }))}
-            onDirty={setDepositDirty}
-            onCancel={() => leave(back)}
-            onTaken={() => {
-              setSaved(true);
-              void navigate(back);
+      <Sheet
+        open
+        size="lg"
+        title="Payments & allocations"
+        subtitle="Record a receipt or disbursement, take a deposit, allocate a payment, or apply a credit note."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <BanknoteIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        headerActions={<RecordAutomationBar entity="Payment" />}
+        scrollResetKey={mode}
+        tabs={
+          <DialogStepTabs
+            idPrefix={errorId}
+            surface="overlay"
+            aria-label="Payment operation"
+            items={modeTabItems}
+            value={mode}
+            onChange={(next) => {
+              if (formBusy) return;
+              setMode(next, { push: true });
+              setError(null);
+              setFieldError(null);
             }}
           />
-        ) : mode === 'record' ? (
-          <ErpPanel className="max-w-xl">
+        }
+        busy={formBusy}
+        onClose={closePayment}
+      >
+        <div className="flex flex-col gap-4">
+          {!canSubmit && <Notice>You need permission for this payment operation.</Notice>}
+          {documentError && (
+            <Notice>
+              {documentError}{' '}
+              <Btn size="sm" variant="quiet" onClick={document.reload}>
+                Retry
+              </Btn>
+            </Notice>
+          )}
+          {mode === 'deposit' ? (
+            <DepositPayment
+              documents={depositDocuments}
+              document={deposit.document}
+              id={deposit.id}
+              accountId={params.get('account') ?? ''}
+              reference={params.get('reference') ?? ''}
+              onDocument={(document) => setDeposit({ document, id: '' })}
+              onPick={(id) => setDeposit((current) => ({ ...current, id }))}
+              onBusy={setDepositBusy}
+              onDirty={setDepositDirty}
+              onCancel={() => {
+                if (!formBusy) leave(back);
+              }}
+              onTaken={() => {
+                setSaved(true);
+                void navigate(back);
+              }}
+            />
+          ) : mode === 'record' ? (
             <ErpStack
               as="form"
               tight
               ref={formRef}
-              className={FORM_PAD}
               onSubmit={(e) => void submit(e)}
               aria-describedby={error ? errorId : undefined}
             >
@@ -445,47 +461,49 @@ export default function RecordPaymentPage() {
                 }}
               />
               {error && <Notice id={errorId}>{error}</Notice>}
-              {[party, doc, PAID_AT, amountField, METHOD, account, REFERENCE, STATUS].map(
-                (field) => (
-                  <Field
-                    key={field.key}
-                    label={field.label}
-                    required={field.required === true}
-                    error={errorOf(field.key)}
-                    hint={field.hint}
-                  >
-                    {field === doc ? (
-                      <OpenDocumentSelect
-                        side={kind === 'receipt' ? 'receivable' : 'payable'}
-                        partyId={draft[party.key]?.trim() ?? ''}
-                        value={documentId}
-                        fallbackLabel={String(document.data?.['invoice_number'] ?? '')}
-                        onChange={(id, item) => {
-                          settles('reference_id');
-                          setDraft((d) => ({
-                            ...d,
-                            reference_id: id,
-                            amount: item ? String(openDocumentAmount(item).amount) : '',
-                          }));
-                        }}
-                      />
-                    ) : field === account ? (
-                      <MoneyAccountSelect
-                        use={kind}
-                        value={draft['payment_account_id'] ?? ''}
-                        empty="The usual account for this method"
-                        onChange={set('payment_account_id')}
-                      />
-                    ) : (
-                      <FieldInput
-                        field={field}
-                        value={draft[field.key] ?? ''}
-                        onChange={set(field.key)}
-                      />
-                    )}
-                  </Field>
-                ),
-              )}
+              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+                {[party, doc, PAID_AT, amountField, METHOD, account, REFERENCE, STATUS].map(
+                  (field) => (
+                    <Field
+                      key={field.key}
+                      label={field.label}
+                      required={field.required === true}
+                      error={errorOf(field.key)}
+                      hint={field.hint}
+                    >
+                      {field === doc ? (
+                        <OpenDocumentSelect
+                          side={kind === 'receipt' ? 'receivable' : 'payable'}
+                          partyId={draft[party.key]?.trim() ?? ''}
+                          value={documentId}
+                          fallbackLabel={String(document.data?.['invoice_number'] ?? '')}
+                          onChange={(id, item) => {
+                            settles('reference_id');
+                            setDraft((d) => ({
+                              ...d,
+                              reference_id: id,
+                              amount: item ? String(openDocumentAmount(item).amount) : '',
+                            }));
+                          }}
+                        />
+                      ) : field === account ? (
+                        <MoneyAccountSelect
+                          use={kind}
+                          value={draft['payment_account_id'] ?? ''}
+                          empty="The usual account for this method"
+                          onChange={set('payment_account_id')}
+                        />
+                      ) : (
+                        <FieldInput
+                          field={field}
+                          value={draft[field.key] ?? ''}
+                          onChange={set(field.key)}
+                        />
+                      )}
+                    </Field>
+                  ),
+                )}
+              </div>
               <PaymentWithholdingFields
                 kind={kind}
                 currency={paymentCurrency || companyCurrency}
@@ -503,7 +521,7 @@ export default function RecordPaymentPage() {
               >
                 Use current time
               </Btn>
-              <div className="flex justify-end gap-2 pt-1">
+              <div className="flex justify-end gap-2 border-t border-edge pt-3">
                 <Btn variant="ghost" onClick={() => leave(back)} disabled={saving}>
                   Cancel
                 </Btn>
@@ -512,20 +530,21 @@ export default function RecordPaymentPage() {
                 </Btn>
               </div>
             </ErpStack>
-          </ErpPanel>
-        ) : (
-          <ErpPanel className="max-w-xl">
+          ) : (
             <ErpStack
               as="form"
               tight
               ref={formRef}
-              className={FORM_PAD}
               onSubmit={(e) => void submitAllocation(e)}
               aria-describedby={error ? errorId : undefined}
             >
               {error && <Notice id={errorId}>{error}</Notice>}
-              {[mode === 'allocate' ? PAYMENT_REF : CREDIT_NOTE_REF, INVOICE_REF, ALLOC_AMOUNT].map(
-                (field) => (
+              <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
+                {[
+                  mode === 'allocate' ? PAYMENT_REF : CREDIT_NOTE_REF,
+                  INVOICE_REF,
+                  ALLOC_AMOUNT,
+                ].map((field) => (
                   <Field
                     key={field.key}
                     label={
@@ -552,10 +571,10 @@ export default function RecordPaymentPage() {
                       }}
                     />
                   </Field>
-                ),
-              )}
+                ))}
+              </div>
               {balancePreview}
-              <div className="flex justify-end gap-2 pt-1">
+              <div className="flex justify-end gap-2 border-t border-edge pt-3">
                 <Btn
                   variant="ghost"
                   disabled={saving}
@@ -572,9 +591,9 @@ export default function RecordPaymentPage() {
                 </Btn>
               </div>
             </ErpStack>
-          </ErpPanel>
-        )}
-      </ErpStack>
+          )}
+        </div>
+      </Sheet>
       {prompt}
     </ErpPage>
   );

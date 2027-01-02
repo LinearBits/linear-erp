@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BoxesIcon, PlusIcon } from 'lucide-react';
 import { Btn, chromeText, cn, EmptyState, Field, INPUT_CLS, useToast } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
@@ -49,6 +49,7 @@ function PartsForm({
   variantId,
   sizeName,
   currency,
+  onDirtyChange,
   onSaved,
 }: {
   readonly product: ErpRecord;
@@ -57,6 +58,7 @@ function PartsForm({
   readonly variantId: string;
   readonly sizeName: string;
   readonly currency: string | undefined;
+  readonly onDirtyChange: (dirty: boolean) => void;
   readonly onSaved: () => void;
 }) {
   const toast = useToast();
@@ -69,7 +71,10 @@ function PartsForm({
   const [saving, setSaving] = useState(false);
   const lastItem = useRef<HTMLInputElement>(null);
   const dirty = parts !== start;
-  const { prompt } = useUnsavedChanges(dirty);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
 
   const ids = useMemo(
     () => [...new Set(parts.map((part) => part.productId).filter(Boolean))].sort(),
@@ -140,27 +145,29 @@ function PartsForm({
             }
           />
         ) : (
-          <ul className="divide-y divide-edge" aria-label="Parts">
-            {parts.map((part, index) => (
-              <ProductPartRow
-                key={part.key}
-                part={part}
-                index={index}
-                sizes={sizesFor(part.productId)}
-                saved={saved(part)}
-                currency={currency}
-                problem={problem?.key === part.key ? problem : null}
-                disabled={saving || !canEdit}
-                itemRef={index === parts.length - 1 ? lastItem : undefined}
-                onChange={(patch) => change(part.key, patch)}
-                onRemove={
-                  canEdit
-                    ? () => setParts((current) => current.filter((p) => p.key !== part.key))
-                    : undefined
-                }
-              />
-            ))}
-          </ul>
+          <fieldset disabled={saving} className="m-0 border-0 p-0">
+            <ul className="divide-y divide-edge" aria-label="Parts">
+              {parts.map((part, index) => (
+                <ProductPartRow
+                  key={part.key}
+                  part={part}
+                  index={index}
+                  sizes={sizesFor(part.productId)}
+                  saved={saved(part)}
+                  currency={currency}
+                  problem={problem?.key === part.key ? problem : null}
+                  disabled={saving || !canEdit}
+                  itemRef={index === parts.length - 1 ? lastItem : undefined}
+                  onChange={(patch) => change(part.key, patch)}
+                  onRemove={
+                    canEdit
+                      ? () => setParts((current) => current.filter((p) => p.key !== part.key))
+                      : undefined
+                  }
+                />
+              ))}
+            </ul>
+          </fieldset>
         )}
         {cost !== undefined && !dirty && parts.length > 0 && (
           <p className={cn(chromeText.sm, 'erp-num text-ink2')}>
@@ -185,7 +192,6 @@ function PartsForm({
           </div>
         )}
       </ErpStack>
-      {prompt}
     </form>
   );
 }
@@ -274,6 +280,8 @@ export function ProductPartsTab({
   const id = String(product.id);
   const bundle = isBundle(product);
   const [variantId, setVariantId] = useState('');
+  const [dirty, setDirty] = useState(false);
+  const { guard, prompt } = useUnsavedChanges(dirty);
   const parts = useErpResource(`product-parts:${id}:list`, (signal) =>
     readProductParts(id, signal),
   );
@@ -307,12 +315,16 @@ export function ProductPartsTab({
         }
       >
         <ErpStack tight>
+          {prompt}
           {sizes.data && sizes.data.length > 0 && (
             <Field label="Parts for" dense>
               <select
                 className={cn(INPUT_CLS, 'erp-select max-w-xs')}
                 value={variantId}
-                onChange={(event) => setVariantId(event.target.value)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  guard(() => setVariantId(next));
+                }}
               >
                 <option value="">Every size and color</option>
                 {sizes.data.map((row) => (
@@ -330,6 +342,7 @@ export function ProductPartsTab({
             variantId={variantId}
             sizeName={size ? str(size['name']) || 'This size' : ''}
             currency={currency}
+            onDirtyChange={setDirty}
             onSaved={() => {
               invalidateErpResources('product-parts:');
             }}

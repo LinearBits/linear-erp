@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CameraIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog } from '@erp/components/ErpDialog';
 
 interface DetectedCode {
   readonly rawValue?: string;
@@ -166,8 +166,10 @@ export function QrCodeScannerSheet({
   }, []);
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       title={title}
       subtitle={hint}
@@ -201,6 +203,6 @@ export function QrCodeScannerSheet({
           </div>
         )}
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

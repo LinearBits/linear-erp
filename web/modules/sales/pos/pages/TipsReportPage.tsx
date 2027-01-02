@@ -243,7 +243,7 @@ export default function TipsReportPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Tips filters"
           align="end"

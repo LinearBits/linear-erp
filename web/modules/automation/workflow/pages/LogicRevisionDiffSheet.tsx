@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Accordion, AccordionItem, AuditDiffViewer, chromeText, cn } from '@linearbits/sdk/ui';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack } from '@erp/components/PageKit';
 import { Sheet } from '@erp/components/Sheet';
 import { RuleChangeList } from '../decision-table/RuleChangeList';
@@ -12,12 +13,14 @@ const NO_CONTENT = {};
 
 /** What a version of a rule changed against the one before it, in words and as it is stored. */
 export function LogicRevisionDiffSheet({
+  ruleKey,
   revision,
   earlier,
   words,
   steps,
   onClose,
 }: {
+  readonly ruleKey?: string | undefined;
   /** Null keeps the sheet closed. */
   readonly revision: WorkflowRevision | null;
   /** The version before it; absent for the first. */
@@ -35,9 +38,12 @@ export function LogicRevisionDiffSheet({
   );
   const name = `Version ${revision?.version ?? ''}`;
   const earlierName = earlier ? `Version ${earlier.version}` : 'Nothing';
+  const afterDoc = after.tables[0]?.content;
+  const beforeDoc = earlier ? before.tables[0]?.content : undefined;
   return (
     <Sheet
       open={revision !== null}
+      size="lg"
       onClose={onClose}
       title={`What version ${revision?.version ?? ''} changed`}
       subtitle={
@@ -50,6 +56,22 @@ export function LogicRevisionDiffSheet({
         <ErpStack>
           {revision.summary && (
             <p className={cn(chromeText.sm, 'm-0 text-ink2')}>“{revision.summary}”</p>
+          )}
+          {ruleKey && afterDoc !== undefined && (
+            <div>
+              <LogicFlowButton
+                target={{
+                  kind: 'rule',
+                  id: ruleKey,
+                  content: afterDoc,
+                  contentLabel: name,
+                  compareContent: beforeDoc,
+                  compareLabel: earlierName,
+                }}
+              >
+                {beforeDoc !== undefined ? 'Compare on canvas' : 'View on canvas'}
+              </LogicFlowButton>
+            </div>
           )}
           <RuleChangeList
             before={before}

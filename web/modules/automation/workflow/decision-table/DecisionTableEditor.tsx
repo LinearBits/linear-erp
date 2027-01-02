@@ -160,24 +160,6 @@ export function DecisionTableEditor({
 
   return (
     <ErpStack tight>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Btn
-          size="xs"
-          variant="ghost"
-          icon={<SparklesIcon className="size-3" aria-hidden="true" />}
-          onClick={() => setGalleryOpen(true)}
-        >
-          Ready tables
-        </Btn>
-        <Btn
-          size="xs"
-          variant="quiet"
-          icon={<BookmarkPlusIcon className="size-3" aria-hidden="true" />}
-          onClick={() => setKeeping({ title: name.trim(), payload: { doc, scenario: '{}' } })}
-        >
-          Save as template
-        </Btn>
-      </div>
       <DecisionTableGrid
         doc={doc}
         words={words}
@@ -187,6 +169,26 @@ export function DecisionTableEditor({
         goTo={goTo}
         onArrived={onArrived}
         onChange={onChange}
+        extraActions={
+          <>
+            <Btn
+              size="xs"
+              variant="quiet"
+              icon={<SparklesIcon className="size-3" aria-hidden="true" />}
+              onClick={() => setGalleryOpen(true)}
+            >
+              Ready tables
+            </Btn>
+            <Btn
+              size="xs"
+              variant="quiet"
+              icon={<BookmarkPlusIcon className="size-3" aria-hidden="true" />}
+              onClick={() => setKeeping({ title: name.trim(), payload: { doc, scenario: '{}' } })}
+            >
+              Save as template
+            </Btn>
+          </>
+        }
       />
       <Accordion>
         <AccordionItem title="Read the rule in words">

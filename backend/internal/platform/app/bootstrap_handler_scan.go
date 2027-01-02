@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
-	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 )
 
 // mergeCompanyEnablementOverrides keeps tenant-wide entitlement and applies
@@ -26,25 +25,6 @@ func mergeCompanyEnablementOverrides(tenantEnabled, companyOverrides map[string]
 		merged[id] = on
 	}
 	return merged
-}
-
-func resolvePluginEnabled(m pluginkit.Manifest, enabled map[string]bool) bool {
-	return resolvePluginEnabledForTenant(m, enabled, false)
-}
-
-func resolvePluginEnabledForTenant(m pluginkit.Manifest, enabled map[string]bool, isSystem bool) bool {
-	if pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m) {
-		return true
-	}
-	if len(enabled) > 0 {
-		if v, present := enabled[m.ID]; present {
-			return v
-		}
-	}
-	if isSystem {
-		return true
-	}
-	return pluginkit.ShopModuleEnabledByDefault(m)
 }
 
 func scanJSONRows(ctx context.Context, failureLocation, failureStep string, rows pgx.Rows) ([]map[string]any, error) {

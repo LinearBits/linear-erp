@@ -23,6 +23,7 @@ type batchPlaces struct {
 	resolved tenant.ResolvedScope
 	q        db.DBTX
 	units    map[batchPlace]float64
+	byBatch  map[string][]batchPlace
 	changed  map[batchPlace]bool
 	names    map[string]string // of the warehouses
 	products map[string]string // by batch
@@ -95,6 +96,9 @@ func (s *DefaultService) lockedBatchPlaces(ctx context.Context, resolved tenant.
 }
 
 func (p *batchPlaces) add(place batchPlace, delta float64) {
+	if _, known := p.units[place]; !known && p.byBatch != nil {
+		p.byBatch[place.batchID] = append(p.byBatch[place.batchID], place)
+	}
 	p.units[place] = money.Round(p.units[place]+delta, money.MaxDecimals)
 	p.changed[place] = true
 }
@@ -102,15 +106,21 @@ func (p *batchPlaces) add(place batchPlace, delta float64) {
 // of is the batch's places with a warehouse, the fullest first, and those
 // without one.
 func (p *batchPlaces) of(batchID string) (placed, unplaced []batchPlace) {
-	places := slices.SortedFunc(maps.Keys(p.units), func(a, b batchPlace) int {
+	// Index membership only. A move can change which place is fullest.
+	if p.byBatch == nil {
+		p.byBatch = make(map[string][]batchPlace, len(p.products))
+		for place := range p.units {
+			p.byBatch[place.batchID] = append(p.byBatch[place.batchID], place)
+		}
+	}
+	places := p.byBatch[batchID]
+	slices.SortFunc(places, func(a, b batchPlace) int {
 		return cmp.Or(cmp.Compare(p.units[b], p.units[a]), cmp.Compare(a.warehouseID, b.warehouseID), cmp.Compare(a.variantID, b.variantID))
 	})
 	for _, place := range places {
-		switch {
-		case place.batchID != batchID:
-		case place.warehouseID == "":
+		if place.warehouseID == "" {
 			unplaced = append(unplaced, place)
-		default:
+		} else {
 			placed = append(placed, place)
 		}
 	}
@@ -214,7 +224,11 @@ func (p *batchPlaces) claim(at batchPlace, need float64) float64 {
 func (p *batchPlaces) draw(ctx context.Context, at batchPlace, productID string, need float64) (map[batchPlace]float64, float64, error) {
 	out, have := map[batchPlace]float64{}, 0.0
 	take := func(place batchPlace, most float64) float64 {
-		units := min(money.Round(need-have, money.MaxDecimals), p.units[place], most)
+		available := min(p.units[place], most)
+		if available <= 0 || have >= need {
+			return 0
+		}
+		units := min(money.Round(need-have, money.MaxDecimals), available)
 		if units <= 0 {
 			return 0
 		}
@@ -233,10 +247,22 @@ func (p *batchPlaces) draw(ctx context.Context, at batchPlace, productID string,
 		return nil, 0, err
 	}
 	unexplained := -over[at.warehouseID]
+	if unexplained <= 0 {
+		return out, have, nil
+	}
+	// A warehouse's excess covers its generic and variant-specific places together.
+	drawn := make(map[string]float64)
 	placed, _ := p.of(at.batchID)
 	for _, place := range placed {
-		if place.warehouseID != at.warehouseID && (place.variantID == "" || place.variantID == at.variantID) {
-			unexplained -= take(place, min(unexplained, over[place.warehouseID]))
+		warehouse := place.warehouseID
+		if warehouse == at.warehouseID || (place.variantID != "" && place.variantID != at.variantID) {
+			continue
+		}
+		units := take(place, min(unexplained, over[warehouse]-drawn[warehouse]))
+		drawn[warehouse] += units
+		unexplained -= units
+		if unexplained <= 0 || have >= need {
+			break
 		}
 	}
 	return out, have, nil

@@ -4,6 +4,7 @@ import {
   BarChart3Icon,
   CloudOffIcon,
   MonitorIcon,
+  PlusIcon,
   ShoppingCartIcon,
   StoreIcon,
   UsersIcon,
@@ -29,6 +30,7 @@ import { useErpCan, useErpCompany, useErpCurrency } from '@erp/hooks/useErpSessi
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { BreakdownList, StatTile } from '@erp/components/charts/StatParts';
+import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpGrid, ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -36,6 +38,7 @@ import { KpiStrip, KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
 import { NewButton } from '@erp/components/NewButton';
 import { HourlyTakings, TillTile } from '../components/LiveTillParts';
+import { OpenTillSheet } from '../components/TillSheets';
 import { isLiveCart, itemCount } from '../lib/customerDisplay';
 import { businessDay } from '../lib/endOfDay';
 import {
@@ -75,6 +78,8 @@ export default function LiveTillsPage() {
   const span = useMemo(() => periodWindow('today', today, zone), [today, zone]);
   const salesAllowed = can('sales:view');
   const mayAddRegister = can('registers:create');
+  const mayOpenTill = can('cashier_sessions:create');
+  const [openingTill, setOpeningTill] = useState(false);
 
   const registers = useErpResource('entity:Register:live', (signal) =>
     listEntities('Register', {
@@ -257,10 +262,28 @@ export default function LiveTillsPage() {
           </span>
           <LiveButton live={live} label={live ? 'Live (30s)' : 'Paused'} onToggle={setLive} />
           <RefreshButton loading={refreshing} onClick={refreshAll} updatedAt={updatedAt} />
+          {canSell && (
+            <ButtonLink
+              variant="ghost"
+              to={erpModulePath('pos', 'sell')}
+              icon={<ShoppingCartIcon className="size-3.5" />}
+            >
+              Sell
+            </ButtonLink>
+          )}
+          {mayOpenTill && (
+            <Btn
+              variant="primary"
+              icon={<PlusIcon className="size-3.5" />}
+              onClick={() => setOpeningTill(true)}
+            >
+              Open till
+            </Btn>
+          )}
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {salesAllowed && currencies.length > 1 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className={cn(chromeText.sm, 'text-ink2')}>Today’s takings by currency</span>
@@ -433,7 +456,7 @@ export default function LiveTillsPage() {
               }
             />
           ) : (
-            <ErpGrid as="ul" min="18rem" label="Registers">
+            <ErpGrid as="ul" min="16.5rem" label="Registers">
               {visibleBoard.map((card) => {
                 const cart = carts[card.registerId];
                 return (
@@ -528,6 +551,12 @@ export default function LiveTillsPage() {
           </ErpColumns>
         )}
       </ErpStack>
+      {openingTill && (
+        <OpenTillSheet
+          onClose={() => setOpeningTill(false)}
+          onOpened={() => refreshAll()}
+        />
+      )}
     </ErpPage>
   );
 }

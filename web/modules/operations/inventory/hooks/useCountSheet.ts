@@ -144,9 +144,10 @@ export function useCountSheet(countId: string) {
     if (!loaded) return;
     const all = new Map(loaded.all);
     // A line this person added and that did not arrive yet stays listed.
-    for (const key of now.current.drafts.keys()) {
-      const typed = now.current.lines.get(key);
-      if (typed && !all.has(key)) all.set(key, { ...typed, stored: null });
+    for (const [key, typed] of now.current.lines) {
+      if ((now.current.drafts.has(key) || (typed.added && !typed.stored)) && !all.has(key)) {
+        all.set(key, { ...typed, stored: null });
+      }
     }
     setLines(all);
     read(loaded.first);

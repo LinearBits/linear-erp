@@ -266,11 +266,95 @@ func (s *Service) setDelivery(ctx context.Context, commentID, status, reason, to
 	return crud.PublishUpdated(ctx, ticketstypes.EntityTicketComment, commentID, nil, reply)
 }
 
+const publicTicketCommentFilter = `c.tenant_id = t.tenant_id AND c.company_id = t.company_id AND c.ticket_id = t.id
+	AND c.internal IS NOT TRUE AND c.archived IS NOT TRUE AND c.status NOT IN ('archived', 'voided')`
+
+func (s *Service) recomputeTicketReplies(ctx context.Context, ticketID string) (map[string]any, error) {
+	if s.deps.DB == nil || ticketID == "" {
+		return nil, nil
+	}
+	scope := tenant.FromContext(ctx)
+	var answered map[string]any
+	err := db.Querier(ctx, s.deps.DB).QueryRow(ctx, `UPDATE tickets t
+		SET first_response_at = (
+				SELECT min(c.created_at) FROM ticket_comments c WHERE `+publicTicketCommentFilter+`),
+			last_reply_at = (
+				SELECT max(c.created_at) FROM ticket_comments c WHERE `+publicTicketCommentFilter+`),
+			last_reply_role = COALESCE((
+				SELECT COALESCE(NULLIF(c.author_role, ''), 'operator')
+				FROM ticket_comments c
+				WHERE `+publicTicketCommentFilter+`
+				ORDER BY c.created_at DESC, c.id DESC LIMIT 1
+			), ''),
+			reply_count = COALESCE((
+				SELECT count(*)::int FROM ticket_comments c WHERE `+publicTicketCommentFilter+`
+			), 0)
+		WHERE t.tenant_id = $1 AND t.company_id = $2 AND t.id = $3 AND t.ticket_origin = '`+erpTicketOrigin+`'
+		RETURNING row_to_json(t.*)`,
+		scope.TenantID, scope.CompanyID, ticketID).Scan(&answered)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, apperr.Internal("record the reply on the ticket", err)
+	}
+	return answered, nil
+}
+
+// SyncReplyOnCommentUpdate keeps ticket reply counters aligned when a comment is
+// toggled between public reply and internal note, archived, or restored.
+func (s *Service) SyncReplyOnCommentUpdate(ctx context.Context, id string, data map[string]any) error {
+	if s.deps.DB == nil {
+		return nil
+	}
+	if _, hasInternal := data["internal"]; !hasInternal {
+		if _, hasStatus := data["status"]; !hasStatus {
+			if _, hasArchived := data["archived"]; !hasArchived {
+				return nil
+			}
+		}
+	}
+	ticketID := trimmed(data["ticket_id"])
+	if ticketID == "" && s.deps.CRUD != nil {
+		row, err := s.deps.CRUD.Get(ctx, ticketstypes.EntityTicketComment, id)
+		if err != nil {
+			return err
+		}
+		ticketID = trimmed(row["ticket_id"])
+	}
+	answered, err := s.recomputeTicketReplies(ctx, ticketID)
+	if err != nil || answered == nil {
+		return err
+	}
+	return crud.PublishUpdated(ctx, ticketstypes.EntityTicket, ticketID, nil, answered)
+}
+
+// SyncReplyOnCommentLifecycle updates ticket reply counters after a comment is
+// archived, unarchived, voided, restored, or deleted.
+func (s *Service) SyncReplyOnCommentLifecycle(ctx context.Context, id, action string, row map[string]any) error {
+	if s.deps.DB == nil {
+		return nil
+	}
+	ticketID := trimmed(row["ticket_id"])
+	if ticketID == "" && action != "delete" && s.deps.CRUD != nil {
+		stored, err := s.deps.CRUD.Get(ctx, ticketstypes.EntityTicketComment, id)
+		if err != nil {
+			return err
+		}
+		ticketID = trimmed(stored["ticket_id"])
+	}
+	answered, err := s.recomputeTicketReplies(ctx, ticketID)
+	if err != nil || answered == nil {
+		return err
+	}
+	return crud.PublishUpdated(ctx, ticketstypes.EntityTicket, ticketID, nil, answered)
+}
+
 // replyStillWanted stops a reply that was archived or turned into a note
 // while it waited for the mail server.
 func (s *Service) replyStillWanted(ctx context.Context, m mailqueue.Stored) (bool, error) {
 	var wanted bool
-	err := s.deps.DB.QueryRow(ctx, `SELECT internal IS NOT TRUE AND archived IS NOT TRUE AND status <> 'archived'
+	err := s.deps.DB.QueryRow(ctx, `SELECT internal IS NOT TRUE AND archived IS NOT TRUE AND status NOT IN ('archived', 'voided')
 		FROM ticket_comments WHERE tenant_id = $1 AND company_id = $2 AND id = $3`,
 		m.TenantID, m.CompanyID, m.EntityID).Scan(&wanted)
 	if errors.Is(err, pgx.ErrNoRows) {

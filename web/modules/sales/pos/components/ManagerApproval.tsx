@@ -8,6 +8,7 @@ import { LIVE_QUERY } from '@erp-platform/api/liveQuery';
 import type { ErpRecord } from '@erp/kit/entity';
 import { callErpFunction } from '@erp-platform/api/client';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { Segments } from '@erp/components/Segments';
 import {
   approvalRefusal,
@@ -247,10 +248,19 @@ export function ManagerApproval({
               </span>
             )}
           </h3>
-          <p className={cn(chromeText.xs, 'text-ink2')}>
-            {need.refused || need.rule
-              ? need.message
-              : 'A manager or supervisor approves this one step; the till then finishes it.'}
+          <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink2')}>
+            <span>
+              {need.refused || need.rule
+                ? need.message
+                : 'A manager or supervisor approves this one step; the till then finishes it.'}
+            </span>
+            {need.rule && (
+              <LogicFlowInlineLink
+                target={{ kind: 'rule', id: need.rule.key, title: need.rule.title }}
+              >
+                See the rule
+              </LogicFlowInlineLink>
+            )}
           </p>
         </div>
       </header>

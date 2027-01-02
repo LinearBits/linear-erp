@@ -29,6 +29,7 @@ func (s *DefaultWebhookService) ListDeadLetterLogs(
 	if err != nil {
 		return types.WebhookLogsResponse{}, err
 	}
+	scopedCtx := tenant.WithScope(ctx, resolved.Scope)
 
 	filters := map[string]any{"dead_letter": true, "tenant_id": resolved.TenantID}
 	if resolved.CompanyID != "" {
@@ -37,7 +38,7 @@ func (s *DefaultWebhookService) ListDeadLetterLogs(
 	res := pagination.ResolveWithMax(req.Page, req.Size, 500)
 
 	// Newest first, like a webhook's own log: a log's id is random.
-	page, err := s.crudPort.QueryEntityPage(ctx, webhookLogEntity, plugincaps.QueryPageParams{
+	page, err := s.crudPort.QueryEntityPage(scopedCtx, webhookLogEntity, plugincaps.QueryPageParams{
 		Filters: filters, Sort: "-created_at", Limit: res.Size, Offset: res.Offset, IncludeTotal: true,
 	})
 	if err != nil {
@@ -122,6 +123,7 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 	if err != nil {
 		return types.WebhookActionResponse{}, err
 	}
+	scopedCtx := tenant.WithScope(ctx, scope.Scope)
 	if crud.Stringify(logRec["tenant_id"]) != scope.TenantID {
 		return types.WebhookActionResponse{}, apperr.NotFound("webhook_log", req.LogID)
 	}
@@ -137,17 +139,17 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 		return types.WebhookActionResponse{}, apperr.Validation("the dead-letter entry has no event or payload to resend")
 	}
 	hookURL := crud.Stringify(hook["url"])
-	secret, err := s.resolveHookSecretForCtx(ctx, crud.Stringify(hook["secret"]))
+	secret, err := s.resolveHookSecretForCtx(scopedCtx, crud.Stringify(hook["secret"]))
 	if err != nil {
-		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.decrypt_secret_failed", "webhooks.service.RetryDeadLetter", "decrypt_secret", err)
+		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(scopedCtx, "webhooks.deadletter.decrypt_secret_failed", "webhooks.service.RetryDeadLetter", "decrypt_secret", err)
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.marshal_payload_failed", "webhooks.service.RetryDeadLetter", "marshal_payload", err)
+		return types.WebhookActionResponse{}, logging.LogInfraErrorAndReturn(scopedCtx, "webhooks.deadletter.marshal_payload_failed", "webhooks.service.RetryDeadLetter", "marshal_payload", err)
 	}
 
 	start := time.Now()
-	statusCode, deliveryErr := s.doHTTPDelivery(ctx, req.LogID, hookURL, secret, event, body)
+	statusCode, deliveryErr := s.doHTTPDelivery(scopedCtx, req.LogID, hookURL, secret, event, body)
 	success := deliveryErr == nil && statusCode >= 200 && statusCode < 300
 	errMsg := ""
 	if deliveryErr != nil {
@@ -155,7 +157,7 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 	} else if !success {
 		errMsg = fmt.Sprintf("The endpoint answered with HTTP %d; a delivery counts when it answers 2xx.", statusCode)
 	}
-	_ = s.logDelivery(ctx, deliveryAttempt{
+	_ = s.logDelivery(scopedCtx, deliveryAttempt{
 		WebhookID: webhookID, TenantID: scope.TenantID, CompanyID: scope.CompanyID, Event: event, URL: hookURL,
 		StatusCode: statusCode, Success: success, Attempt: 1, Error: errMsg,
 		DurationMs: time.Since(start).Milliseconds(),
@@ -165,7 +167,7 @@ func (s *DefaultWebhookService) RetryDeadLetter(
 	if !success {
 		return types.WebhookActionResponse{Success: false, Message: redactSecretMaterial(errMsg)}, nil
 	}
-	if _, err := s.crudPort.Update(ensureSystemScope(ctx), webhookLogEntity, req.LogID, map[string]any{"dead_letter": false}); err != nil {
+	if _, err := s.crudPort.Update(ensureSystemScope(scopedCtx), webhookLogEntity, req.LogID, map[string]any{"dead_letter": false}); err != nil {
 		// It has arrived, whatever the log says: asking for it again would send it again.
 		_ = logging.LogInfraErrorAndReturn(ctx, "webhooks.deadletter.settle_failed", "webhooks.service.RetryDeadLetter", "update_log", err)
 	}

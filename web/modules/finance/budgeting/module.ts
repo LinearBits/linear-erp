@@ -43,12 +43,13 @@ export default defineModule({
       permission: 'budget:view',
       icon: CalendarRangeIcon,
       backendModules: ['budgeting'],
-      load: () => import('./pages/BudgetPlannerPage'),
+      load: () => import('./pages/BudgetPlanningHubPage'),
     },
     {
       path: 'budget-vs-actual',
       title: 'Budget against actual',
       permission: 'budget:view',
+      nav: false,
       icon: TargetIcon,
       backendModules: ['budgeting'],
       load: () => import('./pages/BudgetVsActualPage'),
@@ -88,6 +89,7 @@ export default defineModule({
       statusTabs: ['draft', 'pending', 'approved', 'closed'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       actions: [
         {
           id: 'approve',
@@ -160,6 +162,7 @@ export default defineModule({
       searchFields: ['name', 'description'],
       allowCreate: true,
       allowEdit: true,
+      allowDelete: true,
       statusTabs: ['draft', 'approved', 'locked'],
       initialStatus: '',
       actions: [

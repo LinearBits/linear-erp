@@ -20,9 +20,9 @@ var pluginManifest = pluginkit.New("giftcards").
 	).
 	Perm("giftcard", "create", "read", "update", "delete", "list", "charge").
 	Perm("giftcard_ledger", "create", "read", "list").
-	EntityWithListPolicy("GiftCard", "gift_cards", pluginkit.FlagStandardIsolation, []string{"card_number"}, []string{"issued_date"}).
+	EntityWithListPolicy("GiftCard", "gift_cards", pluginkit.FlagStandardIsolation|pluginkit.FlagSoftDeletable, []string{"card_number"}, []string{"issued_date"}).
 	WithEntityLifecycle(nil, "active", []string{"card_number", "initial_balance"}).
-	EntityWithPolicy("giftcardtransaction", "gift_card_transactions", pluginkit.FlagStandardIsolation).
+	EntityWithListPolicy("giftcardtransaction", "gift_card_transactions", pluginkit.FlagStandardIsolation, []string{"gift_card_id"}, nil).
 	WithEntityReadOnly().
 	Routes("/giftcards").
 	Provides(pluginkit.Capability(plugincaps.CapGiftCard)).

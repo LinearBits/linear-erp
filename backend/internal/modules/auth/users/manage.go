@@ -82,7 +82,7 @@ func (s *Service) DeleteUser(ctx context.Context, userID string) error {
 			ctx, "auth.user.delete_failed", "auth.service", "delete_identity", err,
 		)
 	}
-	s.audit.Write(ctx, "User", userID, "user.deleted", map[string]any{"email": user.Email})
+	s.audit.Write(auditscope.ContextForAudit(ctx, user), "User", userID, "user.deleted", map[string]any{"email": user.Email})
 	return nil
 }
 

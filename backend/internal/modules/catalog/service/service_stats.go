@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -96,12 +97,13 @@ func (s *DefaultService) GetProductQuickStats(ctx context.Context, productID str
 
 	// Sold is what left on sales that count, less what came back: a voided
 	// sale sold nothing and a returned unit is not sold.
-	qty, sales, err := s.salesLookup.ProductSoldQuantity(ctx, resolved.TenantID, resolved.CompanyID, productID)
+	statsCompanyID := cmp.Or(resolved.CompanyID, product.CompanyID)
+	qty, sales, err := s.salesLookup.ProductSoldQuantity(ctx, resolved.TenantID, statsCompanyID, productID)
 	if err != nil && !errors.Is(err, plugincaps.ErrCapabilityUnavailable) {
 		return nil, err
 	}
 	stats.SoldQty, stats.SoldOrderCount = qty, int(sales)
-	if n, ok := s.distinctPurchaseOrderCount(ctx, productID, resolved.TenantID, resolved.CompanyID); ok {
+	if n, ok := s.distinctPurchaseOrderCount(ctx, productID, resolved.TenantID, statsCompanyID); ok {
 		stats.PurchaseOrders = n
 	}
 

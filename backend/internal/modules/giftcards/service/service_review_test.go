@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/platform/approval"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -558,5 +559,45 @@ func TestGenericCreateRefusesFundedCard(t *testing.T) {
 	}
 	if len(h.crud.created["GiftCard"]) != 0 {
 		t.Fatal("funded card was written")
+	}
+}
+
+func TestGiftCardTransactionInheritsParentPermissions(t *testing.T) {
+	parents := entitypolicy.ParentPermissionResources("GiftCardTransaction")
+	if len(parents) == 0 || parents[0] != "giftcard" {
+		t.Fatalf("ParentPermissionResources(GiftCardTransaction) = %#v, want [giftcard ...]", parents)
+	}
+}
+
+func TestRefuseLiveGiftCardDelete(t *testing.T) {
+	h := newReviewHarness(t, fakeAuthz{})
+	active := giftCardForCompany("GC-LIVE", 10, "ACTIVE")
+	h.repo.put("tenant-1", active)
+	if err := h.svc.refuseLiveGiftCardDelete(giftCardCompanyCtx(), active.ID); !apperr.IsConflict(err) {
+		t.Fatalf("deleting active funded card = %v, want conflict", err)
+	}
+	cancelled := giftCardForCompany("GC-DEAD", 0, "CANCELLED")
+	h.repo.put("tenant-1", cancelled)
+	if err := h.svc.refuseLiveGiftCardDelete(giftCardCompanyCtx(), cancelled.ID); err != nil {
+		t.Fatalf("deleting cancelled empty card = %v, want nil", err)
+	}
+}
+
+func TestRecognizeReviewedBreakageNormalizesCurrencyCaseAndWhitespace(t *testing.T) {
+	h := newReviewHarness(t, fakeAuthz{manager: true})
+	expired := giftCardForCompany("GC-BRK", 12.5, "ACTIVE")
+	past := h.svc.now().Add(-48 * time.Hour)
+	expired.ExpiresAt = &past
+	expired.Currency = "USD"
+	h.repo.put("tenant-1", expired)
+	h.repo.companyCurrency = "USD"
+	res, err := h.svc.RecognizeReviewedBreakage(giftCardCompanyCtx(), "tenant-1", types.BreakageReview{
+		Cards: 1, Amount: 12.5, Currency: " usd ",
+	})
+	if err != nil {
+		t.Fatalf("RecognizeReviewedBreakage normalized currency: %v", err)
+	}
+	if res.Currency != "USD" || res.Amount != 12.5 {
+		t.Fatalf("result = %+v", res)
 	}
 }

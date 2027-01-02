@@ -4,8 +4,8 @@ import { humanize, type ErpRecord } from '@erp/kit/entity';
 import { formatDateTime } from '@erp/kit/format';
 import { getEntity, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
-import { Sheet } from '@erp/components/Sheet';
 import type { CartLine } from '../lib/cart';
 import { bookingCartLine, bookingChargeable } from '../lib/bookingCharge';
 import { errorText } from '../lib/errors';
@@ -67,8 +67,10 @@ export function BookingChargeSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={busy ? () => undefined : onClose}
       title="Charge a booking"
       subtitle="The till charges its service's product; the booking is billed once"
@@ -111,6 +113,6 @@ export function BookingChargeSheet({
           ))}
         </ul>
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

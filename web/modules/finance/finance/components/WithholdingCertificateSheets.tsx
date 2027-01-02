@@ -1,13 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { PrinterIcon } from 'lucide-react';
-import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
-import { localIsoDay } from '@erp/kit/days';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { dayMediumLabel, localIsoDay } from '@erp/kit/days';
+import { formatMoney } from '@erp/kit/format';
 import { callErpFunction, getEntity } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { ErpApiError } from '@erp-platform/api/http';
 import { useErpCompany, useErpCurrency } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
+import { PrintPreviewPanel } from '@erp/components/PrintHtmlPreview';
 import { printElement } from '@erp/components/printFrame';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -47,9 +49,20 @@ export function PrintCertificateSheet({
       toast.push('The print window did not open. Try again.', 'error');
     }
   };
+  const summaryRows: readonly (readonly [string, string])[] = [
+    ['Certificate number', row.certificate_number],
+    ['Certificate date', dayMediumLabel(row.certificate_date || row.date)],
+    ['Payment', `${row.payment_number}, ${dayMediumLabel(row.date)}`],
+    ...(row.document_number ? [['Bill', row.document_number] as const] : []),
+    ['Tax type', row.type_name || row.type_code],
+    ['Amount before VAT', formatMoney(row.base, currency)],
+    ['Rate', `${row.rate}%`],
+    ['Tax deducted', formatMoney(row.withheld, currency)],
+  ];
   return (
     <Sheet
       open
+      size="xl"
       onClose={onClose}
       title={`Certificate ${row.certificate_number}`}
       subtitle="Give it to the supplier: it proves the tax you paid on their behalf."
@@ -69,21 +82,42 @@ export function PrintCertificateSheet({
         </>
       }
     >
-      {record.error && (
-        <RefreshFailed
-          quiet
-          what="your company details, so the certificate leaves out its address and tax number"
-          error={record.error}
-          onRetry={record.reload}
-        />
-      )}
-      <div ref={paper}>
-        <WithholdingCertificate
-          row={row}
-          company={record.data}
-          companyName={company?.name ?? ''}
-          currency={currency}
-        />
+      <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+        <div className="flex flex-col gap-3">
+          {record.error && (
+            <RefreshFailed
+              quiet
+              what="your company details, so the certificate leaves out its address and tax number"
+              error={record.error}
+              onRetry={record.reload}
+            />
+          )}
+          <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2')}>
+            {summaryRows.map(([label, value]) => (
+              <div key={label} className="contents">
+                <dt className="text-ink3">{label}</dt>
+                <dd className="erp-num m-0 text-end font-medium text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+            The formatted A4 certificate on the right prints with your company letterhead and tax
+            details.
+          </p>
+        </div>
+        <PrintPreviewPanel badge="A4" hint="Prints without the surrounding screen.">
+          <div
+            ref={paper}
+            className="overflow-hidden rounded-[var(--radius)] border border-edge shadow-sm"
+          >
+            <WithholdingCertificate
+              row={row}
+              company={record.data}
+              companyName={company?.name ?? ''}
+              currency={currency}
+            />
+          </div>
+        </PrintPreviewPanel>
       </div>
     </Sheet>
   );

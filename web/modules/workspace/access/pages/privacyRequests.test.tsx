@@ -318,4 +318,39 @@ describe('Privacy requests', () => {
       expect.objectContaining({ keep_names_years: 0, answer_days: 30 }),
     );
   });
+
+  it('disables the privacy rules fieldset and ignores duplicate submits while saving', async () => {
+    mocks.answers['access:privacy:settings'] = {
+      customer_name: 'Removed customer',
+      employee_name: 'Former employee',
+      keep_names_years: 7,
+      answer_days: 30,
+    };
+    let resolveSave!: (value: unknown) => void;
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    show();
+    fireEvent.click(button('Rules'));
+    const saveBtn = button('Save rules');
+    await act(async () => {
+      fireEvent.submit(document.querySelector('form')!);
+    });
+    expect(saveBtn.disabled).toBe(true);
+    expect(
+      (screen.getByLabelText(/An erased customer is called/).closest('fieldset') as HTMLFieldSetElement)
+        .disabled,
+    ).toBe(true);
+    await act(async () => {
+      fireEvent.submit(document.querySelector('form')!);
+    });
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave({});
+    });
+  });
 });

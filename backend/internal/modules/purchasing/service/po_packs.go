@@ -90,6 +90,9 @@ func (h purchaseOrderHooks) repackLine(ctx context.Context, current, patch, merg
 			merged[packs.FieldSize] = nil
 		}
 	}
+	if !packed && setsPacks && patch[packs.FieldPrice] == nil && conv.ToFloat64(current["unit_price"]) != 0 {
+		return apperr.Validation("a line ordered in packs needs the price of a pack").WithDetails(map[string]any{"field": packs.FieldPrice})
+	}
 	p, err := h.packLine(ctx, merged)
 	if err != nil {
 		return err

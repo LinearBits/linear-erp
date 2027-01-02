@@ -339,7 +339,35 @@ func (in PlanInput) orderQuantity(need, position float64) float64 {
 	if in.MaxStock > 0 {
 		need = math.Min(need, math.Max(0, in.MaxStock-position))
 	}
+	if need <= 0 {
+		return 0
+	}
 	return math.Ceil(need - 1e-9)
+}
+
+func (in PlanInput) hasLateReceipt(breach *time.Time) bool {
+	if breach == nil {
+		return false
+	}
+	lead := min(max(in.LeadTimeDays, 0), MaxLeadTimeDays)
+	breachDay := days(breach.Sub(in.Today))
+	for _, r := range in.Receipts {
+		if r.Quantity <= 0 {
+			continue
+		}
+		due := lead
+		switch {
+		case r.Due.IsZero():
+		case r.Due.Before(in.Today):
+			due = 0
+		default:
+			due = days(r.Due.Sub(in.Today))
+		}
+		if due > breachDay {
+			return true
+		}
+	}
+	return false
 }
 
 // follow puts the company's own reorder rule over the plan. An item the rule
@@ -364,6 +392,14 @@ func (p PlanResult) follow(rule plugincaps.ReorderAdvice, in PlanInput) PlanResu
 	if p.SuggestedQuantity > 0 && (p.Urgency == UrgencySoon || p.Urgency == UrgencyCovered) {
 		today := in.Today
 		p.Urgency, p.OrderBy = UrgencyOrderNow, &today
+	} else if p.SuggestedQuantity == 0 && (p.Urgency == UrgencyOrderNow || p.Urgency == UrgencyOverdue) {
+		if in.hasLateReceipt(p.BufferBreach) {
+			p.Expedite = true
+		}
+		if !p.Expedite && !p.Capped {
+			p.Urgency = UrgencyCovered
+			p.OrderBy = nil
+		}
 	}
 	return p
 }

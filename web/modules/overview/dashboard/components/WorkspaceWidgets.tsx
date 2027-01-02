@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { PackageSearchIcon, ShieldCheckIcon } from 'lucide-react';
-import { Chip, chromeText, cn, EmptyState, focusRing, Meter } from '@linearbits/sdk/ui';
+import { ShieldCheckIcon } from 'lucide-react';
+import { AppCardArt } from '@erp/components/AppCardArt';
+import { Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
-import { erpModulePath } from '@erp/erpPaths';
-import { ErpGrid, ErpStack } from '@erp/components/PageKit';
+import { erpModulePath, erpRelativePath } from '@erp/erpPaths';
+import { ErpStack } from '@erp/components/PageKit';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { shapeReceivables } from '@erp/kit/insightsMetrics';
@@ -36,16 +37,16 @@ export function AttentionWidget({
     <WidgetFrame
       icon={WIDGET_ICONS.attention}
       title="Needs attention"
+      hue={counts.critical > 0 ? 'rose' : counts.warning > 0 ? 'amber' : 'teal'}
       span={span}
       more={{ label: 'All advisors', to: erpModulePath('dashboard', 'advisors') }}
     >
       {run ? (
         run.findings.length === 0 && run.failed.length === 0 && run.ran > 0 ? (
-          <EmptyState
-            icon={<ShieldCheckIcon />}
-            title="All clear"
-            hint="The checks that ran found nothing to act on."
-          />
+          <p className={cn(chromeText.sm, 'flex items-center gap-2 font-medium text-good')}>
+            <ShieldCheckIcon aria-hidden="true" className="size-4" />
+            All clear · {countOf(run.ran, 'check')} passed
+          </p>
         ) : (
           <div className="flex flex-col gap-2">
             {run.ran === 0 && <p role="status">No checks ran. Open Advisors for details.</p>}
@@ -83,17 +84,18 @@ export function LowStockWidget({ span }: { readonly span: WidgetSpan }) {
     <WidgetFrame
       icon={WIDGET_ICONS['low-stock']}
       title="Stock to reorder"
+      hue="sky"
       span={span}
-      meta={view && view.count > 0 ? countOf(view.count, 'product') : undefined}
+      meta={
+        view && view.count > 0
+          ? `${countOf(view.count, 'product')} · On hand / reorder level`
+          : undefined
+      }
       more={{ label: 'Low stock', to: erpModulePath('inventory', 'low-stock') }}
     >
       {view ? (
         view.rows.length === 0 ? (
-          <EmptyState
-            icon={<PackageSearchIcon />}
-            title="Nothing to reorder"
-            hint="Every tracked product is above its reorder level."
-          />
+          <p className={cn(chromeText.sm, 'text-ink3')}>Nothing to reorder</p>
         ) : (
           <ul className="flex flex-col gap-1">
             {view.rows.map((row) => {
@@ -101,10 +103,11 @@ export function LowStockWidget({ span }: { readonly span: WidgetSpan }) {
               const body = (
                 <>
                   <span className="flex min-w-0 items-baseline gap-2">
-                    <span className={cn(chromeText.sm, 'min-w-0 flex-1 truncate text-ink')}>
-                      {row.name}
+                    <span className={cn(chromeText.sm, 'min-w-0 flex-1 wrap-anywhere text-ink')}>
+                      <bdi>{row.name}</bdi>
                     </span>
                     <span
+                      dir="ltr"
                       className={cn(
                         chromeText.xs,
                         'erp-num shrink-0 font-medium',
@@ -168,7 +171,7 @@ function OwedFigure({
       <dt className={cn(chromeText.xs, 'text-ink3')}>{label}</dt>
       <dd
         className={cn(
-          'm-0 truncate text-[length:var(--fs-lg)] font-semibold tabular-nums',
+          'm-0 text-base leading-tight font-medium tabular-nums [overflow-wrap:anywhere]',
           bad ? 'text-bad' : 'text-ink',
         )}
       >
@@ -196,6 +199,7 @@ export function ReceivablesWidget({
     <WidgetFrame
       icon={WIDGET_ICONS.receivables}
       title="Money owed to you"
+      hue="emerald"
       span={span}
       more={{ label: 'Invoices', to: `${erpModulePath('sales', 'invoices')}?sort=due_at` }}
     >
@@ -216,7 +220,7 @@ export function ReceivablesWidget({
           </dl>
           <div className="flex flex-col gap-1">
             <span className={cn(chromeText.xs, 'flex justify-between text-ink3')}>
-              <span>Collected of what you billed</span>
+              <span>Collection rate</span>
               <span className="erp-num font-medium text-ink">
                 {formatPercent(view.collectionRate, 0)}
               </span>
@@ -249,30 +253,38 @@ export function ShortcutsWidget({ span }: { readonly span: WidgetSpan }) {
   const shortcuts = DASHBOARD_SHORTCUTS.filter((s) => on(s.backendModules) && can(s.permission));
   if (shortcuts.length === 0) return null;
   return (
-    <WidgetFrame icon={WIDGET_ICONS.shortcuts} title="Shortcuts" span={span}>
-      <ErpGrid as="ul" min="9.5rem">
-        {shortcuts.map((s) => (
-          <li key={s.id} data-erp-hue={hueForCategory(s.category)}>
-            <Link
-              to={s.to}
-              className={cn(
-                focusRing,
-                'erp-card flex h-full min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border px-2.5 py-2',
-              )}
-            >
-              <span className={cn(chromeText.sm, 'flex items-center gap-1.5 font-medium text-ink')}>
-                <span
-                  aria-hidden="true"
-                  className="erp-dot size-2 shrink-0 rounded-full"
-                  data-tone="accent"
-                />
-                <span className="truncate">{s.label}</span>
-              </span>
-              <span className={cn(chromeText.xs, 'truncate text-ink3')}>{s.hint}</span>
-            </Link>
-          </li>
-        ))}
-      </ErpGrid>
+    <WidgetFrame icon={WIDGET_ICONS.shortcuts} title="Shortcuts" hue="violet" span={span}>
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
+        {shortcuts.map((shortcut) => {
+          const [appId] = erpRelativePath(shortcut.to).split('/');
+          return (
+            <li key={shortcut.id} data-erp-hue={hueForCategory(shortcut.category)}>
+              <Link
+                to={shortcut.to}
+                title={shortcut.hint}
+                className={cn(
+                  focusRing,
+                  chromeText.sm,
+                  'erp-card flex h-full min-h-11 items-center gap-2 border p-1.5 font-medium text-ink',
+                )}
+              >
+                <AppCardArt appId={appId || shortcut.id} />
+                <span className="min-w-0 wrap-anywhere">
+                  {shortcut.label}
+                  <span
+                    className={cn(
+                      chromeText.xs,
+                      'block font-normal text-ink3 @max-[48rem]/widget:sr-only',
+                    )}
+                  >
+                    {shortcut.hint}
+                  </span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </WidgetFrame>
   );
 }

@@ -457,4 +457,76 @@ describe('BoxOfficePage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reloads.get(EVENTS)).toHaveBeenCalledTimes(1);
   });
+
+  it('disables and labels ticket types outside their sales window', () => {
+    seedEvent();
+    answers['entity:TicketType:box-office-sell:e1'] = {
+      items: [
+        {
+          id: 'early',
+          name: 'Early Bird',
+          event_id: 'e1',
+          quantity_available: 10,
+          sales_start: '2099-01-01T00:00:00Z',
+          status: 'active',
+        },
+        {
+          id: 'ended',
+          name: 'Presale',
+          event_id: 'e1',
+          quantity_available: 10,
+          sales_end: '2020-01-01T00:00:00Z',
+          status: 'active',
+        },
+        {
+          id: 'open',
+          name: 'Door',
+          event_id: 'e1',
+          quantity_available: 10,
+          status: 'active',
+        },
+      ],
+      total: 3,
+    };
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    const select = screen.getByRole('combobox', { name: 'Ticket type' }) as HTMLSelectElement;
+    const options = within(select).getAllByRole('option') as HTMLOptionElement[];
+    const earlyOpt = options.find((o) => o.value === 'early');
+    const endedOpt = options.find((o) => o.value === 'ended');
+    const openOpt = options.find((o) => o.value === 'open');
+    expect(earlyOpt?.disabled).toBe(true);
+    expect(earlyOpt?.textContent).toContain('Not on sale yet');
+    expect(endedOpt?.disabled).toBe(true);
+    expect(endedOpt?.textContent).toContain('Sales ended');
+    expect(openOpt?.disabled).toBe(false);
+    expect(select.value).toBe('open');
+  });
+
+  it('clears the picked ticket type when switching events', () => {
+    seedEvent();
+    answers[EVENTS] = { items: [EVENT, { ...EVENT, id: 'e2', name: 'Spring fair' }], total: 2 };
+    answers['entity:IssuedTicket:box-office:e2'] = { rows: [], capped: false };
+    answers['entity:TicketType:box-office:e2'] = { items: [], total: 0 };
+    answers['entity:EventSession:box-office:e2'] = { items: [], total: 0 };
+    answers['entity:TicketType:box-office-sell:e1'] = {
+      items: [
+        { id: 'ga', name: 'General', event_id: 'e1', quantity_available: 10, status: 'active' },
+        { id: 'vip', name: 'VIP', event_id: 'e1', quantity_available: 5, status: 'active' },
+      ],
+      total: 2,
+    };
+    answers['entity:TicketType:box-office-sell:e2'] = {
+      items: [
+        { id: 'day2-a', name: 'Day 2 A', event_id: 'e2', quantity_available: 5, status: 'active' },
+        { id: 'day2-b', name: 'Day 2 B', event_id: 'e2', quantity_available: 5, status: 'active' },
+      ],
+      total: 2,
+    };
+    renderBoxOffice('/erp/events/box-office?event=e1');
+    const select = () => screen.getByRole('combobox', { name: 'Ticket type' }) as HTMLSelectElement;
+    fireEvent.change(select(), { target: { value: 'ga' } });
+    expect(select().value).toBe('ga');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Event' }), { target: { value: 'e2' } });
+    expect(select().value).toBe('');
+  });
 });

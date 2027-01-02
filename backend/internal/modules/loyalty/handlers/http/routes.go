@@ -2,6 +2,7 @@ package loyaltyhttp
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"strings"
 
@@ -42,6 +43,25 @@ func rejectReservedReference(referenceType string) error {
 	return nil
 }
 
+func validatePointsMutation(customerID, referenceType, referenceID string, points float64) (string, string, string, error) {
+	customerID = strings.TrimSpace(customerID)
+	referenceType = strings.TrimSpace(referenceType)
+	referenceID = strings.TrimSpace(referenceID)
+	if customerID == "" || math.IsNaN(points) || math.IsInf(points, 0) || points <= 0 {
+		return "", "", "", apperr.BadRequest("invalid customer_id or points")
+	}
+	if referenceType == "" {
+		return "", "", "", apperr.BadRequest("reference_type is required")
+	}
+	if referenceID == "" {
+		return "", "", "", apperr.BadRequest("reference_id is required")
+	}
+	if err := rejectReservedReference(referenceType); err != nil {
+		return "", "", "", err
+	}
+	return customerID, referenceType, referenceID, nil
+}
+
 // Routes mounts loyalty HTTP handlers.
 type Routes struct {
 	svc   loyaltytypes.Service
@@ -62,7 +82,7 @@ func (h *Routes) Mount(r interface {
 		LogModule: "loyalty", LogAction: "get_balance",
 		Auth: h.authz,
 	}, func(ctx context.Context, r *http.Request) (any, error) {
-		customerID := chi.URLParam(r, "customerId")
+		customerID := strings.TrimSpace(chi.URLParam(r, "customerId"))
 		if customerID == "" {
 			return nil, apperr.BadRequest("customerId is required")
 		}
@@ -74,20 +94,12 @@ func (h *Routes) Mount(r interface {
 		LogModule: "loyalty", LogAction: "redeem_points",
 		Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxLoyaltyBodyBytes,
 	}, func(ctx context.Context, req redeemRequest) (any, error) {
-		if req.CustomerID == "" || req.Points <= 0 {
-			return nil, apperr.BadRequest("invalid customer_id or points")
-		}
-		if req.ReferenceType == "" {
-			return nil, apperr.BadRequest("reference_type is required")
-		}
-		if req.ReferenceID == "" {
-			return nil, apperr.BadRequest("reference_id is required")
-		}
-		if err := rejectReservedReference(req.ReferenceType); err != nil {
+		customerID, refType, refID, err := validatePointsMutation(req.CustomerID, req.ReferenceType, req.ReferenceID, req.Points)
+		if err != nil {
 			return nil, err
 		}
 		scope := tenant.FromContext(ctx)
-		if err := h.svc.RedeemPoints(ctx, scope.TenantID, req.CustomerID, req.Points, req.ReferenceType, req.ReferenceID); err != nil {
+		if err := h.svc.RedeemPoints(ctx, scope.TenantID, customerID, req.Points, refType, refID); err != nil {
 			return nil, err
 		}
 		return map[string]string{"status": "success"}, nil
@@ -97,20 +109,12 @@ func (h *Routes) Mount(r interface {
 		LogModule: "loyalty", LogAction: "award_points",
 		Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxLoyaltyBodyBytes,
 	}, func(ctx context.Context, req awardRequest) (any, error) {
-		if req.CustomerID == "" || req.Points <= 0 {
-			return nil, apperr.BadRequest("invalid customer_id or points")
-		}
-		if req.ReferenceType == "" {
-			return nil, apperr.BadRequest("reference_type is required")
-		}
-		if req.ReferenceID == "" {
-			return nil, apperr.BadRequest("reference_id is required")
-		}
-		if err := rejectReservedReference(req.ReferenceType); err != nil {
+		customerID, refType, refID, err := validatePointsMutation(req.CustomerID, req.ReferenceType, req.ReferenceID, req.Points)
+		if err != nil {
 			return nil, err
 		}
 		scope := tenant.FromContext(ctx)
-		if err := h.svc.AwardPoints(ctx, scope.TenantID, req.CustomerID, req.Points, req.ReferenceType, req.ReferenceID); err != nil {
+		if err := h.svc.AwardPoints(ctx, scope.TenantID, customerID, req.Points, refType, refID); err != nil {
 			return nil, err
 		}
 		return map[string]string{"status": "success"}, nil
@@ -120,20 +124,12 @@ func (h *Routes) Mount(r interface {
 		LogModule: "loyalty", LogAction: "take_back_points",
 		Auth: h.authz, StrictDecode: true, MaxBodyBytes: maxLoyaltyBodyBytes,
 	}, func(ctx context.Context, req awardRequest) (any, error) {
-		if req.CustomerID == "" || req.Points <= 0 {
-			return nil, apperr.BadRequest("invalid customer_id or points")
-		}
-		if req.ReferenceType == "" {
-			return nil, apperr.BadRequest("reference_type is required")
-		}
-		if req.ReferenceID == "" {
-			return nil, apperr.BadRequest("reference_id is required")
-		}
-		if err := rejectReservedReference(req.ReferenceType); err != nil {
+		customerID, refType, refID, err := validatePointsMutation(req.CustomerID, req.ReferenceType, req.ReferenceID, req.Points)
+		if err != nil {
 			return nil, err
 		}
 		scope := tenant.FromContext(ctx)
-		if err := h.svc.TakeBackPoints(ctx, scope.TenantID, req.CustomerID, req.Points, req.ReferenceType, req.ReferenceID); err != nil {
+		if err := h.svc.TakeBackPoints(ctx, scope.TenantID, customerID, req.Points, refType, refID); err != nil {
 			return nil, err
 		}
 		return map[string]string{"status": "success"}, nil

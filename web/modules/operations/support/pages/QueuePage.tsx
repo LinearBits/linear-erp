@@ -32,6 +32,7 @@ import {
   type ViewToggleOption,
 } from '@erp/components/PageKit';
 import { useListCursor } from '@erp/components/pageKeys';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { Segments } from '@erp/components/Segments';
@@ -466,9 +467,16 @@ export default function QueuePage() {
             );
           })
         )}
-        <p className={cn(chromeText.xs, 'text-ink3')}>
-          Clocks use the service policy stored with each request. The priority targets shown are the
-          defaults for requests without a policy.
+        <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-ink3')}>
+          <span>
+            Clocks use the service policy stored with each request. The priority targets shown are
+            the defaults for requests without a policy.
+          </span>
+          <LogicFlowInlineLink
+            target={{ kind: 'rule', id: 'support.sla_policy', title: 'Support SLA policy' }}
+          >
+            View SLA rule flow
+          </LogicFlowInlineLink>
         </p>
       </ErpStack>
     </ErpPage>

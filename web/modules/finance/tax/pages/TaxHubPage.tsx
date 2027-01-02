@@ -55,25 +55,28 @@ export default function TaxHubPage() {
     setQuoteRequest((n) => n + 1);
   };
 
-  const zonesRes = useReviewResource('entity:TaxZone:tax-hub', (signal) =>
-    collectPages((page, size) =>
-      listEntities('TaxZone', {
-        sort: 'name',
-        page,
-        size,
-        fields: [
-          'id',
-          'name',
-          'country_code',
-          'state_code',
-          'city',
-          'postal_code',
-          'is_default',
-          'status',
-        ],
-        signal,
-      }),
-    ),
+  const canViewZones = can('taxzones:view');
+  const zonesRes = useReviewResource(
+    canViewZones ? 'entity:TaxZone:tax-hub' : null,
+    (signal) =>
+      collectPages((page, size) =>
+        listEntities('TaxZone', {
+          sort: 'name',
+          page,
+          size,
+          fields: [
+            'id',
+            'name',
+            'country_code',
+            'state_code',
+            'city',
+            'postal_code',
+            'is_default',
+            'status',
+          ],
+          signal,
+        }),
+      ),
   );
   const rulesRes = useReviewResource(
     can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
@@ -98,23 +101,38 @@ export default function TaxHubPage() {
         }),
       ),
   );
-  const zones = useMemo(() => readZones(zonesRes.data?.items), [zonesRes.data]);
   const rules = useMemo(() => readRules(rulesRes.data?.items), [rulesRes.data]);
-  const coverage = useMemo(() => taxCoverage(zones, rules), [zones, rules]);
+  const zones = useMemo(() => {
+    if (canViewZones) return readZones(zonesRes.data?.items);
+    const seen = new Set<string>();
+    const derived: ReturnType<typeof readZones> = [];
+    for (const rule of rules) {
+      if (!rule.zoneId || seen.has(rule.zoneId)) continue;
+      seen.add(rule.zoneId);
+      derived.push({ id: rule.zoneId, name: rule.zoneId, place: '', isDefault: false });
+    }
+    return derived;
+  }, [canViewZones, zonesRes.data, rules]);
+  const rawCoverage = useMemo(() => taxCoverage(zones, rules), [zones, rules]);
+  const coverage = useMemo(
+    () => (canViewZones ? rawCoverage : { ...rawCoverage, problems: [] }),
+    [canViewZones, rawCoverage],
+  );
   const defaultZone = coverage.zones.find((z) => z.zone.isDefault);
   const categories = useMemo(
     () => [...new Set(rules.filter((r) => r.category).map((r) => r.category))].sort(),
     [rules],
   );
 
-  const loading = (zonesRes.loading && !zonesRes.data) || (rulesRes.loading && !rulesRes.data);
+  const loading =
+    (canViewZones && zonesRes.loading && !zonesRes.data) || (rulesRes.loading && !rulesRes.data);
   const partial = zonesRes.data?.truncated || rulesRes.data?.truncated;
   const zoneError = zonesRes.lastError || zonesRes.error;
   const ruleError = rulesRes.lastError || rulesRes.error;
   const loadFailed = Boolean(
     partial ||
     !can('taxrule:view') ||
-    (zoneError && !zonesRes.data) ||
+    (canViewZones && zoneError && !zonesRes.data) ||
     (ruleError && !rulesRes.data),
   );
   const newZoneTo = can('taxzones:create') ? `${erpModulePath('tax', 'zones')}?new=1` : undefined;
@@ -122,19 +140,20 @@ export default function TaxHubPage() {
     (z) => !z.rates.some((rate) => rate.active),
   ).length;
   const reloadAll = () => {
-    zonesRes.reload();
+    if (canViewZones) zonesRes.reload();
     rulesRes.reload();
   };
-  const refreshFailed = [zonesRes, rulesRes].filter(
-    (read) => (read.lastError || read.error) && read.data,
+  const refreshFailed = [canViewZones ? zonesRes : null, rulesRes].filter(
+    (read): read is typeof rulesRes => read !== null && Boolean((read.lastError || read.error) && read.data),
   );
-  const canQuote = !loading && !zoneError && !ruleError;
+  const canQuote = !loading && (!canViewZones || !zoneError) && !ruleError;
   const selectedZone = zones.some((zone) => zone.id === calculatorInputs.zoneId)
     ? calculatorInputs.zoneId
     : (defaultZone?.zone.id ?? zones[0]?.id);
 
   return (
     <ErpPage
+      size="large"
       icon={PercentIcon}
       eyebrow="Tax"
       title="Tax"
@@ -173,9 +192,17 @@ export default function TaxHubPage() {
                 id: 'default',
                 icon: StarIcon,
                 label: 'Default zone',
-                value: defaultZone ? formatPercent(defaultZone.generalRate) : 'None',
-                hint: defaultZone ? defaultZone.zone.name : 'Set default',
-                tone: defaultZone ? 'good' : 'bad',
+                value: canViewZones
+                  ? defaultZone
+                    ? formatPercent(defaultZone.generalRate)
+                    : 'None'
+                  : 'Restricted',
+                hint: canViewZones
+                  ? defaultZone
+                    ? defaultZone.zone.name
+                    : 'Set default'
+                  : 'Zone permission needed',
+                tone: !canViewZones ? 'neutral' : defaultZone ? 'good' : 'bad',
               },
               {
                 id: 'zones',

@@ -42,8 +42,10 @@ describe('VariantCompareSheet', () => {
       ]),
       currency: 'USD',
       showStock: true,
+      showCost: true,
     });
     expect(rows.find((r) => r.key === 'price')?.differs).toBe(true);
+    expect(rows.find((r) => r.key === 'margin')?.values[0]).toBe('60%');
     expect(rows.find((r) => r.key === 'attr:size')?.differs).toBe(false);
 
     render(

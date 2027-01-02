@@ -7,11 +7,14 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/auth/types"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 type SessionDirectoryFilter struct {
@@ -223,3 +226,70 @@ SELECT
   (SELECT (page_offset / $6::integer + 1)::integer FROM bounds)
 FROM classified
 `
+
+// HasPool reports whether this session directory is backed by a database pool.
+func (d *SessionDirectory) HasPool() bool {
+	return d != nil && d.pool != nil
+}
+
+// FindSessionCompany returns the company_id that owns a user_sessions row in
+// tenantID, bypassing company-level filtering when a sign-out or session sync
+// runs after the caller switched companies or before a company was chosen.
+func (d *SessionDirectory) FindSessionCompany(ctx context.Context, tenantID, sessionRowID string) (string, error) {
+	if d == nil || d.pool == nil || tenantID == "" || sessionRowID == "" {
+		return "", nil
+	}
+	bctx := postgres.ReadQueryCtx(tenant.BypassContext(ctx), d.pool)
+	var companyID string
+	err := postgres.Querier(bctx, d.pool).QueryRow(
+		bctx,
+		`SELECT COALESCE(company_id, '') FROM user_sessions WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL LIMIT 1`,
+		sessionRowID,
+		tenantID,
+	).Scan(&companyID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return companyID, nil
+}
+
+// MoveTrackedSession atomically updates a live user_sessions row in tenantID
+// across company boundaries (updating company_id and employee link together so
+// composite FK constraints remain valid), returning pgx.ErrNoRows when no
+// live row exists for (sessionRowID, tenantID).
+func (d *SessionDirectory) MoveTrackedSession(
+	ctx context.Context,
+	tenantID, sessionRowID, companyID, employeeID string,
+	now time.Time,
+	rawPayloadJSON []byte,
+	userAgent, clientIP string,
+) error {
+	if !d.HasPool() || tenantID == "" || sessionRowID == "" {
+		return pgx.ErrNoRows
+	}
+	bctx := tenant.BypassContext(ctx)
+	tag, err := postgres.Querier(bctx, d.pool).Exec(bctx, `
+		UPDATE user_sessions
+		   SET company_id = COALESCE(NULLIF($3, ''), company_id),
+		       user_id = CASE WHEN $3 <> '' THEN NULLIF($4::text, '') ELSE user_id END,
+		       status = 'active',
+		       is_active = true,
+		       last_activity = $5,
+		       raw_payload = $6,
+		       user_agent = CASE WHEN $7 <> '' THEN $7 ELSE user_agent END,
+		       ip_address = CASE WHEN $8 <> '' THEN $8 ELSE ip_address END,
+		       updated_at = $5
+		 WHERE id = $1 AND tenant_id = $2::uuid AND deleted_at IS NULL`,
+		sessionRowID, tenantID, companyID, employeeID, now, rawPayloadJSON, userAgent, clientIP,
+	)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}

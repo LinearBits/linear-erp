@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/reports/types"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
@@ -27,13 +28,16 @@ func (s *DefaultReportService) GetTransactionReport(
 	if err := s.requireCompanyWideScope(ctx); err != nil {
 		return nil, err
 	}
-	scope, _, err := s.buildScopeFilters(ctx, req)
+	scope, resolved, err := s.buildScopeFilters(ctx, req)
 	if err != nil {
 		return nil, logging.LogAndReturn(
 			ctx,
 			"reports.transactions.scope_filter_failed",
 			fmt.Errorf("build scope filters: %w", err),
 		)
+	}
+	if resolved.CompanyID == "" {
+		return nil, apperr.Validation("company_id is required")
 	}
 
 	// A journal's date is its accounting day (a DATE in the company's
@@ -42,11 +46,12 @@ func (s *DefaultReportService) GetTransactionReport(
 	for k, v := range scope {
 		journalFilters[k] = v
 	}
+	loc := s.companyLocation(ctx, resolved.CompanyID)
 	rng := map[string]any{}
-	if from, ok := dayStart(req.DateFrom, time.UTC); ok {
+	if from, ok := dayStart(req.DateFrom, loc); ok {
 		rng["$gte"] = from.Format(time.DateOnly)
 	}
-	if to, ok := dayStart(req.DateTo, time.UTC); ok {
+	if to, ok := dayStart(req.DateTo, loc); ok {
 		rng["$lte"] = to.Format(time.DateOnly)
 	}
 	if len(rng) > 0 {

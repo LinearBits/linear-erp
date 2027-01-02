@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
@@ -176,5 +179,59 @@ func TestTimesheetUpdateKeepsItsEntriesInside(t *testing.T) {
 	}
 	if err := svc.guardTimesheetUpdate(ctx, "ts-nov", map[string]any{"id": "ts-nov", "name": "Nov", "employee_id": "e2", "status": "draft", "period_start": "2026-11-01", "period_end": "2026-11-15"}); err != nil {
 		t.Fatalf("an empty timesheet may change employee and period: %v", err)
+	}
+}
+
+func TestTimesheetUpdateGuardsArchivedDatesAndOverlapsBeyond50(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = func(entity string, f map[string]any, items []map[string]any) []map[string]any {
+		var out []map[string]any
+		for _, it := range items {
+			if id, ok := f["id"].(string); ok && it["id"] != id {
+				continue
+			}
+			if emp, ok := f["employee_id"].(string); ok && it["employee_id"] != emp {
+				continue
+			}
+			if st, ok := f["status"].(map[string]any); ok && st["$ne"] == it["status"] {
+				continue
+			}
+			out = append(out, it)
+		}
+		return out
+	}
+	repo.Seed("Employee", map[string]any{"id": "e1", "tenant_id": "t1", "company_id": "c1"})
+	repo.Seed("Timesheet",
+		map[string]any{"id": "ts-arch", "tenant_id": "t1", "company_id": "c1", "employee_id": "e1", "status": "archived", "archived": true, "period_start": "2026-08-01", "period_end": "2026-08-31"},
+		map[string]any{"id": "ts-void", "tenant_id": "t1", "company_id": "c1", "employee_id": "e1", "status": "draft", "voided": true, "period_start": "2026-07-01", "period_end": "2026-07-31"},
+		map[string]any{"id": "ts-sub", "tenant_id": "t1", "company_id": "c1", "employee_id": "e1", "status": "submitted", "period_start": time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), "period_end": time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)},
+	)
+	for i := 0; i < pagination.InternalScanBatch+10; i++ {
+		repo.Seed("Timesheet", map[string]any{
+			"id": fmt.Sprintf("ts-old-%03d", i), "tenant_id": "t1", "company_id": "c1", "employee_id": "e1",
+			"status": "draft", "period_start": "2025-01-01", "period_end": "2025-01-07",
+		})
+	}
+	repo.Seed("Timesheet", map[string]any{
+		"id": "ts-z-real", "tenant_id": "t1", "company_id": "c1", "name": "Real June", "employee_id": "e1",
+		"status": "draft", "period_start": "2026-06-10", "period_end": "2026-06-20",
+	})
+	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
+
+	for _, id := range []string{"ts-arch", "ts-void"} {
+		if err := svc.guardTimesheetUpdate(ctx, id, map[string]any{"name": "Edited"}); !apperr.IsConflict(err) {
+			t.Errorf("%s: err = %v, want Conflict", id, err)
+		}
+	}
+	// Semantic date comparison allows no-op date echo (time.Time vs YYYY-MM-DD), while new non-lifecycle keys on submitted fail.
+	if err := svc.guardTimesheetUpdate(ctx, "ts-sub", map[string]any{"id": "ts-sub", "status": "submitted", "period_start": "2026-09-01", "period_end": "2026-09-30"}); err != nil {
+		t.Fatalf("no-op date echo on submitted = %v", err)
+	}
+	if err := svc.guardTimesheetUpdate(ctx, "ts-sub", map[string]any{"id": "ts-sub", "status": "submitted", "period_start": "2026-09-01", "period_end": "2026-09-30", "notes": "added"}); !apperr.IsConflict(err) {
+		t.Fatalf("adding new non-lifecycle key on submitted = %v, want Conflict", err)
+	}
+	if err := svc.checkTimesheet(ctx, "", map[string]any{"employee_id": "e1", "period_start": "2026-06-15", "period_end": "2026-06-25"}); !apperr.IsConflict(err) {
+		t.Fatalf("overlap beyond 50 rows = %v, want Conflict", err)
 	}
 }

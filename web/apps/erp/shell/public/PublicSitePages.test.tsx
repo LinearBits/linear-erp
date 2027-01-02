@@ -162,57 +162,35 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
   beforeEach(resetState);
   afterEach(cleanup);
 
-  it('renders the leaning guide over the interactive Decision Engine React Flow canvas', async () => {
+  it('renders the unified interactive operation preview without cartoon or duplicate demos', () => {
     renderHome();
-    const character = screen.getByRole('img', { name: /Illustrated guide leaning over/i });
-    expect(character).toBeTruthy();
-    expect(screen.queryByText('Prof. Quest · Big O City')).toBeNull();
+    expect(screen.queryByRole('img', { name: /Illustrated guide/i })).toBeNull();
 
-    const canvas = await screen.findByTestId('erp-decision-flow-canvas');
-    expect(canvas.getAttribute('data-active-track')).toBe('ledger');
+    const preview = within(screen.getByTestId('erp-operation-preview'));
+    expect(preview.getByText('action.pos.checkout')).toBeTruthy();
+    expect(preview.getByText(/Posted & balanced/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Approval gate/i }));
-    expect(canvas.getAttribute('data-active-track')).toBe('approval');
+    fireEvent.click(preview.getByRole('button', { name: /Test 32% margin override/i }));
+    expect(preview.getByText(/Refused \(422\) · Zero writes/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Refuse & roll back/i }));
-    expect(canvas.getAttribute('data-active-track')).toBe('block');
-  });
+    fireEvent.click(preview.getByRole('tab', { name: 'Purchase order' }));
+    expect(preview.getByText('record.purchase_order.create')).toBeTruthy();
+    expect(preview.getByText(/Auto-approved · Net 30 filled/i)).toBeTruthy();
 
-  it('shows interactive live workflow sync preview with immediate transaction feedback', () => {
-    renderHome();
-    const demo = within(screen.getByTestId('erp-live-workflow-demo'));
-    expect(demo.getByText('$12,400')).toBeTruthy();
-    fireEvent.click(demo.getByRole('button', { name: /POS Sale/i }));
-    expect(demo.getByText('$12,760')).toBeTruthy();
-    expect(demo.getByText(/Double-entry revenue balanced/i)).toBeTruthy();
-    fireEvent.click(demo.getByRole('button', { name: /Transfer Stock/i }));
-    expect(demo.getByText(/Stock Transfer #T-904/i)).toBeTruthy();
-  });
+    fireEvent.click(preview.getByRole('button', { name: /Tighten approval limit to \$5,000/i }));
+    expect(preview.getByText(/Approval gate · Finance Director/i)).toBeTruthy();
 
-  it('evaluates dynamic rule threshold changes and hooks in the Decision Engine showcase', () => {
-    renderHome();
-    const rules = within(screen.getByTestId('erp-decision-rules-demo'));
-    expect(rules.getByText('record.purchase_order.create')).toBeTruthy();
-    // Default $7,800 is under the standard $10,000 limit
-    expect(rules.getByText(/Auto-approved · Fields populated/i)).toBeTruthy();
-
-    // Toggle the dynamic rule change ($10k -> $5k) and watch $7,800 route to Finance Director live
-    fireEvent.click(rules.getByRole('button', { name: /Director limit \(\$10k → \$5k\)/i }));
-    expect(rules.getByText(/Routed for Finance Director approval/i)).toBeTruthy();
-    expect(rules.getByText(/Draft queued in Changes to approve/i)).toBeTruthy();
-
-    // Switch hook to POS discount and verify atomic refusal above margin floor
-    fireEvent.click(rules.getByRole('tab', { name: 'POS discount' }));
-    expect(rules.getByText('action.pos.apply_discount')).toBeTruthy();
-    fireEvent.click(rules.getByRole('button', { name: '32% off' }));
-    expect(rules.getByText(/Refused \(422\) · Margin floor protected/i)).toBeTruthy();
+    fireEvent.click(preview.getByRole('tab', { name: 'Stock write-off' }));
+    expect(preview.getByText('record.stock_adjustment.create')).toBeTruthy();
+    fireEvent.click(preview.getByRole('button', { name: /Lower audit threshold to \$500/i }));
+    expect(preview.getByText(/Held for Controller review/i)).toBeTruthy();
   });
 
   it('keeps all modules and 4 industry solutions reachable and aligned with productCatalog', () => {
     renderHome();
     const modulesSection = within(
       screen.getByRole('region', {
-        name: `All ${PUBLIC_MODULES.length} Linear ERP module groups`,
+        name: 'Six suites, one database',
       }),
     );
     const moduleHrefs = modulesSection
@@ -226,7 +204,9 @@ describe('Level 2 ERP Overview (/erp & /erp/site)', () => {
       expect(moduleHrefs).toContain(`/erp${app.appPath}`);
     }
 
-    const solutionsSection = within(screen.getByRole('region', { name: 'Industry solutions' }));
+    const solutionsSection = within(
+      screen.getByRole('region', { name: 'Built for how you operate' }),
+    );
     const solutionHrefs = solutionsSection
       .getAllByRole('link')
       .map((l) => l.getAttribute('href'))
@@ -302,7 +282,7 @@ describe('Level 3 ERP Modules, Solutions, and Pricing', () => {
     expect(screen.getByRole('heading', { name: 'Point of Sale' })).toBeTruthy();
   });
 
-  it('embeds consolidated feature capabilities inside /erp/product/:slug and hides demos when signed in', () => {
+  it('renders clean module details and capability anchors inside /erp/product/:slug', () => {
     state.accountId = 'member-1';
     render(
       <MemoryRouter initialEntries={['/erp/product/pos']}>
@@ -314,6 +294,7 @@ describe('Level 3 ERP Modules, Solutions, and Pricing', () => {
     expect(screen.getByRole('heading', { name: 'Point of Sale' })).toBeTruthy();
     expect(screen.getByText('Split and partial payments')).toBeTruthy();
     expect(document.getElementById('feature-split-tender-payments')).toBeTruthy();
+    expect(screen.queryByText('Available')).toBeNull();
     expect(screen.queryByRole('button', { name: /Request a demo/i })).toBeNull();
     expect(document.querySelector('#demo')).toBeNull();
     expect(
@@ -342,6 +323,7 @@ describe('Level 3 ERP Modules, Solutions, and Pricing', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('heading', { name: 'Retail stores' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Offline-ready till checkout' })).toBeTruthy();
     expect(document.querySelector('#demo')).toBeNull();
     expect(screen.queryByRole('button', { name: /Request a demo/i })).toBeNull();
   });

@@ -1,6 +1,7 @@
 import { areBackendCodesEnabled, moduleBackendCodes, type ModulePage } from '@linearbits/sdk';
 import { erpModulePath } from '@erp/erpPaths';
 import type {
+  AppPresentation,
   ConfigurationApp,
   ConfigurationLink,
   ErpConfiguration,
@@ -160,11 +161,18 @@ export function applicationConfiguration(
 
   const appPaths = new Map<string, string>();
   const aliases = new Map<string, string>();
+  const presentations = new Map<string, AppPresentation>();
   const apps: ConfigurationApp[] = [];
   const enabled = viewer.enabled;
   for (const module of modules) {
     if (!isModuleInProductMode(module, 'erp')) continue;
     const codes = backendCodes(module);
+    // Disabled apps still need catalogue artwork, but never receive a configuration link here.
+    const presentation = { id: module.id, category: module.category, icon: module.icon };
+    presentations.set(module.id, presentation);
+    for (const code of codes) {
+      if (!presentations.has(code)) presentations.set(code, presentation);
+    }
     if (
       module === settingsModule ||
       !viewer.canViewModule(module) ||
@@ -222,6 +230,7 @@ export function applicationConfiguration(
   }
   return {
     apps,
+    appPresentation: (id) => presentations.get(id),
     appPath: (id) => appPaths.get(id) ?? aliases.get(id),
     canOpen: (href) => {
       const pathname = href.split(/[?#]/, 1)[0] ?? '';

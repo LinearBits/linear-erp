@@ -12,20 +12,11 @@ import {
   SearchIcon,
   XIcon,
 } from 'lucide-react';
-import {
-  Btn,
-  chromeText,
-  cn,
-  focusRing,
-  Select,
-  Skeleton,
-  TextInput,
-  type SegmentedBarItem,
-} from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, Select, Skeleton, TextInput } from '@linearbits/sdk/ui';
 import { safeLocal } from '@/lib/persistence/safeStorage';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { hueForCategory, isPersonalReady } from '@linearbits/sdk';
+import { isPersonalReady } from '@linearbits/sdk';
 import { formatCount } from '@erp/kit/format';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
 import { useWorkspaceCreation } from './erpRuntime';
@@ -46,7 +37,7 @@ import { useErpChrome } from './erpChrome';
 import { filterModulesForProductMode } from '@/lib/navigation/productMode';
 import { ERP_MENU, groupErpModules, isErpModuleEnabled } from './moduleMenu';
 import { ErpHomeHero } from './ErpHomeHero';
-import { ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
+import { ErpHomeCategory, ErpHomeModuleCard, ErpHomeScreenChips } from './ErpHomeParts';
 import { ErpHomeStart } from './ErpHomeStart';
 import { ErpScreenLink } from './ErpScreenLink';
 import { ErpPersonalWorkspaceBanner } from './WorkspaceOnboarding';
@@ -160,11 +151,37 @@ export function ErpHome() {
   const query = moduleQuery.trim();
   const groupedOn = groupErpModules(on);
   const selectedGroup = groupedOn.find((group) => group.category === category);
-  const compactCategoryGrid =
-    !query &&
-    !selectedGroup &&
-    groupedOn.length > 1 &&
-    groupedOn.every((group) => group.modules.length === 1);
+  const visibleGroups = selectedGroup ? [selectedGroup] : groupedOn;
+  const compact = moduleView === 'compact';
+  const renderGroups = (groups: typeof groupedOn, disabled = false) => (
+    <div
+      className={compact ? 'min-w-0 gap-x-3 [column-width:15rem]' : 'erp-app-groups'}
+      style={compact ? { columnCount: Math.min(groups.length, 4) } : undefined}
+    >
+      {groups.map(({ category, modules }) => (
+        <ErpHomeCategory
+          key={category}
+          category={category}
+          count={modules.length}
+          compact={compact}
+          single={groups.length === 1}
+        >
+          {modules.map((module) => {
+            const entry = disabled ? undefined : openable.get(module.id);
+            return (
+              <ErpHomeModuleCard
+                key={module.id}
+                module={module}
+                href={entry?.href}
+                screens={entry?.count ?? 1}
+                compact={compact}
+              />
+            );
+          })}
+        </ErpHomeCategory>
+      ))}
+    </div>
+  );
   const matches = query
     ? searchScreens(selectedGroup?.modules ?? on, can, enabled, query, viewerAccess.canViewPage)
     : [];
@@ -173,11 +190,6 @@ export function ErpHome() {
     setCategory('');
     searchRef.current?.focus();
   };
-  const categorySegments: readonly SegmentedBarItem[] = groupedOn.slice(0, 6).map((group, idx) => ({
-    label: group.category,
-    value: group.modules.length,
-    tone: idx === 0 ? 'accent' : idx === 1 ? 'good' : idx === 2 ? 'warn' : 'muted',
-  }));
   const activeCompanyMeta = company
     ? workspace?.companies.find((c) => c.id === company.id)
     : undefined;
@@ -185,8 +197,8 @@ export function ErpHome() {
   const activeHost = activeCompanyMeta?.host || (hasCompanyHosts ? undefined : workspace?.host);
   const displayName = company?.name ?? name;
   return (
-    <ErpPage size="default" icon={HomeIcon} eyebrow={company?.name ? name : undefined} title="Home">
-      <div className="flex flex-col gap-5">
+    <ErpPage size="large" icon={HomeIcon} eyebrow={displayName} title="Home">
+      <div className="flex flex-col gap-3">
         <ErpHomeHero
           displayName={displayName}
           parentWorkspaceName={company?.name ? name : undefined}
@@ -198,7 +210,7 @@ export function ErpHome() {
           modulesOnCount={on.length}
           totalScreens={totalScreens}
           pinnedCount={pinnedScreens.length}
-          categorySegments={categorySegments}
+          dashboardHref={openable.get('dashboard')?.href}
           onOpenPalette={chrome.openPalette}
           onFocusPinned={() => shortcuts.current?.querySelector('a')?.focus()}
         />
@@ -218,31 +230,41 @@ export function ErpHome() {
           />
         )}
 
-        <ErpHomeStart />
-
-        {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
-          <div ref={shortcuts} className="flex flex-col gap-2">
-            <ErpHomeScreenChips title="Pinned" icon={PinIcon} screens={pinnedScreens} />
-            <ErpHomeScreenChips title="Continue" icon={ClockIcon} screens={recentScreens} />
-          </div>
-        )}
-
         {!viewerAccess.isPersonalMode && (
           <ErrorBoundary label="erp-home-business-pulse" fallback={null}>
             <Suspense
               fallback={
                 can('reports:view') ? (
-                  <Skeleton className="h-28 w-full" ariaLabel="Loading today’s figures" />
+                  <Skeleton className="h-20 w-full" ariaLabel="Loading business figures" />
                 ) : null
               }
             >
-              <ErpHomeBusinessPulse accessibleModules={accessible} />
+              <ErpHomeBusinessPulse accessibleModules={on} />
             </Suspense>
           </ErrorBoundary>
         )}
 
+        <ErpHomeStart />
+
+        {(pinnedScreens.length > 0 || recentScreens.length > 0) && (
+          <div
+            ref={shortcuts}
+            className={
+              pinnedScreens.length > 0 && recentScreens.length > 0
+                ? 'grid grid-cols-1 gap-3 lg:grid-cols-2'
+                : 'flex flex-col gap-2'
+            }
+          >
+            <ErpHomeScreenChips title="Pinned" icon={PinIcon} screens={pinnedScreens} />
+            <ErpHomeScreenChips title="Continue" icon={ClockIcon} screens={recentScreens} />
+          </div>
+        )}
+
         {on.length > 0 && (
-          <div role="search" className="flex flex-wrap items-center gap-2">
+          <div
+            role="search"
+            className="flex flex-wrap items-center gap-2 border-t border-border-default pt-3"
+          >
             <div className="relative min-w-0 flex-[1_1_16rem] sm:max-w-md">
               <SearchIcon
                 aria-hidden="true"
@@ -415,84 +437,7 @@ export function ErpHome() {
             </ul>
           </section>
         )}
-        {!query &&
-          (() => {
-            const visibleGroups = selectedGroup ? [selectedGroup] : groupedOn;
-            const renderGroup = (group: (typeof visibleGroups)[number], compact: boolean) => (
-              <section
-                key={group.category}
-                data-erp-hue={hueForCategory(group.category)}
-                aria-labelledby={`erp-cat-${group.category}`}
-                className={cn(
-                  'flex h-full flex-col gap-2',
-                  !compact && 'border-t border-border-muted pt-4',
-                )}
-              >
-                <h2
-                  id={`erp-cat-${group.category}`}
-                  className="heading-meta flex items-center gap-2 text-foreground-light"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="size-1.5 shrink-0 rounded-full bg-[var(--eh-ink)]"
-                  />
-                  <span>{group.category}</span>
-                  <span className="rounded-full border border-[var(--eh-line)]/65 bg-[var(--eh-soft)]/70 px-1.5 py-px font-mono text-[12px] leading-4 font-normal text-[var(--eh-ink)] normal-case tabular-nums">
-                    {group.modules.length}
-                  </span>
-                </h2>
-                <div
-                  className={
-                    compact
-                      ? 'grid flex-1 grid-cols-1 gap-2'
-                      : moduleView === 'compact'
-                        ? 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,13.5rem),1fr))] gap-2'
-                        : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,17.5rem),1fr))] gap-2.5'
-                  }
-                >
-                  {group.modules.map((module) => (
-                    <ErpHomeModuleCard
-                      key={module.id}
-                      module={module}
-                      href={openable.get(module.id)?.href}
-                      screens={openable.get(module.id)?.count ?? 1}
-                      compact={moduleView === 'compact'}
-                    />
-                  ))}
-                </div>
-              </section>
-            );
-            if (compactCategoryGrid) {
-              return (
-                <div
-                  className={cn(
-                    'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
-                    visibleGroups.length >= 3 && 'lg:grid-cols-3',
-                  )}
-                >
-                  {visibleGroups.map((group) => renderGroup(group, true))}
-                </div>
-              );
-            }
-            const multiGroups = visibleGroups.filter((group) => group.modules.length > 1);
-            const singleGroups = visibleGroups.filter((group) => group.modules.length === 1);
-            return (
-              <div className="flex flex-col gap-4">
-                {multiGroups.map((group) => renderGroup(group, false))}
-                {singleGroups.length === 1 && renderGroup(singleGroups[0]!, false)}
-                {singleGroups.length > 1 && (
-                  <div
-                    className={cn(
-                      'grid grid-cols-1 gap-4 border-t border-border-muted pt-4 md:grid-cols-2',
-                      singleGroups.length >= 3 && 'lg:grid-cols-3',
-                    )}
-                  >
-                    {singleGroups.map((group) => renderGroup(group, true))}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+        {!query && visibleGroups.length > 0 && renderGroups(visibleGroups)}
         {!query && !selectedGroup && off.length > 0 && (
           <details className="erp-home-off group/off">
             <summary
@@ -520,17 +465,7 @@ export function ErpHome() {
                 'A workspace owner can turn these on in the workspace settings.'
               )}
             </p>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2">
-              {off.map((module) => (
-                <div
-                  key={module.id}
-                  className="h-full"
-                  data-erp-hue={hueForCategory(module.category)}
-                >
-                  <ErpHomeModuleCard module={module} href={undefined} screens={0} />
-                </div>
-              ))}
-            </div>
+            {renderGroups(groupErpModules(off), true)}
           </details>
         )}
       </div>

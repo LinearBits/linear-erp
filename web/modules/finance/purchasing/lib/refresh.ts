@@ -6,6 +6,8 @@ const PURCHASING_PREFIXES = [
   'entity:RFQ:',
   'entity:VendorQuotation:',
   'entity:VendorItem:',
+  'entity:GoodsReceipt:',
+  'entity:ApprovalWorkflow:',
   'purchasing:',
 ];
 

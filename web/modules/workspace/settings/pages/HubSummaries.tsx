@@ -243,7 +243,7 @@ export function HubKpis({
           label="Default accounts"
           value={
             posting.data
-              ? `${formatCount(posting.data.length - missing)}/${formatCount(posting.data.length)}`
+              ? `${formatCount(posting.data.length - missing)} / ${formatCount(posting.data.length)}`
               : '—'
           }
           hint={

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import type { LucideIcon } from 'lucide-react';
+import { MoreHorizontalIcon, type LucideIcon } from 'lucide-react';
+import { ButtonLink } from './ButtonLink';
+import { ErpMenu } from './ErpMenu';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 
 export type StudioStatTone = 'neutral' | 'accent' | 'good' | 'warn' | 'bad';
@@ -35,10 +37,7 @@ const VALUE_TONE: Record<StudioStatTone, string> = {
 };
 
 /**
- * Supabase-Studio-style compact horizontal hairline metric strip.
- * Zero heavy card shadows: neutral `surface-100` fill, 1px hairline dividers,
- * monospace uppercase labels, and tabular-nums figures. Any item can act as
- * a filter toggle (`onClick` + `active`) or drill-down link (`to`).
+ * Metric cards can act as filter toggles (`onClick` + `active`) or drill-down links (`to`).
  */
 export function StudioStatBar({
   items,
@@ -56,17 +55,22 @@ export function StudioStatBar({
       role="region"
       aria-label={label}
       className={cn(
-        'erp-studio-statbar grid grid-cols-2 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))]',
+        'erp-studio-statbar grid grid-cols-2 gap-[var(--erp-widget-gap,0.75rem)] sm:grid-cols-3 lg:grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))]',
         className,
       )}
     >
-      {items.map((item, idx) => {
+      {items.map((item) => {
         const tone = item.tone ?? 'neutral';
         const Icon = item.icon;
         const inner = (
           <>
             <span className="flex min-w-0 items-center justify-between gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5 font-mono text-[12px] font-medium tracking-[0.06em] text-ink3 uppercase">
+              <span
+                className={cn(
+                  chromeText.xs,
+                  'erp-studio-stat__label flex min-w-0 items-center gap-1.5 leading-snug text-foreground-light',
+                )}
+              >
                 {item.tone && item.tone !== 'neutral' && (
                   <span
                     aria-hidden="true"
@@ -83,10 +87,10 @@ export function StudioStatBar({
                 />
               )}
             </span>
-            <span className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+            <span className="erp-studio-stat__value mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
               <span
                 className={cn(
-                  'truncate text-base leading-tight font-semibold tracking-tight tabular-nums',
+                  'truncate text-base leading-tight font-medium tabular-nums',
                   VALUE_TONE[tone],
                 )}
               >
@@ -102,11 +106,10 @@ export function StudioStatBar({
         );
 
         const cellCls = cn(
-          'flex min-w-0 flex-col justify-between border-border-muted px-3 py-2 text-start transition-colors',
-          idx > 0 && 'sm:border-s',
-          idx % 2 === 1 && 'border-s',
-          idx >= 2 && 'border-t sm:border-t-0',
-          item.active && 'bg-surface-200 ring-1 ring-inset ring-accent/40',
+          'flex min-w-0 flex-col justify-between rounded-[var(--erp-card-radius)] border border-border-default p-[var(--erp-widget-padding)] text-start transition-colors',
+          item.active
+            ? 'erp-studio-stat--active bg-surface-200 ring-1 ring-inset ring-accent/40'
+            : 'bg-surface-100',
         );
 
         if (item.to) {
@@ -231,6 +234,65 @@ export interface StudioQuickAction {
   readonly disabled?: boolean | undefined;
 }
 
+export type DashboardAction = Pick<StudioQuickAction, 'id' | 'icon' | 'label' | 'primary'> & {
+  readonly to: string;
+};
+
+export function DashboardActions({
+  actions,
+  label = 'Dashboard quick actions',
+  menuLabel = 'Dashboard actions',
+}: {
+  readonly actions: readonly DashboardAction[];
+  readonly label?: string;
+  readonly menuLabel?: string;
+}) {
+  const primary = actions.find((action) => action.primary);
+  const other = actions.filter((action) => action !== primary);
+  if (actions.length === 0) return null;
+  return (
+    <nav aria-label={label} className="flex items-center gap-1.5">
+      {primary && (
+        <ButtonLink
+          to={primary.to}
+          variant="primary"
+          icon={<primary.icon aria-hidden="true" className="size-4" />}
+        >
+          {primary.label}
+        </ButtonLink>
+      )}
+      {other.length > 0 && (
+        <ErpMenu
+          label={menuLabel}
+          text="Actions"
+          icon={<MoreHorizontalIcon aria-hidden="true" className="size-4" />}
+        >
+          {(close) => (
+            <ul className="flex flex-col gap-0.5">
+              {other.map(({ id, label, to, icon: Icon }) => (
+                <li key={id}>
+                  <Link
+                    to={to}
+                    onClick={close}
+                    className={cn(
+                      chromeText.sm,
+                      focusRing,
+                      'flex min-h-9 items-center gap-2.5 rounded-[var(--radius)] px-2.5 font-medium text-ink hover:bg-panel2 pointer-coarse:min-h-11',
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-4 text-ink3" strokeWidth={1.6} />
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ErpMenu>
+      )}
+    </nav>
+  );
+}
+
 /**
  * Compact horizontal row of quick-jump commands rendered as 1px hairline pills
  * with optional monospace shortcut badges (Supabase Studio quick-actions strip).
@@ -247,7 +309,10 @@ export function StudioQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <nav aria-label={label} className={cn('flex flex-wrap items-center gap-1.5', className)}>
+    <nav
+      aria-label={label}
+      className={cn('erp-quick-actions flex flex-wrap items-center gap-1.5', className)}
+    >
       {actions.map((action) => {
         const Icon = action.icon;
         const cls = cn(

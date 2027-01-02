@@ -49,9 +49,9 @@ const row = {
   on_hold: false,
   files_removed: 0,
 };
-const show = (isOwner = true) =>
+const show = (isOwner = true, canManage = true) =>
   render(
-    <ErpPlatformAccessProvider canManage isOwner={isOwner}>
+    <ErpPlatformAccessProvider canManage={canManage} isOwner={isOwner}>
       <PlatformDeletedWorkspaces />
     </ErpPlatformAccessProvider>,
   );
@@ -102,6 +102,17 @@ describe('Deleted workspaces of the platform', () => {
     open();
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Restore workspace' }).disabled,
+    ).toBe(true);
+  });
+
+  it('disables restore and hold controls in view-only mode even for owners', () => {
+    show(true, false);
+    open();
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Restore workspace' }).disabled,
+    ).toBe(true);
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Put on hold' }).disabled,
     ).toBe(true);
   });
 

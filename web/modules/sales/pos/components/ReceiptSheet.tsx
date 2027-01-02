@@ -1,6 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BanIcon, PackageXIcon, ReceiptTextIcon } from 'lucide-react';
+import {
+  BanIcon,
+  CopyIcon,
+  GiftIcon,
+  MessageCircleIcon,
+  PackageXIcon,
+  ReceiptTextIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -22,12 +29,17 @@ import { returnRequestPath, useMayAskReturn } from '@erp/hooks/useReturnRequestP
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding } from '@erp/components/focusRescue';
-import { Segments } from '@erp/components/Segments';
+import { PrintPreviewPanel } from '@erp/components/PrintHtmlPreview';
 import { Sheet } from '@erp/components/Sheet';
 import { LoadFailed, StatusChip } from '@erp/components/CommerceBlocks';
 import { Timestamp } from '@erp/components/Timestamp';
 import { errorText } from '../lib/errors';
 import { lineQuantityLabel } from '../lib/measured';
+import {
+  buildReceiptShareText,
+  whatsappShareUrl,
+  type ShareableReceipt,
+} from '../lib/receiptShare';
 import { taxIsIncluded } from '../lib/receiptTypes';
 import {
   paymentDetailsOf,
@@ -40,6 +52,7 @@ import { orderTypeLabel } from '../lib/tableService';
 import { paymentLabel, tenderReferences } from '../lib/tender';
 import { salesSurface } from '../lib/surfaces';
 import { useFieldErrors } from './focusHelpers';
+import { GiftReceiptPreviewDialog } from './GiftReceiptPreviewDialog';
 import { PrintedReceipt } from './PrintedReceipt';
 import { invalidateSaleReads } from '../lib/saleReads';
 
@@ -89,7 +102,7 @@ function Total({
   );
 }
 
-function Receipt({
+export function ReceiptSummary({
   sale,
   currency,
 }: {
@@ -228,10 +241,11 @@ export function ReceiptSheet({
   readonly onClose: () => void;
 }) {
   const can = useErpCan();
+  const company = useErpCompany();
   const mayAskReturn = useMayAskReturn();
   const toast = useToast();
-  const [view, setView] = useState<'receipt' | 'printed'>('receipt');
   const [voiding, setVoiding] = useState(false);
+  const [giftPreview, setGiftPreview] = useState<ShareableReceipt | null>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -274,6 +288,7 @@ export function ReceiptSheet({
   return (
     <Sheet
       open
+      size="xl"
       onClose={onClose}
       dirty={voiding && reason.trim() !== ''}
       busy={busy}
@@ -308,66 +323,125 @@ export function ReceiptSheet({
       ) : !record ? (
         <Skeleton className="h-96 w-full" ariaLabel="Loading the sale" />
       ) : (
-        <div ref={body} tabIndex={-1} className="flex flex-col gap-3 outline-none">
-          <Segments<'receipt' | 'printed'>
-            label="Receipt view"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'receipt', label: 'Receipt' },
-              { value: 'printed', label: 'Printed copy' },
-            ]}
-          />
-          {view === 'receipt' ? (
-            <Receipt sale={record} currency={currency} />
-          ) : (
-            <PrintedReceipt saleId={saleId} />
-          )}
-          {voiding && voidAction && (
-            <form
-              ref={fields.formRef}
-              noValidate
-              data-print="hide"
-              className="flex flex-col gap-2 rounded-[var(--radius)] border border-bad/40 bg-badbg/40 p-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!busy) void runVoid();
-              }}
-            >
-              <p className={cn(chromeText.sm, 'text-ink2')}>{voidAction.confirm}</p>
-              <Field
-                label={voidAction.reason?.label ?? 'Reason'}
-                required
-                error={fields.errorOf('reason')}
+        <div
+          ref={body}
+          tabIndex={-1}
+          className="grid items-start gap-5 outline-none @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+        >
+          <div data-print="hide" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 px-2.5 py-1.5">
+              {(() => {
+                const saleCurrency =
+                  typeof record['currency'] === 'string' && record['currency']
+                    ? record['currency']
+                    : currency;
+                const items = receiptLines(record['items'], false);
+                const payload = {
+                  storeName: company?.name || 'Receipt',
+                  invoiceNumber: String(record['invoice_number'] ?? record['sale_number'] ?? ''),
+                  date: String(record['sale_date'] ?? record['created_at'] ?? ''),
+                  customer: String(record['customer_name'] ?? '') || undefined,
+                  total: Number(record['total']) || 0,
+                  currency: saleCurrency,
+                  lines: items.map((l) => ({
+                    name: l.name,
+                    quantity: l.quantity,
+                    unit: l.unit,
+                    amount: l.amount,
+                  })),
+                };
+                return (
+                  <>
+                    <Btn
+                      size="xs"
+                      variant="ghost"
+                      icon={<GiftIcon className="size-3.5" />}
+                      onClick={() => setGiftPreview(payload)}
+                    >
+                      Gift receipt
+                    </Btn>
+                    <Btn
+                      size="xs"
+                      variant="ghost"
+                      icon={<CopyIcon className="size-3.5" />}
+                      onClick={() => {
+                        void navigator.clipboard
+                          ?.writeText(buildReceiptShareText(payload))
+                          .then(() => toast.push('Digital receipt copied', 'success'))
+                          .catch(() => toast.push('Could not copy receipt text.', 'warn'));
+                      }}
+                    >
+                      Copy text
+                    </Btn>
+                    <Btn
+                      size="xs"
+                      variant="ghost"
+                      icon={<MessageCircleIcon className="size-3.5" />}
+                      onClick={() =>
+                        window.open(
+                          whatsappShareUrl(buildReceiptShareText(payload)),
+                          '_blank',
+                          'noopener,noreferrer',
+                        )
+                      }
+                    >
+                      WhatsApp
+                    </Btn>
+                  </>
+                );
+              })()}
+            </div>
+            <ReceiptSummary sale={record} currency={currency} />
+            {voiding && voidAction && (
+              <form
+                ref={fields.formRef}
+                noValidate
+                data-print="hide"
+                className="flex flex-col gap-2 rounded-[var(--radius)] border border-bad/40 bg-badbg/40 p-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!busy) void runVoid();
+                }}
               >
-                <TextArea
-                  rows={2}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  autoFocus
-                />
-              </Field>
-              {error && <ErpFormError>{error}</ErpFormError>}
-              <div className="flex justify-end gap-2">
-                <Btn
-                  variant="quiet"
-                  onClick={() => {
-                    setVoiding(false);
-                    fields.clear();
-                    if (body.current) focusLanding(body.current);
-                  }}
-                  disabled={busy}
+                <p className={cn(chromeText.sm, 'text-ink2')}>{voidAction.confirm}</p>
+                <Field
+                  label={voidAction.reason?.label ?? 'Reason'}
+                  required
+                  error={fields.errorOf('reason')}
                 >
-                  Keep the sale
-                </Btn>
-                <Btn variant="danger" type="submit" loading={busy}>
-                  {busy ? 'Voiding…' : 'Void sale'}
-                </Btn>
-              </div>
-            </form>
-          )}
+                  <TextArea
+                    rows={2}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    autoFocus
+                  />
+                </Field>
+                {error && <ErpFormError>{error}</ErpFormError>}
+                <div className="flex justify-end gap-2">
+                  <Btn
+                    variant="quiet"
+                    onClick={() => {
+                      setVoiding(false);
+                      fields.clear();
+                      if (body.current) focusLanding(body.current);
+                    }}
+                    disabled={busy}
+                  >
+                    Keep the sale
+                  </Btn>
+                  <Btn variant="danger" type="submit" loading={busy}>
+                    {busy ? 'Voiding…' : 'Void sale'}
+                  </Btn>
+                </div>
+              </form>
+            )}
+          </div>
+          <PrintPreviewPanel badge="Receipt">
+            <PrintedReceipt saleId={saleId} />
+          </PrintPreviewPanel>
         </div>
       )}
+      <GiftReceiptPreviewDialog receipt={giftPreview} onClose={() => setGiftPreview(null)} />
     </Sheet>
   );
 }

@@ -591,6 +591,7 @@ describe('SalesDocumentView', () => {
     fireEvent.change(quantity, { target: { value: '1' } });
     await waitFor(() => expect(amount.value).toBe('50.00'));
     fireEvent.click(within(sheet).getByRole('checkbox', { name: /^Put back in stock, / }));
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Reason & Summary/ }));
     expect(await within(sheet).findByText(/INV-0050 is paid, so the credit goes/)).toBeTruthy();
     const issue = within(sheet).getByRole('button', {
       name: 'Issue credit note',
@@ -631,6 +632,7 @@ describe('SalesDocumentView', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Issue credit note' }));
     const sheet = screen.getByRole('dialog', { name: 'Issue credit note' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Reason & Summary/ }));
     fireEvent.change(within(sheet).getByRole('textbox', { name: /Reason/ }), {
       target: { value: 'Scratched' },
     });

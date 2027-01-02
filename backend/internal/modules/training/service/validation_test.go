@@ -1,6 +1,15 @@
 package service
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
+	"github.com/LinearBits/linear-erp/internal/testutil"
+	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
+)
 
 func TestNormalizeCourseFields(t *testing.T) {
 	data := map[string]any{"course_code": " C1 ", "name": " Fire safety ", "course_type": "SAFETY", "duration_hours": "2.345", "renewal_months": 12.0, "owner_employee_id": " "}
@@ -60,5 +69,40 @@ func TestNormalizeEnrollmentDates(t *testing.T) {
 	patch := map[string]any{"due_date": ""}
 	if err := normalizeEnrollmentDates(patch, stored); err != nil || patch["due_date"] != nil {
 		t.Fatalf("clearing the due date: %#v %v", patch, err)
+	}
+}
+
+func TestCourseUniquenessAndEnrollmentGuards(t *testing.T) {
+	t.Parallel()
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("TrainingCourse",
+		map[string]any{"id": "c-arch", "tenant_id": "t1", "company_id": "c1", "course_code": "Fire-1", "status": "active", "archived": true},
+		map[string]any{"id": "c-live", "tenant_id": "t1", "company_id": "c1", "course_code": "CPR-1", "status": "active"},
+	)
+	repo.Seed("Employee",
+		map[string]any{"id": "e-act", "tenant_id": "t1", "company_id": "c1", "employment_status": "active"},
+		map[string]any{"id": "e-arch", "tenant_id": "t1", "company_id": "c1", "archived": true, "employment_status": "active"},
+		map[string]any{"id": "e-term", "tenant_id": "t1", "company_id": "c1", "employment_status": "terminated"},
+	)
+	repo.Seed("TrainingEnrollment",
+		map[string]any{"id": "en-arch", "tenant_id": "t1", "company_id": "c1", "employee_id": "e-act", "course_id": "c-live", "status": "assigned", "archived": true},
+	)
+	svc := New(depstest.Complete(pluginkit.ServiceDeps{CRUD: crud.NewCRUDPort(repo)}))
+	ctx := tenant.WithScope(t.Context(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1"})
+
+	if err := requireUniqueCourseCode(ctx, svc.deps.CRUD, "FIRE-1", "new"); !apperr.IsConflict(err) {
+		t.Fatalf("case-colliding archived course code = %v, want Conflict", err)
+	}
+	if err := requireUniqueCourseCode(ctx, svc.deps.CRUD, "FIRE-1", "c-arch"); err != nil {
+		t.Fatalf("self course code update = %v, want nil", err)
+	}
+	for _, empID := range []string{"e-arch", "e-term"} {
+		err := svc.NormalizeEnrollmentCreate(ctx, map[string]any{"employee_id": empID, "course_id": "c-live"})
+		if !apperr.IsBadRequest(err) {
+			t.Errorf("enroll %s: err = %v, want validation error", empID, err)
+		}
+	}
+	if err := svc.NormalizeEnrollmentCreate(ctx, map[string]any{"employee_id": "e-act", "course_id": "c-live"}); !apperr.IsConflict(err) {
+		t.Fatalf("duplicate open archived enrollment = %v, want Conflict", err)
 	}
 }

@@ -308,7 +308,7 @@ export default function SalesLedgerPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Sales period"
           print="params"

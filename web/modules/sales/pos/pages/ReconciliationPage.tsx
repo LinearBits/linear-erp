@@ -294,7 +294,7 @@ export default function ReconciliationPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Reconciliation filters"
           align="end"

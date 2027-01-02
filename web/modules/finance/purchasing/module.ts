@@ -11,6 +11,7 @@ import { defineEntitySurface, type ErpRecord } from '@erp/kit/entity';
 import { ISO_CURRENCY_OPTIONS, COUNTRY_OPTIONS } from '@erp/kit/formDefaults';
 import { defineModule } from '@linearbits/sdk';
 import { callErpFunction } from '@erp-platform/api/client';
+import { refreshPurchasing } from './lib/refresh';
 import {
   PAYMENT_TERMS,
   QUOTE_STATUSES,
@@ -27,8 +28,18 @@ const BANK_HINT = 'Shown to and changed by people with supplier bank rights only
 
 /** `approvePurchaseOrder` runs every order step, named by `action`. */
 function orderStep(action: OrderStep) {
-  return (record: ErpRecord) =>
-    callErpFunction('approvePurchaseOrder', { purchase_order_id: record.id, action });
+  return async (record: ErpRecord) => {
+    await callErpFunction('approvePurchaseOrder', { purchase_order_id: record.id, action });
+    refreshPurchasing();
+  };
+}
+
+function rfqStatus(next: string) {
+  const save = saveStatus('RFQ', next);
+  return async (record: ErpRecord) => {
+    await save(record);
+    refreshPurchasing();
+  };
 }
 
 const OPEN_RFQ = ['draft', 'sent'];
@@ -476,7 +487,7 @@ export default defineModule({
           id: 'send',
           label: 'Mark sent',
           from: ['draft'],
-          run: saveStatus('RFQ', 'sent'),
+          run: rfqStatus('sent'),
           done: 'RFQ marked sent',
         },
         {
@@ -485,7 +496,7 @@ export default defineModule({
           from: ['draft', 'sent'],
           danger: true,
           confirm: 'A cancelled RFQ cannot be awarded.',
-          run: saveStatus('RFQ', 'cancelled'),
+          run: rfqStatus('cancelled'),
           done: 'RFQ cancelled',
         },
       ],
@@ -543,8 +554,10 @@ export default defineModule({
           permission: 'rfq:edit',
           confirm:
             'Awards the RFQ to this quotation, marks the others not chosen, and raises a draft purchase order for the supplier.',
-          run: (record) =>
-            callErpFunction('awardRfq', { rfq_id: record['rfq_id'], quotation_id: record.id }),
+          run: async (record) => {
+            await callErpFunction('awardRfq', { rfq_id: record['rfq_id'], quotation_id: record.id });
+            refreshPurchasing();
+          },
           done: 'RFQ awarded; a draft purchase order was raised',
         },
       ],

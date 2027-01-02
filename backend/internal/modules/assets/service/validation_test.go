@@ -39,4 +39,27 @@ func TestNormalizeAssetCategoryCreate(t *testing.T) {
 			t.Fatalf("status = %v", data["status"])
 		}
 	})
+
+	t.Run("validates category_code, depreciation_method, and useful_life_months", func(t *testing.T) {
+		ok := map[string]any{
+			"name": "Vehicles", "category_code": " VEH ",
+			"depreciation_method": "Declining_Balance", "useful_life_months": 60,
+		}
+		if err := NormalizeAssetCategoryCreate(ctx, ok); err != nil {
+			t.Fatalf("valid fields rejected: %v", err)
+		}
+		if ok["category_code"] != "VEH" || ok["depreciation_method"] != "declining_balance" || ok["useful_life_months"] != int64(60) {
+			t.Fatalf("normalized = %#v", ok)
+		}
+		for _, bad := range []map[string]any{
+			{"name": "Vehicles", "category_code": "   "},
+			{"name": "Vehicles", "depreciation_method": "sum_of_years"},
+			{"name": "Vehicles", "useful_life_months": 0},
+			{"name": "Vehicles", "useful_life_months": 1.5},
+		} {
+			if err := NormalizeAssetCategoryUpdate(ctx, bad); err == nil {
+				t.Fatalf("expected invalid category fields %#v to fail", bad)
+			}
+		}
+	})
 }

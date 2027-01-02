@@ -4,14 +4,48 @@ import { withFieldLink } from '@erp/kit/fieldLinks';
 import type { EntityRows } from '@erp/kit/rows';
 import { erpModulePath } from '@erp/erpPaths';
 import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
+
+const APPROVAL_TYPE_INVALIDATIONS: Readonly<Record<string, readonly string[]>> = {
+  leave_request: ['entity:LeaveRequest:', 'entity:LeaveBalance:', 'hr:leave-review:'],
+  expense: ['entity:Expense:'],
+  timesheet: ['entity:Timesheet:'],
+  stock_count: ['entity:StockCount:'],
+  stock_adjustment: ['entity:StockAdjustment:'],
+  payroll_run: ['entity:PayrollRun:'],
+  purchase_order: ['entity:PurchaseOrder:'],
+  sales_order: ['entity:SalesOrder:'],
+  customer_credit_limit: ['entity:Customer:'],
+  journal_entry: ['entity:JournalEntry:'],
+  budget: ['entity:Budget:'],
+  supplier_bill: ['entity:SupplierBill:'],
+  supplier_payment: ['entity:SupplierPayment:'],
+  customer_refund: ['entity:Return:'],
+};
+
+/** Cache prefixes invalidated when an approval request for `entityType` is decided. */
+export function invalidationPrefixesForApprovalType(entityType: string): readonly string[] {
+  return [
+    'operations:inbox',
+    'operations:hub',
+    'entity:ApprovalWorkflow:',
+    ...(APPROVAL_TYPE_INVALIDATIONS[entityType] ?? []),
+  ];
+}
 
 const decide =
-  (decision: 'approved' | 'rejected' | 'cancelled') => (record: ErpRecord, input: ErpActionInput) =>
-    callErpFunction('decideApprovalRequest', {
+  (decision: 'approved' | 'rejected' | 'cancelled') =>
+  async (record: ErpRecord, input: ErpActionInput) => {
+    const result = await callErpFunction('decideApprovalRequest', {
       approval_id: record.id,
       decision,
       ...(input.reason ? { reason: input.reason } : {}),
     });
+    for (const prefix of invalidationPrefixesForApprovalType(text(record['entity_type']))) {
+      invalidateErpResources(prefix);
+    }
+    return result;
+  };
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 

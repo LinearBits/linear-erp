@@ -42,4 +42,14 @@ func TestTrackingIsForStockedGoodsAndOneKind(t *testing.T) {
 	}
 	refused("variant tracked the other way than its product", variant("p1"), both)
 	refused("variant of a service", variant("p2"), stocked)
+
+	refused("service with explicit track_inventory", productOnCreate(ctx, map[string]any{"product_type": "service", "track_inventory": true}), stocked)
+
+	mock2 := testutil.NewMockEntityRepository()
+	mock2.Seed("Product", map[string]any{"id": "p-parent", "company_id": "c1", "track_inventory": true})
+	mock2.Seed("Product", map[string]any{"id": "p-batch", "company_id": "c1", "track_batches": true})
+	mock2.Seed("ProductVariant", map[string]any{"id": "v-ser", "company_id": "c1", "product_id": "p-parent", "track_serial_numbers": true})
+	svc2 := &DefaultService{repo: crud.NewCRUDPort(mock2)}
+	refused("parent conflicting with child variant tracking", svc2.productOnUpdate(ctx, "p-parent", map[string]any{"track_batches": true}), both)
+	refused("move serial variant onto batch product", svc2.variantOnUpdate(ctx, "v-ser", map[string]any{"product_id": "p-batch"}), both)
 }

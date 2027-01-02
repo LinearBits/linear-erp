@@ -359,6 +359,28 @@ describe('RosterCheckPage', () => {
     ).toBeTruthy();
   });
 
+  it('keeps the sheet open across check background refresh when a stale shift blocks assignment', async () => {
+    state.get.mockResolvedValueOnce({
+      id: 'early',
+      employee_id: 'e1',
+      updated_at: 'new',
+      shift_start: '2026-06-03T08:00:00Z',
+    });
+    const view = show();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Find cover' })[0] as HTMLElement);
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Assign' }));
+    expect(await screen.findByText(/moved this shift/)).toBeTruthy();
+
+    state.checkRead = { loading: true };
+    view.rerender(
+      <MemoryRouter>
+        <RosterCheckPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(screen.getByText(/moved this shift/)).toBeTruthy();
+  });
+
   it('keeps the sheet open and says why when the handover is refused', async () => {
     state.update.mockRejectedValueOnce(new Error('shift overlaps another shift of this employee'));
     show();

@@ -1,13 +1,17 @@
+import { FlameIcon, StarIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 
 /** The category that holds what this register sells most; not one the shop keeps. */
 export const OFTEN_SOLD = 'often';
+/** The category that holds cashier-pinned favorite items persisted on PosTerminalConfig. */
+export const PINNED_FAVORITES = 'pinned';
 
 interface RailItem {
   readonly id: string;
   readonly name: string;
   readonly depth: number;
+  readonly badge?: number | undefined;
 }
 
 /** Categories in name order, each one's children right after it. */
@@ -31,7 +35,6 @@ export function railItems(rows: readonly ErpRecord[]): readonly RailItem[] {
     }
   };
   walk('', 0);
-  // Two categories naming each other as parent hang under neither root: they still get a button.
   for (const row of rows) {
     const id = String(row.id ?? '');
     if (id && !seen.has(id)) {
@@ -42,21 +45,25 @@ export function railItems(rows: readonly ErpRecord[]): readonly RailItem[] {
   return out;
 }
 
-/** Every category one tap away: a column beside the products, a scrolling row on a narrow screen. */
+/** Every category one tap away: compact column beside the products, scrolling row on narrow screens. */
 export function CategoryRail({
   items,
   value,
   oftenSold,
+  pinnedCount = 0,
   onChange,
 }: {
   readonly items: readonly RailItem[];
   readonly value: string;
-  /** Whether this register has sold enough to offer its usual products. */
   readonly oftenSold: boolean;
+  readonly pinnedCount?: number | undefined;
   readonly onChange: (id: string) => void;
 }) {
   const all: readonly RailItem[] = [
     { id: '', name: 'All', depth: 0 },
+    ...(pinnedCount > 0 || value === PINNED_FAVORITES
+      ? [{ id: PINNED_FAVORITES, name: 'Pinned', depth: 0, badge: pinnedCount }]
+      : []),
     ...(oftenSold || value === OFTEN_SOLD
       ? [{ id: OFTEN_SOLD, name: 'Often sold', depth: 0 }]
       : []),
@@ -74,16 +81,29 @@ export function CategoryRail({
             aria-pressed={active}
             onClick={() => onChange(item.id)}
             className={cn(
-              chromeText.sm,
+              chromeText.xs,
               focusRing,
-              'pos-rail__item touch-manipulation rounded-[var(--radius)] border px-2.5 py-1.5 text-start font-medium transition-colors motion-reduce:transition-none',
+              'pos-rail__item flex touch-manipulation items-center gap-1.5 rounded-[var(--radius)] border px-2 py-1 text-start font-medium transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none',
               item.depth > 0 && 'pos-rail__item--child',
               active
-                ? 'border-[var(--eh-ink)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
+                ? 'border-[var(--eh-line)] bg-[var(--eh-soft)] text-[var(--eh-ink)]'
                 : 'border-transparent text-ink2 hover:bg-panel2 hover:text-ink',
             )}
           >
-            <bdi>{item.name}</bdi>
+            {item.id === PINNED_FAVORITES && (
+              <StarIcon aria-hidden="true" className="size-3 shrink-0 fill-current text-warn" />
+            )}
+            {item.id === OFTEN_SOLD && (
+              <FlameIcon aria-hidden="true" className="size-3 shrink-0 text-[var(--eh-ink)]" />
+            )}
+            <bdi dir="auto" className="min-w-0 flex-1 truncate">
+              {item.name}
+            </bdi>
+            {item.badge !== undefined && item.badge > 0 && (
+              <span className="shrink-0 rounded-full bg-panel2 px-1.5 text-xs tabular-nums text-ink3">
+                {item.badge}
+              </span>
+            )}
           </button>
         );
       })}

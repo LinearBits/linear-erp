@@ -75,6 +75,7 @@ describe('ApplicantIntakePage', () => {
     fireEvent.change(search, { target: { value: 'Paris' } });
     expect(screen.queryByRole('option', { name: /Manager/ })).toBeNull();
     expect(screen.getByRole('option', { name: /Engineer/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Next: Résumé & Notes/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Use https://mayachen.dev/' }));
     expect(screen.getByLabelText(/Résumé link/)).toHaveProperty('value', 'https://mayachen.dev/');
   });
@@ -108,6 +109,7 @@ describe('ApplicantIntakePage', () => {
     list.mockResolvedValueOnce({ items: [], total: 2 });
     renderPage();
     expect(await screen.findByText(/Only part of the opening list loaded/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Next: Résumé & Notes/i }));
     expect(screen.getByRole('button', { name: 'Create applicant' }).hasAttribute('disabled')).toBe(
       true,
     );

@@ -89,21 +89,41 @@ describe('useOverviewLoads', () => {
     expect(result.current.updatedAt).toBe(200);
   });
 
-  it("counts quotes and orders from the viewer's midnight on the first day", async () => {
-    const read = vi.mocked(listEntities);
-    read.mockReset();
-    read.mockResolvedValue({ items: [], total: 0, page: 1, size: 1, hasMore: false });
-    const signal = new AbortController().signal;
-    await loadQuotations('2026-09-04', signal);
-    await loadOrders('2026-09-04', signal);
-    const bounds = read.mock.calls
-      .map(([, params]) => params?.filter?.['created_at'])
-      .filter((bound) => bound !== undefined);
-    expect(bounds).toHaveLength(4);
-    for (const bound of bounds) {
-      expect(bound).toEqual({ $gte: new Date(2026, 8, 4).toISOString() });
-    }
-  });
+  it.each([
+    { grouped: true, requests: 2 },
+    { grouped: false, requests: 5 },
+  ])(
+    "counts quotes and orders from the viewer's midnight on the first day (grouped: $grouped)",
+    async ({ grouped, requests }) => {
+      const read = vi.mocked(listEntities);
+      read.mockReset();
+      read.mockImplementation(async (_, params) => ({
+        items: [],
+        total: 0,
+        page: 1,
+        size: 1,
+        hasMore: false,
+        ...(params?.groupBy && grouped ? { groupCounts: {} } : {}),
+      }));
+      const signal = new AbortController().signal;
+      await loadQuotations('2026-09-04', signal);
+      await loadOrders('2026-09-04', signal);
+      const bounds = read.mock.calls
+        .map(([, params]) => params?.filter?.['created_at'])
+        .filter((bound) => bound !== undefined);
+      expect(bounds).toHaveLength(requests);
+      expect(read.mock.calls.filter(([, params]) => params?.groupBy === 'status')).toHaveLength(1);
+      expect(
+        read.mock.calls.filter(
+          ([entity, params]) =>
+            entity === 'Quotation' && params?.filter?.['created_at'] && !params.groupBy,
+        ),
+      ).toHaveLength(grouped ? 0 : 3);
+      for (const bound of bounds) {
+        expect(bound).toEqual({ $gte: new Date(2026, 8, 4).toISOString() });
+      }
+    },
+  );
 
   it('leaves a refused document read out of the page date', () => {
     mocks.granted = new Set(['quotations:view', 'invoices:view']);

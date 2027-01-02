@@ -91,7 +91,13 @@ export function UnitValuePicker({
         onChange={(e) => onChange(e.target.value)}
         className={cn(INPUT_CLS, 'erp-select')}
       >
-        {!required && <option value="">—</option>}
+        {required ? (
+          <option value="" disabled hidden>
+            Choose…
+          </option>
+        ) : (
+          <option value="">—</option>
+        )}
         {!hasCurrent && <option value={value}>{value}</option>}
         {mergedOptions.map((opt) => (
           <option key={opt.value} value={opt.value}>

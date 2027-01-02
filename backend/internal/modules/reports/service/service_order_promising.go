@@ -129,6 +129,9 @@ func (s *DefaultReportService) GetOrderPromising(ctx context.Context, req OrderP
 	if err != nil {
 		return nil, err
 	}
+	if resolved.CompanyID == "" {
+		return nil, apperr.Validation("company_id is required")
+	}
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	today := calendarDay(time.Now(), loc)
 	out := &OrderPromising{AsOf: today.Format(time.DateOnly), Orders: []OrderAtRisk{}, Products: []PromisedProduct{}}

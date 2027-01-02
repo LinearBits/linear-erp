@@ -1,8 +1,11 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import {
   Btn,
   Chip,
+  DialogStepFooter,
+  DialogStepTabs,
   DialogTemplateRail,
+  dialogTabPanelProps,
   Field,
   FormProgressPill,
   LivePreviewBlock,
@@ -11,7 +14,9 @@ import {
   SheetCancel,
   SyntaxClauseChip,
   TextInput,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
   type DialogTemplateItem,
 } from '@linearbits/sdk/ui';
 import { CountryFields, countryReady, countryRequest, type CountryChoice } from './CountryFields';
@@ -94,7 +99,10 @@ export function ProvisionTenantSheet({
   readonly baseDomain?: string | undefined;
 }) {
   const toast = useToast();
+  const formId = useId();
   const [busy, setBusy] = useState(false);
+  const tabIds = useMemo(() => ['identity', 'setup'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: open });
   const [storeName, setStoreName] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
   const [host, setHost] = useState('');
@@ -199,6 +207,30 @@ export function ProvisionTenantSheet({
     }
   };
 
+  const identityDone = [storeName.trim(), ownerEmail.trim(), host.trim()].filter(Boolean).length;
+  const hostBad = Boolean(hostCheck && !hostCheck.available);
+  const setupReady = countryReady(place);
+  const stepTabItems: readonly DialogStepTabItem<'identity' | 'setup'>[] = [
+    {
+      id: 'identity',
+      label: 'Identity & Owner',
+      description: hostBad
+        ? 'Host unavailable'
+        : identityDone === 3
+          ? '3 required ready'
+          : `${3 - identityDone} required`,
+      status: hostBad ? 'error' : identityDone === 3 ? 'complete' : 'pending',
+    },
+    {
+      id: 'setup',
+      label: 'Industry & Region',
+      description: setupReady
+        ? `${selectedIndustry.badge ?? industry} · Ready`
+        : 'Country required',
+      status: setupReady ? 'complete' : 'pending',
+    },
+  ];
+
   return (
     <>
       <Sheet
@@ -209,6 +241,18 @@ export function ProvisionTenantSheet({
         busy={busy}
         title="Provision new tenant workspace"
         subtitle="Creates a tenant, initial company, chart of accounts, and default tax/industry setup."
+        scrollResetKey={tabs.activeTab}
+        tabs={
+          <DialogStepTabs
+            idPrefix={formId}
+            surface="overlay"
+            aria-label="Provision tenant sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        }
+        shortcutHint={null}
         defaultSideRailOpen
         sideRailToggleLabel="Templates"
         sideRailCount={INDUSTRY_TEMPLATES.length}
@@ -233,18 +277,20 @@ export function ProvisionTenantSheet({
           }
         }}
         footer={
-          <>
-            <SheetCancel />
-            <Btn
-              type="submit"
-              form="provision-tenant-form"
-              variant="primary"
-              loading={busy}
-              disabled={!canSubmit}
-            >
-              {busy ? 'Provisioning…' : 'Provision workspace'}
-            </Btn>
-          </>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'setup' ? 'Industry & Region' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            cancel={<SheetCancel />}
+            formId="provision-tenant-form"
+            submitLabel="Provision workspace"
+            submittingLabel="Provisioning…"
+            submitDisabled={!canSubmit}
+            submitting={busy}
+            allowEarlySubmit={canSubmit}
+          />
         }
       >
         <form
@@ -252,111 +298,130 @@ export function ProvisionTenantSheet({
           onSubmit={(e) => void handleProvision(e)}
           className="flex flex-col gap-3.5"
         >
-          <FormProgressPill completed={completedRequired} total={4} nextLabel={nextRequiredLabel} />
-          <Field label="Store / workspace name" required>
-            <TextInput
-              value={storeName}
-              onChange={(e) => {
-                const next = e.target.value;
-                setStoreName(next);
-                if (!hostEdited) {
-                  setHost(slugifyHost(next));
-                  setHostCheck(null);
-                }
-              }}
-              placeholder="e.g. Spice House Market"
-              required
-            />
-          </Field>
-          <Field
-            label="Owner email"
-            afterLabel={<SyntaxClauseChip>admin</SyntaxClauseChip>}
-            required
-            hint="The owner signs in with LinearBits at this address and runs the workspace."
-          >
-            <TextInput
-              type="email"
-              value={ownerEmail}
-              onChange={(e) => setOwnerEmail(e.target.value)}
-              placeholder="owner@example.com"
-              required
-            />
-          </Field>
-          <Field
-            label="Subdomain host"
-            afterLabel={
-              <SyntaxClauseChip tone={hostEdited ? 'muted' : 'accent'}>
-                {hostEdited ? 'custom' : 'auto'}
-              </SyntaxClauseChip>
+          <FormProgressPill
+            completed={completedRequired}
+            total={4}
+            nextLabel={nextRequiredLabel}
+            onJumpNext={
+              nextRequiredLabel
+                ? () =>
+                    tabs.setActiveTab(
+                      nextRequiredLabel === 'Country & currency' ? 'setup' : 'identity',
+                    )
+                : undefined
             }
-            required
-            hint="Lowercase letters, numbers, and hyphens."
-          >
-            <div className="flex gap-2">
-              <TextInput
-                value={host}
-                onChange={(e) => {
-                  setHostEdited(true);
-                  setHost(e.target.value);
-                  setHostCheck(null);
-                }}
-                placeholder="spicehouse"
-                className="flex-1 font-mono"
-                required
-              />
-              <Btn
-                type="button"
-                size="sm"
-                variant="quiet"
-                disabled={checkingHost || !host.trim()}
-                onClick={() => void handleCheckHost()}
-              >
-                {checkingHost ? 'Checking…' : 'Check host'}
-              </Btn>
-            </div>
-            {hostCheck && (
-              <div className="mt-1.5">
-                <Chip tone={hostCheck.available ? 'good' : 'bad'}>
-                  {hostCheck.available
-                    ? `${hostCheck.checked} is available`
-                    : hostCheck.reason || `${hostCheck.checked} is taken`}
-                </Chip>
-              </div>
-            )}
-          </Field>
-          <div className="space-y-1.5">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
-                Industry
-              </span>
-              <SyntaxClauseChip>preset</SyntaxClauseChip>
-            </div>
-            <PillChoiceGroup
-              aria-label="Industry"
-              value={industry}
-              onChange={setIndustry}
-              options={INDUSTRY_TEMPLATES.map((item) => ({
-                value: item.id,
-                label: item.title,
-              }))}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <CountryFields value={place} onChange={setPlace} />
-            <Field label="Phone">
-              <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} />
-            </Field>
-          </div>
-          <LivePreviewBlock
-            label="Provisioning preview"
-            lockedHint="Use options above to edit"
-            lines={[
-              `workspace  "${storeName.trim() || 'your-store'}"`,
-              `url        https://${host.trim().toLowerCase() || 'subdomain'}.${baseDomain?.trim() || (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' ? window.location.hostname : 'linearbits.com')}`,
-              `owner      ${ownerEmail.trim().toLowerCase() || 'owner@example.com'}`,
-              `template   ${selectedIndustry.title}`,
-            ]}
           />
+          {tabs.activeTab === 'identity' ? (
+            <div className="flex flex-col gap-3.5" {...dialogTabPanelProps(formId, 'identity')}>
+              <Field label="Store / workspace name" required>
+                <TextInput
+                  value={storeName}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setStoreName(next);
+                    if (!hostEdited) {
+                      setHost(slugifyHost(next));
+                      setHostCheck(null);
+                    }
+                  }}
+                  placeholder="e.g. Spice House Market"
+                  required
+                />
+              </Field>
+              <Field
+                label="Owner email"
+                afterLabel={<SyntaxClauseChip>admin</SyntaxClauseChip>}
+                required
+                hint="The owner signs in with LinearBits at this address and runs the workspace."
+              >
+                <TextInput
+                  type="email"
+                  value={ownerEmail}
+                  onChange={(e) => setOwnerEmail(e.target.value)}
+                  placeholder="owner@example.com"
+                  required
+                />
+              </Field>
+              <Field
+                label="Subdomain host"
+                afterLabel={
+                  <SyntaxClauseChip tone={hostEdited ? 'muted' : 'accent'}>
+                    {hostEdited ? 'custom' : 'auto'}
+                  </SyntaxClauseChip>
+                }
+                required
+                hint="Lowercase letters, numbers, and hyphens."
+              >
+                <div className="flex gap-2">
+                  <TextInput
+                    value={host}
+                    onChange={(e) => {
+                      setHostEdited(true);
+                      setHost(e.target.value);
+                      setHostCheck(null);
+                    }}
+                    placeholder="spicehouse"
+                    className="flex-1 font-mono"
+                    required
+                  />
+                  <Btn
+                    type="button"
+                    size="sm"
+                    variant="quiet"
+                    disabled={checkingHost || !host.trim()}
+                    onClick={() => void handleCheckHost()}
+                  >
+                    {checkingHost ? 'Checking…' : 'Check host'}
+                  </Btn>
+                </div>
+                {hostCheck && (
+                  <div className="mt-1.5">
+                    <Chip tone={hostCheck.available ? 'good' : 'bad'}>
+                      {hostCheck.available
+                        ? `${hostCheck.checked} is available`
+                        : hostCheck.reason || `${hostCheck.checked} is taken`}
+                    </Chip>
+                  </div>
+                )}
+              </Field>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3.5" {...dialogTabPanelProps(formId, 'setup')}>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
+                    Industry
+                  </span>
+                  <SyntaxClauseChip>preset</SyntaxClauseChip>
+                </div>
+                <PillChoiceGroup
+                  aria-label="Industry"
+                  value={industry}
+                  onChange={setIndustry}
+                  options={INDUSTRY_TEMPLATES.map((item) => ({
+                    value: item.id,
+                    label: item.title,
+                  }))}
+                />
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <CountryFields value={place} onChange={setPlace} />
+                <Field label="Phone">
+                  <TextInput value={phone} onChange={(e) => setPhone(e.target.value)} />
+                </Field>
+              </div>
+              <LivePreviewBlock
+                label="Provisioning preview"
+                lockedHint="Use options above to edit"
+                lines={[
+                  `workspace  "${storeName.trim() || 'your-store'}"`,
+                  `url        https://${host.trim().toLowerCase() || 'subdomain'}.${baseDomain?.trim() || (typeof window !== 'undefined' && window.location.hostname && window.location.hostname !== 'localhost' ? window.location.hostname : 'linearbits.com')}`,
+                  `owner      ${ownerEmail.trim().toLowerCase() || 'owner@example.com'}`,
+                  `template   ${selectedIndustry.title}`,
+                ]}
+              />
+            </div>
+          )}
         </form>
       </Sheet>
       {prompt}

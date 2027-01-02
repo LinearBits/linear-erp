@@ -67,7 +67,7 @@ func (s *DefaultService) AdjustLeaveBalance(ctx context.Context, req types.Adjus
 // transaction.
 func (s *DefaultService) moveLeaveBalance(txCtx context.Context, req types.AdjustLeaveBalanceRequest, days float64) (*types.AdjustLeaveBalanceResponse, error) {
 	scope := tenant.FromContext(txCtx)
-	if err := lockKey(txCtx, leaveRequestLockKey(req.EmployeeID)); err != nil {
+	if err := lockEmployeeWrites(txCtx, leaveRequestLockKey(req.EmployeeID), req.EmployeeID); err != nil {
 		return nil, err
 	}
 	lt, err := s.leaveType(txCtx, req.LeaveTypeID)

@@ -2,6 +2,7 @@ package schedules
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -222,11 +223,19 @@ func (s *Service) listed(ctx context.Context, id string) (*Listed, error) {
 	if err != nil {
 		return nil, err
 	}
+	last, err := s.lastRuns(ctx)
+	if err != nil {
+		return nil, err
+	}
 	names, err := s.names(ctx, []stored{v})
 	if err != nil {
 		return nil, err
 	}
-	return &Listed{Schedule: v.Schedule, RunsAs: names[v.runsAs], NextRunAt: v.nextRunAt}, nil
+	out := &Listed{Schedule: v.Schedule, RunsAs: names[v.runsAs], NextRunAt: v.nextRunAt}
+	if run, ran := last[v.ID]; ran {
+		out.LastRun = &run
+	}
+	return out, nil
 }
 
 // ActiveRequest pauses a schedule or resumes it.
@@ -311,6 +320,14 @@ type SendRequest struct {
 // askedPerHour bounds Send now, which writes to people outside the company.
 const askedPerHour = 5
 
+// generatingRunConflict returns 409 Conflict when a matching run key is still generating.
+func generatingRunConflict(run *Run) error {
+	if run != nil && run.Failed && run.Error == "generating" {
+		return apperr.Conflict("this report is already being generated")
+	}
+	return nil
+}
+
 // SendNow makes the report for its recipients at once, with the access of the
 // person the schedule runs as. The same request sent twice sends once.
 func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
@@ -325,8 +342,13 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 		return nil, apperr.Validation(reasonNoEmail)
 	}
 	key := "asked:" + strings.TrimSpace(req.RequestID)
-	if run, err := s.runByKey(ctx, v.ID, key); err != nil || run != nil {
-		return run, err
+	if run, err := s.runByKey(ctx, v.ID, key); err != nil {
+		return nil, err
+	} else if run != nil {
+		if err := generatingRunConflict(run); err != nil {
+			return nil, err
+		}
+		return run, nil
 	}
 	now := s.deps.Now(ctx)
 	// Reserve the hourly quota slot and claim the idempotency key BEFORE
@@ -369,7 +391,7 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 			VALUES ($1, $2, $3, $4, $5, true, 'generating', NULLIF($6, ''), $5)
 			ON CONFLICT (tenant_id, schedule_id, run_key) DO NOTHING RETURNING id`,
 			scope.TenantID, scope.CompanyID, v.ID, key, now, scopeUser).Scan(&reserved)
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			existed = true
 			return nil
 		}
@@ -382,7 +404,14 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 		return nil, err
 	}
 	if existed {
-		return s.runByKey(ctx, v.ID, key)
+		run, err := s.runByKey(ctx, v.ID, key)
+		if err != nil {
+			return nil, err
+		}
+		if err := generatingRunConflict(run); err != nil {
+			return nil, err
+		}
+		return run, nil
 	}
 	releaseSlot := func() {
 		releaseCtx := context.WithoutCancel(ctx)

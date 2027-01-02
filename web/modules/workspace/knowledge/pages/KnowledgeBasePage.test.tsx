@@ -209,4 +209,30 @@ describe('KnowledgeBasePage', () => {
     fireEvent.keyDown(document.body, { key: 'n' });
     expect(where()).toBe('/erp/knowledge/write');
   });
+
+  it('resets pagination to page 1 cleanly when the search query changes', async () => {
+    listEntities.mockImplementation((_entity: string, opts: { q?: string; page?: number }) =>
+      Promise.resolve({
+        items: ARTICLES,
+        total: opts.q ? 2 : 60,
+      }),
+    );
+    renderAt();
+    await screen.findByRole('list', { name: 'Published articles' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await waitFor(() =>
+      expect(listEntities).toHaveBeenLastCalledWith(
+        'Document',
+        expect.objectContaining({ page: 2, q: '' }),
+      ),
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search articles' });
+    fireEvent.change(search, { target: { value: 'till' } });
+    await waitFor(() =>
+      expect(listEntities).toHaveBeenLastCalledWith(
+        'Document',
+        expect.objectContaining({ page: 1, q: 'till' }),
+      ),
+    );
+  });
 });

@@ -2,8 +2,8 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Btn, Field, TextArea } from '@linearbits/sdk/ui';
 import type { ErpEntityAction } from '@erp/kit/entity';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 
 /** Asks for the reason of a request's step before it runs. */
 export function StepSheet({
@@ -38,8 +38,10 @@ export function StepSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={onClose}
       dirty={reason.trim() !== ''}
       busy={busy}
@@ -47,7 +49,7 @@ export function StepSheet({
       subtitle={subtitle}
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn
             type="submit"
             form={formId}
@@ -77,6 +79,6 @@ export function StepSheet({
           />
         </Field>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

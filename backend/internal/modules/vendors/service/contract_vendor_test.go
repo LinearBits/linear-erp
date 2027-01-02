@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 	"github.com/LinearBits/linear-erp/internal/testutil/depstest"
@@ -65,5 +66,44 @@ func TestActivateVendor_FromStoredStatus(t *testing.T) {
 	raw, _ = json.Marshal(map[string]any{"id": "v-2"})
 	if _, err := reg.Dispatch(context.Background(), "activateVendor", raw); err == nil {
 		t.Fatal("an archived vendor must not be activated")
+	}
+}
+
+func TestArchivedFlagBlocksActivateAndSuspendRegardlessOfStatus(t *testing.T) {
+	svc, repo := vendorsServiceWith(t,
+		map[string]any{"id": "v-arch-inactive", "name": "Old Inactive", "status": "inactive", "archived": true},
+		map[string]any{"id": "v-arch-active", "name": "Old Active", "status": "active", "archived": true},
+	)
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, svc)
+	for _, tt := range []struct {
+		name, id, status string
+		transition       func(context.Context, map[string]any) error
+	}{
+		{"activateVendor", "v-arch-inactive", "inactive", svc.ActivateVendor},
+		{"suspendVendor", "v-arch-active", "active", svc.SuspendVendor},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			row, err := repo.Get(t.Context(), "Vendor", tt.id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tt.transition(t.Context(), row); err == nil || !strings.Contains(err.Error(), "restore it first") {
+				t.Fatalf("archived transition returned %v, want archived restore error", err)
+			}
+
+			// Locked dispatch excludes archived rows before the transition runs.
+			raw, err := json.Marshal(map[string]any{"id": tt.id})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := reg.Dispatch(t.Context(), tt.name, raw); !apperr.IsNotFound(err) {
+				t.Fatalf("archived dispatch returned %v, want not found", err)
+			}
+			stored, err := repo.Get(t.Context(), "Vendor", tt.id)
+			if err != nil || stored["archived"] != true || stored["status"] != tt.status {
+				t.Fatalf("expected archived %s vendor to remain unchanged, got %v, %v", tt.status, stored, err)
+			}
+		})
 	}
 }

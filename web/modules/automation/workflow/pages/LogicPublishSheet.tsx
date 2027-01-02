@@ -3,9 +3,9 @@ import { RocketIcon } from 'lucide-react';
 import { Btn, Field, Notice, TextInput } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { ErpStack } from '@erp/components/PageKit';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { WhereUsedPanel } from '@erp/components/WhereUsedPanel';
 import type { RuleProblem } from '../decision-table/ruleProblems';
 import { LogicProblems } from './LogicProblems';
@@ -70,16 +70,24 @@ export function LogicPublishSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open={open}
+      size="xlarge"
+      padded={false}
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <RocketIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
       onClose={close}
       dirty={summary.trim() !== ''}
       busy={busy}
       title={`Publish ${title}`}
       subtitle="From then on it decides, everywhere it is asked."
+      className="md:max-w-[min(66rem,calc(100vw-2rem))]"
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn
             type="submit"
             form={formId}
@@ -93,8 +101,12 @@ export function LogicPublishSheet({
         </>
       }
     >
-      <form id={formId} onSubmit={(event) => void submit(event)}>
-        <ErpStack ref={parts}>
+      <form
+        id={formId}
+        onSubmit={(event) => void submit(event)}
+        className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:divide-x md:divide-y-0 md:overflow-hidden"
+      >
+        <ErpStack ref={parts} className="min-w-0 p-4 sm:p-5 md:overflow-y-auto">
           {waiting && (
             <Notice
               badge="Waiting"
@@ -162,9 +174,11 @@ export function LogicPublishSheet({
               onChange={(event) => setSummary(event.target.value)}
             />
           </Field>
-          <WhereUsedPanel kind="rule" id={ruleKey} title="Where it is used" compact />
         </ErpStack>
+        <div className="min-w-0 bg-surface-75/40 p-4 sm:p-5 md:overflow-y-auto">
+          <WhereUsedPanel kind="rule" id={ruleKey} title="Where it is used" compact />
+        </div>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

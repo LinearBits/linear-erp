@@ -9,6 +9,8 @@ import (
 	"time"
 
 	postypes "github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
+	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
 )
 
 func TestReadDeviceFingerprintFromRequest(t *testing.T) {
@@ -89,5 +91,22 @@ func TestDeviceCookieTTL_FollowsTheDeviceToken(t *testing.T) {
 		if got := h.deviceCookieTTL(expiresAt); got != time.Hour {
 			t.Fatalf("cookie ttl for expiry %d = %v, want the server default", expiresAt, got)
 		}
+	}
+}
+
+func TestClientIP_PrefersAuditContextAndTrustedProxyCount(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/claim", nil)
+	req.RemoteAddr = "10.0.0.5:1234"
+	req.Header.Set("X-Forwarded-For", "198.51.100.7, 203.0.113.9")
+
+	t.Cleanup(func() { platformhttp.ConfigureAllowlistTrustedProxyCount(0) })
+	platformhttp.ConfigureAllowlistTrustedProxyCount(1)
+	if got := clientIP(req); got != "198.51.100.7" {
+		t.Fatalf("clientIP with TrustedProxyCount(1) = %q, want 198.51.100.7", got)
+	}
+
+	reqCtx := req.WithContext(audit.WithIPAddress(req.Context(), "192.0.2.44"))
+	if got := clientIP(reqCtx); got != "192.0.2.44" {
+		t.Fatalf("clientIP with audit context = %q, want 192.0.2.44", got)
 	}
 }

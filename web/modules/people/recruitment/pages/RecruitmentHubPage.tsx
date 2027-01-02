@@ -136,7 +136,7 @@ export default function RecruitmentHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={BriefcaseIcon}
       eyebrow="People"
       title="Recruitment"

@@ -11,6 +11,7 @@ const resolved = vi.hoisted(() => ({
   data: undefined as readonly WidgetInstanceRecord[] | undefined,
   error: null as string | null,
   keys: [] as (string | null)[],
+  canView: true,
   canConfigure: false,
 }));
 const batch = vi.hoisted(() => ({
@@ -59,7 +60,8 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpSession: () => ({ status: 'ready', selection: { tenantId: 't-1', companyId: 'c-1' } }),
   useErpCompanyId: () => 'c-1',
   useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => () => resolved.canConfigure,
+  useErpCan: () => (perm: string | undefined) =>
+    perm === 'dashboard:view' ? resolved.canView : resolved.canConfigure,
 }));
 
 import { CustomWidgetsSection } from './CustomWidgetsSection';
@@ -69,6 +71,7 @@ afterEach(() => {
   resolved.data = undefined;
   resolved.error = null;
   resolved.keys.length = 0;
+  resolved.canView = true;
   resolved.canConfigure = false;
   batch.data = undefined;
   batch.error = null;
@@ -132,5 +135,13 @@ describe('CustomWidgetsSection', () => {
     expect(screen.getByRole('link', { name: 'Designer' }).getAttribute('href')).toBe(
       '/erp/dashboard/designer?dashboard=sales',
     );
+  });
+
+  it('skips querying and renders nothing when the caller lacks dashboard:view', () => {
+    resolved.canView = false;
+    resolved.error = 'Insufficient permissions for resolveDashboardForUser';
+    const { container } = renderSection('pos');
+    expect(container.innerHTML).toBe('');
+    expect(resolved.keys.every((k) => k === null)).toBe(true);
   });
 });

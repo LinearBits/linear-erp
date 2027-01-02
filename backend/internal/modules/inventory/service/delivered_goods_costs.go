@@ -351,7 +351,9 @@ func (s *DefaultService) moveDeliveredSerials(ctx context.Context, scope tenant.
 }
 
 // lockDeliveredGoods serializes the shipping, return and billing of one
-// delivery's goods until the caller's transaction ends.
+// delivery's goods until the caller's transaction ends. The upsert of the
+// delivery row in invoice_stock_documents makes a concurrent REPEATABLE READ
+// transaction fail to serialize if another committed after its snapshot.
 func lockDeliveredGoods(ctx context.Context, scope tenant.ResolvedScope, deliveryID string) error {
 	tx := db.TxFromContext(ctx)
 	if tx == nil {
@@ -360,6 +362,12 @@ func lockDeliveredGoods(ctx context.Context, scope tenant.ResolvedScope, deliver
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended('sales_delivery:' || $1::text || ':' || $2::text || ':' || $3::text, 0))",
 		scope.TenantID, scope.CompanyID, deliveryID); err != nil {
 		return fmt.Errorf("lock delivered goods: %w", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO invoice_stock_documents (tenant_id, company_id, document_kind, document_id)
+		VALUES ($1, $2, $3, $4)
+		ON CONFLICT (tenant_id, company_id, document_kind, document_id) DO UPDATE SET updated_at = now()`,
+		scope.TenantID, scope.CompanyID, invoiceStockDocDelivery, deliveryID); err != nil {
+		return fmt.Errorf("claim delivered goods: %w", err)
 	}
 	return nil
 }

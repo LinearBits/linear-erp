@@ -13,10 +13,11 @@ import {
 import { Btn, chromeText, cn, EmptyState, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { addDays, isoDayOf, localIsoDay } from '@erp/kit/days';
-import type { ErpEntityField } from '@erp/kit/entity';
+import { collectPages } from '@erp/kit/collectPages';
+import type { ErpEntityField, ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent, showingOf } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -75,7 +76,7 @@ const TERMS_VIEWS: readonly ViewToggleOption<TermsView>[] = [
 ];
 const TERMS_MODES = TERMS_VIEWS.map((v) => v.value);
 
-async function loadB2b(signal: AbortSignal) {
+async function loadB2b(signal: AbortSignal, includeTiers: boolean) {
   const [active, drafts, tiers] = await Promise.all([
     listEntities('B2bContract', {
       filter: { status: 'active' },
@@ -95,20 +96,27 @@ async function loadB2b(signal: AbortSignal) {
       signal,
     }),
     listEntities('B2bContract', { filter: { status: 'draft' }, size: 1, fields: ['id'], signal }),
-    listEntities('B2bTier', {
-      sort: 'name',
-      size: 50,
-      fields: [
-        'id',
-        'tier_code',
-        'name',
-        'discount_percent',
-        'min_order_amount',
-        'currency',
-        'status',
-      ],
-      signal,
-    }),
+    includeTiers
+      ? collectPages(
+          (page, size) =>
+            listEntities('B2bTier', {
+              page,
+              size,
+              sort: 'name',
+              fields: [
+                'id',
+                'tier_code',
+                'name',
+                'discount_percent',
+                'min_order_amount',
+                'currency',
+                'status',
+              ],
+              signal,
+            }),
+          { size: 200, maxPages: 5 },
+        )
+      : Promise.resolve({ items: [] as readonly ErpRecord[] }),
   ]);
   return {
     contracts: active.items,
@@ -126,6 +134,7 @@ async function loadB2b(signal: AbortSignal) {
  */
 export default function B2bHubPage() {
   const can = useErpCan();
+  const canTiers = can('b2btier:view');
   const currency = useErpCurrency();
   const money = (value: number) => formatMoney(value, currency);
   const compact = (value: number) => formatMoney(value, currency, true);
@@ -134,7 +143,10 @@ export default function B2bHubPage() {
     allowed: HORIZON_VALUES,
   });
   const horizon = addDays(today, Number(within));
-  const data = useErpResource('entity:B2bContract:hub', loadB2b);
+  const data = useReviewResource(
+    `entity:B2bContract:hub:${canTiers ? 'tiers' : 'no-tiers'}`,
+    (signal) => loadB2b(signal, canTiers),
+  );
   const [showInactive, setShowInactive] = useScreenPref<boolean>('tiers:inactive', true);
   const [renewAll, setRenewAll] = useScreenPref<boolean>('renew:all', false);
   const [query, setQuery] = useState('');
@@ -192,7 +204,7 @@ export default function B2bHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={Building2Icon}
       eyebrow="B2B"
       title="Trade customers"
@@ -247,13 +259,15 @@ export default function B2bHubPage() {
                   icon={AlarmClockIcon}
                   tone={soonCount > 0 ? 'warn' : 'neutral'}
                 />
-                <StatTile
-                  label="Tiers"
-                  value={formatCount(activeTiers.length)}
-                  hint={activeTiers.length ? `Up to ${formatPercent(deepest, 2)} off` : undefined}
-                  icon={LayersIcon}
-                  to={tiersPath}
-                />
+                {canTiers && (
+                  <StatTile
+                    label="Tiers"
+                    value={formatCount(activeTiers.length)}
+                    hint={activeTiers.length ? `Up to ${formatPercent(deepest, 2)} off` : undefined}
+                    icon={LayersIcon}
+                    to={tiersPath}
+                  />
+                )}
               </KpiStrip>
             )}
 
@@ -435,56 +449,58 @@ export default function B2bHubPage() {
                 </div>
               </ErpSection>
 
-              <ErpSection
-                title="Tier pricing"
-                icon={LayersIcon}
-                landmark
-                resetKeys={[showInactive]}
-                count={data.data ? shownTiers.length : undefined}
-                description="Each tier’s discount and minimum order, with the active contracts on it."
-                actions={
-                  <>
-                    <ErpSwitch
-                      label="Inactive tiers"
-                      checked={showInactive}
-                      onChange={setShowInactive}
+              {canTiers && (
+                <ErpSection
+                  title="Tier pricing"
+                  icon={LayersIcon}
+                  landmark
+                  resetKeys={[showInactive]}
+                  count={data.data ? shownTiers.length : undefined}
+                  description="Each tier’s discount and minimum order, with the active contracts on it."
+                  actions={
+                    <>
+                      <ErpSwitch
+                        label="Inactive tiers"
+                        checked={showInactive}
+                        onChange={setShowInactive}
+                      />
+                      <SeeAll to={tiersPath}>Tiers</SeeAll>
+                    </>
+                  }
+                >
+                  {!data.data ? (
+                    <Skeleton className="m-3 h-24" />
+                  ) : tiers.length === 0 ? (
+                    <EmptyState
+                      className="py-5"
+                      icon={<LayersIcon />}
+                      title="No B2B tiers"
+                      hint="A tier sets a trade customer’s discount and minimum order."
+                      action={
+                        can('b2btier:create') ? (
+                          <ButtonLink
+                            to={`${tiersPath}?new=1`}
+                            icon={<PlusIcon className="size-3.5" />}
+                          >
+                            New tier
+                          </ButtonLink>
+                        ) : undefined
+                      }
                     />
-                    <SeeAll to={tiersPath}>Tiers</SeeAll>
-                  </>
-                }
-              >
-                {!data.data ? (
-                  <Skeleton className="m-3 h-24" />
-                ) : tiers.length === 0 ? (
-                  <EmptyState
-                    className="py-5"
-                    icon={<LayersIcon />}
-                    title="No B2B tiers"
-                    hint="A tier sets a trade customer’s discount and minimum order."
-                    action={
-                      can('b2btier:create') ? (
-                        <ButtonLink
-                          to={`${tiersPath}?new=1`}
-                          icon={<PlusIcon className="size-3.5" />}
-                        >
-                          New tier
-                        </ButtonLink>
-                      ) : undefined
-                    }
-                  />
-                ) : shownTiers.length === 0 ? (
-                  <NoMatches
-                    bare
-                    icon={<LayersIcon />}
-                    title="No active B2B tiers"
-                    hint="Turn on inactive tiers to see the rest."
-                    clearLabel="Show inactive tiers"
-                    onClear={() => setShowInactive(true)}
-                  />
-                ) : (
-                  <TierTable tiers={shownTiers} money={money} compact={compact} />
-                )}
-              </ErpSection>
+                  ) : shownTiers.length === 0 ? (
+                    <NoMatches
+                      bare
+                      icon={<LayersIcon />}
+                      title="No active B2B tiers"
+                      hint="Turn on inactive tiers to see the rest."
+                      clearLabel="Show inactive tiers"
+                      onClear={() => setShowInactive(true)}
+                    />
+                  ) : (
+                    <TierTable tiers={shownTiers} money={money} compact={compact} />
+                  )}
+                </ErpSection>
+              )}
             </ErpColumns>
           </>
         )}

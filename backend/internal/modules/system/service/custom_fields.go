@@ -290,19 +290,52 @@ func (s *customFieldAdmin) Retire(ctx context.Context, req RetireCustomFieldRequ
 // checkRestore refuses bringing back a field whose name another one has taken
 // since, or that would make one too many.
 func (s *customFieldAdmin) checkRestore(ctx context.Context, q db.DBTX, field customfields.Field) error {
-	fields, err := customfields.Load(ctx, q, field.Entity)
+	tenantID := tenant.FromContext(ctx).TenantID
+	rows, err := q.Query(ctx, `SELECT COALESCE(company_id, ''), label
+		FROM custom_field_definitions
+		WHERE tenant_id = $1::uuid AND entity_type = $2 AND retired_at IS NULL`,
+		tenantID, field.Entity,
+	)
 	if err != nil {
 		return err
 	}
+	var company, label string
 	inUse := 0
-	for _, f := range fields {
-		if f.Retired {
-			continue
+	sharedCount := 0
+	byCompany := map[string]int{}
+	if _, err := pgx.ForEachRow(rows, []any{&company, &label}, func() error {
+		if field.CompanyID == "" {
+			if strings.EqualFold(label, field.Label) {
+				return apperr.Conflict("there is already a field called " + label + " on this record. Rename it first")
+			}
+			if company == "" {
+				sharedCount++
+			} else {
+				byCompany[company]++
+			}
+			return nil
 		}
-		if strings.EqualFold(f.Label, field.Label) {
-			return apperr.Conflict("there is already a field called " + f.Label + " on this record. Rename it first")
+		if company != "" && company != field.CompanyID {
+			return nil
+		}
+		if strings.EqualFold(label, field.Label) {
+			return apperr.Conflict("there is already a field called " + label + " on this record. Rename it first")
 		}
 		inUse++
+		return nil
+	}); err != nil {
+		return err
+	}
+	if field.CompanyID == "" {
+		if sharedCount >= customfields.MaxFields {
+			return apperr.Conflict("this record already has the most fields it can have. Retire one first")
+		}
+		for _, count := range byCompany {
+			if sharedCount+count >= customfields.MaxFields {
+				return apperr.Conflict("this record already has the most fields it can have. Retire one first")
+			}
+		}
+		return nil
 	}
 	if inUse >= customfields.MaxFields {
 		return apperr.Conflict("this record already has the most fields it can have. Retire one first")

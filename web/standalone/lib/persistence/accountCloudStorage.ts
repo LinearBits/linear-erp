@@ -166,10 +166,17 @@ export function scheduleAccountCloudWrite(
   if (!session.accountId) return;
   const safeKey = sanitizeCloudKey(key);
   const state = cloudState();
-  const timerKey = `${session.identityEpoch}:${extensionId}:${safeKey}`;
+  const expectedEpoch = session.identityEpoch;
+  const epochPrefix = `${expectedEpoch}:`;
+  for (const [pendingKey, pendingTimer] of state.pendingTimers) {
+    if (!pendingKey.startsWith(epochPrefix)) {
+      clearTimeout(pendingTimer);
+      state.pendingTimers.delete(pendingKey);
+    }
+  }
+  const timerKey = `${epochPrefix}${extensionId}:${safeKey}`;
   const existing = state.pendingTimers.get(timerKey);
   if (existing !== undefined) clearTimeout(existing);
-  const expectedEpoch = session.identityEpoch;
   const timer = setTimeout(() => {
     state.pendingTimers.delete(timerKey);
     if (currentAccountSession().identityEpoch !== expectedEpoch) return;
@@ -183,11 +190,13 @@ export function scheduleAccountCloudWrite(
       .then((res) => {
         const outcome: AccountCloudWriteOutcome = res.ok
           ? 'stored'
-          : res.status === 413
-            ? 'too-large'
-            : res.status === 507
-              ? 'full'
-              : 'failed';
+          : res.status === 409 || res.status === 412
+            ? 'conflict'
+            : res.status === 413
+              ? 'too-large'
+              : res.status === 507
+                ? 'full'
+                : 'failed';
         onSettled?.(outcome === 'stored', outcome);
       })
       .catch(() => onSettled?.(false, 'failed'));
@@ -209,17 +218,28 @@ export function hydrateFromAccountCloud<T>(options: {
     const state = cloudState();
     const epochKey = `${session.identityEpoch}:${options.extensionId}:${safeKey}`;
     if (state.hydratedEpochs.has(epochKey)) return;
-    const req = fetchAccountCloudValue<T>(options.extensionId, safeKey, session.signal);
-    state.inflightHydrations.set(epochKey, req);
-    void req.then((read) => {
-      state.inflightHydrations.delete(epochKey);
-      if (disposed || currentAccountSession().identityEpoch !== session.identityEpoch) return;
-      if (!read.answered) return;
-      state.hydratedEpochs.add(epochKey);
-      if (read.value !== null && read.value !== undefined) {
-        options.applyRemote(read.value, session.accountId!);
-      }
-    });
+    const existing = state.inflightHydrations.get(epochKey) as Promise<CloudRead<T>> | undefined;
+    const req = existing ?? fetchAccountCloudValue<T>(options.extensionId, safeKey, session.signal);
+    if (!existing) {
+      state.inflightHydrations.set(epochKey, req);
+    }
+    void req
+      .then((read) => {
+        if (state.inflightHydrations.get(epochKey) === req) {
+          state.inflightHydrations.delete(epochKey);
+        }
+        if (disposed || currentAccountSession().identityEpoch !== session.identityEpoch) return;
+        if (!read.answered) return;
+        if (read.value !== null && read.value !== undefined) {
+          options.applyRemote(read.value, session.accountId!);
+        }
+        state.hydratedEpochs.add(epochKey);
+      })
+      .catch(() => {
+        if (state.inflightHydrations.get(epochKey) === req) {
+          state.inflightHydrations.delete(epochKey);
+        }
+      });
   };
   run();
   const stop = subscribeAccountSession(run);

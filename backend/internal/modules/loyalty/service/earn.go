@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -117,7 +118,9 @@ func quoteEarn(ctx context.Context, customerID string, rate float64, tier string
 	}
 	quote.Points = roundPoints(earnable * rate * quote.Multiplier)
 	if fixed, _ := logicinvoke.BoolOutput(r.Output, "points_fixed"); fixed && r.Error == "" {
-		quote.Points = roundPoints(conv.ToFloat64(r.Output["points_earned"]))
+		if pts, ok := conv.AsFloat64(r.Output["points_earned"]); ok && !math.IsNaN(pts) && !math.IsInf(pts, 0) {
+			quote.Points = roundPoints(max(0, pts))
+		}
 	}
 	return quote
 }

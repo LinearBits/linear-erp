@@ -115,6 +115,8 @@ var barcodeEntitySpecs = []barcodeEntitySpec{
 	{entity: "GiftCard", entityType: "giftcard", fields: []string{"card_number"}},
 	{entity: "Coupon", entityType: "coupon", fields: []string{"code"}},
 	{entity: "Employee", entityType: "employee", fields: []string{"barcode", "employee_number"}},
+	{entity: "Sale", entityType: "sale", fields: []string{"sale_number", "invoice_number"}},
+	{entity: "Invoice", entityType: "invoice", fields: []string{"invoice_number"}},
 }
 
 func (s *DefaultService) lookupEntityByCode(
@@ -132,8 +134,13 @@ func (s *DefaultService) lookupEntityByCode(
 	// The matched column is asked for by name: a Customer or Employee list
 	// carries no barcode otherwise, and the check below could never match one.
 	fields := []string{"id", field, "full_name", "name", "code"}
-	if entity == "SerialNumber" {
+	switch entity {
+	case "SerialNumber":
 		fields = []string{"id", field, "status", "product_id", "product_variant_id"}
+	case "Sale":
+		fields = []string{"id", field, "sale_number", "invoice_number", "customer_name", "status"}
+	case "Invoice":
+		fields = []string{"id", field, "invoice_number", "customer_name", "status"}
 	}
 	filters := map[string]any{field: target, "__fields": fields}
 	if strings.TrimSpace(companyID) != "" {
@@ -186,10 +193,12 @@ func entityToBarcodeMatch(entityType string, row map[string]any, field string) t
 		Label: stringutil.FirstNonEmpty(
 			crud.Stringify(row["full_name"]),
 			crud.Stringify(row["name"]),
+			crud.Stringify(row["sale_number"]),
+			crud.Stringify(row["invoice_number"]),
 			crud.Stringify(row["code"]),
 			crud.Stringify(row["id"]),
 		),
-		Sublabel:    crud.Stringify(row[field]),
+		Sublabel:    stringutil.FirstNonEmpty(crud.Stringify(row["customer_name"]), crud.Stringify(row[field])),
 		SourceField: field,
 	}
 }

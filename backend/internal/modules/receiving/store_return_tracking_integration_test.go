@@ -156,3 +156,47 @@ func TestReturnTrackingLocksSerialsInOneOrder(t *testing.T) {
 		t.Fatalf("return = %v, sale = %v; want both to get their serials in turn", returnErr, saleErr)
 	}
 }
+
+func TestPurchaseBillHistory_ExcludesReturnedQuantities(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	tenantID, companyID := uuid.NewString(), "pbh-"+uuid.NewString()
+	poID := "po-" + companyID
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := tx.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO tenants (id, name) VALUES ($1::uuid, 'Bill History Test')`, tenantID)
+	exec(`INSERT INTO companies (id, tenant_id, name, currency) VALUES ($1, $2::uuid, 'Bill History Test', 'USD')`, companyID, tenantID)
+	exec(`INSERT INTO vendors (id, tenant_id, company_id, name, status) VALUES ($1, $2::uuid, $3, 'Acme', 'active')`, "v-"+companyID, tenantID, companyID)
+	exec(`INSERT INTO warehouses (id, tenant_id, company_id, name) VALUES ($1, $2::uuid, $3, 'Main')`, "wh-"+companyID, tenantID, companyID)
+	exec(`INSERT INTO purchase_orders (id, tenant_id, company_id, order_number, supplier_id, status) VALUES ($1, $2::uuid, $3, 'PO-PBH', $4, 'partially_received')`,
+		poID, tenantID, companyID, "v-"+companyID)
+	exec(`INSERT INTO goods_receipts (id, tenant_id, company_id, grn_number, receipt_number, purchase_order_id, supplier_id, warehouse_id, status, items)
+		VALUES ($1, $2::uuid, $3, 'GRN-PBH-1', 'GRN-PBH-1', $4, $5, $6, 'received', $7::jsonb)`,
+		"grn-1-"+companyID, tenantID, companyID, poID, "v-"+companyID, "wh-"+companyID,
+		`[{"po_line_id":"l-partial","quantity":10,"unit_cost":50,"bill_amount":500,"returned_quantity":4,"returned_value":200},{"po_line_id":"l-full","quantity":5,"unit_cost":20,"bill_amount":100,"returned_quantity":5,"returned_value":100}]`)
+
+	history, err := (&postgresGoodsReceiptStore{pool: pool}).PurchaseBillHistory(
+		db.ContextWithTx(ctx, tx),
+		receiptScope{TenantID: tenantID, CompanyID: companyID},
+		poID, 2,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := history["l-partial"]; got.Quantity != 6 || got.Amount != 300 {
+		t.Fatalf("partial return history = %+v, want {Quantity:6 Amount:300}", got)
+	}
+	if got := history["l-full"]; got.Quantity != 0 || got.Amount != 0 {
+		t.Fatalf("full return history = %+v, want {Quantity:0 Amount:0}", got)
+	}
+}

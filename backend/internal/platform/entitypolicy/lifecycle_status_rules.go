@@ -82,7 +82,8 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A generic write may only keep it a draft. closed is not stored.
 	"rmarequest": {free: statusSet("draft")},
 	// approveBudget and closeBudget move a budget. A generic write may only keep a draft.
-	"budget": {free: statusSet("draft")},
+	// A closed budget may be archived (budgets_guard refuses archiving approved budgets).
+	"budget": {free: statusSet("draft"), archivable: statusSet("closed")},
 	// approveBudgetLine and lockBudgetLine move a line. A generic write may
 	// only keep a draft. An approved line is not returned to draft by a save.
 	"budgetline": {free: statusSet("draft")},
@@ -109,8 +110,9 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// A cancelled subscription may be archived.
 	"customersubscription": {free: statusSet("pending"), archivable: statusSet("cancelled")},
 	// Promotions leave draft only through launch/pause/resume/expire/cancel,
-	// which re-validate the record before it can apply to a sale.
-	"promotion": {free: statusSet("draft")},
+	// which re-validate the record before it can apply to a sale. Expired or
+	// cancelled promotions may be archived.
+	"promotion": {free: statusSet("draft"), archivable: statusSet("expired", "cancelled")},
 	// scheduleEvent, publishEvent, startEvent, completeEvent and cancelEvent
 	// move an event. A generic write may only keep a draft.
 	// A completed or cancelled event may be archived.
@@ -247,7 +249,10 @@ var lifecycleStatusRules = map[string]lifecycleStatusRule{
 	// cancelTrainingEnrollment move an enrolment. A generic write may only
 	// keep one assigned. Status, start, completion, expiry and score are
 	// restricted fields. A completed or cancelled enrolment cannot be deleted.
-	"trainingenrollment": {free: statusSet("assigned")},
+	"trainingenrollment": {
+		free: statusSet("assigned"), sealed: statusSet("assigned"), archivable: statusSet("completed", "cancelled"),
+		removalHint: map[string]string{"assigned": "cancel an assigned enrollment before archiving or deleting it"},
+	},
 	// The workflow engine inserts and updates a run. A generic write cannot
 	// start or move one. The entity is read-only.
 	"workflowexecution": {free: statusSet()},

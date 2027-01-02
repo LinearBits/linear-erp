@@ -119,11 +119,15 @@ func journalPostingDate(journal *types.Journal) time.Time {
 // accountingDay preserves an explicit date-only value and converts an instant
 // to the company's calendar day. The result is midnight UTC.
 func (s *DefaultService) accountingDay(ctx context.Context, companyID string, t time.Time, explicitDate bool) time.Time {
+	return accountingDayAt(t, explicitDate, func() *time.Location { return s.companyLocation(ctx, companyID) })
+}
+
+func accountingDayAt(t time.Time, explicitDate bool, location func() *time.Location) time.Time {
 	u := t.UTC()
 	if explicitDate && u.Hour() == 0 && u.Minute() == 0 && u.Second() == 0 && u.Nanosecond() == 0 {
 		return u
 	}
-	return localAccountingDay(t, s.companyLocation(ctx, companyID))
+	return localAccountingDay(t, location())
 }
 
 func localAccountingDay(t time.Time, loc *time.Location) time.Time {

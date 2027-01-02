@@ -259,6 +259,29 @@ func TestBenefitsEnrollmentRejects(t *testing.T) {
 	if _, err := f.create("BenefitPlan", f.svc.NormalizePlanCreate, map[string]any{"plan_code": "MED-ACTIVE", "name": "Dup"}); !apperr.IsConflict(err) {
 		t.Fatalf("duplicate plan code: want conflict, got %v", err)
 	}
+	if _, err := f.create("BenefitPlan", f.svc.NormalizePlanCreate, map[string]any{"plan_code": "med-active", "name": "Dup case"}); !apperr.IsConflict(err) {
+		t.Fatalf("case-variant duplicate plan code: want conflict, got %v", err)
+	}
+	archivedPlan, err := f.create("BenefitPlan", f.svc.NormalizePlanCreate, map[string]any{"plan_code": "MED-ARCH", "name": "Archivable", "status": "active"})
+	if err != nil {
+		t.Fatalf("create archivable plan: %v", err)
+	}
+	archivedID := archivedPlan["id"].(string)
+	if _, err := repository.NewPostgresEntityRepository(f.db).Archive(f.ctx, "BenefitPlan", archivedID, ""); err != nil {
+		t.Fatalf("archive plan: %v", err)
+	}
+	if _, err := f.create("BenefitPlan", f.svc.NormalizePlanCreate, map[string]any{"plan_code": "med-arch", "name": "Reuse archived code"}); !apperr.IsConflict(err) {
+		t.Fatalf("reusing archived plan code: want conflict, got %v", err)
+	}
+	if _, err := f.create("BenefitEnrollment", f.svc.NormalizeEnrollmentCreate, map[string]any{"employee_id": emp, "benefit_plan_id": archivedID, "enrollment_date": "2026-01-01"}); err == nil {
+		t.Fatal("expected enrollment on archived plan to fail")
+	}
+	if _, err := f.create("BenefitEnrollment", f.svc.NormalizeEnrollmentCreate, map[string]any{"employee_id": emp, "benefit_plan_id": active["id"], "enrollment_date": "2026-01-01"}); err != nil {
+		t.Fatalf("enroll active plan: %v", err)
+	}
+	if err := f.svc.ValidatePlanLifecycle(f.ctx, active["id"].(string), crud.LifecycleArchive, active); !apperr.IsConflict(err) {
+		t.Fatalf("archiving plan with active enrollment: want conflict, got %v", err)
+	}
 	if _, err := f.create("BenefitPlan", f.svc.NormalizePlanCreate, map[string]any{"plan_code": "X", "name": "X", "status": "retired"}); err == nil {
 		t.Fatal("a new plan cannot start retired")
 	}

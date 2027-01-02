@@ -4,7 +4,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErpApiError } from '@erp-platform/api/http';
-import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import {
+  invalidateErpResources,
+  resetErpResourcesForTests,
+} from '@erp-platform/api/useErpResource';
 import ArticleEditorPage from './ArticleEditorPage';
 
 const getEntity = vi.fn();
@@ -351,5 +354,27 @@ describe('ArticleEditorPage', () => {
     expect(updateEntity.mock.invocationCallOrder[1]).toBeLessThan(
       createEntity.mock.invocationCallOrder[0] ?? 0,
     );
+  });
+
+  it('syncs updated clean records via useEffect on background refresh without overwriting dirty edits', async () => {
+    getEntity.mockResolvedValue({
+      id: 'a1',
+      title: 'Closing the till',
+      content: 'Count cash.',
+      updated_at: '2026-11-18T10:00:00Z',
+    });
+    renderAt('?id=a1');
+    await screen.findByDisplayValue('Closing the till');
+    expect(articleText().value).toBe('Count cash.');
+
+    getEntity.mockResolvedValue({
+      id: 'a1',
+      title: 'Closing the till v2',
+      content: 'Count cash twice.',
+      updated_at: '2026-11-18T10:05:00Z',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await screen.findByDisplayValue('Closing the till v2');
+    expect(articleText().value).toBe('Count cash twice.');
   });
 });

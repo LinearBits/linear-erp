@@ -78,6 +78,7 @@ export function PriceSimulatorSheet({
   return (
     <Sheet
       open={open}
+      size="lg"
       onClose={close}
       title="Simulate resolved price"
       subtitle="Check the exact unit price resolved by the pricing engine for this price list."

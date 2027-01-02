@@ -1,18 +1,8 @@
 import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type Ref,
-  type RefObject,
+  lazy, Suspense, useCallback, useEffect, useEffectEvent,
+  useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject,
 } from 'react';
-import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
+import { Loader2Icon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -26,6 +16,7 @@ import {
   canQuickCreate,
   entityNoun,
   labelFields,
+  pickerFields,
   pickRecordLabel,
   type ErpRecord,
   type ErpRefAutoSelect,
@@ -33,12 +24,21 @@ import {
 import { refSource } from '@erp/kit/refSources';
 import { fetchEntitiesById, listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useErpCurrency } from '@erp/hooks/useErpSession';
 import { usePageKeys } from './pageKeys';
-import { useCreatableEntitySurface, useEntitySearchFields } from './registryContext';
+import {
+  useCreatableEntitySurface,
+  useEditableEntitySurface,
+  useEntitySearchFields,
+} from './registryContext';
+import { PICKER_BADGE_TONE_CLS, pickerRowDetails } from './refPickerMeta';
 import { useRefAutoDefault } from './useRefAutoDefault';
 
 const LazyInlineCreateSheet = lazy(() =>
   import('./InlineCreateSheet').then((m) => ({ default: m.InlineCreateSheet })),
+);
+const LazyInlineEditSheet = lazy(() =>
+  import('./InlineEditSheet').then((m) => ({ default: m.InlineEditSheet })),
 );
 
 const RESULT_COUNT = 8;
@@ -196,6 +196,7 @@ export function RefPicker({
   label,
   required = false,
   allowCreate = true,
+  allowEdit = true,
   autoSelect,
   onAutoSelect,
   placeholder,
@@ -216,6 +217,8 @@ export function RefPicker({
   readonly required?: boolean;
   /** Offers "+ New <entity>" inside the dropdown when the viewer may create one. */
   readonly allowCreate?: boolean | undefined;
+  /** Offers a compact inline SVG edit button on each dropdown row when the viewer may edit it. */
+  readonly allowEdit?: boolean | undefined;
   /** Auto-selects the company's default or sole active record when empty on a create form. */
   readonly autoSelect?: ErpRefAutoSelect | undefined;
   /** Called instead of `onChange` when the picker fills itself in, which is not an edit. */
@@ -231,6 +234,7 @@ export function RefPicker({
   readonly 'aria-required'?: boolean | 'true' | 'false' | undefined;
 }) {
   const accessibleName = label ?? entityNoun(entity);
+  const currency = useErpCurrency();
   const { markUserCleared } = useRefAutoDefault({
     entity,
     filter,
@@ -238,10 +242,12 @@ export function RefPicker({
     autoSelect,
     onChange: onAutoSelect ?? onChange,
   });
+  const inputId = useId();
   const listId = useId();
   const statusId = useId();
   const [open, setOpen] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [createSeed, setCreateSeed] = useState('');
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
@@ -276,6 +282,7 @@ export function RefPicker({
   const creatableEntity = useCreatableEntitySurface(allowCreate && !source ? entity : undefined);
   const creatable =
     creatableEntity && canQuickCreate(creatableEntity.surface, filter) ? creatableEntity : null;
+  const editable = useEditableEntitySurface(allowEdit && !source ? entity : undefined);
   const results = useErpResource(
     open ? `entity:${entity}:pick:${filterKey}:${query}` : null,
     async (signal) =>
@@ -285,7 +292,7 @@ export function RefPicker({
             q: query,
             size: RESULT_COUNT,
             countMode: 'pending',
-            fields: labelFields(entity),
+            fields: pickerFields(entity),
             ...(searchFields
               ? { searchFields: [...new Set([...searchFields, ...(labelFields(entity) ?? [])])] }
               : {}),
@@ -308,7 +315,15 @@ export function RefPicker({
   const settled = current && results.data !== undefined;
   const pendingEnter = useRef(false);
 
+  const blurTimer = useRef<number | null>(null);
+  const cancelBlur = () => {
+    window.clearTimeout(blurTimer.current ?? undefined);
+    blurTimer.current = null;
+  };
+  useEffect(() => cancelBlur, []);
+
   const choose = (record: ErpRecord | undefined) => {
+    cancelBlur();
     if (!record || typeof record.id !== 'string') return;
     onChange(record.id);
     setText('');
@@ -363,6 +378,7 @@ export function RefPicker({
     <div className="relative">
       <input type="hidden" name={name} value={value} />
       <input
+        id={inputId}
         ref={setInputRef}
         role="combobox"
         aria-keyshortcuts={slashFocus ? '/' : undefined}
@@ -388,12 +404,16 @@ export function RefPicker({
         value={shown}
         placeholder={placeholder ?? `Search ${entityNoun(entity)}`}
         onFocus={() => {
+          cancelBlur();
           pendingEnter.current = false;
           setText('');
           setActive(0);
           setOpen(true);
         }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onBlur={(e) => {
+          if (!panelRef.current?.contains(e.relatedTarget as Node | null))
+            blurTimer.current = window.setTimeout(() => setOpen(false), 120);
+        }}
         onChange={(e) => {
           pendingEnter.current = false;
           setText(e.target.value);
@@ -426,7 +446,7 @@ export function RefPicker({
           ref={panelRef}
           popover={inTopLayer ? 'manual' : undefined}
           className={cn(
-            'overflow-y-auto border border-border-overlay bg-overlay px-0 py-1 text-ink shadow-theme-lg',
+            'min-w-[min(19rem,calc(100vw-1rem))] overflow-y-auto border border-border-overlay bg-overlay px-0 py-1 text-ink shadow-theme-lg',
             !inTopLayer && 'absolute z-10 mt-1 max-h-64 w-full',
             RADIUS_SHELL,
           )}
@@ -446,25 +466,78 @@ export function RefPicker({
               {status}
             </p>
           )}
-          <ul id={listId} role="listbox" aria-label={`${accessibleName} results`}>
-            {options.map((record, index) => (
-              <li
-                key={String(record.id)}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={record.id === value}
-                className={cn(
-                  chromeText.sm,
-                  'cursor-pointer px-3 py-1.5',
-                  index === active ? 'bg-surface-200 text-ink' : 'text-ink2 hover:bg-surface-200',
-                )}
-                onMouseDown={(e) => e.preventDefault()}
-                onMouseEnter={() => setActive(index)}
-                onClick={() => choose(record)}
-              >
-                {pickRecordLabel(record)}
-              </li>
-            ))}
+          <ul id={listId} role="listbox" aria-label={`${accessibleName} results`} className="m-0 list-none p-0">
+            {options.map((record, index) => {
+              const rowLabel = pickRecordLabel(record);
+              const { subtitle, badges } = pickerRowDetails(entity, record, currency);
+              const recordId = typeof record.id === 'string' ? record.id : '';
+              return (
+                <li
+                  key={String(record.id)}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={record.id === value}
+                  className={cn(
+                    chromeText.sm,
+                    'group/opt flex cursor-pointer items-center justify-between gap-2.5 px-3 py-2 transition-colors',
+                    index === active ? 'bg-surface-200 text-ink' : 'text-ink2 hover:bg-surface-200',
+                  )}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActive(index)}
+                  onClick={() => choose(record)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink">
+                      <bdi dir="auto">{rowLabel}</bdi>
+                    </span>
+                    {subtitle && (
+                      <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                        <bdi dir="auto">{subtitle}</bdi>
+                      </span>
+                    )}
+                  </span>
+                  {(badges.length > 0 || (editable && recordId)) && (
+                    <span className="ms-auto flex shrink-0 items-center gap-1.5">
+                      {badges.map((badge, bi) => (
+                        <span
+                          key={`${badge.text}-${bi}`}
+                          className={cn(
+                            'inline-flex items-center rounded-full border px-2 py-0.5 text-[12px] leading-tight whitespace-nowrap tabular-nums shadow-2xs',
+                            PICKER_BADGE_TONE_CLS[badge.tone],
+                          )}
+                        >
+                          {badge.text}
+                        </span>
+                      ))}
+                      {editable && recordId && (
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          title={`Edit ${rowLabel}`}
+                          aria-label={`Edit ${rowLabel}`}
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                          }}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setOpen(false);
+                            setEditingId(recordId);
+                          }}
+                          className={cn(
+                            focusRing,
+                            'grid size-6 shrink-0 place-items-center rounded border border-transparent text-ink3 transition-colors hover:border-edge hover:bg-panel hover:text-ink',
+                          )}
+                        >
+                          <PencilIcon aria-hidden="true" className="size-3.5" />
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {creatable && (
             <div className="mt-1 border-t border-border-muted px-1 pt-1">
@@ -499,16 +572,22 @@ export function RefPicker({
             surface={creatable.surface}
             initialQuery={createSeed}
             baseFilter={filter}
-            onClose={() => {
-              setCreating(false);
-              inputRef.current?.focus();
-            }}
+            onClose={() => { setCreating(false); inputRef.current?.focus(); }}
             onCreated={(record) => {
               if (typeof record.id === 'string') onChange(record.id);
-              setText('');
-              setCreating(false);
-              inputRef.current?.focus();
+              setText(''); setCreating(false); inputRef.current?.focus();
             }}
+          />
+        </Suspense>
+      )}
+      {editingId && editable && (
+        <Suspense fallback={<span role="status" className="sr-only">Loading editor…</span>}>
+          <LazyInlineEditSheet
+            open
+            surface={editable.surface}
+            recordId={editingId}
+            onClose={() => { setEditingId(null); inputRef.current?.focus(); }}
+            onUpdated={() => { results.reload(); selected.reload(); }}
           />
         </Suspense>
       )}

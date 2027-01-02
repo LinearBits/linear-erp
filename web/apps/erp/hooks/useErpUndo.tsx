@@ -281,9 +281,16 @@ export function ErpUndoProvider({ children }: { readonly children: ReactNode }) 
                   {' '}
                   <Link
                     to={refusedBy.to}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="Opens in a new tab"
+                    target={refusedBy.open ? undefined : '_blank'}
+                    rel={refusedBy.open ? undefined : 'noopener noreferrer'}
+                    title={refusedBy.open ? 'View logic flow' : 'Opens in a new tab'}
+                    onClick={(event) => {
+                      if (!refusedBy.open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                        return;
+                      }
+                      event.preventDefault();
+                      refusedBy.open();
+                    }}
                     className={cn(focusRing, 'rounded-sm underline underline-offset-2')}
                   >
                     See the rule

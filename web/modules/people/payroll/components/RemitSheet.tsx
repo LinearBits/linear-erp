@@ -136,6 +136,7 @@ export function RemitSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={`Remit ${liabilityLabel(remitting.liability).toLowerCase()}`}
@@ -172,6 +173,7 @@ export function RemitSheet({
             inputMode="decimal"
             autoComplete="off"
             value={amount}
+            disabled={busy}
             required
             onChange={(e) => edit('amount', setAmount)(e.target.value)}
           />
@@ -185,6 +187,7 @@ export function RemitSheet({
           <PaidFromSelect
             accounts={accounts}
             value={accountId}
+            disabled={busy}
             onChange={edit('accountId', setAccountId)}
             required
           />
@@ -193,6 +196,7 @@ export function RemitSheet({
           <TextInput
             type="date"
             value={date}
+            disabled={busy}
             required
             onChange={(e) => edit('date', setDate)(e.target.value)}
           />
@@ -208,6 +212,7 @@ export function RemitSheet({
             value={reference}
             maxLength={120}
             autoComplete="off"
+            disabled={busy}
             required
             onChange={(e) => edit('reference', setReference)(e.target.value)}
           />

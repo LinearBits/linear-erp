@@ -569,4 +569,20 @@ describe('GiftCardsPage', () => {
     fireEvent.click(within(alert as HTMLElement).getByRole('button', { name: 'Dismiss' }));
     expect(search()).toBe('');
   });
+
+  it('renders — and Unavailable instead of $0.00 when a card balance is missing', () => {
+    list.data = {
+      items: [{ ...CARD, balance: null, initial_balance: null }],
+      total: 1,
+    };
+    renderPage();
+    const table = screen.getByRole('table', { name: 'Gift cards' });
+    expect(within(table).queryByText('$0.00')).toBeNull();
+    const row = within(table).getAllByRole('row')[1];
+    expect(row?.textContent).toContain('—');
+    fireEvent.click(screen.getByRole('button', { name: 'Cards' }));
+    const cardsList = screen.getByRole('list', { name: 'Gift cards' });
+    expect(within(cardsList).getByText('Unavailable')).toBeTruthy();
+    expect(within(cardsList).queryByText('$0.00')).toBeNull();
+  });
 });

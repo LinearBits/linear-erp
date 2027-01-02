@@ -114,7 +114,7 @@ export function ErpPlatformConsole({
 
   return (
     <ErpPlatformAccessProvider canManage={canManage} isOwner={isOwner}>
-      <div className="erp-platform min-w-0 space-y-4">
+      <div className="erp-platform min-w-0 space-y-2.5" data-erp-hue="teal">
         {!canManage && (
           <Notice
             badge="View only"

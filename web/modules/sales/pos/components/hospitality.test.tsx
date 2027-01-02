@@ -473,4 +473,26 @@ describe('Hospitality POS components', () => {
       table_label: 'Table 4',
     });
   });
+
+  it('rejects non-positive seat numbers in ModifierSheet instead of coercing to 1', async () => {
+    vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0 });
+    const onSave = vi.fn();
+    render(
+      <ModifierSheet
+        line={{ key: 'p1:', productId: 'p1', name: 'Soup', quantity: 1, tax: null }}
+        unitPrice={9}
+        currency="USD"
+        decimals={2}
+        onSave={onSave}
+        onClose={vi.fn()}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: 'Loading modifiers' })).toBeNull(),
+    );
+    fireEvent.change(screen.getByLabelText('Seat #'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText('Enter a seat number of 1 or more.')).toBeTruthy();
+  });
 });

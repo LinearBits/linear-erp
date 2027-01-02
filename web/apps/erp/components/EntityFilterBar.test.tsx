@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErpEntityField } from '@erp/kit/entity';
 import type { ErpFilters, ErpFilterValue } from '@erp/kit/entityViews';
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
-import { listEntities } from '@erp-platform/api/client';
+import { listEntities, type EntityPage } from '@erp-platform/api/client';
 import { EntityFilterChips, EntityFilterMenu } from './EntityFilterBar';
 
 vi.mock('@erp-platform/api/client', () => ({
@@ -167,5 +167,93 @@ describe('filters on the company’s own fields', () => {
     fireEvent.change(to, { target: { value: '5' } });
     fireEvent.submit(to.closest('form')!);
     expect(chips.textContent).toContain('2 to 5');
+  });
+});
+
+describe('EntityFilterMenu option counts', () => {
+  const scope = {
+    entity: 'Ticket',
+    filter: { status: 'open', urgent: false },
+    q: 'parcel',
+    searchFields: ['subject'],
+  };
+  const page = (total: number, groupCounts?: Record<string, number>): EntityPage => ({
+    items: [],
+    page: 1,
+    size: 1,
+    hasMore: false,
+    total,
+    groupCounts,
+  });
+  function openField(label: string, fields = FIELDS) {
+    render(<EntityFilterMenu fields={fields} filters={{}} onChange={vi.fn()} countScope={scope} />);
+    fireEvent.click(screen.getByTitle('Filter the list'));
+    fireEvent.click(screen.getByRole('button', { name: label }));
+  }
+
+  it('counts all choices in one grouped read, retaining the other filters and search', async () => {
+    vi.mocked(listEntities).mockResolvedValueOnce(page(11, { paid: 8, Ungrouped: 3 }));
+    openField('Status');
+    expect(await screen.findByText('8')).toBeTruthy();
+    expect(screen.getByText('0')).toBeTruthy();
+    expect(listEntities).toHaveBeenCalledTimes(1);
+    expect(listEntities).toHaveBeenCalledWith(
+      'Ticket',
+      expect.objectContaining({
+        groupBy: 'status',
+        filter: { urgent: false },
+        q: scope.q,
+        searchFields: scope.searchFields,
+      }),
+    );
+  });
+
+  it('keeps unanswered flags separate from false', async () => {
+    vi.mocked(listEntities).mockResolvedValueOnce(page(10, { true: 1, false: 6, Ungrouped: 3 }));
+    openField('Urgent');
+    expect(await screen.findByText('6')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+    expect(listEntities).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to typed filters for an incomplete group response', async () => {
+    vi.mocked(listEntities)
+      .mockResolvedValueOnce(page(9))
+      .mockResolvedValueOnce(page(4))
+      .mockResolvedValueOnce(page(5));
+    openField('Urgent');
+    expect(await screen.findByText('5')).toBeTruthy();
+    expect(
+      vi
+        .mocked(listEntities)
+        .mock.calls.slice(1)
+        .map(([, params]) => params?.filter),
+    ).toEqual([
+      { status: 'open', urgent: true },
+      { status: 'open', urgent: false },
+    ]);
+  });
+
+  it('uses exact filters directly for custom choices that cannot be grouped', async () => {
+    vi.mocked(listEntities).mockResolvedValueOnce(page(3)).mockResolvedValueOnce(page(4));
+    openField('Area', [
+      {
+        key: 'custom_fields.area',
+        label: 'Area',
+        type: 'enum',
+        options: [
+          { value: 'east', label: 'East' },
+          { value: 'west', label: 'West' },
+        ],
+      },
+    ]);
+    expect(await screen.findByText('4')).toBeTruthy();
+    expect(listEntities).toHaveBeenCalledTimes(2);
+    expect(listEntities).toHaveBeenCalledWith(
+      'Ticket',
+      expect.objectContaining({
+        filter: { ...scope.filter, 'custom_fields.area': 'east' },
+      }),
+    );
   });
 });

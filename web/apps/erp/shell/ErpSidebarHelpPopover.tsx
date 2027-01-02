@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { CircleHelpIcon, CompassIcon, InfoIcon, Building2Icon } from 'lucide-react';
+import { Building2Icon, CircleHelpIcon, CompassIcon, InfoIcon, KeyboardIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL, SidebarTooltip } from '@linearbits/sdk/ui';
 import { useAnchoredPopover } from '@linearbits/design/ui/useAnchoredPopover';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { productModeForPathname } from '@/lib/navigation/productMode';
+import { useAppPathname } from '@/lib/navigation/useAppLocation';
 import { useNavRegistry } from '@/shell/navRegistryContext';
+import { openErpShortcuts } from '@erp/hooks/erpEvents';
 
 interface HelpAction {
   readonly id: string;
@@ -30,6 +33,8 @@ export function ErpSidebarHelpPopover({
   readonly onOpenChange?: ((open: boolean) => void) | undefined;
 }) {
   const { groups } = useNavRegistry();
+  const pathname = useAppPathname();
+  const isErpMode = productModeForPathname(pathname) === 'erp';
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const onOpenChangeRef = useRef(onOpenChange);
@@ -57,17 +62,19 @@ export function ErpSidebarHelpPopover({
   );
 
   const supportGroup = groups.find((group) => group.id === 'support');
-  const actions: readonly HelpAction[] =
+  const baseActions: readonly HelpAction[] =
     supportGroup && supportGroup.items.length > 0
-      ? supportGroup.items.map((item) => ({
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-          onSelect: () => {
-            item.onSelect();
-            onNavigate?.();
-          },
-        }))
+      ? supportGroup.items
+          .filter((item) => item.id !== 'theme')
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            onSelect: () => {
+              item.onSelect();
+              onNavigate?.();
+            },
+          }))
       : [
           {
             id: 'help',
@@ -97,6 +104,21 @@ export function ErpSidebarHelpPopover({
             },
           },
         ];
+  const actions: readonly HelpAction[] =
+    isErpMode && !baseActions.some((item) => item.id === 'shortcuts')
+      ? [
+          {
+            id: 'shortcuts',
+            label: 'Keyboard shortcuts',
+            icon: KeyboardIcon,
+            onSelect: () => {
+              openErpShortcuts();
+              onNavigate?.();
+            },
+          },
+          ...baseActions,
+        ]
+      : baseActions;
 
   const close = useCallback(
     (restoreFocus = false) => {

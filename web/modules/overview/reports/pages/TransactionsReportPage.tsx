@@ -160,6 +160,7 @@ export default function TransactionsReportPage() {
           <ScheduleReportLink report="transaction_report" />
           <RefreshButton
             loading={resource.loading}
+            disabled={!reportWindow}
             onClick={resource.reload}
             updatedAt={resource.updatedAt}
           />

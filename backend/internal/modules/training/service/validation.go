@@ -151,16 +151,25 @@ func normalizeCourseFields(data map[string]any, isUpdate bool) error {
 }
 
 func requireUniqueCourseCode(ctx context.Context, port plugincaps.CRUDPort, code, selfID string) error {
-	rows, _, err := port.List(ctx, "TrainingCourse", map[string]any{"course_code": code}, 2, 0)
-	if err != nil {
-		return err
-	}
-	for _, row := range rows {
-		if conv.AsString(row["id"]) != selfID {
-			return apperr.Conflict("a course with code " + code + " already exists")
+	const pageSize int32 = 200
+	for offset := int32(0); ; offset += pageSize {
+		rows, _, err := port.List(ctx, "TrainingCourse", map[string]any{
+			"include_archived": true,
+			"__fields":         []string{"id", "course_code"},
+			"__skip_total":     true,
+		}, pageSize, offset)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if conv.AsString(row["id"]) != selfID && strings.EqualFold(entityplugin.Trimmed(row, "course_code"), code) {
+				return apperr.Conflict("a course with code " + code + " already exists")
+			}
+		}
+		if len(rows) < int(pageSize) {
+			return nil
 		}
 	}
-	return nil
 }
 
 // NormalizeEnrollmentCreate assigns an active course to an employee of this
@@ -188,7 +197,7 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 	}
 	data["status"] = "assigned"
 	port := s.deps.CRUD
-	if err := requireEmployee(ctx, port, employeeID, "employee_id"); err != nil {
+	if err := requireActiveEmployee(ctx, port, employeeID, "employee_id"); err != nil {
 		return err
 	}
 	course, err := entityplugin.LockRow(ctx, port, trainingtypes.EntityTrainingCourse, courseID)
@@ -202,7 +211,12 @@ func (s *Service) NormalizeEnrollmentCreate(ctx context.Context, data map[string
 		return apperr.Validation("employees can only be enrolled in an active course")
 	}
 	for _, open := range []string{"assigned", "in_progress"} {
-		n, err := port.Count(ctx, "TrainingEnrollment", map[string]any{"employee_id": employeeID, "course_id": courseID, "status": open})
+		n, err := port.Count(ctx, "TrainingEnrollment", map[string]any{
+			"employee_id":      employeeID,
+			"course_id":        courseID,
+			"status":           open,
+			"include_archived": true,
+		})
 		if err != nil {
 			return err
 		}

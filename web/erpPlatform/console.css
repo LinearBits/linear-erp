@@ -1,11 +1,25 @@
+@import '../apps/erp/styles/erp-palette.css';
+@import '../apps/erp/styles/erp-density.css';
+@import '../apps/erp/components/erpDialogs.css';
+
 .erp-platform {
+  font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
   min-inline-size: 0;
   container: erp-console / inline-size;
+}
+
+.erp-platform :where(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .erp-platform-panel > header > :where(div, form) {
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+.erp-platform-panel > header {
+  background: var(--eh-soft, var(--surface-75));
 }
 
 .erp-platform-panel > header input {
@@ -43,9 +57,9 @@
 }
 
 .erp-platform-tabs > button[aria-pressed='true'] {
-  border-block-end-color: var(--foreground, var(--text));
-  color: var(--foreground, var(--text));
-  font-weight: 500;
+  border-block-end-color: var(--eh-ink, var(--text));
+  color: var(--eh-ink, var(--text));
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -61,21 +75,17 @@
 
 .erp-platform .erp-platform-metric {
   box-shadow: none;
+  background-image: linear-gradient(to bottom, var(--eh-soft, transparent), transparent);
 }
 
 .erp-platform-figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 1px;
-  background: var(--border);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
+  gap: var(--erp-widget-gap, 0.75rem);
 }
 
 .erp-platform-figures .erp-platform-metric {
-  border: 0;
-  border-radius: 0;
+  border-radius: var(--erp-card-radius, var(--radius));
 }
 
 .erp-directory .erp-table td {
@@ -92,6 +102,7 @@
 }
 
 .erp-directory-trigger:hover {
+  color: var(--eh-ink, var(--text));
   text-decoration: underline;
   text-underline-offset: 0.125rem;
 }
@@ -109,19 +120,19 @@
 .erp-platform-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: 0.75rem;
+  gap: var(--erp-form-gap, 0.5rem);
   border-block: 1px solid var(--border);
-  padding-block: 1rem;
+  padding-block: var(--erp-form-pad, 0.75rem);
 }
 
 .erp-platform-fields dt {
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 12px);
   color: var(--text-2);
 }
 
 .erp-platform-fields dd {
   margin: 0.1875rem 0 0;
-  font-size: 0.875rem;
+  font-size: max(0.8125rem, 12px);
   font-weight: 500;
   color: var(--text);
 }

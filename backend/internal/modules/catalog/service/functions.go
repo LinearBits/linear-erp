@@ -63,7 +63,7 @@ func RegisterFunctions(registry *functions.Registry, svc Service) {
 	},
 	) (any, error) {
 		return svc.ImportVariants(ctx, req.CompanyID, req.Variants)
-	}, functions.WithPermission("product", plugincaps.ActionEdit))
+	}, functions.WithPermission("productvariant", plugincaps.ActionCreate))
 
 	functions.RegisterTyped(registry, "importProducts", func(ctx context.Context, req types.ImportProductsRequest) (any, error) {
 		return svc.ImportProducts(ctx, req)

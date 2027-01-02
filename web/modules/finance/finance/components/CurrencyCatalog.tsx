@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { PencilIcon } from 'lucide-react';
 import {
   Btn,
@@ -158,16 +158,18 @@ export function CurrencyFormSheet({
 }) {
   const toast = useToast();
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const dirty = draft !== null && initial !== null && !sameDraft(draft, initial);
   const { guard, prompt } = useUnsavedChanges(dirty);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draft) return;
+    if (!draft || submitting.current) return;
     const code = draft.code.trim().toUpperCase();
     const name = draft.name.trim();
     if (!code || !name) return;
     const decimal_places = decimalPlacesOf(draft.decimalPlaces);
+    submitting.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -189,6 +191,7 @@ export function CurrencyFormSheet({
     } catch (err) {
       toast.push(err instanceof Error ? err.message : 'Could not save currency.', 'error');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -196,8 +199,12 @@ export function CurrencyFormSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open={draft !== null}
-        onClose={() => guard(onClose)}
+        busy={saving}
+        onClose={() => {
+          if (!saving) guard(onClose);
+        }}
         title={draft?.id ? `Edit currency ${draft.code}` : 'Add currency'}
       >
         {draft && (
@@ -245,13 +252,20 @@ export function CurrencyFormSheet({
               label="Active for transactions & exchange rates"
             />
             <div className="flex justify-end gap-2 pt-2">
-              <Btn type="button" variant="ghost" onClick={() => guard(onClose)}>
+              <Btn
+                type="button"
+                variant="ghost"
+                disabled={saving}
+                onClick={() => {
+                  if (!saving) guard(onClose);
+                }}
+              >
                 Cancel
               </Btn>
               <Btn
                 type="submit"
                 variant="primary"
-                disabled={!draft.code.trim() || !draft.name.trim()}
+                disabled={saving || !draft.code.trim() || !draft.name.trim()}
                 loading={saving}
               >
                 {saving ? 'Saving…' : 'Save currency'}

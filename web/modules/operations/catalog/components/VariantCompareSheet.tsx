@@ -89,7 +89,7 @@ export function buildVariantCompareRows({
               const p = variantPrice(product, v);
               const c = variantCost(product, v);
               if (p <= 0 || c <= 0) return '—';
-              return formatPercent((p - c) / p);
+              return formatPercent(((p - c) / p) * 100);
             }),
           ),
         ]
@@ -162,6 +162,7 @@ export function VariantCompareSheet({
   return (
     <Sheet
       open={open}
+      size="xl"
       onClose={onClose}
       title={`Compare ${variants.length} variants`}
       subtitle={str(product['name']) || 'Product variants'}

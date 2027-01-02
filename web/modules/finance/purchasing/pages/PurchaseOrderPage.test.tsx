@@ -392,4 +392,68 @@ describe('PurchaseOrderPage', () => {
     expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
     expect(screen.queryByRole('form', { name: 'Add a line' })).toBeNull();
   });
+
+  it('resets manual price on variant change, blocks Infinity, and surfaces supplier price errors', async () => {
+    serve(order('add-guards', 'draft'), [toner('l1')], [
+      { id: 'v1', product_id: 'p1', name: 'Red', is_active: true },
+      { id: 'v2', product_id: 'p1', name: 'Blue', is_active: true },
+    ]);
+    api.callErpFunction.mockImplementation(async (name: string) => {
+      if (name === 'getItemUnits') return { items: [] };
+      throw new Error('price service down');
+    });
+    renderPage('add-guards');
+    const form = await screen.findByRole('form', { name: 'Add a line' });
+    fireEvent.change(within(form).getByRole('textbox', { name: 'Product' }), {
+      target: { value: 'p1' },
+    });
+    expect(await within(form).findByText('Could not load supplier prices.')).toBeTruthy();
+
+    const variant = await within(form).findByRole('combobox', { name: /variant/i });
+    fireEvent.change(variant, { target: { value: 'v1' } });
+    const priceInput = within(form).getByRole('spinbutton', { name: /unit price/i });
+    fireEvent.change(priceInput, { target: { value: '1e309' } });
+    expect(within(form).getByRole('button', { name: 'Add line' })).toHaveProperty('disabled', true);
+
+    fireEvent.change(priceInput, { target: { value: '25' } });
+    fireEvent.change(variant, { target: { value: 'v2' } });
+    expect(within(form).getByRole('spinbutton', { name: /unit price/i })).toHaveProperty(
+      'value',
+      '',
+    );
+  });
+
+  it('closes the remove confirmation dialog when line deletion fails', async () => {
+    serve(order('del-fail', 'draft'), [paper('l1'), toner('l2')]);
+    api.deleteEntity.mockRejectedValueOnce(new Error('cannot delete line'));
+    renderPage('del-fail');
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Toner' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove line' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove line' })).toBeNull());
+    expect((await screen.findByRole('alert')).textContent).toContain('cannot delete line');
+  });
+
+  it('clears unsaved line dirty state when the order reloads as non-editable', async () => {
+    const draftOrder = order('becomes-locked', 'draft');
+    let currentOrder = draftOrder;
+    serve(draftOrder, [paper('l1'), toner('l2')]);
+    api.getEntity.mockImplementation(async (entity: string, id: string) => {
+      if (entity === 'PurchaseOrder' && id === 'becomes-locked') return currentOrder;
+      throw new Error(`${entity} ${id}`);
+    });
+    api.updateEntity.mockRejectedValueOnce(new Error('already submitted'));
+    renderPage('becomes-locked');
+    const qty = await screen.findByRole('spinbutton', { name: 'Quantity of Copy paper' });
+    fireEvent.change(qty, { target: { value: '12' } });
+    const dirtyEv = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyEv);
+    expect(dirtyEv.defaultPrevented).toBe(true);
+
+    currentOrder = order('becomes-locked', 'submitted');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull());
+    const cleanEv = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cleanEv);
+    expect(cleanEv.defaultPrevented).toBe(false);
+  });
 });

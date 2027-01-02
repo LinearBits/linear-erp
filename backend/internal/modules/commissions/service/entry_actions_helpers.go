@@ -177,14 +177,18 @@ func drawerPayout(ctx context.Context, entryID string, amount float64) plugincap
 // ensureNotOwnCommission refuses approving or paying one's own commission (by
 // user, linked employee or session employee).
 func (s *Service) ensureNotOwnCommission(ctx context.Context, row map[string]any) error {
+	return s.ensureNotOwnCommissionAction(ctx, strings.TrimSpace(conv.AsString(row["employee_id"])), "you cannot approve or pay your own commission")
+}
+
+func (s *Service) ensureNotOwnCommissionAction(ctx context.Context, employeeID, msg string) error {
 	scope := tenant.FromContext(ctx)
-	employeeID := strings.TrimSpace(conv.AsString(row["employee_id"]))
+	employeeID = strings.TrimSpace(employeeID)
 	if scope.EmployeeID != "" && employeeID == strings.TrimSpace(scope.EmployeeID) {
-		return apperr.Forbidden("you cannot approve or pay your own commission")
+		return apperr.Forbidden(msg)
 	}
 	if err := s.ensureNotOwnEntry(ctx, employeeID); err != nil {
 		if apperr.IsForbidden(err) {
-			return apperr.Forbidden("you cannot approve or pay your own commission")
+			return apperr.Forbidden(msg)
 		}
 		return err
 	}

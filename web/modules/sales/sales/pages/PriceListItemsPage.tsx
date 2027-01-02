@@ -27,6 +27,7 @@ import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError, focusFirstInvalid } from '@erp/components/ErpFormError';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { firstControl, useFocusRescue } from '@erp/components/focusRescue';
 import { ErpPage } from '@erp/components/ErpPage';
 import { NoMatches, SearchField } from '@erp/components/HubParts';
@@ -335,6 +336,24 @@ function Editor({ id }: { readonly id: string }) {
         .join(' · ')}
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'pricing.resolve',
+              title: 'Pricing rule',
+            }}
+          >
+            Pricing flow
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'pricing.min_price_guard',
+              title: 'Minimum price guard',
+            }}
+          >
+            Min price guard
+          </LogicFlowButton>
           <Btn
             size="sm"
             variant="quiet"

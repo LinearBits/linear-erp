@@ -153,6 +153,7 @@ export function SendNoticeSheet({
 
   return (
     <Sheet
+      size="lg"
       open
       onClose={close}
       title={`Remind ${accountName(account)}`}

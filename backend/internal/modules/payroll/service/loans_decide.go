@@ -169,6 +169,9 @@ func (p *payrollRunPort) CancelLoan(ctx context.Context, req types.LoanRequest) 
 	return p.loanStep(ctx, req.ID, "cancel", map[string]any{"reason": reason}, func(ctx context.Context, scope tenant.Scope, loan map[string]any, decimals int) (types.LoanResult, error) {
 		switch conv.FirstString(loan, "status") {
 		case types.LoanRequested, types.LoanApproved:
+			if err := p.notForSelf(ctx, scope, loan); err != nil {
+				return types.LoanResult{}, err
+			}
 			return p.setLoanStatus(ctx, loan, types.LoanCancelled, map[string]any{"decision_note": reason})
 		case types.LoanCancelled:
 			return alreadyDone(loan), nil

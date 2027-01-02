@@ -19,7 +19,8 @@ const entityMembershipTier = "MembershipTier"
 // "" when they stay. A tier the rule does not know was given by hand: it stays
 // too, unless the rule's is a higher one.
 func ruledTier(ctx context.Context, current, answered string) string {
-	if strings.EqualFold(strings.TrimSpace(current), answered) {
+	answered = strings.TrimSpace(answered)
+	if answered == "" || strings.EqualFold(strings.TrimSpace(current), answered) {
 		return ""
 	}
 	if ruleTier(current) == defaultLoyaltyTier ||
@@ -37,6 +38,11 @@ func ruledTier(ctx context.Context, current, answered string) string {
 // points rule answered (LoyaltyEarnQuote.MovesTo). The account then refers to
 // the company's membership tier of that name, when there is one.
 func (s *DefaultService) MoveToTier(ctx context.Context, tenantID, customerID, tier string) error {
+	customerID = strings.TrimSpace(customerID)
+	tier = strings.TrimSpace(tier)
+	if customerID == "" || tier == "" {
+		return nil
+	}
 	ctx, resolved, err := resolveLoyaltyScope(ctx, tenantID)
 	if err != nil {
 		return loyaltyScopeError(ctx, "loyalty.tier_scope_resolution_failed", "move_to_tier", err)
@@ -47,7 +53,7 @@ func (s *DefaultService) MoveToTier(ctx context.Context, tenantID, customerID, t
 			return err
 		}
 		name, tierID, err := s.membershipTier(ctx, resolved.TenantID, resolved.CompanyID, tier)
-		if err != nil || strings.EqualFold(strings.TrimSpace(account.Tier), name) {
+		if err != nil || strings.TrimSpace(name) == "" || strings.EqualFold(strings.TrimSpace(account.Tier), name) {
 			return err
 		}
 		changed := map[string]any{"tier": name, "tier_id": nil}
@@ -70,6 +76,10 @@ func (s *DefaultService) MoveToTier(ctx context.Context, tenantID, customerID, t
 // membershipTier is the company's membership tier called tier, by its name or
 // code, or tier as it stands with no id.
 func (s *DefaultService) membershipTier(ctx context.Context, tenantID, companyID, tier string) (name, id string, err error) {
+	tier = strings.TrimSpace(tier)
+	if tier == "" {
+		return "", "", nil
+	}
 	filters := pagination.SkipTotal(map[string]any{"tenant_id": tenantID, "company_id": companyID, "status": "active"})
 	rows, err := pagination.ScanCapped(0, func(limit, offset int32) ([]map[string]any, error) {
 		page, _, err := s.Repo().List(ctx, entityMembershipTier, filters, limit, offset)
@@ -80,7 +90,9 @@ func (s *DefaultService) membershipTier(ctx context.Context, tenantID, companyID
 	}
 	for _, row := range rows {
 		if membershiprule.Names(row, tier) && !conv.ToBool(row["archived"]) {
-			return strings.TrimSpace(conv.AsString(row["name"])), conv.AsString(row["id"]), nil
+			if name := strings.TrimSpace(conv.AsString(row["name"])); name != "" {
+				return name, conv.AsString(row["id"]), nil
+			}
 		}
 	}
 	return tier, "", nil

@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
+import { listEntities } from '@erp-platform/api/client';
 import B2bHubPage from './B2bHubPage';
 
 interface Resource {
@@ -16,11 +17,18 @@ interface Resource {
 const state = vi.hoisted(() => ({
   hub: { data: undefined, error: null, loading: false } as Resource,
   reload: vi.fn(),
+  can: (() => true) as (perm: string) => boolean,
+  capturedKey: null as string | null,
+  capturedLoad: null as ((signal: AbortSignal) => Promise<unknown>) | null,
 }));
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: () => ({ ...state.hub, errorStatus: null, reload: state.reload }),
+  useErpResource: (key: string | null, load: (signal: AbortSignal) => Promise<unknown>) => {
+    state.capturedKey = key;
+    state.capturedLoad = load;
+    return { ...state.hub, errorStatus: null, reload: state.reload };
+  },
 }));
 vi.mock('@erp-platform/api/client', () => ({
   fetchEntitiesById: vi.fn(async () => []),
@@ -35,7 +43,7 @@ vi.mock('@erp/hooks/useRefLabels', () => ({
 }));
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
-  useErpCan: () => () => true,
+  useErpCan: () => state.can,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -122,6 +130,10 @@ afterEach(() => {
   updateErpPrefs(() => DEFAULT_ERP_PREFS);
   state.hub = { data: undefined, error: null, loading: false };
   state.reload.mockReset();
+  state.can = () => true;
+  state.capturedKey = null;
+  state.capturedLoad = null;
+  vi.mocked(listEntities).mockReset();
 });
 
 describe('B2bHubPage', () => {
@@ -308,5 +320,24 @@ describe('B2bHubPage', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
     expect(state.reload).toHaveBeenCalledOnce();
     expect(screen.queryByRole('region', { name: 'Renew next' })).toBeNull();
+  });
+
+  it('skips fetching and hides tier sections without b2btier:view, and falls back on blank row currency', async () => {
+    vi.mocked(listEntities).mockResolvedValue({ items: [], total: 0, page: 1, size: 50 });
+    state.can = (perm) => perm !== 'b2btier:view';
+    state.hub = {
+      data: {
+        ...LOADED,
+        contracts: [{ ...LOADED.contracts[0], currency: '   ' }],
+      },
+      error: null,
+      loading: false,
+    };
+    open();
+    expect(screen.queryByRole('table', { name: 'Tier pricing' })).toBeNull();
+    expect(within(screen.getByRole('list', { name: 'Contracts to renew' })).getByText('$1,000.00')).toBeTruthy();
+    await state.capturedLoad?.(new AbortController().signal);
+    const entitiesLoaded = vi.mocked(listEntities).mock.calls.map(([entity]) => entity);
+    expect(entitiesLoaded).not.toContain('B2bTier');
   });
 });

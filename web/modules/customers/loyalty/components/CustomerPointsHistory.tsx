@@ -15,6 +15,12 @@ import { CUSTOMER_LEDGER_PAGE, useCustomerLedger } from '../lib/loyaltyApi';
 import { formatPoints, ledgerSource, signedPoints, summarizeLedger } from '../lib/loyaltyHub';
 import { LEDGER_TYPES, ledgerEntryType } from '../lib/loyaltyOptions';
 
+const finiteNum = (value: unknown): number | null => {
+  if (value == null || value === '') return null;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : null;
+};
+
 const COLUMNS: readonly DataTableColumn<ErpRecord>[] = [
   {
     key: 'created_at',
@@ -32,8 +38,8 @@ const COLUMNS: readonly DataTableColumn<ErpRecord>[] = [
     header: 'Points',
     align: 'right',
     render: (row) => {
-      if (row['points'] == null) return '—';
-      const points = Number(row['points']);
+      const points = finiteNum(row['points']);
+      if (points === null) return '—';
       return (
         <span className={cn('erp-num', points > 0 ? 'text-good' : 'text-ink2')}>
           {signedPoints(points)}
@@ -45,11 +51,10 @@ const COLUMNS: readonly DataTableColumn<ErpRecord>[] = [
     key: 'balance_after',
     header: 'Balance after',
     align: 'right',
-    render: (row) => (
-      <span className="erp-num">
-        {row['balance_after'] == null ? '—' : formatPoints(Number(row['balance_after']))}
-      </span>
-    ),
+    render: (row) => {
+      const balance = finiteNum(row['balance_after']);
+      return <span className="erp-num">{balance === null ? '—' : formatPoints(balance)}</span>;
+    },
   },
 ];
 
@@ -142,8 +147,8 @@ function PointsHistory({ customerId }: { readonly customerId: string }) {
                 String(row['created_at'] ?? ''),
                 ledgerEntryType(row).label,
                 ledgerSource(row),
-                row['points'] == null ? '' : Number(row['points']),
-                row['balance_after'] == null ? '' : Number(row['balance_after']),
+                finiteNum(row['points']) ?? '',
+                finiteNum(row['balance_after']) ?? '',
               ])
             }
           />
@@ -160,7 +165,7 @@ function PointsHistory({ customerId }: { readonly customerId: string }) {
       {rows.length > 0 && (
         <p className={cn(chromeText.xs, 'py-2 text-ink3')} aria-live="polite">
           {formatCount(ledger.data?.total ?? 0)} entries
-          {rows.every((row) => row['points'] != null) &&
+          {rows.every((row) => finiteNum(row['points']) !== null) &&
             ` · Net on this page: ${signedPoints(summarizeLedger(rows).net)} points`}
         </p>
       )}

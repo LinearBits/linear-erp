@@ -85,19 +85,33 @@ export function customRoleGrants(settings: RoleSettings): GrantIndex {
       actions: [...actions],
     })),
   );
-  const areas = new Set([
-    ...base.keys(),
-    ...settings.permissions.map((p) => p.resource),
-    ...settings.never.map((n) => canonicalArea(n.resource)).filter((area) => area !== '*'),
-  ]);
+  const areas = new Set(base.keys());
+  const changes = new Map<string, { granted: Set<string>; refused: Set<string> }>();
+  const rulesFor = (area: string) => {
+    let rules = changes.get(area);
+    if (!rules) {
+      rules = { granted: new Set<string>(), refused: new Set<string>() };
+      changes.set(area, rules);
+    }
+    return rules;
+  };
+  for (const { resource, granted, action } of settings.permissions) {
+    areas.add(resource);
+    const rules = rulesFor(resource);
+    (granted ? rules.granted : rules.refused).add(action);
+  }
+  const everywhere = new Set<string>();
+  for (const { resource, action } of settings.never) {
+    const area = canonicalArea(resource);
+    if (area !== '*') areas.add(area);
+    const refused = resource === '*' ? everywhere : rulesFor(area).refused;
+    refused.add(canonicalAction(action));
+  }
   const index = new Map<string, Grant>();
   for (const area of areas) {
     const under = grantFor(base, area);
-    const own = settings.permissions.filter((p) => p.resource === area);
-    const never = settings.never
-      .filter((n) => n.resource === '*' || canonicalArea(n.resource) === area)
-      .map((n) => canonicalAction(n.action));
-    const refused = new Set([...own.filter((p) => !p.granted).map((p) => p.action), ...never]);
+    const { granted, refused } = rulesFor(area);
+    for (const action of everywhere) refused.add(action);
     if (refused.has('*')) {
       index.set(area, NONE);
       continue;
@@ -107,7 +121,7 @@ export function customRoleGrants(settings: RoleSettings): GrantIndex {
       continue;
     }
     const actions = new Set(under.all ? EVERY_ACTION : under.actions);
-    for (const p of own) if (p.granted) actions.add(p.action);
+    for (const action of granted) actions.add(action);
     for (const action of refused) actions.delete(action);
     index.set(area, { all: false, actions });
   }

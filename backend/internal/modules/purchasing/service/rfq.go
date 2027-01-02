@@ -275,14 +275,15 @@ func (h rfqHooks) normalizeRFQUpdate(ctx context.Context, id string, patch map[s
 		}
 	}
 	_, changingItems := patch["items"]
-	if changingItems && status != rfqDraft {
-		// A client that sends a sent RFQ back with, say, a new due date
-		// repeats its lines: unchanged lines are dropped, not refused.
-		if len(entitypolicy.ChangedFields(current, patch, []string{"items"})) > 0 {
+	if changingItems {
+		// A client sending a saved RFQ back repeats its lines: unchanged lines are
+		// dropped, not refused on sent or already-quoted draft RFQs.
+		if len(entitypolicy.ChangedFields(current, patch, []string{"items"})) == 0 {
+			delete(patch, "items")
+			changingItems = false
+		} else if status != rfqDraft {
 			return apperr.Validation("the lines of a sent RFQ cannot change")
 		}
-		delete(patch, "items")
-		changingItems = false
 	}
 	currency, hasCurrency := patch["currency"]
 	if hasCurrency {

@@ -70,6 +70,9 @@ const (
 	// (Settings → POS, cash_out_approval_threshold), bound to the session and
 	// the amount.
 	ActionCashOut = "cash_out"
+	// ActionTaxExemptOverride approves an order-level tax exemption at the till
+	// (bound to the cashier session), always requiring a manager PIN or approval.
+	ActionTaxExemptOverride = "tax_exempt_override"
 	// ActionRedeemGiftCard is not a manager approval: a correct gift card PIN
 	// mints it for the user who entered it, and checkout charges the card only
 	// with it (resource = the card id).
@@ -99,6 +102,7 @@ var managerApprovalActions = map[string]struct{}{
 	ActionApplyDiscount:        {},
 	ActionPettyCash:            {},
 	ActionCashOut:              {},
+	ActionTaxExemptOverride:    {},
 }
 
 // IsManagerApprovalAction reports whether action is an explicitly allowlisted

@@ -129,7 +129,7 @@ func (s *Service) Book(ctx context.Context, link string, req Request) (*Booked, 
 		}
 		var ahead, lately int
 		if err := q.QueryRow(ctx, `SELECT
-				count(*) FILTER (WHERE lower(invitee_email) = lower($3) AND status IN ('scheduled', 'confirmed') AND appointment_start > $4),
+				count(*) FILTER (WHERE lower(invitee_email) = lower($3) AND status IN ('scheduled', 'confirmed') AND appointment_start > $4 AND NOT COALESCE(archived, false) AND NOT COALESCE(voided, false)),
 				count(*) FILTER (WHERE created_at > now() - interval '1 hour')
 			FROM appointments WHERE tenant_id = $1 AND company_id = $2 AND online_request_id IS NOT NULL`,
 			scope.TenantID, scope.CompanyID, req.Email, s.deps.Now(ctx)).Scan(&ahead, &lately); err != nil {

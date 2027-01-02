@@ -220,6 +220,7 @@ function RuleValueInput({
         filter={field.refFilter}
         name={`export-filter-${rowNum}`}
         label={`Filter value ${rowNum}`}
+        aria-invalid={invalid || undefined}
         value={value}
         placeholder={`Find ${field.label.toLowerCase()}`}
         onChange={onChange}

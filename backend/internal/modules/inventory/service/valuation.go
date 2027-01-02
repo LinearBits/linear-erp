@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
@@ -64,19 +65,29 @@ func (e *InventoryValuationEngine) CalculateInventoryValuation(
 		return nil, err
 	}
 	scope := map[string]any{"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID}
-	levelFilters := map[string]any{"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID}
-	if len(req.ProductIDs) > 0 {
-		levelFilters["product_id"] = map[string]any{"$in": req.ProductIDs}
-	} else if req.ProductID != "" {
-		levelFilters["product_id"] = req.ProductID
-	}
+	baseLevelFilters := map[string]any{"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID}
 	if req.WarehouseID != "" {
-		levelFilters["warehouse_id"] = req.WarehouseID
+		baseLevelFilters["warehouse_id"] = req.WarehouseID
 	}
-	levelFilters["__fields"] = []string{"product_id", "product_variant_id", "quantity_on_hand"}
-	levels, err := listAllRows(ctx, repo, "StockLevel", levelFilters)
-	if err != nil {
-		return nil, logging.LogInfraErrorAndReturn(ctx, "inventory.valuation.list_levels_failed", "inventory.valuation", "list_levels", err)
+	baseLevelFilters["__fields"] = []string{"product_id", "product_variant_id", "quantity_on_hand"}
+	var levels []map[string]any
+	if len(req.ProductIDs) > 0 {
+		for chunk := range slices.Chunk(req.ProductIDs, valuationIDChunk) {
+			part, err := listAllRows(ctx, repo, "StockLevel", withFilter(baseLevelFilters, "product_id", map[string]any{"$in": chunk}))
+			if err != nil {
+				return nil, logging.LogInfraErrorAndReturn(ctx, "inventory.valuation.list_levels_failed", "inventory.valuation", "list_levels", err)
+			}
+			levels = append(levels, part...)
+		}
+	} else {
+		if req.ProductID != "" {
+			baseLevelFilters["product_id"] = req.ProductID
+		}
+		var err error
+		levels, err = listAllRows(ctx, repo, "StockLevel", baseLevelFilters)
+		if err != nil {
+			return nil, logging.LogInfraErrorAndReturn(ctx, "inventory.valuation.list_levels_failed", "inventory.valuation", "list_levels", err)
+		}
 	}
 	onHand := map[string]float64{}
 	var productIDs []string

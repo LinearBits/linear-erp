@@ -26,11 +26,10 @@ export function AppsPage() {
   const name = workspace?.tenantName ?? (isPersonalMode ? 'Linear ERP' : 'Company workspace');
   return (
     <ErpPage
-      size="default"
+      size="full"
       icon={LayoutGridIcon}
       eyebrow={name}
       title="Apps"
-      description="Everything in your workspace. Pick an app to open it, or pin the ones you use most."
       actions={
         settingsPath && (
           <ButtonLink

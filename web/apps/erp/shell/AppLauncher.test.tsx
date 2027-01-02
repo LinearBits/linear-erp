@@ -156,6 +156,7 @@ describe('launcherApps', () => {
     expect(practice?.exact).toEqual(['/learn/plans', '/learn']);
     expect(practice?.roots).toEqual(['/erp/practice', '/learn/plans', '/learn/map']);
     expect(practice?.screens.map((s) => s.label)).toEqual(['Home', 'Map']);
+    expect(practice?.screenCount).toBe(3);
   });
 
   it('keeps a guest out of screens behind the sign-in wall', () => {
@@ -408,6 +409,15 @@ describe('AppLauncherGrid', () => {
     ).toEqual(['Finance', 'Résumé Parser']);
   });
 
+  it('moves the Tab stop to a visible app when filtering out the focused category', () => {
+    render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    screen.getByRole('link', { name: 'Jobs' }).focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Finance' }));
+    expect(tabStops()).toEqual(['Finance']);
+    fireEvent.click(screen.getByRole('button', { name: 'Career' }));
+    expect(tabStops()).toEqual(['Jobs']);
+  });
+
   it('keeps the tiles to one Tab stop and moves between them with the arrows', () => {
     render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
     expect(tabStops()).toEqual(['Practice']);
@@ -418,6 +428,34 @@ describe('AppLauncherGrid', () => {
     expect(tabStops()).toEqual(['Jobs']);
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'End' });
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Finance' }));
+  });
+
+  it('follows the visible row when a later category fills a gap next to a lifted card', () => {
+    render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    const position = (name: string, x: number, y: number) => {
+      const link = screen.getByRole('link', { name });
+      vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(x, y, 170, 230));
+      return link;
+    };
+    const first = position('Practice', 0, 0);
+    const below = position('Jobs', 0, 270);
+    position('Résumé Parser', 180, 270);
+    const beside = position('Finance', 180, -3);
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(beside);
+    fireEvent.keyDown(beside, { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(below);
+  });
+
+  it('uses inline SVG icons on the app cards and keeps the header menu compact', () => {
+    const { container, rerender } = render(<AppLauncherGrid apps={APPS} onOpen={vi.fn()} />);
+    const finance = container.querySelector('[data-app-id="finance"]');
+    expect(finance?.querySelector('svg.erp-app-card__icon[aria-hidden="true"]')).toBeTruthy();
+    expect(container.querySelector('.erp-app-card [data-sheet]')).toBeNull();
+    rerender(<AppLauncherGrid apps={APPS} variant="menu" onOpen={vi.fn()} />);
+    expect(container.querySelector('.erp-app-card__icon, [data-app-art]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Finance' })).toBeTruthy();
   });
 
   it('links to app availability without promising the plan includes every app', () => {

@@ -96,6 +96,17 @@ describe('a cashier whose last working day is set', () => {
     }
     vi.restoreAllMocks();
   });
+
+  it('locks Quick PIN after five wrong guesses without locking out named cashiers and updates roleTier', async () => {
+    await rememberCashier(TILL, signIn('mona'), cashier('mona'), '4821');
+    for (let i = 0; i < 5; i += 1) {
+      await expect(unlockOffline(TILL, { pin: '0000' })).rejects.toMatchObject({ status: 401 });
+    }
+    await expect(unlockOffline(TILL, { pin: '4821' })).rejects.toMatchObject({ status: 423 });
+    await forgetCashiers(TILL, [{ ...cashier('mona'), roleTier: 'supervisor' }]);
+    const named = await unlockOffline(TILL, { pin: '4821', userId: 'mona' });
+    expect(named.roleTier).toBe('supervisor');
+  });
 });
 
 describe('what a till keeps of its setup', () => {

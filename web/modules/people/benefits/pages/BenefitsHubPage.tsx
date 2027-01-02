@@ -127,7 +127,7 @@ export default function BenefitsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={HeartHandshakeIcon}
       eyebrow="Benefits"
       title="Benefits hub"
@@ -257,7 +257,7 @@ export default function BenefitsHubPage() {
               <EnrollmentMix
                 summary={summary}
                 ready={ready}
-                canEnroll={can('benefit_enrollments:create')}
+                canEnroll={activePlans > 0 && can('benefit_enrollments:create')}
               />
             }
           >

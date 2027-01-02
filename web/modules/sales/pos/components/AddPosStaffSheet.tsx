@@ -1,16 +1,17 @@
-import { useId, useState, type FormEvent } from 'react';
-import { Btn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { useId, useMemo, useState, type FormEvent } from 'react';
+import { Btn, DialogTemplateRail, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { posPinProblem } from '@erp/kit/posPin';
 import { useErpRole } from '@erp/hooks/useErpSession';
 import { useEdited } from '@erp/hooks/useEdited';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { RefPicker } from '@erp/components/RefPicker';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { errorText } from '../lib/errors';
 import { addTillStaff } from '../lib/posRegisterApi';
 import { grantableTillRoles } from '../lib/tillStaff';
 import { NO_PIN, PinFields, PlaceFields, TillRoleField, type PlaceDraft } from './TillStaffFields';
+import { TILL_STAFF_PRESETS, tillStaffRailItems } from './tillStaffPresets';
 
 type Who = 'new' | 'employee';
 
@@ -37,6 +38,8 @@ export function AddPosStaffSheet({
   const [fullName, setFullName] = useState('');
   const [employeeId, setEmployeeId] = useState(asked);
   const [role, setRole] = useState('cashier');
+  const [presetId, setPresetId] = useState<string | null>('front-cashier');
+  const railItems = useMemo(() => tillStaffRailItems(roles.map((r) => r.value)), [roles]);
   const [pin, setPin] = useState(NO_PIN);
   const [badgeId, setBadgeId] = useState('');
   const [places, setPlaces] = useState(EVERYWHERE);
@@ -75,16 +78,35 @@ export function AddPosStaffSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="large"
+      hue="emerald"
       onClose={onClose}
       dirty={dirty}
       busy={busy}
       title="Add till staff"
       subtitle="They open a paired till with their PIN or badge. Tell them the PIN in person."
+      sideRailOpen={railItems.length > 0}
+      sideRail={
+        railItems.length > 0 ? (
+          <DialogTemplateRail
+            title="Till role templates"
+            items={railItems}
+            activeId={presetId}
+            onSelect={(item) => {
+              const p = TILL_STAFF_PRESETS.find((x) => x.id === item.id);
+              if (!p) return;
+              setPresetId(p.id);
+              setRole(p.posRole);
+              if (!badgeId.trim()) setBadgeId(p.badgePrefix);
+            }}
+          />
+        ) : undefined
+      }
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!ready}>
             {busy ? 'Adding…' : 'Add to the till'}
           </Btn>
@@ -146,6 +168,6 @@ export function AddPosStaffSheet({
         <PlaceFields draft={places} onChange={setPlaces} />
         {error && <ErpFormError>{error}</ErpFormError>}
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }

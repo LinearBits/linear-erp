@@ -1,11 +1,62 @@
 package postgres
 
 import (
+	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/LinearBits/linear-erp/internal/platform/store"
 )
+
+func TestListFiltersContinueExistingBinds(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		op   string
+		want string
+	}{
+		{"in", "sku IN ($99, $100)"},
+		{"notin", "sku NOT IN ($99, $100)"},
+		{"not_in", "sku NOT IN ($99, $100)"},
+		{"NIN", "sku NOT IN ($99, $100)"},
+	} {
+		t.Run(test.op, func(t *testing.T) {
+			where, args := appendSafeFilterClauses(nil, make([]any, 98), []store.FilterOption{
+				{Field: "sku", Op: test.op, Value: []string{"one", "two"}},
+			})
+			if len(where) != 1 || where[0] != test.want || !reflect.DeepEqual(args[98:], []any{"one", "two"}) {
+				t.Fatalf("clauses %v and arguments %v", where, args)
+			}
+		})
+	}
+}
+
+func TestEmptyListFilters(t *testing.T) {
+	t.Parallel()
+	where, args := appendSafeFilterClauses(nil, nil, []store.FilterOption{
+		{Field: "sku", Op: "not_in", Value: []string{}},
+		{Field: "sku", Op: "in", Value: []int{}},
+	})
+	if len(where) != 1 || where[0] != "FALSE" || len(args) != 0 {
+		t.Fatalf("clauses %v and arguments %v", where, args)
+	}
+}
+
+func BenchmarkFilterLists(b *testing.B) {
+	for _, size := range []int{3, 500, 750} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			ids := make([]string, size)
+			for i := range ids {
+				ids[i] = strconv.Itoa(i)
+			}
+			filters := []store.FilterOption{{Field: "customer_id", Op: "in", Value: ids}}
+			b.ReportAllocs()
+			for b.Loop() {
+				appendSafeFilterClauses(nil, nil, filters)
+			}
+		})
+	}
+}
 
 // A list longer than 500 values used to be cut to its first 500: "in" lost
 // rows and "not_in" returned rows the caller had excluded.

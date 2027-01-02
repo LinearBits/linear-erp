@@ -22,11 +22,13 @@ import {
 import { useAuth } from '@/platform/session/authContext';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
+import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpGrid, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { ReviewQueue } from '@erp/components/ReviewQueue';
 import { useScreenPref, useViewMode } from '@erp/hooks/useScreenPref';
@@ -361,6 +363,7 @@ export default function TillApprovalsPage() {
   const status = useRef<HTMLParagraphElement>(null);
   /** The decided card leaves the list; focus goes to the waiting count, which says what is left. */
   const decided = () => {
+    invalidateErpResources('entity:ApprovalWorkflow:');
     if (status.current) focusLanding(status.current);
     reload();
   };
@@ -396,6 +399,20 @@ export default function TillApprovalsPage() {
       description="What cashiers asked a manager for at the till. Approving sends it to that till alone, for exactly the amount shown."
       actions={
         <>
+          <LogicFlowButton
+            target={{ kind: 'rule', id: 'pos.overring.policy', title: 'POS overring policy' }}
+          >
+            Overring policy
+          </LogicFlowButton>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'sales.discount_approval',
+              title: 'Discount approval policy',
+            }}
+          >
+            Discount rule
+          </LogicFlowButton>
           <RecordAutomationBar entity="Sale" />
           <RefreshButton
             loading={requests.loading}
@@ -405,7 +422,7 @@ export default function TillApprovalsPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         <ErpToolbar
           label="Till request options"
           sticky

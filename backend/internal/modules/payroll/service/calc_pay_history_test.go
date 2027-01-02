@@ -145,3 +145,34 @@ func TestUnpaidLeaveCostsTheSalaryOfItsDay(t *testing.T) {
 		t.Fatalf("unpaid leave = %v, want 220", got.UnpaidLeaveDeduction)
 	}
 }
+
+func TestHourlyToSalariedPaidDaysOffOnlyPaysBothAndMarksMixedHourly(t *testing.T) {
+	june := mustPeriod(t, "2026-06-01", "2026-06-30")
+	inputs := payrollInputs{
+		decimals: 2,
+		daysOff: daysOff{pay: map[string][]dayOff{
+			"e1": {{kind: paidDayLeave, requestID: "l1", day: date(t, "2026-06-05"), hours: 8}},
+		}},
+	}
+	got := previewDated(t, segmentedEmployee(nil, paySegment{pay: hourlyAt(20)}, paySegment{from: date(t, "2026-06-16"), pay: salaryOf(3000)}), inputs, june)
+	if got.Base != 1500 || got.Gross != 1660 || got.Hourly == nil || !*got.Hourly {
+		t.Fatalf("hourly->salaried days-off only = %+v, want base=1500 gross=1660 is_hourly=true", got)
+	}
+}
+
+func TestHourlyReceivesPriorSalariedUnpaidLeaveRefund(t *testing.T) {
+	june := mustPeriod(t, "2026-06-01", "2026-06-30")
+	inputs := payrollInputs{
+		decimals: 2,
+		worked:   map[string][]workedHours{"e1": {{day: date(t, "2026-06-10"), hours: 10, multiplier: 1}}},
+		unpaidLeave: approvedLeave{
+			deducted: map[string]map[time.Time]deductedLeaveDay{
+				"e1": {date(t, "2026-05-10"): {id: "ld-1", amount: 100, reason: dayUnpaidLeave}},
+			},
+		},
+	}
+	got := previewDated(t, segmentedEmployee(nil, paySegment{pay: hourlyAt(20)}), inputs, june)
+	if got.Base != 200 || got.Gross != 300 || len(got.RefundedLeaveDays) != 1 || got.RefundedLeaveDays[0] != "ld-1" {
+		t.Fatalf("hourly refund = %+v, want base=200 gross=300 refunded=[ld-1]", got)
+	}
+}

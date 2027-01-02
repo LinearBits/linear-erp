@@ -131,3 +131,33 @@ func (r *failingRevisionRepo) Create(ctx context.Context, entity string, payload
 	}
 	return r.MockEntityRepository.Create(ctx, entity, payload)
 }
+
+func TestRollback_AcceptsStringEncodedPreviousData(t *testing.T) {
+	baseRepo := testutil.NewMockEntityRepository()
+	svc := NewCRUDService(
+		EntityConfig{EntityName: "TestEntity", Module: "test", EnableRevision: true},
+		NewCRUDPort(baseRepo), nil, nil, testutil.BusOutbox{}, testutil.NoOpTxManager{},
+	)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "u1",
+	})
+	baseRepo.Seed("TestEntity", map[string]any{
+		"id": "e1", "name": "updated", "tenant_id": "t1", "company_id": "c1",
+	})
+	baseRepo.Seed("entity_revisions", map[string]any{
+		"id":            "rev-1",
+		"entity_name":   "TestEntity",
+		"entity_id":     "e1",
+		"previous_data": `{"name":"initial"}`,
+		"tenant_id":     "t1",
+		"company_id":    "c1",
+	})
+
+	out, err := svc.Rollback(ctx, "rev-1")
+	if err != nil {
+		t.Fatalf("Rollback with string previous_data failed: %v", err)
+	}
+	if out["name"] != "initial" {
+		t.Fatalf("name = %v, want initial", out["name"])
+	}
+}

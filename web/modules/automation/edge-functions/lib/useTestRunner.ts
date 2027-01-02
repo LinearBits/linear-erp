@@ -102,16 +102,16 @@ export function useTestRunner() {
       const failure = scriptError(res);
       if (failure) {
         logRun(false, failure, true);
-        toast.push(failure, 'error');
+        if (token === shownRun.current) toast.push(failure, 'error');
       } else {
         const durationMs = logRun(true, resultText(res, true).slice(0, 140), true);
-        toast.push(`Executed in ${formatCount(durationMs)} ms`, 'success');
+        if (token === shownRun.current) toast.push(`Executed in ${formatCount(durationMs)} ms`, 'success');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Execution failed';
       show({ error: message });
       logRun(false, message, true);
-      toast.push(message, 'error');
+      if (token === shownRun.current) toast.push(message, 'error');
     } finally {
       inFlight.current = false;
       setRunning(false);

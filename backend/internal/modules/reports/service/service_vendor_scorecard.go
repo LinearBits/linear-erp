@@ -125,6 +125,9 @@ func (s *DefaultReportService) GetVendorScorecards(ctx context.Context, req Vend
 	if err != nil {
 		return nil, err
 	}
+	if resolved.CompanyID == "" {
+		return nil, apperr.Validation("company_id is required")
+	}
 	loc := s.companyLocation(ctx, resolved.CompanyID)
 	today := calendarDay(time.Now(), loc)
 	// The window is days long with today its last day.

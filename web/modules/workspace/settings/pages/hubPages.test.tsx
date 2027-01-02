@@ -10,6 +10,7 @@ import type { TenantApp } from '../lib/apps';
 
 const failing = new Set<string>();
 const refused = new Set<string>();
+const loadingKeys = new Set<string>();
 let canManageApps = true;
 let seesWorkflows = false;
 vi.mock('@erp/components/automationAccess', async (importOriginal) => ({
@@ -82,7 +83,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       data: name && !failed ? ANSWERS[name] : undefined,
       error: failed ? 'Offline' : null,
       errorStatus: name !== undefined && refused.has(name) ? 403 : null,
-      loading: false,
+      loading: name !== undefined && loadingKeys.has(name),
       reload: vi.fn(),
       updatedAt: name && !failed ? Date.now() - 180_000 : null,
     };
@@ -130,6 +131,11 @@ vi.mock('@erp/hooks/useErpConfiguration', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpConfiguration')>()),
   useErpConfiguration: () => ({
     apps: configurationApps,
+    appPresentation: (id: string) => {
+      if (id === 'sales' || id === 'pos') return { id, category: 'Sales' };
+      if (id === 'loyalty') return { id, category: 'Customers' };
+      return undefined;
+    },
     appPath: (id: string) => `/erp/settings/configure/${id}`,
     canOpen: (href: string) => !inaccessibleSettingsRoutes.has(href),
   }),
@@ -163,6 +169,7 @@ afterEach(() => {
   cleanup();
   failing.clear();
   refused.clear();
+  loadingKeys.clear();
   inaccessibleSettingsRoutes.clear();
   configurationApps = [];
   canManageApps = true;
@@ -422,6 +429,20 @@ describe('GettingStartedPage', () => {
 });
 
 describe('AppsPage', () => {
+  it('groups cards by category inside each status and keeps uncategorized apps accessible', () => {
+    renderAt('/erp/settings/apps', <AppsPage />);
+    const installed = within(screen.getByRole('list', { name: 'Installed' }));
+    const sales = within(installed.getByRole('list', { name: 'Sales' }));
+    expect(sales.getAllByRole('listitem')).toHaveLength(2);
+    const customers = within(screen.getByRole('list', { name: 'Customers' }));
+    expect(customers.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+    const other = within(screen.getByRole('list', { name: 'Other' }));
+    expect(other.getByText('Payroll')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.queryByRole('list', { name: 'Customers' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Activate Loyalty' })).toBeTruthy();
+  });
+
   it('filters beta and configurable apps using only accessible configuration links', () => {
     inaccessibleSettingsRoutes.add('/erp/settings/configure/pos');
     renderAt('/erp/settings/apps?kind=beta', <AppsPage />);
@@ -544,5 +565,32 @@ describe('AppsPage', () => {
     expect(screen.getByRole('link', { name: 'Configure Point of sale' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Deactivate Point of sale' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Activate Loyalty' })).toBeNull();
+  });
+
+  it('keeps deactivation confirmation open across background refreshes but closes on error', () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate Point of sale' }));
+    expect(screen.getByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeTruthy();
+
+    loadingKeys.add('settings:apps');
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeTruthy();
+
+    loadingKeys.delete('settings:apps');
+    failing.add('settings:apps');
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeNull();
   });
 });

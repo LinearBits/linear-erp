@@ -30,6 +30,7 @@ interface SaleInHand {
   readonly customerName: string;
   readonly total: number;
   readonly couponCode?: string | undefined;
+  readonly note?: string | undefined;
   readonly exchangeCredit?: ParkedExchangeCredit | null | undefined;
   readonly table?: ParkedTable | null | undefined;
   readonly ticketIds?: readonly string[] | undefined;
@@ -81,6 +82,7 @@ export function useSaleParking({
     lines: sale.lines,
     discount: sale.discount,
     ...(sale.couponCode?.trim() ? { couponCode: sale.couponCode.trim() } : {}),
+    ...(sale.note?.trim() ? { note: sale.note.trim() } : {}),
     ...(sale.exchangeCredit ? { exchangeCredit: sale.exchangeCredit } : {}),
     ...(sale.table ? { table: sale.table } : {}),
     ...(sale.ticketIds && sale.ticketIds.length > 0 ? { ticketIds: sale.ticketIds } : {}),

@@ -2,7 +2,7 @@ import { IdCardIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { formatDate, formatList } from '@erp/kit/format';
 import { useErpCompany } from '@erp/hooks/useErpSession';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { latestBirthDate } from '../lib/ageCheck';
 import { businessDay } from '../lib/endOfDay';
 import type { useAgeCheck } from './useAgeCheck';
@@ -25,8 +25,10 @@ export function AgeCheckSheet({
   const zone = useErpCompany()?.timezone;
   const born = formatDate(latestBirthDate(minAge, businessDay(new Date(), zone)));
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={onClose}
       title={`Is the buyer ${minAge} or older?`}
       subtitle={formatList([...new Set(items)])}
@@ -56,7 +58,7 @@ export function AgeCheckSheet({
           the order before payment.
         </p>
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }
 

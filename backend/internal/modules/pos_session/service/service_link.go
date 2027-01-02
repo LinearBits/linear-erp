@@ -119,23 +119,9 @@ func (s *service) GenerateDeviceLink(
 		return nil, apperr.BadRequest(fmt.Sprintf("unsupported method: %s", req.Method))
 	}
 
-	// The link lives in Redis; its record event is published first so a
-	// link is never handed out without one.
-	if err := s.inTx(ctx, func(txCtx context.Context) error {
-		return s.publishRecordEvent(txCtx, tenantID, recordEvent{
-			eventType: events.EntityCreated, entityType: recordPosDeviceLink, id: linkID, companyID: companyID,
-			change: events.RecordCreated, newStatus: "pending",
-			payload: map[string]any{
-				"register_id": link.RegisterID,
-				"label":       link.Label,
-				"method":      string(link.Method),
-				"expires_at":  link.ExpiresAt,
-			},
-		})
-	}); err != nil {
-		return nil, logPOSSessionError(ctx, "pos_session.device_link.publish_failed", "generate_device_link", "publish_record_event", err,
-			slog.String("link_id", linkID))
-	}
+	// Persist the ephemeral link first so a failing store never leaves an
+	// orphan EntityCreated outbox event behind; roll back the stored link if
+	// publishing the event fails.
 	err = s.linkStore.Put(ctx, link, linkTTL)
 	// A numeric code another live link holds is drawn again.
 	for retry := 0; errors.Is(err, repository.ErrNumericCodeInUse) && retry < maxNumericCodeRetries; retry++ {
@@ -155,6 +141,22 @@ func (s *service) GenerateDeviceLink(
 			slog.String("method", string(req.Method)),
 		)
 		return nil, fmt.Errorf("store pending link: %w", err)
+	}
+	if err := s.inTx(ctx, func(txCtx context.Context) error {
+		return s.publishRecordEvent(txCtx, tenantID, recordEvent{
+			eventType: events.EntityCreated, entityType: recordPosDeviceLink, id: linkID, companyID: companyID,
+			change: events.RecordCreated, newStatus: "pending",
+			payload: map[string]any{
+				"register_id": link.RegisterID,
+				"label":       link.Label,
+				"method":      string(link.Method),
+				"expires_at":  link.ExpiresAt,
+			},
+		})
+	}); err != nil {
+		_, _ = s.linkStore.RemoveLink(ctx, link)
+		return nil, logPOSSessionError(ctx, "pos_session.device_link.publish_failed", "generate_device_link", "publish_record_event", err,
+			slog.String("link_id", linkID))
 	}
 
 	// Audit.
@@ -185,11 +187,10 @@ func (s *service) ClaimDeviceLink(
 ) (*types.DeviceLinkClaimResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.service.ClaimDeviceLink")
 	defer span.End()
-	rawToken := strings.TrimSpace(req.PairingToken)
+	rawToken := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(req.PairingToken), "lb-pair:"))
 	if rawToken == "" {
 		return nil, apperr.BadRequest("pairing_token is required")
 	}
-	rawToken = strings.TrimPrefix(rawToken, "lb-pair:")
 	if !s.hasSessionBackend() {
 		return nil, apperr.ServiceUnavailable("POS session backend offline")
 	}
@@ -350,7 +351,10 @@ func (s *service) RevokeDeviceLink(ctx context.Context, tenantID string, req typ
 	if link.Claimed {
 		return apperr.Conflict("pairing code was already used — unpair the terminal from the device list instead")
 	}
-	found, err := s.linkStore.RemoveByLinkID(ctx, req.LinkID)
+	found, err := s.linkStore.RemoveUnclaimedByLinkID(ctx, tenantID, req.LinkID)
+	if errors.Is(err, repository.ErrLinkAlreadyClaimed) {
+		return apperr.Conflict("pairing code was already used — unpair the terminal from the device list instead")
+	}
 	if err != nil {
 		return logPOSSessionError(
 			ctx, "pos_session.device_link.remove_failed", "revoke_device_link", "remove_link", err,

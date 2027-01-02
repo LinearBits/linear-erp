@@ -72,6 +72,8 @@ export type ScanMatch =
   /** The serial number of a unit that is not in stock. */
   | { readonly kind: 'serial_out'; readonly serial: string; readonly status: string }
   | { readonly kind: 'customer'; readonly customerId: string; readonly label: string }
+  | { readonly kind: 'sale'; readonly saleId: string; readonly label: string }
+  | { readonly kind: 'invoice'; readonly invoiceId: string; readonly label: string }
   | { readonly kind: 'giftcard'; readonly code: string }
   | { readonly kind: 'coupon'; readonly code: string }
   | { readonly kind: 'none' };
@@ -181,6 +183,22 @@ export function scanMatchOf(response: unknown, code: string): ScanMatch {
   if (rows.some((m) => m['entityType'] === 'giftcard')) return { kind: 'giftcard', code };
   const coupon = rows.find((m) => m['entityType'] === 'coupon');
   if (coupon) return { kind: 'coupon', code: String(coupon['label'] ?? code).trim() || code };
+  const sale = rows.find((m) => m['entityType'] === 'sale');
+  if (sale && typeof sale['entityId'] === 'string') {
+    return {
+      kind: 'sale',
+      saleId: sale['entityId'],
+      label: String(sale['label'] ?? code).trim() || code,
+    };
+  }
+  const invoice = rows.find((m) => m['entityType'] === 'invoice');
+  if (invoice && typeof invoice['entityId'] === 'string') {
+    return {
+      kind: 'invoice',
+      invoiceId: invoice['entityId'],
+      label: String(invoice['label'] ?? code).trim() || code,
+    };
+  }
   return { kind: 'none' };
 }
 

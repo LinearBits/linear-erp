@@ -39,16 +39,17 @@ Data from the add-ons is embedded in `internal/platform/localepack/egypt.json` a
 
 Every module is a plugin with a manifest. The manifest names its permissions, entities, events and the capabilities it shares. The names and descriptions below come from those manifests.
 
-A workspace does not see all of them at first. The policy is in [`shop_modules.go`](internal/platform/pluginkit/shop_modules.go):
+Every installed module starts enabled for every workspace member. Roles still determine what each member can see and do. The policy is in [`shop_modules.go`](internal/platform/pluginkit/shop_modules.go):
 
 | State in a new workspace | Modules |
 | --- | --- |
 | Always on | `customers`, `finance`, `hr`, `inventory`, `pos`, `purchasing`, `receiving`, `reports`, `returns`, `sales`, `tax`, `workflow` |
 | Always on, as built-in services | `ai`, `apikeys`, `attachments`, `auth`, `billing`, `catalog`, `dashboard`, `edge_functions`, `export`, `invitations`, `observability`, `platformadmin`, `pos_session`, `system`, `templates`, `vendors`, `webhooks` |
-| On, and can be turned off | `collaboration`, `knowledge`, `payroll` |
-| Off until someone turns them on | The rest |
+| On by default, can be turned off | All other installed apps |
 
-`TENANT_TOGGLEABLE_PLUGINS` controls which optional modules a workspace administrator may turn on. Platform administrators are not limited by it.
+Workspace creation selects all optional apps for every industry. When a caller supplies `enabled_modules`, it selects exactly those optional apps. An empty list turns them all off. A company inherits the workspace selection until it saves its own override. Existing switches, suspended subscriptions and expired trials retain their states.
+
+`TENANT_TOGGLEABLE_PLUGINS` controls which additional apps a workspace administrator may re-enable beyond the shop edition and the workspace plan. Platform administrators are exempt.
 
 ### Platform kernel
 

@@ -165,6 +165,7 @@ export function CardSheet({
   useEffect(() => {
     rescueFocus(heroRef);
   }, [status.value]);
+  const disabled = busy || Boolean(stale);
   return (
     <Sheet
       open
@@ -175,7 +176,7 @@ export function CardSheet({
         mayEdit && (
           <>
             {canCancel(card) && (
-              <Btn variant="danger" onClick={onCancelCard} disabled={busy}>
+              <Btn variant="danger" onClick={onCancelCard} disabled={disabled}>
                 Cancel card
               </Btn>
             )}
@@ -184,7 +185,7 @@ export function CardSheet({
                 variant="ghost"
                 icon={<ReplaceIcon className="size-3.5" />}
                 onClick={onReplaceCard}
-                disabled={busy}
+                disabled={disabled}
                 aria-describedby={keepsValue ? noteId : undefined}
               >
                 Replace card
@@ -195,13 +196,13 @@ export function CardSheet({
                 variant="ghost"
                 icon={<KeyRoundIcon className="size-3.5" />}
                 onClick={onResetPin}
-                disabled={busy}
+                disabled={disabled}
               >
                 Reset PIN
               </Btn>
             )}
             {canTopUp(card) && (
-              <Btn variant="primary" onClick={onTopUp} disabled={busy}>
+              <Btn variant="primary" onClick={onTopUp} disabled={disabled}>
                 Top up
               </Btn>
             )}
@@ -267,7 +268,7 @@ export function CardSheet({
           </Row>
           <Row label="Issued">{formatDay(card['issued_date'] ?? card['created_at'])}</Row>
           <Row label="Expires">
-            <ExpiryField card={card} mayEdit={mayEdit && !busy} currency={ownCurrency} />
+            <ExpiryField card={card} mayEdit={mayEdit && !disabled} currency={ownCurrency} />
           </Row>
           <Row label="Currency">{ownCurrency || '—'}</Row>
           <Row label="Issued by">{String(card['issued_by'] ?? '') || '—'}</Row>

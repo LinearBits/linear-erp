@@ -126,6 +126,7 @@ type budgetStore interface {
 func (s *Service) CheckBudget(ctx context.Context, req plugincaps.BudgetCheckRequest) (plugincaps.BudgetCheckResult, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service.CheckBudget")
 	defer span.End()
+	tenant.BackfillScope(ctx, &req.TenantID, &req.CompanyID)
 	var alerts []budgetAlert
 	res, err := checkBudget(ctx, s.store, req, func(a budgetAlert) { alerts = append(alerts, a) })
 	if err != nil {
@@ -376,8 +377,8 @@ func checkBudget(ctx context.Context, store budgetStore, req plugincaps.BudgetCh
 			continue
 		}
 
-		warnAt := line.Amount * policy.warningRatio
-		if warnAt > 0 && committed < warnAt && committed+req.Amount >= warnAt && policy.action != overageAllow {
+		warnMinor := money.ToMinor(money.Round(line.Amount*policy.warningRatio, decimals), decimals)
+		if warnMinor > 0 && money.ToMinor(committed, decimals) < warnMinor && money.ToMinor(committed+req.Amount, decimals) >= warnMinor && policy.action != overageAllow {
 			alert(budgetAlert{Type: events.BudgetWarning, Line: line, Committed: committed, Amount: req.Amount})
 		}
 		if line.Amount <= 0 {

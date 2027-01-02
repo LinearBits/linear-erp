@@ -37,6 +37,7 @@ export function useScanToSale({
   onItem,
   onCustomer,
   onCoupon,
+  onSale,
   onScanned,
 }: {
   readonly enabled: boolean;
@@ -50,6 +51,8 @@ export function useScanToSale({
   readonly onItem: (item: ScannedItem) => void;
   readonly onCustomer: (customerId: string) => void;
   readonly onCoupon?: ((code: string) => void) | undefined;
+  /** Opened when a printed receipt barcode is scanned at the till. */
+  readonly onSale?: ((saleId: string) => void) | undefined;
   /** Every scan, before it is looked up (clears a code the scanner typed into a field). */
   readonly onScanned: () => void;
 }): {
@@ -164,6 +167,15 @@ export function useScanToSale({
         }
       } else if (match.kind === 'giftcard') {
         toast.push('A gift card: take payment and choose Gift card to redeem it.', 'info');
+      } else if (match.kind === 'sale') {
+        if (onSale) {
+          onSale(match.saleId);
+          toast.push(`Opened receipt ${match.label}`, 'info');
+        } else {
+          toast.push(`Receipt scanned: ${match.label}`, 'info');
+        }
+      } else if (match.kind === 'invoice') {
+        toast.push(`Invoice scanned: ${match.label}`, 'info');
       } else {
         if (quietMiss()) return false;
         toast.push(`Nothing has the code ${code}.`, 'warn');

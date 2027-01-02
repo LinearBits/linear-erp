@@ -1506,18 +1506,44 @@ describe('Device pairing', () => {
     );
     expect(document.activeElement).toBe(left);
   });
+
+  it('keeps the Unpair confirm open when the device list reloads with new row references', () => {
+    const dev = (label: string) => ({
+      device_id: 'dev-1',
+      register_id: 'reg-1',
+      label,
+      status: 'active',
+      bound_at: NOW - 86_400_000,
+      last_seen_at: NOW - 60_000,
+    });
+    state.reads.set('pos:devices', { data: [dev('Counter iPad')] });
+    state.reads.set('pos:users', { data: [] });
+    const view = show(<DevicesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Unpair' }));
+    expect(screen.getByRole('alertdialog', { name: 'Unpair this terminal?' })).toBeTruthy();
+    state.reads.set('pos:devices', { data: [dev('Counter iPad')] });
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <DevicesPage />
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alertdialog', { name: 'Unpair this terminal?' })).toBeTruthy();
+  });
 });
 
 describe('Sell', () => {
-  it('asks for an open till before ringing up', async () => {
+  it('auto-launches a sole open till and lets cashiers switch via the Till launcher dialog', async () => {
     state.reads.set('entity:CashierSession:pos-open', {
       data: { items: [SESSION], total: 1 },
     });
     show(<SellPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'Front till · S-001 · Omar' }));
-    expect(search()).toBe('?till=sess-1');
+    await waitFor(() => expect(search()).toBe('?till=sess-1'));
     expect(screen.getByRole('region', { name: 'Products' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Sale' }).textContent).toMatch(/The cart is empty/);
+    const body = screen.getByRole('region', { name: 'Products' }).parentElement!;
+    expect(body.firstElementChild?.className).toContain('pos-register__order');
+    expect(body.lastElementChild?.className).toContain('pos-register__products');
     expect(screen.getByRole('heading', { level: 1, name: 'Front till' })).toBeTruthy();
     expect(document.documentElement.dataset['posRegister']).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Order 0' }));
@@ -1535,6 +1561,24 @@ describe('Sell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Leave the register' }));
     expect(search()).toBe('');
     expect(document.documentElement.dataset['posRegister']).toBeUndefined();
+    expect(screen.getByRole('dialog', { name: 'Till launcher' })).toBeTruthy();
+  });
+
+  it('shows the centered Till launcher dialog when multiple tills are open', () => {
+    state.reads.set('entity:CashierSession:pos-open', {
+      data: {
+        items: [
+          SESSION,
+          { ...SESSION, id: 'sess-2', register_id: 'reg-2', register_name: 'Back till', session_number: 'S-002' },
+        ],
+        total: 2,
+      },
+    });
+    show(<SellPage />);
+    const dialog = screen.getByRole('dialog', { name: 'Till launcher' });
+    expect(dialog).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: /Back till/ }));
+    expect(search()).toBe('?till=sess-2');
   });
 
   it('does not put a paired terminal back on the till it just left', () => {

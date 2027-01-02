@@ -98,4 +98,22 @@ describe('RemitSheet', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('disables form inputs while submitting', () => {
+    render(
+      <RemitSheet
+        remitting={{ id: 'rem-1', liability: 'income_tax' }}
+        outstanding={250}
+        currency="USD"
+        busy
+        onBusy={vi.fn()}
+        onClose={vi.fn()}
+        onRemitted={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText(/^Amount/) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/^Paid from/) as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/^Payment date/) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/^Payment reference/) as HTMLInputElement).disabled).toBe(true);
+  });
 });

@@ -205,4 +205,35 @@ describe('parked bookings', () => {
       bookingPrice: 45,
     });
   });
+
+  it('preserves ad-hoc custom open-price items and order notes across reload/park', () => {
+    const stored = JSON.stringify([
+      {
+        ...local,
+        note: 'Deliver before 5 PM',
+        lines: [
+          {
+            key: 'custom:1',
+            productId: '',
+            name: 'Delivery fee',
+            quantity: 1,
+            listPrice: 15,
+            tax: null,
+            isCustom: true,
+            taxable: true,
+          },
+        ],
+      },
+    ]);
+    const [cart] = parseParked(stored, 'r1');
+    expect(cart?.note).toBe('Deliver before 5 PM');
+    expect(cart?.lines[0]).toMatchObject({
+      key: 'custom:1',
+      name: 'Delivery fee',
+      quantity: 1,
+      listPrice: 15,
+      isCustom: true,
+      taxable: true,
+    });
+  });
 });

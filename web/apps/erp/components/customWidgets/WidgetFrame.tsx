@@ -1,6 +1,7 @@
 import { useId, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
+import type { ModuleHue } from '@linearbits/sdk';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { PanelBoundary } from '@erp/components/PanelBoundary';
 import { SeeAll } from '@erp/components/CommerceBlocks';
@@ -23,7 +24,7 @@ export function WidgetBoardGrid({
       <div
         {...rest}
         className={cn(
-          'grid min-w-0 grid-cols-1 gap-[var(--erp-gap,0.5rem)] @min-[40rem]/dashboard:grid-cols-2 @min-[64rem]/dashboard:grid-cols-3',
+          'grid min-w-0 grid-cols-1 gap-3 @min-[40rem]/dashboard:grid-cols-2 @min-[64rem]/dashboard:grid-cols-3',
           className,
         )}
       >
@@ -65,6 +66,7 @@ export function WidgetBoundary({
 /** A dashboard widget: a hued icon chip, a title, an optional drill-down, and the body. */
 export function WidgetFrame({
   icon: Icon,
+  hue,
   title,
   span,
   meta,
@@ -74,6 +76,7 @@ export function WidgetFrame({
   level = 2,
 }: {
   readonly icon: LucideIcon;
+  readonly hue?: ModuleHue | undefined;
   readonly title: string;
   readonly span: WidgetSpan;
   /** Small text beside the title (the window, a basis). */
@@ -90,18 +93,22 @@ export function WidgetFrame({
   return (
     <section
       aria-labelledby={titleId}
+      data-erp-hue={hue}
       className={cn(
-        'flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 [background-image:var(--card-sheen,none)] shadow-[var(--card-shadow,none)]',
+        '@container/widget flex h-full min-w-0 flex-col overflow-hidden rounded-[var(--erp-card-radius)] border border-border-default bg-surface-100 shadow-[var(--card-shadow,none)] transition-colors focus-within:border-[var(--eh-line)] motion-reduce:transition-none',
         SPAN_CLASS[span],
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted bg-surface-75/60 px-3.5 py-2">
-        <div className="flex min-w-0 flex-[1_1_8rem] items-center gap-2">
+      <header className="flex min-w-0 items-center justify-between gap-2 px-3 pt-2.5 @max-[18rem]/widget:[&>a]:size-8 @max-[18rem]/widget:[&>a]:justify-center @max-[18rem]/widget:[&>a]:bg-[var(--eh-soft)]">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <span aria-hidden="true" className="erp-chip size-6 shrink-0">
-            <Icon className="size-3.5" strokeWidth={1.6} />
+            <Icon className="size-3.5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <Heading id={titleId} className="heading-meta break-words text-foreground-light">
+            <Heading
+              id={titleId}
+              className={cn(chromeText.sm, 'font-medium text-foreground [overflow-wrap:anywhere]')}
+            >
               {title}
             </Heading>
             {meta && (
@@ -111,9 +118,13 @@ export function WidgetFrame({
             )}
           </div>
         </div>
-        {more && <SeeAll to={more.to}>{more.label}</SeeAll>}
+        {more && (
+          <SeeAll to={more.to} accessibleLabel={more.label}>
+            <span className="@max-[18rem]/widget:sr-only">{more.label}</span>
+          </SeeAll>
+        )}
       </header>
-      <div className={cn('min-w-0 flex-1 p-3.5', bodyClassName)}>{children}</div>
+      <div className={cn('min-w-0 flex-1 px-3 pt-2 pb-2.5', bodyClassName)}>{children}</div>
     </section>
   );
 }

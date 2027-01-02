@@ -1,14 +1,20 @@
-import { Link } from 'react-router-dom';
-import { SparklesIcon } from 'lucide-react';
+import { GitForkIcon, SparklesIcon } from 'lucide-react';
 import { chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { recordDecisions, ruleStudioPath } from './automationIndex';
 import { outcomeWords, ruleName, versionWords } from './automationWords';
+import { LogicFlowLink } from './LogicFlowButton';
+
+const idOf = (record: object | null | undefined): string | undefined => {
+  const id = record && 'id' in record ? record.id : undefined;
+  return typeof id === 'string' && id ? id : undefined;
+};
 
 /**
  * The rules that decided a record, as the record itself stores them
- * (`raw_payload.logic_applied`): each with what it answered, and a link to the
- * rule. Reads nothing; draws nothing when no rule decided, or for a person who
+ * (`raw_payload.logic_applied`): each with what it answered, and clicking any
+ * chip opens the rule's interactive logic flow canvas right over the page.
+ * Reads nothing; draws nothing when no rule decided, or for a person who
  * may not see rules.
  */
 export function RecordLogicDecisionHints({
@@ -24,6 +30,7 @@ export function RecordLogicDecisionHints({
   const can = useErpCan();
   const decisions = record ? recordDecisions(record) : [];
   if (decisions.length === 0 || !can('workflowlogic:view')) return null;
+  const recordId = idOf(record);
 
   return (
     <div
@@ -36,16 +43,24 @@ export function RecordLogicDecisionHints({
         <span>Decided by</span>
       </span>
       {decisions.map((decision) => (
-        <Link
+        <LogicFlowLink
           key={decision.key}
-          to={ruleStudioPath(decision.key)}
-          title={`Decided by ${versionWords(decision.source, decision.revision)} of this rule`}
+          target={{
+            kind: 'rule',
+            id: decision.key,
+            title: ruleName(decision.key, entity),
+            entityType: entity,
+            entityId: recordId,
+          }}
+          fallbackTo={ruleStudioPath(decision.key)}
+          title={`Decided by ${versionWords(decision.source, decision.revision)} — click to view logic flow`}
           className={cn(
             chromeText.xs,
             focusRing,
             'inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-0.5 font-medium text-[var(--eh-ink)] hover:bg-[var(--eh-soft-2)]',
           )}
         >
+          <GitForkIcon aria-hidden="true" className="size-3 shrink-0" />
           <span className="min-w-0 truncate">{ruleName(decision.key, entity)}</span>
           {decision.outcome && (
             <span className="shrink-0 font-semibold text-ink">
@@ -55,7 +70,7 @@ export function RecordLogicDecisionHints({
           {decision.revision > 0 && (
             <span className="shrink-0 text-ink3 tabular-nums">· version {decision.revision}</span>
           )}
-        </Link>
+        </LogicFlowLink>
       ))}
     </div>
   );

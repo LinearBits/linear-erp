@@ -299,7 +299,7 @@ export function RowsField({
                   onDrop={(e) => onDrop(e, index)}
                   onDragEnd={endDrag}
                   className={cn(
-                    'grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 border bg-panel px-2 py-2',
+                    'grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-1.5 border bg-panel px-2 py-[var(--erp-field-pad)]',
                     RADIUS_CTRL,
                     reveal && problems ? 'border-bad/50' : 'border-edge',
                     dragging === key && 'opacity-50',

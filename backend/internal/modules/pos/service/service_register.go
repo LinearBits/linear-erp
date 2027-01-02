@@ -304,6 +304,8 @@ func (s *DefaultService) recordCashMovement(
 ) (*types.AdjustCashResponse, error) {
 	ctx, span := observability.StartServiceSpan(ctx, "service.DefaultService.recordCashMovement")
 	defer span.End()
+	req.RegisterID = strings.TrimSpace(req.RegisterID)
+	req.SessionID = strings.TrimSpace(req.SessionID)
 	if req.RegisterID == "" {
 		return nil, apperr.Validation("register_id is required")
 	}

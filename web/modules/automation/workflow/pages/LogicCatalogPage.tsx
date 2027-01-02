@@ -68,13 +68,16 @@ export default function LogicCatalogPage() {
     () => new Set(pending.data?.map((change) => change.ruleKey)),
     [pending.data],
   );
+  const appTitleOf = useMemo(() => ruleAppTitle(moduleTitle), [moduleTitle]);
   const apps = useMemo(() => groupByApp(rules, moduleTitle), [rules, moduleTitle]);
   const scoped = useMemo(
     () =>
       rules.filter(
-        (rule) => (!app || rule.module === app) && (!onlyWaiting || waiting.has(rule.key)),
+        (rule) =>
+          (!app || rule.module === app || appTitleOf(rule.module) === app) &&
+          (!onlyWaiting || waiting.has(rule.key)),
       ),
-    [rules, app, onlyWaiting, waiting],
+    [rules, app, appTitleOf, onlyWaiting, waiting],
   );
   const groups = useMemo(
     () => groupByApp(filterRules(scoped, show, query, ruleAppTitle(moduleTitle)), moduleTitle),
@@ -170,9 +173,7 @@ export default function LogicCatalogPage() {
                 label="App"
                 everything="All apps"
                 current="This app"
-                options={apps.flatMap((group) =>
-                  group.rules.map((rule) => [rule.module, group.title] as const),
-                )}
+                options={apps.map((group) => [group.title, group.title] as const)}
                 value={app}
                 onChange={(next) => setApp(next || null)}
               />

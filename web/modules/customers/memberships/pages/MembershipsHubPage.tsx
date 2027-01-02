@@ -1,3 +1,4 @@
+import { countStatuses } from '@erp/kit/groupedCounts';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   BadgeCheckIcon,
@@ -40,7 +41,6 @@ import { TierBreakdown } from '../components/TierBreakdown';
 import { expiringSoon, lapsed } from '../lib/membershipsHub';
 
 const STATUSES = ['active', 'pending', 'suspended', 'inactive'] as const;
-type MemberStatus = (typeof STATUSES)[number];
 const NO_RECORDS: readonly ErpRecord[] = [];
 const NO_COUNTS: readonly number[] = [];
 const HORIZON_DAYS = 30;
@@ -133,7 +133,7 @@ async function loadMembers(
       fields: MEMBER_FIELDS,
       signal,
     });
-  const [ending, late, pending, all, fresh, statusCounts, tierCounts] = await Promise.all([
+  const [ending, late, pending, statuses, fresh, tierCounts] = await Promise.all([
     active(
       { $gte: midnight(today), $lt: midnight(addDays(today, HORIZON_DAYS + 1)) },
       'expires_at',
@@ -147,9 +147,8 @@ async function loadMembers(
       fields: MEMBER_FIELDS,
       signal,
     }),
-    count({}),
+    countStatuses('Member', STATUSES, signal),
     count({ created_at: { $gte: localDayStart(monthStart) } }),
-    Promise.all(STATUSES.map((status) => count({ status }))),
     countTiers(),
   ]);
   return {
@@ -159,12 +158,9 @@ async function loadMembers(
     endingTotal: ending.total,
     lateTotal: late.total,
     pending: pending.items,
-    total: all,
+    total: statuses.total ?? (await count({})),
     fresh,
-    counts: Object.fromEntries(STATUSES.map((s, i) => [s, statusCounts[i] ?? 0])) as Record<
-      MemberStatus,
-      number
-    >,
+    counts: statuses.counts,
   };
 }
 
@@ -274,7 +270,7 @@ export default function MembershipsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={BadgeCheckIcon}
       eyebrow="Memberships"
       title="Memberships"

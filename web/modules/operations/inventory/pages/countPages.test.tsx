@@ -294,6 +294,7 @@ describe('CountStartPage', () => {
 
   it('lists the counts people are working on', async () => {
     show('/erp/inventory/count');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     const link = await screen.findByRole('link', { name: 'Continue counting SC-7' });
     expect(link.getAttribute('href')).toBe('/erp/inventory/count/c1');
     expect(screen.getByText('SC-7 · Main store')).toBeTruthy();
@@ -301,13 +302,16 @@ describe('CountStartPage', () => {
 
   it('finds an existing count by bin and narrows it to the selected warehouse', async () => {
     show('/erp/inventory/count?warehouse=w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     const search = await screen.findByRole('searchbox', { name: 'Search open counts' });
     fireEvent.change(search, { target: { value: 'bin A-' } });
     expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
     fireEvent.click(screen.getByRole('switch', { name: 'Selected warehouse only' }));
     expect(screen.getByText('No matching counts')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /New count/i }));
     fireEvent.change(screen.getByLabelText('Warehouse'), { target: { value: 'w1' } });
     expect(screen.getByText('A count is already underway in this warehouse.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     expect(screen.getByRole('link', { name: 'Continue counting SC-7' })).toBeTruthy();
   });
 
@@ -316,9 +320,24 @@ describe('CountStartPage', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /Only bins that start with/ }), {
       target: { value: 'B-' },
     });
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
     fireEvent.click(await screen.findByRole('link', { name: 'Continue counting SC-7' }));
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(where()).toBe('/erp/inventory/count');
+  });
+
+  it('switches back to New count and shows the error when starting without a warehouse from Being counted', async () => {
+    show('/erp/inventory/count');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
+    expect(screen.getByRole('tab', { name: /Being counted/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Start counting' }));
+    expect(await screen.findByText('Choose the warehouse you are counting.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /New count/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    expect(sent('startStockCount')).toEqual([]);
   });
 });
 
@@ -331,6 +350,29 @@ describe('CountReviewPage', () => {
     expect(screen.queryByText('Bolt')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
     expect(screen.getByRole('alertdialog').textContent).toContain('2 lines change');
+  });
+
+  it('guards repeated approval clicks and keeps confirm dialog locked while busy', async () => {
+    server.status = 'completed';
+    let resolveCancel!: (v: unknown) => void;
+    callErpFunction.mockImplementationOnce(
+      () =>
+        new Promise((r) => {
+          resolveCancel = r;
+        }),
+    );
+    show('/erp/inventory/counts/review');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel count' }));
+    const dialog = screen.getByRole('alertdialog');
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Cancel count' });
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    await act(async () => {
+      resolveCancel({ status: 'cancelled' });
+    });
   });
 });
 
@@ -494,23 +536,26 @@ describe('CountSheetPage', () => {
     );
   });
 
-  it('counts a tracked item by its serial numbers', async () => {
-    server.lines.set('p3', { product_id: 'p3', expected: 2, tracks_serials: true });
-    await openSheet();
-    fireEvent.click(await screen.findByRole('button', { name: 'Serial numbers of Drill' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Drill' });
-    fireEvent.click(await within(sheet).findByRole('checkbox', { name: 'S2' }));
-    const typed = within(sheet).getByRole('textbox', { name: /Serial number/ });
-    fireEvent.change(typed, { target: { value: 'S8' } });
-    fireEvent.submit(typed.closest('form')!);
-    expect(within(sheet).getByText('S8')).toBeTruthy();
-    fireEvent.submit(typed.closest('form')!);
-    await saved();
-    expect(server.lines.get('p3')).toMatchObject({
-      counted_quantity: 2,
-      serial_numbers: ['S2', 'S8'],
-    });
-  });
+  it.each(['S8', 'S2, S8, S8'])(
+    'counts a tracked item by its serial numbers with %s',
+    async (input) => {
+      server.lines.set('p3', { product_id: 'p3', expected: 2, tracks_serials: true });
+      await openSheet();
+      fireEvent.click(await screen.findByRole('button', { name: 'Serial numbers of Drill' }));
+      const sheet = await screen.findByRole('dialog', { name: 'Drill' });
+      fireEvent.click(await within(sheet).findByRole('checkbox', { name: 'S2' }));
+      const typed = within(sheet).getByRole('textbox', { name: /Serial number/ });
+      fireEvent.change(typed, { target: { value: input } });
+      fireEvent.submit(typed.closest('form')!);
+      expect(within(sheet).getByText('S8')).toBeTruthy();
+      fireEvent.submit(typed.closest('form')!);
+      await saved();
+      expect(server.lines.get('p3')).toMatchObject({
+        counted_quantity: 2,
+        serial_numbers: ['S2', 'S8'],
+      });
+    },
+  );
 
   it('hides the books from a counter when the company counts blind', async () => {
     server.blind = true;

@@ -38,10 +38,10 @@ export default defineModule({
     },
     {
       path: 'insights',
-      title: 'Customer insights',
+      title: 'Insights & follow-ups',
       permission: 'customers:view',
       icon: SparklesIcon,
-      load: () => import('./pages/CustomerInsightsPage'),
+      load: () => import('./pages/CustomerInsightsHubPage'),
     },
     {
       path: 'enquiry',
@@ -71,6 +71,7 @@ export default defineModule({
       path: 'follow-ups',
       title: 'Follow-ups',
       permission: 'customerenquiry:view',
+      nav: false,
       icon: CalendarClockIcon,
       load: () => import('./pages/FollowUpsPage'),
     },

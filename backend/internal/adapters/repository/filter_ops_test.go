@@ -2,6 +2,7 @@ package repository
 
 import (
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -97,6 +98,19 @@ func TestBuildNumericFilter_skipsNilValues(t *testing.T) {
 	}
 }
 
+func TestBuildWhereClauseForEntityMixedOperators(t *testing.T) {
+	t.Parallel()
+	ops := map[string]any{"$in": []any{"a", "b"}, "$ne": "a"}
+	where, args, err := buildWhereClauseForEntity("Sale", map[string]any{"id": ops}, 4)
+	if err != nil || !strings.Contains(where, "id IN ($4, $5) AND id != $6") ||
+		!reflect.DeepEqual(args, []any{"a", "b", "a"}) {
+		t.Fatalf("where %q, arguments %#v, error %v", where, args, err)
+	}
+	if len(ops) != 2 {
+		t.Fatalf("operators mutated: %v", ops)
+	}
+}
+
 func TestBuildWhereClauseForEntityRejectsUnsupportedOperator(t *testing.T) {
 	t.Parallel()
 	_, _, err := buildWhereClauseForEntity("Sale", map[string]any{
@@ -142,6 +156,39 @@ func TestBuildRelationFilter_nonEmptyIn(t *testing.T) {
 	wantArgs := []any{"existing", "a", "b"}
 	if !reflect.DeepEqual(args, wantArgs) {
 		t.Fatalf("args: got %#v want %#v", args, wantArgs)
+	}
+}
+
+func TestBuildRelationFilterSkipsMissingOwners(t *testing.T) {
+	t.Parallel()
+	values := []any{noOwnerColumnID, "a", noOwnerColumnID, "b"}
+	frag, args, err := buildRelationFilter("id", values, 98, []any{"existing"})
+	if err != nil || frag != "id IN ($99, $100)" || !reflect.DeepEqual(args, []any{"existing", "a", "b"}) {
+		t.Fatalf("fragment %q, arguments %#v, error %v", frag, args, err)
+	}
+	if !reflect.DeepEqual(values, []any{noOwnerColumnID, "a", noOwnerColumnID, "b"}) {
+		t.Fatalf("input was mutated: %v", values)
+	}
+	frag, args, err = buildRelationFilter("id", []string{noOwnerColumnID}, 1, args)
+	if err != nil || frag != "FALSE" || !reflect.DeepEqual(args, []any{"existing", "a", "b"}) {
+		t.Fatalf("missing owners returned %q, arguments %#v, error %v", frag, args, err)
+	}
+}
+
+func BenchmarkBuildRelationFilter(b *testing.B) {
+	for _, size := range []int{3, 50, 500} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			values := make([]any, size)
+			for i := range values {
+				values[i] = strconv.Itoa(i)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				if _, _, err := buildRelationFilter("id", values, 1, nil); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
 

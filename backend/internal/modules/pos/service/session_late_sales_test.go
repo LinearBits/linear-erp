@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"testing"
 	"time"
 
@@ -9,11 +10,27 @@ import (
 )
 
 func TestSessionLateSalesReportRejectsInvalidSaleTotal(t *testing.T) {
-	for _, total := range []any{nil, "invalid", -1.0} {
+	for _, total := range []any{nil, "invalid", -1.0, math.NaN(), math.Inf(1)} {
 		_, _, err := sessionLateSalesReport(context.Background(), nil, []map[string]any{{"id": "late-1", "total": total}})
 		if err == nil {
 			t.Errorf("accepted late sale total %v", total)
 		}
+	}
+}
+
+func TestSessionLateSalesReport_FallsBackToPaymentMethodWithoutPaymentRows(t *testing.T) {
+	list, totals, err := sessionLateSalesReport(context.Background(), nil, []map[string]any{
+		{"id": "late-cash", "sale_number": "S-1", "total": 18.5, "payment_method": "cash", "status": "completed"},
+	})
+	if err != nil {
+		t.Fatalf("sessionLateSalesReport: %v", err)
+	}
+	if len(list) != 1 || list[0]["tenders"].(map[string]float64)["cash"] != 18.5 {
+		t.Fatalf("unexpected late row tenders: %#v", list)
+	}
+	byTender, _ := totals["by_tender"].(map[string]float64)
+	if byTender["cash"] != 18.5 || totals["total"] != 18.5 {
+		t.Fatalf("unexpected totals: %#v", totals)
 	}
 }
 

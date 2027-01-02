@@ -133,3 +133,77 @@ func TestUndatedReceiptIsInTheCompanyZone(t *testing.T) {
 		t.Fatalf("undated receipt at %v (%v), want the company's zone", got, err)
 	}
 }
+
+type recordingReturnBillStore struct {
+	*stubStore
+	bill receiptBillDoc
+	note supplierCreditNote
+}
+
+func (s *recordingReturnBillStore) ReceiptBill(context.Context, receiptScope, string) (receiptBillDoc, bool, error) {
+	return s.bill, true, nil
+}
+
+func (s *recordingReturnBillStore) CreateSupplierCreditNote(_ context.Context, _ receiptScope, note supplierCreditNote) error {
+	s.note = note
+	return nil
+}
+
+func TestSettleReturnBill_UsesNetLineSubtotalOnIssuedInclusiveBill(t *testing.T) {
+	f := newReceivingFixture("received")
+	store := &recordingReturnBillStore{
+		stubStore: f.store,
+		// Bill had gross unit_price=114 (tax-inclusive 14%), net line subtotal=180 after discount,
+		// and header subtotal=162 after 10% header discount -> credit note unit_price=81 net, subtotal=162.
+		bill: receiptBillDoc{
+			ID: "bill-1", Status: "sent", Currency: "USD", SupplierID: "v-1", Subtotal: 162, Total: 184.68,
+			Items: []map[string]any{
+				{"product_id": "p-1", "variant_id": "v-a", "quantity": 2.0, "unit_price": 114.0, "discount": 20.0, "subtotal": 180.0},
+			},
+		},
+	}
+	f.port.receipts = store
+	rec := lockedReceipt{
+		receiptHead: receiptHead{ID: "r-1", Number: "GRN-1", Currency: "USD", SupplierID: "v-1"},
+		Lines:       []receiptLine{{ProductID: "p-1", VariantID: "v-a", ProductName: "Flour", Quantity: 2}},
+	}
+	_, creditID, err := f.port.settleReturnBill(
+		f.ctx, receiptScope{TenantID: "t1", CompanyID: "c1"},
+		receivingtypes.ReturnToSupplierRequest{ReturnID: "ret-1"},
+		rec, []returnedLine{{Line: 0, Quantity: 2}}, 162, time.Now(),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if creditID != "credit-ret-1" || len(store.note.Items) != 1 {
+		t.Fatalf("unexpected credit note: id=%s items=%v", creditID, store.note.Items)
+	}
+	item := store.note.Items[0]
+	if item["unit_price"] != 81.0 || item["subtotal"] != 162.0 {
+		t.Fatalf("credit note priced %v, want net unit_price=81 subtotal=162", item)
+	}
+}
+
+func TestUnpackOrderLines_HandlesWhitespaceLineIDAndSkipsClosedLines(t *testing.T) {
+	f := newReceivingFixture("approved")
+	f.repo.Seed("ProductUnit",
+		map[string]any{"id": "pu-open", "product_id": "p-1", "unit_name": "case", "units_per_pack": 6.0},
+	)
+	poLines := []orderLine{
+		{ID: "l-closed", ProductID: "p-1", Ordered: 5, Received: 5, Unit: "box", UnitsPerPack: 12},
+		{ID: "l-open", ProductID: "p-1", Ordered: 10, Received: 0, Unit: "case", UnitsPerPack: 6},
+	}
+	req := []receivingtypes.ReceivePurchaseOrderLine{
+		{
+			PurchaseOrderLineID: "   ",
+			ProductID:           "p-1",
+			InPacks:             receivingtypes.InPacks{UnitOfMeasure: "case", PackQuantity: 2},
+		},
+	}
+	if err := f.port.unpackOrderLines(f.ctx, req, poLines); err != nil {
+		t.Fatalf("unpackOrderLines with whitespace po_line_id and closed prior line failed: %v", err)
+	}
+	if req[0].Quantity != 12 || req[0].UnitsPerPack != 6 {
+		t.Fatalf("unpacked = qty %v units_per_pack %v, want 12 / 6 from open line", req[0].Quantity, req[0].UnitsPerPack)
+	}
+}

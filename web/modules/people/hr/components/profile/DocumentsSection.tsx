@@ -78,14 +78,16 @@ export function DocumentsSection({ employeeId }: { readonly employeeId: string }
         actions={
           <>
             <SeeAll to={employeeListLink('hr', 'documents', employeeId)}>Open the list</SeeAll>
-            <Btn
-              size="xs"
-              variant="primary"
-              icon={<PlusIcon className="size-3" />}
-              onClick={() => setAdding(crypto.randomUUID())}
-            >
-              Add document
-            </Btn>
+            {can('employeedocument:create') && (
+              <Btn
+                size="xs"
+                variant="primary"
+                icon={<PlusIcon className="size-3" />}
+                onClick={() => setAdding(crypto.randomUUID())}
+              >
+                Add document
+              </Btn>
+            )}
           </>
         }
       >

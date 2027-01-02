@@ -11,6 +11,8 @@ import type { SalesWidgetProps } from '../components/SalesWidgets';
 const state = vi.hoisted(() => ({
   crashTenders: false,
   hideAll: false,
+  canManageStock: true,
+  quietPeriod: false,
   comparisons: false,
   companyWindow: false,
   homeError: null as string | null,
@@ -49,9 +51,16 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     const window = { from: '2026-11-21', to: '2026-11-27', timezone: 'America/Los_Angeles' };
     return {
       data: home
-        ? state.companyWindow
-          ? { ...HOME, sales: { ...HOME.sales, window } }
-          : HOME
+        ? state.quietPeriod
+          ? {
+              ...HOME,
+              data: { ...HOME.data, top_products: [], sales_by_tender: [] },
+              sales: { ...HOME.sales, total_sales: 0 },
+              kpi: { revenue: 0, orders_count: 0, average_order: 0 },
+            }
+          : state.companyWindow
+            ? { ...HOME, sales: { ...HOME.sales, window } }
+            : HOME
         : undefined,
       loading: compare && state.compareRetrying,
       error: compare && !state.compareRetrying ? state.compareError : null,
@@ -67,7 +76,7 @@ vi.mock('@erp/hooks/useErpSession', () => ({
   useErpSession: () => ({ status: 'idle' }),
   useErpCompanyId: () => undefined,
   useErpBootstrap: () => ({ data: undefined }),
-  useErpCan: () => () => true,
+  useErpCan: () => (permission: string) => permission !== 'stocklevel:edit' || state.canManageStock,
   useErpCurrency: () => 'USD',
 }));
 vi.mock('@erp/components/ErpPage', () => ({
@@ -99,7 +108,7 @@ vi.mock('../hooks/useAdvisors', () => ({
 }));
 vi.mock('../hooks/useDashboardDisplay', () => ({
   useDashboardDisplay: () => ({
-    charts: false,
+    charts: state.quietPeriod,
     setCharts: vi.fn(),
     comparisons: state.comparisons,
     setComparisons: vi.fn(),
@@ -137,6 +146,8 @@ afterEach(() => {
   cleanup();
   state.crashTenders = false;
   state.hideAll = false;
+  state.canManageStock = true;
+  state.quietPeriod = false;
   state.comparisons = false;
   state.companyWindow = false;
   state.homeError = null;
@@ -165,6 +176,38 @@ function renderPage(search = '') {
 }
 
 describe('DashboardPage', () => {
+  it('offers a longer period once across quiet charts and follows the visible chart', () => {
+    state.quietPeriod = true;
+    renderPage('?period=30d');
+    expect(screen.getByRole('button', { name: 'Show 90 days' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Customize the dashboard/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Net revenue trend/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    const count = screen.getByRole('region', { name: 'Sales per day' });
+    fireEvent.click(within(count).getByRole('button', { name: 'Show 90 days' }));
+    expect(screen.getByLabelText('Query').textContent).toBe('?period=90d');
+    expect(screen.queryByRole('button', { name: 'Show 90 days' })).toBeNull();
+  });
+
+  it('keeps the till in reach and groups permitted secondary commands in the header', () => {
+    state.canManageStock = false;
+    renderPage();
+    const actions = within(screen.getByRole('navigation', { name: 'Dashboard quick actions' }));
+    expect(actions.getByRole('link', { name: 'Open till' }).getAttribute('href')).toBe(
+      '/erp/pos/sell',
+    );
+    const trigger = actions.getByRole('button', { name: 'Actions' });
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const menu = within(actions.getByRole('group', { name: 'Dashboard actions' }));
+    const compose = menu.getByRole('link', { name: 'New document' });
+    expect(compose.getAttribute('href')).toBe('/erp/sales/compose');
+    expect(document.activeElement).toBe(compose);
+    expect(menu.queryByRole('link', { name: 'Adjust stock' })).toBeNull();
+    fireEvent.keyDown(compose, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    expect(actions.queryByRole('group', { name: 'Dashboard actions' })).toBeNull();
+  });
+
   it('ranks the same sellers by units and filters recent sales by status', () => {
     renderPage();
     const sellers = screen.getByRole('list', { name: 'Best-selling products' });
@@ -192,6 +235,27 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
     expect(screen.getByText('Mug')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
+  });
+
+  it('keeps related cards together and honors the width chosen in Arrange', () => {
+    renderPage();
+    const sales = () => within(screen.getByRole('region', { name: 'Sales performance' }));
+    expect(sales().getByRole('heading', { name: 'Best sellers' })).toBeTruthy();
+    expect(sales().getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
+    const operations = screen.getByRole('region', { name: 'Daily operations' });
+    expect(within(operations).getByRole('heading', { name: 'Shortcuts' })).toBeTruthy();
+    const stock = within(operations).getByRole('link', { name: /^Stock levels/ });
+    expect(stock.getAttribute('href')).toBe('/erp/inventory/stock');
+    expect(stock.querySelector('[data-app-art="inventory"][aria-hidden="true"]')).toBeTruthy();
+    expect(within(operations).queryByRole('heading', { name: 'Needs attention' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));
+    const width = screen.getByRole('group', { name: 'Width of Best sellers' });
+    fireEvent.click(within(width).getByRole('button', { name: 'full width' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done arranging' }));
+    const bestSellers = sales().getByRole('region', { name: 'Best sellers' });
+    expect(bestSellers.className).toContain('col-span-3');
+    expect(bestSellers.closest('.erp-dashboard-group')).toBeNull();
   });
 
   it('keeps the period and arranging in the address', () => {

@@ -1,7 +1,17 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileSpreadsheetIcon } from 'lucide-react';
-import { Btn, Field, useToast } from '@linearbits/sdk/ui';
+import {
+  Btn,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
+  Field,
+  Sheet,
+  SheetCancel,
+  useDialogTabs,
+  useToast,
+} from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import { isIsoDay, localIsoDay } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
@@ -9,8 +19,7 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { FieldInput } from '@erp/components/EntityForm';
 import { focusFirstInvalid } from '@erp/components/ErpFormError';
-import { ErpPage, ErpPanel } from '@erp/components/ErpPage';
-import { ErpStack, SplitView } from '@erp/components/PageKit';
+import { ErpPage } from '@erp/components/ErpPage';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { countOf, formatMoney } from '@erp/kit/format';
 import { presetRange } from '../lib/periods';
@@ -95,10 +104,17 @@ export default function GenerateTaxReturnPage() {
   };
   const formRef = useRef<HTMLFormElement>(null);
   const returnsPath = erpModulePath('finance', 'tax-returns');
+  const formId = useId();
+  const canPreview = can('taxreport:view');
+  const tabs = useDialogTabs(canPreview ? (['period', 'preview'] as const) : (['period'] as const));
 
+  const { setActiveTab } = tabs;
   useEffect(() => {
-    if (rangeError) focusFirstInvalid(formRef.current);
-  }, [rangeError]);
+    if (rangeError) {
+      setActiveTab('period');
+      focusFirstInvalid(formRef.current);
+    }
+  }, [rangeError, setActiveTab]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -152,31 +168,48 @@ export default function GenerateTaxReturnPage() {
     }
   };
 
-  const form = (
-    <ErpPanel className="max-w-[36rem]">
-      <ErpStack
-        as="form"
-        tight
-        ref={formRef}
-        className="p-[var(--erp-panel-pad,0.75rem)]"
-        onSubmit={(e) => void submit(e)}
-        aria-describedby={error ? errorId : undefined}
-      >
-        {error && <Notice id={errorId}>{error}</Notice>}
-        {!canGenerate && <Notice>You need permission to generate a return.</Notice>}
-        <div className="flex flex-wrap gap-2">
-          <Btn size="sm" variant="quiet" disabled={saving} onClick={() => pickRange('last-month')}>
-            Last month
-          </Btn>
-          <Btn
-            size="sm"
-            variant="quiet"
-            disabled={saving}
-            onClick={() => pickRange('last-quarter')}
-          >
-            Last quarter
-          </Btn>
-        </div>
+  const stepTabItems = [
+    {
+      id: 'period' as const,
+      label: 'Period & Type',
+      description: valid ? countOf(dayDiff(start, end) + 1, 'day') : 'Check dates',
+      status: rangeError
+        ? ('error' as const)
+        : valid
+          ? ('complete' as const)
+          : ('pending' as const),
+    },
+    ...(canPreview
+      ? [
+          {
+            id: 'preview' as const,
+            label: 'Preview',
+            description: draft['report_type'] === 'withholding' ? 'Withholding' : 'Ledger estimate',
+            status: 'optional' as const,
+          },
+        ]
+      : []),
+  ];
+
+  const formFields = (
+    <form
+      id={formId}
+      ref={formRef}
+      className="flex flex-col gap-4"
+      onSubmit={(e) => void submit(e)}
+      aria-describedby={error ? errorId : undefined}
+    >
+      {error && <Notice id={errorId}>{error}</Notice>}
+      {!canGenerate && <Notice>You need permission to generate a return.</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Btn size="sm" variant="quiet" disabled={saving} onClick={() => pickRange('last-month')}>
+          Last month
+        </Btn>
+        <Btn size="sm" variant="quiet" disabled={saving} onClick={() => pickRange('last-quarter')}>
+          Last quarter
+        </Btn>
+      </div>
+      <div className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2">
         {FIELDS.map((field) => (
           <Field
             key={field.key}
@@ -197,35 +230,31 @@ export default function GenerateTaxReturnPage() {
             />
           </Field>
         ))}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {!canPreview ? (
           <span className="text-ink3" role="status">
             {valid ? countOf(dayDiff(start, end) + 1, 'day') : ''}
           </span>
-          {due && (
-            <Btn
-              variant="quiet"
-              size="sm"
-              disabled={saving}
-              onClick={() => {
-                setDraft((current) => ({ ...current, due_date: '' }));
-                setRangeError(null);
-                setError(null);
-              }}
-            >
-              Clear due date
-            </Btn>
-          )}
-        </div>
-        <div className="flex justify-end gap-2 pt-1">
-          <Btn variant="ghost" disabled={saving} onClick={() => void navigate(returnsPath)}>
-            Cancel
+        ) : (
+          <span />
+        )}
+        {due && (
+          <Btn
+            variant="quiet"
+            size="sm"
+            disabled={saving}
+            onClick={() => {
+              setDraft((current) => ({ ...current, due_date: '' }));
+              setRangeError(null);
+              setError(null);
+            }}
+          >
+            Clear due date
           </Btn>
-          <Btn variant="primary" type="submit" loading={saving} disabled={!canGenerate}>
-            {saving ? 'Generating…' : 'Generate return'}
-          </Btn>
-        </div>
-      </ErpStack>
-    </ErpPanel>
+        )}
+      </div>
+    </form>
   );
 
   return (
@@ -236,24 +265,75 @@ export default function GenerateTaxReturnPage() {
       title="Generate tax return"
       description="The tax of one period, worked out from the ledger and saved as a draft return: VAT or sales tax, or the tax you deducted from suppliers."
     >
-      {can('taxreport:view') ? (
-        <SplitView
-          inspectorTitle="Preview"
-          width="26rem"
-          inspectorResetKeys={[draft['report_type'], draft['period_start'], draft['period_end']]}
-          inspector={
-            draft['report_type'] === 'withholding' ? (
+      <Sheet
+        open
+        size="lg"
+        title="Generate tax return"
+        subtitle="Work out one period's tax from the ledger and save it as a draft return."
+        leading={
+          <span aria-hidden="true" className="erp-chip size-8 text-accent">
+            <FileSpreadsheetIcon className="size-4" strokeWidth={1.6} />
+          </span>
+        }
+        scrollResetKey={tabs.activeTab}
+        tabs={
+          canPreview ? (
+            <DialogStepTabs
+              idPrefix={formId}
+              surface="overlay"
+              aria-label="Tax return sections"
+              items={stepTabItems}
+              value={tabs.activeTab}
+              onChange={tabs.setActiveTab}
+            />
+          ) : undefined
+        }
+        busy={saving}
+        onClose={() => void navigate(returnsPath)}
+        footer={
+          canPreview ? (
+            <DialogStepFooter
+              stepIndex={tabs.stepIndex}
+              stepCount={tabs.stepCount}
+              nextStepLabel={tabs.nextTabId === 'preview' ? 'Preview' : undefined}
+              onBack={tabs.goBack}
+              onNext={tabs.goNext}
+              cancel={<SheetCancel />}
+              formId={formId}
+              submitLabel="Generate return"
+              submittingLabel="Generating…"
+              submitDisabled={!canGenerate}
+              submitting={saving}
+              allowEarlySubmit={canGenerate}
+            />
+          ) : (
+            <>
+              <SheetCancel />
+              <Btn
+                variant="primary"
+                type="submit"
+                form={formId}
+                loading={saving}
+                disabled={!canGenerate}
+              >
+                {saving ? 'Generating…' : 'Generate return'}
+              </Btn>
+            </>
+          )
+        }
+      >
+        {canPreview && tabs.activeTab === 'preview' ? (
+          <div {...dialogTabPanelProps(formId, 'preview')}>
+            {draft['report_type'] === 'withholding' ? (
               <WithholdingReturnPreview from={start} to={end} />
             ) : (
               <TaxReturnPreview from={start} to={end} />
-            )
-          }
-        >
-          {form}
-        </SplitView>
-      ) : (
-        form
-      )}
+            )}
+          </div>
+        ) : (
+          <div {...(canPreview ? dialogTabPanelProps(formId, 'period') : {})}>{formFields}</div>
+        )}
+      </Sheet>
     </ErpPage>
   );
 }

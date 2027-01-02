@@ -108,6 +108,7 @@ describe('DeliverSheet', () => {
     press('Save pick list');
     expect(await screen.findByText('Only 10 left to deliver.')).toBeTruthy();
     fireEvent.change(quantity, { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Shipping & Notes/ }));
     typeInto('Carrier', 'DHL');
     typeInto('Tracking number', ' 77 ');
     press('Save pick list');

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -17,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicengine/route"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
@@ -232,7 +234,16 @@ func (s *approvalWorkflowService) Update(ctx context.Context, id string, data ma
 	if err != nil || (route.ApprovalProcessOf(updated) == nil && !approvalchain.IsChainRequest(updated)) {
 		return updated, err
 	}
-	return s.Get(ctx, id)
+	fresh, getErr := s.Get(ctx, id)
+	if getErr != nil {
+		logging.InfraEvent(
+			ctx, slog.LevelWarn, "approval.workflow.post_commit_read_failed",
+			slog.String("entity_id", id),
+			logging.ErrorAttr(getErr),
+		)
+		return updated, nil
+	}
+	return fresh, nil
 }
 
 func newApprovalWorkflowService(deps pluginkit.ServiceDeps) *approvalWorkflowService {

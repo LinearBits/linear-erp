@@ -93,7 +93,8 @@ describe('member counts', () => {
         <CompanyDetail company={{ id: 'c-1', name: 'Acme' }} current {...props} />
       </MemoryRouter>,
     );
-    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getAllByText('3').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Team members with access').parentElement?.textContent).toContain('3');
     unmount();
     render(
       <MemoryRouter>

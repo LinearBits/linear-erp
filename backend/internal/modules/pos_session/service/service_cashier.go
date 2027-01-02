@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"strings"
 	"time"
@@ -142,9 +143,12 @@ func (s *service) CashierLogout(ctx context.Context, req types.CashierLogoutRequ
 	}
 
 	s.store.EmitAuditEvent(tokenScopedContext(ctx, cl), repository.PosAuditEntry{
-		TenantID:  cl.TenantID,
-		EventType: repository.AuditEventCashierOut,
-		Actor:     cl.UserID,
+		TenantID:   cl.TenantID,
+		CompanyID:  cl.CompanyID,
+		DeviceID:   cl.DeviceID,
+		RegisterID: cl.RegisterID,
+		EventType:  repository.AuditEventCashierOut,
+		Actor:      cl.UserID,
 	})
 
 	// Logout ends the cashier session only; the terminal stays paired (its
@@ -197,6 +201,10 @@ func (s *service) CashierRefresh(
 		return nil, apperr.Unauthorized("session_token required")
 	}
 	cl, err := s.deps.JWT.ValidateToken(ctx, token)
+	if errors.Is(err, claims.ErrAuthInfraFailure) {
+		_ = logPOSSessionError(ctx, "pos_session.refresh.auth_infra_failed", "cashier_refresh", "validate_token", err)
+		return nil, deviceCheckUnavailable()
+	}
 	if err != nil || !isCashierSessionRole(cl.Role) {
 		return nil, apperr.Unauthorized("cashier session expired")
 	}

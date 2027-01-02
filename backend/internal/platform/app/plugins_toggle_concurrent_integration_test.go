@@ -48,6 +48,11 @@ func TestConcurrentTogglesKeepDependenciesMet(t *testing.T) {
 	}
 	handler := newPluginsHandler(host, &mockEnablementReader{}, pool, nil, testAuthz).withTenantToggleAllowList([]string{"*"})
 	admin := tenant.Scope{TenantID: tenantID, UserID: "toggle-admin", Role: "tenant_admin"}
+	for _, id := range []string{dependent, provider} {
+		if w := postToggle(t, handler, id, `{"enabled":false}`, admin); w.Code != http.StatusOK {
+			t.Fatalf("disable %s before the race: %d %s", id, w.Code, w.Body.String())
+		}
+	}
 	if w := postToggle(t, handler, provider, `{"enabled":true}`, admin); w.Code != http.StatusOK {
 		t.Fatalf("enable provider: %d %s", w.Code, w.Body.String())
 	}

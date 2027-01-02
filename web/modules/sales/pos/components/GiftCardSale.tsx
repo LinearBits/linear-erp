@@ -1,9 +1,9 @@
 import { useEffect, useId, useState } from 'react';
 import { GiftIcon, KeyRoundIcon, XIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { ErpApiError } from '@erp-platform/api/http';
 import type { CartLine } from '../lib/cart';
 import { parseAmount } from '../lib/checkout';
@@ -114,8 +114,10 @@ export function GiftCardSaleSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={onClose}
       dirty={amount.trim() !== '' || number.trim() !== ''}
       busy={busy}
@@ -123,7 +125,7 @@ export function GiftCardSaleSheet({
       subtitle="Sell a new card or top one up"
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" type="submit" form={formId} loading={busy} disabled={!online}>
             {mode === 'new' ? 'Add gift card' : busy ? 'Checking…' : 'Add top-up'}
           </Btn>
@@ -188,7 +190,7 @@ export function GiftCardSaleSheet({
           Gift card value is never discounted or taxed, earns no points, and cannot be returned.
         </p>
       </form>
-    </Sheet>
+    </ErpDialog>
   );
 }
 

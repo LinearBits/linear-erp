@@ -21,13 +21,19 @@ export function useTillInHand({
   const holdOf = useTillHold();
   const picked = tills.data?.items.find((s) => s.id === tillId) ?? null;
   const colleague = picked && holdOf(picked) !== 'run' ? picked : null;
-  // A cashier unlocking a paired terminal goes straight back to their open till.
+  // Smart Auto-Launch: on a paired terminal resume the terminal's till; on web
+  // ERP, if the cashier has exactly one runnable open till (and didn't manually
+  // leave), jump straight into the live register without a picker detour.
   const resumed = useRef(false);
+  const manualLeave = useRef(false);
   const ownTillId = terminalRegisterId
     ? tills.data?.items.find((s) => s['register_id'] === terminalRegisterId)?.id
-    : undefined;
+    : (() => {
+        const runnable = (tills.data?.items ?? []).filter((s) => holdOf(s) === 'run');
+        return runnable.length === 1 ? runnable[0]?.id : undefined;
+      })();
   useEffect(() => {
-    if (resumed.current || typeof ownTillId !== 'string') return;
+    if (resumed.current || manualLeave.current || typeof ownTillId !== 'string') return;
     resumed.current = true;
     if (!picked) setTill(ownTillId);
   }, [ownTillId, picked, setTill]);
@@ -41,10 +47,12 @@ export function useTillInHand({
     gone: tillId !== '' && !colleague && !!tills.data && !tills.loading,
     pick: (next: ErpRecord) => {
       if (typeof next.id !== 'string') return;
+      manualLeave.current = false;
       setTill(next.id, { push: true });
       onChanged();
     },
     leave: () => {
+      manualLeave.current = true;
       setTill(null, { push: true });
       onChanged();
     },

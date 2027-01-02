@@ -14,6 +14,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/export/types"
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/csvcell"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/customfields"
@@ -79,7 +80,10 @@ func (s *Service) scopeFilters(ctx context.Context, entityName string, filters m
 		if strings.HasPrefix(field, "__") {
 			return nil, apperr.BadRequest("internal filter keys are not allowed")
 		}
-		if strings.Contains(field, "->") || strings.Contains(field, "#>") {
+		lower := strings.ToLower(field)
+		if strings.Contains(field, "->") || strings.Contains(field, "#>") ||
+			lower == "metadata" || strings.HasPrefix(lower, "metadata.") ||
+			lower == "raw_payload" || strings.HasPrefix(lower, "raw_payload.") {
 			return nil, apperr.BadRequest("the export cannot be filtered by " + field)
 		}
 		if field == "include_deleted" || field == "only_deleted" {
@@ -105,8 +109,12 @@ func (s *Service) scopeFilters(ctx context.Context, entityName string, filters m
 			return nil, apperr.BadRequest("the export cannot be filtered by " + field)
 		}
 	}
+	resolved, err := tenant.ResolveFromPayload(ctx, filters)
+	if err != nil {
+		return nil, err
+	}
 	if hasCustomFilter(filters) {
-		cols, err := s.customColumns(ctx, entityName)
+		cols, err := s.customColumns(scopedExportContext(ctx, resolved.TenantID, resolved.CompanyID), entityName)
 		if err != nil {
 			return nil, err
 		}
@@ -119,10 +127,6 @@ func (s *Service) scopeFilters(ctx context.Context, entityName string, filters m
 				return nil, apperr.BadRequest("the export cannot be filtered by " + field)
 			}
 		}
-	}
-	resolved, err := tenant.ResolveFromPayload(ctx, filters)
-	if err != nil {
-		return nil, err
 	}
 	filters["tenant_id"] = resolved.TenantID
 	filters["company_id"] = resolved.CompanyID
@@ -262,10 +266,12 @@ func (s *Service) ExportCSV(
 		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
 	}
 	filters["__full_row"] = true
-	customColumns, err := s.customColumns(ctx, entityName)
+	scopedCtx := scopedExportContext(ctx, conv.AsString(filters["tenant_id"]), conv.AsString(filters["company_id"]))
+	customColumns, err := s.customColumns(scopedCtx, entityName)
 	if err != nil {
 		return logExportError(ctx, "export.custom_fields_failed", "read_custom_fields", err)
 	}
+	explicitCols := len(columns) > 0
 
 	writer := csv.NewWriter(w)
 
@@ -320,6 +326,9 @@ func (s *Service) ExportCSV(
 					if allowedSet[c] {
 						filtered = append(filtered, c)
 					}
+				}
+				if explicitCols && len(filtered) == 0 {
+					return logExportError(ctx, "export.csv.no_columns", "filter_columns", apperr.BadRequest("no exportable columns requested"))
 				}
 				columns = filtered
 			}
@@ -407,7 +416,8 @@ func (s *Service) ExportJSON(ctx context.Context, entityName string, filters map
 		return logExportError(ctx, "export.scope_resolution_failed", "resolve_scope", err)
 	}
 	filters["__full_row"] = true
-	customColumns, err := s.customColumns(ctx, entityName)
+	scopedCtx := scopedExportContext(ctx, conv.AsString(filters["tenant_id"]), conv.AsString(filters["company_id"]))
+	customColumns, err := s.customColumns(scopedCtx, entityName)
 	if err != nil {
 		return logExportError(ctx, "export.custom_fields_failed", "read_custom_fields", err)
 	}
@@ -534,6 +544,12 @@ func extractColumns(sample map[string]any) []string {
 	}
 	sort.Strings(cols)
 	return cols
+}
+
+func scopedExportContext(ctx context.Context, tenantID, companyID string) context.Context {
+	scope := tenant.FromContext(ctx)
+	scope.TenantID, scope.CompanyID = tenantID, companyID
+	return tenant.WithScope(ctx, scope)
 }
 
 func csvCellValue(value any) (string, error) {

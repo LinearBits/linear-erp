@@ -93,12 +93,7 @@ func (s *DefaultService) ProvisionTenant(
 		PricesIncludeTax: *req.PricesIncludeTax,
 	}
 	salesTax := plugincaps.SalesTaxDefaults{Rate: *req.SalesTaxRate, Name: req.SalesTaxName(), Chosen: req.SalesTaxRateChosen()}
-	var starterCodes []string
-	if req.EnabledModules != nil {
-		starterCodes = pluginkit.NormalizeOptionalStarterModuleCodes(req.EnabledModules)
-	} else if req.Industry != "" {
-		starterCodes = pluginkit.NormalizeOptionalStarterModuleCodes(pluginkit.IndustryStarterPluginIDs(req.Industry))
-	}
+	starterCodes := pluginkit.NormalizeOptionalStarterModuleCodes(req.EnabledModules)
 	replay := false
 	provision := func(txCtx context.Context, _ db.Tx) error {
 		if operator {
@@ -211,16 +206,11 @@ func (s *DefaultService) provisionTenantInTx(
 	if err := s.provisionCompanyDefaults(ctx, tenantID, companyID, createdBy, salesTax); err != nil {
 		return err
 	}
-	// The plan and industry/explicit starter modules go first: the core seed
-	// only fills modules without a row, so chosen optional apps stay on instead
-	// of seeding off.
 	if err := prov.ApplyPlanModules(ctx, tenantID, "", createdBy); err != nil {
 		return err
 	}
-	if len(starterModuleCodes) > 0 {
-		if err := prov.EnableStarterTenantModules(ctx, tenantID, starterModuleCodes, createdBy); err != nil {
-			return err
-		}
+	if err := prov.EnableStarterTenantModules(ctx, tenantID, starterModuleCodes, createdBy); err != nil {
+		return err
 	}
 	if err := prov.SeedCoreTenantModules(ctx, tenantID, createdBy); err != nil {
 		return err

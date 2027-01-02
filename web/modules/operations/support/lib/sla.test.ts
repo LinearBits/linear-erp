@@ -201,4 +201,14 @@ describe('ticket thread', () => {
       Date.parse('2026-11-28T08:45:00Z'),
     );
   });
+
+  it('stops the response clock using updated_at when closed without resolved_at', () => {
+    const closed = {
+      priority: 'high',
+      status: 'closed',
+      opened_at: '2026-11-28T08:00:00Z',
+      updated_at: '2026-11-28T09:00:00Z',
+    };
+    expect(responseClock(closed, null, T0 + 10 * H).state).toBe('met');
+  });
 });

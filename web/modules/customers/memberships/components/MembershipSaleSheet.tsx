@@ -122,6 +122,7 @@ export function MembershipSaleSheet({
   return (
     <>
       <Sheet
+        size="lg"
         open
         onClose={close}
         title={renew ? 'Renew membership' : 'Sell a membership'}
@@ -148,7 +149,14 @@ export function MembershipSaleSheet({
           </>
         }
       >
-        <ErpStack as="form" id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
+        <ErpStack
+          as="form"
+          id={formId}
+          ref={formRef}
+          noValidate
+          inert={saving}
+          onSubmit={(e) => void submit(e)}
+        >
           {!renew && (
             <Field
               label="Customer"

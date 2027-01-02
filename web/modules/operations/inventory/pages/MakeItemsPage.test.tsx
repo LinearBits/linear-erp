@@ -229,4 +229,27 @@ describe('making items', () => {
     fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }));
     expect(await screen.findByText('Nothing made here yet')).toBeTruthy();
   });
+
+  it('disables the form fieldset and blocks closing while makeItems is saving', async () => {
+    let finishMake!: (v: unknown) => void;
+    answers['makeItems'] = undefined;
+    open();
+    fireEvent.click(await screen.findByRole('button', { name: 'Make Gift set' }));
+    const sheet = await screen.findByRole('dialog');
+    api.call.mockImplementation(async (name: string) => {
+      if (name === 'makeItems') {
+        return new Promise((r) => {
+          finishMake = r;
+        });
+      }
+      return answers[name];
+    });
+    const qty = await within(sheet).findByLabelText(/How many to make/);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Make' }));
+    await waitFor(() => expect(qty.closest('fieldset')?.disabled).toBe(true));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    finishMake({ ...madeOnce, quantity: 1 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
 });

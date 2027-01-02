@@ -52,11 +52,21 @@ func (r *PostgresEntityRepository) Archive(
 		return nil, err
 	}
 	sets := []string{"archived = TRUE", "archived_at = NOW()", "updated_at = NOW()"}
-	if scope.UserID != "" && r.tableHasColumn(ctx, table, "archived_by_id") {
-		args = append(args, scope.UserID)
-		sets = append(sets, fmt.Sprintf("archived_by_id = $%d", len(args)))
+	if scope.UserID != "" {
+		hasArchivedBy, err := r.columnExistsErr(ctx, table, "archived_by_id")
+		if err != nil {
+			return nil, err
+		}
+		if hasArchivedBy {
+			args = append(args, scope.UserID)
+			sets = append(sets, fmt.Sprintf("archived_by_id = $%d", len(args)))
+		}
 	}
-	if r.tableHasColumn(ctx, table, "archive_reason") {
+	hasArchiveReason, err := r.columnExistsErr(ctx, table, "archive_reason")
+	if err != nil {
+		return nil, err
+	}
+	if hasArchiveReason {
 		args = append(args, reason)
 		sets = append(sets, fmt.Sprintf("archive_reason = $%d", len(args)))
 	}
@@ -105,7 +115,11 @@ func (r *PostgresEntityRepository) Restore(ctx context.Context, entity string, i
 	}
 	sets := []string{"archived = FALSE", "archived_at = NULL", "updated_at = NOW()"}
 	for _, column := range []string{"deleted_at", "archived_by_id", "archive_reason"} {
-		if r.tableHasColumn(ctx, table, column) {
+		exists, err := r.columnExistsErr(ctx, table, column)
+		if err != nil {
+			return nil, err
+		}
+		if exists {
 			sets = append(sets, column+" = NULL")
 		}
 	}
@@ -158,18 +172,36 @@ func (r *PostgresEntityRepository) Void(
 		return nil, err
 	}
 	sets := make([]string, 0, 6)
-	if r.tableHasColumn(ctx, table, "status") {
+	hasStatus, err := r.columnExistsErr(ctx, table, "status")
+	if err != nil {
+		return nil, err
+	}
+	if hasStatus {
 		sets = append(sets, "status = 'voided'")
 	}
-	if r.tableHasColumn(ctx, table, "voided") {
+	hasVoided, err := r.columnExistsErr(ctx, table, "voided")
+	if err != nil {
+		return nil, err
+	}
+	if hasVoided {
 		sets = append(sets, "voided = TRUE")
 	}
 	sets = append(sets, "voided_at = NOW()", "updated_at = NOW()")
-	if scope.UserID != "" && r.tableHasColumn(ctx, table, "voided_by_id") {
-		args = append(args, scope.UserID)
-		sets = append(sets, fmt.Sprintf("voided_by_id = $%d", len(args)))
+	if scope.UserID != "" {
+		hasVoidedBy, err := r.columnExistsErr(ctx, table, "voided_by_id")
+		if err != nil {
+			return nil, err
+		}
+		if hasVoidedBy {
+			args = append(args, scope.UserID)
+			sets = append(sets, fmt.Sprintf("voided_by_id = $%d", len(args)))
+		}
 	}
-	if r.tableHasColumn(ctx, table, "void_reason") {
+	hasVoidReason, err := r.columnExistsErr(ctx, table, "void_reason")
+	if err != nil {
+		return nil, err
+	}
+	if hasVoidReason {
 		args = append(args, reason)
 		sets = append(sets, fmt.Sprintf("void_reason = $%d", len(args)))
 	}

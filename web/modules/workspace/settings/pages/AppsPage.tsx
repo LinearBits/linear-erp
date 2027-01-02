@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { LayoutGridIcon, ListIcon, PuzzleIcon, Settings2Icon } from 'lucide-react';
 import {
   Btn,
@@ -30,11 +30,12 @@ import { ButtonLink } from '@erp/components/ButtonLink';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed, NoMatches, SearchField } from '@erp/components/HubParts';
-import { ErpGrid, ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
+import { ErpSection, ErpStack, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { ConfirmDialog, Sheet } from '@erp/components/Sheet';
 import { countApps, groupApps, stoppedWorkflows, type TenantApp } from '../lib/apps';
 import { errorText } from '../lib/common';
+import { AppCatalogue } from '../components/AppCatalogue';
 import { ReadOnlyNote } from '../components/SettingsParts';
 import { useAppCatalogue } from '../lib/data';
 
@@ -54,7 +55,7 @@ const LAYOUT_OPTIONS = [
   { value: 'grid', label: 'Cards', icon: LayoutGridIcon },
 ] as const;
 
-function AppRow({
+function AppActions({
   app,
   layout,
   path,
@@ -75,118 +76,51 @@ function AppRow({
 }) {
   const canToggle = canManage && app.role === 'optional' && (app.enabled || app.canEnable);
   const action = app.enabled ? 'Deactivate' : 'Activate';
+  if (!path && !canToggle && !onReview) return null;
+  const size = layout === 'grid' ? 'xs' : 'sm';
   return (
-    <li
+    <div
       className={cn(
-        'flex min-w-0 flex-col gap-2.5 p-[var(--erp-panel-pad,0.75rem)]',
-        layout === 'grid'
-          ? 'erp-card h-full border p-3.5'
-          : 'sm:flex-row sm:items-center sm:justify-between',
+        'flex flex-wrap items-center gap-1.5',
+        layout === 'grid' && 'erp-app-card__actions',
+        layout === 'list' && 'sm:justify-end',
       )}
+      data-print="hide"
     >
-      <div className="min-w-0 flex-1 space-y-1">
-        <h3 className={cn(chromeText.sm, 'flex flex-wrap items-center gap-2 font-medium text-ink')}>
-          <span className="break-words">{app.title}</span>
-          {app.beta && (
-            <Chip tone="accent" icon={null}>
-              Beta
-            </Chip>
-          )}
-          {app.role === 'essential' && (
-            <Chip tone="muted" icon={null}>
-              Built in
-            </Chip>
-          )}
-          {app.role === 'optional' && !app.canEnable && (
-            <Chip tone="warn" icon={null}>
-              {app.enabled ? 'Cannot reactivate on this plan' : 'Outside plan'}
-            </Chip>
-          )}
-        </h3>
-        {app.description && (
-          <p className={cn(chromeText.xs, 'line-clamp-2 text-ink3 [overflow-wrap:anywhere]')}>
-            {app.description}
-          </p>
-        )}
-      </div>
-      {(path || canToggle || onReview) && (
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-1.5',
-            layout === 'grid' && 'mt-auto pt-1',
-            layout === 'list' && 'sm:justify-end',
-          )}
-          data-print="hide"
+      {path && (
+        <ButtonLink
+          size={size}
+          to={path}
+          aria-label={`Configure ${app.title}`}
+          icon={<Settings2Icon aria-hidden="true" className="size-3.5" />}
         >
-          {path && (
-            <ButtonLink
-              to={path}
-              aria-label={`Configure ${app.title}`}
-              icon={<Settings2Icon aria-hidden="true" className="size-3.5" />}
-            >
-              Configure
-            </ButtonLink>
-          )}
-          {onReview && (
-            <Btn
-              variant="quiet"
-              disabled={disabled}
-              aria-label={`Review workflows for ${app.title}`}
-              onClick={onReview}
-            >
-              Workflows
-            </Btn>
-          )}
-          {canToggle && (
-            <Btn
-              variant={app.enabled ? 'quiet' : 'ghost'}
-              aria-label={`${action} ${app.title}`}
-              loading={pending}
-              disabled={disabled}
-              onClick={() => onToggle(app)}
-            >
-              {action}
-            </Btn>
-          )}
-        </div>
+          Configure
+        </ButtonLink>
       )}
-    </li>
-  );
-}
-
-function AppSection({
-  title,
-  hint,
-  count,
-  layout,
-  search,
-  children,
-}: {
-  readonly title: string;
-  readonly hint?: string | undefined;
-  readonly count: number;
-  readonly layout: AppsLayout;
-  readonly search: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <ErpSection
-      title={title}
-      description={hint}
-      count={count}
-      padded={layout === 'grid'}
-      resetKeys={[search]}
-    >
-      {layout === 'grid' ? (
-        <ErpGrid as="ul" min="17rem" label={title}>
-          {children}
-        </ErpGrid>
-      ) : (
-        <ul aria-label={title} className="m-0 list-none divide-y divide-edge p-0">
-          {children}
-        </ul>
+      {onReview && (
+        <Btn
+          size={size}
+          variant="quiet"
+          disabled={disabled}
+          aria-label={`Review workflows for ${app.title}`}
+          onClick={onReview}
+        >
+          Workflows
+        </Btn>
       )}
-    </ErpSection>
+      {canToggle && (
+        <Btn
+          size={size}
+          variant={app.enabled ? 'quiet' : 'ghost'}
+          aria-label={`${action} ${app.title}`}
+          loading={pending}
+          disabled={disabled}
+          onClick={() => onToggle(app)}
+        >
+          {action}
+        </Btn>
+      )}
+    </div>
   );
 }
 
@@ -249,7 +183,12 @@ export default function AppsPage() {
     !changing &&
     Boolean(current?.enabled && current.role === 'optional') &&
     current?.canEnable === turningOff?.canEnable;
-  if (turningOff && !pendingId && !offReady) setTurningOff(null);
+  const staleTurningOff =
+    !canManage ||
+    Boolean(catalogueError) ||
+    !(current?.enabled && current.role === 'optional') ||
+    current?.canEnable !== turningOff?.canEnable;
+  if (turningOff && !pendingId && staleTurningOff) setTurningOff(null);
   const { on, available } = countApps(matches);
   const counts = {
     all: on + available + matches.notInPlan.length,
@@ -322,7 +261,7 @@ export default function AppsPage() {
 
   return (
     <ErpPage
-      size="small"
+      size={layout === 'grid' ? 'full' : 'small'}
       icon={PuzzleIcon}
       eyebrow="Settings"
       title="Apps"
@@ -480,31 +419,35 @@ export default function AppsPage() {
           </ErpSection>
         ) : (
           visibleGroups.map((group) => (
-            <AppSection
+            <ErpSection
               key={group.state}
               title={STATE_NAMES[group.state]}
-              hint={group.hint}
+              description={group.hint}
               count={group.apps.length}
-              layout={layout}
-              search={search}
+              padded={layout === 'grid'}
+              resetKeys={[search]}
             >
-              {group.apps.map((app) => (
-                <AppRow
-                  key={app.id}
-                  app={app}
-                  layout={layout}
-                  path={configPath(app)}
-                  onReview={seesWorkflows && app.enabled ? () => setReview(app) : undefined}
-                  canManage={canManage}
-                  pending={pendingId === app.id}
-                  disabled={changing}
-                  onToggle={(selected) => {
-                    if (selected.enabled) setTurningOff(selected);
-                    else void toggle(selected);
-                  }}
-                />
-              ))}
-            </AppSection>
+              <AppCatalogue
+                title={STATE_NAMES[group.state]}
+                apps={group.apps}
+                layout={layout}
+                actions={(app) => (
+                  <AppActions
+                    app={app}
+                    layout={layout}
+                    path={configPath(app)}
+                    onReview={seesWorkflows && app.enabled ? () => setReview(app) : undefined}
+                    canManage={canManage}
+                    pending={pendingId === app.id}
+                    disabled={changing}
+                    onToggle={(selected) => {
+                      if (selected.enabled) setTurningOff(selected);
+                      else void toggle(selected);
+                    }}
+                  />
+                )}
+              />
+            </ErpSection>
           ))
         )}
       </ErpStack>
@@ -539,7 +482,12 @@ export default function AppsPage() {
         onClose={() => setTurningOff(null)}
       />
       {review && seesWorkflows && data && (
-        <Sheet open title={`Workflows using ${review.title}`} onClose={() => setReview(null)}>
+        <Sheet
+          size="lg"
+          open
+          title={`Workflows using ${review.title}`}
+          onClose={() => setReview(null)}
+        >
           {impactError ? (
             <LoadFailed
               title="Could not check workflows"

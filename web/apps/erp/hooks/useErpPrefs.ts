@@ -136,9 +136,16 @@ function applyRemoteErpPrefs(store: ErpPrefsStore, remote: unknown, accountId: s
   syncAccountScope(store);
   const parsed = parseErpPrefs(typeof remote === 'string' ? remote : JSON.stringify(remote));
   const localRaw = readStored(accountId);
-  const merged: ErpPrefs = localRaw ? mergeErpPrefs(parseErpPrefs(localRaw), parsed) : parsed;
+  const local = store.current ?? (localRaw ? parseErpPrefs(localRaw) : null);
+  const merged: ErpPrefs = local ? mergeErpPrefs(local, parsed) : parsed;
   const serialized = JSON.stringify(merged);
-  if (serialized === localRaw) return;
+  if (local && local.updatedAt > parsed.updatedAt) {
+    stateStore.scheduleWrite(ERP_PREFS_CLOUD_KEY, merged);
+  }
+  if (serialized === localRaw && store.current === merged) return;
+  if (serialized === localRaw && store.current !== null && JSON.stringify(store.current) === serialized) {
+    return;
+  }
   store.current = merged;
   writeStored(accountId, serialized);
   notify(store);

@@ -107,30 +107,36 @@ func (s *DefaultService) salesOrderApprovalReasons(ctx context.Context, order ma
 	unlimited := tenant.IsTenantAdminRole(role)
 	ownPrices, ownDiscounts := ownRule(ctx, minPriceGuardLogicKey), ownRule(ctx, salesDiscountApprovalLogicKey)
 	rate := 1.0
-	if ownPrices || ownDiscounts {
+	pricingCtx := withPricingRequestCache(ctx)
+	var products map[string]map[string]any
+	if !unlimited || ownPrices || ownDiscounts {
 		inBase, known, err := s.documentRate(ctx, order)
 		if err != nil {
 			return nil, err
 		}
 		if known {
 			rate = inBase
-		} else if unlimited {
+			products, err = s.documentPriceProducts(pricingCtx, lines, !unlimited || ownDiscounts)
+			if err != nil {
+				return nil, err
+			}
+		} else if !unlimited {
+			return nil, apperr.Validation(fmt.Sprintf("no exchange rate is configured for %s; add one under Finance > Exchange Rates before confirming this order",
+				strings.ToUpper(strings.TrimSpace(conv.AsString(order["currency"])))))
+		} else {
 			ownPrices, ownDiscounts = false, false
 		}
 	}
 	nets, maxLinePct := salesOrderLineNets(lines, conv.ToFloat64(order["discount_amount"]), d)
 	if !unlimited || ownPrices {
-		belowMin, err := s.salesDocumentLinesBelowMinPrice(ctx, lines, nets, rate, d)
-		if err != nil {
-			return nil, err
-		}
+		belowMin := salesDocumentLinesBelowMinPrice(ctx, lines, products, nets, rate, d)
 		if unlimited {
 			belowMin = ownMinPriceBreaches(belowMin)
 		}
 		reasons = append(reasons, minPriceBreachTexts(belowMin, "below the minimum price")...)
 	}
 	if !unlimited || ownDiscounts {
-		gross, listLinePct, err := s.salesOrderListGross(ctx, order, lines, rate, d)
+		gross, listLinePct, err := s.salesOrderListGross(pricingCtx, order, lines, rate, d)
 		if err != nil {
 			return nil, err
 		}
@@ -270,25 +276,16 @@ func (s *DefaultService) documentRate(ctx context.Context, doc map[string]any) (
 // on them (nets, worth rate each in the company's currency), are below quantity
 // × the product's floor, in minor units, or at a price the company's own rule
 // does not allow (minPriceCheck).
-func (s *DefaultService) salesDocumentLinesBelowMinPrice(ctx context.Context, lines []salesDocumentLine, nets []float64, rate float64, d int) ([]minPriceBreach, error) {
-	ids := make([]string, 0, len(lines))
-	for _, l := range lines {
-		if l.ProductID != "" {
-			ids = append(ids, l.ProductID)
-		}
-	}
-	if len(ids) == 0 || s.catalogLookup == nil {
-		return nil, nil
-	}
-	rows, _, err := s.catalogLookup.ListProductRecords(ctx, map[string]any{"id": map[string]any{"$in": ids}}, int32(len(ids)), 0)
-	if err != nil {
-		return nil, err
-	}
-	floors := make(map[string]float64, len(rows))
-	names := make(map[string]string, len(rows))
-	for _, row := range rows {
-		floors[conv.AsString(row["id"])] = conv.ToFloat64(row["min_price"])
-		names[conv.AsString(row["id"])] = conv.AsString(row["name"])
+func salesDocumentLinesBelowMinPrice(
+	ctx context.Context,
+	lines []salesDocumentLine,
+	products map[string]map[string]any,
+	nets []float64,
+	rate float64,
+	d int,
+) []minPriceBreach {
+	if products == nil {
+		return nil
 	}
 	var out []minPriceBreach
 	for i, l := range lines {
@@ -296,12 +293,15 @@ func (s *DefaultService) salesDocumentLinesBelowMinPrice(ctx context.Context, li
 			continue
 		}
 		net := nets[i] * rate
-		check := minPriceCheck(ctx, l.ProductID, floors[l.ProductID], net/l.Quantity, l.Quantity)
+		product := products[l.ProductID]
+		check := minPriceCheck(ctx, l.ProductID, conv.ToFloat64(product["min_price"]), net/l.Quantity, l.Quantity)
 		if check.breached(net, l.Quantity, func(v float64) int64 { return money.ToMinor(v, d) }) {
-			out = append(out, minPriceBreach{product: cmp.Or(names[l.ProductID], l.ProductName), reason: check.reason, own: check.own})
+			out = append(out, minPriceBreach{
+				product: cmp.Or(conv.AsString(product["name"]), l.ProductName), reason: check.reason, own: check.own,
+			})
 		}
 	}
-	return out, nil
+	return out
 }
 
 // pricesTheRuleForbids says, for a document nobody approves (a quotation, goods
@@ -321,10 +321,11 @@ func (s *DefaultService) pricesTheRuleForbids(ctx context.Context, doc map[strin
 		return "", err
 	}
 	nets, _ := salesOrderLineNets(lines, conv.ToFloat64(doc["discount_amount"]), d)
-	breaches, err := s.salesDocumentLinesBelowMinPrice(ctx, lines, nets, rate, d)
+	products, err := s.documentPriceProducts(ctx, lines, false)
 	if err != nil {
 		return "", err
 	}
+	breaches := salesDocumentLinesBelowMinPrice(ctx, lines, products, nets, rate, d)
 	return strings.Join(minPriceBreachTexts(ownMinPriceBreaches(breaches), "would sell below its minimum price"), ". "), nil
 }
 

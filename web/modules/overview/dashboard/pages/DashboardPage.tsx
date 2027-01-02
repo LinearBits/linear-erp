@@ -12,7 +12,7 @@ import {
   ShieldAlertIcon,
   ShoppingCartIcon,
 } from 'lucide-react';
-import { Btn, chromeText, cn, LiveButton, ProgressRingSvg, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, LiveButton, Skeleton } from '@linearbits/sdk/ui';
 import { KpiStripSkeleton } from '@erp/components/CommerceBlocks';
 import { ErpPage } from '@erp/components/ErpPage';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
@@ -20,7 +20,7 @@ import { useFocusRescue } from '@erp/components/focusRescue';
 import { usePageKeys } from '@erp/components/pageKeys';
 import { ErpEmpty, ErpStack, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
-import { StudioQuickActions, type StudioQuickAction } from '@erp/components/StudioStatBar';
+import { DashboardActions, type DashboardAction } from '@erp/components/StudioStatBar';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import {
   useErpBootstrap,
@@ -57,6 +57,7 @@ import { useDashboardDisplay } from '../hooks/useDashboardDisplay';
 import { useDashboardLayout } from '../hooks/useDashboardLayout';
 import { useModuleOn } from '../hooks/useModuleOn';
 import { erpModulePath } from '@erp/erpPaths';
+import './dashboard.css';
 
 const PERIOD_VALUES = DASHBOARD_PERIODS.map((p) => p.value);
 const FLAGS = ['0', '1'] as const;
@@ -66,8 +67,8 @@ function LoadingBody({ figures }: { readonly figures: boolean }) {
     <ErpStack>
       {figures && <KpiStripSkeleton count={6} />}
       <WidgetBoardGrid role="status" aria-label="Loading the dashboard">
-        <Skeleton className={cn('h-64', SPAN_CLASS.wide)} />
-        <Skeleton className="h-64" />
+        <Skeleton className={cn('h-52', SPAN_CLASS.wide)} />
+        <Skeleton className="h-52" />
       </WidgetBoardGrid>
     </ErpStack>
   );
@@ -221,8 +222,8 @@ export default function DashboardPage() {
     invalidateErpResources('dashboard:custom:');
   };
 
-  const quickActions: StudioQuickAction[] = [
-    ...(on(['pos']) && can('sale:create')
+  const quickActions: DashboardAction[] = [
+    ...(on(['pos']) && on(['sales']) && can('sale:create')
       ? [
           {
             id: 'sell',
@@ -316,9 +317,10 @@ export default function DashboardPage() {
       icon={LayoutDashboardIcon}
       eyebrow="Overview"
       title="Dashboard"
-      description="Takings, best sellers and what needs attention for the open company, arranged your way."
+      description="Sales, stock and outstanding invoices"
       actions={
-        <div className="flex items-center gap-1.5">
+        <>
+          <DashboardActions actions={quickActions} />
           <LiveButton
             live={live}
             onToggle={setLive}
@@ -337,13 +339,15 @@ export default function DashboardPage() {
             onClick={refresh}
             updatedAt={resource.updatedAt}
           />
-        </div>
+        </>
       }
     >
-      <ErpStack>
+      <ErpStack className="erp-dashboard">
         <ErpToolbar
           label="Dashboard controls"
           sticky
+          stickyFrom="lg"
+          className="gap-y-1.5 lg:px-2 lg:py-1"
           print="params"
           start={
             <>
@@ -362,71 +366,53 @@ export default function DashboardPage() {
             </>
           }
           end={
-            <div className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end">
-              <span
-                title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
-                className={cn(
-                  chromeText.xs,
-                  'hidden items-center gap-1.5 rounded-[var(--radius)] border border-border-default bg-surface-75 px-2 py-1 font-mono font-medium tabular-nums text-foreground-light sm:inline-flex',
-                )}
+            <div className="flex flex-wrap items-center gap-0.5">
+              <Btn
+                variant={arranging ? 'primary' : 'quiet'}
+                size="sm"
+                icon={
+                  arranging ? <CheckIcon className="size-3.5" /> : <MoveIcon className="size-3.5" />
+                }
+                aria-pressed={arranging}
+                onClick={() => setArranging(!arranging)}
+                disabled={shown.length === 0}
               >
-                <ProgressRingSvg
-                  value={shown.length}
-                  max={Math.max(1, shown.length + hiddenCount)}
-                  size={15}
-                  strokeWidth={2}
-                  tone={hiddenCount === 0 ? 'good' : 'accent'}
-                />
-                <span dir="ltr">
+                {arranging ? 'Done arranging' : 'Arrange'}
+              </Btn>
+              <Btn
+                ref={templatesRef}
+                variant="quiet"
+                size="sm"
+                icon={<LayoutTemplateIcon className="size-3.5" />}
+                aria-haspopup="dialog"
+                onClick={() => setTemplating(true)}
+              >
+                Templates
+              </Btn>
+              <Btn
+                variant="quiet"
+                size="sm"
+                icon={<Settings2Icon className="size-3.5" />}
+                onClick={() => setCustomising(true)}
+                aria-haspopup="dialog"
+                aria-label={
+                  hiddenCount > 0
+                    ? `Customize the dashboard (${formatCount(hiddenCount)} hidden)`
+                    : 'Customize the dashboard'
+                }
+              >
+                Customize
+                <span
+                  dir="ltr"
+                  title={`${shown.length} of ${shown.length + hiddenCount} widgets shown`}
+                  className={cn(
+                    chromeText.xs,
+                    'ms-1 hidden font-normal text-ink3 tabular-nums xl:inline',
+                  )}
+                >
                   {formatCount(shown.length)}/{formatCount(shown.length + hiddenCount)} widgets
                 </span>
-              </span>
-              <div className="inline-flex items-center gap-0.5 rounded-[var(--radius)] border border-border-default bg-surface-75 p-0.5">
-                <Btn
-                  variant={arranging ? 'primary' : 'quiet'}
-                  size="sm"
-                  icon={
-                    arranging ? (
-                      <CheckIcon className="size-3.5" />
-                    ) : (
-                      <MoveIcon className="size-3.5" />
-                    )
-                  }
-                  aria-pressed={arranging}
-                  onClick={() => setArranging(!arranging)}
-                  disabled={shown.length === 0}
-                >
-                  {arranging ? 'Done arranging' : 'Arrange'}
-                </Btn>
-                <Btn
-                  ref={templatesRef}
-                  variant="quiet"
-                  size="sm"
-                  icon={<LayoutTemplateIcon className="size-3.5" />}
-                  aria-haspopup="dialog"
-                  onClick={() => setTemplating(true)}
-                >
-                  Templates
-                </Btn>
-                <Btn
-                  variant="quiet"
-                  size="sm"
-                  icon={<Settings2Icon className="size-3.5" />}
-                  onClick={() => setCustomising(true)}
-                  aria-label={
-                    hiddenCount > 0
-                      ? `Customize the dashboard (${formatCount(hiddenCount)} hidden)`
-                      : 'Customize the dashboard'
-                  }
-                >
-                  Customize
-                  {hiddenCount > 0 && (
-                    <span className="ms-1 rounded bg-surface-200 px-1.5 font-mono text-foreground tabular-nums">
-                      {formatCount(hiddenCount)}
-                    </span>
-                  )}
-                </Btn>
-              </div>
+              </Btn>
             </div>
           }
         />
@@ -444,7 +430,6 @@ export default function DashboardPage() {
             onRetry={resource.reload}
           />
         )}
-        <StudioQuickActions actions={quickActions} label="Dashboard quick actions" />
         {body}
         <MlInsightsPanel title="ML insights" />
         <CustomWidgetsSection period={period} currency={currency} />

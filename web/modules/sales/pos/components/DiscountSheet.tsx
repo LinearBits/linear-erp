@@ -5,8 +5,9 @@ import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpRole } from '@erp/hooks/useErpSession';
+import { ErpDialog } from '@erp/components/ErpDialog';
+import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
 import { Segments } from '@erp/components/Segments';
-import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { cartTotals, type CartDiscount, type CartLine, type LineDiscount } from '../lib/cart';
@@ -147,8 +148,10 @@ export function LineSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={leave}
       title={line.name}
       subtitle={
@@ -268,9 +271,20 @@ export function LineSheet({
           </dl>
         )}
         {overringPolicy.data?.requiresManagerPin && (
-          <p className={cn(chromeText.xs, 'text-warn')}>
-            {overringPolicy.data.rejectionReason ||
-              'Overring policy: removing or voiding this line amount requires a manager approval.'}
+          <p className={cn(chromeText.xs, 'flex flex-wrap items-center gap-x-2 gap-y-1 text-warn')}>
+            <span>
+              {overringPolicy.data.rejectionReason ||
+                'Overring policy: removing or voiding this line amount requires a manager approval.'}
+            </span>
+            <LogicFlowInlineLink
+              target={{
+                kind: 'rule',
+                id: overringPolicy.data.rule?.key || 'pos.overring.policy',
+                title: overringPolicy.data.rule?.title || 'Overring policy',
+              }}
+            >
+              View rule flow
+            </LogicFlowInlineLink>
           </p>
         )}
         {removalUnknown && unchecked && (
@@ -305,7 +319,7 @@ export function LineSheet({
         />
       )}
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }
 
@@ -374,8 +388,10 @@ export function CartDiscountSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       onClose={leave}
       title="Cart discount"
       subtitle={`Lines come to ${money(left)}`}
@@ -437,20 +453,31 @@ export function CartDiscountSheet({
             {mode === 'percent' && <PercentChips value={value} onPick={setValue} />}
             <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
             {off !== null && off > 0 && (
-              <p className={cn(chromeText.sm, 'tabular-nums text-ink2')}>
-                Takes {money(off)} off, spread over the lines by value.{' '}
-                {discountPolicy.data?.requiresManager
-                  ? discountPolicy.data.rejectionReason ||
-                    'Policy: this discount exceeds your role threshold and will require manager approval at checkout.'
-                  : discountPolicy.data?.autoApprove
-                    ? 'Policy: within your auto-approval threshold.'
-                    : 'A discount over your limit needs a manager at checkout.'}
+              <p className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums text-ink2')}>
+                <span>
+                  Takes {money(off)} off, spread over the lines by value.{' '}
+                  {discountPolicy.data?.requiresManager
+                    ? discountPolicy.data.rejectionReason ||
+                      'Policy: this discount exceeds your role threshold and will require manager approval at checkout.'
+                    : discountPolicy.data?.autoApprove
+                      ? 'Policy: within your auto-approval threshold.'
+                      : 'A discount over your limit needs a manager at checkout.'}
+                </span>
+                <LogicFlowInlineLink
+                  target={{
+                    kind: 'rule',
+                    id: 'sales.discount_approval',
+                    title: 'Discount approval rule',
+                  }}
+                >
+                  View rule flow
+                </LogicFlowInlineLink>
               </p>
             )}
           </>
         )}
       </form>
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

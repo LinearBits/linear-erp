@@ -444,51 +444,53 @@ func (s *DefaultService) batchStockMovementAlreadyApplied(
 	sort.Strings(refIDs)
 	sort.Strings(refTypes)
 
-	filters := map[string]any{
-		"tenant_id":      tenantID,
-		"company_id":     companyID,
-		"reference_type": map[string]any{"$in": refTypes},
-		"reference_id":   map[string]any{"$in": refIDs},
-		"__fields": []string{
-			"id", "product_id", "warehouse_id", "reference_type", "reference_id",
-			"product_variant_id", "quantity", "unit_cost", "movement_type",
-		},
-	}
 	pageSize := int32(pagination.InternalScanBatch)
-	filters["__skip_total"] = true
-	var lastID string
-	for {
-		pageFilters := make(map[string]any, len(filters)+1)
-		for k, v := range filters {
-			pageFilters[k] = v
+	for refChunk := range slices.Chunk(refIDs, valuationIDChunk) {
+		filters := map[string]any{
+			"tenant_id":      tenantID,
+			"company_id":     companyID,
+			"reference_type": map[string]any{"$in": refTypes},
+			"reference_id":   map[string]any{"$in": refChunk},
+			"__skip_total":   true,
+			"__fields": []string{
+				"id", "product_id", "warehouse_id", "reference_type", "reference_id",
+				"product_variant_id", "quantity", "unit_cost", "movement_type",
+			},
 		}
-		if lastID != "" {
-			pageFilters["id"] = map[string]any{"$gt": lastID}
-		}
-		rows, _, err := s.Repo().List(ctx, "StockMovement", pageFilters, pageSize, 0)
-		if err != nil {
-			return nil, err
-		}
-		for _, row := range rows {
-			key := stockMovementDedupKey(stockMutationCommand{
-				ProductID:     conv.AsString(row["product_id"]),
-				WarehouseID:   conv.AsString(row["warehouse_id"]),
-				ReferenceType: conv.AsString(row["reference_type"]),
-				ReferenceID:   conv.AsString(row["reference_id"]),
-				VariantID:     conv.AsString(row["product_variant_id"]),
-			})
-			applied[key] = appliedStockMovement{
-				quantity:     conv.ToFloat64(row["quantity"]),
-				unitCost:     conv.ToFloat64(row["unit_cost"]),
-				movementType: conv.AsString(row["movement_type"]),
+		var lastID string
+		for {
+			pageFilters := make(map[string]any, len(filters)+1)
+			for k, v := range filters {
+				pageFilters[k] = v
 			}
-		}
-		if int32(len(rows)) < pageSize {
-			break
-		}
-		lastID = conv.AsString(rows[len(rows)-1]["id"])
-		if lastID == "" {
-			return nil, fmt.Errorf("stock movement replay scan: empty id")
+			if lastID != "" {
+				pageFilters["id"] = map[string]any{"$gt": lastID}
+			}
+			rows, _, err := s.Repo().List(ctx, "StockMovement", pageFilters, pageSize, 0)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range rows {
+				key := stockMovementDedupKey(stockMutationCommand{
+					ProductID:     conv.AsString(row["product_id"]),
+					WarehouseID:   conv.AsString(row["warehouse_id"]),
+					ReferenceType: conv.AsString(row["reference_type"]),
+					ReferenceID:   conv.AsString(row["reference_id"]),
+					VariantID:     conv.AsString(row["product_variant_id"]),
+				})
+				applied[key] = appliedStockMovement{
+					quantity:     conv.ToFloat64(row["quantity"]),
+					unitCost:     conv.ToFloat64(row["unit_cost"]),
+					movementType: conv.AsString(row["movement_type"]),
+				}
+			}
+			if int32(len(rows)) < pageSize {
+				break
+			}
+			lastID = conv.AsString(rows[len(rows)-1]["id"])
+			if lastID == "" {
+				return nil, fmt.Errorf("stock movement replay scan: empty id")
+			}
 		}
 	}
 	return applied, nil

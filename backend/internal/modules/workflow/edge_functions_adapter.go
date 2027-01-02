@@ -95,16 +95,12 @@ func (s *Service) ListEdgeFunctions(ctx context.Context) ([]EdgeFunctionSummary,
 		if err := rows.Scan(&rec.id, &rec.name, &rec.description, &rec.scriptBody, &rec.active, &rec.contentHash, &rec.updatedAt); err != nil {
 			return nil, err
 		}
-		digest := rec.contentHash
-		if digest == "" {
-			digest = hashEdgeScript(rec.scriptBody)
-		}
 		out = append(out, EdgeFunctionSummary{
 			ID:           rec.id,
 			Name:         rec.name,
 			Description:  rec.description,
 			Active:       rec.active,
-			ScriptSHA256: digest,
+			ScriptSHA256: hashEdgeScript(rec.scriptBody),
 			UpdatedAt:    rec.updatedAt,
 		})
 	}
@@ -169,16 +165,12 @@ func (s *Service) CheckEdgeFunctionPublished(ctx context.Context, name string) (
 		return EdgeFunctionSummary{}, apperr.Conflict("more than one published edge function is named " + name + "; rename or unpublish one")
 	}
 	rec := rows[0]
-	digest := rec.contentHash
-	if digest == "" {
-		digest = hashEdgeScript(rec.scriptBody)
-	}
 	return EdgeFunctionSummary{
 		ID:           rec.id,
 		Name:         rec.name,
 		Description:  rec.description,
 		Active:       rec.active,
-		ScriptSHA256: digest,
+		ScriptSHA256: hashEdgeScript(rec.scriptBody),
 		UpdatedAt:    rec.updatedAt,
 	}, nil
 }

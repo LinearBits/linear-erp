@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
@@ -91,13 +92,18 @@ func sessionLateSalesReport(ctx context.Context, crudPort rowLister, late []map[
 		for _, sale := range late {
 			id := crud.Stringify(sale["id"])
 			saleTotal, ok := conv.AsFloat64(sale["total"])
-			if !ok || saleTotal < 0 {
+			if !ok || math.IsNaN(saleTotal) || math.IsInf(saleTotal, 0) || saleTotal < 0 {
 				return nil, nil, fmt.Errorf("late sale %s has an invalid total", id)
 			}
 			tenders := map[string]float64{}
 			amounts, err := saleTenderAmounts(payments[id])
 			if err != nil {
 				return nil, nil, fmt.Errorf("late sale %s tender totals: %w", id, err)
+			}
+			if len(payments[id]) == 0 {
+				if method := strings.TrimSpace(crud.Stringify(sale["payment_method"])); method != "" {
+					amounts[normalizeTenderKey(method)] += saleTotal
+				}
 			}
 			for k, v := range amounts {
 				tenders[k] = roundSnapshotMoney(v)

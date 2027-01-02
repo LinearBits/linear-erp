@@ -204,7 +204,10 @@ export default function TillStaffPage() {
             href={ERP_PATHS.posTerminal}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 text-ink2 underline')}
+            className={cn(
+              chromeText.xs,
+              'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 py-1.5 font-medium text-ink hover:bg-panel2',
+            )}
           >
             <ExternalLinkIcon className="size-3.5" aria-hidden="true" />
             Open the paired till
@@ -212,7 +215,7 @@ export default function TillStaffPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {staff.data && (
           <StudioStatBar
             label="Till staff readiness"

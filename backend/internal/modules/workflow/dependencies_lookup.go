@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
+	"github.com/LinearBits/linear-erp/internal/platform/coderevision"
 	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
-	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 )
 
 // FindDependencies answers "Where is this used?" for a rule, decision table,
@@ -33,27 +34,45 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 		return impact, nil
 	}
 
-	workflows, err := s.listAllWorkflowsForDeps(ctx)
-	if err != nil {
-		return impact, err
-	}
-	for _, wf := range workflows {
-		draftNodes := matchDependency(wf.Nodes, kind, id)
-		var pubNodes []string
-		if wf.PublishedRevisionID != "" && s.revs != nil {
-			rev, rErr := s.revs.Get(ctx, wf.PublishedRevisionID)
-			if rErr != nil && !apperr.IsNotFound(rErr) {
-				return impact, fmt.Errorf("read the published version of %s: %w", wf.Name, rErr)
+	const pageSize = 200
+	var afterTime time.Time
+	var afterID string
+	for {
+		if err := ctx.Err(); err != nil {
+			return impact, err
+		}
+		workflows, err := s.repo.ListWorkflowsAfter(ctx, pageSize, afterTime, afterID)
+		if err != nil {
+			return impact, err
+		}
+		var published map[string]*coderevision.Revision
+		if s.revs != nil {
+			var ids []string
+			for _, wf := range workflows {
+				if wf.PublishedRevisionID != "" {
+					ids = append(ids, wf.PublishedRevisionID)
+				}
 			}
-			if rErr == nil && rev != nil {
-				var content struct {
-					Nodes []wftypes.Node `json:"nodes"`
-				}
-				if json.Unmarshal(rev.Content, &content) == nil {
-					pubNodes = matchDependency(content.Nodes, kind, id)
-				}
+			published, err = s.revs.CompanyContents(ctx, ids)
+			if err != nil {
+				return impact, fmt.Errorf("read published workflow versions: %w", err)
 			}
 		}
+		impact.addWorkflows(workflows, published)
+		if len(workflows) < pageSize {
+			break
+		}
+		last := &workflows[len(workflows)-1]
+		afterTime, afterID = last.UpdatedAt, last.ID
+	}
+	return impact, nil
+}
+
+func (impact *DependencyImpact) addWorkflows(workflows []wftypes.Workflow, published map[string]*coderevision.Revision) {
+	kind, id := impact.Kind, impact.ID
+	for _, wf := range workflows {
+		draftNodes := matchDependency(wf.Nodes, kind, id)
+		pubNodes := matchDependency(publishedDependencyNodes(wf, published[wf.PublishedRevisionID]), kind, id)
 		if len(draftNodes) == 0 && len(pubNodes) == 0 {
 			continue
 		}
@@ -85,27 +104,33 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 			MatchedValue: id,
 		})
 	}
-	return impact, nil
 }
 
-func (s *Service) listAllWorkflowsForDeps(ctx context.Context) ([]wftypes.Workflow, error) {
-	const pageSize = 200
-	var out []wftypes.Workflow
-	for page := 1; page <= 25; page++ {
-		batch, err := s.repo.ListWorkflows(ctx, page, pageSize)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, batch...)
-		if len(batch) < pageSize {
-			break
-		}
+func publishedDependencyNodes(wf wftypes.Workflow, rev *coderevision.Revision) []wftypes.Node {
+	if rev == nil {
+		return nil
 	}
-	return out, nil
+	type graph struct {
+		Nodes []wftypes.Node `json:"nodes"`
+	}
+	if wf.Kind == "logic" {
+		var snapshot struct {
+			Graph graph `json:"graph"`
+		}
+		if rev.ResourceType == coderevision.ResourceLogic && rev.ResourceID == wf.LogicKey && json.Unmarshal(rev.Content, &snapshot) == nil {
+			return snapshot.Graph.Nodes
+		}
+		return nil
+	}
+	var snapshot graph
+	if rev.ResourceType == coderevision.ResourceWorkflow && rev.ResourceID == wf.ID && json.Unmarshal(rev.Content, &snapshot) == nil {
+		return snapshot.Nodes
+	}
+	return nil
 }
 
 func matchDependency(nodeList []wftypes.Node, kind, id string) []string {
-	if id == "" {
+	if id == "" || len(nodeList) == 0 {
 		return nil
 	}
 	deps := ExtractGraphDependencies(nodeList)

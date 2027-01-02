@@ -55,7 +55,21 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 	processedCount := 0
 	saleLineIdx := 0
 	for _, item := range p.Items {
-		if item.ProductID == "" || item.Quantity <= 0 {
+		if item.Quantity <= 0 {
+			continue
+		}
+		if item.IsCustom {
+			if saleLineIdx >= len(p.SaleItems) {
+				return apperr.Internal(
+					"sale line Items out of sync with stock processing — reconcileSaleTotals must run first",
+					nil,
+				)
+			}
+			saleLineIdx++
+			processedCount++
+			continue
+		}
+		if item.ProductID == "" {
 			continue
 		}
 		row, ok := ProductByID[item.ProductID]
@@ -109,6 +123,9 @@ func (s *DefaultService) processSaleItems(ctx context.Context, repo plugincaps.C
 
 	if processedCount == 0 {
 		return apperr.Validation("sale must include at least one valid item with product_id and quantity > 0")
+	}
+	if len(lines) == 0 {
+		return nil
 	}
 	// Inventory locks the levels, applies the negative-stock policy (untracked
 	// products hold no stock), consumes the cart's holds and records the

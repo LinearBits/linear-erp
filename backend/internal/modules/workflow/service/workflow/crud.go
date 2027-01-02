@@ -150,7 +150,9 @@ func (s *Service) UpdateWorkflow(ctx context.Context, id string, req wftypes.Upd
 	if err != nil {
 		return nil, err
 	}
-	s.NotifyScheduleChange(wf)
+	if live, liveErr := s.publishedOrDraftForTriggers(ctx, wf); liveErr == nil {
+		s.NotifyScheduleChange(live)
+	}
 	s.recordLiveVersion(ctx, wf, "Saved while live")
 	return wf, nil
 }

@@ -59,6 +59,24 @@ describe('applicationConfiguration', () => {
     expect(configuration.appPath('missing-plugin')).toBeUndefined();
   });
 
+  it('categorizes available apps by their launcher module independently of configuration access', () => {
+    const configuration = applicationConfiguration(ERP_ALL_MODULES, {
+      ...administrator,
+      enabled: new Set(['sales']),
+    });
+    expect(configuration.appPresentation?.('forecasting')).toMatchObject({
+      id: 'budgeting',
+      category: 'Finance',
+    });
+    expect(configuration.appPresentation?.('ticketing')).toMatchObject({
+      id: 'events',
+      category: 'Operations',
+    });
+    expect(configuration.appPresentation?.('missing-plugin')).toBeUndefined();
+    expect(configuration.appPath('forecasting')).toBeUndefined();
+    expect(configuration.appPath('ticketing')).toBeUndefined();
+  });
+
   it.each([
     ['access', 'role-templates'],
     ['catalog', 'attribute-values'],
@@ -143,6 +161,7 @@ describe('applicationConfiguration', () => {
       'inventory:view',
       'pos:view',
       'sales:view',
+      'settings:configure',
       'warehouse:view',
     ]);
     const configuration = applicationConfiguration(ERP_ALL_MODULES, {
@@ -156,10 +175,23 @@ describe('applicationConfiguration', () => {
     expect(configuration.appPath('accounting')).toBeUndefined();
     expect(configuration.appPath('hr')).toBeUndefined();
     expect(configuration.appPath('sales')).toBe('/erp/settings/app/sales');
+    expect(
+      configuration.apps.find((app) => app.id === 'sales')?.settings.map((link) => link.href),
+    ).toEqual(['/erp/settings/configure/sales']);
     const inventory = configuration.apps.find((app) => app.id === 'inventory');
     expect(inventory?.settings).toEqual([]);
     expect(inventory?.records.map((link) => link.href)).toEqual(['/erp/inventory/warehouses']);
     expect(configuration.apps.find((app) => app.id === 'sales')?.records).toEqual([]);
+  });
+
+  it('hides Sales configuration when the viewer can read sales but cannot configure settings', () => {
+    const configuration = applicationConfiguration(ERP_ALL_MODULES, {
+      ...administrator,
+      enabled: new Set(['sales']),
+      can: (permission) => permission === undefined || permission === 'sales:view',
+    });
+    expect(configuration.appPath('sales')).toBeUndefined();
+    expect(configuration.canOpen?.('/erp/settings/configure/sales')).toBe(false);
   });
 
   it('hides app configuration if the Settings app is unavailable', () => {

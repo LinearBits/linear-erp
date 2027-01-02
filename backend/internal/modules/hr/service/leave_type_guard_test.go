@@ -117,3 +117,19 @@ func TestNormalizeLeaveType_NoticeDays(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeLeaveType_AccrualMethod(t *testing.T) {
+	created := map[string]any{"name": "Annual"}
+	if err := normalizeLeaveType(created, true); err != nil || created["accrual_method"] != "none" {
+		t.Fatalf("create default = %v (%v), want none", created["accrual_method"], err)
+	}
+	monthly := map[string]any{"accrual_method": " Monthly "}
+	if err := normalizeLeaveType(monthly, false); err != nil || monthly["accrual_method"] != "monthly" {
+		t.Fatalf("normalized accrual_method = %v (%v), want monthly", monthly["accrual_method"], err)
+	}
+	for _, bad := range []any{"weekly", "quarterly", ""} {
+		if err := normalizeLeaveType(map[string]any{"accrual_method": bad}, false); err == nil {
+			t.Errorf("%v accepted on update", bad)
+		}
+	}
+}

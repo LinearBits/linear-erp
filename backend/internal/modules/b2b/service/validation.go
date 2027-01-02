@@ -38,6 +38,7 @@ func normalizeB2bContract(data map[string]any, isUpdate bool) error {
 	if err := entityplugin.RequireTrimmedStrings(data, b2bContractRequiredStrings, isUpdate); err != nil {
 		return err
 	}
+	entityplugin.NormalizeNullableString(data, "tier_id")
 	if err := entityplugin.NormalizeNonNegativeFloat(data, "contract_value"); err != nil {
 		return err
 	}

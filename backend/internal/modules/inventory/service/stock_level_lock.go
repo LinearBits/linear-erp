@@ -223,16 +223,22 @@ func (s *DefaultService) existingStockLevels(ctx context.Context, tenantID, comp
 			products[key.ProductID] = struct{}{}
 		}
 	}
+	whs := slices.Sorted(maps.Keys(warehouses))
 	var reads []plugincaps.EntityRead
-	read := func(column string, ids map[string]struct{}, filters map[string]any) {
+	read := func(column string, ids map[string]struct{}, baseFilters map[string]any) {
 		if len(ids) == 0 {
 			return
 		}
-		filters["tenant_id"], filters["company_id"] = tenantID, companyID
-		filters["warehouse_id"] = map[string]any{"$in": slices.Sorted(maps.Keys(warehouses))}
-		filters[column] = map[string]any{"$in": slices.Sorted(maps.Keys(ids))}
-		filters["__fields"] = []string{"id", "product_id", "product_variant_id", "warehouse_id"}
-		reads = append(reads, plugincaps.EntityRead{Entity: "StockLevel", Filters: filters, Limit: int32(len(ids) * len(warehouses))})
+		for whChunk := range slices.Chunk(whs, valuationIDChunk) {
+			for idChunk := range slices.Chunk(slices.Sorted(maps.Keys(ids)), valuationIDChunk) {
+				filters := maps.Clone(baseFilters)
+				filters["tenant_id"], filters["company_id"] = tenantID, companyID
+				filters["warehouse_id"] = map[string]any{"$in": whChunk}
+				filters[column] = map[string]any{"$in": idChunk}
+				filters["__fields"] = []string{"id", "product_id", "product_variant_id", "warehouse_id"}
+				reads = append(reads, plugincaps.EntityRead{Entity: "StockLevel", Filters: filters, Limit: int32(len(idChunk) * len(whChunk))})
+			}
+		}
 	}
 	read("product_id", products, map[string]any{"product_variant_id": nil})
 	read("product_variant_id", variants, map[string]any{})

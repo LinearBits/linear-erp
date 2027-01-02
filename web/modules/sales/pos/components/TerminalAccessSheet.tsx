@@ -3,8 +3,8 @@ import { DownloadIcon, Share2Icon } from 'lucide-react';
 import QRCode from 'qrcode';
 import { Btn } from '@linearbits/sdk/ui';
 import { CopyButton } from '@erp/components/CopyButton';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { QrSvg } from '@erp/components/QrSvg';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { ERP_PATHS } from '@erp/erpPaths';
 
 export function TerminalAccessSheet({ onClose }: { readonly onClose: () => void }) {
@@ -39,11 +39,13 @@ export function TerminalAccessSheet({ onClose }: { readonly onClose: () => void 
   }
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="small"
+      hue="emerald"
       title="Open POS on another device"
       onClose={onClose}
-      footer={<SheetCancel>Close</SheetCancel>}
+      footer={<ErpDialogCancel>Close</ErpDialogCancel>}
     >
       <div className="flex flex-col items-center gap-4 text-sm text-ink2">
         <p>
@@ -78,6 +80,6 @@ export function TerminalAccessSheet({ onClose }: { readonly onClose: () => void 
         </div>
         {problem && <p role="alert">{problem}</p>}
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

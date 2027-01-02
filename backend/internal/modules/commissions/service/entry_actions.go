@@ -293,7 +293,7 @@ func (s *Service) VoidCommissionEntries(ctx context.Context, in VoidCommissionEn
 		case e.Status != "approved" && !isPendingStatus(e.Status):
 			return entryTransition{}, apperr.Conflict("commission entry cannot be voided (status: " + e.Status + ")")
 		}
-		if err := s.ensureNotOwnEntry(ctx, e.EmployeeID); err != nil {
+		if err := s.ensureNotOwnCommissionAction(ctx, e.EmployeeID, "you cannot void your own commission"); err != nil {
 			return entryTransition{}, err
 		}
 		if err := s.voidClawbacksOf(ctx, e, now, decimals, reason); err != nil {

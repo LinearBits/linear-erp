@@ -178,22 +178,7 @@ func (s *DefaultService) askLeaveRule(ctx context.Context, plan leavePlan, filed
 // request in each calendar year it spans. A year that is not capped (unpaid
 // leave without a balance row) has no entry.
 func (s *DefaultService) leaveAvailability(ctx context.Context, plan leavePlan) (map[int]float64, error) {
-	leaveTypeID := crud.Stringify(plan.leaveType["id"])
-	byYear := map[int]float64{}
-	for _, year := range sortedYears(plan.daysByYear) {
-		row, err := s.leaveBalanceRow(ctx, plan.employeeID, leaveTypeID, year)
-		if err != nil {
-			return nil, err
-		}
-		available, capped, err := s.leaveAvailable(ctx, plan.employeeID, plan.leaveType, row, year, lastDayIn(year, plan.end))
-		if err != nil {
-			return nil, err
-		}
-		if capped {
-			byYear[year] = available
-		}
-	}
-	return byYear, nil
+	return s.simulateLeaveAvailability(ctx, plan.leaveType, plan.employeeID, plan.daysByYear, plan.end)
 }
 
 // leavePolicyRefusal is the refusal for a reason the rule answered; its own

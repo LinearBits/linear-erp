@@ -70,7 +70,9 @@ func (s *Service) RollbackWorkflow(ctx context.Context, workflowID, revisionID s
 	if err != nil {
 		return nil, err
 	}
-	s.NotifyScheduleChange(wf)
+	if live, liveErr := s.publishedOrDraftForTriggers(ctx, wf); liveErr == nil {
+		s.NotifyScheduleChange(live)
+	}
 	s.recordLiveVersion(ctx, wf, fmt.Sprintf("Restored version %d", rev.RevisionNumber))
 	return wf, nil
 }

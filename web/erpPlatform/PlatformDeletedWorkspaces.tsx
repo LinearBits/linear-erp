@@ -9,7 +9,12 @@ import {
   type PlatformDeletedWorkspace,
 } from './api/platformApi';
 import { invalidateErpResources } from './api/useErpResource';
-import { ownerControl, useErpPlatformIsOwner } from './access';
+import {
+  manageControl,
+  ownerControl,
+  useErpPlatformCanManage,
+  useErpPlatformIsOwner,
+} from './access';
 import { PlatformReadNotice, PlatformResults } from './PlatformResults';
 import { ErpPanel } from './ui';
 import { formatDate } from '@erp/kit/format';
@@ -82,12 +87,15 @@ function DetailsSheet({
   readonly onClose: () => void;
 }) {
   const toast = useToast();
+  const canManage = useErpPlatformCanManage();
   const isOwner = useErpPlatformIsOwner();
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<'restore' | 'hold' | null>(null);
+  const control = (extra = false) =>
+    canManage ? ownerControl(isOwner, busy !== null || extra) : manageControl(canManage, busy !== null || extra);
 
   const run = async (kind: 'restore' | 'hold', action: () => Promise<string>) => {
-    if (busy || !isOwner) return;
+    if (busy || !canManage || !isOwner) return;
     setBusy(kind);
     try {
       toast.push(await action(), 'success');
@@ -137,7 +145,7 @@ function DetailsSheet({
           <Btn
             icon={<ArchiveRestoreIcon className="size-3.5" />}
             loading={busy === 'restore'}
-            {...ownerControl(isOwner, busy !== null)}
+            {...control()}
             onClick={() => void restore()}
           >
             Restore workspace
@@ -153,7 +161,7 @@ function DetailsSheet({
                   variant="quiet"
                   icon={<PlayCircleIcon className="size-3.5" />}
                   loading={busy === 'hold'}
-                  {...ownerControl(isOwner, busy !== null)}
+                  {...control()}
                   onClick={() => void hold(false)}
                 >
                   Lift the hold
@@ -173,7 +181,7 @@ function DetailsSheet({
                     maxLength={500}
                     required
                     onChange={(event) => setReason(event.target.value)}
-                    {...ownerControl(isOwner, busy !== null)}
+                    {...control()}
                   />
                 </Field>
                 <Btn
@@ -181,7 +189,7 @@ function DetailsSheet({
                   variant="quiet"
                   icon={<PauseCircleIcon className="size-3.5" />}
                   loading={busy === 'hold'}
-                  {...ownerControl(isOwner, busy !== null || !reason.trim())}
+                  {...control(!reason.trim())}
                 >
                   Put on hold
                 </Btn>

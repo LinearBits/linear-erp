@@ -28,6 +28,12 @@ func NewPackageService(deps pluginkit.ServiceDeps) *crud.CompositeService {
 		}
 		return rejectDuplicatePackageName(ctx, svc, id, data)
 	}
+	cfg.AfterLifecycle = func(ctx context.Context, id, action string, row map[string]any) error {
+		if action != crud.LifecycleRestore {
+			return nil
+		}
+		return rejectDuplicatePackageName(ctx, svc, id, row)
+	}
 	svc = crud.NewCompositeServiceFromDeps(cfg, deps)
 	return svc
 }

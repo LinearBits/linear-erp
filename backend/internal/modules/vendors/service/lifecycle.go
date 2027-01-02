@@ -3,13 +3,22 @@ package service
 import (
 	"context"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 )
 
 func (s *Service) applyVendorTransition(ctx context.Context, spanName string, data map[string]any, transition entityplugin.LifecycleTransition) error {
 	ctx, span := observability.StartServiceSpan(ctx, "service.Service."+spanName)
 	defer span.End()
+	if conv.ToBool(data["archived"]) {
+		verb := "suspended"
+		if transition.To == "active" {
+			verb = "activated"
+		}
+		return apperr.Validation("an archived vendor cannot be " + verb + "; restore it first")
+	}
 	transition.EntityLabel = "vendor"
 	transition.RequiredMessage = "vendor is required"
 	return entityplugin.ApplyLifecycleAction(ctx, data, entityplugin.LifecycleAction{

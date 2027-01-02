@@ -160,9 +160,9 @@ func TestPlatformPluginEnablement_SelectedTenantReturnsEffectiveCatalogue(t *tes
 		"dashboard":       {"core_dashboard", "Dashboard", true, false},
 		"knowledge":       {"knowledge_management", "Knowledge", false, true},
 		"collaboration":   {"collaboration", "Collaboration", true, true},
-		"tips":            {"tips", "Tips", false, true},
+		"tips":            {"tips", "Tips", true, true},
 		"loyalty":         {"loyalty", "Loyalty", true, true},
-		"not_initialized": {"not_initialized", "Not initialized", false, false},
+		"not_initialized": {"not_initialized", "Not initialized", true, false},
 	}
 	for _, row := range result.Data {
 		expected, ok := want[row.PluginID]

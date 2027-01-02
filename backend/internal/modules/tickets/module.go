@@ -57,6 +57,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 				cfg.NormalizeCreate = svc.NormalizeNewTicketComment
 				cfg.AfterCreate = svc.RecordReply
 				cfg.NormalizeUpdate = svc.NormalizeTicketCommentChange
+				cfg.AfterUpdate = svc.SyncReplyOnCommentUpdate
+				cfg.AfterLifecycle = svc.SyncReplyOnCommentLifecycle
 			},
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {

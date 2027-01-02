@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ComponentType, ReactNode, Ref } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -444,6 +444,7 @@ describe('NewTransferPage', () => {
     };
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Item 1', 'sl1', 'combobox');
     type('Quantity', '2', 'spinbutton');
     fireEvent.change(screen.getByLabelText('Search transfer items'), { target: { value: 'wash' } });
@@ -459,6 +460,7 @@ describe('NewTransferPage', () => {
   it('fills only the quantity left after other lines, including fractional amounts', () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Item 1', 'sl1', 'combobox');
     type('Quantity', '0.75', 'spinbutton');
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
@@ -482,6 +484,7 @@ describe('NewTransferPage', () => {
       };
       show(NewTransferPage, '/erp/inventory/new-transfer');
       type('From warehouse', 'w1');
+      fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
       type('Item 1', 'sl1', 'combobox');
       expect(screen.queryByRole('button', { name: /Use available quantity/ })).toBeNull();
     },
@@ -502,6 +505,7 @@ describe('NewTransferPage', () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
     type('To warehouse', 'w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Item 1', 'sl1', 'combobox');
     const quantity = screen.getByRole('spinbutton', { name: 'Quantity' });
     submitForm(quantity);
@@ -515,6 +519,7 @@ describe('NewTransferPage', () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
     type('To warehouse', 'w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Item 1', 'sl1', 'combobox');
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     type('Item 2', 'sl1', 'combobox');
@@ -533,6 +538,7 @@ describe('NewTransferPage', () => {
   it('moves focus to the new line and back to Add item when one is removed', async () => {
     show(NewTransferPage, '/erp/inventory/new-transfer');
     type('From warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'Item 2' })),
@@ -550,13 +556,16 @@ describe('NewTransferPage', () => {
     );
     expect(screen.getByRole('textbox', { name: 'From warehouse' })).toHaveProperty('value', 'w1');
     expect(screen.getByRole('textbox', { name: 'To warehouse' })).toHaveProperty('value', 'w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', 'sl1');
     expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveProperty('value', '2');
     expect(screen.queryByRole('combobox', { name: 'Item 2' })).toBeNull();
     expect(screen.getByText(/1 suggested item no longer available here/)).toBeTruthy();
     expect(screen.getByText(/Reduced 1 suggested quantity to the available stock/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Route/i }));
     type('From warehouse', 'w3');
     fireEvent.click(screen.getByRole('button', { name: 'Change and clear items' }));
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     expect(screen.queryByText(/suggested quantity/)).toBeNull();
     expect(screen.queryByText(/suggested item no longer available/)).toBeNull();
     expect(screen.getByRole('combobox', { name: 'Item 1' })).toHaveProperty('value', '');
@@ -732,6 +741,7 @@ describe('QuickReceivePage', () => {
 
   it('focuses a new line and, once it is removed, Add an item', async () => {
     show(QuickReceivePage, url);
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Add an item' }));
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Line 2 item' })),
@@ -744,6 +754,7 @@ describe('QuickReceivePage', () => {
 
   it('duplicates an item without its quantity and restores a removed line', () => {
     show(QuickReceivePage, url);
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Line 1 item', 'p1');
     type('Quantity', '2', 'spinbutton');
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate line 1' }));
@@ -764,10 +775,12 @@ describe('QuickReceivePage', () => {
     show(QuickReceivePage, url);
     type('Supplier', 'v1');
     type('Warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Line 1 item', 'p1');
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
-    await waitFor(() => expect(document.activeElement?.textContent).toContain('GR-5 posted'));
+    await screen.findByText(/GR-5 posted/);
+    expect(document.activeElement?.textContent).toContain('GR-5 posted');
     expect(screen.getByRole('link', { name: 'Open receipt' }).getAttribute('href')).toBe(
       '/erp/inventory/receipts?record=r5',
     );
@@ -787,10 +800,11 @@ describe('QuickReceivePage', () => {
   it('marks the missing supplier and focuses it', async () => {
     show(QuickReceivePage, url);
     type('Warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Line 1 item', 'p1');
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
-    const supplier = screen.getByRole('textbox', { name: 'Supplier' });
+    const supplier = await screen.findByRole('textbox', { name: 'Supplier' });
     expect(supplier.getAttribute('aria-invalid')).toBe('true');
     await waitFor(() => expect(document.activeElement).toBe(supplier));
     expect(callErpFunction).not.toHaveBeenCalled();
@@ -800,6 +814,7 @@ describe('QuickReceivePage', () => {
     show(QuickReceivePage, url);
     type('Supplier', 'v1');
     type('Warehouse', 'w1');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     const item = screen.getByRole('textbox', { name: 'Line 1 item' });
     submitForm(item);
     expect(item.getAttribute('aria-invalid')).toBe('true');
@@ -814,6 +829,7 @@ describe('QuickReceivePage', () => {
     type('Supplier', 'v1');
     type('Warehouse', 'w1');
     expect(reloadIsStopped()).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
     type('Line 1 item', 'p1');
     type('Quantity', '2', 'spinbutton');
     submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
@@ -824,5 +840,51 @@ describe('QuickReceivePage', () => {
     expect(reloadIsStopped()).toBe(false);
     type('Supplier reference', 'DN-7');
     expect(reloadIsStopped()).toBe(true);
+  });
+
+  it('rejects a future receipt date and focuses it on the header tab', async () => {
+    show(QuickReceivePage, url);
+    type('Supplier', 'v1');
+    const receivedOn = screen.getByLabelText('Received on');
+    fireEvent.change(receivedOn, { target: { value: '2099-01-01' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
+    type('Line 1 item', 'p1');
+    type('Quantity', '2', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    const field = await screen.findByLabelText('Received on');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Choose a valid receipt date on or before today.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('disables AdjustStockPage fieldset while saving and deduplicates synchronous NewTransferPage submits', async () => {
+    let finishAdjust!: (v: unknown) => void;
+    callErpFunction.mockImplementationOnce(() => new Promise((r) => { finishAdjust = r; }));
+    show(AdjustStockPage, '/erp/inventory/adjust');
+    type('Product', 'p1');
+    type('Warehouse', 'w1');
+    type('Reason', 'damaged', 'combobox');
+    const qty = screen.getByRole('spinbutton', { name: 'Quantity' });
+    fireEvent.change(qty, { target: { value: '2' } });
+    submitForm(qty);
+    expect(qty.closest('fieldset')?.disabled).toBe(true);
+    await act(async () => { finishAdjust({ status: 'posted' }); });
+
+    cleanup();
+    let finishTransfer!: (v: unknown) => void;
+    callErpFunction.mockReset().mockImplementation(() => new Promise((r) => { finishTransfer = r; }));
+    show(NewTransferPage, '/erp/inventory/new-transfer');
+    type('From warehouse', 'w1');
+    type('To warehouse', 'w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
+    type('Item 1', 'sl1', 'combobox');
+    const tQty = screen.getByRole('spinbutton', { name: 'Quantity' });
+    fireEvent.change(tQty, { target: { value: '1' } });
+    submitForm(tQty);
+    submitForm(tQty);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(tQty.closest('fieldset')?.disabled).toBe(true);
+    await act(async () => { finishTransfer({}); });
   });
 });

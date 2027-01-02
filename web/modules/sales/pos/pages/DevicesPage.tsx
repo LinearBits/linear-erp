@@ -88,7 +88,8 @@ export default function DevicesPage() {
   const mayManage = can('pos:manage');
   const readError = devices.lastError ?? devices.error;
   const ready = mayManage && !devices.loading && !readError;
-  const canUnpair = ready && unpairing && rows.includes(unpairing);
+  const canUnpair =
+    ready && Boolean(unpairing) && rows.some((d) => d.device_id === unpairing?.device_id);
   useEffect(() => {
     if (unpairing && !canUnpair) setUnpairing(null);
     if (!mayManage) setPairing(null);
@@ -240,7 +241,7 @@ export default function DevicesPage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack tight>
         {showAccess && <TerminalAccessSheet onClose={() => setShowAccess(false)} />}
         {devices.data && (
           <StudioStatBar
@@ -279,22 +280,20 @@ export default function DevicesPage() {
           />
         )}
         {rows.length > 0 && (
-          <StudioFilterPills
-            label="Filter terminals"
-            value={fleetFilter}
-            onChange={setFleetFilter}
-            options={[
-              { value: 'all', label: 'All', count: rows.length },
-              { value: 'recent', label: 'Seen recently', count: recentCount, tone: 'good' },
-              { value: 'stale', label: 'Idle / offline', count: staleCount, tone: 'warn' },
-            ]}
-          />
-        )}
-        {rows.length > 0 && (
           <ErpToolbar
             label="Find terminals"
             start={
               <>
+                <StudioFilterPills
+                  label="Filter terminals"
+                  value={fleetFilter}
+                  onChange={setFleetFilter}
+                  options={[
+                    { value: 'all', label: 'All', count: rows.length },
+                    { value: 'recent', label: 'Seen recently', count: recentCount, tone: 'good' },
+                    { value: 'stale', label: 'Idle / offline', count: staleCount, tone: 'warn' },
+                  ]}
+                />
                 <SearchField
                   label="Search terminals"
                   placeholder="Name, register or device ID"

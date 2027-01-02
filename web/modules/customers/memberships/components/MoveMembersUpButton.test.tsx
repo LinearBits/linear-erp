@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -67,7 +68,11 @@ describe('MoveMembersUpButton', () => {
 
   it('follows a live tier rule of the company, up and down, without the Loyalty app', async () => {
     state.rules = [ownRule];
-    render(<MoveMembersUpButton tiersAskPoints={false} />);
+    render(
+      <MemoryRouter>
+        <MoveMembersUpButton tiersAskPoints={false} />
+      </MemoryRouter>,
+    );
     expect(await run('Move members', { checked: 9, moved: [{}, {}, { down: true }] })).toBe(
       'Moved 2 members up and 1 member down',
     );
@@ -76,7 +81,11 @@ describe('MoveMembersUpButton', () => {
 
   it('says so when everybody is where the rule wants them', async () => {
     state.rules = [ownRule];
-    render(<MoveMembersUpButton tiersAskPoints={false} />);
+    render(
+      <MemoryRouter>
+        <MoveMembersUpButton tiersAskPoints={false} />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Move members' }));
     expect(screen.getByText(/up or down/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Not now' })[0] as HTMLElement);

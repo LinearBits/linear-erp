@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logicengine/runner"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 )
 
@@ -18,6 +20,7 @@ type tipGuardPolicyResult struct {
 	// own: the company wrote the rule. A payout waits for approval only then;
 	// the default's threshold is the example they start from.
 	own bool
+	err error
 }
 
 // EvaluateTipGuardPolicy checks checkout tip percentages and tip payout
@@ -34,7 +37,17 @@ func EvaluateTipGuardPolicy(ctx context.Context, operation string, tipAmount, sa
 		"tip_pct":       max(tipPct, 0),
 		"payout_amount": max(payoutAmount, 0),
 	})
-	if !ok || r.Error != "" || !r.UsedLogic {
+	if ok && r.Error != "" {
+		own, ownErr := runner.Own(ctx, tipsGuardPolicyLogicKey)
+		if r.Source.Own() || ownErr != nil || own {
+			return tipGuardPolicyResult{
+				own: true,
+				err: apperr.ServiceUnavailable("the company tips policy could not be evaluated; fix it or turn it off before paying tips"),
+			}
+		}
+		return tipGuardPolicyResult{allowed: true}
+	}
+	if !ok || !r.UsedLogic {
 		return tipGuardPolicyResult{allowed: true}
 	}
 	out := tipGuardPolicyResult{allowed: true, usedLogic: true, own: r.Source.Own()}

@@ -77,6 +77,30 @@ type posKitchenTicketItem struct {
 	Status       string           `json:"status"`
 }
 
+func validateModifierGroupBounds(data map[string]any) error {
+	mode := crud.Stringify(data["selection_mode"])
+	if mode != "" && mode != "single" && mode != "multiple" {
+		return apperr.Validation("selection_mode must be single or multiple")
+	}
+	minSel := conv.ToInt(data["min_select"])
+	if minSel < 0 {
+		return apperr.Validation("min_select cannot be negative")
+	}
+	if rawMax, ok := data["max_select"]; ok && rawMax != nil {
+		maxSel := conv.ToInt(rawMax)
+		if maxSel < 0 {
+			return apperr.Validation("max_select cannot be negative")
+		}
+		if maxSel > 0 && minSel > maxSel {
+			return apperr.Validation("min_select cannot exceed max_select")
+		}
+		if mode == "single" && maxSel > 1 {
+			return apperr.Validation("single selection mode allows at most 1 option")
+		}
+	}
+	return nil
+}
+
 func newPosModifierGroupService(deps pluginkit.ServiceDeps) *crud.BaseService[posModifierGroup] {
 	cfg := crud.EntityConfigFor("POSModifierGroup", "pos")
 	cfg.NormalizeCreate = func(_ context.Context, data map[string]any) error {
@@ -86,24 +110,8 @@ func newPosModifierGroupService(deps pluginkit.ServiceDeps) *crud.BaseService[po
 		if _, ok := data["selection_mode"]; !ok || strings.TrimSpace(crud.Stringify(data["selection_mode"])) == "" {
 			data["selection_mode"] = "multiple"
 		}
-		if mode := crud.Stringify(data["selection_mode"]); mode != "single" && mode != "multiple" {
-			return apperr.Validation("selection_mode must be single or multiple")
-		}
-		minSel := conv.ToInt(data["min_select"])
-		if minSel < 0 {
-			return apperr.Validation("min_select cannot be negative")
-		}
-		if rawMax, ok := data["max_select"]; ok && rawMax != nil {
-			maxSel := conv.ToInt(rawMax)
-			if maxSel < 0 {
-				return apperr.Validation("max_select cannot be negative")
-			}
-			if maxSel > 0 && minSel > maxSel {
-				return apperr.Validation("min_select cannot exceed max_select")
-			}
-			if crud.Stringify(data["selection_mode"]) == "single" && maxSel > 1 {
-				return apperr.Validation("single selection mode allows at most 1 option")
-			}
+		if err := validateModifierGroupBounds(data); err != nil {
+			return err
 		}
 		if _, ok := data["is_active"]; !ok {
 			data["is_active"] = true
@@ -128,6 +136,9 @@ func newPosModifierGroupService(deps pluginkit.ServiceDeps) *crud.BaseService[po
 		}
 		return nil
 	}
+	cfg.BeforeUpdate = crud.UpdateHookFromHook(func(_ context.Context, data map[string]any) error {
+		return validateModifierGroupBounds(data)
+	})
 	return crud.NewBaseServiceFromDeps[posModifierGroup](cfg, deps)
 }
 
@@ -150,6 +161,9 @@ func newPosModifierOptionService(deps pluginkit.ServiceDeps) *crud.BaseService[p
 		return nil
 	}
 	cfg.NormalizeUpdate = func(_ context.Context, _ string, data map[string]any) error {
+		if rawGroup, ok := data["group_id"]; ok && strings.TrimSpace(crud.Stringify(rawGroup)) == "" {
+			return apperr.Validation("group_id cannot be blank")
+		}
 		if rawName, ok := data["name"]; ok && strings.TrimSpace(crud.Stringify(rawName)) == "" {
 			return apperr.Validation("modifier option name cannot be blank")
 		}

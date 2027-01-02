@@ -57,6 +57,7 @@ export default function HrSettingsPage() {
   const dirty = changes.length > 0;
   const cannotSave =
     !canEdit || !dirty || saving || settings.loading || Boolean(settings.lastError);
+  const busy = !canEdit || saving;
   const { prompt } = useUnsavedChanges(dirty);
   const weekends = cur.weekend_days ?? ['friday', 'saturday'];
   const autoNumber = cur.employee_number_auto ?? true;
@@ -166,12 +167,12 @@ export default function HrSettingsPage() {
             padded
             stack
           >
-            <WeekendDaysField value={weekends} disabled={!canEdit} onToggle={toggleWeekend} />
+            <WeekendDaysField value={weekends} disabled={busy} onToggle={toggleWeekend} />
             <ErpGrid min="12rem">
               <Field label="Workday starts" hint="Blank: no clock-in is marked late.">
                 <TextInput
                   type="time"
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.workday_start ?? ''}
                   onChange={(e) => set('workday_start', e.target.value)}
                 />
@@ -180,24 +181,24 @@ export default function HrSettingsPage() {
                 label="Late grace (min)"
                 hint="Minutes after the workday starts before a clock-in counts as late."
               >
-                <TextInput
-                  type="number"
-                  min="0"
-                  disabled={!canEdit}
-                  value={String(cur.late_grace_minutes ?? 0)}
-                  onChange={(e) => set('late_grace_minutes', Number(e.target.value))}
+                <NumberBox
+                  min={0}
+                  step={1}
+                  disabled={busy}
+                  value={cur.late_grace_minutes ?? 0}
+                  onValue={(next) => set('late_grace_minutes', next)}
                 />
               </Field>
               <Field
                 label="Time to answer a leave request (hours)"
                 hint="After this, administrators can answer the request too."
               >
-                <TextInput
-                  type="number"
-                  min="1"
-                  disabled={!canEdit}
-                  value={String(cur.leave_manager_hours ?? 48)}
-                  onChange={(e) => set('leave_manager_hours', Number(e.target.value))}
+                <NumberBox
+                  min={1}
+                  step={1}
+                  disabled={busy}
+                  value={cur.leave_manager_hours ?? 48}
+                  onValue={(next) => set('leave_manager_hours', next)}
                 />
               </Field>
             </ErpGrid>
@@ -213,25 +214,25 @@ export default function HrSettingsPage() {
               label="Number new employees automatically"
               hint="A new employee without a code takes the next number."
               checked={autoNumber}
-              disabled={!canEdit}
+              disabled={busy}
               onChange={(next) => set('employee_number_auto', next)}
             />
             <ErpGrid min="12rem">
               <Field label="Employee code prefix">
                 <TextInput
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.employee_number_prefix ?? 'EMP-'}
                   onChange={(e) => set('employee_number_prefix', e.target.value)}
                 />
               </Field>
               <Field label="Code digits">
-                <TextInput
-                  type="number"
-                  min="1"
-                  max="10"
-                  disabled={!canEdit}
-                  value={String(cur.employee_number_digits ?? 4)}
-                  onChange={(e) => set('employee_number_digits', Number(e.target.value))}
+                <NumberBox
+                  min={1}
+                  max={10}
+                  step={1}
+                  disabled={busy}
+                  value={cur.employee_number_digits ?? 4}
+                  onValue={(next) => set('employee_number_digits', next)}
                 />
               </Field>
               <Field label="Next employee code">
@@ -249,7 +250,7 @@ export default function HrSettingsPage() {
               <Field label="Pay frequency">
                 <select
                   className={INPUT_CLS}
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.pay_frequency ?? 'monthly'}
                   onChange={(e) => set('pay_frequency', e.target.value)}
                 >
@@ -268,7 +269,7 @@ export default function HrSettingsPage() {
                   <TextInput
                     type="date"
                     required
-                    disabled={!canEdit}
+                    disabled={busy}
                     value={cur.pay_period_anchor ?? ''}
                     onChange={(e) => set('pay_period_anchor', e.target.value)}
                   />
@@ -278,19 +279,19 @@ export default function HrSettingsPage() {
                 label="Pay day of month"
                 hint="0 pays on the last day of the period; 1–31 on that day of the month."
               >
-                <TextInput
-                  type="number"
-                  min="0"
-                  max="31"
-                  disabled={!canEdit}
-                  value={String(cur.pay_day ?? 0)}
-                  onChange={(e) => set('pay_day', Number(e.target.value))}
+                <NumberBox
+                  min={0}
+                  max={31}
+                  step={1}
+                  disabled={busy}
+                  value={cur.pay_day ?? 0}
+                  onValue={(next) => set('pay_day', next)}
                 />
               </Field>
               <Field label="Unpaid leave deduction basis">
                 <select
                   className={INPUT_CLS}
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.unpaid_leave_day_basis ?? 'working_days'}
                   onChange={(e) => set('unpaid_leave_day_basis', e.target.value)}
                 >
@@ -306,7 +307,7 @@ export default function HrSettingsPage() {
                   min="1"
                   max="24"
                   step="0.25"
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.standard_daily_hours ?? 8}
                   onValue={(next) => set('standard_daily_hours', next)}
                 />
@@ -317,7 +318,7 @@ export default function HrSettingsPage() {
               >
                 <select
                   className={INPUT_CLS}
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.hourly_holiday_pay ?? 'off'}
                   onChange={(e) => set('hourly_holiday_pay', e.target.value)}
                 >
@@ -332,7 +333,7 @@ export default function HrSettingsPage() {
               >
                 <select
                   className={INPUT_CLS}
-                  disabled={!canEdit}
+                  disabled={busy}
                   value={cur.staff_loan_requests ? 'on' : 'off'}
                   onChange={(e) => set('staff_loan_requests', e.target.value === 'on')}
                 >
@@ -343,11 +344,11 @@ export default function HrSettingsPage() {
             </ErpGrid>
           </ErpSection>
 
-          <TimePaySettings value={cur} disabled={!canEdit} onChange={set} />
+          <TimePaySettings value={cur} disabled={busy} onChange={set} />
 
-          <CommissionPaySettings value={cur} disabled={!canEdit} onChange={set} />
+          <CommissionPaySettings value={cur} disabled={busy} onChange={set} />
 
-          <LeavingSettings value={cur} disabled={!canEdit} onChange={set} />
+          <LeavingSettings value={cur} disabled={busy} onChange={set} />
 
           {canEdit && (
             <div className="flex justify-end">

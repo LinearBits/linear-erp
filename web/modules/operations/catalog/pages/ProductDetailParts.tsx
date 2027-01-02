@@ -15,6 +15,7 @@ const VARIANT_FIELDS = [
   'name',
   'sku',
   'barcode',
+  'attributes',
   'pricing_mode',
   'price',
   'price_extra',

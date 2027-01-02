@@ -25,6 +25,7 @@ import {
 } from '@erp/components/PageKit';
 import { PeriodStepper } from '@erp/components/PeriodStepper';
 import { CustomerMessages } from '@erp/components/CustomerMessages';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { QuickActionSheet } from '@erp/components/QuickActionSheet';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -218,6 +219,15 @@ export default function FloorPage() {
       actions={
         <>
           {mayBook && <NewButton noun="reservation" to={newHref} />}
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'reservations.seating_policy',
+              title: 'Seating rule',
+            }}
+          >
+            Seating rule flow
+          </LogicFlowButton>
           <RecordAutomationBar entity="Reservation" />
           <RefreshButton
             loading={layouts.loading || bookings.loading}
@@ -389,6 +399,7 @@ export default function FloorPage() {
                 ? `${erpModulePath('reservations', 'tables')}?new=1`
                 : undefined
             }
+            canReadLayouts={can('tablelayouts:view')}
             canOpenLayouts={can('table_layouts:view')}
             resetKeys={[day, chosenTime, floorView, party]}
           />

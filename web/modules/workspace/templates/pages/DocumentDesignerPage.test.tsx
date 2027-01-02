@@ -460,4 +460,27 @@ describe('DocumentDesignerPage', () => {
     expect(markup().value).toBe('<p>Two</p>');
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(false);
   });
+
+  it('reloads a template after switching to New layout or Copy layout and coming back', async () => {
+    getEntity.mockResolvedValue(layout('<p>Original</p>', '2026-12-26T10:00:00Z'));
+    renderAt('?template=t2');
+    await waitFor(() => expect(markup().value).toBe('<p>Original</p>'));
+
+    // Switching to New layout resets loadedFor & version once URL clears, so returning to t2 reloads its layout.
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: '' } });
+    await waitFor(() => expect(layoutName()).toBe('New layout'));
+    expect(markup().value).not.toBe('<p>Original</p>');
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: 't2' } });
+    await waitFor(() => expect(markup().value).toBe('<p>Original</p>'));
+
+    // Copying layout also clears loadedFor once URL clears, so switching back to t2 restores the saved markup.
+    fireEvent.click(screen.getByRole('button', { name: 'Copy layout' }));
+    await waitFor(() => expect(layoutName()).toBe('Receipt (copy)'));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: 't2' } });
+    const confirm = screen.queryByRole('alertdialog');
+    if (confirm) fireEvent.click(within(confirm).getByRole('button', { name: /Discard|Leave|Switch/ }));
+    await waitFor(() => expect(markup().value).toBe('<p>Original</p>'));
+    expect(layoutName()).toBe('Receipt');
+  });
 });

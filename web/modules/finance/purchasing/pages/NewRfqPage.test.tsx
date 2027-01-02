@@ -235,3 +235,27 @@ it('starts from a template and keeps the title that was typed', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Use the template’s instead' }));
   expect(title().value).toMatch(/^Price comparison, \w+ \d{4}$/);
 });
+
+it('ignores a second synchronous submit in the same tick', async () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  let resolve!: (v: unknown) => void;
+  api.createEntity.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+  render(
+    <MemoryRouter>
+      <NewRfqPage />
+    </MemoryRouter>,
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: 'Title' }), {
+    target: { value: 'Restock' },
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
+    target: { value: 'paper' },
+  });
+  await screen.findByText('1 of 1');
+  const form = screen.getByRole('textbox', { name: 'Title' }).closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(api.createEntity).toHaveBeenCalledTimes(1);
+  resolve({ id: 'rfq-1', rfq_number: 'RFQ-1', status: 'draft' });
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+});

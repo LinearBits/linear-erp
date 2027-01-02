@@ -97,14 +97,22 @@ describe('RefPicker results without the Popover API', () => {
 });
 
 describe('RefPicker requests', () => {
-  it('reads label columns only, and asks for no count of the matches', async () => {
+  it('reads picker summary columns, and asks for no count of the matches', async () => {
     vi.mocked(listEntities).mockClear();
     render(<Harness onChange={vi.fn()} />);
     await openResults();
     expect(listEntities).toHaveBeenCalledTimes(1);
     expect(vi.mocked(listEntities).mock.calls[0]?.[1]).toMatchObject({
       countMode: 'pending',
-      fields: ['full_name', 'email', 'customer_number'],
+      fields: [
+        'full_name',
+        'email',
+        'phone',
+        'customer_number',
+        'account_balance',
+        'store_credit_balance',
+        'status',
+      ],
     });
     cleanup();
     vi.mocked(fetchEntitiesById).mockClear();
@@ -115,6 +123,52 @@ describe('RefPicker requests', () => {
       'email',
       'customer_number',
     ]);
+  });
+
+  it('renders far-right owed balance metadata and inline SVG edit button when permitted', async () => {
+    vi.mocked(listEntities).mockResolvedValueOnce({
+      items: [
+        {
+          id: 'c-owed',
+          full_name: 'QA Credit Customer',
+          phone: '01099998888',
+          account_balance: 250,
+          store_credit_balance: 0,
+          status: 'vip',
+        },
+      ],
+      total: 1,
+      hasMore: false,
+    });
+    const customerModule = {
+      id: 'customers',
+      entities: [
+        {
+          id: 'directory',
+          entity: 'Customer',
+          title: 'Customers',
+          noun: 'Customer',
+          resource: 'customers',
+          allowEdit: true,
+          fields: [{ key: 'full_name', label: 'Name', type: 'text', required: true }],
+        },
+      ],
+    } as unknown as PlatformModule;
+    render(
+      <ErpRegistryContext.Provider
+        value={{
+          modules: [customerModule],
+          enabledModules: undefined,
+          can: (perm) => perm === 'customers:edit',
+        }}
+      >
+        <Harness onChange={vi.fn()} />
+      </ErpRegistryContext.Provider>,
+    );
+    fireEvent.focus(screen.getByRole('combobox', { name: 'customer' }));
+    expect(await screen.findByText(/Owes .*250/)).toBeTruthy();
+    expect(screen.getByText('VIP')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit QA Credit Customer' })).toBeTruthy();
   });
 
   it('matches on every field its lists are searched by, and on the label', async () => {

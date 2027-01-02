@@ -13,6 +13,7 @@ import { KpiStripSkeleton, LoadFailed as LoadNotice } from '@erp/components/Comm
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed, SearchField } from '@erp/components/HubParts';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
@@ -212,6 +213,15 @@ export default function ReorderPage() {
       description="What is running low, what another warehouse can send, and what to order from whom."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'inventory.reorder.policy',
+              title: 'Reorder policy',
+            }}
+          >
+            Reorder policy flow
+          </LogicFlowButton>
           {orderable.length > 1 && (
             <Btn
               variant="primary"

@@ -14,6 +14,8 @@ func RegisterFunctions(registry *functions.Registry, svc Service, deps pluginkit
 	if def, ok := svc.(*DefaultService); ok {
 		functions.RegisterTyped(registry, "getPosTerminalConfig", def.GetPosTerminalConfig,
 			functions.WithPermission("pos", plugincaps.ActionView), functions.WithReadOnly())
+		functions.RegisterTyped(registry, "savePosTerminalConfig", def.SavePosTerminalConfig,
+			functions.WithPermission("pos", plugincaps.ActionView))
 		// Remote approvals: the decide step additionally requires pos:admin.
 		functions.RegisterTyped(registry, "requestPosRemoteApproval", def.RequestRemoteApproval,
 			functions.WithPermission("pos", plugincaps.ActionView))

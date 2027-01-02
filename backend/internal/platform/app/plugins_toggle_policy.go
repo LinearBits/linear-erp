@@ -20,9 +20,7 @@ const tenantToggleAllowAll = "*"
 const errModuleNotInEdition = "This app isn't part of your plan. The person who runs your Linear ERP server can add it."
 
 // withTenantToggleAllowList sets the optional plugin IDs a tenant administrator
-// may enable (TENANT_TOGGLEABLE_PLUGINS). Empty means none: the shop edition,
-// where phase-2 modules stay off. "*" allows every optional plugin. Platform
-// administrators are never limited by the list.
+// may enable in addition to the shop edition and the tenant's plan.
 func (h *pluginsHandler) withTenantToggleAllowList(ids []string) *pluginsHandler {
 	allow := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
@@ -35,15 +33,16 @@ func (h *pluginsHandler) withTenantToggleAllowList(ids []string) *pluginsHandler
 }
 
 // tenantMayEnable reports whether a tenant administrator may enable the plugin.
-// An optional app the shop ships switched on (payroll) is always in the edition.
 func (h *pluginsHandler) tenantMayEnable(pluginID string) bool {
-	if pluginkit.IsShopDefaultOn(pluginkit.Manifest{ID: strings.ToLower(pluginID)}) {
+	pluginID = strings.ToLower(pluginID)
+	switch pluginID {
+	case "payroll", "collaboration", "knowledge":
 		return true
 	}
 	if _, all := h.tenantToggleAllow[tenantToggleAllowAll]; all {
 		return true
 	}
-	_, ok := h.tenantToggleAllow[strings.ToLower(pluginID)]
+	_, ok := h.tenantToggleAllow[pluginID]
 	return ok
 }
 

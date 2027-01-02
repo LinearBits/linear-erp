@@ -7,9 +7,10 @@ import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
 const READ_AT = Date.now() - 2 * 60_000;
 
-const { callErpFunction, reload } = vi.hoisted(() => ({
+const { callErpFunction, reload, viewerRef } = vi.hoisted(() => ({
   callErpFunction: vi.fn<(name: string, body: Record<string, unknown>) => Promise<unknown>>(),
   reload: vi.fn(),
+  viewerRef: { current: { userId: '', employeeIds: [] as string[], roles: [] as string[] } },
 }));
 
 const SHEETS = {
@@ -74,6 +75,9 @@ vi.mock('@erp-platform/api/client', () => ({
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   useToast: () => ({ push: vi.fn() }),
+}));
+vi.mock('@erp/hooks/useErpActionContext', () => ({
+  useErpViewer: () => viewerRef.current,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
 vi.mock('@erp/hooks/useRefLabels', () => ({
@@ -396,5 +400,18 @@ describe('TimesheetApprovalsPage', () => {
     expect(screen.queryByRole('table', { name: 'Submitted timesheets' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides direct decisions on the viewer’s own submitted timesheet for non-admins', () => {
+    viewerRef.current = { userId: 'u1', employeeIds: ['e1'], roles: ['manager'] };
+    try {
+      renderTable();
+      expect(screen.queryByRole('button', { name: 'Approve Bo Lund’s timesheet' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Send back Bo Lund’s timesheet' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Approve Ana Ruiz’s timesheet' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Approve all shown (1)' })).toBeTruthy();
+    } finally {
+      viewerRef.current = { userId: '', employeeIds: [], roles: [] };
+    }
   });
 });

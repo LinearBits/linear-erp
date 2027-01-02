@@ -1,7 +1,7 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { roundMoney } from './checkout';
-import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals } from './cart';
+import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals, type TaxExemptOverride } from './cart';
 import { giftCardSaleItem } from './giftCardSale';
 import type { AppliedPromotionMatch } from './posApi';
 import type { OrderType } from './tableService';
@@ -293,6 +293,8 @@ export function buildCheckoutPayload(input: {
   readonly salesRepId?: string | undefined;
   /** The online order this sale pays for. */
   readonly onlineOrderId?: string | undefined;
+  /** Manager-approved order-level tax exemption. */
+  readonly taxExemptOverride?: TaxExemptOverride | null | undefined;
   readonly formatAmount: (n: number) => string;
   readonly idempotencyKey: string;
 }): Record<string, unknown> {
@@ -368,7 +370,9 @@ export function buildCheckoutPayload(input: {
           )
         : 0;
       return {
-        product_id: line.productId,
+        ...(line.isCustom
+          ? { is_custom: true, taxable: line.taxable !== false }
+          : { product_id: line.productId }),
         ...(line.variantId ? { variant_id: line.variantId } : {}),
         product_name: line.name,
         quantity: line.quantity,
@@ -424,6 +428,16 @@ export function buildCheckoutPayload(input: {
     ...(input.onlineOrderId ? { online_order_id: input.onlineOrderId } : {}),
     ...(input.orderType && totals.serviceCharge
       ? { service_charge: totals.serviceCharge.amount }
+      : {}),
+    ...(input.taxExemptOverride
+      ? {
+          tax_exempt_override: true,
+          tax_exempt_reason: input.taxExemptOverride.reason,
+          ...(input.taxExemptOverride.certificate
+            ? { tax_exempt_certificate: input.taxExemptOverride.certificate }
+            : {}),
+          tax_exempt_approval_token: input.taxExemptOverride.approvalToken,
+        }
       : {}),
     idempotency_key: input.idempotencyKey,
   };

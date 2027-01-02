@@ -3,19 +3,26 @@ import { Building2Icon, PlusIcon } from 'lucide-react';
 import {
   Btn,
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
   DialogTemplateRail,
+  dialogTabPanelProps,
   Field,
   FormProgressPill,
   PillChoiceGroup,
-  QuickFillChips,
   SheetSection,
   SheetSeparator,
   SidePanel,
   TextInput,
   chromeText,
   cn,
+  useDialogTabs,
   type QuickFillOption,
 } from '@linearbits/sdk/ui';
+import {
+  buildWorkspaceStepTabs,
+  CreateWorkspaceRegionSection,
+} from './CreateWorkspaceRegionSection';
 import { BUSINESS_COUNTRIES, countryHere } from '@erp-platform/businessCountries';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import type { ErpWorkspaceSelection } from '@erp-platform/api/session';
@@ -35,9 +42,11 @@ import {
 import {
   CreateWorkspaceModulesSection,
   sendInitialWorkspaceInvites,
-  starterModulesForIndustry,
+  STARTER_OPTIONAL_MODULES,
   type InitialTeamInvite,
 } from './CreateWorkspaceModulesSection';
+
+const DEFAULT_MODULE_IDS = STARTER_OPTIONAL_MODULES.map((mod) => mod.id);
 
 /**
  * Slide-over dialog sheet for provisioning a new company ERP workspace.
@@ -60,7 +69,6 @@ export function CreateWorkspaceSheet({
   readonly onCreated: (selection: ErpWorkspaceSelection) => void;
 }) {
   const formId = useId();
-  const countryListId = useId();
   const storeNameRef = useRef<HTMLInputElement>(null);
   const hostRef = useRef<HTMLInputElement>(null);
   const countryRef = useRef<HTMLInputElement>(null);
@@ -72,13 +80,15 @@ export function CreateWorkspaceSheet({
   const [country, setCountry] = useState('');
   const [currency, setCurrency] = useState('');
   const [timezone, setTimezone] = useState('');
-  const [selectedModules, setSelectedModules] = useState<string[]>([]);
-  const [modulesCustomized, setModulesCustomized] = useState(false);
+  const [selectedModules, setSelectedModules] = useState<readonly string[]>(DEFAULT_MODULE_IDS);
+  const modulesCustomized = selectedModules.length !== DEFAULT_MODULE_IDS.length;
   const [invites, setInvites] = useState<readonly InitialTeamInvite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [debouncedAddress, setDebouncedAddress] = useState('');
+  const tabIds = useMemo(() => ['identity', 'region', 'team'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: open });
 
   const resetForm = useCallback(() => {
     setStoreName('');
@@ -87,8 +97,7 @@ export function CreateWorkspaceSheet({
     setCountry('');
     setCurrency('');
     setTimezone('');
-    setSelectedModules([]);
-    setModulesCustomized(false);
+    setSelectedModules(DEFAULT_MODULE_IDS);
     setInvites([]);
     setError(null);
     setConfirmCancel(false);
@@ -97,8 +106,6 @@ export function CreateWorkspaceSheet({
 
   const selectIndustryPreset = useCallback((nextIndustry: string) => {
     setIndustry(nextIndustry);
-    setSelectedModules(starterModulesForIndustry(nextIndustry));
-    setModulesCustomized(false);
     setConfirmCancel(false);
   }, []);
 
@@ -106,7 +113,6 @@ export function CreateWorkspaceSheet({
     setSelectedModules((prev) =>
       prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
     );
-    setModulesCustomized(true);
     setConfirmCancel(false);
   }, []);
 
@@ -209,11 +215,11 @@ export function CreateWorkspaceSheet({
   ].filter(Boolean).length;
 
   const nextMissing = !storeName.trim()
-    ? { label: 'Business name', ref: storeNameRef }
+    ? { label: 'Business name', ref: storeNameRef, tab: 'identity' as const }
     : !hostValidFormat || hostUnavailable
-      ? { label: 'Subdomain', ref: hostRef }
+      ? { label: 'Subdomain', ref: hostRef, tab: 'identity' as const }
       : !country.trim()
-        ? { label: 'Country', ref: countryRef }
+        ? { label: 'Country', ref: countryRef, tab: 'region' as const }
         : undefined;
 
   const canSubmit =
@@ -291,7 +297,6 @@ export function CreateWorkspaceSheet({
     void runSubmit();
   };
 
-  const optionalTag = <span className="leading-[var(--lh-tight,1.25)]">Optional</span>;
   const quotaPill =
     typeof maxOwned === 'number' && maxOwned > 0 ? (
       <span
@@ -311,6 +316,41 @@ export function CreateWorkspaceSheet({
       : undefined;
   const subdomainHint = hostVerified ? undefined : 'Lowercase letters, digits, and hyphens.';
 
+  const identityReady = Boolean(storeName.trim()) && hostValidFormat && !hostUnavailable;
+  const identityMissingCount =
+    (storeName.trim() ? 0 : 1) + (hostValidFormat && !hostUnavailable ? 0 : 1);
+  const regionReady = Boolean(country.trim()) && !currencyInvalid;
+  const stepTabItems = buildWorkspaceStepTabs({
+    subdomainError,
+    identityReady,
+    identityMissingCount,
+    address,
+    currencyInvalid,
+    regionReady,
+    resolvedCurrency,
+    resolvedTimezone,
+    selectedModulesCount: selectedModules.length,
+    invitesCount: invites.length,
+  });
+  const nextStepLabel =
+    tabs.nextTabId === 'region'
+      ? 'Region & Tax'
+      : tabs.nextTabId === 'team'
+        ? 'Modules & Team'
+        : undefined;
+  const jumpToMissing = nextMissing
+    ? () => {
+        if (nextMissing.tab !== tabs.activeTab) {
+          tabs.setActiveTab(nextMissing.tab);
+          window.requestAnimationFrame(() =>
+            nextMissing.ref.current?.focus({ preventScroll: false }),
+          );
+        } else {
+          nextMissing.ref.current?.focus({ preventScroll: false });
+        }
+      }
+    : undefined;
+
   return (
     <SidePanel
       open={open}
@@ -318,13 +358,24 @@ export function CreateWorkspaceSheet({
       size="large"
       expandable
       title="New workspace"
-      description="Create an isolated company with its own ledger, staff access, and dedicated subdomain."
+      description="Isolated company with its own ledger, staff access, and subdomain."
       leading={
         <span aria-hidden="true" className="erp-chip size-9 text-accent">
           <Building2Icon className="size-4" strokeWidth={1.6} />
         </span>
       }
       headerActions={quotaPill}
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={formId}
+          surface="studio"
+          aria-label="Workspace setup sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
       defaultSideRailOpen
       sideRailToggleLabel="Templates"
       sideRailCount={INDUSTRY_PRESETS.length}
@@ -357,9 +408,7 @@ export function CreateWorkspaceSheet({
           <span className="text-[12.5px] font-medium text-ink">
             Discard unsaved workspace details?
           </span>
-        ) : (
-          <DialogShortcutHint label="to create" />
-        )
+        ) : null
       }
       bodyClassName="px-5 py-4 sm:px-6 sm:py-5"
       footer={
@@ -373,22 +422,22 @@ export function CreateWorkspaceSheet({
             </Btn>
           </>
         ) : (
-          <>
-            <Btn variant="quiet" size="sm" onClick={handleCancelClick} disabled={busy}>
-              Cancel
-            </Btn>
-            <Btn
-              variant="primary"
-              size="sm"
-              type="submit"
-              form={formId}
-              disabled={!canSubmit}
-              loading={busy}
-              icon={<PlusIcon className="size-3.5" />}
-            >
-              {busy ? 'Creating workspace…' : 'Create workspace'}
-            </Btn>
-          </>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={nextStepLabel}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={handleCancelClick}
+            leading={<DialogShortcutHint label="to create" />}
+            formId={formId}
+            submitLabel="Create workspace"
+            submittingLabel="Creating workspace…"
+            submitIcon={<PlusIcon className="size-3.5" />}
+            submitDisabled={!canSubmit}
+            submitting={busy}
+            allowEarlySubmit={canSubmit}
+          />
         )
       }
     >
@@ -398,11 +447,7 @@ export function CreateWorkspaceSheet({
             completed={completedRequired}
             total={3}
             nextLabel={nextMissing?.label}
-            onJumpNext={
-              nextMissing
-                ? () => nextMissing.ref.current?.focus({ preventScroll: false })
-                : undefined
-            }
+            onJumpNext={jumpToMissing}
           />
           <span className={cn(chromeText.xs, 'text-ink3')}>You become the workspace owner</span>
         </div>
@@ -424,176 +469,115 @@ export function CreateWorkspaceSheet({
           </div>
         )}
 
-        <SheetSection
-          className="pt-5"
-          title="Workspace identity"
-          description="Choose the company display name and web address your team will open."
-        >
-          <div className="flex flex-col gap-3.5">
-            <Field label="Business name">
-              <TextInput
-                ref={storeNameRef}
-                autoFocus
-                autoComplete="organization"
-                value={storeName}
-                onChange={(e) => {
-                  setStoreName(e.target.value);
-                  setConfirmCancel(false);
-                }}
-                placeholder="Acme Trading"
-                className="border-border-control bg-field hover:border-border-control-hover"
-                required
-              />
-            </Field>
+        {tabs.activeTab === 'identity' ? (
+          <div className="flex flex-col" {...dialogTabPanelProps(formId, 'identity')}>
+            <SheetSection
+              className="pt-5"
+              title="Workspace identity"
+              description="Choose the company display name and web address your team will open."
+            >
+              <div className="flex flex-col gap-3.5">
+                <Field label="Business name">
+                  <TextInput
+                    ref={storeNameRef}
+                    autoFocus
+                    autoComplete="organization"
+                    value={storeName}
+                    onChange={(e) => {
+                      setStoreName(e.target.value);
+                      setConfirmCancel(false);
+                    }}
+                    placeholder="Acme Trading"
+                    className="border-border-control bg-field hover:border-border-control-hover"
+                    required
+                  />
+                </Field>
 
-            <WorkspaceSubdomainField
-              inputRef={hostRef}
-              slug={slug}
-              address={address}
-              storeName={storeName}
-              hostEdited={hostEdited}
-              domainSuffix={domainSuffix}
-              previewHost={previewHost}
-              subdomainError={subdomainError}
-              subdomainHint={subdomainHint}
-              checkingHost={checkingHost}
-              hostVerified={hostVerified}
-              hostUnavailable={hostUnavailable}
-              onChange={(next) => {
-                setConfirmCancel(false);
-                setHost(next);
-              }}
-              onSync={() => setHost(null)}
-            />
+                <WorkspaceSubdomainField
+                  inputRef={hostRef}
+                  slug={slug}
+                  address={address}
+                  storeName={storeName}
+                  hostEdited={hostEdited}
+                  domainSuffix={domainSuffix}
+                  previewHost={previewHost}
+                  subdomainError={subdomainError}
+                  subdomainHint={subdomainHint}
+                  checkingHost={checkingHost}
+                  hostVerified={hostVerified}
+                  hostUnavailable={hostUnavailable}
+                  onChange={(next) => {
+                    setConfirmCancel(false);
+                    setHost(next);
+                  }}
+                  onSync={() => setHost(null)}
+                />
+              </div>
+            </SheetSection>
           </div>
-        </SheetSection>
+        ) : null}
 
-        <SheetSeparator />
-
-        <SheetSection
-          title="Business model"
-          description="Optional preset that shapes starter workflows and module defaults."
-        >
-          <PillChoiceGroup
-            aria-label="Business model"
-            value={industry}
-            allowEmpty
-            onChange={(next) => selectIndustryPreset(next)}
-            options={INDUSTRY_PRESETS.map((item) => ({
-              value: item.id,
-              label: item.shortLabel,
-              description: item.description,
-            }))}
-          />
-          {selectedPreset ? (
-            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{selectedPreset.description}</p>
-          ) : null}
-        </SheetSection>
-
-        <SheetSeparator />
-
-        <CreateWorkspaceModulesSection
-          selectedModules={selectedModules}
-          onToggleModule={toggleStarterModule}
-          invites={invites}
-          onChangeInvites={(next) => {
-            setInvites(next);
-            setConfirmCancel(false);
-          }}
-        />
-
-        <SheetSeparator />
-
-        <SheetSection
-          title="Country & accounting defaults"
-          description="Sets your chart of accounts, local currency, time zone, and standard sales tax."
-        >
-          <Field
-            label="Company country"
-            hint={
-              matchedCountry
-                ? `Applies ${matchedCountry.currency}, ${matchedCountry.timeZone}${matchedCountry.taxRate > 0 ? `, and ${matchedCountry.taxRate}% default tax` : ''}.`
-                : 'Defaults to USD and UTC if no country preset matches.'
-            }
-            quickFill={
-              <QuickFillChips
-                label="Popular countries"
-                options={quickCountries}
-                activeValue={country.trim()}
-                onPick={(value) => {
-                  setCountry(value);
-                  setConfirmCancel(false);
-                }}
-              />
-            }
-          >
-            <TextInput
-              ref={countryRef}
-              list={countryListId}
-              autoComplete="country-name"
-              value={country}
-              onChange={(e) => {
-                setCountry(e.target.value);
+        {tabs.activeTab === 'region' ? (
+          <div className="flex flex-col" {...dialogTabPanelProps(formId, 'region')}>
+            <CreateWorkspaceRegionSection
+              countryRef={countryRef}
+              country={country}
+              currency={currency}
+              timezone={timezone}
+              matchedCountry={matchedCountry}
+              currencyInvalid={currencyInvalid}
+              quickCountries={quickCountries}
+              onChangeCountry={(value) => {
+                setCountry(value);
                 setConfirmCancel(false);
               }}
-              placeholder="Egypt"
-              className="border-border-control bg-field hover:border-border-control-hover"
-              required
+              onChangeCurrency={(value) => {
+                setCurrency(value);
+                setConfirmCancel(false);
+              }}
+              onChangeTimezone={(value) => {
+                setTimezone(value);
+                setConfirmCancel(false);
+              }}
             />
-          </Field>
-          <datalist id={countryListId}>
-            {BUSINESS_COUNTRIES.map((item) => (
-              <option key={item.name} value={item.name} />
-            ))}
-          </datalist>
-
-          <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-2">
-            <Field
-              label="Book currency"
-              labelOptional={optionalTag}
-              error={currencyInvalid ? 'Enter a 3-letter ISO code (e.g. EGP, USD).' : undefined}
-              hint={
-                currencyInvalid
-                  ? undefined
-                  : matchedCountry
-                    ? `Blank uses ${matchedCountry.currency}.`
-                    : 'Three-letter ISO code.'
-              }
-            >
-              <TextInput
-                value={currency}
-                maxLength={3}
-                pattern="[A-Za-z]{3}"
-                onChange={(e) => {
-                  setCurrency(e.target.value.toUpperCase());
-                  setConfirmCancel(false);
-                }}
-                placeholder={matchedCountry?.currency ?? 'EGP'}
-                className="border-border-control bg-field font-mono uppercase hover:border-border-control-hover"
-              />
-            </Field>
-
-            <Field
-              label="Company time zone"
-              labelOptional={optionalTag}
-              hint={
-                matchedCountry
-                  ? `Blank uses ${matchedCountry.timeZone}.`
-                  : 'Blank uses country default.'
-              }
-            >
-              <TextInput
-                value={timezone}
-                onChange={(e) => {
-                  setTimezone(e.target.value);
-                  setConfirmCancel(false);
-                }}
-                placeholder={matchedCountry?.timeZone ?? 'Africa/Cairo'}
-                className="border-border-control bg-field hover:border-border-control-hover"
-              />
-            </Field>
           </div>
-        </SheetSection>
+        ) : null}
+
+        {tabs.activeTab === 'team' ? (
+          <div className="flex flex-col" {...dialogTabPanelProps(formId, 'team')}>
+            <SheetSection
+              title="Business model"
+              description="Choose a preset for your starter workflows. Your module selections stay the same."
+            >
+              <PillChoiceGroup
+                aria-label="Business model"
+                value={industry}
+                allowEmpty
+                onChange={(next) => selectIndustryPreset(next)}
+                options={INDUSTRY_PRESETS.map((item) => ({
+                  value: item.id,
+                  label: item.shortLabel,
+                  description: item.description,
+                }))}
+              />
+              {selectedPreset ? (
+                <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{selectedPreset.description}</p>
+              ) : null}
+            </SheetSection>
+
+            <SheetSeparator />
+
+            <CreateWorkspaceModulesSection
+              selectedModules={selectedModules}
+              onToggleModule={toggleStarterModule}
+              invites={invites}
+              onChangeInvites={(next) => {
+                setInvites(next);
+                setConfirmCancel(false);
+              }}
+            />
+          </div>
+        ) : null}
       </form>
     </SidePanel>
   );

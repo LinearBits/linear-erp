@@ -198,13 +198,18 @@ export default function CommissionsHubPage() {
   const reload = () => {
     entries.reload();
     owed.reload();
+    payout.reload();
   };
 
   const viewer = useErpViewer();
   const [payingOut, setPayingOut] = useState<string | null>(null);
   const payOut = payingOut ? payOutOf(owedEntries, payingOut) : null;
-  // Nobody pays their own commission.
+  const payoutError = payout.lastError ?? payout.error;
+  const payoutReady = Boolean(payout.data && !payout.loading && !payoutError);
+  // Nobody pays their own commission, and direct payout stays disabled until payout settings confirm payroll doesn't pay it.
   const mayPayOut = (employeeId: string) =>
+    payoutReady &&
+    payout.data?.with_payroll === false &&
     payOutOf(owedEntries, employeeId).net > 0 &&
     !isViewersRecord(
       { employee_id: employeeId },
@@ -233,6 +238,7 @@ export default function CommissionsHubPage() {
     } finally {
       // An earlier batch may have been approved before a later one failed.
       invalidateErpResources('entity:CommissionEntry:');
+      invalidateErpResources('entity:JournalEntry:');
       reload();
       setApprovingAll(false);
       setConfirming(false);
@@ -241,7 +247,7 @@ export default function CommissionsHubPage() {
 
   return (
     <ErpPage
-      size="default"
+      size="large"
       icon={PercentIcon}
       eyebrow="Commissions"
       title="Commissions"
@@ -312,12 +318,14 @@ export default function CommissionsHubPage() {
           inspector={
             <PayOutInspector
               owed={owed}
+              payoutError={payoutError}
+              onRetryPayout={payout.reload}
               incomplete={incomplete}
               rows={owedRows}
               names={names}
               money={money}
               mayEdit={mayEdit}
-              withPayroll={payout.data?.with_payroll === true}
+              withPayroll={payoutReady && payout.data?.with_payroll === true}
               mayPay={mayPayOut}
               onPayOut={setPayingOut}
             />
@@ -466,6 +474,7 @@ export default function CommissionsHubPage() {
           money={money}
           onPaid={() => {
             invalidateErpResources('entity:CommissionEntry:');
+            invalidateErpResources('entity:JournalEntry:');
             reload();
           }}
           onClose={() => setPayingOut(null)}

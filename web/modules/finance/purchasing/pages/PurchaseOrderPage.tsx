@@ -8,6 +8,7 @@ import { ErpFormError } from '@erp/components/ErpFormError';
 import { CustomFieldsSection } from '@erp/components/CustomFields';
 import { RecordActions, RecordPanels } from '@erp/components/RecordExtensions';
 import { ErpPage } from '@erp/components/ErpPage';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { matchTerms } from '@erp/kit/termSearch';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { ErpSection, ErpStack, ErpSwitch } from '@erp/components/PageKit';
@@ -225,12 +226,12 @@ function OrderScreen({ id }: { readonly id: string }) {
       refreshPurchasing();
       toast.push(done, 'success');
       if (key === 'add') setAdded((n) => n + 1);
-      if (key.startsWith('remove:')) setConfirmRemove(null);
     } catch (cause) {
       setError(errorText(cause, 'The change to the order was not saved.'));
       order.reload();
       lines.reload();
     } finally {
+      if (key.startsWith('remove:')) setConfirmRemove(null);
       writingRef.current = false;
       setPending(null);
     }
@@ -280,12 +281,25 @@ function OrderScreen({ id }: { readonly id: string }) {
       <ErpStack>
         <BackLink to={ORDERS}>Purchase orders</BackLink>
         <ArchivedRibbon record={po} />
-        <RecordAutomationBar
-          entity="PurchaseOrder"
-          recordId={id}
-          recordLabel={str(po['order_number'])}
-          record={po}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <RecordAutomationBar
+            entity="PurchaseOrder"
+            recordId={id}
+            recordLabel={str(po['order_number'])}
+            record={po}
+          />
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'purchasing.po_policy',
+              title: 'Purchase order policy',
+              entityType: 'PurchaseOrder',
+              entityId: id,
+            }}
+          >
+            PO policy flow
+          </LogicFlowButton>
+        </div>
         <ErpSection title="Order" padded>
           <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(12rem,1fr)]">
             <dl className={cn(chromeText.sm, 'm-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1')}>

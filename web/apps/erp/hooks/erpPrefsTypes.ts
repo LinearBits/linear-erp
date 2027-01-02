@@ -86,7 +86,7 @@ const MAX_SCREEN_PREF_SCREENS = 200;
 const SCREEN_PREFS_BUDGET = 12_000;
 
 export const DEFAULT_ERP_PREFS: ErpPrefs = {
-  density: 'comfortable',
+  density: 'compact',
   contentWidth: 'contained',
   showLedes: true,
   showKpis: true,

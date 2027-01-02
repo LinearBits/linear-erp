@@ -9,11 +9,13 @@ import {
 } from 'lucide-react';
 import { Btn, chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { collectPages } from '@erp/kit/collectPages';
+import { COMPANY_ADMIN_ROLES, isViewersRecord, viewerHasRole } from '@erp/kit/actionRules';
 import { dayRangeLabel } from '@erp/kit/days';
 import type { ErpEntityField } from '@erp/kit/entity';
 import { countOf, formatCount, showingOf } from '@erp/kit/format';
 import { callErpFunction, listEntities } from '@erp-platform/api/client';
 import { useReviewResource } from '@erp/components/useReviewResource';
+import { useErpViewer } from '@erp/hooks/useErpActionContext';
 import { useErpCan } from '@erp/hooks/useErpSession';
 import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { useQueryParam, useQueryText } from '@erp/hooks/useQueryParam';
@@ -23,6 +25,7 @@ import { ErpPage } from '@erp/components/ErpPage';
 import { useFocusRescue } from '@erp/components/focusRescue';
 import { LoadFailed, SearchField } from '@erp/components/HubParts';
 import { useListCursor } from '@erp/components/pageKeys';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar, ViewToggle } from '@erp/components/PageKit';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -63,6 +66,7 @@ const ALL_WEEKS = 'all';
  */
 export default function TimesheetApprovalsPage() {
   const can = useErpCan();
+  const viewer = useErpViewer();
   const navigate = useNavigate();
   const canDecide = can('timesheets:approve');
   const [query, setQuery] = useQueryText('q');
@@ -140,7 +144,23 @@ export default function TimesheetApprovalsPage() {
     hoursKnown &&
     chainedIds !== undefined &&
     [sheets, entries, chained].every((read) => !read.error && !read.lastError);
-  const onChain = (sheet: QueuedSheet) => chainedIds?.has(sheet.id) === true;
+  const onChain = useCallback(
+    (sheet: QueuedSheet) => chainedIds?.has(sheet.id) === true,
+    [chainedIds],
+  );
+  const actionViewer = useMemo(() => ({ ...viewer, now: new Date() }), [viewer]);
+  const canDecideSheet = useCallback(
+    (sheet: QueuedSheet) =>
+      current &&
+      !onChain(sheet) &&
+      (viewerHasRole(actionViewer, ['platform_admin', ...COMPANY_ADMIN_ROLES]) ||
+        !isViewersRecord(
+          { employee_id: sheet.employeeId, created_by_id: sheet.createdById },
+          actionViewer,
+          { users: ['created_by_id'], employees: ['employee_id'] },
+        )),
+    [actionViewer, current, onChain],
+  );
   const shown = useMemo(() => {
     const now = new Date();
     return queue.filter(
@@ -158,7 +178,7 @@ export default function TimesheetApprovalsPage() {
     () => sortQueue(shown, sort, nameOf, hoursKnown ? hours : null),
     [shown, sort, nameOf, hoursKnown, hours],
   );
-  const actionable = current ? shown.filter((s) => !onChain(s)) : [];
+  const actionable = current ? shown.filter(canDecideSheet) : [];
   const pending = decisions.pending;
   const pendingSheets = pending?.kind === 'bulk' ? pending.sheets : pending ? [pending.sheet] : [];
   const canConfirm =
@@ -219,6 +239,15 @@ export default function TimesheetApprovalsPage() {
       description="Submitted timesheets week by week, with their hours. Approved hours pay hourly staff in the next payroll run."
       actions={
         <>
+          <LogicFlowButton
+            target={{
+              kind: 'rule',
+              id: 'timesheets.overtime_policy',
+              title: 'Overtime policy',
+            }}
+          >
+            Overtime policy flow
+          </LogicFlowButton>
           {actionable.length > 0 && (
             <Btn
               variant="primary"
@@ -440,6 +469,7 @@ export default function TimesheetApprovalsPage() {
                   nameOf={nameOf}
                   onChain={onChain}
                   canDecide={current}
+                  canDecideRow={canDecideSheet}
                   working={working}
                   busy={busy}
                   onApprove={(sheet) => void decisions.approve(sheet)}

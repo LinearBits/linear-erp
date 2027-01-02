@@ -154,12 +154,23 @@ func (s *DefaultService) compareWithBooks(ctx context.Context, tx db.DBTX, resol
 		return err
 	}
 	// The books' quantity, serial numbers and batches of a tracked item are
-	// read one after the other: nothing may move it in between.
+	// read one after the other: nothing may move it in between. Serials first,
+	// then stock: matches postStockCount and AtomicStockUpdate so concurrent
+	// sales/transfers lock in the same order without deadlocking.
 	var tracked []stockMutationCommand
-	for _, key := range keys {
-		if tracking[key].serial || tracking[key].batch {
+	var serials []string
+	for i, line := range lines {
+		key := keys[i]
+		t := tracking[key]
+		if t.serial || t.batch {
 			tracked = append(tracked, stockMutationCommand{ProductID: key.ProductID, VariantID: key.VariantID, WarehouseID: warehouseID})
 		}
+		if t.serial {
+			serials = append(serials, storedSerials(line)...)
+		}
+	}
+	if _, err := s.lockSerials(ctx, resolved, serials); err != nil {
+		return err
 	}
 	if _, err := s.batchLockStockLevels(ctx, resolved.TenantID, resolved.CompanyID, tracked); err != nil {
 		return err

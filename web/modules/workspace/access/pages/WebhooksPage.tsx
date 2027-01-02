@@ -1,13 +1,17 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WebhookIcon } from 'lucide-react';
 import {
   Btn,
   Chip,
   chromeText,
   cn,
+  DialogStepFooter,
+  DialogStepTabs,
   EmptyStatePresentational,
   INPUT_CLS,
+  useDialogTabs,
   useToast,
+  type DialogStepTabItem,
 } from '@linearbits/sdk/ui';
 import { useErpCan, useErpCompanyId } from '@erp/hooks/useErpSession';
 import { matchTerms } from '@erp/kit/termSearch';
@@ -33,7 +37,7 @@ import { usePageParam } from '../lib/urlParams';
 import { ListPager } from '../components/ListPager';
 import { When } from '../components/When';
 import { DeadLetterQueue } from './DeadLetterQueue';
-import { NewWebhookForm } from './NewWebhookForm';
+import { NewWebhookForm, type WebhookFormTab, type WebhookFormTabSummary } from './NewWebhookForm';
 import { SendTestSheet } from './SendTestSheet';
 
 const PAGE_SIZE = 25;
@@ -76,6 +80,14 @@ function CompanyWebhooks() {
   const [creating, setCreating] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [webhookSummary, setWebhookSummary] = useState<WebhookFormTabSummary>({
+    endpointReady: false,
+    endpointErr: false,
+    eventsCount: 1,
+    eventsErr: false,
+  });
+  const webhookTabIds = useMemo<readonly WebhookFormTab[]>(() => ['endpoint', 'events'], []);
+  const webhookTabs = useDialogTabs(webhookTabIds, { resetKey: sheetOpen });
   const [pending, setPending] = useState<Pending>(null);
   const [testing, setTesting] = useState<WebhookRow | null>(null);
   const [busy, setBusy] = useState(false);
@@ -386,24 +398,73 @@ function CompanyWebhooks() {
       </ErpStack>
 
       <Sheet
+        size="lg"
         open={sheetOpen}
         onClose={creating ? () => undefined : closeSheet}
         title="New webhook"
         subtitle="Posts the events you choose to one address"
+        scrollResetKey={webhookTabs.activeTab}
+        tabs={
+          <DialogStepTabs
+            idPrefix={formId}
+            surface="overlay"
+            aria-label="Webhook sections"
+            items={
+              [
+                {
+                  id: 'endpoint',
+                  label: 'Endpoint',
+                  description: webhookSummary.endpointErr
+                    ? 'Check fields'
+                    : webhookSummary.endpointReady
+                      ? 'Ready'
+                      : 'Required',
+                  status: webhookSummary.endpointErr
+                    ? 'error'
+                    : webhookSummary.endpointReady
+                      ? 'complete'
+                      : 'pending',
+                },
+                {
+                  id: 'events',
+                  label: 'Events',
+                  description: webhookSummary.eventsErr
+                    ? '1 error'
+                    : `${webhookSummary.eventsCount} selected`,
+                  status: webhookSummary.eventsErr
+                    ? 'error'
+                    : webhookSummary.eventsCount > 0
+                      ? 'complete'
+                      : 'pending',
+                },
+              ] satisfies readonly DialogStepTabItem<WebhookFormTab>[]
+            }
+            value={webhookTabs.activeTab}
+            onChange={webhookTabs.setActiveTab}
+          />
+        }
+        shortcutHint={null}
         footer={
-          <>
-            <Btn variant="quiet" disabled={creating} onClick={closeSheet}>
-              Cancel
-            </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={creating}>
-              Add webhook
-            </Btn>
-          </>
+          <DialogStepFooter
+            stepIndex={webhookTabs.stepIndex}
+            stepCount={webhookTabs.stepCount}
+            nextStepLabel={webhookTabs.nextTabId === 'events' ? 'Events' : undefined}
+            onBack={webhookTabs.goBack}
+            onNext={webhookTabs.goNext}
+            onCancel={closeSheet}
+            formId={formId}
+            submitLabel="Add webhook"
+            submitting={creating}
+            allowEarlySubmit={webhookSummary.endpointReady && webhookSummary.eventsCount > 0}
+          />
         }
       >
         {sheetOpen && (
           <NewWebhookForm
             formId={formId}
+            activeTab={webhookTabs.activeTab}
+            onJumpTab={webhookTabs.setActiveTab}
+            onSummaryChange={setWebhookSummary}
             onBusy={setCreating}
             onDirtyChange={setDraftDirty}
             onCreated={() => {

@@ -6,10 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { dayRangeLabel, setCompanyTimeZone } from '@erp/kit/days';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 
-const { push, createEntity, callErpFunction, denied } = vi.hoisted(() => ({
+const { push, createEntity, getEntity, callErpFunction, denied } = vi.hoisted(() => ({
   denied: new Set<string>(),
   push: vi.fn(),
   createEntity: vi.fn<(entity: string, body: Record<string, unknown>) => Promise<unknown>>(),
+  getEntity: vi.fn<(entity: string, id: string) => Promise<unknown>>(),
   callErpFunction: vi.fn<(name: string, body: Record<string, unknown>) => Promise<unknown>>(),
 }));
 
@@ -38,6 +39,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
 }));
 vi.mock('@erp-platform/api/client', () => ({
   createEntity,
+  getEntity,
   callErpFunction,
   fetchErpBootstrap: vi.fn(async () => null),
   listEntities: vi.fn(),
@@ -399,5 +401,32 @@ describe('WeeklyTimesheetPage', () => {
     await waitFor(() =>
       expect(callErpFunction).toHaveBeenCalledWith('submitTimesheet', { id: 't1' }),
     );
+  });
+
+  it('preserves a deep-linked ?sheet id outside the first page and disables Weekend while saving', async () => {
+    fixtures['entity:Timesheet:single:t-old'] = {
+      id: 't-old',
+      name: 'Older Week',
+      status: 'draft',
+      period_start: '2026-10-05',
+      period_end: '2026-10-11',
+    };
+    renderPage('/erp/timesheets/weekly?sheet=t-old');
+    expect(picker().value).toBe('t-old');
+    delete fixtures['entity:Timesheet:single:t-old'];
+
+    let finish!: () => void;
+    callErpFunction.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({});
+        }),
+    );
+    renderPage('/erp/timesheets/weekly?sheet=t1');
+    const weekendSwitches = screen.getAllByRole('switch', { name: 'Weekend' });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Submit timesheet' })[1]!);
+    expect((weekendSwitches[1] as HTMLInputElement).disabled).toBe(true);
+    finish();
+    await waitFor(() => expect((weekendSwitches[1] as HTMLInputElement).disabled).toBe(false));
   });
 });

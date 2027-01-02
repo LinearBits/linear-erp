@@ -54,11 +54,14 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
         error: mocks.rulesStaleError,
         updatedAt: READ_AT,
         reload: mocks.reloadRules,
-        data: page([
-          { id: 'vat', name: 'VAT', rate: 14, tax_zone_id: 'eg', is_active: true },
-          { id: 'ae-vat', name: 'UAE VAT', rate: 5, tax_zone_id: 'ae', is_active: true },
-          ...mocks.additionalRates,
-        ]),
+        data: {
+          ...page([
+            { id: 'vat', name: 'VAT', rate: 14, tax_zone_id: 'eg', is_active: true },
+            { id: 'ae-vat', name: 'UAE VAT', rate: 5, tax_zone_id: 'ae', is_active: true },
+            ...mocks.additionalRates,
+          ]),
+          truncated: mocks.truncated,
+        },
       };
     }
     return { ...base, data: undefined, reload: vi.fn() };
@@ -233,12 +236,16 @@ describe('TaxHubPage', () => {
   });
 
   it('limits shortcuts to authorized routes and still allows quoting a visible rate', () => {
+    // Backend `tax_zones` strictly requires `taxzones:view`; when absent, the hub skips fetching
+    // TaxZone rows and derives quoteable zone groups from visible TaxRule records instead.
     mocks.can = (permission) => permission === 'taxrule:view';
     renderPage();
+    expect(mocks.reads.has('entity:TaxZone:tax-hub')).toBe(false);
     expect(screen.queryByRole('link', { name: 'Egypt' })).toBeNull();
     expect(screen.queryByRole('link', { name: /Generate a tax return/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /Tax compliance/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Quote tax in Egypt' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: /Needs fixing/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Quote tax in eg' })).toBeTruthy();
   });
 
   it('lists what needs fixing when no zone is the default', () => {

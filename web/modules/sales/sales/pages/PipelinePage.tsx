@@ -42,6 +42,7 @@ import { actionDoneText } from '@erp/components/entityActions';
 import { errorText, percent } from '../lib/format';
 import { PipelineCard } from '../components/PipelineCard';
 import { actionConfirmTitle } from '@erp/kit/actionRules';
+import './pipeline.css';
 
 /** Cards loaded per column; the column says how many there are in all. */
 const CARD_LIMIT = 30;
@@ -236,7 +237,7 @@ export default function PipelinePage() {
         </>
       }
     >
-      <ErpStack>
+      <ErpStack className="erp-sales-pipeline">
         <ErpToolbar
           label="Board options"
           sticky

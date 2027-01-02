@@ -92,7 +92,7 @@ func (s *DefaultWebhookService) RegisterWebhook(
 		"created_at": now,
 	}
 
-	created, err := s.Create(withWebhookDomainWrite(ctx), payload)
+	created, err := s.Create(withWebhookDomainWrite(tenant.WithScope(ctx, resolved.Scope)), payload)
 	if err != nil {
 		return types.WebhookRecord{}, logging.LogAndReturn(ctx, "webhooks.register.create_failed", err)
 	}
@@ -195,9 +195,11 @@ func (s *DefaultWebhookService) UpdateWebhook(
 		return types.WebhookRecord{}, apperr.NotFound("webhook", req.WebhookID)
 	}
 
-	if _, err := tenant.ResolveScope(ctx, crud.Stringify(hook["tenant_id"]), crud.Stringify(hook["company_id"])); err != nil {
+	resolved, err := tenant.ResolveScope(ctx, crud.Stringify(hook["tenant_id"]), crud.Stringify(hook["company_id"]))
+	if err != nil {
 		return types.WebhookRecord{}, err
 	}
+	scopedCtx := tenant.WithScope(ctx, resolved.Scope)
 
 	payload := map[string]any{}
 	if req.Name != nil {
@@ -219,11 +221,11 @@ func (s *DefaultWebhookService) UpdateWebhook(
 		return types.WebhookRecord{}, apperr.Validation("no fields to update")
 	}
 
-	if _, err := s.Update(withWebhookDomainWrite(ctx), req.WebhookID, payload); err != nil {
-		return types.WebhookRecord{}, logging.LogAndReturn(ctx, "webhooks.update.failed", err)
+	if _, err := s.Update(withWebhookDomainWrite(scopedCtx), req.WebhookID, payload); err != nil {
+		return types.WebhookRecord{}, logging.LogAndReturn(scopedCtx, "webhooks.update.failed", err)
 	}
 
-	updated, err := s.crudPort.Get(ctx, webhookEntity, req.WebhookID)
+	updated, err := s.crudPort.Get(scopedCtx, webhookEntity, req.WebhookID)
 	if err != nil {
 		return types.WebhookRecord{}, logging.LogInfraErrorAndReturn(ctx, "webhooks.update.reload_failed", "webhooks.service.UpdateWebhook", "get_updated", err)
 	}

@@ -1,9 +1,10 @@
 import { useState } from 'react';
+import { KeyboardIcon } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS } from '@linearbits/sdk/ui';
 import { shortcutHint } from '@/lib/utils/keyboard';
 import { ERP_NAV_CHORDS } from '@erp/kit/navChords';
 import { usePageShortcuts } from '@erp/components/pageKeys';
-import { Sheet } from '@erp/components/Sheet';
+import { ErpDialog } from '@erp/components/ErpDialog';
 
 type ShortcutGroup = {
   readonly title: string;
@@ -88,35 +89,42 @@ function ShortcutList({ groups }: { readonly groups: readonly ShortcutGroup[] })
           'border-border-control bg-field hover:border-border-control-hover',
         )}
       />
-      {visible.length === 0 && (
+      {visible.length === 0 ? (
         <p role="status" className={cn(chromeText.sm, 'wrap-anywhere text-ink3')}>
           No shortcuts match “{query.trim()}”.
         </p>
+      ) : (
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+          {visible.map((group) => (
+            <section key={group.title} className="min-w-0">
+              <h3 className={cn(chromeText.xs, 'mb-1.5 font-semibold text-foreground-light')}>
+                {group.title}
+              </h3>
+              <dl className="flex flex-col divide-y divide-border-muted rounded-[var(--radius)] border border-border-default bg-surface-100">
+                {group.keys.map(([key, what]) => (
+                  <div key={`${key}\u0000${what}`} className="flex items-center gap-3 px-3 py-1.5">
+                    <dt className="w-24 shrink-0">
+                      <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-border-control bg-surface-75 px-1.5 font-mono text-[12px] leading-none text-foreground-light">
+                        {key}
+                      </kbd>
+                    </dt>
+                    <dd className={cn(chromeText.sm, 'm-0 min-w-0 wrap-anywhere text-ink2')}>
+                      {what}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
       )}
-      {visible.map((group) => (
-        <section key={group.title}>
-          <h3 className="heading-meta mb-1.5 text-foreground-lighter">{group.title}</h3>
-          <dl className="flex flex-col divide-y divide-border-muted rounded-[var(--radius)] border border-border-default bg-surface-100">
-            {group.keys.map(([key, what]) => (
-              <div key={`${key}\u0000${what}`} className="flex items-center gap-3 px-3 py-2">
-                <dt className="w-24 shrink-0">
-                  <kbd className="erp-kbd inline-flex min-h-[20px] min-w-[20px] items-center justify-center rounded border border-border-control bg-surface-75 px-1.5 font-mono text-[12px] leading-none text-foreground-light">
-                    {key}
-                  </kbd>
-                </dt>
-                <dd className={cn(chromeText.sm, 'm-0 min-w-0 wrap-anywhere text-ink2')}>{what}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
     </div>
   );
 }
 
 /**
- * `?`: every ERP keyboard shortcut in one panel, led by the labelled keys of
- * the page on screen (`usePageKeys` with `{ run, label }`).
+ * `?`: every ERP keyboard shortcut in a wide two-column dialog, led by the
+ * labelled keys of the page on screen (`usePageKeys` with `{ run, label }`).
  */
 export function ErpShortcutsSheet({
   open,
@@ -138,8 +146,20 @@ export function ErpShortcutsSheet({
           ...defaults,
         ];
   return (
-    <Sheet open={open} onClose={onClose} title="Keyboard shortcuts" subtitle="Linear ERP">
+    <ErpDialog
+      open={open}
+      size="xlarge"
+      leading={
+        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+          <KeyboardIcon className="size-4" aria-hidden="true" />
+        </span>
+      }
+      className="md:max-w-[min(64rem,calc(100vw-2rem))]"
+      onClose={onClose}
+      title="Keyboard shortcuts"
+      subtitle="Linear ERP"
+    >
       {open && <ShortcutList groups={groups} />}
-    </Sheet>
+    </ErpDialog>
   );
 }

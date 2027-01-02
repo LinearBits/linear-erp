@@ -32,6 +32,10 @@ export function applyColumnLayout(
       seen.add(col.key);
     }
   }
+  if (!order?.length) {
+    const isSwitch = (field: ErpEntityField) => field.type === 'boolean' && !field.readOnly;
+    ordered.sort((a, b) => Number(isSwitch(a)) - Number(isSwitch(b)));
+  }
 
   let visible = ordered.filter((field) => !hidden.has(field.key));
   if (visible.length === 0 && ordered[0]) visible = [ordered[0]];

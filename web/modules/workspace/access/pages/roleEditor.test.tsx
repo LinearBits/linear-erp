@@ -20,6 +20,7 @@ vi.mock('@erp-platform/api/client', async (importOriginal) => ({
 vi.mock('@erp/hooks/useErpSession', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@erp/hooks/useErpSession')>()),
   useErpCan: () => () => true,
+  useErpRole: () => 'tenant_admin',
 }));
 
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';

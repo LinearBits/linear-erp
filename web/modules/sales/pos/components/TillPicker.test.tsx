@@ -17,13 +17,22 @@ vi.mock('../lib/usePos', () => {
     error: null,
     reload: state.reload,
   });
-  return { useOpenTills: read(() => state.tills), useRegisters: read(() => state.registers) };
+  return {
+    useOpenTills: read(() => state.tills),
+    useRegisters: read(() => state.registers),
+    useAttemptKey: () => ({ keyFor: () => 'attempt-1', done: () => undefined }),
+    invalidateTills: vi.fn(),
+  };
 });
 vi.mock('./TillSheets', () => ({
   OpenTillSheet: () => <div role="dialog" aria-label="Open a till" />,
   tillLabel: (s: { register_name: string }) => s.register_name,
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+  useErpRole: () => 'cashier',
+}));
 
 const show = (props: { gone?: boolean; terminalRegisterId?: string; colleague?: ColleagueTill }) =>
   render(
@@ -56,7 +65,7 @@ describe('choosing a till on a paired terminal', () => {
     show({ gone: true, terminalRegisterId: 'reg-1' });
     expect(screen.getByText(/no longer open/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Open a till' }));
-    expect(screen.getByRole('dialog', { name: 'Open a till' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Open till & start selling/ })).toBeTruthy();
     cleanup();
     state.registers = [{ id: 'reg-1', name: 'Front', status: 'open' }];
     show({});

@@ -48,6 +48,7 @@ func (s *DefaultService) CheckSaleApproval(ctx context.Context, req types.Proces
 
 	// A token in the request would be spent; what is asked is what is needed.
 	req.DiscountApprovalToken = ""
+	req.TaxExemptApprovalToken = ""
 	p, ctx, err := s.parseSaleParams(ctx, req)
 	if err != nil {
 		return nil, err
@@ -142,7 +143,7 @@ func (s *DefaultService) checkSaleStock(ctx context.Context, p saleParams) error
 	}
 	items := make([]plugincaps.StockItem, 0, len(p.Items))
 	for _, item := range p.Items {
-		if item.ProductID == "" || item.Quantity <= 0 {
+		if item.IsCustom || item.ProductID == "" || item.Quantity <= 0 {
 			continue
 		}
 		for _, part := range saleLineParts(item) {

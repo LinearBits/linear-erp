@@ -25,6 +25,7 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			benefitstypes.EntityBenefitPlan: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = svc.NormalizePlanCreate
 				cfg.NormalizeUpdate = svc.NormalizePlanUpdate
+				cfg.AfterLifecycle = svc.ValidatePlanLifecycle
 			},
 			benefitstypes.EntityBenefitEnrollment: func(cfg *crud.EntityConfig) {
 				cfg.NormalizeCreate = svc.NormalizeEnrollmentCreate

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRightLeftIcon, CopyIcon, TagIcon, Wand2Icon } from 'lucide-react';
-import { Btn, Chip, chromeText, cn, useToast } from '@linearbits/sdk/ui';
+import { Btn, Chip, chromeText, cn, HoverStack, useToast, type HoverStackItem } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatMoney, formatQuantity } from '@erp/kit/format';
@@ -27,6 +27,69 @@ const PRICING_LABEL: Readonly<Record<string, string>> = {
   extra: 'Price + extra',
   fixed: 'Own price',
 };
+
+const COLOR_SWATCHES: readonly (readonly [string, string])[] = [
+  ['اسود', '#1f2937'],
+  ['black', '#1f2937'],
+  ['كحلى', '#1e3a8a'],
+  ['كحلي', '#1e3a8a'],
+  ['navy', '#1e3a8a'],
+  ['جينز', '#2563eb'],
+  ['ازرق', '#2563eb'],
+  ['بيبى بلو', '#60a5fa'],
+  ['blue', '#2563eb'],
+  ['تركواز', '#0d9488'],
+  ['زيتى', '#556b2f'],
+  ['زيتي', '#556b2f'],
+  ['اخضر', '#16a34a'],
+  ['green', '#16a34a'],
+  ['بيج', '#d6c7b2'],
+  ['كافيه', '#a18065'],
+  ['هافان', '#92400e'],
+  ['بنى', '#78350f'],
+  ['بني', '#78350f'],
+  ['brown', '#78350f'],
+  ['برجندى', '#881337'],
+  ['نبيتى', '#881337'],
+  ['احمر', '#dc2626'],
+  ['red', '#dc2626'],
+  ['بينك', '#ec4899'],
+  ['وردى', '#f472b6'],
+  ['pink', '#ec4899'],
+  ['رصاصى', '#64748b'],
+  ['رصاصي', '#64748b'],
+  ['gray', '#64748b'],
+  ['ابيض', '#f8fafc'],
+  ['white', '#f8fafc'],
+];
+
+function swatchColorFor(value: string): string | undefined {
+  const lower = value.toLowerCase();
+  for (const [needle, hex] of COLOR_SWATCHES) {
+    if (lower.includes(needle)) return hex;
+  }
+  return undefined;
+}
+
+function variantAttrStackItems(variant: ErpRecord): readonly HoverStackItem[] {
+  const raw = variant['attributes'];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  return Object.entries(raw as Record<string, unknown>)
+    .filter(([, val]) => val !== null && val !== undefined && String(val).trim() !== '')
+    .map(([key, val]) => {
+      const text = String(val).trim();
+      const k = key.toLowerCase();
+      const isColor = k === 'color' || k.includes('لون');
+      const isSize = k === 'size' || k.includes('مقاس') || k.includes('وزن');
+      return {
+        id: `${String(variant.id)}-${key}`,
+        label: `${key}: ${text}`,
+        shortLabel: text,
+        tone: isSize ? 'accent' : isColor ? 'default' : 'good',
+        swatch: isColor ? swatchColorFor(text) : undefined,
+      };
+    });
+}
 
 export function ProductVariantsTab({
   product,
@@ -111,11 +174,34 @@ export function ProductVariantsTab({
         </span>
       ),
     },
+    {
+      key: 'attributes',
+      header: 'Options',
+      render: (v) => {
+        const items = variantAttrStackItems(v);
+        return (
+          <HoverStack
+            label={`Attributes for ${str(v['name']) || 'variant'}`}
+            trayTitle="Variant attributes"
+            items={items}
+            maxCollapsed={2}
+            empty={<span className="text-ink3">—</span>}
+          />
+        );
+      },
+    },
     { key: 'barcode', header: 'Barcode', render: (v) => str(v['barcode']) || '—' },
     {
       key: 'pricing_mode',
       header: 'Pricing',
-      render: (v) => PRICING_LABEL[str(v['pricing_mode'])] ?? PRICING_LABEL['same'],
+      render: (v) => {
+        const mode = str(v['pricing_mode']) || 'same';
+        return (
+          <Chip tone={mode === 'fixed' ? 'accent' : mode === 'extra' ? 'warn' : 'muted'} icon={null}>
+            {PRICING_LABEL[mode] ?? PRICING_LABEL['same']}
+          </Chip>
+        );
+      },
     },
     {
       key: 'price',

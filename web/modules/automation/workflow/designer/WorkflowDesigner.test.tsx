@@ -97,7 +97,10 @@ vi.mock('../lib/runs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../lib/runs')>()),
   startTestRun: mocks.startTestRun,
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCan: () => () => true }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpCan: () => () => true,
+  useErpSession: () => ({ status: 'idle', epoch: 0 }),
+}));
 vi.mock('@erp/hooks/useErpActionContext', () => ({ useErpViewer: () => ({}) }));
 vi.mock('@erp/components/ErpPage', () => ({
   ErpPage: ({

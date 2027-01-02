@@ -25,6 +25,7 @@ import {
 } from './automationIndex';
 import { ButtonLink } from './ButtonLink';
 import { ApprovalChainRow, CHAINS_KEY } from './EntityAutomationsApprovals';
+import { LogicFlowButton } from './LogicFlowButton';
 import {
   AutomationList,
   AutomationNote,
@@ -125,124 +126,148 @@ export function ModuleAutomations({
   );
 
   return (
-    <div className="flex flex-col gap-5">
-      {access.rules && (
-        <AutomationSection title="Rules" count={rules.data ? appRules.length : undefined}>
-          <AutomationRead what="Rules" read={rules}>
-            {() =>
-              appRules.length === 0 ? (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {(access.rules || (access.chains && kinds.length > 0)) && (
+          <div className="flex min-w-0 flex-col gap-5">
+            {access.rules && (
+              <AutomationSection title="Rules" count={rules.data ? appRules.length : undefined}>
+                <AutomationRead what="Rules" read={rules}>
+                  {() =>
+                    appRules.length === 0 ? (
+                      <AutomationNote>
+                        No rule decides in this app yet. Open a kind of record below to add one.
+                      </AutomationNote>
+                    ) : (
+                      <AutomationList label="Rules">
+                        {appRules.map((rule) => (
+                          <RuleRow key={rule.key} rule={rule} />
+                        ))}
+                      </AutomationList>
+                    )
+                  }
+                </AutomationRead>
+              </AutomationSection>
+            )}
+            {access.chains && kinds.length > 0 && (
+              <AutomationSection title="Approval chains" count={chains.data?.length}>
+                <AutomationRead what="Approval chains" read={chains}>
+                  {(list) =>
+                    list.length === 0 ? (
+                      <AutomationNote>
+                        No approval chain covers the records of this app. The built-in rule
+                        “Approval routing” says who approves them.
+                      </AutomationNote>
+                    ) : (
+                      <AutomationList label="Approval chains">
+                        {list.map((chain) => (
+                          <ApprovalChainRow key={chain.id} chain={chain} named />
+                        ))}
+                      </AutomationList>
+                    )
+                  }
+                </AutomationRead>
+              </AutomationSection>
+            )}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-col gap-5">
+          {access.workflows && (
+            <AutomationSection title="Workflows" count={workflows.data?.length}>
+              <AutomationRead what="Workflows" read={workflows}>
+                {(list) =>
+                  list.length === 0 ? (
+                    <AutomationNote>
+                      No workflow uses this app yet. Open a kind of record below to add one.
+                    </AutomationNote>
+                  ) : (
+                    <AutomationList label="Workflows">
+                      {list.map((workflow) => (
+                        <AutomationRow
+                          key={workflow.workflowId}
+                          title={workflow.name}
+                          chip={<OnOffChip on={workflow.enabled} />}
+                          note={workflow.inPublished ? '' : 'Not published yet'}
+                          actions={
+                            <span className="flex flex-wrap items-center gap-1.5">
+                              <LogicFlowButton
+                                target={{
+                                  kind: 'workflow',
+                                  id: workflow.workflowId,
+                                  title: workflow.name,
+                                }}
+                                label={`View flow for ${workflow.name}`}
+                              >
+                                View flow
+                              </LogicFlowButton>
+                              <ButtonLink
+                                size="xs"
+                                variant="quiet"
+                                to={workflowDesignerPath(workflow.workflowId)}
+                                aria-label={`Open ${workflow.name}`}
+                                icon={<WorkflowIcon className="size-3" aria-hidden="true" />}
+                              >
+                                Open
+                              </ButtonLink>
+                            </span>
+                          }
+                        />
+                      ))}
+                    </AutomationList>
+                  )
+                }
+              </AutomationRead>
+            </AutomationSection>
+          )}
+          <AutomationSection
+            title="By record"
+            count={places.data || !access.rules ? records.length : undefined}
+          >
+            {access.rules && places.data === undefined ? (
+              <AutomationRead what="The records of this app" read={places}>
+                {() => null}
+              </AutomationRead>
+            ) : records.length === 0 ? (
+              <AutomationNote>
+                This app keeps no records a rule or a workflow can act on.
+              </AutomationNote>
+            ) : (
+              <>
                 <AutomationNote>
-                  No rule decides in this app yet. Open a kind of record below to add one.
+                  Open one to see each moment of its life, and to add a rule or a workflow.
                 </AutomationNote>
-              ) : (
-                <AutomationList label="Rules">
-                  {appRules.map((rule) => (
-                    <RuleRow key={rule.key} rule={rule} />
-                  ))}
-                </AutomationList>
-              )
-            }
-          </AutomationRead>
-        </AutomationSection>
-      )}
-      {access.workflows && (
-        <AutomationSection title="Workflows" count={workflows.data?.length}>
-          <AutomationRead what="Workflows" read={workflows}>
-            {(list) =>
-              list.length === 0 ? (
-                <AutomationNote>
-                  No workflow uses this app yet. Open a kind of record below to add one.
-                </AutomationNote>
-              ) : (
-                <AutomationList label="Workflows">
-                  {list.map((workflow) => (
+                <AutomationList label="Records of this app">
+                  {records.map((entity) => (
                     <AutomationRow
-                      key={workflow.workflowId}
-                      title={workflow.name}
-                      chip={<OnOffChip on={workflow.enabled} />}
-                      note={workflow.inPublished ? '' : 'Not published yet'}
+                      key={entity}
+                      title={humanize(recordsOf(entity))}
+                      note={rules.data ? ruleCount(rules.data, entity) : ''}
                       actions={
-                        <ButtonLink
+                        <Btn
                           size="xs"
-                          to={workflowDesignerPath(workflow.workflowId)}
-                          aria-label={`Open ${workflow.name}`}
-                          icon={<WorkflowIcon className="size-3" aria-hidden="true" />}
+                          variant="ghost"
+                          aria-label={`Open automations for ${recordsOf(entity)}`}
+                          icon={
+                            <ChevronRightIcon
+                              className="size-3 rtl:-scale-x-100"
+                              aria-hidden="true"
+                            />
+                          }
+                          onClick={() => setOpened(entity)}
                         >
                           Open
-                        </ButtonLink>
+                        </Btn>
                       }
                     />
                   ))}
                 </AutomationList>
-              )
-            }
-          </AutomationRead>
-        </AutomationSection>
-      )}
-      {access.chains && kinds.length > 0 && (
-        <AutomationSection title="Approval chains" count={chains.data?.length}>
-          <AutomationRead what="Approval chains" read={chains}>
-            {(list) =>
-              list.length === 0 ? (
-                <AutomationNote>
-                  No approval chain covers the records of this app. The built-in rule “Approval
-                  routing” says who approves them.
-                </AutomationNote>
-              ) : (
-                <AutomationList label="Approval chains">
-                  {list.map((chain) => (
-                    <ApprovalChainRow key={chain.id} chain={chain} named />
-                  ))}
-                </AutomationList>
-              )
-            }
-          </AutomationRead>
-        </AutomationSection>
-      )}
-      <AutomationSection
-        title="By record"
-        count={places.data || !access.rules ? records.length : undefined}
-      >
-        {access.rules && places.data === undefined ? (
-          <AutomationRead what="The records of this app" read={places}>
-            {() => null}
-          </AutomationRead>
-        ) : records.length === 0 ? (
-          <AutomationNote>
-            This app keeps no records a rule or a workflow can act on.
-          </AutomationNote>
-        ) : (
-          <>
-            <AutomationNote>
-              Open one to see each moment of its life, and to add a rule or a workflow.
-            </AutomationNote>
-            <AutomationList label="Records of this app">
-              {records.map((entity) => (
-                <AutomationRow
-                  key={entity}
-                  title={humanize(recordsOf(entity))}
-                  note={rules.data ? ruleCount(rules.data, entity) : ''}
-                  actions={
-                    <Btn
-                      size="xs"
-                      variant="ghost"
-                      aria-label={`Open automations for ${recordsOf(entity)}`}
-                      icon={
-                        <ChevronRightIcon className="size-3 rtl:-scale-x-100" aria-hidden="true" />
-                      }
-                      onClick={() => setOpened(entity)}
-                    >
-                      Open
-                    </Btn>
-                  }
-                />
-              ))}
-            </AutomationList>
-          </>
-        )}
-      </AutomationSection>
+              </>
+            )}
+          </AutomationSection>
+        </div>
+      </div>
       {access.workflows && (
-        <div>
+        <div className="flex items-center border-t border-border-muted pt-3">
           <ButtonLink
             size="sm"
             variant="quiet"

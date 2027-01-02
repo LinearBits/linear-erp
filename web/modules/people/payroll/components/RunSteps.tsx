@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Btn, chromeText, cn, Field, TextArea, useToast } from '@linearbits/sdk/ui';
 import {
   coerceFormValue,
@@ -52,6 +52,10 @@ export function RunSteps({
   );
 
   const busy = running !== null;
+
+  useEffect(() => {
+    if (!busy && pending && !steps.some((s) => s.id === pending.id)) setPending(null);
+  }, [busy, pending, steps]);
 
   const run = async (action: ErpEntityAction, input: ErpActionInput) => {
     setRunning(action.id);
@@ -134,7 +138,12 @@ export function RunSteps({
                 required={pending.input.required === true}
                 hint={pending.input.hint}
               >
-                <FieldInput field={pending.input} value={value} onChange={setValue} />
+                <FieldInput
+                  field={pending.input}
+                  value={value}
+                  disabled={busy}
+                  onChange={setValue}
+                />
               </Field>
             )}
             {pending.reason && (
@@ -142,6 +151,7 @@ export function RunSteps({
                 <TextArea
                   value={reason}
                   rows={3}
+                  disabled={busy}
                   required={pending.reason.required}
                   autoFocus={!pending.input}
                   onChange={(e) => setReason(e.target.value)}

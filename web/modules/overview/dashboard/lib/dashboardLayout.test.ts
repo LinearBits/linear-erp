@@ -57,7 +57,7 @@ describe('dashboard layout', () => {
     const up = moveWidget(DEFAULT_DASHBOARD_LAYOUT, 'revenue', -1);
     expect(up.order.slice(0, 2)).toEqual(['revenue', 'kpis']);
     expect(moveWidget(DEFAULT_DASHBOARD_LAYOUT, 'kpis', -1)).toBe(DEFAULT_DASHBOARD_LAYOUT);
-    expect(moveWidget(DEFAULT_DASHBOARD_LAYOUT, 'shortcuts', 1)).toBe(DEFAULT_DASHBOARD_LAYOUT);
+    expect(moveWidget(DEFAULT_DASHBOARD_LAYOUT, ALL.at(-1)!, 1)).toBe(DEFAULT_DASHBOARD_LAYOUT);
   });
 });
 

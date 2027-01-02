@@ -222,7 +222,7 @@ export default function KdsPage() {
           </>
         }
       >
-        <ErpStack>
+        <ErpStack tight>
           <ErpToolbar
             label="Kitchen filters"
             align="center"
@@ -342,14 +342,14 @@ export default function KdsPage() {
               }
             />
           ) : (
-            <ErpGrid min="19rem" align="start" label="Active kitchen tickets">
+            <ErpGrid min="17rem" align="start" label="Active kitchen tickets">
               {rows.map((ticket: KitchenTicketRecord) => {
                 const wait = elapsedLabel(ticket, now);
                 const busy = busyIds.has(ticket.id);
                 return (
                   <article
                     key={ticket.id}
-                    className="flex flex-col gap-3 rounded-lg border border-edge bg-panel p-3.5"
+                    className="flex flex-col gap-2.5 rounded-lg border border-edge bg-panel p-3"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>

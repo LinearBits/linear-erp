@@ -76,7 +76,8 @@ export function attendance(
       .map((type) => {
         const id = text(type.id);
         const counts = perType.get(id) ?? { sold: 0, checkedIn: 0 };
-        const left = Math.max(0, Math.floor(num(type['quantity_available'])));
+        const offSale = text(type['status']).trim().toLowerCase() === 'inactive';
+        const left = offSale ? 0 : Math.max(0, Math.floor(num(type['quantity_available'])));
         return {
           id,
           name: text(type['name']) || 'Ticket type',

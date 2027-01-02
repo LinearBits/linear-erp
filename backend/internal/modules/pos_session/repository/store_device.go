@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	"github.com/LinearBits/linear-erp/internal/modules/pos_session/types"
 	platformdb "github.com/LinearBits/linear-erp/internal/platform/db"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 )
 
@@ -232,10 +233,10 @@ func (s *Store) LoadDevice(ctx context.Context, tenantID, companyID, deviceID st
 	return rec, nil
 }
 
-// RevokeDevice soft-deletes the device record in Postgres (status='revoked'),
-// bumps the device epoch so any outstanding device JWTs fail validation and
-// removes the Redis cache entry. It returns the company the device belongs to.
-func (s *Store) RevokeDevice(ctx context.Context, tenantID, companyID, deviceID string) (string, error) {
+// RevokeDeviceInDB soft-deletes the device record in Postgres (status='revoked')
+// without mutating Redis yet, so transactional callers can commit before
+// invalidating epochs and caches.
+func (s *Store) RevokeDeviceInDB(ctx context.Context, tenantID, companyID, deviceID string) (string, error) {
 	// Postgres soft-delete. When companyID is non-empty (company-scoped caller),
 	// the device must belong to that company — prevents a company admin from
 	// unbinding another company's terminal (IDOR).
@@ -256,17 +257,36 @@ func (s *Store) RevokeDevice(ctx context.Context, tenantID, companyID, deviceID 
 		// still matches and re-affects the row, so this does not break
 		// idempotent double-unbind). The caller must not be told the
 		// revoke succeeded when nothing was actually touched.
-		return "", fmt.Errorf("pos: revoke device: no matching device for id %q in tenant %q", deviceID, tenantID)
+		return "", apperr.NotFoundMsg("device not found")
 	}
 	if err != nil {
 		return "", fmt.Errorf("pos: revoke device in postgres: %w", err)
 	}
-	// Bumped only for a device the caller may revoke: bumped first, a refused
-	// unbind of another company's terminal still killed its device tokens.
+	return deviceCompany, nil
+}
+
+// InvalidateRevokedDevice bumps the device epoch so any outstanding device JWTs
+// fail validation and removes the Redis cache entry. Call only after the DB
+// revoke has committed.
+func (s *Store) InvalidateRevokedDevice(ctx context.Context, tenantID, deviceID string) error {
 	if err := s.BumpDeviceEpoch(ctx, deviceID); err != nil {
-		return "", err
+		return err
 	}
 	s.deleteDeviceRedis(ctx, tenantID, deviceID)
+	return nil
+}
+
+// RevokeDevice soft-deletes the device record in Postgres (status='revoked'),
+// bumps the device epoch so any outstanding device JWTs fail validation and
+// removes the Redis cache entry. It returns the company the device belongs to.
+func (s *Store) RevokeDevice(ctx context.Context, tenantID, companyID, deviceID string) (string, error) {
+	deviceCompany, err := s.RevokeDeviceInDB(ctx, tenantID, companyID, deviceID)
+	if err != nil {
+		return "", err
+	}
+	if err := s.InvalidateRevokedDevice(ctx, tenantID, deviceID); err != nil {
+		return "", err
+	}
 	return deviceCompany, nil
 }
 

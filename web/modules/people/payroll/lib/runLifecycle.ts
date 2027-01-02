@@ -44,6 +44,7 @@ function runFunction(fn: string) {
     invalidateErpResources('entity:PayrollLiability:');
     invalidateErpResources('entity:PayrollPayItem:');
     invalidateErpResources('entity:PayrollPayment:');
+    invalidateErpResources('entity:ApprovalWorkflow:');
   };
 }
 

@@ -14,6 +14,7 @@ import { isIsoDay } from '@erp/kit/days';
 import { formatPercent, formatQuantity } from '@erp/kit/format';
 import { useScreenPref } from '@erp/hooks/useScreenPref';
 import { useFocusRescue } from '@erp/components/focusRescue';
+import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpSection, ErpStack, ErpSwitch, ErpToolbar } from '@erp/components/PageKit';
 import { RefPicker } from '@erp/components/RefPicker';
 import { ReportCsvButton } from '@erp/components/ReportCsvButton';
@@ -203,6 +204,11 @@ export function PoolCalculator({
           }
           end={
             <>
+              <LogicFlowButton
+                target={{ kind: 'rule', id: 'tips.guard_policy', title: 'Tips guard policy' }}
+              >
+                Tip policy flow
+              </LogicFlowButton>
               <ErpSwitch label="Compare with own tips" checked={compare} onChange={setCompare} />
               <ReportCsvButton
                 title={`Tip pool ${upTo}`}

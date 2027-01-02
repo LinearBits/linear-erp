@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/giftcards/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/money"
+	"github.com/LinearBits/linear-erp/internal/pkg/pgerr"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
@@ -242,6 +243,9 @@ func (s *DefaultService) issueNewCard(ctx context.Context, tenantID, companyID s
 		IssuedBy:       spec.issuedBy,
 	}
 	if err := s.repo.Create(ctx, card); err != nil {
+		if pgerr.IsUniqueViolation(err) {
+			return nil, "", apperr.Conflict("a gift card with this number already exists")
+		}
 		return nil, "", err
 	}
 	if err := s.repo.SetPinHash(ctx, tenantID, card.ID, pinHash); err != nil {
@@ -285,11 +289,25 @@ func (s *DefaultService) claimNewCode(ctx context.Context, tenantID, companyID s
 	return "", fmt.Errorf("could not generate a unique gift card code")
 }
 
+type codeUsageChecker interface {
+	CodeInUse(ctx context.Context, tenantID, companyID, code string) (bool, error)
+}
+
 // claimCode locks the code for the rest of the transaction and fails with a
-// conflict when the company already has a live card with it.
+// conflict when the company already has a card using it (including archived cards).
 func (s *DefaultService) claimCode(ctx context.Context, tenantID, companyID, code string) error {
 	if err := s.repo.LockKey(ctx, "code:"+tenantID+":"+companyID+":"+code); err != nil {
 		return err
+	}
+	if checker, ok := s.repo.(codeUsageChecker); ok {
+		inUse, err := checker.CodeInUse(ctx, tenantID, companyID, code)
+		if err != nil {
+			return err
+		}
+		if inUse {
+			return apperr.Conflict("a gift card with this number already exists")
+		}
+		return nil
 	}
 	existing, err := s.repo.GetByCode(ctx, tenantID, companyID, code)
 	if err != nil {

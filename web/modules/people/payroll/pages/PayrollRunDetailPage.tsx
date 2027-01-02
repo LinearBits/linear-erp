@@ -288,8 +288,10 @@ function RunDetail({ id }: { readonly id: string }) {
     landOnBand(bandRef);
     invalidateErpResources('entity:PayrollRun:');
     invalidateErpResources('entity:Payslip:');
+    invalidateErpResources('entity:PayrollLiability:');
+    invalidateErpResources('entity:PayrollPayItem:');
     invalidateErpResources('entity:PayrollPayment:');
-    invalidateErpResources('entity:ApprovalWorkflow:payroll-run:');
+    invalidateErpResources('entity:ApprovalWorkflow:');
     invalidateErpResources('payroll:');
   };
   usePageKeys({ r: { run: refresh, label: 'Refresh payroll run' } }, Boolean(record));

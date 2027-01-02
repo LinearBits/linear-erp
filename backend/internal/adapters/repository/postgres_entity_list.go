@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/maps"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
@@ -27,7 +28,10 @@ const (
 	sqlListWithoutTotal = `SELECT row_to_json(t) FROM (SELECT %s FROM %s %s ORDER BY %s LIMIT $%d OFFSET $%d) t`
 )
 
-const defaultListSort = "id ASC"
+const (
+	defaultListSort     = "id ASC"
+	defaultRevisionSort = "created_at DESC, id DESC"
+)
 
 func scanJSONRows(
 	ctx context.Context,
@@ -173,13 +177,17 @@ func (r *PostgresEntityRepository) prepareList(
 			cols = resolveListColumns(normalizeEntityKey(entity), cols, columnProjection)
 		}
 	}
+	orderBy := defaultListSort
+	if normalizeEntityKey(entity) == "entityrevisions" {
+		orderBy = defaultRevisionSort
+	}
 	return &entityList{
 		store: typedrepo.NewEntityStore(r.db, table, typedrepo.EntityScopePolicy{}),
 		opts: typedrepo.EntityListOptions{
 			WhereSQL:       whereSQL,
 			Args:           args,
 			Columns:        cols,
-			OrderBy:        defaultListSort,
+			OrderBy:        orderBy,
 			Limit:          int(pg.limit),
 			Offset:         int(pg.offset),
 			IncludeTotal:   includeTotal,
@@ -259,6 +267,7 @@ func (r *PostgresEntityRepository) ListWithCursor(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return nil, 0, 0, err
 	}
+	filters = maps.CloneAnyOrNil(filters)
 	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, 0, 0, err

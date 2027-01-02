@@ -386,11 +386,12 @@
   color: var(--text-2);
 }
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] {
-  background: color-mix(in oklab, var(--accent) 10%, var(--dash-sidebar, var(--surface)));
+  background: var(--eh-soft-2, var(--surface-200, var(--surface-2)));
   color: var(--text);
 }
+.erp-rail [data-slot='sidebar-nav'] a[data-erp-hue] > svg:first-child,
 .erp-rail [data-slot='sidebar-nav'] a[aria-current='page'] > svg:first-child {
-  color: var(--accent-text, var(--text));
+  color: var(--eh-ink, var(--text));
 }
 .erp-rail:not([data-collapsed='true'])
   [data-slot='sidebar-nav']
@@ -525,9 +526,9 @@
   }
 }
 .erp-segments [aria-pressed='true'] {
-  background: transparent;
-  color: var(--foreground, var(--text));
-  box-shadow: inset 0 -2px 0 var(--foreground, var(--text));
+  background: var(--eh-soft, transparent);
+  color: var(--eh-ink, var(--text));
+  box-shadow: inset 0 -2px 0 var(--eh-ink, var(--text));
 }
 .erp-segments__count {
   background: var(--surface-200, color-mix(in oklab, var(--text) 8%, transparent));
@@ -540,7 +541,7 @@
 /* ── Tables ──────────────────────────────────────────────────────────── */
 
 .erp-table thead {
-  background: var(--surface-75, var(--surface-100, var(--surface-2)));
+  background: color-mix(in oklab, var(--eh-soft, var(--surface-75)) 55%, var(--surface-75));
 }
 .erp-table :is(th, td) + :is(th, td) {
   border-inline-start: 1px solid var(--border-muted, var(--border-default, var(--border)));
@@ -550,29 +551,44 @@
 }
 .erp-table tbody tr[tabindex]:hover,
 .erp-table tbody tr[tabindex]:focus-visible {
-  background: var(--surface-100, var(--surface-2));
+  background: var(--eh-soft, var(--surface-200));
 }
 .erp-table tbody tr[tabindex]:is(:hover, :focus-visible) td:first-child {
-  box-shadow: inset 2px 0 0 var(--accent);
+  box-shadow: inset 2px 0 0 var(--eh-ink, var(--accent));
 }
 [dir='rtl'] .erp-table tbody tr[tabindex]:is(:hover, :focus-visible) td:first-child {
-  box-shadow: inset -2px 0 0 var(--accent);
+  box-shadow: inset -2px 0 0 var(--eh-ink, var(--accent));
 }
-.erp-table td {
-  padding-block: var(--erp-cell-y, 0.6rem);
-  padding-inline: var(--erp-cell-x, 0.75rem);
-}
-/* Row headers (a totals row's label, a section row) pad like the cells beside them. */
-:where(.erp-table tbody th, .erp-table tfoot th) {
-  padding-block: var(--erp-cell-y, 0.6rem);
-  padding-inline: var(--erp-cell-x, 0.75rem);
+@media print {
+  .erp-table td,
+  :where(.erp-table tbody th, .erp-table tfoot th) {
+    padding-block: var(--erp-cell-y, 0.6rem);
+    padding-inline: var(--erp-cell-x, 0.75rem);
+  }
 }
 
 /* ── Stat tiles ──────────────────────────────────────────────────────── */
 
+@media screen {
+  .erp-kpis,
+  :is(dl, [role='status']):has(> .erp-stat):not(:has(> :not(.erp-stat))) {
+    gap: var(--erp-widget-gap);
+  }
+  :is(.erp-kpis, [role='status']):has(> .erp-stat):not(:has(> :not(.erp-stat))) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  }
+  .erp-kpis > .erp-stat {
+    background-image: linear-gradient(to bottom, var(--eh-soft, transparent), transparent 70%);
+  }
+  .erp-kpis > .erp-stat:has(a):hover {
+    background-color: var(--eh-soft, var(--surface-200));
+  }
+}
+
 .erp-stat {
   position: relative;
   overflow: hidden;
+  padding: var(--erp-widget-padding);
   background: var(--surface-100, var(--surface));
   background-image: var(--card-sheen, none);
   border-color: var(--border-default, var(--border));
@@ -693,7 +709,7 @@
   transform: scale(0.99);
 }
 .erp-panel > header {
-  background: var(--surface-75, var(--surface-100, var(--surface)));
+  background: color-mix(in oklab, var(--eh-soft, var(--surface-75)) 60%, var(--surface-75));
 }
 .erp-panel > .erp-section__body:has(.erp-card, .erp-stat) {
   background: var(--studio, var(--bg, var(--surface-75)));
@@ -752,11 +768,11 @@
   background: var(--overlay, var(--surface));
   border-color: var(--border-overlay, var(--border));
 }
-.erp-sheet > header {
+.erp-sheet > div > div > header {
   background: var(--overlay, var(--studio-rail, var(--surface)));
   border-block-end: 1px solid var(--border-default, var(--border));
 }
-.erp-sheet > footer {
+.erp-sheet > div > footer {
   background: var(--surface-75, var(--surface));
   border-block-start: 1px solid var(--border-default, var(--border));
 }

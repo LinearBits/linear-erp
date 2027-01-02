@@ -80,7 +80,7 @@ func (s *Service) JobApplicationConfig() entityplugin.EntityConfigMutator {
 				return err
 			}
 			identityChanged := entityplugin.Trimmed(stored, "job_posting_id") != entityplugin.Trimmed(merged, "job_posting_id") ||
-				entityplugin.Trimmed(stored, "candidate_email") != entityplugin.Trimmed(merged, "candidate_email")
+				!strings.EqualFold(entityplugin.Trimmed(stored, "candidate_email"), entityplugin.Trimmed(merged, "candidate_email"))
 			if entityplugin.StatusOf(stored) == types.ApplicationHired &&
 				(identityChanged || entityplugin.Trimmed(stored, "candidate_name") != entityplugin.Trimmed(merged, "candidate_name")) {
 				return apperr.Conflict("the candidate and posting cannot change after hiring")

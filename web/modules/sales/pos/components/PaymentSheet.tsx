@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { PrinterIcon, StickyNoteIcon } from 'lucide-react';
+import { PrinterIcon, StickyNoteIcon, WalletCardsIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextInput } from '@linearbits/sdk/ui';
 import { formatMoney } from '@erp/kit/format';
+import { ErpDialog } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { focusLanding, rescueFocus } from '@erp/components/focusRescue';
-import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import { parseAmount, roundMoney } from '../lib/checkout';
 import { printerManager } from '../lib/hardware/printerManager';
@@ -31,6 +31,7 @@ import {
   GiftCardForm,
   nextTenderId,
   ReceiptView,
+  SplitEvenBar,
   TipPicker,
   type SaleReceipt,
   type TipSelection,
@@ -160,6 +161,11 @@ export function PaymentSheet({
   const [method, setMethod] = useState<Method>(
     usable.find((m) => m.value === initialMethod)?.value ?? usable[0]?.value ?? 'gift_card',
   );
+  useEffect(() => {
+    if (usable.length > 0 && !usable.some((m) => m.value === method)) {
+      setMethod(usable[0]!.value);
+    }
+  }, [usable, method]);
   const sayMethod = useEffectEvent(() => onMethod?.(method));
   useEffect(() => sayMethod(), [method]);
   const [entries, setEntries] = useState<readonly TenderEntry[]>(() =>
@@ -320,8 +326,11 @@ export function PaymentSheet({
 
   const shownError = problem ?? error;
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="xlarge"
+      hue="emerald"
+      padded={Boolean(receipt)}
       onClose={busy || (unsettled && !receipt) ? () => undefined : receipt ? onNewSale : back}
       title={receipt ? 'Receipt' : takeTitle(dueTotal, summary.prepaid, decimals, money)}
       subtitle={
@@ -333,13 +342,20 @@ export function PaymentSheet({
               ? 'Paid online: nothing more to collect'
               : 'Payment'
       }
+      leading={
+        !receipt ? (
+          <span className="grid size-8 place-items-center rounded-[var(--radius)] bg-[var(--eh-soft)] text-[var(--eh-ink)]">
+            <WalletCardsIcon className="size-4" aria-hidden="true" />
+          </span>
+        ) : undefined
+      }
       footer={
         receipt ? (
           <>
             {receipt.saleId && (
               <Btn
                 variant="ghost"
-                className="min-h-12 flex-1 justify-center text-base"
+                className="min-h-11 flex-1 justify-center text-sm"
                 icon={<PrinterIcon className="size-4" />}
                 onClick={() => setPrintRequest((n) => n + 1)}
               >
@@ -349,7 +365,7 @@ export function PaymentSheet({
             <Btn
               ref={newSaleRef}
               variant="primary"
-              className="min-h-12 flex-1 justify-center text-base"
+              className="min-h-11 flex-1 justify-center text-sm"
               onClick={onNewSale}
               autoFocus
             >
@@ -367,13 +383,13 @@ export function PaymentSheet({
           </>
         ) : (
           <>
-            <Btn variant="quiet" className="min-h-12" onClick={back} disabled={busy}>
+            <Btn variant="quiet" className="min-h-10" onClick={back} disabled={busy}>
               Back to the cart
             </Btn>
             <Btn
               ref={completeRef}
               variant="primary"
-              className="min-h-12 flex-1 justify-center text-base"
+              className="min-h-10 flex-1 justify-center text-sm sm:flex-initial sm:min-w-52"
               onClick={pay}
               disabled={!final.ready || awaitingApproval}
               loading={busy}
@@ -423,134 +439,151 @@ export function PaymentSheet({
           ref={body}
           tabIndex={-1}
           inert={unsettled || undefined}
-          className="flex flex-col gap-3 outline-none"
+          className="grid grid-cols-1 divide-y divide-edge outline-none lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:divide-x lg:divide-y-0"
         >
-          <PaymentFigures shown={shown} money={money} />
-          {shownError && <ErpFormError>{shownError}</ErpFormError>}
-          {approval}
-          {final.problems
-            .filter((p) => p !== shownError)
-            .map((p) => (
-              <p key={p} className={cn(chromeText.xs, 'text-warn')}>
-                {p}
+          <div className="flex flex-col gap-3 bg-panel2/30 p-4">
+            <PaymentFigures shown={shown} money={money} />
+            {takesPrepaid && (
+              <p role="status" className={cn(chromeText.xs, 'm-0 text-ink2')}>
+                {prepaidNote(prepaid, total, money)}
               </p>
-            ))}
-          {takesPrepaid && (
-            <p role="status" className={cn(chromeText.sm, 'm-0 text-ink2')}>
-              {prepaidNote(prepaid, total, money)}
-            </p>
-          )}
-          <PaymentList
-            entries={entries}
-            busy={busy}
-            money={money}
-            fixed={PREPAID_ENTRY}
-            onRemove={(id) => {
-              setEntries((list) => list.filter((e) => e.id !== id));
-              if (body.current) focusLanding(body.current);
-            }}
-          />
-          {(left > 0 || entries.length === 0) && (
-            <div className="flex flex-col gap-3">
-              <MethodPicker
-                methods={methods}
-                value={method}
-                onChange={(next) => {
-                  setMethod(next);
-                  setAmount('');
-                  setReference('');
+            )}
+            <PaymentList
+              entries={entries}
+              busy={busy}
+              money={money}
+              fixed={PREPAID_ENTRY}
+              onRemove={(id) => {
+                setEntries((list) => list.filter((e) => e.id !== id));
+                if (body.current) focusLanding(body.current);
+              }}
+            />
+            {left > 0 && !unsettled && (
+              <SplitEvenBar
+                remaining={left}
+                decimals={decimals}
+                money={money}
+                onPickShare={(share) => {
                   setProblem(null);
+                  setAmount(share.toFixed(decimals));
                 }}
               />
-              <OfflinePayments methods={methods} />
-              {pointsIdle && (
-                <p className={cn(chromeText.xs, 'text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
-              )}
-              {method === 'gift_card' ? (
-                <GiftCardForm
-                  key={entries.length}
-                  left={leftForStored}
-                  decimals={decimals}
-                  money={money}
-                  used={entries.flatMap((e) => (e.method === 'gift_card' ? [e.cardId] : []))}
-                  onAdd={add}
-                />
-              ) : method === 'loyalty' && loyalty ? (
-                <PointsForm
-                  available={loyalty.points - pointsUsed}
-                  tier={loyalty.tier}
-                  rate={loyalty.rate}
-                  points={points}
-                  maxPoints={maxPoints}
-                  decimals={decimals}
-                  money={money}
-                  onPoints={setPoints}
-                  onAdd={addCurrent}
-                />
-              ) : method === 'loyalty' || method === 'prepaid_order' ? null : (
-                <AmountForm
-                  method={method}
-                  amount={amount}
-                  reference={reference}
-                  suggested={suggested}
-                  account={account}
-                  decimals={decimals}
-                  balance={
-                    method === 'store_credit' ? (
-                      <>
-                        Available store credit:{' '}
-                        <strong className="tabular-nums">{money(creditRemaining)}</strong>
-                      </>
-                    ) : method === 'exchange_credit' && exchangeCredit ? (
-                      <>
-                        Exchange credit ({exchangeCredit.returnNumber}):{' '}
-                        <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
-                      </>
-                    ) : undefined
-                  }
-                  money={money}
-                  onAmount={(change) => {
-                    setProblem(null);
-                    setAmount(change);
-                  }}
-                  onReference={setReference}
-                  onAdd={addCurrent}
-                />
-              )}
-            </div>
-          )}
-          {tips && !unsettled && (
-            <TipPicker
-              tipPct={tipPct}
-              customTip={customTip}
-              tipAmount={tipAmount}
-              money={money}
-              onSelectPct={setTipPct}
-              onCustomChange={setCustomTip}
-            />
-          )}
-          {notesOpen || notes ? (
-            <Field label="Note on the sale">
-              <TextInput
-                placeholder="Gift wrapped"
-                value={notes}
-                autoFocus={notesOpen}
-                onChange={(e) => setNotes(e.target.value)}
+            )}
+            {tips && !unsettled && (
+              <TipPicker
+                tipPct={tipPct}
+                customTip={customTip}
+                tipAmount={tipAmount}
+                money={money}
+                onSelectPct={setTipPct}
+                onCustomChange={setCustomTip}
               />
-            </Field>
-          ) : (
-            <Btn
-              variant="quiet"
-              className="min-h-10 self-start pointer-coarse:min-h-11"
-              icon={<StickyNoteIcon className="size-3.5" />}
-              onClick={() => setNotesOpen(true)}
-            >
-              Note on the sale
-            </Btn>
-          )}
+            )}
+            {notesOpen || notes ? (
+              <Field dense label="Note on the sale">
+                <TextInput
+                  placeholder="Gift wrapped"
+                  value={notes}
+                  autoFocus={notesOpen}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </Field>
+            ) : (
+              <Btn
+                size="xs"
+                variant="quiet"
+                className="self-start"
+                icon={<StickyNoteIcon className="size-3.5" />}
+                onClick={() => setNotesOpen(true)}
+              >
+                Note on the sale
+              </Btn>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-3 p-4">
+            {shownError && <ErpFormError>{shownError}</ErpFormError>}
+            {approval}
+            {final.problems
+              .filter((p) => p !== shownError)
+              .map((p) => (
+                <p key={p} className={cn(chromeText.xs, 'm-0 text-warn')}>
+                  {p}
+                </p>
+              ))}
+            {(left > 0 || entries.length === 0) && (
+              <div className="flex flex-col gap-3">
+                <MethodPicker
+                  methods={methods}
+                  value={method}
+                  onChange={(next) => {
+                    setMethod(next);
+                    setAmount('');
+                    setReference('');
+                    setProblem(null);
+                  }}
+                />
+                <OfflinePayments methods={methods} />
+                {pointsIdle && (
+                  <p className={cn(chromeText.xs, 'm-0 text-ink3')}>{POINTS_NOT_REDEEMABLE}</p>
+                )}
+                {method === 'gift_card' ? (
+                  <GiftCardForm
+                    key={entries.length}
+                    left={leftForStored}
+                    decimals={decimals}
+                    money={money}
+                    used={entries.flatMap((e) => (e.method === 'gift_card' ? [e.cardId] : []))}
+                    onAdd={add}
+                  />
+                ) : method === 'loyalty' && loyalty ? (
+                  <PointsForm
+                    available={loyalty.points - pointsUsed}
+                    tier={loyalty.tier}
+                    rate={loyalty.rate}
+                    points={points}
+                    maxPoints={maxPoints}
+                    decimals={decimals}
+                    money={money}
+                    onPoints={setPoints}
+                    onAdd={addCurrent}
+                  />
+                ) : method === 'loyalty' || method === 'prepaid_order' ? null : (
+                  <AmountForm
+                    method={method}
+                    amount={amount}
+                    reference={reference}
+                    suggested={suggested}
+                    account={account}
+                    decimals={decimals}
+                    balance={
+                      method === 'store_credit' ? (
+                        <>
+                          Available store credit:{' '}
+                          <strong className="tabular-nums">{money(creditRemaining)}</strong>
+                        </>
+                      ) : method === 'exchange_credit' && exchangeCredit ? (
+                        <>
+                          Exchange credit ({exchangeCredit.returnNumber}):{' '}
+                          <strong className="tabular-nums">{money(exchangeRemaining)}</strong>
+                        </>
+                      ) : undefined
+                    }
+                    money={money}
+                    onAmount={(change) => {
+                      setProblem(null);
+                      setAmount(change);
+                    }}
+                    onReference={setReference}
+                    onAdd={addCurrent}
+                  />
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {prompt}
-    </Sheet>
+    </ErpDialog>
   );
 }

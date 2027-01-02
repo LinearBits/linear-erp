@@ -577,6 +577,16 @@ const quietFailure = (text: string) => {
 };
 
 describe('InventoryDashboardPage', () => {
+  it('offers one stock adjustment action and one set of shortcuts', () => {
+    show(InventoryDashboardPage, '/erp/inventory?warehouse=w1');
+    const adjust = screen.getByRole('button', { name: 'Adjust stock' });
+    expect(adjust.getAttribute('aria-haspopup')).toBe('dialog');
+    fireEvent.click(screen.getByRole('button', { name: /^\+\d+ more$/ }));
+    expect(screen.queryByRole('link', { name: 'Adjust stock' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Count stock' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Receive an order' })).toBeTruthy();
+  });
+
   it('opens the movement record and shows the actionable stock shortage', () => {
     reads['entity:StockLevel:low-stock:dashboard'] = {
       data: {
@@ -1675,6 +1685,7 @@ describe('LandedCostPage', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r1');
     const sheet = within(screen.getByRole('dialog', { name: 'Allocate landed costs' }));
     fireEvent.change(sheet.getByLabelText(/Bill number/), { target: { value: ' bl-7 ' } });
+    fireEvent.click(sheet.getByRole('button', { name: /Next: Cost Lines/ }));
     fireEvent.change(sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }), {
       target: { value: '1.005' },
     });
@@ -1682,6 +1693,7 @@ describe('LandedCostPage', () => {
     const form = sheet.getByRole('spinbutton', { name: 'Cost 1 amount' }).closest('form')!;
     fireEvent.submit(form);
     expect(callErpFunction).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole('button', { name: 'Back' }));
     fireEvent.click(sheet.getByRole('checkbox', { name: /another charge/ }));
     callErpFunction.mockResolvedValueOnce({
       total_cost: 1.02,
@@ -1754,10 +1766,11 @@ describe('LandedCostPage', () => {
     );
     const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
     expect(within(sheet).getByText(/already carries 1 landed cost, \$50\.00 in all/)).toBeTruthy();
+    fireEvent.change(within(sheet).getByLabelText(/Bill number/), { target: { value: 'C-9' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Cost Lines/ }));
     fireEvent.change(within(sheet).getByRole('spinbutton', { name: 'Cost 1 amount' }), {
       target: { value: '12' },
     });
-    fireEvent.change(within(sheet).getByLabelText(/Bill number/), { target: { value: 'C-9' } });
     const form = sheet.querySelector('form');
     if (!form) throw new Error('no form');
     fireEvent.submit(form);
@@ -1815,6 +1828,7 @@ describe('LandedCostPage', () => {
     show(LandedCostPage, '/erp/inventory/landed-costs');
     fireEvent.click(screen.getByRole('button', { name: 'Allocate costs' }));
     const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Cost Lines/ }));
     fireEvent.change(within(sheet).getByRole('spinbutton', { name: 'Cost 1 amount' }), {
       target: { value: '12' },
     });
@@ -1827,6 +1841,7 @@ describe('LandedCostPage', () => {
   it('marks the cost without an amount and focuses it', async () => {
     show(LandedCostPage, '/erp/inventory/landed-costs?receipt=r2');
     const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Cost Lines/ }));
     fireEvent.change(within(sheet).getByRole('textbox', { name: 'Cost 1 description' }), {
       target: { value: 'Truck' },
     });
@@ -1845,6 +1860,7 @@ describe('LandedCostPage', () => {
 describe('LandedCostPage results', () => {
   const submitSheet = (amount: string) => {
     const sheet = screen.getByRole('dialog', { name: 'Allocate landed costs' });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Cost Lines/ }));
     const field = within(sheet).getByRole('spinbutton', {
       name: 'Cost 1 amount',
     });

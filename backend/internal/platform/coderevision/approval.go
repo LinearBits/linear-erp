@@ -239,8 +239,11 @@ func (s *Store) publishPending(ctx context.Context, rev *Revision, location stri
 		if err := s.supersedePublished(ctx, sk); err != nil {
 			return err
 		}
-		const q = `UPDATE code_revisions SET status = 'published', approved_by_id = $1, approved_at = $2
-			WHERE id = $3 AND status = 'pending_approval'`
+		const q = `UPDATE code_revisions r SET status = 'published',
+			approved_by_id = (SELECT m.id FROM workspace_members m
+				WHERE m.id::text = $1 AND (m.tenant_id IS NULL OR m.tenant_id = r.tenant_id)),
+			approved_at = $2
+			WHERE r.id = $3 AND r.status = 'pending_approval'`
 		tag, err := s.querier(ctx).Exec(ctx, q, scope.UserID, now, rev.ID)
 		if err != nil {
 			logging.InfraEvent(

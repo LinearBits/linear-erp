@@ -141,7 +141,8 @@ export function PlatformTenantsTab({
 
   const handleAssignAdmin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!canManage || !isOwner || busy || tenants.loading || !selected || !adminEmail.trim()) return;
+    if (!canManage || !isOwner || busy || tenants.loading || !selected || !adminEmail.trim())
+      return;
     setBusy(true);
     try {
       await assignPlatformTenantAdmin(selected.id, adminEmail.trim());
@@ -173,7 +174,7 @@ export function PlatformTenantsTab({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {tenants.data && (
         <dl
           aria-label="Tenants summary"

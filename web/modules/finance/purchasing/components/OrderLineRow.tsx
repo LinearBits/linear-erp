@@ -45,13 +45,16 @@ export function OrderLineRow({
     setSeen(line);
     if (draft && !isChanged(line, draft)) setDraft(null);
   }
+  if (!editable && draft !== null) {
+    setDraft(null);
+  }
   const description = str(line['description']);
   const name = names?.get(str(line['product_id'])) || description || 'Product';
   const variantId = str(line['product_variant_id']);
   const variant = variantId ? (names?.get(variantId) ?? '') : '';
   const label = variant ? `${name} · ${variant}` : name;
   const d = draft ?? draftOf(line);
-  const changed = draft !== null && isChanged(line, draft);
+  const changed = editable && draft !== null && isChanged(line, draft);
   useEffect(() => {
     onDirtyChange(lineId, changed);
   }, [lineId, changed, onDirtyChange]);

@@ -4,9 +4,9 @@ import { formatMoney } from '@erp/kit/format';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useEdited } from '@erp/hooks/useEdited';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
+import { ErpDialog, ErpDialogCancel } from '@erp/components/ErpDialog';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { Segments } from '@erp/components/Segments';
-import { Sheet, SheetCancel } from '@erp/components/Sheet';
 import { cartLineSignatureKey, type CartLine, type CartModifier } from '../lib/cart';
 import { parseAmount } from '../lib/checkout';
 import { listModifierCatalog, type KitchenCourse } from '../lib/posHospitalityApi';
@@ -78,9 +78,11 @@ export function ModifierSheet({
         setError(`"${grp.name}" requires at least ${minReq} selection${minReq === 1 ? '' : 's'}.`);
         return;
       }
-      if (grp.max_select !== null && grp.max_select > 0 && count > grp.max_select) {
+      const maxAllowed =
+        grp.selection_mode === 'single' ? 1 : (grp.max_select ?? 0);
+      if (maxAllowed > 0 && count > maxAllowed) {
         setError(
-          `"${grp.name}" allows at most ${grp.max_select} selection${grp.max_select === 1 ? '' : 's'}.`,
+          `"${grp.name}" allows at most ${maxAllowed} selection${maxAllowed === 1 ? '' : 's'}.`,
         );
         return;
       }
@@ -98,7 +100,12 @@ export function ModifierSheet({
       setError('Enter an open price above zero, or leave it empty.');
       return;
     }
-    const nextSeat = Math.max(1, Math.floor(Number(seat) || 1));
+    const seatNum = Number(seat.trim());
+    if (!Number.isInteger(seatNum) || seatNum < 1) {
+      setError('Enter a seat number of 1 or more.');
+      return;
+    }
+    const nextSeat = seatNum;
     const nextNotes = kitchenNotes.trim() || undefined;
     const nextMods = selectedMods.length > 0 ? selectedMods : undefined;
     const nextOpen = parsedOpen !== null && parsedOpen > 0 ? parsedOpen : undefined;
@@ -124,15 +131,17 @@ export function ModifierSheet({
   };
 
   return (
-    <Sheet
+    <ErpDialog
       open
+      size="medium"
+      hue="emerald"
       onClose={onClose}
       dirty={dirty}
       title={`${line.name} · Kitchen & modifiers`}
       subtitle="Set course, seat, prep notes, and modifier add-ons."
       footer={
         <>
-          <SheetCancel />
+          <ErpDialogCancel />
           <Btn variant="primary" disabled={!catalog.data && !catalog.error} onClick={apply}>
             Apply
           </Btn>
@@ -208,6 +217,6 @@ export function ModifierSheet({
         })}
         {error && <ErpFormError>{error}</ErpFormError>}
       </div>
-    </Sheet>
+    </ErpDialog>
   );
 }

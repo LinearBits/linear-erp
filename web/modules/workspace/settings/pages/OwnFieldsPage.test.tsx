@@ -165,6 +165,7 @@ describe('OwnFieldsPage', () => {
     fireEvent.change(dialog.getByRole('textbox', { name: /Choices/ }), {
       target: { value: 'Small\n\n Large ' },
     });
+    fireEvent.click(dialog.getByRole('button', { name: /Next: Display & Rules/ }));
     fireEvent.click(dialog.getByRole('checkbox', { name: /column/ }));
     expect(dialog.queryByRole('checkbox', { name: /every company/ })).toBeNull();
     fireEvent.click(dialog.getByRole('button', { name: 'Add field' }));
@@ -239,6 +240,7 @@ describe('OwnFieldsPage', () => {
     const owned = await open();
     expect(owned.getByRole('button', { name: 'Change Tier' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Add a field' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Display & Rules/ }));
     expect(screen.getByRole('checkbox', { name: /every company/ })).toBeTruthy();
   });
 

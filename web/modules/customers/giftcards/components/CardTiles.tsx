@@ -6,7 +6,7 @@ import { formatMoney } from '@erp/kit/format';
 import { StatusChip } from '@erp/components/CommerceBlocks';
 import { ErpGrid } from '@erp/components/PageKit';
 import { BalanceBar } from './BalanceBar';
-import { cardCurrency, cardStatus, effectiveCardStatus, formatDay } from '../lib/giftCards';
+import { cardCurrency, cardStatus, effectiveCardStatus, formatDay, knownBalance } from '../lib/giftCards';
 
 const TILE_MIN = '15rem';
 
@@ -66,8 +66,14 @@ export function CardTiles({
     <ErpGrid as="ul" min={TILE_MIN} label="Gift cards" aria-busy={loading || undefined}>
       {rows.map((card, i) => {
         const money = (value: number) => formatMoney(value, cardCurrency(card, currency));
-        const balance = Number(card['balance']) || 0;
-        const initial = Number(card['initial_balance']) || 0;
+        const known = knownBalance(card);
+        const balance = known ?? 0;
+        const rawInitial = card['initial_balance'];
+        const hasInitial =
+          typeof rawInitial === 'number' || (typeof rawInitial === 'string' && rawInitial.trim() !== '');
+        const parsedInitial = hasInitial ? Number(rawInitial) : NaN;
+        const initialKnown = Number.isFinite(parsedInitial) && parsedInitial >= 0 ? parsedInitial : null;
+        const initial = initialKnown ?? 0;
         return (
           <li key={String(card.id ?? i)}>
             <button
@@ -91,11 +97,13 @@ export function CardTiles({
               </span>
               <span className="flex items-baseline gap-1.5">
                 <span className="text-xl font-semibold tabular-nums text-ink">
-                  {money(balance)}
+                  {known === null ? 'Unavailable' : money(known)}
                 </span>
-                <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
-                  {`of ${money(initial)}`}
-                </span>
+                {initialKnown !== null && (
+                  <span className={cn(chromeText.xs, 'text-ink3 tabular-nums')}>
+                    {`of ${money(initialKnown)}`}
+                  </span>
+                )}
               </span>
               <span aria-hidden="true" className="block w-full">
                 <BalanceBar balance={balance} initial={initial} />

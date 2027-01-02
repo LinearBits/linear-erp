@@ -58,7 +58,7 @@ export function CommentRow({
   // The server stamps `created_by` with the author's id when no name was saved.
   const author =
     text(row, 'user_name') || (createdBy !== authorId ? createdBy : '') || 'Team member';
-  const isAuthor = !currentErpUserId || currentErpUserId === authorId;
+  const isAuthor = Boolean(currentErpUserId) && currentErpUserId === authorId;
   const pinned = row['is_pinned'] === true;
   const edited = row['is_edited'] === true;
   return (

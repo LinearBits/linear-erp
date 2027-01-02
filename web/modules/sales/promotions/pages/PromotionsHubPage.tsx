@@ -1,3 +1,4 @@
+import { countStatuses } from '@erp/kit/groupedCounts';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -17,7 +18,7 @@ import { addDays, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf, formatCount, formatMoney, formatPercent } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
-import { useErpResource } from '@erp-platform/api/useErpResource';
+import { useReviewResource } from '@erp/components/useReviewResource';
 import { useErpCan, useErpCurrency } from '@erp/hooks/useErpSession';
 import { NewButton } from '@erp/components/NewButton';
 import { StatusMix } from '@erp/components/charts/StatusMix';
@@ -46,7 +47,7 @@ const TYPE_TONES = ['accent', 'good', 'warn', 'neutral'] as const;
 const ALL = erpModulePath('promotions', 'all');
 
 async function loadPromotions(signal: AbortSignal) {
-  const [sample, ...counts] = await Promise.all([
+  const [sample, { counts }] = await Promise.all([
     listEntities('Promotion', {
       sort: '-created_at',
       size: SAMPLE,
@@ -68,19 +69,12 @@ async function loadPromotions(signal: AbortSignal) {
       ],
       signal,
     }),
-    ...STATUSES.map((status) =>
-      listEntities('Promotion', { filter: { status }, size: 1, fields: ['id'], signal }).then(
-        (p) => p.total,
-      ),
-    ),
+    countStatuses('Promotion', STATUSES, signal),
   ]);
   return {
     rows: sample.items,
     total: sample.total,
-    counts: Object.fromEntries(STATUSES.map((s, i) => [s, counts[i] ?? 0])) as Record<
-      (typeof STATUSES)[number],
-      number
-    >,
+    counts,
   };
 }
 
@@ -96,7 +90,7 @@ export default function PromotionsHubPage() {
   const today = localIsoDay();
   const horizon = addDays(today, 7);
   const [simOpen, setSimOpen] = useState(false);
-  const data = useErpResource('entity:Promotion:hub', loadPromotions);
+  const data = useReviewResource('entity:Promotion:hub', loadPromotions);
   const rows = useMemo(() => data.data?.rows ?? [], [data.data]);
   const counts = data.data?.counts;
   const firstLoad = data.loading && !data.data;
@@ -117,6 +111,7 @@ export default function PromotionsHubPage() {
 
   return (
     <ErpPage
+      size="large"
       icon={BadgePercentIcon}
       eyebrow="Promotions"
       title="Promotions"

@@ -8,6 +8,7 @@ import (
 	platformauth "github.com/LinearBits/linear-erp/internal/platform/authcore"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/stringutil"
 )
 
@@ -32,6 +33,10 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 			if _, err := platformauth.VerifyAccess(ctx, "employee", platformauth.ActionEdit, "", ""); err != nil {
 				return nil, err
 			}
+			ctx = plugincaps.WithGate(ctx, plugincaps.Gate{
+				Resource: "employee",
+				Action:   string(platformauth.ActionEdit),
+			})
 			employeeID := strings.TrimSpace(data.EmployeeID)
 			userID := strings.TrimSpace(data.UserID)
 			if employeeID != "" && userID == "" {
@@ -57,17 +62,13 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"createPosStaff",
 		func(ctx context.Context, req types.CreatePosStaffRequest) (any, error) {
-			if err := mayManageTillStaff(ctx, platformauth.ActionCreate); err != nil {
+			ctx, err := mayManageTillStaff(ctx, platformauth.ActionCreate)
+			if err != nil {
 				return nil, err
 			}
 			pin := strings.TrimSpace(req.PIN)
-			if len(pin) < 4 || len(pin) > 8 {
-				return nil, apperr.Validation("pin must be 4 to 8 digits")
-			}
-			for _, r := range pin {
-				if r < '0' || r > '9' {
-					return nil, apperr.Validation("pin must contain digits only")
-				}
+			if err := validatePOSPinDigits(pin); err != nil {
+				return nil, err
 			}
 			return d.Users.CreatePosStaff(ctx, req, func(ctx context.Context, employeeID string) error {
 				return d.Credentials.ChangeEmployeePINDirect(ctx, employeeID, "", pin)
@@ -81,7 +82,8 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"updatePosStaff",
 		func(ctx context.Context, req types.UpdatePosStaffRequest) (any, error) {
-			if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+			ctx, err := mayManageTillStaff(ctx, platformauth.ActionEdit)
+			if err != nil {
 				return nil, err
 			}
 			return d.Users.UpdatePosStaff(ctx, req)
@@ -94,7 +96,8 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"removePosStaff",
 		func(ctx context.Context, req types.RemovePosStaffRequest) (any, error) {
-			if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+			ctx, err := mayManageTillStaff(ctx, platformauth.ActionEdit)
+			if err != nil {
 				return nil, err
 			}
 			if err := d.Users.RemovePosStaff(ctx, req); err != nil {
@@ -110,10 +113,29 @@ func registerEmployeeFunctions(registry *functions.Registry, d Deps) {
 
 // mayManageTillStaff lets whoever runs the tills (pos:manage), or keeps the
 // staff list (employee, with the given action), manage who works them.
-func mayManageTillStaff(ctx context.Context, action platformauth.Action) error {
-	if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err != nil {
-		if _, staffErr := platformauth.VerifyAccess(ctx, "employee", action, "", ""); staffErr != nil {
-			return err
+func mayManageTillStaff(ctx context.Context, action platformauth.Action) (context.Context, error) {
+	if _, err := platformauth.VerifyAccess(ctx, "pos", platformauth.ActionManage, "", ""); err == nil {
+		return plugincaps.WithGate(ctx, plugincaps.Gate{
+			Resource: "pos",
+			Action:   string(platformauth.ActionManage),
+		}), nil
+	} else if _, staffErr := platformauth.VerifyAccess(ctx, "employee", action, "", ""); staffErr == nil {
+		return plugincaps.WithGate(ctx, plugincaps.Gate{
+			Resource: "employee",
+			Action:   string(action),
+		}), nil
+	} else {
+		return ctx, err
+	}
+}
+
+func validatePOSPinDigits(pin string) error {
+	if len(pin) < 4 || len(pin) > 8 {
+		return apperr.Validation("pin must be 4 to 8 digits")
+	}
+	for _, r := range pin {
+		if r < '0' || r > '9' {
+			return apperr.Validation("pin must contain digits only")
 		}
 	}
 	return nil
