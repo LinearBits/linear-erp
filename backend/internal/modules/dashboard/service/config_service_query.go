@@ -128,7 +128,7 @@ func (s *DefaultConfigService) widgetFilters(ctx context.Context, companyID, ent
 	}
 	filters = enforceScopeFilters(ctx, entity, filters)
 	filters = s.auth.ApplyDataScopeToFilters(ctx, entity, filters)
-	if strings.EqualFold(entity, "Sale") {
+	if strings.EqualFold(entity, "Sale") || strings.EqualFold(entity, "SaleItem") {
 		filters = withRowScope(filters, saleRowScope(ctx, s.auth, companyID))
 	}
 	if err := s.applyWidgetPeriodFilter(ctx, companyID, filters, config, cols); err != nil {
@@ -225,8 +225,11 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 	}
 	if field != "__count__" {
 		// Summing a field the caller may not read would disclose it.
-		if _, readable := s.auth.StripReadRestrictedFields(ctx, entity, map[string]any{field: 0})[field]; !readable {
+		if !cols.readable(field) {
 			return types.QueryWidgetDataResponse{}, apperr.Forbidden("field " + field + " is not readable")
+		}
+		if !safeFilterKey(field) || payloadColumns[strings.ToLower(field)] || entitypolicy.IsSecretField(field) {
+			return types.QueryWidgetDataResponse{}, apperr.BadRequest("field " + field + " cannot be aggregated")
 		}
 	}
 	agg, _ := config["agg"].(string)
@@ -238,6 +241,9 @@ func (s *DefaultConfigService) queryEntityAggregate(ctx context.Context, tenantI
 	case "count", "sum", "avg", "min", "max":
 	default:
 		return types.QueryWidgetDataResponse{}, apperr.Validation("unsupported aggregation " + agg)
+	}
+	if agg != "count" && field != "__count__" && len(cols.types) > 0 && !cols.number(field) {
+		return types.QueryWidgetDataResponse{}, apperr.BadRequest("field " + field + " must be numeric for " + agg)
 	}
 	window, _, revenue := s.saleRevenueWindow(ctx, tenantID, companyID, entity, "kpi-metric", config)
 	if revenue && (agg == "count" || (field == "total" && (agg == "sum" || agg == "avg"))) {

@@ -44,7 +44,7 @@ func (s *DefaultConfigService) authorizeWidgetEntity(ctx context.Context, entity
 	if !dashboardSafeEntities[entity] {
 		return apperr.Forbidden(fmt.Sprintf("entity %q is not allowed for dashboard widgets", entity))
 	}
-	return s.auth.CheckPermission(ctx, entity, plugincaps.ActionView)
+	return plugincaps.CheckEntityPermission(ctx, s.auth, entity, plugincaps.ActionView)
 }
 
 // DefaultConfigService implements tenant dashboard configuration persistence.
@@ -129,7 +129,7 @@ func (s *DefaultConfigService) SaveDashboardTemplate(ctx context.Context, req ty
 	now := time.Now().UTC()
 	if err := s.repo.SaveDashboardTemplate(
 		ctx, id, resolved.TenantID, resolved.CompanyID, req.DashboardKey, req.Label,
-		scope, req.RoleID, req.UserID, req.IsDefault, layoutJSON, now,
+		scope, req.RoleID, resolved.UserID, req.IsDefault, layoutJSON, now,
 	); err != nil {
 		return types.SaveDashboardTemplateResponse{}, err
 	}
@@ -166,7 +166,7 @@ func (s *DefaultConfigService) SaveWidgetInstance(ctx context.Context, req types
 	if err := s.repo.SaveWidgetInstance(
 		ctx, id, resolved.TenantID, resolved.CompanyID, req.DashboardDefinitionID,
 		req.DashboardKey, req.WidgetTypeKey, req.Title, configJSON,
-		defaultSize, req.DefaultHeight, req.IsVisibleDefault, drillJSON, req.UserID, now,
+		defaultSize, req.DefaultHeight, req.IsVisibleDefault, drillJSON, resolved.UserID, now,
 	); err != nil {
 		return types.SaveWidgetInstanceResponse{}, err
 	}
@@ -260,7 +260,7 @@ func (s *DefaultConfigService) AssignDashboardToRole(ctx context.Context, req ty
 	now := time.Now().UTC()
 	if err := s.repo.AssignDashboardToRole(
 		ctx, id, resolved.TenantID, resolved.CompanyID, req.DashboardKey, req.Label,
-		req.RoleID, req.UserID, req.IsDefault, layoutJSON, now,
+		req.RoleID, resolved.UserID, req.IsDefault, layoutJSON, now,
 	); err != nil {
 		return types.AssignDashboardToRoleResponse{}, err
 	}

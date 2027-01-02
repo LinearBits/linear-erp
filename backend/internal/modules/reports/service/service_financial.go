@@ -105,9 +105,14 @@ func (s *DefaultReportService) GetBalanceSheet(ctx context.Context, req types.Re
 	if err != nil {
 		return nil, err
 	}
+	loc := s.companyLocation(ctx, resolved.CompanyID)
 	asOf := strings.TrimSpace(req.DateTo)
 	if asOf == "" {
-		asOf = time.Now().In(s.companyLocation(ctx, resolved.CompanyID)).Format(time.DateOnly)
+		asOf = time.Now().In(loc).Format(time.DateOnly)
+	}
+	fyAsOf := asOf
+	if parsed, ok := dayStart(asOf, loc); ok {
+		fyAsOf = parsed.Format(time.DateOnly)
 	}
 	cumulative, err := s.statementAccounts(ctx, types.ReportRequest{TenantID: req.TenantID, CompanyID: req.CompanyID, DateTo: asOf})
 	if err != nil {
@@ -117,7 +122,7 @@ func (s *DefaultReportService) GetBalanceSheet(ctx context.Context, req types.Re
 	if err != nil {
 		return nil, err
 	}
-	fyStart := fiscalYearStart(asOf, startMonth)
+	fyStart := fiscalYearStart(fyAsOf, startMonth)
 	yearToDate, err := s.statementAccounts(ctx, types.ReportRequest{TenantID: req.TenantID, CompanyID: req.CompanyID, DateFrom: fyStart, DateTo: asOf})
 	if err != nil {
 		return nil, err

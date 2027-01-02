@@ -468,11 +468,11 @@ func TestDefaultConfigService_QueryWidgetsData(t *testing.T) {
 func TestDefaultConfigService_QueryWidgetData_AuthDenied(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	svc := newConfigTestService(t, nil, repo, nil)
-	svc.auth = denyDashAuth{denyEntity: "Sale"}
+	svc.auth = denyDashAuth{denyEntity: "Invoice"}
 	_, err := svc.QueryWidgetData(adminCtx(t), types.QueryWidgetDataRequest{
 		TenantID: "tenant-test", CompanyID: "company-test",
 		WidgetTypeKey: "kpi-metric",
-		Config:        map[string]any{"entity": "Sale"},
+		Config:        map[string]any{"entity": "Invoice"},
 	})
 	if err == nil {
 		t.Fatal("expected auth error")

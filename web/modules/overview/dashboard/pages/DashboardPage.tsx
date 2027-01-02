@@ -223,7 +223,7 @@ export default function DashboardPage() {
   };
 
   const quickActions: DashboardAction[] = [
-    ...(on(['pos']) && can('sale:create')
+    ...(on(['pos']) && on(['sales']) && can('sale:create')
       ? [
           {
             id: 'sell',

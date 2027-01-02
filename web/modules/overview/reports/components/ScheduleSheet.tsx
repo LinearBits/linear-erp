@@ -25,6 +25,7 @@ import { SelectOrCustomInput } from '@erp/components/SelectOrCustomInput';
 import { Sheet } from '@erp/components/Sheet';
 import { useUnsavedChanges } from '@erp/components/UnsavedChanges';
 import {
+  addressesIn,
   draftProblem,
   FREQUENCIES,
   MAX_RECIPIENTS,
@@ -114,10 +115,7 @@ export function ScheduleSheet({
     }
   };
 
-  const recipientCount = draft.recipients
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean).length;
+  const recipientCount = addressesIn(draft.recipients).length;
   const reportErr = invalid?.field === 'report';
   const cadenceErr = invalid?.field === 'time' || invalid?.field === 'timeZone';
   const recipientsErr = invalid?.field === 'recipients';

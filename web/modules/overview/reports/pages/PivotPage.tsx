@@ -439,7 +439,7 @@ export default function PivotPage() {
           selection={drilldown && drilldown.table === table ? drilldown.selection : null}
           measure={measure}
           entity={entity}
-          currency={moneyCurrency}
+          currency={currency}
           onClose={() => setDrilldown(null)}
         />
       )}

@@ -46,7 +46,7 @@ func (s *ImportService) mayUndo(ctx context.Context, run ImportRun) error {
 	if err := entityaccess.Authorize(ctx, s.authz, run.Entity, plugincaps.ActionDelete); err != nil {
 		return err
 	}
-	if run.OnMatch != matchUpdate {
+	if run.OnMatch != matchUpdate && entitypolicy.DeleteStrategyFor(run.Entity) != entitypolicy.DeleteRejectArchive {
 		return nil
 	}
 	return entityaccess.Authorize(ctx, s.authz, run.Entity, plugincaps.ActionEdit)
@@ -195,13 +195,16 @@ func (s *ImportService) remove(ctx context.Context, entity string, record map[st
 			last[field] = nil
 		}
 	}
+	if !s.access.InScopeFor(ctx, entity, record, plugincaps.ActionDelete) {
+		return "", apperr.Forbidden("record outside data scope")
+	}
 	if len(last) > 0 {
+		if !s.access.InScopeFor(ctx, entity, record, plugincaps.ActionEdit) {
+			return "", apperr.Forbidden("record outside data scope")
+		}
 		if _, err := s.access.Update(ctx, entity, id, last); err != nil {
 			return "", err
 		}
-	}
-	if !s.access.InScopeFor(ctx, entity, record, plugincaps.ActionDelete) {
-		return "", apperr.Forbidden("record outside data scope")
 	}
 	if _, err := s.access.ServiceFor(entity).Archive(ctx, id); err != nil {
 		return "", err

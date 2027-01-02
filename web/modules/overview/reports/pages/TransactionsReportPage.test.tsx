@@ -43,10 +43,25 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     reload: vi.fn(),
   }),
 }));
-vi.mock('@erp/hooks/useErpSession', () => ({ useErpCurrency: () => 'USD' }));
+vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpBootstrap: () => ({ data: undefined }),
+  useErpCan: () => () => true,
+  useErpCurrency: () => 'USD',
+}));
 vi.mock('@erp/components/ErpPage', () => ({
-  ErpPage: ({ title, children }: { readonly title: string; readonly children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  ErpPage: ({
+    title,
+    actions,
+    children,
+  }: {
+    readonly title: string;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      <header>{actions}</header>
+      {children}
+    </section>
   ),
 }));
 
@@ -213,5 +228,12 @@ describe('TransactionsReportPage', () => {
     fireEvent.keyDown(document.body, { key: 'j' });
     fireEvent.keyDown(document.body, { key: 'Enter' });
     expect(screen.getByLabelText('Path').textContent).toBe('/erp/reports/transactions');
+  });
+
+  it('disables the Refresh button when custom date range is invalid', () => {
+    renderAt('?range=custom&from=2026-11-05&to=2026-11-02');
+    expect((screen.getByRole('button', { name: 'Refresh' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });

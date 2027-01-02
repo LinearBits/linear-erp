@@ -137,7 +137,11 @@ func (s *DefaultConfigService) queryWidgetTotals(ctx context.Context, widgetType
 			query.Columns = []plugincaps.ReportColumn{{Field: group}}
 		}
 		if agg != "" && agg != "count" && cols.number(value) {
-			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: strings.ToUpper(agg), Alias: totalSumAlias})
+			aggType := strings.ToUpper(agg)
+			if agg == "avg" {
+				aggType = "SUM"
+			}
+			query.Aggregations = append(query.Aggregations, plugincaps.AggregationOption{Field: value, Type: aggType, Alias: totalSumAlias})
 		}
 		totals, err := reader.QueryReport(ctx, entity, query)
 		if err != nil || len(totals) >= maxWidgetGroups {

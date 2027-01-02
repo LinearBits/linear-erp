@@ -131,7 +131,7 @@ export function TemplatesInspector({
   const handleSaveTemplate = async (event: FormEvent) => {
     event.preventDefault();
     const label = templateLabel.trim();
-    if (!label || !canConfigure || busy === 'save-template') return;
+    if (!label || !canConfigure || busy !== null) return;
     setBusy('save-template');
     try {
       await saveRemoteDashboardTemplate({
@@ -158,7 +158,7 @@ export function TemplatesInspector({
   };
 
   const handleAssignRole = async () => {
-    if (!roleId || !canConfigure) return;
+    if (!roleId || !canConfigure || busy !== null) return;
     setBusy('assign-role');
     try {
       const chosenTemplate =
@@ -194,7 +194,7 @@ export function TemplatesInspector({
   };
 
   const handleApply = async (tpl: DashboardTemplateRecord) => {
-    if (!onApplyTemplate) return;
+    if (!onApplyTemplate || busy !== null) return;
     setBusy(`apply:${tpl.id}`);
     try {
       await onApplyTemplate(tpl);
@@ -258,6 +258,7 @@ export function TemplatesInspector({
                       <Btn
                         size="xs"
                         variant="ghost"
+                        disabled={busy !== null}
                         loading={busy === `apply:${tpl.id}`}
                         onClick={() => void handleApply(tpl)}
                       >
@@ -288,7 +289,7 @@ export function TemplatesInspector({
               type="submit"
               size="sm"
               variant="primary"
-              disabled={!templateLabel.trim()}
+              disabled={busy !== null || !templateLabel.trim()}
               loading={busy === 'save-template'}
             >
               Save template
@@ -337,7 +338,7 @@ export function TemplatesInspector({
               size="sm"
               variant="primary"
               className="self-start"
-              disabled={!roleId}
+              disabled={busy !== null || !roleId}
               loading={busy === 'assign-role'}
               onClick={() => void handleAssignRole()}
             >
