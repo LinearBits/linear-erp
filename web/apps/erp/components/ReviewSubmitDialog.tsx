@@ -32,7 +32,7 @@ export function ChangeDiffList({
     <ul
       aria-label="Planned changes"
       className={cn(
-        'divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel',
+        'erp-change-list divide-y divide-edge rounded-[var(--radius)] border border-edge bg-panel',
         className,
       )}
     >
@@ -42,10 +42,13 @@ export function ChangeDiffList({
         return (
           <li
             key={row.id ?? `${row.label}-${index}`}
-            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+            className="grid items-center gap-2 px-3 py-2 wrap-anywhere"
           >
             <span
-              className={cn(chromeText.xs, 'inline-flex items-center gap-1.5 font-medium text-ink')}
+              className={cn(
+                chromeText.sm,
+                'inline-flex min-w-0 items-center gap-1.5 font-medium text-ink',
+              )}
             >
               <Icon
                 aria-hidden="true"
@@ -62,8 +65,8 @@ export function ChangeDiffList({
             </span>
             <span
               className={cn(
-                chromeText.xs,
-                'inline-flex flex-wrap items-center gap-1.5 tabular-nums',
+                chromeText.sm,
+                'inline-flex min-w-0 flex-wrap items-center gap-1.5 tabular-nums',
               )}
             >
               {row.before !== undefined && (
@@ -72,14 +75,17 @@ export function ChangeDiffList({
                     'rounded px-1.5 py-0.5',
                     kind === 'remove'
                       ? 'bg-badbg text-bad line-through'
-                      : 'bg-panel2 text-ink3 line-through',
+                      : 'bg-panel2 text-ink2 line-through',
                   )}
                 >
                   {row.before}
                 </span>
               )}
               {row.before !== undefined && row.after !== undefined && (
-                <ArrowRightIcon aria-hidden="true" className="size-3 text-ink3 rtl:-scale-x-100" />
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="size-3 shrink-0 text-ink3 rtl:-scale-x-100"
+                />
               )}
               {row.after !== undefined && (
                 <span
@@ -129,7 +135,9 @@ export function ReviewSubmitDialog({
   return (
     <Sheet
       open={open}
-      onClose={isSubmitting ? () => undefined : onClose}
+      onClose={onClose}
+      busy={isSubmitting}
+      loading={isSubmitting}
       onSubmitShortcut={() => {
         if (!isSubmitting && rows.length > 0) void onConfirm();
       }}
@@ -143,7 +151,7 @@ export function ReviewSubmitDialog({
           <Btn
             variant="primary"
             loading={isSubmitting}
-            disabled={rows.length === 0}
+            disabled={isSubmitting || rows.length === 0}
             onClick={() => void onConfirm()}
           >
             {isSubmitting ? 'Applying…' : confirmLabel}

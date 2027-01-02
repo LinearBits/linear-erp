@@ -24,6 +24,7 @@ import {
   useModuleScreen,
   type DialogSize,
 } from '@linearbits/sdk/ui';
+import './erpDialogs.css';
 
 const DialogCloseContext = createContext<{
   readonly close: (leave?: () => void) => void;
@@ -203,18 +204,18 @@ export function ErpDialog({
           ref={contentRef}
           data-erp-hue={hue}
           data-density={density}
-          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+          className="erp-dialog flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
         >
           <div className="relative shrink-0">
             <DialogHeader
               id={titleId}
               title={title}
               description={subtitle}
+              descriptionId={subtitle ? `${titleId}-desc` : undefined}
               leading={leading}
               actions={headerActions}
               onClose={busy ? undefined : requestClose}
               closeLabel="Close dialog"
-              className="px-4 py-2.5"
             />
             <LoadingLine
               loading={loading}
@@ -227,7 +228,7 @@ export function ErpDialog({
             ref={bodyRef}
             className={cn(
               '@container min-h-0 flex-1 overflow-y-auto overscroll-contain',
-              padded ? 'p-3.5 sm:p-4' : 'flex flex-col overflow-hidden p-0',
+              padded ? 'erp-dialog-body' : 'flex flex-col overflow-hidden p-0',
               bodyClassName,
             )}
           >
@@ -243,7 +244,7 @@ export function ErpDialog({
               }}
             />
           ) : footer ? (
-            <DialogFooter className="flex-wrap gap-2 px-4 py-2.5">
+            <DialogFooter>
               {shortcutHint !== undefined ? (
                 shortcutHint ? (
                   <div className={cn(chromeText.xs, 'me-auto flex min-w-0 items-center gap-2')}>

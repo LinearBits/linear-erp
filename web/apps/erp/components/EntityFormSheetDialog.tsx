@@ -182,6 +182,8 @@ function EntityFormSheetOpen({
     <Sheet
       open
       size={sheetSize}
+      busy={saving}
+      loading={saving}
       onClose={onClose}
       title={
         record
@@ -256,7 +258,7 @@ function EntityFormSheetOpen({
               Cancel
             </Btn>
             <Btn variant="primary" type="submit" form={formId} loading={saving}>
-              {saving ? 'Saving…' : 'Save'}
+              {saving ? 'Saving…' : saveLabel}
             </Btn>
           </>
         )

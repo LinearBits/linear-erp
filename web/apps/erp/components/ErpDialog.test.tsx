@@ -23,6 +23,7 @@ describe('ErpDialog', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Quick Action' });
     expect(dialog).toBeTruthy();
+    expect(screen.getByRole('dialog', { description: 'Compact dialog test' })).toBe(dialog);
     expect(dialog.querySelector('[data-erp-hue="emerald"]')).toBeTruthy();
     expect(screen.getByText('Dialog content')).toBeTruthy();
 
@@ -30,4 +31,3 @@ describe('ErpDialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
-
