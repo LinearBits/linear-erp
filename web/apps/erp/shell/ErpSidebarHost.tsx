@@ -12,6 +12,7 @@ import {
 import { XIcon } from 'lucide-react';
 import {
   cn,
+  DEFAULT_SIDEBAR_BEHAVIOR,
   focusRing,
   RADIUS_CTRL,
   useHoverExpandSidebar,
@@ -79,6 +80,7 @@ export function ErpSidebarHost({
   const pathname = useAppPathname();
   const isWorkspacesDirectory =
     pathname === ERP_PATHS.workspaces || pathname.startsWith(`${ERP_PATHS.workspaces}/`);
+  const isJobsRoute = pathname === '/jobs' || pathname.startsWith('/jobs/');
   const [appBehavior, setSharedBehavior] = useAppSidebarBehavior();
   const persistentRailRef = useRef<HTMLElement>(null);
   const compactTablet = useCompactErpRail();
@@ -121,9 +123,12 @@ export function ErpSidebarHost({
     }
   }, [appBehavior, prefs.sidebarBehavior]);
 
-  const behavior: SidebarBehavior = hasExplicitAppSidebarBehavior()
+  const hasExplicitBehavior = hasExplicitAppSidebarBehavior();
+  const behavior: SidebarBehavior = hasExplicitBehavior
     ? appBehavior
-    : prefs.sidebarBehavior;
+    : isJobsRoute && prefs.sidebarBehavior === DEFAULT_SIDEBAR_BEHAVIOR
+      ? 'open'
+      : prefs.sidebarBehavior;
 
   const handleChangeBehavior = useCallback(
     (next: SidebarBehavior) => {
