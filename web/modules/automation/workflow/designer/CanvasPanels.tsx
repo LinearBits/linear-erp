@@ -231,7 +231,7 @@ export function CanvasPanels({
           onClick={onShortcuts}
         />
       </Panel>
-      <Panel position="bottom-center" className="hidden items-center gap-0.5 rounded-full border border-edge bg-panel/90 px-1.5 py-0.5 shadow-[var(--shadow-sm)] backdrop-blur-xs sm:flex">
+      <Panel position="bottom-left" className="!ms-12 hidden items-center gap-0.5 rounded-full border border-edge bg-panel/90 px-1.5 py-0.5 shadow-[var(--shadow-sm)] backdrop-blur-xs sm:flex">
         <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(0.5)}>50%</Btn>
         <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1)}>100%</Btn>
         <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1.5)}>150%</Btn>
