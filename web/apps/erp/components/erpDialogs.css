@@ -25,7 +25,7 @@
     border-block-start: 2px solid var(--eh);
   }
 
-  .erp-dialog [data-slot='dialog-header'] > div:last-child,
+  .erp-dialog [data-slot='dialog-header'] > div:has(> h2) + div,
   .erp-overlay .erp-sheet > div > div > header > div:last-child {
     align-self: center;
     flex-wrap: wrap;
