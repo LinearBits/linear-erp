@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Btn, useToast } from '@linearbits/sdk/ui';
 import { formatDateTime } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
@@ -42,6 +42,7 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     callErpFunction<readonly RefusedStockPosting[] | null>('listRefusedStockPostings', {}, signal),
   );
   const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef(false);
   const [choosing, setChoosing] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const rows = list.data ?? [];
@@ -73,6 +74,8 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     row: RefusedStockPosting,
     fn: 'retryRefusedStockPosting' | 'dismissRefusedStockPosting',
   ) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(row.id);
     setErrors((prev) => ({ ...prev, [row.id]: '' }));
     try {
@@ -86,6 +89,7 @@ export function RefusedStockPanel({ canEdit }: { readonly canEdit: boolean }) {
     } catch (err) {
       setErrors((prev) => ({ ...prev, [row.id]: errorText(err, 'The stock did not move.') }));
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };

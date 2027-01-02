@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/pkg/defaultwarehouse"
 	"github.com/LinearBits/linear-erp/internal/pkg/inventorysettings"
+	"github.com/LinearBits/linear-erp/internal/pkg/money"
 	"github.com/LinearBits/linear-erp/internal/platform/crud"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -498,10 +499,11 @@ func (s *DefaultService) settleReservationHolds(
 			return err
 		}
 		take := math.Min(holds[i].Quantity, remaining)
-		remaining -= take
+		remaining = money.Round(remaining-take, money.MaxDecimals)
 		holds[i].UpdatedAt = now
-		if take < holds[i].Quantity {
-			holds[i].Quantity -= take
+		left := money.Round(holds[i].Quantity-take, money.MaxDecimals)
+		if left > 0 {
+			holds[i].Quantity = left
 		} else {
 			holds[i].Status = status
 			holds[i].ReleasedAt = &now

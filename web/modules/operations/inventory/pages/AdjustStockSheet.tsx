@@ -287,7 +287,7 @@ function AdjustmentForm({
       }
       headerActions={<RecordAutomationBar entity="StockAdjustment" />}
       defaultSideRailOpen sideRailCount={ADJUST_STOCK_RAIL_ITEMS.length}
-      sideRail={<AdjustStockTemplateRail activeId={presetId} onPick={(p) => { setPresetId(p.id); setType(p.type); setUnitCost(''); resetTracking(); if (!note.trim()) setNote(p.defaultNote); }} />}
+      sideRail={<AdjustStockTemplateRail activeId={presetId} onPick={(p) => { if (saving) return; setPresetId(p.id); setType(p.type); setUnitCost(''); resetTracking(); if (!note.trim()) setNote(p.defaultNote); }} />}
       dirty={dirty}
       busy={saving}
       discardBody="The stock adjustment details you entered will be lost."
@@ -307,14 +307,9 @@ function AdjustmentForm({
         </>
       }
     >
-      <form
-        id={formId}
-        ref={formRef}
-        noValidate
-        onSubmit={(e) => void submit(e)}
-        className="flex flex-col gap-5"
-      >
+      <form id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
         {error && <ErpFormError>{error}</ErpFormError>}
+        <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
         <section className="flex flex-col gap-3">
           <h3 className={cn(chromeText.xs, 'font-semibold uppercase tracking-wide text-ink3')}>
             What and where
@@ -334,9 +329,11 @@ function AdjustmentForm({
                 <BarcodeScanButton
                   size="sm" label="Scan" title="Scan product or variant barcode"
                   onScanned={(code) => {
+                    if (saving) return;
                     void lookupStockBarcode(code).then((hit) => {
-                      if (!hit) return toast.push(`No product matched barcode “${code}”.`, 'warn');
+                      if (!hit || saving) { if (!hit) toast.push(`No product matched barcode “${code}”.`, 'warn'); return; }
                       setProductId(hit.productId); setVariantId(hit.variantId);
+                      setQuantity(''); setUnitCost('');
                       autoVariantFor.current = hit.variantId ? hit.productId : '';
                       resetTracking(); toast.push(`Selected ${hit.label}`, 'success');
                     }).catch(() => toast.push('Could not look up barcode.', 'error'));
@@ -350,12 +347,7 @@ function AdjustmentForm({
                 value={variantId}
                 required={variantRows.length > 0}
                 disabled={variantRows.length === 0}
-                onChange={(e) => {
-                  setVariantId(e.target.value);
-                  setQuantity('');
-                  setUnitCost('');
-                  resetTracking();
-                }}
+                onChange={(e) => { setVariantId(e.target.value); setQuantity(''); setUnitCost(''); resetTracking(); }}
               >
                 <option value="">
                   {variantRows.length
@@ -587,13 +579,10 @@ function AdjustmentForm({
               </p>
             )}
           <Field label="Note">
-            <TextInput
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="What happened"
-            />
+            <TextInput value={note} onChange={(e) => setNote(e.target.value)} placeholder="What happened" />
           </Field>
         </section>
+        </fieldset>
       </form>
     </Sheet>
   );

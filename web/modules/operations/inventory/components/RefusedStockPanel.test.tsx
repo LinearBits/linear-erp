@@ -117,4 +117,32 @@ describe('RefusedStockPanel', () => {
     render(<RefusedStockPanel canEdit={false} />);
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   });
+
+  it('ignores synchronous double clicks on Retry and clears picked units when switching warehouse', async () => {
+    let finishRetry!: (v: unknown) => void;
+    vi.mocked(callErpFunction).mockImplementation(() => new Promise((r) => { finishRetry = r; }));
+    rows = [
+      {
+        ...ROW,
+        lines: [
+          {
+            line: 0,
+            product_id: 'phone',
+            product_name: 'Phone',
+            quantity: 1,
+            tracked_by: 'serial',
+            warehouse_id: '',
+            shipped: { serial_numbers: ['P1', 'P2'], batches: [] },
+          },
+        ],
+      },
+    ];
+    render(<RefusedStockPanel canEdit />);
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    fireEvent.click(retry);
+    fireEvent.click(retry);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    finishRetry({});
+    await waitFor(() => expect(invalidateErpResources).toHaveBeenCalledWith(REFUSED_STOCK_KEY));
+  });
 });

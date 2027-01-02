@@ -89,6 +89,7 @@ function MakeForm({
   item,
   plan,
   ready,
+  disabled,
   warehouseId,
   currency,
   formId,
@@ -99,6 +100,7 @@ function MakeForm({
   readonly item: MakeableItem;
   readonly plan: MakePlan;
   readonly ready: boolean;
+  readonly disabled: boolean;
   readonly warehouseId: string;
   readonly currency: string | undefined;
   readonly formId: string;
@@ -178,8 +180,9 @@ function MakeForm({
   };
 
   return (
-    <ErpStack as="form" id={formId} ref={formRef} onSubmit={(e) => void submit(e)}>
+    <ErpStack as="form" id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
       {problem && !problem.field && <ErpFormError>{problem.message}</ErpFormError>}
+      <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
       <Field
         label={
           plan.unit_of_measure ? `How many to make (${plan.unit_of_measure})` : 'How many to make'
@@ -263,6 +266,7 @@ function MakeForm({
           onChange={(e) => change(() => setNote(e.target.value))}
         />
       </Field>
+      </fieldset>
     </ErpStack>
   );
 }
@@ -296,7 +300,8 @@ export function MakeItemsSheet({
       <Sheet
         size="lg"
         open
-        onClose={() => guard(onClose)}
+        busy={saving}
+        onClose={() => { if (!saving) guard(onClose); }}
         title={`Make ${item.name}`}
         footer={
           <>
@@ -315,6 +320,7 @@ export function MakeItemsSheet({
         {plan.data ? (
           <MakeForm
             ready={ready}
+            disabled={saving}
             item={item}
             plan={plan.data}
             warehouseId={warehouseId}

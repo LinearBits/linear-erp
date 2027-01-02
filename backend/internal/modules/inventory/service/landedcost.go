@@ -264,9 +264,23 @@ func (e *LandedCostEngine) lockLandedCostItem(ctx context.Context, resolved tena
 	if onHand <= 0 {
 		return item, nil
 	}
-	unitCost, valid := conv.AsFloat64(rows[0]["cost_price"])
-	if !valid || unitCost < 0 || !validate.NumericFitsScale(unitCost, 10, 4) {
-		return item, apperr.Conflict("stock cost basis is invalid")
+	rawCost := rows[0]["cost_price"]
+	if variantID != "" && rawCost == nil {
+		parentRows, _, pErr := e.repo.List(ctx, "Product", withArchived(scopedEntityFilter(resolved, productID)), 1, 0)
+		if pErr != nil {
+			return item, fmt.Errorf("read parent product %s: %w", productID, pErr)
+		}
+		if len(parentRows) > 0 {
+			rawCost = parentRows[0]["cost_price"]
+		}
+	}
+	unitCost := 0.0
+	if rawCost != nil {
+		var valid bool
+		unitCost, valid = conv.AsFloat64(rawCost)
+		if !valid || unitCost < 0 || !validate.NumericFitsScale(unitCost, 10, 4) {
+			return item, apperr.Conflict("stock cost basis is invalid")
+		}
 	}
 	item.unitCost, item.onHand = unitCost, onHand
 	return item, nil

@@ -199,11 +199,16 @@ func (s *DefaultService) makeItems(
 			return nil, err
 		}
 	}
+	decimals, err := plugincaps.CompanyDecimals(ctx, s.deps.CRUD, resolved.CompanyID)
+	if err != nil {
+		return nil, err
+	}
+	finishedValue := money.Round(finished.delta*made.UnitCost, decimals)
 	if err := s.postAssemblyJournal(ctx, resolved, assemblyJournal{
 		key: "stock-assembly:" + id, reference: assemblyReference, id: id, number: number,
 		description: fmt.Sprintf("Made %s %s (%s)", plainQuantity(finished.delta), name, number),
 		warehouseID: finished.warehouseID,
-		parts:       parts, partsValue: total, finished: finished.productID, finishedValue: total, made: true,
+		parts:       parts, partsValue: total, finished: finished.productID, finishedValue: finishedValue, made: true,
 	}); err != nil {
 		return nil, err
 	}
@@ -414,11 +419,17 @@ func (s *DefaultService) postAssemblyJournal(ctx context.Context, resolved tenan
 	parts, finished := money.Round(j.partsValue, decimals), money.Round(j.finishedValue, decimals)
 	lines := plugincaps.InventoryJournalLines([]plugincaps.ProductValue{{ProductID: j.finished, Value: finished}}, accounts, finished, decimals, j.made, j.description)
 	lines = append(lines, plugincaps.InventoryJournalLines(values, accounts, parts, decimals, !j.made, j.description)...)
-	switch difference := money.Round(finished-parts, decimals); {
-	case difference > 0:
-		lines = append(lines, plugincaps.JournalLine{AccountID: inventoryAdjustmentAccount, Debit: difference, Description: j.description})
-	case difference < 0:
-		lines = append(lines, plugincaps.JournalLine{AccountID: inventoryAdjustmentAccount, Credit: -difference, Description: j.description})
+	// Balance any rounding/costing difference: made debits finished and credits
+	// parts (imbalance = finished - parts), while undo reverses both sides.
+	imbalance := money.Round(finished-parts, decimals)
+	if !j.made {
+		imbalance = money.Round(parts-finished, decimals)
+	}
+	switch {
+	case imbalance > 0:
+		lines = append(lines, plugincaps.JournalLine{AccountID: inventoryAdjustmentAccount, Credit: imbalance, Description: j.description})
+	case imbalance < 0:
+		lines = append(lines, plugincaps.JournalLine{AccountID: inventoryAdjustmentAccount, Debit: -imbalance, Description: j.description})
 	}
 	_, err = plugincaps.PostJournalSideEffect(ctx, s.finance, plugincaps.JournalSideEffectConfig{
 		CompanyID: resolved.CompanyID, Description: j.description, DedupeKey: j.key,

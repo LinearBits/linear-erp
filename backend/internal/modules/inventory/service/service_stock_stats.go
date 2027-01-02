@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/modules/inventory/types"
@@ -28,6 +30,14 @@ func (s *DefaultService) GetInventoryHubStats(
 		return nil, err
 	}
 
+	var branches []string
+	var branchLimited bool
+	if held, limited := plugincaps.BranchLimit(ctx, s.auth, "stocklevel", plugincaps.ActionView); limited {
+		branchLimited = true
+		branches = append([]string{}, held...)
+		slices.Sort(branches)
+	}
+
 	// --- Redis Caching Start ---
 	var cacheKey string
 	// A change of the company's own reorder rule counts at once, so its low
@@ -36,6 +46,9 @@ func (s *DefaultService) GetInventoryHubStats(
 		warehouseKey := req.WarehouseID
 		if warehouseKey == "" {
 			warehouseKey = "_all"
+		}
+		if branchLimited {
+			warehouseKey += ":b=" + strings.Join(branches, ",")
 		}
 		cacheKey = fmt.Sprintf("inventory:hub_stats:%s:%s:%s", resolved.TenantID, resolved.CompanyID, warehouseKey)
 		if val, err := s.RDB().Get(ctx, cacheKey).Result(); err == nil {
@@ -65,7 +78,7 @@ func (s *DefaultService) GetInventoryHubStats(
 			return nil, s.LogInfraError(ctx, "hub_stats.stocked_items", err)
 		}
 	}
-	sqlStats, err := queryInventoryHubSQLStats(readCtx, readPool, resolved.TenantID, resolved.CompanyID, req.WarehouseID, products, stocked)
+	sqlStats, err := queryInventoryHubSQLStatsForBranches(readCtx, readPool, resolved.TenantID, resolved.CompanyID, req.WarehouseID, branches, products, stocked)
 	if err != nil {
 		return nil, s.LogInfraError(ctx, "hub_stats.sql_aggregate", err)
 	}

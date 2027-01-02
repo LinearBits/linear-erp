@@ -140,6 +140,7 @@ export default function CountStartPage() {
     if (!canStart || starting) return;
     if (!warehouse) {
       setError('Choose the warehouse you are counting.');
+      tabs.setActiveTab('start');
       return;
     }
     const request = {
@@ -272,6 +273,7 @@ export default function CountStartPage() {
             void start();
           }}
         >
+          {error && <ErpFormError className="mb-3">{error}</ErpFormError>}
           {tabs.activeTab === 'start' ? (
             <div className="flex flex-col gap-4" {...dialogTabPanelProps(formId, 'start')}>
               {warehouse && nearby.length > 0 && (
@@ -347,7 +349,6 @@ export default function CountStartPage() {
                   onChange={(e) => setNotes(e.target.value)}
                 />
               </Field>
-              {error && <ErpFormError>{error}</ErpFormError>}
             </div>
           ) : (
             <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'active')}>

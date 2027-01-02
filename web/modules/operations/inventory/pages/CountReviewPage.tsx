@@ -181,6 +181,7 @@ function CountReview({ id }: { readonly id: string }) {
   const statusChip = COUNT_STATUS[status] ?? COUNT_STATUS['draft']!;
 
   const act = async (step: Step) => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -577,7 +578,7 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('reopen')}
-        onClose={() => setConfirm(null)}
+        onClose={() => { if (!busy) setConfirm(null); }}
       />
       <ConfirmDialog
         open={confirm === 'cancel'}
@@ -588,7 +589,7 @@ function CountReview({ id }: { readonly id: string }) {
         busy={busy}
         restoreFocusTo={statusRef}
         onConfirm={() => void act('cancel')}
-        onClose={() => setConfirm(null)}
+        onClose={() => { if (!busy) setConfirm(null); }}
       />
     </ErpPage>
   );

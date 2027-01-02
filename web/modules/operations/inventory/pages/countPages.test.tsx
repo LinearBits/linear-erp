@@ -325,6 +325,16 @@ describe('CountStartPage', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(where()).toBe('/erp/inventory/count');
   });
+
+  it('switches back to New count and shows the error when starting without a warehouse from Being counted', async () => {
+    show('/erp/inventory/count');
+    fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
+    expect(screen.getByRole('tab', { name: /Being counted/i }).getAttribute('aria-selected')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Start counting' }));
+    expect(await screen.findByText('Choose the warehouse you are counting.')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /New count/i }).getAttribute('aria-selected')).toBe('true');
+    expect(sent('startStockCount')).toEqual([]);
+  });
 });
 
 describe('CountReviewPage', () => {
@@ -336,6 +346,26 @@ describe('CountReviewPage', () => {
     expect(screen.queryByText('Bolt')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Approve and post' }));
     expect(screen.getByRole('alertdialog').textContent).toContain('2 lines change');
+  });
+
+  it('guards repeated approval clicks and keeps confirm dialog locked while busy', async () => {
+    server.status = 'completed';
+    let resolveCancel!: (v: unknown) => void;
+    callErpFunction.mockImplementationOnce(
+      () => new Promise((r) => { resolveCancel = r; }),
+    );
+    show('/erp/inventory/counts/review');
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel count' }));
+    const dialog = screen.getByRole('alertdialog');
+    const confirmBtn = within(dialog).getByRole('button', { name: 'Cancel count' });
+    fireEvent.click(confirmBtn);
+    fireEvent.click(confirmBtn);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    await act(async () => {
+      resolveCancel({ status: 'cancelled' });
+    });
   });
 });
 

@@ -154,15 +154,27 @@ func (s *DefaultService) SaveWarehouseLevels(ctx context.Context, req types.Save
 		}
 		req.Levels[i].WarehouseID, seen[id] = id, true
 	}
+	resolved, err := tenant.ResolveScope(ctx, "", "")
+	if err != nil {
+		return nil, err
+	}
 	out := &types.SaveWarehouseLevelsResponse{}
-	err := db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
+	err = db.WithReadCommittedTx(ctx, s.txMgr, func(txCtx context.Context, _ db.Tx) error {
 		// One save of a product at a time, so two of the same warehouse meet
 		// each other's row instead of the unique index.
-		if _, _, err := s.Repo().ListForUpdate(txCtx, "Product", map[string]any{"id": productID, "__skip_total": true}, 1, 0); err != nil {
+		products, _, err := s.Repo().ListForUpdate(txCtx, "Product", map[string]any{
+			"id": productID, "tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "__skip_total": true,
+		}, 1, 0)
+		if err != nil {
 			return err
 		}
+		if len(products) == 0 {
+			return apperr.NotFound("Product", productID)
+		}
 		stored := map[string]map[string]any{}
-		rows, err := warehouseLevelRows(txCtx, s.Repo(), map[string]any{"product_id": productID})
+		rows, err := warehouseLevelRows(txCtx, s.Repo(), map[string]any{
+			"tenant_id": resolved.TenantID, "company_id": resolved.CompanyID, "product_id": productID,
+		})
 		if err != nil {
 			return err
 		}
@@ -182,6 +194,7 @@ func (s *DefaultService) SaveWarehouseLevels(ctx context.Context, req types.Save
 	if err != nil {
 		return nil, err
 	}
+	s.invalidateHubStatsCache(ctx, resolved.TenantID, resolved.CompanyID)
 	return out, nil
 }
 
@@ -224,11 +237,18 @@ func warehouseLevelsOf(ctx context.Context, port plugincaps.CRUDPort, items []st
 		}
 	}
 	scope := tenant.FromContext(ctx)
-	rows, err := warehouseLevelRows(ctx, port, map[string]any{
-		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "product_id": map[string]any{"$in": products},
-	})
-	if err != nil || len(rows) == 0 {
-		return nil, err
+	var rows []map[string]any
+	for chunk := range slices.Chunk(products, valuationIDChunk) {
+		part, err := warehouseLevelRows(ctx, port, map[string]any{
+			"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "product_id": map[string]any{"$in": chunk},
+		})
+		if err != nil {
+			return nil, err
+		}
+		rows = append(rows, part...)
+	}
+	if len(rows) == 0 {
+		return nil, nil
 	}
 	out := map[types.StockKey]warehouseLevel{}
 	for _, own := range []bool{false, true} {

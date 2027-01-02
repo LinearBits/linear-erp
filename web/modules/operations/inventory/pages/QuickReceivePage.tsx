@@ -16,6 +16,7 @@ import {
   useToast,
 } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
+import { isIsoDay } from '@erp/kit/days';
 import { formatMoney } from '@erp/kit/format';
 import { priceIn, useItemUnits } from '@erp/kit/itemUnits';
 import { num } from '@erp/kit/supplyStock';
@@ -215,6 +216,13 @@ export default function QuickReceivePage() {
       );
       return;
     }
+    if (!isIsoDay(date) || date > today) {
+      setProblem({ ok: false, field: 'date', error: 'Choose a valid receipt date on or before today.' });
+      setError(null);
+      tabs.setActiveTab('header');
+      setFailedTries((n) => n + 1);
+      return;
+    }
     const built = buildQuickReceivePayload({
       receiptId: attempt.current,
       supplierId,
@@ -229,7 +237,7 @@ export default function QuickReceivePage() {
       setProblem(built.field ? built : null);
       setError(built.field ? null : built.error);
       if (built.field) {
-        if (built.field === 'supplier') tabs.setActiveTab('header');
+        if (built.field === 'supplier' || built.field === 'date') tabs.setActiveTab('header');
         else tabs.setActiveTab('items');
         setFailedTries((n) => n + 1);
       }
@@ -398,12 +406,15 @@ export default function QuickReceivePage() {
                       onChange={setWarehouseId}
                     />
                   </Field>
-                  <Field label="Received on">
+                  <Field label="Received on" error={problemAt('date')}>
                     <TextInput
                       type="date"
                       value={date}
                       max={today}
-                      onChange={(e) => setDate(e.target.value)}
+                      onChange={(e) => {
+                        setDate(e.target.value);
+                        clearProblem('date');
+                      }}
                     />
                   </Field>
                   <Field label="Supplier reference" hint="Their delivery note or invoice number.">

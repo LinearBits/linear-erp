@@ -294,7 +294,7 @@ export default function InventoryDashboardPage() {
               label="Products"
               icon={BoxesIcon}
               value={scopedCount(s.total_products)}
-              hint={warehouseId ? 'Stocked here' : 'In the catalog'}
+              hint="In the catalog"
             />
             <StatTile
               label="Low stock"

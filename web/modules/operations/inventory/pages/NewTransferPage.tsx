@@ -80,6 +80,7 @@ export default function NewTransferPage() {
   const idBase = useId();
   // Kept across retries: a retry of a transfer already recorded returns it.
   const attempt = useRef(crypto.randomUUID());
+  const submitting = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const addLineRef = useRef<HTMLButtonElement>(null);
   const tabIds = useMemo(() => ['route', 'items', 'notes'] as const, []);
@@ -302,7 +303,7 @@ export default function NewTransferPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || submitting.current) return;
     const items = buildItems();
     if (!Array.isArray(items)) {
       setInvalid(items.field ? items : null);
@@ -312,6 +313,7 @@ export default function NewTransferPage() {
       if (items.field) setFailedTries((n) => n + 1);
       return;
     }
+    submitting.current = true;
     setSaving(true);
     setError(null);
     setInvalid(null);
@@ -332,6 +334,7 @@ export default function NewTransferPage() {
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The transfer was not created.');
     } finally {
+      submitting.current = false;
       setSaving(false);
     }
   };
@@ -422,10 +425,12 @@ export default function NewTransferPage() {
         <form
           id={idBase}
           ref={formRef}
+          noValidate
           onSubmit={(e) => void submit(e)}
           className="flex flex-col gap-4"
         >
           {error && <ErpFormError>{error}</ErpFormError>}
+          <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
           {tabs.activeTab === 'route' ? (
             <div
               className="grid grid-cols-1 gap-x-5 gap-y-4 sm:grid-cols-2"
@@ -570,6 +575,7 @@ export default function NewTransferPage() {
               />
             </div>
           )}
+          </fieldset>
         </form>
       </Sheet>
       <ConfirmDialog

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { ComponentType, ReactNode, Ref } from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
@@ -840,5 +840,51 @@ describe('QuickReceivePage', () => {
     expect(reloadIsStopped()).toBe(false);
     type('Supplier reference', 'DN-7');
     expect(reloadIsStopped()).toBe(true);
+  });
+
+  it('rejects a future receipt date and focuses it on the header tab', async () => {
+    show(QuickReceivePage, url);
+    type('Supplier', 'v1');
+    const receivedOn = screen.getByLabelText('Received on');
+    fireEvent.change(receivedOn, { target: { value: '2099-01-01' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
+    type('Line 1 item', 'p1');
+    type('Quantity', '2', 'spinbutton');
+    submitForm(screen.getByRole('spinbutton', { name: 'Quantity' }));
+    const field = await screen.findByLabelText('Received on');
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Choose a valid receipt date on or before today.')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(field));
+    expect(callErpFunction).not.toHaveBeenCalled();
+  });
+
+  it('disables AdjustStockPage fieldset while saving and deduplicates synchronous NewTransferPage submits', async () => {
+    let finishAdjust!: (v: unknown) => void;
+    callErpFunction.mockImplementationOnce(() => new Promise((r) => { finishAdjust = r; }));
+    show(AdjustStockPage, '/erp/inventory/adjust');
+    type('Product', 'p1');
+    type('Warehouse', 'w1');
+    type('Reason', 'damaged', 'combobox');
+    const qty = screen.getByRole('spinbutton', { name: 'Quantity' });
+    fireEvent.change(qty, { target: { value: '2' } });
+    submitForm(qty);
+    expect(qty.closest('fieldset')?.disabled).toBe(true);
+    await act(async () => { finishAdjust({ status: 'posted' }); });
+
+    cleanup();
+    let finishTransfer!: (v: unknown) => void;
+    callErpFunction.mockReset().mockImplementation(() => new Promise((r) => { finishTransfer = r; }));
+    show(NewTransferPage, '/erp/inventory/new-transfer');
+    type('From warehouse', 'w1');
+    type('To warehouse', 'w2');
+    fireEvent.click(screen.getByRole('tab', { name: /Items/i }));
+    type('Item 1', 'sl1', 'combobox');
+    const tQty = screen.getByRole('spinbutton', { name: 'Quantity' });
+    fireEvent.change(tQty, { target: { value: '1' } });
+    submitForm(tQty);
+    submitForm(tQty);
+    expect(callErpFunction).toHaveBeenCalledTimes(1);
+    expect(tQty.closest('fieldset')?.disabled).toBe(true);
+    await act(async () => { finishTransfer({}); });
   });
 });
