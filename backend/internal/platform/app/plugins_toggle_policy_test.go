@@ -19,7 +19,7 @@ import (
 // stored enablement row, in both the tenant-wide and the company-scoped path.
 func togglePolicyPool() *mockPool {
 	return &mockPool{
-		queryRowFunc: func(_ context.Context, sql string, _ ...any) pgx.Row {
+		queryRowFunc: func(_ context.Context, sql string, args ...any) pgx.Row {
 			switch {
 			case strings.Contains(sql, "SELECT id FROM modules"):
 				return mockRow{scanFunc: func(dest ...any) error {
@@ -35,7 +35,7 @@ func togglePolicyPool() *mockPool {
 				return mockRow{scanFunc: func(...any) error { return pgx.ErrNoRows }}
 			case strings.Contains(sql, "INSERT INTO tenant_modules"):
 				return mockRow{scanFunc: func(dest ...any) error {
-					*(dest[0].(*bool)) = true
+					*(dest[0].(*bool)) = args[4].(bool)
 					return nil
 				}}
 			}
@@ -88,7 +88,7 @@ func TestPluginsHandler_ToggleEditionPolicy(t *testing.T) {
 		wantInMsg string
 	}{
 		{"default denies enable", nil, "crm", `{"enabled":true}`, owner, http.StatusForbidden, deniedMsg},
-		{"default denies bare flip that would enable", nil, "crm", ``, owner, http.StatusForbidden, deniedMsg},
+		{"first bare flip disables an app outside the allow-list", nil, "crm", ``, owner, http.StatusOK, `"enabled":false`},
 		{"default denies company-scoped enable", nil, "crm", `{"enabled":true}`, companyOwner, http.StatusForbidden, deniedMsg},
 		{"allow-listed plugin may be enabled", []string{"crm"}, "crm", `{"enabled":true}`, owner, http.StatusOK, ""},
 		{"allow-listed plugin may be enabled per company", []string{"crm"}, "crm", `{"enabled":true}`, companyOwner, http.StatusOK, ""},
@@ -118,6 +118,26 @@ func TestPluginsHandler_ToggleEditionPolicy(t *testing.T) {
 	}
 }
 
+func TestPluginsHandler_ToggleEditionPolicyDeniesBareFlipOfDisabledApp(t *testing.T) {
+	pool := togglePolicyPool()
+	inner := pool.queryRowFunc
+	pool.queryRowFunc = func(ctx context.Context, sql string, args ...any) pgx.Row {
+		if strings.Contains(sql, "SELECT id, enabled FROM tenant_modules") {
+			return mockRow{scanFunc: func(dest ...any) error {
+				*dest[0].(*string) = "tenant-module-uuid-1"
+				*dest[1].(*bool) = false
+				return nil
+			}}
+		}
+		return inner(ctx, sql, args...)
+	}
+	h := newPluginsHandler(togglePolicyHost(t), &mockEnablementReader{}, pool, nil, testAuthz)
+	w := postToggle(t, h, "crm", "", tenant.Scope{TenantID: "t1", UserID: "u1", Role: "tenant_admin"})
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), errModuleNotInEdition) {
+		t.Fatalf("expected edition denial on re-enable, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
 func TestPluginsHandler_ToggleEditionPolicyWritesNothingWhenDenied(t *testing.T) {
 	pool := togglePolicyPool()
 	wrote := false
@@ -138,9 +158,7 @@ func TestPluginsHandler_ToggleEditionPolicyWritesNothingWhenDenied(t *testing.T)
 	}
 }
 
-// Payroll ships switched on with the shop, so the shop edition (an empty
-// allow-list) still lets an owner turn it back on.
-func TestTenantMayEnable_ShopDefaultOnAppIgnoresAllowList(t *testing.T) {
+func TestTenantMayEnable_ShopEditionAllowsPayrollButRestrictsLoyalty(t *testing.T) {
 	h := (&pluginsHandler{}).withTenantToggleAllowList(nil)
 	if !h.tenantMayEnable("payroll") {
 		t.Error("payroll must be enableable in the shop edition")

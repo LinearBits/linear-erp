@@ -62,7 +62,7 @@ type Provisioning interface {
 	LinkOwnerEmployee(ctx context.Context, userID, employeeID string) error
 	// SeedCoreTenantModules inserts tenant_modules rows for every is_core module (idempotent).
 	SeedCoreTenantModules(ctx context.Context, tenantID, createdBy string) error
-	// EnableStarterTenantModules activates explicit/industry optional modules at provisioning time (idempotent).
+	// EnableStarterTenantModules records the initial optional app selection (nil selects all).
 	EnableStarterTenantModules(ctx context.Context, tenantID string, moduleCodes []string, createdBy string) error
 	SeedCompanyModules(ctx context.Context, tenantID, companyID, createdBy string) error
 	// ApplyPlanModules enables modules listed on a subscription plan's included_modules (idempotent).
@@ -427,70 +427,22 @@ func (r *PostgresRepository) SeedCompanyModules(ctx context.Context, tenantID, c
 	return err
 }
 
-// SeedCoreTenantModules writes the tenant-wide rows for every core module.
-// Optional shop apps get a disabled row: a company has no row of its own for
-// them, so they stay off until a tenant-wide toggle turns them on.
+// SeedCoreTenantModules fills missing core rows after the workspace's app selection.
 func (r *PostgresRepository) SeedCoreTenantModules(ctx context.Context, tenantID, createdBy string) error {
-	q := r.Querier(ctx)
-	rows, err := q.Query(ctx, `SELECT code FROM modules WHERE is_core = true AND deleted_at IS NULL`)
-	if err != nil {
-		return fmt.Errorf("seed core tenant modules: list: %w", err)
-	}
-	offCodes := []string{}
-	if rows != nil {
-		for rows.Next() {
-			var code string
-			if err := rows.Scan(&code); err != nil {
-				rows.Close()
-				return fmt.Errorf("seed core tenant modules: scan: %w", err)
-			}
-			if !pluginkit.ShopTenantModuleSeedEnabled(code) {
-				offCodes = append(offCodes, code)
-			}
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return fmt.Errorf("seed core tenant modules: list: %w", err)
-		}
-	}
-	_, err = q.Exec(ctx, insertNullCompanyTenantModulesSQL(
-		`m.is_core = true
-		  AND m.deleted_at IS NULL`,
-		false,
-	), tenantID, createdBy, offCodes)
-	if err != nil {
+	if _, err := r.Querier(ctx).Exec(ctx, seedCoreTenantModulesSQL, tenantID, createdBy); err != nil {
 		return fmt.Errorf("seed core tenant modules: %w", err)
 	}
 	return nil
 }
 
-// EnableStarterTenantModules turns on the chosen optional modules (from the
-// selected industry preset or workspace creation picker) before core seeding
-// writes disabled rows for remaining optional apps.
 func (r *PostgresRepository) EnableStarterTenantModules(ctx context.Context, tenantID string, moduleCodes []string, createdBy string) error {
-	if len(moduleCodes) == 0 {
-		return nil
+	installed := pluginkit.OptionalShopModuleCodes()
+	if moduleCodes == nil {
+		moduleCodes = installed
 	}
-	_, err := r.Querier(ctx).Exec(ctx, `
-		INSERT INTO tenant_modules (
-			id, tenant_id, company_id, module_id, module_code,
-			enabled, status, subscription_type, activated_date,
-			created_by_id, created_at, updated_at, raw_payload
-		)
-		SELECT gen_random_uuid()::text, $1, NULL, m.id, m.code,
-		       true, 'active', 'included', NOW(),
-		       NULLIF($2, ''), NOW(), NOW(), '{}'
-		  FROM modules m
-		 WHERE m.deleted_at IS NULL
-		   AND COALESCE(m.is_active, true)
-		   AND m.code = ANY($3::text[])
-		   AND NOT EXISTS (
-		     SELECT 1 FROM tenant_modules tm
-		      WHERE tm.tenant_id = $1 AND tm.module_id = m.id
-		        AND tm.company_id IS NULL AND tm.deleted_at IS NULL)`,
-		tenantID, createdBy, moduleCodes)
+	_, err := r.Querier(ctx).Exec(ctx, seedOptionalTenantModulesSQL, tenantID, createdBy, installed, moduleCodes)
 	if err != nil {
-		return fmt.Errorf("enable starter tenant modules: %w", err)
+		return fmt.Errorf("seed starter tenant modules: %w", err)
 	}
 	return nil
 }

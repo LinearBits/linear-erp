@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -26,7 +26,15 @@ vi.mock('@erp-platform/api/http', async (importOriginal) => ({
 }));
 
 import { resetErpResourcesForTests } from '@erp-platform/api/useErpResource';
+import { STARTER_OPTIONAL_MODULES } from './CreateWorkspaceModulesSection';
 import { CreateWorkspaceSheet } from './CreateWorkspaceSheet';
+
+function selectedModuleButtons() {
+  return within(screen.getByRole('group', { name: 'Optional starter modules' })).getAllByRole(
+    'button',
+    { pressed: true },
+  );
+}
 
 describe('CreateWorkspaceSheet', () => {
   beforeEach(() => {
@@ -119,6 +127,11 @@ describe('CreateWorkspaceSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.change(screen.getByLabelText('Company country'), { target: { value: 'Germany' } });
     fireEvent.change(screen.getByLabelText('Book currency'), { target: { value: 'usd' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
+    expect(selectedModuleButtons()).toHaveLength(27);
+    const knowledge = screen.getByRole('button', { name: /^Knowledge base/i });
+    fireEvent.click(knowledge);
+    fireEvent.click(knowledge);
     fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
 
     await waitFor(() =>
@@ -182,15 +195,35 @@ describe('CreateWorkspaceSheet', () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText('Company country')),
     );
+    fireEvent.click(screen.getByRole('tab', { name: /Modules & Team/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Bookings/i }));
+    expect(selectedModuleButtons()).toHaveLength(26);
 
     view.rerender(<CreateWorkspaceSheet open={false} onClose={vi.fn()} onCreated={vi.fn()} />);
     view.rerender(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={vi.fn()} />);
     expect(screen.getByLabelText<HTMLInputElement>('Business name').value).toBe('');
     fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     expect(screen.getByLabelText<HTMLInputElement>('Company country').value).toBe('');
+    fireEvent.click(screen.getByRole('tab', { name: /Modules & Team/i }));
+    expect(selectedModuleButtons()).toHaveLength(27);
   });
 
-  it('submits custom starter modules and sends initial teammate invitations after creation', async () => {
+  it('submits an explicit empty list when every optional module is deselected', async () => {
+    render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Business name'), { target: { value: 'Delta Trade' } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
+    for (const button of selectedModuleButtons()) fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: 'Create workspace' }));
+    await waitFor(() =>
+      expect(mocks.provisionErpWorkspace).toHaveBeenCalledWith(
+        expect.objectContaining({ enabledModules: [] }),
+      ),
+    );
+  });
+
+  it('preserves module choices across industries and steps and sends invitations', async () => {
     mocks.sendJson.mockResolvedValue({ ok: true });
     const onCreated = vi.fn();
     render(<CreateWorkspaceSheet open onClose={vi.fn()} onCreated={onCreated} />);
@@ -201,10 +234,13 @@ describe('CreateWorkspaceSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: /Next: Region & Tax/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Egypt' }));
     fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
-    // Pick Retail business model -> pre-selects promotions, loyalty, giftcards
-    fireEvent.click(screen.getByRole('radio', { name: /Retail/i }));
-    // Toggle Bookings ON (customizes starter modules)
+    expect(selectedModuleButtons()).toHaveLength(27);
     fireEvent.click(screen.getByRole('button', { name: /^Bookings/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Retail/i }));
+    fireEvent.click(screen.getByRole('tab', { name: /Region & Tax/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Next: Modules & Team/i }));
+    expect(selectedModuleButtons()).toHaveLength(26);
+    expect(screen.getByRole('button', { name: /^Bookings/i, pressed: false })).toBeTruthy();
 
     // Queue an initial teammate invitation
     fireEvent.change(screen.getByLabelText(/Teammate email/i), {
@@ -226,7 +262,9 @@ describe('CreateWorkspaceSheet', () => {
       host: 'oasis-market',
       country: 'Egypt',
       industry: 'retail',
-      enabledModules: ['promotions', 'loyalty', 'giftcards', 'bookings'],
+      enabledModules: STARTER_OPTIONAL_MODULES.map((mod) => mod.id).filter(
+        (id) => id !== 'bookings',
+      ),
     });
     expect(mocks.sendJson).toHaveBeenCalledWith('/api/v1/companies/company-1/invitations', {
       method: 'POST',

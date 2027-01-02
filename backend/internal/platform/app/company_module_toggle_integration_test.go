@@ -19,6 +19,84 @@ import (
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
+func TestWorkspaceModuleSelectionAndBootstrap(t *testing.T) {
+	testutil.RequireIntegrationDB(t)
+	ctx := t.Context()
+	pool := testutil.OpenIntegrationPool(t, ctx)
+	host, reader, err := bootstrapPlugins(ctx, pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := syncPluginManifestsToDB(ctx, pool, host.Manifests()); err != nil {
+		t.Fatal(err)
+	}
+	repo := systemrepo.NewRepository(pool)
+	bootstrap := newBootstrapHandler(pool, host, reader, nil)
+	optional := pluginkit.OptionalShopModuleCodes()
+	if len(optional) < 2 || !slices.Contains(optional, "loyalty") {
+		t.Fatalf("expected the installed optional apps, got %v", optional)
+	}
+	for _, tc := range []struct {
+		name      string
+		selection []string
+	}{
+		{name: "all by default"},
+		{name: "explicitly none", selection: []string{}},
+		{name: "only loyalty", selection: []string{"loyalty"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tenantID, companyID := uuid.NewString(), uuid.NewString()
+			testutil.SeedIntegrationTenantAndCompany(ctx, t, pool, tenantID, companyID, "Workspace module test", "Store")
+			t.Cleanup(func() {
+				for _, query := range []string{
+					"DELETE FROM tenant_modules WHERE tenant_id = $1",
+					"DELETE FROM tax_zones WHERE tenant_id = $1",
+					"DELETE FROM companies WHERE tenant_id = $1",
+					"DELETE FROM tenants WHERE id = $1",
+				} {
+					if _, err := pool.Exec(ctx, query, tenantID); err != nil {
+						t.Error(err)
+					}
+				}
+			})
+			if err := repo.EnableStarterTenantModules(ctx, tenantID, tc.selection, ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := repo.SeedCoreTenantModules(ctx, tenantID, ""); err != nil {
+				t.Fatal(err)
+			}
+			if err := repo.SeedCompanyModules(ctx, tenantID, companyID, ""); err != nil {
+				t.Fatal(err)
+			}
+			var rows int
+			if err := pool.QueryRow(ctx, `SELECT count(*) FROM tenant_modules
+				WHERE tenant_id = $1 AND company_id IS NULL AND deleted_at IS NULL AND module_code = ANY($2)`,
+				tenantID, optional).Scan(&rows); err != nil || rows != len(optional) {
+				t.Fatalf("workspace has %d optional app rows, want %d: %v", rows, len(optional), err)
+			}
+			scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: companyID, Role: "cashier"})
+			summaries, err := bootstrap.loadPluginSummaries(scoped, tenantID, "tenant")
+			if err != nil {
+				t.Fatal(err)
+			}
+			apps := 0
+			for _, module := range summaries {
+				want := true
+				if module.ShopRole == pluginkit.ShopRoleOptional {
+					apps++
+					want = tc.selection == nil || slices.Contains(tc.selection, pluginkit.ModuleCodeFor(module.ID))
+				}
+				if module.Enabled != want {
+					t.Errorf("%s enabled = %v, want %v", module.ID, module.Enabled, want)
+				}
+			}
+			if apps != len(optional) {
+				t.Fatalf("bootstrap listed %d optional apps, want %d", apps, len(optional))
+			}
+		})
+	}
+}
+
 func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 	testutil.RequireIntegrationDB(t)
 	ctx := context.Background()
@@ -39,17 +117,17 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	var optionalOn []string
-	var optionalTotal int
+	var seeded []string
+	var total int
 	if err := pool.QueryRow(ctx, `SELECT COALESCE(array_agg(m.code) FILTER (WHERE tm.enabled AND tm.status='active'), '{}'), count(*)
  FROM tenant_modules tm JOIN modules m ON m.id=tm.module_id
- WHERE tm.tenant_id=$1 AND tm.company_id=$2 AND NOT m.is_core`, tenantID, companyA).Scan(&optionalOn, &optionalTotal); err != nil || optionalTotal == 0 {
-		t.Fatalf("new company optional modules: %v (total %d): %v", optionalOn, optionalTotal, err)
+ WHERE tm.tenant_id=$1 AND tm.company_id=$2 AND tm.deleted_at IS NULL`, tenantID, companyA).Scan(&seeded, &total); err != nil || total == 0 || len(seeded) != total {
+		t.Fatalf("new company active modules: %v (total %d): %v", seeded, total, err)
 	}
-	// Only the default-on optional apps (tips) start enabled.
-	for _, code := range optionalOn {
-		if !pluginkit.ShopCompanyModuleSeedEnabled(code) {
-			t.Fatalf("new company enabled optional module %q", code)
+	seedCodes := pluginkit.ShopCompanySeedEnabledModuleCodes()
+	for _, code := range seeded {
+		if !slices.Contains(seedCodes, code) {
+			t.Fatalf("new company has an override for %q", code)
 		}
 	}
 	handler := newPluginsHandler(host, reader, pool, nil, testAuthz).withTenantToggleAllowList([]string{"*"})
@@ -68,7 +146,8 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 		return response
 	}
 	check := func(company string, want bool) {
-		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: company, Role: "tenant_admin"})
+		t.Helper()
+		scoped := tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID, CompanyID: company, Role: "cashier"})
 		enabled, err := host.IsModuleEnabled(scoped, reader, tenantID, "scheduling")
 		if err != nil || enabled != want {
 			t.Fatalf("company=%s enabled=%v want=%v err=%v", company, enabled, want, err)
@@ -85,6 +164,8 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 				if module.Enabled != want || module.Core {
 					t.Fatalf("bootstrap disagrees: %+v", module)
 				}
+			} else if !module.Enabled {
+				t.Fatalf("company %s has %q off by default", company, module.ID)
 			}
 		}
 		if !found {
@@ -96,36 +177,41 @@ func TestCompanyModuleTogglePersistenceAndIsolation(t *testing.T) {
 			t.Fatalf("publishSchedule owner=%q ok=%v", owner, ok)
 		}
 	}
-	check(companyA, false)
-	check(companyB, false)
-	if response := request(companyA, "cashier", "scheduling", true); response.Code != http.StatusForbidden {
+	check(companyA, true)
+	check(companyB, true)
+	if response := request(companyA, "cashier", "scheduling", false); response.Code != http.StatusForbidden {
 		t.Fatalf("cashier toggled modules: %d %s", response.Code, response.Body.String())
 	}
-	for _, enabled := range []bool{true, true, false, true, false} {
+	check(companyA, true)
+	for _, enabled := range []bool{false, false, true, false, true, false} {
 		response := request(companyA, "tenant_admin", "scheduling", enabled)
 		if response.Code != http.StatusOK {
 			t.Fatalf("toggle failed: %d %s", response.Code, response.Body.String())
 		}
 		check(companyA, enabled)
-		check(companyB, false)
+		check(companyB, true)
 	}
+	if err := repo.SeedCompanyModules(ctx, tenantID, companyA, ""); err != nil {
+		t.Fatal(err)
+	}
+	check(companyA, false)
+	check(companyB, true)
 	if response := request(companyA, "tenant_admin", "scheduling", true); response.Code != http.StatusOK {
 		t.Fatalf("re-enable failed: %d %s", response.Code, response.Body.String())
 	}
-	// Each switch leaves one entry; the repeated "on" changed nothing and leaves none.
 	var switched []string
 	if err := pool.QueryRow(ctx, `SELECT array_agg(action ORDER BY seq_id) FROM audit_logs
  WHERE tenant_id=$1 AND company_id=$2 AND entity_type='Module' AND entity_id='scheduling' AND severity='high'`, tenantID, companyA).Scan(&switched); err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"enable", "disable", "enable", "disable", "enable"}; !slices.Equal(switched, want) {
+	if want := []string{"disable", "enable", "disable", "enable", "disable", "enable"}; !slices.Equal(switched, want) {
 		t.Fatalf("audit log says %v, want %v", switched, want)
 	}
 	if err := repo.SeedCompanyModules(ctx, tenantID, companyA, ""); err != nil {
 		t.Fatal(err)
 	}
 	check(companyA, true)
-	check(companyB, false)
+	check(companyB, true)
 	var rows int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM tenant_modules WHERE tenant_id=$1 AND company_id=$2 AND module_code='scheduling' AND deleted_at IS NULL`, tenantID, companyA).Scan(&rows); err != nil || rows != 1 {
 		t.Fatalf("expected one persisted company preference, got %d err=%v", rows, err)

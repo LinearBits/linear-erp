@@ -22,7 +22,7 @@ Never commit a real value for a secret. Use placeholders in examples.
 | `ERP_ENABLED` | `auto` | `auto` starts the ERP when the database holds its tables. `true` makes a boot failure fatal. `false` turns the runtime off. |
 | `VITE_ERP_SUITES` | all suites | Comma-separated suites in the web build, for example `commerce,supply`. The kernel is always included. Read when the web app is built. |
 | `LINEARBITS_REQUIRE_ERP_SOURCE` | unset | `1` makes the host's web build fail when this repository is not checked out beside it. |
-| `TENANT_TOGGLEABLE_PLUGINS` | empty (CLI/Docker shop defaults to `*`) | Optional backend modules a workspace administrator may turn on, as a comma-separated list. `*` allows all. Empty allows only those that ship switched on. |
+| `TENANT_TOGGLEABLE_PLUGINS` | empty (CLI/Docker shop defaults to `*`) | Comma-separated list of additional modules a workspace administrator may re-enable. `*` allows all. Empty allows Payroll, Collaboration, Knowledge and apps included in the workspace plan. All installed apps start enabled regardless of this setting. |
 
 Suite names are `commerce`, `supply`, `finance`, `people`, `crm-ops`, `analytics` and `automation`. [Architecture](ARCHITECTURE.md#three-independent-switches) explains how these switches differ. All ERP database tables reside together in the unified `erp` PostgreSQL schema (`erp, public` session search path); see the host's [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).
 

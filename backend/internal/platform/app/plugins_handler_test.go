@@ -282,7 +282,7 @@ func TestPluginsHandler_ToggleEmptyJSONBodyUsesFlip(t *testing.T) {
 			}
 			if strings.Contains(sql, "INSERT INTO tenant_modules") {
 				return mockRow{scanFunc: func(dest ...any) error {
-					*(dest[0].(*bool)) = true
+					*(dest[0].(*bool)) = args[4].(bool)
 					return nil
 				}}
 			}
@@ -308,10 +308,7 @@ func TestPluginsHandler_ToggleEmptyJSONBodyUsesFlip(t *testing.T) {
 	}
 }
 
-// A bare flip (no JSON body) on a plugin matches ShopModuleEnabledByDefault:
-// an optional app not in shopDefaultOnIDs starts off (so a bare flip turns it ON),
-// while a shopDefaultOnIDs app starts on (so a bare flip turns it OFF).
-func TestPluginsHandler_ToggleFlipHonoursEnabledByDefault(t *testing.T) {
+func TestPluginsHandler_ToggleFlipDisablesAppWithoutStoredSetting(t *testing.T) {
 	host, err := pluginkit.NewHost([]pluginkit.Manifest{
 		{ID: "default_on_plugin", Title: "Default On", Version: "1.0.0", EnabledByDefault: true},
 	})
@@ -362,19 +359,19 @@ func TestPluginsHandler_ToggleFlipHonoursEnabledByDefault(t *testing.T) {
 	if insertedEnabled == nil {
 		t.Fatal("expected an INSERT into tenant_modules")
 	}
-	if !*insertedEnabled {
-		t.Fatal("bare flip on a shop-default-off optional plugin must write enabled=true (enable), wrote false")
+	if *insertedEnabled {
+		t.Fatal("the first bare flip must write enabled=false")
 	}
 	var resp struct {
 		Data struct {
-			Enabled bool `json:"enabled"`
+			Enabled *bool `json:"enabled"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
-	if !resp.Data.Enabled {
-		t.Fatal("response should report the shop-default-off plugin as enabled after the flip")
+	if resp.Data.Enabled == nil || *resp.Data.Enabled {
+		t.Fatal("response should report the app as disabled after the first flip")
 	}
 }
 
@@ -400,18 +397,7 @@ func TestPluginsHandler_List(t *testing.T) {
 		t.Fatalf("new host: %v", err)
 	}
 
-	reader := &mockEnablementReader{
-		enabledPluginsFunc: func(ctx context.Context, tenantID string) (map[string]bool, error) {
-			// "core_plugin" is a manifest-Core plugin that is neither a shop-essential
-			// nor shop-provider app (cf. the real "manufacturing" module), so per
-			// pluginkit.IsModuleEnabled it defaults OFF for a tenant without an
-			// explicit tenant_modules row (see pluginkit.TestCompanyModuleIsolation).
-			// An explicit override models that row.
-			return map[string]bool{"core_plugin": true, "feature_plugin": true}, nil
-		},
-	}
-
-	handler := newPluginsHandler(host, reader, &mockPool{}, nil, testAuthz).withTenantToggleAllowList([]string{"feature_plugin"})
+	handler := newPluginsHandler(host, &mockEnablementReader{}, &mockPool{}, nil, testAuthz).withTenantToggleAllowList([]string{"feature_plugin"})
 
 	r := chi.NewRouter()
 	r.Get("/plugins", handler.handleList)
@@ -432,11 +418,12 @@ func TestPluginsHandler_List(t *testing.T) {
 	var resp struct {
 		Data struct {
 			Plugins []struct {
-				ID        string `json:"id"`
-				Enabled   bool   `json:"enabled"`
-				Core      bool   `json:"core"`
-				ShopRole  string `json:"shopRole"`
-				CanEnable bool   `json:"can_enable"`
+				ID               string `json:"id"`
+				Enabled          bool   `json:"enabled"`
+				EnabledByDefault bool   `json:"enabledByDefault"`
+				Core             bool   `json:"core"`
+				ShopRole         string `json:"shopRole"`
+				CanEnable        bool   `json:"can_enable"`
 			} `json:"plugins"`
 		} `json:"data"`
 	}
@@ -449,11 +436,8 @@ func TestPluginsHandler_List(t *testing.T) {
 	}
 
 	for _, p := range resp.Data.Plugins {
-		if p.ID == "core_plugin" && !p.Enabled {
-			t.Errorf("core plugin should be enabled")
-		}
-		if p.ID == "feature_plugin" && !p.Enabled {
-			t.Errorf("feature plugin should be enabled via mock enablement reader")
+		if !p.Enabled || !p.EnabledByDefault {
+			t.Errorf("expected app to start enabled without a saved setting, got %+v", p)
 		}
 		if p.ID == "core_plugin" && (p.Core || p.ShopRole != pluginkit.ShopRoleOptional) {
 			t.Errorf("non-essential core_plugin shopRole=%s core=%v", p.ShopRole, p.Core)
@@ -585,8 +569,8 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 			t.Fatalf("unmarshal: %v", err)
 		}
 
-		if resp.Data.ID != "feature_plugin" || !resp.Data.Enabled {
-			t.Errorf("expected toggle on, got %+v", resp.Data)
+		if resp.Data.ID != "feature_plugin" || resp.Data.Enabled {
+			t.Errorf("expected toggle off, got %+v", resp.Data)
 		}
 
 		if !strings.Contains(execSql, "INSERT INTO tenant_modules") {
@@ -595,11 +579,11 @@ func TestPluginsHandler_Toggle(t *testing.T) {
 		if !strings.Contains(execSql, "module_code") || !strings.Contains(execSql, "status") {
 			t.Errorf("expected INSERT with module_code and status, got: %s", execSql)
 		}
-		if execArgs[1] != "test-tenant" || execArgs[2] != "module-uuid-1" || execArgs[3] != "feature_plugin" || execArgs[4] != true {
+		if execArgs[1] != "test-tenant" || execArgs[2] != "module-uuid-1" || execArgs[3] != "feature_plugin" || execArgs[4] != false {
 			t.Errorf("unexpected exec args: %v", execArgs)
 		}
-		if execArgs[5] == nil || execArgs[6] == nil {
-			t.Errorf("expected status and subscription_type for enable insert, got: %v", execArgs)
+		if status, ok := execArgs[5].(*string); !ok || status == nil || *status != "cancelled" || execArgs[6] != (*string)(nil) {
+			t.Errorf("expected cancelled status and no subscription type for disable insert, got: %v", execArgs)
 		}
 	})
 

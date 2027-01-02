@@ -29,16 +29,6 @@ var shopEssentialIDs = map[string]struct{}{
 	"reports": {}, "hr": {},
 }
 
-// Optional apps a new shop starts with; the owner may turn them off and on
-// again in Settings -> Apps whatever the edition allow-list says. Payroll is
-// part of the essential HR offer but stays a separate app, so a shop that pays
-// people elsewhere can switch it off. Collaboration (tasks, task templates,
-// comments) and knowledge (documents) lived in the always-on system module
-// until they became apps of their own: on by default, so a workspace with no
-// row for them keeps them (migration 000254 turned on any row that said off).
-// Tips, loyalty, gift cards and the rest start off.
-var shopDefaultOnIDs = map[string]struct{}{"payroll": {}, "collaboration": {}, "knowledge": {}}
-
 // Checkout and shell runtime. Always on, hidden from both sidebars.
 var shopProviderIDs = map[string]struct{}{
 	"auth": {}, "catalog": {},
@@ -48,7 +38,7 @@ var shopProviderIDs = map[string]struct{}{
 
 // ShopRole classifies a plugin for the shop shell.
 // Essential apps stay on the left rail. Providers stay enabled for checkout
-// without appearing as apps. Everything else is optional and starts off.
+// without appearing as apps. All other apps start on and can be switched off.
 func ShopRole(m Manifest) string {
 	if m.ID == "" {
 		return ShopRoleOptional
@@ -74,10 +64,7 @@ func IsShopProvider(m Manifest) bool {
 }
 
 func ShopModuleEnabledByDefault(m Manifest) bool {
-	if _, ok := shopDefaultOnIDs[m.ID]; ok {
-		return true
-	}
-	return IsEssentialShopModule(m)
+	return m.ID != "" && !IsShopProvider(m)
 }
 
 // ShopModuleEnabledForTenant applies the shop policy to tenant-wide overrides.
@@ -91,50 +78,22 @@ func ShopModuleEnabledForTenant(m Manifest, stored map[string]bool) bool {
 	return ShopModuleEnabledByDefault(m)
 }
 
-// ShopModuleEnabledForSystemTenant unlocks all optional ERP modules by default
-// inside the internal LinearBits Platform system workspace while still honoring
-// any explicit stored override.
-func ShopModuleEnabledForSystemTenant(m Manifest, stored map[string]bool) bool {
-	if IsEssentialShopModule(m) || IsShopProvider(m) {
-		return true
+// OptionalShopModuleCodes returns the installed apps a workspace can switch off.
+func OptionalShopModuleCodes() []string {
+	var codes []string
+	for _, m := range All() {
+		if CanToggleShopModule(m) {
+			codes = append(codes, ModuleCodeFor(m.ID))
+		}
 	}
-	if enabled, found := stored[m.ID]; found {
-		return enabled
-	}
-	return true
-}
-
-// IndustryStarterPluginIDs returns the optional ERP plugin IDs enabled by
-// default when a new workspace is provisioned with the named industry preset.
-func IndustryStarterPluginIDs(industry string) []string {
-	switch strings.ToLower(strings.TrimSpace(industry)) {
-	case "retail", "fashion", "clothing", "shoes":
-		return []string{"promotions", "loyalty", "giftcards"}
-	case "fnb", "cafe", "restaurant", "bar":
-		return []string{"promotions", "tips", "reservations", "scheduling"}
-	case "wholesale", "b2b":
-		return []string{"b2b", "commissions"}
-	case "ecommerce", "online":
-		return []string{"promotions", "rma", "subscriptions", "support"}
-	case "services", "hospitality", "salon":
-		return []string{"bookings", "reservations", "timesheets", "scheduling", "support"}
-	case "grocery", "convenience", "supermarket":
-		return []string{"promotions"}
-	case "electronics", "phones", "appliances":
-		return []string{"rma", "support"}
-	case "repair", "workshop", "garage":
-		return []string{"bookings", "support"}
-	case "consulting", "agency", "office":
-		return []string{"timesheets"}
-	default:
-		return nil
-	}
+	sort.Strings(codes)
+	return codes
 }
 
 // NormalizeOptionalStarterModuleCodes maps requested plugin IDs or module codes
 // to deduplicated, sorted canonical modules.code values for optional ERP apps.
 func NormalizeOptionalStarterModuleCodes(ids []string) []string {
-	if len(ids) == 0 {
+	if ids == nil {
 		return nil
 	}
 	seen := make(map[string]struct{}, len(ids))
@@ -162,12 +121,6 @@ func NormalizeOptionalStarterModuleCodes(ids []string) []string {
 	return out
 }
 
-// IsShopDefaultOn reports an optional app the shop edition ships switched on.
-func IsShopDefaultOn(m Manifest) bool {
-	_, ok := shopDefaultOnIDs[m.ID]
-	return ok
-}
-
 func CanToggleShopModule(m Manifest) bool {
 	return m.ID != "" && ShopRole(m) == ShopRoleOptional
 }
@@ -177,7 +130,7 @@ var shopShellSeedCodes = map[string]struct{}{
 	"settings": {}, "onboarding": {}, "core": {},
 }
 
-// ShopCompanyModuleSeedEnabled is true for apps a new shop should start with.
+// Company rows for optional apps would mask the workspace setting.
 func ShopCompanyModuleSeedEnabled(moduleCode string) bool {
 	code := ModuleCodeFor(PluginIDForModuleCode(moduleCode))
 	if code == "" {
@@ -186,19 +139,7 @@ func ShopCompanyModuleSeedEnabled(moduleCode string) bool {
 	if _, ok := shopShellSeedCodes[code]; ok {
 		return true
 	}
-	return ShopModuleEnabledByDefault(Manifest{ID: PluginIDForModuleCode(code)})
-}
-
-// ShopTenantModuleSeedEnabled is true when a new shop's tenant-wide row for
-// moduleCode starts enabled: the apps a company is seeded with, plus the
-// checkout and platform providers. Optional apps start off tenant-wide, so a
-// company without its own row inherits "off" until the owner or a platform
-// admin turns the app on.
-func ShopTenantModuleSeedEnabled(moduleCode string) bool {
-	if ShopCompanyModuleSeedEnabled(moduleCode) {
-		return true
-	}
-	return ShopRole(Manifest{ID: PluginIDForModuleCode(moduleCode)}) == ShopRoleProvider
+	return IsEssentialShopModule(Manifest{ID: PluginIDForModuleCode(code)})
 }
 
 // ShopCompanySeedEnabledModuleCodes lists modules.code values seeded enabled for a new company.
@@ -216,9 +157,6 @@ func ShopCompanySeedEnabledModuleCodes() []string {
 		codes = append(codes, code)
 	}
 	for id := range shopEssentialIDs {
-		add(ModuleCodeFor(id))
-	}
-	for id := range shopDefaultOnIDs {
 		add(ModuleCodeFor(id))
 	}
 	for code := range shopShellSeedCodes {
@@ -253,9 +191,6 @@ func (h *Host) IsModuleEnabled(ctx context.Context, reader EnablementReader, ten
 	if err != nil {
 		return false, err
 	}
-	if tenant.IsSystemTenant(tenantID) {
-		return ShopModuleEnabledForSystemTenant(m, defaults), nil
-	}
 	return ShopModuleEnabledForTenant(m, defaults), nil
 }
 
@@ -272,9 +207,6 @@ func (h *Host) ValidateCompanyModules(stored map[string]bool, overrideID string,
 		if id == overrideID {
 			return enabled
 		}
-		if value, found := stored[id]; found {
-			return value
-		}
-		return ShopModuleEnabledByDefault(m)
+		return ShopModuleEnabledForTenant(m, stored)
 	})
 }

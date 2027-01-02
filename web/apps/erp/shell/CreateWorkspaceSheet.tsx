@@ -42,9 +42,11 @@ import {
 import {
   CreateWorkspaceModulesSection,
   sendInitialWorkspaceInvites,
-  starterModulesForIndustry,
+  STARTER_OPTIONAL_MODULES,
   type InitialTeamInvite,
 } from './CreateWorkspaceModulesSection';
+
+const DEFAULT_MODULE_IDS = STARTER_OPTIONAL_MODULES.map((mod) => mod.id);
 
 /**
  * Slide-over dialog sheet for provisioning a new company ERP workspace.
@@ -78,8 +80,8 @@ export function CreateWorkspaceSheet({
   const [country, setCountry] = useState('');
   const [currency, setCurrency] = useState('');
   const [timezone, setTimezone] = useState('');
-  const [selectedModules, setSelectedModules] = useState<string[]>([]);
-  const [modulesCustomized, setModulesCustomized] = useState(false);
+  const [selectedModules, setSelectedModules] = useState<readonly string[]>(DEFAULT_MODULE_IDS);
+  const modulesCustomized = selectedModules.length !== DEFAULT_MODULE_IDS.length;
   const [invites, setInvites] = useState<readonly InitialTeamInvite[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,8 +97,7 @@ export function CreateWorkspaceSheet({
     setCountry('');
     setCurrency('');
     setTimezone('');
-    setSelectedModules([]);
-    setModulesCustomized(false);
+    setSelectedModules(DEFAULT_MODULE_IDS);
     setInvites([]);
     setError(null);
     setConfirmCancel(false);
@@ -105,8 +106,6 @@ export function CreateWorkspaceSheet({
 
   const selectIndustryPreset = useCallback((nextIndustry: string) => {
     setIndustry(nextIndustry);
-    setSelectedModules(starterModulesForIndustry(nextIndustry));
-    setModulesCustomized(false);
     setConfirmCancel(false);
   }, []);
 
@@ -114,7 +113,6 @@ export function CreateWorkspaceSheet({
     setSelectedModules((prev) =>
       prev.includes(moduleId) ? prev.filter((id) => id !== moduleId) : [...prev, moduleId],
     );
-    setModulesCustomized(true);
     setConfirmCancel(false);
   }, []);
 
@@ -549,7 +547,7 @@ export function CreateWorkspaceSheet({
           <div className="flex flex-col" {...dialogTabPanelProps(formId, 'team')}>
             <SheetSection
               title="Business model"
-              description="Optional preset that shapes starter workflows and module defaults."
+              description="Choose a preset for your starter workflows. Your module selections stay the same."
             >
               <PillChoiceGroup
                 aria-label="Business model"

@@ -12,16 +12,17 @@ import (
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 )
 
-func TestInsertNullCompanyTenantModulesSQL(t *testing.T) {
-	core := insertNullCompanyTenantModulesSQL("m.is_core = true AND m.deleted_at IS NULL", false)
-	if !strings.Contains(core, "NOT (m.code = ANY($3::text[])), 'active', 'included'") || !strings.Contains(core, "company_id") {
-		t.Fatalf("core seed must start the off-list modules disabled: %s", core)
+func TestTenantModuleSeedsPreserveExistingChoices(t *testing.T) {
+	for _, query := range []string{seedCoreTenantModulesSQL, seedOptionalTenantModulesSQL} {
+		if !strings.Contains(query, "NOT EXISTS") || !strings.Contains(query, "tm.deleted_at IS NULL") {
+			t.Fatalf("seed must keep live module rows: %s", query)
+		}
 	}
-	if strings.Contains(core, "company_id IS NULL") {
-		t.Fatal("core seed should not require a null company row")
+	if strings.Contains(seedCoreTenantModulesSQL, "company_id IS NULL") {
+		t.Fatal("core seed must respect company rows")
 	}
-	if !strings.Contains(insertNullCompanyTenantModulesSQL("m.is_core", true), "company_id IS NULL") {
-		t.Fatal("matchNullCompany must restrict the existence check to tenant-wide rows")
+	if !strings.Contains(seedOptionalTenantModulesSQL, "tm.company_id IS NULL") {
+		t.Fatal("the workspace selection must also apply to companies without overrides")
 	}
 }
 
@@ -45,40 +46,22 @@ func (m *planMockPool) Query(ctx context.Context, sql string, args ...any) (pgx.
 	return nil, nil
 }
 
-type codeRows struct {
-	pgx.Rows
-	codes []string
-	i     int
-}
-
-func (r *codeRows) Next() bool { r.i++; return r.i <= len(r.codes) }
-func (r *codeRows) Scan(dest ...any) error {
-	*(dest[0].(*string)) = r.codes[r.i-1]
-	return nil
-}
-func (r *codeRows) Close()     {}
-func (r *codeRows) Err() error { return nil }
-
-func TestSeedCoreTenantModulesStartsOptionalAppsOff(t *testing.T) {
-	var args []any
+func TestSeedCoreTenantModulesStartsActiveModulesOn(t *testing.T) {
+	var query string
 	repo := &PostgresRepository{RepoBase: postgres.RepoBase{Pool: &planMockPool{
-		queryFunc: func(context.Context, string, ...any) (pgx.Rows, error) {
-			return &codeRows{codes: []string{"pos", "hr", "accounting", "auth", "ai", "loyalty", "giftcards", "promotions", "budgeting"}}, nil
-		},
-		execFunc: func(_ context.Context, _ string, values ...any) (pgconn.CommandTag, error) {
-			args = append([]any{}, values...)
+		execFunc: func(_ context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+			query = sql
+			if len(args) != 2 || args[0] != "tenant-1" || args[1] != "user-1" {
+				t.Fatalf("unexpected seed parameters: %#v", args)
+			}
 			return pgconn.NewCommandTag("INSERT 9"), nil
 		},
 	}}}
-	if err := repo.SeedCoreTenantModules(context.Background(), "tenant-1", "user-1"); err != nil {
+	if err := repo.SeedCoreTenantModules(t.Context(), "tenant-1", "user-1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(args) != 3 {
-		t.Fatalf("expected tenant, actor, off codes, got %#v", args)
-	}
-	off := strings.Join(args[2].([]string), ",")
-	if off != "loyalty,giftcards,promotions,budgeting" {
-		t.Fatalf("off codes = %q, want only the optional apps", off)
+	if !strings.Contains(query, "true AS enabled") || !strings.Contains(query, "COALESCE(m.is_active, true)") {
+		t.Fatalf("core seed must enable active modules: %s", query)
 	}
 }
 

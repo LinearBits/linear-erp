@@ -63,18 +63,14 @@ func packTestHost(t *testing.T) *pluginkit.Host {
 	return host
 }
 
-func onlyEnabled(ids ...string) *mockEnablementReader {
+func packAppDisabled(id string) *mockEnablementReader {
 	return &mockEnablementReader{enabledPluginsFunc: func(context.Context, string) (map[string]bool, error) {
-		out := map[string]bool{}
-		for _, id := range ids {
-			out[id] = true
-		}
-		return out, nil
+		return map[string]bool{id: false}, nil
 	}}
 }
 
 func TestPluginsHandler_ListPacks(t *testing.T) {
-	handler := newPluginsHandler(packTestHost(t), onlyEnabled("loyalty"), nil, nil, testAuthz)
+	handler := newPluginsHandler(packTestHost(t), &mockEnablementReader{}, nil, nil, testAuthz)
 	r := chi.NewRouter()
 	r.Route("/plugins", handler.Mount)
 	req := httptest.NewRequest(http.MethodGet, "/plugins/packs", nil)
@@ -100,10 +96,7 @@ func TestPluginsHandler_ListPacks(t *testing.T) {
 			t.Fatalf("pack %s lists no apps or bundles", p.ID)
 		}
 		for _, a := range p.Apps {
-			// Default apps and providers are on already; the reader turns on loyalty.
-			m := pluginkit.Manifest{ID: a.ID}
-			want := a.ID == "loyalty" || pluginkit.ShopModuleEnabledByDefault(m) || pluginkit.IsShopProvider(m)
-			if a.Enabled != want || a.Title != "App "+a.ID {
+			if !a.Enabled || a.Title != "App "+a.ID {
 				t.Fatalf("pack %s app %+v", p.ID, a)
 			}
 		}
@@ -113,7 +106,7 @@ func TestPluginsHandler_ListPacks(t *testing.T) {
 // Applying needs a company, an administrator and a pack that exists; those
 // are refused before anything changes.
 func TestPluginsHandler_ApplyPackRefusals(t *testing.T) {
-	handler := newPluginsHandler(packTestHost(t), onlyEnabled(), &mockPool{}, nil, testAuthz)
+	handler := newPluginsHandler(packTestHost(t), &mockEnablementReader{}, &mockPool{}, nil, testAuthz)
 	r := chi.NewRouter()
 	r.Route("/plugins", handler.Mount)
 	for name, tc := range map[string]struct {
@@ -143,13 +136,13 @@ func TestPluginsHandler_ApplyPackBundle(t *testing.T) {
 	// An optional app owns the kind here, so it can be off.
 	sales := &fakeInstaller{manifest: pluginkit.Manifest{ID: "loyalty", Title: "Loyalty"}, kind: industrypacks.KindReceiptTemplate,
 		outcome: industrypacks.Outcome{Status: industrypacks.StatusApplied}}
-	handler := newPluginsHandler(packTestHost(t), onlyEnabled("loyalty"), nil, nil, testAuthz).withModules([]Module{sales})
+	handler := newPluginsHandler(packTestHost(t), &mockEnablementReader{}, nil, nil, testAuthz).withModules([]Module{sales})
 
 	got, err := handler.applyPackBundle(ctx, "t1", bundle, "ar")
 	if err != nil || got.Status != industrypacks.StatusApplied || len(sales.installed) != 1 {
 		t.Fatalf("installed = %+v, %v (%v)", got, err, sales.installed)
 	}
-	off := newPluginsHandler(packTestHost(t), onlyEnabled(), nil, nil, testAuthz).withModules([]Module{sales})
+	off := newPluginsHandler(packTestHost(t), packAppDisabled("loyalty"), nil, nil, testAuthz).withModules([]Module{sales})
 	if got, err := off.applyPackBundle(ctx, "t1", bundle, ""); err != nil || got.Status != industrypacks.StatusSkipped || got.Reason != "the App loyalty app is off" {
 		t.Fatalf("sales off = %+v, %v", got, err)
 	}
@@ -177,12 +170,12 @@ func TestPluginsHandler_ApplyPackBundleNeedsItsApp(t *testing.T) {
 	rules := &fakeInstaller{manifest: workflow, kind: industrypacks.KindLogic, app: "promotions",
 		outcome: industrypacks.Outcome{Status: industrypacks.StatusApplied}}
 
-	off := newPluginsHandler(packTestHost(t), onlyEnabled(), nil, nil, testAuthz).withModules([]Module{rules})
+	off := newPluginsHandler(packTestHost(t), packAppDisabled("promotions"), nil, nil, testAuthz).withModules([]Module{rules})
 	if got, err := off.applyPackBundle(ctx, "t1", bundle, ""); err != nil || got.Status != industrypacks.StatusSkipped ||
 		got.Reason != "the App promotions app is off" || len(rules.installed) != 0 {
 		t.Fatalf("promotions off = %+v, %v (installed %v)", got, err, rules.installed)
 	}
-	on := newPluginsHandler(packTestHost(t), onlyEnabled("promotions"), nil, nil, testAuthz).withModules([]Module{rules})
+	on := newPluginsHandler(packTestHost(t), &mockEnablementReader{}, nil, nil, testAuthz).withModules([]Module{rules})
 	if got, err := on.applyPackBundle(ctx, "t1", bundle, ""); err != nil || got.Status != industrypacks.StatusApplied {
 		t.Fatalf("promotions on = %+v, %v", got, err)
 	}
@@ -209,7 +202,7 @@ func TestPluginsHandler_ApplyPackReportsFailures(t *testing.T) {
 		outcome: industrypacks.Outcome{Status: industrypacks.StatusApplied}}
 	rules := &fakeInstaller{manifest: workflow, kind: industrypacks.KindLogic, err: errors.New("connection reset")}
 	flows := &fakeInstaller{manifest: workflow, kind: industrypacks.KindWorkflow, outcome: industrypacks.Outcome{Status: industrypacks.StatusApplied}}
-	handler := newPluginsHandler(packTestHost(t), onlyEnabled("promotions", "loyalty"), pool, nil, testAuthz).
+	handler := newPluginsHandler(packTestHost(t), &mockEnablementReader{}, pool, nil, testAuthz).
 		withModules([]Module{sales, rules, flows})
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "tenant_admin"})
 	catalog := industrypacks.All()

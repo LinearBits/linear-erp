@@ -215,9 +215,6 @@ func (h *pluginsHandler) setPluginState(ctx context.Context, tenantID, id string
 			return fmt.Errorf("lookup tenant module: %w", rowErr)
 		}
 
-		// The effective old state honours ShopModuleEnabledByDefault when no row
-		// exists — matching Host.IsModuleEnabled so a bare flip turns an
-		// optional app ON (not off) and never silently no-ops.
 		effectiveOld := pluginkit.ShopModuleEnabledByDefault(m)
 		if rowErr == nil {
 			effectiveOld = rowEnabled

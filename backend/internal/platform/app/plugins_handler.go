@@ -109,8 +109,6 @@ func (h *pluginsHandler) handleList(w http.ResponseWriter, r *http.Request) {
 			platformhttp.RespondError(w, r, err)
 			return
 		}
-		// Surface the effective default so the catalogue matches Host.IsEnabled
-		// (promoted/scaffold/planned stay opt-in even if Spec still sets true).
 		m.EnabledByDefault = pluginkit.ShopModuleEnabledByDefault(m)
 		m.Core = pluginkit.IsEssentialShopModule(m)
 		_, inPlan := planModules[pluginkit.ModuleCodeFor(m.ID)]
@@ -137,22 +135,8 @@ func prospectivePredicate(host *pluginkit.Host, stored map[string]bool, override
 		if !ok {
 			return false
 		}
-		if IsEssentialOrProvider(m) {
-			return true
-		}
-		// An empty stored map means "no explicit configuration": fall back to
-		// the shop effective default, matching Host.IsModuleEnabled.
-		if len(stored) > 0 {
-			if v, present := stored[pluginID]; present {
-				return v
-			}
-		}
-		return pluginkit.ShopModuleEnabledByDefault(m)
+		return pluginkit.ShopModuleEnabledForTenant(m, stored)
 	}
-}
-
-func IsEssentialOrProvider(m pluginkit.Manifest) bool {
-	return pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m)
 }
 
 // Mount registers the catalogue routes under the parent group.

@@ -378,17 +378,8 @@ func (r *Runtime) listEnabledTenantModulesBatch(ctx context.Context, tenantIDs [
 	}
 	manifests := pluginkit.DefaultRegistry().All()
 	for tid, switches := range stored {
-		isSystem := tenant.IsSystemTenant(tid)
 		for _, m := range manifests {
-			on, found := switches[m.ID]
-			if !found {
-				if isSystem {
-					on = true
-				} else {
-					on = pluginkit.ShopModuleEnabledByDefault(m)
-				}
-			}
-			if on || pluginkit.IsEssentialShopModule(m) || pluginkit.IsShopProvider(m) {
+			if pluginkit.ShopModuleEnabledForTenant(m, switches) {
 				out[tid] = append(out[tid], pluginkit.ModuleCodeFor(m.ID))
 			}
 		}
