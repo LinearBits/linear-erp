@@ -8,6 +8,8 @@ import {
   SearchIcon,
 } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton, TextInput, useToast } from '@linearbits/sdk/ui';
+import { writeTextToClipboard } from '@erp/components/CopyButton';
+import { collectPages } from '@erp/kit/collectPages';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney, formatTime } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
@@ -71,26 +73,24 @@ export function RecentShiftSalesDrawer({
   const [giftPreview, setGiftPreview] = useState<ShareableReceipt | null>(null);
   const [sharingBusy, setSharingBusy] = useState(false);
 
-  const sales = useErpResource(
-    sessionId ? `pos:shift-sales:${sessionId}` : null,
-    (signal) =>
-      listEntities('Sale', {
-        filter: { session_id: sessionId },
-        sort: '-created_at',
-        size: 50,
-        fields: [
-          'id',
-          'invoice_number',
-          'sale_number',
-          'customer_name',
-          'total',
-          'status',
-          'payment_method',
-          'created_at',
-          'items',
-        ],
-        signal,
-      }),
+  const sales = useErpResource(sessionId ? `pos:shift-sales:${sessionId}` : null, (signal) =>
+    listEntities('Sale', {
+      filter: { session_id: sessionId },
+      sort: '-created_at',
+      size: 50,
+      fields: [
+        'id',
+        'invoice_number',
+        'sale_number',
+        'customer_name',
+        'total',
+        'status',
+        'payment_method',
+        'created_at',
+        'items',
+      ],
+      signal,
+    }),
   );
 
   const filtered = useMemo(() => {
@@ -114,28 +114,42 @@ export function RecentShiftSalesDrawer({
 
   const money = (n: number) => formatMoney(n, currency || undefined);
 
-  const loadShareable = async (sale: ErpRecord): Promise<ShareableReceipt> => {
-    const saleId = String(sale.id ?? '');
-    const inlineItems = Array.isArray(sale['items']) ? (sale['items'] as ErpRecord[]) : null;
-    const items =
-      inlineItems && inlineItems.length > 0
-        ? inlineItems
-        : (
-            await listEntities('SaleItem', {
-              filter: { sale_id: saleId },
-              size: 50,
-              fields: ['product_name', 'quantity', 'unit_price', 'total', 'line_total'],
-            })
-          ).items;
-    return shareableFromSale(sale, items, company?.name || 'Receipt', currency);
-  };
+  const saleId = String(selected?.id ?? '');
+  const inline =
+    Array.isArray(selected?.['items']) && selected['items'].length
+      ? (selected['items'] as ErpRecord[])
+      : undefined;
+  const lines = useErpResource(saleId && !inline ? `pos:receipt-items:${saleId}` : null, (signal) =>
+    collectPages(
+      (page, size, counted) =>
+        listEntities('SaleItem', {
+          filter: { sale_id: saleId },
+          fields: ['product_name', 'quantity', 'unit_price', 'total', 'line_total'],
+          page,
+          size,
+          signal,
+          countMode: counted ? 'exact' : 'pending',
+        }),
+      { inFlight: 3, maxRequests: 25 },
+    ),
+  );
+  const failed = !inline && Boolean(lines.error || lines.data?.truncated);
+  const items = inline ?? (failed ? undefined : lines.data?.items);
+  const receipt = useMemo(
+    () =>
+      selected && items
+        ? shareableFromSale(selected, items, company?.name || 'Receipt', currency)
+        : null,
+    [selected, items, company?.name, currency],
+  );
 
-  const copyShare = async (sale: ErpRecord) => {
+  const copyShare = async () => {
+    if (!receipt) return;
     setSharingBusy(true);
     try {
-      const data = await loadShareable(sale);
-      await navigator.clipboard?.writeText(buildReceiptShareText(data));
-      toast.push('Digital receipt copied to clipboard', 'success');
+      const copied = await writeTextToClipboard(buildReceiptShareText(receipt));
+      if (copied) toast.push('Digital receipt copied to clipboard', 'success');
+      else toast.push('Could not copy receipt text.', 'warn');
     } catch {
       toast.push('Could not copy receipt text.', 'warn');
     } finally {
@@ -143,27 +157,16 @@ export function RecentShiftSalesDrawer({
     }
   };
 
-  const openWhatsapp = async (sale: ErpRecord) => {
-    setSharingBusy(true);
+  const openWhatsapp = () => {
+    if (!receipt) return;
     try {
-      const data = await loadShareable(sale);
-      window.open(whatsappShareUrl(buildReceiptShareText(data)), '_blank', 'noopener,noreferrer');
+      window.open(
+        whatsappShareUrl(buildReceiptShareText(receipt)),
+        '_blank',
+        'noopener,noreferrer',
+      );
     } catch {
       toast.push('Could not prepare WhatsApp receipt.', 'warn');
-    } finally {
-      setSharingBusy(false);
-    }
-  };
-
-  const openGiftReceipt = async (sale: ErpRecord) => {
-    setSharingBusy(true);
-    try {
-      const data = await loadShareable(sale);
-      setGiftPreview(data);
-    } catch {
-      toast.push('Could not build gift receipt.', 'warn');
-    } finally {
-      setSharingBusy(false);
     }
   };
 
@@ -172,7 +175,11 @@ export function RecentShiftSalesDrawer({
       open
       size={selected ? 'xl' : 'md'}
       onClose={onClose}
-      title={selected ? `Receipt · ${String(selected['invoice_number'] ?? selected['sale_number'] ?? '')}` : 'Recent shift sales'}
+      title={
+        selected
+          ? `Receipt · ${String(selected['invoice_number'] ?? selected['sale_number'] ?? '')}`
+          : 'Recent shift sales'
+      }
       subtitle={
         selected
           ? `${formatTime(selected['created_at'])} · ${money(Number(selected['total']) || 0)}`
@@ -221,7 +228,12 @@ export function RecentShiftSalesDrawer({
                 </span>
                 <StatusChip option={saleStatusOption(selected['status'])} />
               </div>
-              <dl className={cn(chromeText.sm, 'mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5')}>
+              <dl
+                className={cn(
+                  chromeText.sm,
+                  'mt-3 mb-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5',
+                )}
+              >
                 <dt className="text-ink3">Customer</dt>
                 <dd className="m-0 text-end text-ink">
                   {String(selected['customer_name'] ?? '').trim() || 'Walk-in'}
@@ -231,9 +243,7 @@ export function RecentShiftSalesDrawer({
                 {selected['payment_method'] ? (
                   <>
                     <dt className="text-ink3">Tender</dt>
-                    <dd className="m-0 text-end text-ink2">
-                      {String(selected['payment_method'])}
-                    </dd>
+                    <dd className="m-0 text-end text-ink2">{String(selected['payment_method'])}</dd>
                   </>
                 ) : null}
                 <dt className="font-semibold text-ink">Total</dt>
@@ -243,12 +253,17 @@ export function RecentShiftSalesDrawer({
               </dl>
             </div>
             <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/50 p-2">
+              {failed && (
+                <Btn size="xs" variant="quiet" onClick={lines.reload} loading={lines.loading}>
+                  Retry receipt items
+                </Btn>
+              )}
               <Btn
                 size="xs"
                 variant="ghost"
-                loading={sharingBusy}
+                disabled={!receipt || sharingBusy}
                 icon={<GiftIcon className="size-3.5" />}
-                onClick={() => void openGiftReceipt(selected)}
+                onClick={() => setGiftPreview(receipt)}
               >
                 Gift receipt (no prices)
               </Btn>
@@ -256,17 +271,18 @@ export function RecentShiftSalesDrawer({
                 size="xs"
                 variant="ghost"
                 loading={sharingBusy}
+                disabled={!receipt}
                 icon={<CopyIcon className="size-3.5" />}
-                onClick={() => void copyShare(selected)}
+                onClick={() => void copyShare()}
               >
                 Copy text
               </Btn>
               <Btn
                 size="xs"
                 variant="ghost"
-                loading={sharingBusy}
+                disabled={!receipt || sharingBusy}
                 icon={<MessageCircleIcon className="size-3.5" />}
-                onClick={() => void openWhatsapp(selected)}
+                onClick={openWhatsapp}
               >
                 WhatsApp
               </Btn>
@@ -294,13 +310,17 @@ export function RecentShiftSalesDrawer({
             <Skeleton className="h-44 w-full" ariaLabel="Loading shift sales" />
           ) : filtered.length === 0 ? (
             <p className={cn(chromeText.xs, 'm-0 py-8 text-center text-ink3')}>
-              {query.trim() ? `No shift sales match “${query}”.` : 'No sales completed on this shift yet.'}
+              {query.trim()
+                ? `No shift sales match “${query}”.`
+                : 'No sales completed on this shift yet.'}
             </p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
               {filtered.map((sale) => {
                 const sid = String(sale.id ?? '');
-                const ref = String(sale['invoice_number'] ?? sale['sale_number'] ?? sid.slice(0, 8));
+                const ref = String(
+                  sale['invoice_number'] ?? sale['sale_number'] ?? sid.slice(0, 8),
+                );
                 const customer = String(sale['customer_name'] ?? '').trim() || 'Walk-in';
                 const total = Number(sale['total']) || 0;
                 const status = String(sale['status'] ?? 'completed');
@@ -308,6 +328,7 @@ export function RecentShiftSalesDrawer({
                   <li key={sid}>
                     <button
                       type="button"
+                      tabIndex={0}
                       onClick={() => setSelected(sale)}
                       className={cn(
                         focusRing,
