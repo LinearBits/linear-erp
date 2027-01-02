@@ -546,6 +546,7 @@ export const API_FUNCTIONS: readonly string[] = [
   'saveOnlinePayments',
   'saveOpeningBalances',
   'savePermissionPair',
+  'savePosTerminalConfig',
   'savePrivacySettings',
   'saveReportSchedule',
   'saveStockCountLines',
