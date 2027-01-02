@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  toastPush: vi.fn(),
   call: vi.fn(async () => ({
     points_earned: 150,
     points_rate: 1,
@@ -14,6 +15,10 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
+vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
+  useToast: () => ({ push: mocks.toastPush }),
+}));
 vi.mock('@erp-platform/api/client', () => ({ callErpFunction: mocks.call }));
 vi.mock('@erp/components/automationAccess', () => ({
   useAutomationAccess: () => ({ editRules: false }),
@@ -143,5 +148,32 @@ describe('PointsSimulatorSheet', () => {
       'calculateLoyaltyPoints',
       expect.objectContaining({ channel: 'invoice' }),
     );
+  });
+
+  it('handles non-numeric results safely and toasts when all channel comparisons fail', async () => {
+    mocks.call.mockResolvedValueOnce({
+      points_earned: 'not-a-number',
+      points_rate: 'bad',
+      multiplier: 'bad',
+    });
+    render(
+      <MemoryRouter>
+        <PointsSimulatorSheet open onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Customer' }), {
+      target: { value: 'c1' },
+    });
+    fireEvent.submit(
+      screen.getByRole('spinbutton', { name: 'Purchase amount' }).closest('form') as HTMLFormElement,
+    );
+    expect(await screen.findByText('0 pts')).toBeTruthy();
+    expect(screen.getByText(/Rate: 0 pts\/unit · Multiplier: 1×/)).toBeTruthy();
+
+    mocks.call.mockRejectedValue(new Error('Rules engine offline'));
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Compare channels' }));
+    });
+    expect(mocks.toastPush).toHaveBeenCalledWith('Rules engine offline', 'error');
   });
 });

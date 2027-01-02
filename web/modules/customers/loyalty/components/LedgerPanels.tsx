@@ -227,11 +227,11 @@ export function ActivityPanel({
         />
       ) : (
         <ErpGrid as="ul" min="20rem" label="Latest ledger entries">
-          {recent.map((row) => {
+          {recent.map((row, index) => {
             const value = Number(row['points']) || 0;
             return (
               <li
-                key={String(row.id)}
+                key={String(row.id ?? index)}
                 className="flex items-center gap-2 rounded-[calc(var(--radius)-2px)] py-1"
               >
                 <StatusChip option={ledgerEntryType(row)} />

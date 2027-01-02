@@ -38,8 +38,13 @@ const CHANNELS = [
   { value: 'wholesale', label: 'Wholesale' },
 ];
 
+const finiteNum = (value: unknown, fallback = 0): number => {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+};
+
 const earned = (result: SimResult) => {
-  const points = Number(result.points_earned);
+  const points = finiteNum(result.points_earned);
   return `${formatPoints(points)} ${points === 1 ? 'pt' : 'pts'}`;
 };
 
@@ -84,10 +89,10 @@ export function PointsSimulatorSheet({
       set(value);
     };
 
-  const ready = Boolean(customerId) && Number.isFinite(Number(amount)) && Number(amount) > 0;
+  const ready = Boolean(customerId.trim()) && Number.isFinite(Number(amount)) && Number(amount) > 0;
   const quote = (source: string) =>
     callErpFunction<SimResult>('calculateLoyaltyPoints', {
-      customer_id: customerId,
+      customer_id: customerId.trim(),
       amount,
       channel: source,
     });
@@ -117,6 +122,12 @@ export function PointsSimulatorSheet({
     setComparison(next);
     setResult(next[CHANNELS.findIndex((source) => source.value === channel)] ?? null);
     setBusy(false);
+    const rejected = answers.find(
+      (answer): answer is PromiseRejectedResult => answer.status === 'rejected',
+    );
+    if (rejected && next.every((item) => item === null)) {
+      toast.push(errorText(rejected.reason, 'Points comparison failed.'), 'error');
+    }
   };
   const channelLabel = CHANNELS.find((source) => source.value === channel)?.label;
   const balances =
@@ -215,8 +226,8 @@ export function PointsSimulatorSheet({
               </div>
               <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{earned(result)}</p>
               <p className={cn(chromeText.xs, 'mt-1 text-ink3')}>
-                Rate: {formatPoints(Number(result.points_rate ?? 0))} pts/unit · Multiplier:{' '}
-                {formatPoints(Number(result.multiplier ?? 1))}×
+                Rate: {formatPoints(finiteNum(result.points_rate, 0))} pts/unit · Multiplier:{' '}
+                {formatPoints(finiteNum(result.multiplier, 1))}×
               </p>
               {balances && (
                 <p className={cn(chromeText.sm, 'mt-2 text-ink2')}>Projected balance: {balances}</p>

@@ -85,6 +85,16 @@ export function AdjustPointsSheet({
     if (failedTries > 0) focusFirstInvalid(formRef.current);
   }, [failedTries]);
 
+  useEffect(() => {
+    if (open) return;
+    const fresh = adjustDraft(initialCustomer);
+    attemptKey.current = null;
+    setStart(fresh);
+    setDraft(fresh);
+    setInvalid(null);
+    setError(null);
+  }, [initialCustomer, open]);
+
   const edit = (patch: Partial<AdjustDraft>) => {
     setDraft((now) => ({ ...now, ...patch }));
     setError(null);
@@ -173,105 +183,114 @@ export function AdjustPointsSheet({
         }
       >
         <ErpStack as="form" id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
-          <Segments<AdjustDraft['kind']>
-            label="Direction"
-            value={kind}
-            onChange={(next) => edit({ kind: next })}
-            options={[
-              { value: 'award', label: 'Give points' },
-              { value: 'take-back', label: 'Take points back' },
-            ]}
-          />
-          <Field label="Customer" required error={fieldError('customer')}>
-            <RefPicker
-              entity="Customer"
-              name="customer_id"
-              label="Customer"
-              value={customerId}
-              onChange={(id) => edit({ customerId: id })}
-              required
+          <fieldset disabled={saving} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+            <Segments<AdjustDraft['kind']>
+              label="Direction"
+              value={kind}
+              onChange={(next) => edit({ kind: next })}
+              options={[
+                { value: 'award', label: 'Give points' },
+                { value: 'take-back', label: 'Take points back' },
+              ]}
             />
-          </Field>
-          {customerId && balanceError ? (
-            <LoadFailed quiet what="their balance" error={balanceError} onRetry={balance.reload} />
-          ) : customerId ? (
-            <p className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
-              {balance.loading && balance.data === undefined
-                ? 'Reading their balance…'
-                : current === null
-                  ? 'Not enrolled yet: giving points opens their account.'
-                  : `Holds ${formatPoints(current)} ${current === 1 ? 'point' : 'points'}${after !== null && amount > 0 ? ` · ${formatPoints(after)} after this` : ''}`}
-            </p>
-          ) : null}
-          {kind === 'take-back' &&
-            !balance.loading &&
-            !balanceError &&
-            current !== null &&
-            current >= 1 && (
-              <Btn
-                variant="quiet"
-                size="xs"
-                onClick={() => edit({ points: String(Math.floor(current)) })}
-              >
-                Use available whole points
-              </Btn>
-            )}
-          <Field
-            label="Points"
-            required
-            afterLabel={<SyntaxClauseChip>{kind === 'award' ? '+pts' : '−pts'}</SyntaxClauseChip>}
-            error={fieldError('points')}
-            quickFill={
-              <QuickFillChips
-                label="Point presets"
-                activeValue={points}
-                onPick={(value) => edit({ points: value })}
-                options={['10', '25', '50', '100', '250', '500'].map((val) => ({
-                  label: val,
-                  value: val,
-                }))}
+            <Field label="Customer" required error={fieldError('customer')}>
+              <RefPicker
+                entity="Customer"
+                name="customer_id"
+                label="Customer"
+                value={customerId}
+                onChange={(id) => edit({ customerId: id })}
+                required
               />
-            }
-          >
-            <TextInput
-              placeholder="100"
-              type="number"
-              inputMode="numeric"
-              min="1"
-              step="1"
-              value={points}
-              onChange={(e) => edit({ points: e.target.value })}
-            />
-          </Field>
-          <div className="flex flex-col gap-1">
-            <span
-              id="adjust-points-why-label"
-              className={cn(chromeText.xs, 'font-medium text-ink2')}
-            >
-              Why
-            </span>
-            <PillChoiceGroup
-              aria-labelledby="adjust-points-why-label"
-              value={reason}
-              onChange={(value) => edit({ reason: value })}
-              showIndicator={false}
-              options={ADJUST_REASONS.map((r) => ({ value: r.value, label: r.label }))}
-            />
-            {fieldError('reason') ? (
-              <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                {fieldError('reason')}
+            </Field>
+            {customerId && balanceError ? (
+              <LoadFailed
+                quiet
+                what="their balance"
+                error={balanceError}
+                onRetry={balance.reload}
+              />
+            ) : customerId ? (
+              <p className={cn(chromeText.xs, 'text-ink3')} aria-live="polite">
+                {balance.loading && balance.data === undefined
+                  ? 'Reading their balance…'
+                  : current === null
+                    ? 'Not enrolled yet: giving points opens their account.'
+                    : `Holds ${formatPoints(current)} ${current === 1 ? 'point' : 'points'}${after !== null && amount > 0 ? ` · ${formatPoints(after)} after this` : ''}`}
               </p>
             ) : null}
-          </div>
-          <Field label="Reference" hint="Optional: a ticket or case number the entry points to.">
-            <TextInput
-              placeholder="Receipt 1042"
-              value={reference}
-              maxLength={60}
-              autoComplete="off"
-              onChange={(e) => edit({ reference: e.target.value })}
-            />
-          </Field>
+            {kind === 'take-back' &&
+              !balance.loading &&
+              !balanceError &&
+              current !== null &&
+              current >= 1 && (
+                <Btn
+                  variant="quiet"
+                  size="xs"
+                  disabled={saving}
+                  onClick={() => edit({ points: String(Math.floor(current)) })}
+                >
+                  Use available whole points
+                </Btn>
+              )}
+            <Field label="Points"
+              required
+              afterLabel={<SyntaxClauseChip>{kind === 'award' ? '+pts' : '−pts'}</SyntaxClauseChip>}
+              error={fieldError('points')}
+              quickFill={
+                <QuickFillChips
+                  label="Point presets"
+                  activeValue={points}
+                  onPick={(value) => edit({ points: value })}
+                  options={['10', '25', '50', '100', '250', '500'].map((val) => ({
+                    label: val,
+                    value: val,
+                  }))}
+                />
+              }
+            >
+              <TextInput
+                placeholder="100"
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                disabled={saving}
+                value={points}
+                onChange={(e) => edit({ points: e.target.value })}
+              />
+            </Field>
+            <div className="flex flex-col gap-1">
+              <span
+                id="adjust-points-why-label"
+                className={cn(chromeText.xs, 'font-medium text-ink2')}
+              >
+                Why
+              </span>
+              <PillChoiceGroup
+                aria-labelledby="adjust-points-why-label"
+                value={reason}
+                onChange={(value) => edit({ reason: value })}
+                showIndicator={false}
+                options={ADJUST_REASONS.map((r) => ({ value: r.value, label: r.label }))}
+              />
+              {fieldError('reason') ? (
+                <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                  {fieldError('reason')}
+                </p>
+              ) : null}
+            </div>
+            <Field label="Reference" hint="Optional: a ticket or case number the entry points to.">
+              <TextInput
+                placeholder="Receipt 1042"
+                disabled={saving}
+                value={reference}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(e) => edit({ reference: e.target.value })}
+              />
+            </Field>
+          </fieldset>
           {error && <ErpFormError>{error}</ErpFormError>}
         </ErpStack>
       </Sheet>

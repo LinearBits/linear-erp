@@ -18,25 +18,37 @@ import (
 // mockLoyaltyService satisfies loyaltytypes.Service for handler tests.
 type mockLoyaltyService struct {
 	crud.Service
-	awardCalled bool
-	takeBack    float64
+	awardCalled  bool
+	takeBack     float64
+	lastCustomer string
+	lastRefType  string
+	lastRefID    string
 }
 
 func (m *mockLoyaltyService) Ledgers() crud.Service { return m }
 
-func (m *mockLoyaltyService) AwardPoints(_ context.Context, _, _ string, _ float64, _, _ string) error {
+func (m *mockLoyaltyService) AwardPoints(_ context.Context, _, customerID string, _ float64, refType, refID string) error {
 	m.awardCalled = true
+	m.lastCustomer = customerID
+	m.lastRefType = refType
+	m.lastRefID = refID
 	return nil
 }
 
-func (m *mockLoyaltyService) RedeemPoints(_ context.Context, _, _ string, _ float64, _, _ string) error {
+func (m *mockLoyaltyService) RedeemPoints(_ context.Context, _, customerID string, _ float64, refType, refID string) error {
+	m.lastCustomer = customerID
+	m.lastRefType = refType
+	m.lastRefID = refID
 	return nil
 }
 
 func (m *mockLoyaltyService) MoveToTier(context.Context, string, string, string) error { return nil }
 
-func (m *mockLoyaltyService) TakeBackPoints(_ context.Context, _, _ string, points float64, _, _ string) error {
+func (m *mockLoyaltyService) TakeBackPoints(_ context.Context, _, customerID string, points float64, refType, refID string) error {
 	m.takeBack = points
+	m.lastCustomer = customerID
+	m.lastRefType = refType
+	m.lastRefID = refID
 	return nil
 }
 
@@ -64,7 +76,8 @@ func (m *mockLoyaltyService) RestoreReturnPoints(_ context.Context, _, _, _, _ s
 	return 0, nil
 }
 
-func (m *mockLoyaltyService) GetBalance(_ context.Context, _, _ string) (*loyaltytypes.LoyaltyAccount, error) {
+func (m *mockLoyaltyService) GetBalance(_ context.Context, _, customerID string) (*loyaltytypes.LoyaltyAccount, error) {
+	m.lastCustomer = customerID
 	return &loyaltytypes.LoyaltyAccount{}, nil
 }
 
@@ -180,6 +193,46 @@ func TestHandleTakeBackPoints(t *testing.T) {
 	} {
 		if svc, code := post(body); code != http.StatusBadRequest || svc.takeBack != 0 {
 			t.Errorf("%s: status %d, took %v; want 400 and no call", body, code, svc.takeBack)
+		}
+	}
+}
+
+func TestRoutesTrimIdentifiersAndRejectWhitespace(t *testing.T) {
+	svc := &mockLoyaltyService{}
+	router := loyaltyRouter(svc)
+
+	req := httptest.NewRequest(http.MethodGet, "/loyalty/points/%20%20%20", nil).WithContext(testutil.AdminContext(t))
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest || svc.lastCustomer != "" {
+		t.Fatalf("whitespace balance path: status %d customer=%q", w.Code, svc.lastCustomer)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/loyalty/points/%20cust-9%20", nil).WithContext(testutil.AdminContext(t))
+	w = httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	if w.Code != http.StatusOK || svc.lastCustomer != "cust-9" {
+		t.Fatalf("trimmed balance path: status %d customer=%q", w.Code, svc.lastCustomer)
+	}
+
+	for _, path := range []string{"/loyalty/award", "/loyalty/redeem", "/loyalty/take-back"} {
+		bad := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"customer_id":"   ","points":10,"reference_type":"manual","reference_id":"r1"}`))
+		bad.Header.Set("Content-Type", "application/json")
+		bad = bad.WithContext(testutil.AdminContext(t))
+		bw := httptest.NewRecorder()
+		router.ServeHTTP(bw, bad)
+		if bw.Code != http.StatusBadRequest {
+			t.Fatalf("%s blank customer_id: status %d, want 400", path, bw.Code)
+		}
+
+		goodSvc := &mockLoyaltyService{}
+		good := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"customer_id":" c1 ","points":10,"reference_type":" goodwill ","reference_id":" ref-1 "}`))
+		good.Header.Set("Content-Type", "application/json")
+		good = good.WithContext(testutil.AdminContext(t))
+		gw := httptest.NewRecorder()
+		loyaltyRouter(goodSvc).ServeHTTP(gw, good)
+		if gw.Code != http.StatusOK || goodSvc.lastCustomer != "c1" || goodSvc.lastRefType != "goodwill" || goodSvc.lastRefID != "ref-1" {
+			t.Fatalf("%s trimmed request: status %d got (%q,%q,%q)", path, gw.Code, goodSvc.lastCustomer, goodSvc.lastRefType, goodSvc.lastRefID)
 		}
 	}
 }

@@ -23,7 +23,12 @@ const VIEWS: readonly ViewToggleOption<MembersView>[] = [
 ];
 const VIEW_MODES = VIEWS.map((view) => view.value);
 
-const pointsOf = (account: ErpRecord, key: string) => Number(account[key]) || 0;
+const pointsOf = (account: ErpRecord, key: string) => {
+  const n = Number(account[key]);
+  return Number.isFinite(n) ? n : 0;
+};
+const customerIdOf = (account: ErpRecord) => String(account['customer_id'] ?? '').trim();
+const tierLabelOf = (account: ErpRecord) => String(account['tier'] ?? '').trim() || 'No tier';
 
 function memberColumns(
   leaders: readonly ErpRecord[],
@@ -53,7 +58,7 @@ function memberColumns(
     {
       key: 'tier',
       header: 'Tier',
-      render: (account) => String(account['tier'] ?? '') || 'No tier',
+      render: tierLabelOf,
     },
     { key: 'total_earned', header: 'Earned', align: 'right', render: pts('total_earned') },
     { key: 'total_redeemed', header: 'Redeemed', align: 'right', render: pts('total_redeemed') },
@@ -91,7 +96,7 @@ export function TopMembersPanel({
   const [view, setView] = useViewMode<MembersView>(VIEW_MODES, 'ranked', 'members');
   const names = useRefLabels(CUSTOMER_REF, leaders);
   const nameOf = useCallback(
-    (account: ErpRecord) => names.get(String(account['customer_id'] ?? '')) ?? 'Customer',
+    (account: ErpRecord) => names.get(customerIdOf(account)) ?? 'Customer',
     [names],
   );
   const columns = useMemo(
@@ -150,48 +155,57 @@ export function TopMembersPanel({
           columns={columns}
           rows={leaders}
           rowKey={(account, i) => String(account.id ?? i)}
-          onRowActivate={(account) =>
-            void navigate(customerProfilePath(String(account['customer_id'] ?? '')))
-          }
+          onRowActivate={(account) => {
+            const id = customerIdOf(account);
+            if (id) void navigate(customerProfilePath(id));
+          }}
           empty={{ title: 'No members yet' }}
         />
       ) : (
         <ol className="-mx-1.5 flex flex-col" aria-label="Members by points balance">
           {leaders.map((account, i) => {
-            const customerId = String(account['customer_id'] ?? '');
+            const customerId = customerIdOf(account);
             const name = nameOf(account);
             const balance = pointsOf(account, 'total_points');
+            const rowClass = cn(
+              focusRing,
+              'flex min-h-10 items-center gap-2.5 rounded-[calc(var(--radius)-2px)] px-1.5 py-1.5',
+              customerId && 'hover:bg-panel2',
+            );
+            const content = (
+              <>
+                <span className={cn(chromeText.xs, 'erp-num w-4 text-ink3')}>{i + 1}</span>
+                <Monogram name={name} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className={cn(chromeText.sm, 'block truncate text-ink')}>{name}</span>
+                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                    {tierLabelOf(account)} · earned{' '}
+                    {formatCount(pointsOf(account, 'total_earned'))}
+                  </span>
+                </span>
+                <span className="flex w-24 shrink-0 flex-col items-end gap-1">
+                  <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
+                    {countOf(balance, 'pt', 'pts')}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="h-1 rounded-full bg-[linear-gradient(90deg,var(--eh),var(--eh-2))] rtl:-scale-x-100"
+                    style={{
+                      width: `${topBalance > 0 ? Math.max(6, (balance / topBalance) * 100) : 0}%`,
+                    }}
+                  />
+                </span>
+              </>
+            );
             return (
-              <li key={String(account.id)}>
-                <Link
-                  to={customerProfilePath(customerId)}
-                  className={cn(
-                    focusRing,
-                    'flex min-h-10 items-center gap-2.5 rounded-[calc(var(--radius)-2px)] px-1.5 py-1.5 hover:bg-panel2',
-                  )}
-                >
-                  <span className={cn(chromeText.xs, 'erp-num w-4 text-ink3')}>{i + 1}</span>
-                  <Monogram name={name} size="sm" />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn(chromeText.sm, 'block truncate text-ink')}>{name}</span>
-                    <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                      {String(account['tier'] ?? '') || 'No tier'} · earned{' '}
-                      {formatCount(pointsOf(account, 'total_earned'))}
-                    </span>
-                  </span>
-                  <span className="flex w-24 shrink-0 flex-col items-end gap-1">
-                    <span className={cn(chromeText.sm, 'erp-num font-semibold text-ink')}>
-                      {countOf(balance, 'pt', 'pts')}
-                    </span>
-                    <span
-                      aria-hidden="true"
-                      className="h-1 rounded-full bg-[linear-gradient(90deg,var(--eh),var(--eh-2))] rtl:-scale-x-100"
-                      style={{
-                        width: `${topBalance > 0 ? Math.max(6, (balance / topBalance) * 100) : 0}%`,
-                      }}
-                    />
-                  </span>
-                </Link>
+              <li key={String(account.id ?? i)}>
+                {customerId ? (
+                  <Link to={customerProfilePath(customerId)} className={rowClass}>
+                    {content}
+                  </Link>
+                ) : (
+                  <div className={rowClass}>{content}</div>
+                )}
               </li>
             );
           })}

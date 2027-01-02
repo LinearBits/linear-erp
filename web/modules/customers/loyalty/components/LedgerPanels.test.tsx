@@ -78,4 +78,15 @@ describe('ActivityPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show voided sales' }));
     expect(entries()).toHaveLength(1);
   });
+
+  it('uses distinct keys even when rows omit id', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    panel([
+      { customer_id: 'c1', transaction_type: 'EARN', reference_type: 'SALE', points: 10, created_at: at },
+      { customer_id: 'c1', transaction_type: 'EARN', reference_type: 'SALE', points: 20, created_at: at },
+    ]);
+    expect(entries()).toHaveLength(2);
+    expect(errorSpy.mock.calls.flat().join(' ')).not.toContain('same key');
+    errorSpy.mockRestore();
+  });
 });

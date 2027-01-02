@@ -172,6 +172,16 @@ func TestOnReturnCompleted(t *testing.T) {
 			eventCo: "co-1",
 		},
 		{
+			name:    "voided return flag is ignored even with completed status",
+			ret:     map[string]any{"id": "ret-1", "tenant_id": tenantID, "company_id": "co-1", "sale_id": "sale-1", "status": "completed", "voided": true, "total": 57.0, "tax": 7.0},
+			eventCo: "co-1",
+		},
+		{
+			name:    "voided_at return is ignored even with completed status",
+			ret:     map[string]any{"id": "ret-1", "tenant_id": tenantID, "company_id": "co-1", "sale_id": "sale-1", "status": "completed", "voided_at": "2026-01-01T00:00:00Z", "total": 57.0, "tax": 7.0},
+			eventCo: "co-1",
+		},
+		{
 			name:    "return of another company is not found",
 			ret:     map[string]any{"id": "ret-1", "tenant_id": tenantID, "company_id": "co-2", "sale_id": "sale-1", "status": "completed", "total": 57.0, "tax": 7.0},
 			eventCo: "co-1",

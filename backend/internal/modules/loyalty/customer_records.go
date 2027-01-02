@@ -26,7 +26,10 @@ var customerRecords = []pluginkit.CustomerRecords{
 			                   AND btrim(k.reference_id) = btrim(t.reference_id))`,
 			`UPDATE loyalty_accounts k
 			    SET total_points = k.total_points + j.total_points, total_earned = k.total_earned + j.total_earned,
-			        total_redeemed = k.total_redeemed + j.total_redeemed, tier = COALESCE(NULLIF(k.tier, ''), j.tier), updated_at = now()
+			        total_redeemed = k.total_redeemed + j.total_redeemed,
+			        tier = COALESCE(NULLIF(BTRIM(k.tier), ''), j.tier),
+			        tier_id = CASE WHEN NULLIF(BTRIM(k.tier), '') IS NULL THEN j.tier_id ELSE k.tier_id END,
+			        updated_at = now()
 			   FROM (SELECT * FROM loyalty_accounts WHERE ` + openAccount + `@joined) j
 			  WHERE k.id = ` + keptAccount,
 			`UPDATE loyalty_ledgers SET account_id = ` + keptAccount + `, customer_id = @keep
@@ -36,6 +39,9 @@ var customerRecords = []pluginkit.CustomerRecords{
 			    SET total_points = 0, total_earned = 0, total_redeemed = 0, voided = TRUE, voided_at = now(),
 			        void_reason = 'Merged into another customer', updated_at = now()
 			  WHERE ` + openAccount + `@joined AND ` + keptAccount + ` IS NOT NULL`,
+			`UPDATE loyalty_accounts
+			    SET customer_id = @keep, updated_at = now()
+			  WHERE ` + openAccount + `@joined AND ` + keptAccount + ` IS NULL`,
 		},
 	},
 	{Table: "loyalty_ledgers", Label: "Loyalty points"},
