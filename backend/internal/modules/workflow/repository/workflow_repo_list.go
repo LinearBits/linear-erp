@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -60,16 +61,32 @@ func (s *WorkflowStore) VisibleWorkflowNames(ctx context.Context, ids []string) 
 
 // ListWorkflows returns workflows for the context scope with pagination.
 func (s *WorkflowStore) ListWorkflows(ctx context.Context, page, size int) ([]wftypes.Workflow, error) {
+	_, size, offset := listPage(page, size, 20)
+	return s.listWorkflows(ctx, size, offset, time.Time{}, "")
+}
+
+// ListWorkflowsAfter continues in descending update order. An empty ID starts the scan.
+func (s *WorkflowStore) ListWorkflowsAfter(ctx context.Context, size int, updatedAt time.Time, id string) ([]wftypes.Workflow, error) {
+	_, size, _ = listPage(1, size, 20)
+	return s.listWorkflows(ctx, size, 0, updatedAt, id)
+}
+
+func (s *WorkflowStore) listWorkflows(ctx context.Context, size, offset int, updatedAt time.Time, id string) ([]wftypes.Workflow, error) {
 	ctx = postgres.ReadQueryCtx(ctx, s.pool)
 	scope := tenant.FromContext(ctx)
-	_, size, offset := listPage(page, size, 20)
-	vis, visArgs := privateVisibilityClause(ctx, 5)
+	args := []any{scope.TenantID, scope.CompanyID, size, offset}
+	cursor := ""
+	if id != "" {
+		cursor = " AND (updated_at, id) < ($5, $6)"
+		args = append(args, updatedAt, id)
+	}
+	vis, visArgs := privateVisibilityClause(ctx, len(args)+1)
 	q := `SELECT ` + workflowSelectCols + `
 		FROM workflows
-		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL` + vis + `
+		WHERE tenant_id = $1 AND company_id = $2 AND deleted_at IS NULL` + cursor + vis + `
 		ORDER BY updated_at DESC, id DESC
 		LIMIT $3 OFFSET $4`
-	rows, err := s.querier(ctx).Query(ctx, q, append([]any{scope.TenantID, scope.CompanyID, size, offset}, visArgs...)...)
+	rows, err := s.querier(ctx).Query(ctx, q, append(args, visArgs...)...)
 	if err != nil {
 		logWorkflowRepoInfra(ctx, "workflow.repo.list.query_failed", "workflow.repository.WorkflowStore.ListWorkflows", "query", err)
 		return nil, fmt.Errorf("list workflows: %w", err)

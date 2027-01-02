@@ -52,6 +52,10 @@ func TestWorkflowLookupPostgres(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, revs, 1)
 	require.Contains(t, revs, "rev-"+live)
+	_, err = tx.Exec(ctx, `INSERT INTO workflows (id, tenant_id, company_id, name, created_by, updated_at)
+		SELECT gen_random_uuid(), $1, $2, 'Unrelated', $3, now() + interval '1 minute'
+		FROM generate_series(1, 5000)`, tenantID, companyID, owner)
+	require.NoError(t, err)
 	impact, err := svc.FindDependencies(ctx, "edge_function", "notify")
 	require.NoError(t, err)
 	require.Len(t, impact.Workflows, 1)

@@ -32,7 +32,16 @@ func (p *dependencyPool) Query(_ context.Context, sql string, args ...any) (pgx.
 	switch {
 	case strings.Contains(sql, "FROM workflows"):
 		p.pages++
-		offset := args[3].(int)
+		if args[3] != 0 || p.pages > 2 {
+			return nil, fmt.Errorf("unexpected workflow page %d, offset %v", p.pages, args[3])
+		}
+		offset := 0
+		if p.pages == 2 {
+			if !strings.Contains(sql, "(updated_at, id) < ($5, $6)") || len(args) < 6 || args[4] != time.Unix(801, 0) || args[5] != "wf-199" {
+				return nil, fmt.Errorf("unexpected workflow cursor: %v", args)
+			}
+			offset = 200
+		}
 		for i := offset; i < min(202, offset+args[2].(int)); i++ {
 			kind, raw := "automation", "{}"
 			if i == 0 {
@@ -42,7 +51,7 @@ func (p *dependencyPool) Query(_ context.Context, sql string, args ...any) (pgx.
 				kind = "logic"
 			}
 			rows.rows = append(rows.rows, []any{
-				fmt.Sprintf("wf-%d", i), "Notify", "", "manual", "", true, []byte(raw), time.Time{}, time.Time{},
+				fmt.Sprintf("wf-%d", i), "Notify", "", "manual", "", true, []byte(raw), time.Time{}, time.Unix(int64(1000-i), 0),
 				kind, "logic-key", "published", fmt.Sprintf("r-%d", i), "u1",
 			})
 		}

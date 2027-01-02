@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	workflowcatalog "github.com/LinearBits/linear-erp/internal/modules/workflow/logic/catalog"
 	wftypes "github.com/LinearBits/linear-erp/internal/modules/workflow/types"
@@ -34,8 +35,13 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 	}
 
 	const pageSize = 200
-	for page := 1; page <= 25; page++ {
-		workflows, err := s.repo.ListWorkflows(ctx, page, pageSize)
+	var afterTime time.Time
+	var afterID string
+	for {
+		if err := ctx.Err(); err != nil {
+			return impact, err
+		}
+		workflows, err := s.repo.ListWorkflowsAfter(ctx, pageSize, afterTime, afterID)
 		if err != nil {
 			return impact, err
 		}
@@ -56,6 +62,8 @@ func (s *Service) FindDependencies(ctx context.Context, kind, id string) (Depend
 		if len(workflows) < pageSize {
 			break
 		}
+		last := &workflows[len(workflows)-1]
+		afterTime, afterID = last.UpdatedAt, last.ID
 	}
 	return impact, nil
 }
