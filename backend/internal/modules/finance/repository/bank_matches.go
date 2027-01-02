@@ -147,17 +147,6 @@ func scanBankLedgerLines(rows pgx.Rows, err error) ([]financetypes.BankLedgerLin
 	return out, rows.Err()
 }
 
-// BankLedgerLines lists posted ledger lines on an account across the calendar
-// dates [from, to].
-func (r *PostgresRepository) BankLedgerLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankLedgerLine, error) {
-	if err := r.ResolveScope(ctx, &tenantID, &companyID); err != nil {
-		return nil, err
-	}
-	return scanBankLedgerLines(r.Querier(ctx).Query(ctx, bankLedgerSQL+`
-		AND j.journal_date >= $4 AND j.journal_date < $5
-		ORDER BY 5, j.journal_number, l.id`, tenantID, companyID, accountID, from, to.AddDate(0, 0, 1)))
-}
-
 // BankLedgerLinesByID returns those of ledgerIDs that are posted lines on the
 // account.
 func (r *PostgresRepository) BankLedgerLinesByID(ctx context.Context, tenantID, companyID, accountID string, ledgerIDs []string) ([]financetypes.BankLedgerLine, error) {

@@ -41,7 +41,12 @@ func (bankNoOp) LockBankStatementLinesOfJournal(context.Context, string, string,
 	return nil, nil
 }
 
-func (bankNoOp) BankLedgerLines(context.Context, string, string, string, time.Time, time.Time) ([]financetypes.BankLedgerLine, error) {
+func (bankNoOp) WalkBankReview(context.Context, string, string, financetypes.BankReviewQuery,
+	func(financetypes.BankReviewLine) error) error {
+	return nil
+}
+
+func (bankNoOp) BankStatementLinesByID(context.Context, string, string, string, []string) ([]financetypes.BankStatementLine, error) {
 	return nil, nil
 }
 

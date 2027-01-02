@@ -61,6 +61,7 @@ Each server opens one more database connection than before, to listen for change
 
 | Area | Change |
 | --- | --- |
+| Bank reconciliation | Statement and ledger lists each show up to 100 lines. Totals, search, suggestions and rules cover the period. Bulk actions apply to the visible page. **CSV** downloads all filtered rows and **Page CSV** downloads just the current page. A manual match keeps the ledger lines selected on other pages. |
 | Apps | An app switched off for a company also stops its jobs and events |
 | Email | A workspace can send 2,000 emails a day, and some sender names are reserved. Replying to a ticket now really sends an email |
 | Sign-in | An allowed-network list also applies to live connections. Saving it makes everybody reconnect once |
@@ -159,6 +160,12 @@ After that, an invoice opened from a shared link or from the customer's own page
 **Text messages (Settings > Text messages).** The company connects its own Twilio account and sends itself a test text. To let customers stop the texts by answering STOP, it gives Twilio the address the page shows. Then it turns texts on for appointments and reservations under **Settings > Bookings**; texts about online orders have their own switch on the Text messages page. The company sets its own limit of texts a day (200 to start), and one number gets at most 10 a day.
 
 **Campaign counts.** Each campaign mail carries a small image and rewritten links, so the report can show who opened and who clicked. Sent campaigns from before this release show no counts.
+
+## Bank reconciliation pages
+
+`getBankReconciliation` accepts `page_size` (default and maximum 100), independent zero-based `statement_offset` and `ledger_offset`, and optional `statement_filter`, `statement_search` and `ledger_search` fields. Use `page.filtered_statements` and `page.filtered_ledger` to request subsequent pages. The filters are `all`, `matched`, `unmatched`, `suggested` and `rules`. Suggestions can refer to entries in `candidate_lines` or the 500 most recent earlier open lines. For manual selection, `open_only: true` returns a paged list of open ledger lines including those earlier entries. Use the regular view for statement and balance totals.
+
+Pairing reserves matching references across the period before comparing nearby dates. If a group of open entries with the same amount and overlapping date windows exceeds 50,000 lines or 8 MiB of matching text, the screen asks for a shorter period. It never displays a partial match as complete.
 
 ## Known limits
 

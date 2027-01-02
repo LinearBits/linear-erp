@@ -26,7 +26,9 @@ type BankRepository interface {
 	ClearBankStatementMatch(ctx context.Context, tenantID, companyID, lineID string) error
 	LockBankStatementLinesOfJournal(ctx context.Context, tenantID, companyID, journalID string) ([]financetypes.BankStatementLine, error)
 
-	BankLedgerLines(ctx context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]financetypes.BankLedgerLine, error)
+	WalkBankReview(ctx context.Context, tenantID, companyID string, query financetypes.BankReviewQuery,
+		visit func(financetypes.BankReviewLine) error) error
+	BankStatementLinesByID(ctx context.Context, tenantID, companyID, accountID string, ids []string) ([]financetypes.BankStatementLine, error)
 	BankLedgerLinesByID(ctx context.Context, tenantID, companyID, accountID string, ledgerIDs []string) ([]financetypes.BankLedgerLine, error)
 	BankLedgerLinesOfJournal(ctx context.Context, tenantID, companyID, accountID, journalID string) ([]financetypes.BankLedgerLine, error)
 	// UnmatchedBankLedgerLinesBefore are the newest limit unmatched lines

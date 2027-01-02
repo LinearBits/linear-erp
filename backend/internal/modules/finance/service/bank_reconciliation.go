@@ -144,82 +144,8 @@ func (s *DefaultService) GetBankReconciliation(ctx context.Context, req types.Ba
 		return nil, apperr.Validation("to must be a YYYY-MM-DD date on or after from")
 	}
 	accountID := strings.TrimSpace(req.AccountID)
-	statement, err := s.financeRepo.BankStatementLines(ctx, resolved.TenantID, resolved.CompanyID, accountID, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("list statement lines: %w", err)
-	}
-	ledger, err := s.financeRepo.BankLedgerLines(ctx, resolved.TenantID, resolved.CompanyID, accountID, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("list ledger lines: %w", err)
-	}
-	earlier, err := s.financeRepo.UnmatchedBankLedgerLinesBefore(ctx, resolved.TenantID, resolved.CompanyID, accountID, from, maxEarlierLines)
-	if err != nil {
-		return nil, fmt.Errorf("list earlier ledger lines: %w", err)
-	}
-	if err := s.loadStatementMatches(ctx, resolved.TenantID, resolved.CompanyID, statement); err != nil {
-		return nil, err
-	}
-	book, err := s.financeRepo.ControlAccountBalanceAsOf(ctx, resolved.TenantID, resolved.CompanyID, accountID, to.Add(24*time.Hour-time.Nanosecond))
-	if err != nil {
-		return nil, fmt.Errorf("account balance: %w", err)
-	}
-	decimals, err := s.ledgerDecimals(ctx, resolved.TenantID, resolved.CompanyID)
-	if err != nil {
-		return nil, err
-	}
-	_, signedOff, err := s.financeRepo.CompletedBankSignOffs(ctx, resolved.TenantID, resolved.CompanyID, accountID)
-	if err != nil {
-		return nil, fmt.Errorf("load sign-offs: %w", err)
-	}
-	markOffsetLines(decimals, earlier, ledger)
-	booked := ledger
-	if len(earlier) != 0 {
-		booked = slices.Concat(earlier, ledger)
-	}
-	out := &types.BankReconciliation{
-		AccountID: accountID, From: from.Format("2006-01-02"), To: to.Format("2006-01-02"),
-		StatementLines: statement, LedgerLines: ledger, EarlierLines: earlier,
-		Suggestions: suggestBankMatches(statement, booked, decimals),
-		BookBalance: money.Round(book, decimals),
-	}
-	rules, err := s.financeRepo.ActiveBankRules(ctx, resolved.TenantID, resolved.CompanyID, accountID)
-	if err != nil {
-		return nil, fmt.Errorf("list bank rules: %w", err)
-	}
-	open := statement
-	if signedOff != nil {
-		out.SignedOffTo = signedOff.StatementDate.Format(time.DateOnly)
-		if len(rules) != 0 {
-			open = slices.DeleteFunc(slices.Clone(statement), func(l types.BankStatementLine) bool {
-				return !l.StatementDate.After(signedOff.StatementDate)
-			})
-		}
-	}
-	out.RuleMatches = matchBankRules(open, booked, rules, decimals)
-	if out.StatementLines == nil {
-		out.StatementLines = []types.BankStatementLine{}
-	}
-	if out.LedgerLines == nil {
-		out.LedgerLines = []types.BankLedgerLine{}
-	}
-	if out.EarlierLines == nil {
-		out.EarlierLines = []types.BankLedgerLine{}
-	}
-	for _, l := range statement {
-		out.StatementTotal += l.Amount
-		if l.LedgerID == "" {
-			out.UnmatchedStatement += l.Amount
-		}
-	}
-	for _, l := range ledger {
-		if l.MatchedLineID == "" && !l.Offset {
-			out.UnmatchedLedger += l.Amount
-		}
-	}
-	out.StatementTotal = money.Round(out.StatementTotal, decimals)
-	out.UnmatchedStatement = money.Round(out.UnmatchedStatement, decimals)
-	out.UnmatchedLedger = money.Round(out.UnmatchedLedger, decimals)
-	return out, nil
+	req.AccountID = accountID
+	return s.reviewBankPeriod(ctx, resolved, req, from, to)
 }
 
 type bankMatchKey struct {

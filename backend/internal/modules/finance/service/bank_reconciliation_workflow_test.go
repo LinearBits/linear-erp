@@ -35,14 +35,40 @@ func (r *reconciliationReviewRepo) failure(operation string) error {
 	return nil
 }
 
-func (r *reconciliationReviewRepo) BankStatementLines(_ context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]types.BankStatementLine, error) {
-	r.queries = append(r.queries, []string{tenantID, companyID, accountID, from.Format("2006-01-02"), to.Format("2006-01-02")})
-	return r.statement, r.failure("statement")
+func (r *reconciliationReviewRepo) WalkBankReview(
+	_ context.Context, tenantID, companyID string, q types.BankReviewQuery,
+	visit func(types.BankReviewLine) error,
+) error {
+	r.queries = append(r.queries, []string{tenantID, companyID, q.AccountID, q.FromDate.Format(time.DateOnly), q.ToDate.Format(time.DateOnly)})
+	if err := r.failure("statement"); err != nil {
+		return err
+	}
+	for i, line := range r.statement {
+		if err := visit(types.BankReviewLine{
+			ID: line.ID, Date: line.StatementDate, Amount: line.Amount, Matched: line.LedgerID != "",
+			Position: i + 1, HasLedger: true, HasStatement: true,
+		}); err != nil {
+			return err
+		}
+	}
+	if err := r.failure("ledger"); err != nil {
+		return err
+	}
+	for i, line := range r.ledger {
+		if err := visit(types.BankReviewLine{
+			Ledger: true, ID: line.LedgerID, Date: line.Date, Amount: line.Amount, Matched: line.MatchedLineID != "",
+			Position: i + 1, HasLedger: true, HasStatement: true,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func (r *reconciliationReviewRepo) BankLedgerLines(_ context.Context, tenantID, companyID, accountID string, from, to time.Time) ([]types.BankLedgerLine, error) {
-	r.queries = append(r.queries, []string{tenantID, companyID, accountID, from.Format("2006-01-02"), to.Format("2006-01-02")})
-	return r.ledger, r.failure("ledger")
+func (r *reconciliationReviewRepo) BankStatementLinesByID(
+	context.Context, string, string, string, []string,
+) ([]types.BankStatementLine, error) {
+	return r.statement, nil
 }
 
 func (r *reconciliationReviewRepo) ControlAccountBalanceAsOf(_ context.Context, tenantID, companyID, accountID string, asOf time.Time) (float64, error) {
@@ -58,6 +84,9 @@ func (r *reconciliationReviewRepo) LockBankStatementLine(_ context.Context, tena
 
 func (r *reconciliationReviewRepo) BankLedgerLinesByID(_ context.Context, tenantID, companyID, accountID string, ledgerIDs []string) ([]types.BankLedgerLine, error) {
 	r.queries = append(r.queries, append([]string{tenantID, companyID, accountID}, ledgerIDs...))
+	if len(r.ledger) > 0 {
+		return r.ledger, r.failure("entry")
+	}
 	if r.entry == nil {
 		return nil, r.failure("entry")
 	}
@@ -278,5 +307,65 @@ func TestUnmatchBankStatementLinePreservesMatchOnFailure(t *testing.T) {
 				t.Fatalf("repository failure was lost: %v", err)
 			}
 		})
+	}
+}
+
+func TestBankReviewRefusesInvalidPageBeforeReading(t *testing.T) {
+	for _, req := range []types.BankReconciliationRequest{
+		{PageSize: -1}, {PageSize: maxReviewPage + 1}, {StatementOffset: -1}, {LedgerOffset: -1},
+		{StatementFilter: "unknown"}, {StatementSearch: strings.Repeat("a", 1025)},
+		{LedgerSearch: strings.Repeat("a", 1025)},
+	} {
+		svc, ctx, repo := newReconciliationReviewService(t)
+		req.AccountID, req.From, req.To = "bank", "2026-09-01", "2026-09-30"
+		out, err := svc.GetBankReconciliation(ctx, req)
+		if err == nil || out != nil || len(repo.queries) != 0 {
+			t.Fatalf("invalid review reached the repository: %+v, %v", out, err)
+		}
+	}
+}
+
+func TestBankReviewBoundsOverlappingOpenLines(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		limit     int
+		reference string
+	}{
+		{"lines", maxPairingLines, "a"},
+		{"text", maxPairingText / 1024, strings.Repeat("a", 1023)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := bankReview{query: types.BankReviewQuery{Decimals: 2}}
+			l := types.BankReviewLine{ID: "a", Date: day("2026-09-01"), Amount: 10, Reference: tc.reference,
+				HasLedger: true, HasStatement: true}
+			for i := 0; i < tc.limit; i++ {
+				if err := b.visit(l); err != nil {
+					t.Fatalf("rejected at row %d: %v", i, err)
+				}
+			}
+			if err := b.visit(l); err == nil || !strings.Contains(err.Error(), "shorter period") {
+				t.Fatalf("missing limit message: %v", err)
+			}
+		})
+	}
+}
+
+func TestBankReviewDistantLedgerSuppressesRuleAcrossPages(t *testing.T) {
+	b := bankReview{
+		query: types.BankReviewQuery{Decimals: 2, HasRules: true, BankReconciliationRequest: types.BankReconciliationRequest{PageSize: 1}},
+		rules: []types.BankRule{{ID: "fee", MatchText: "bank", Direction: types.BankRuleAny}},
+	}
+	for _, l := range []types.BankReviewLine{
+		{ID: "s1", Description: "Bank fee", Amount: -8, Date: day("2026-09-01"), Position: 1, HasStatement: true, HasLedger: true},
+		{ID: "l1", Ledger: true, Amount: -8, Date: day("2026-09-30"), Position: 2, HasStatement: true, HasLedger: true},
+		{ID: "s2", Description: "Bank fee", Amount: -7, Date: day("2026-09-02"), Position: 2, HasStatement: true},
+	} {
+		if err := b.visit(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.flush()
+	if b.out.Page.Rules != 1 || len(b.out.RuleMatches) != 0 || b.out.Page.Suggestions != 0 {
+		t.Fatalf("the off-page ledger should suppress only the first rule: %+v", b.out)
 	}
 }

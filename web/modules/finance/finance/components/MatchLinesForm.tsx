@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, Field, TextInput, useToast } from '@linearbits/sdk/ui';
 import { dayMediumLabel } from '@erp/kit/days';
 import { countOf } from '@erp/kit/format';
 import { callErpFunction, createEntity } from '@erp-platform/api/client';
@@ -9,11 +9,9 @@ import { focusFirstInvalid } from '@erp/components/ErpFormError';
 import { ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { linesForMatch, matchTotals, ruleText } from '../lib/bankMatch';
 import type { BankLedgerLine, BankStatementLine } from '../lib/bankStatement';
+import { useBankReview } from './BankReviewPaging';
 import { Notice } from './Notice';
 import { PostToAccountSelect, useBankChargesAccount } from './PostToAccountSelect';
-
-/** Lines past this many are found by searching. */
-const SHOWN = 60;
 
 export interface SheetFormState {
   readonly submit: string;
@@ -38,6 +36,7 @@ export interface SheetFormProps {
 export function MatchLinesForm({
   line,
   open,
+  ledgerPeriod,
   formId,
   decimals,
   money,
@@ -46,10 +45,11 @@ export function MatchLinesForm({
 }: SheetFormProps & {
   readonly line: BankStatementLine;
   readonly open: readonly BankLedgerLine[];
+  readonly ledgerPeriod?: { from: string; to: string } | undefined;
 }) {
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [chosen, setChosen] = useState<ReadonlyMap<string, BankLedgerLine>>(new Map());
   const [search, setSearch] = useState('');
   const [account, setAccount] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -58,11 +58,21 @@ export function MatchLinesForm({
   const [accountError, setAccountError] = useState(false);
   const [remember, setRemember] = useState(false);
   const [text, setText] = useState(() => ruleText(line));
-  const dirty = useEdited([...chosen], account, note, remember, text);
+  const dirty = useEdited([...chosen.keys()], account, note, remember, text);
   const bankCharges = useBankChargesAccount();
 
-  const lines = useMemo(() => linesForMatch(open, line, search), [open, line, search]);
-  const picked = useMemo(() => open.filter((l) => chosen.has(l.ledger_id)), [open, chosen]);
+  const { recon, ledgerPager, request } = useBankReview(
+    ledgerPeriod ? { account_id: line.account_id, ...ledgerPeriod } : null,
+    'all',
+    search,
+    true,
+  );
+  const available = ledgerPeriod ? (recon.data?.ledger_lines ?? []) : open;
+  const lines = useMemo(() => linesForMatch(available, line, search), [available, line, search]);
+  const picked = useMemo(() => [...chosen.values()], [chosen]);
+  const checking = Boolean(
+    ledgerPeriod && (recon.loading || search.trim() !== request?.ledger_search),
+  );
   const { chosen: total, difference } = matchTotals(line.amount, picked, decimals);
   const whole = picked.length === 0;
   const saysText = text.trim().length >= 3;
@@ -82,10 +92,10 @@ export function MatchLinesForm({
     if (accountError) focusFirstInvalid(formRef.current);
   }, [accountError]);
 
-  const toggle = (id: string) =>
+  const toggle = (entry: BankLedgerLine) =>
     setChosen((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
+      const next = new Map(current);
+      if (!next.delete(entry.ledger_id)) next.set(entry.ledger_id, entry);
       return next;
     });
 
@@ -147,7 +157,7 @@ export function MatchLinesForm({
   return (
     <ErpStack as="form" tight id={formId} ref={formRef} noValidate onSubmit={(e) => void submit(e)}>
       {error && <Notice>{error}</Notice>}
-      {open.length > 8 && (
+      {(ledgerPeriod || open.length > 8) && (
         <Field label="Find a ledger line" dense>
           <TextInput
             type="search"
@@ -162,22 +172,31 @@ export function MatchLinesForm({
         <legend className={cn(chromeText.xs, 'mb-1 p-0 font-medium text-ink2')}>
           Ledger lines this statement line is
         </legend>
-        {lines.length === 0 ? (
+        {ledgerPeriod && recon.error ? (
+          <Notice>
+            Could not load ledger lines.{' '}
+            <Btn type="button" size="xs" variant="quiet" onClick={recon.reload}>
+              Retry
+            </Btn>
+          </Notice>
+        ) : checking ? (
+          <p role="status">Loading ledger lines…</p>
+        ) : lines.length === 0 ? (
           <p className={cn(chromeText.sm, 'm-0 text-ink3')}>
-            {open.length === 0
+            {available.length === 0 && !search.trim()
               ? 'Every ledger line of this account is matched. Post the whole amount below.'
               : 'No unmatched ledger line fits that search.'}
           </p>
         ) : (
           <ul className="m-0 max-h-72 list-none overflow-y-auto rounded-[var(--radius)] border border-edge p-0">
-            {lines.slice(0, SHOWN).map((l) => (
+            {lines.map((l) => (
               <li key={l.ledger_id} className="border-b border-edge last:border-0">
                 <label className="flex cursor-pointer items-start gap-2 px-2.5 py-1.5 hover:bg-panel2">
                   <input
                     type="checkbox"
                     className="erp-check mt-0.5 shrink-0 accent-[var(--eh)]"
                     checked={chosen.has(l.ledger_id)}
-                    onChange={() => toggle(l.ledger_id)}
+                    onChange={() => toggle(l)}
                   />
                   <span className={cn(chromeText.sm, 'min-w-0 flex-1')}>
                     <span className="block truncate text-ink">
@@ -202,10 +221,22 @@ export function MatchLinesForm({
             ))}
           </ul>
         )}
-        {lines.length > SHOWN && (
-          <p className={cn(chromeText.tight, 'm-0 mt-1 text-ink3')}>
-            The nearest {SHOWN} of {lines.length}. Search to find the others.
-          </p>
+        {ledgerPager}
+        {ledgerPeriod && picked.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {picked.map((entry) => (
+              <Btn
+                type="button"
+                key={entry.ledger_id}
+                size="xs"
+                variant="quiet"
+                onClick={() => toggle(entry)}
+                aria-label={`Remove ${entry.journal_number} from match`}
+              >
+                {entry.journal_number} · {money(entry.amount)} ×
+              </Btn>
+            ))}
+          </div>
         )}
       </fieldset>
       <dl

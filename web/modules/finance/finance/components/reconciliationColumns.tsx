@@ -158,6 +158,7 @@ function MatchedJournals({ line }: { readonly line: BankStatementLine }) {
 export function MatchCell({
   line,
   candidates,
+  partialLedger,
   suggested,
   picked,
   rule,
@@ -173,6 +174,7 @@ export function MatchCell({
 }: {
   readonly line: BankStatementLine;
   readonly candidates: readonly BankLedgerLine[];
+  readonly partialLedger: boolean;
   readonly suggested: string | undefined;
   readonly picked: string;
   /** The bank rule that says which account the line is posted to. */
@@ -261,7 +263,9 @@ export function MatchCell({
   if (candidates.length === 0) {
     return (
       <span className={cn(chromeText.xs, 'inline-flex flex-wrap items-center gap-1.5 text-ink3')}>
-        No unmatched ledger line of this amount
+        {partialLedger
+          ? 'No match on this page. Search all ledger lines.'
+          : 'No unmatched ledger line of this amount'}
         {canWrite && more('Match or post')}
       </span>
     );

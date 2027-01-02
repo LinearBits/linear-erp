@@ -48,6 +48,7 @@ export function StatementLineSheet({
   line,
   accountId,
   open,
+  ledgerPeriod,
   cardPayouts,
   today,
   decimals,
@@ -61,6 +62,7 @@ export function StatementLineSheet({
   readonly accountId: string;
   /** The account's unmatched ledger lines. */
   readonly open: readonly BankLedgerLine[];
+  readonly ledgerPeriod?: { from: string; to: string } | undefined;
   /** Card payouts arrive in this account (a bank account, not a card). */
   readonly cardPayouts: boolean;
   readonly today: string;
@@ -136,7 +138,7 @@ export function StatementLineSheet({
         {mode === 'payout' ? (
           <CardPayoutForm {...form} line={line} accountId={accountId} today={today} />
         ) : line ? (
-          <MatchLinesForm {...form} line={line} open={open} />
+          <MatchLinesForm {...form} line={line} open={open} ledgerPeriod={ledgerPeriod} />
         ) : null}
         {line && links && (
           <p className={cn(chromeText.xs, 'mt-3 text-ink3')}>

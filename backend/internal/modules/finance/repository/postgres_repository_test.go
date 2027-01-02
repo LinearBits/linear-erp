@@ -54,11 +54,17 @@ func TestBankLedgerLinesIncludesEntireFinalDate(t *testing.T) {
 	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1"})
 	from := time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC)
 	to := time.Date(2026, 9, 10, 0, 0, 0, 0, time.UTC)
-	_, _ = NewRepository(pool).BankLedgerLines(ctx, "t1", "c1", "bank", from, to)
+	err := NewRepository(pool).WalkBankReview(ctx, "t1", "c1", types.BankReviewQuery{
+		BankReconciliationRequest: types.BankReconciliationRequest{AccountID: "bank"},
+		FromDate:                  from, ToDate: to,
+	}, nil)
+	if err == nil || !strings.Contains(err.Error(), "captured query") {
+		t.Fatalf("expected query failure, got %v", err)
+	}
 	if !strings.Contains(pool.query, "j.journal_date >= $4 AND j.journal_date < $5") {
 		t.Fatalf("ledger date range must be half-open: %q", pool.query)
 	}
-	if len(pool.args) != 5 || pool.args[4] != to.AddDate(0, 0, 1) {
+	if len(pool.args) != 12 || pool.args[3] != from || pool.args[4] != to.AddDate(0, 0, 1) {
 		t.Fatalf("final day excluded: args=%v", pool.args)
 	}
 }

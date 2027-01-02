@@ -60,7 +60,21 @@ export interface BankRuleMatch {
   readonly note?: string | undefined;
 }
 
+export interface BankReviewPage {
+  readonly size: number;
+  readonly statements: number;
+  readonly matched: number;
+  readonly ledger: number;
+  readonly unmatched_ledger: number;
+  readonly suggestions: number;
+  readonly rules: number;
+  readonly filtered_statements: number;
+  readonly filtered_ledger: number;
+}
+
 export interface BankReconciliation {
+  readonly page?: BankReviewPage | undefined;
+  readonly candidate_lines?: readonly BankLedgerLine[] | undefined;
   readonly account_id: string;
   readonly from: string;
   readonly to: string;
@@ -363,6 +377,17 @@ export interface ReconciliationSummary {
 export function reconciliationSummary(
   data: BankReconciliation | null | undefined,
 ): ReconciliationSummary {
+  if (data?.page) {
+    const { statements, matched, unmatched_ledger, suggestions } = data.page;
+    return {
+      statementLines: statements,
+      matched,
+      matchedAmount: data.statement_total - data.unmatched_statement,
+      unmatchedStatementLines: statements - matched,
+      unmatchedLedgerLines: unmatched_ledger,
+      suggested: suggestions,
+    };
+  }
   const statement = data?.statement_lines ?? [];
   const ledger = data?.ledger_lines ?? [];
   const matched = statement.filter((l) => Boolean(l.ledger_id));
