@@ -26,9 +26,10 @@ func (s *DefaultService) RecognizeReviewedBreakage(ctx context.Context, tenantID
 	if err := s.requireManager(ctx, "recognizing expired gift card balances as income needs a manager"); err != nil {
 		return nil, err
 	}
-	if review.Cards <= 0 || review.Amount <= 0 || math.IsNaN(review.Amount) || math.IsInf(review.Amount, 0) || review.Currency == "" {
+	if review.Cards <= 0 || review.Amount <= 0 || math.IsNaN(review.Amount) || math.IsInf(review.Amount, 0) || strings.TrimSpace(review.Currency) == "" {
 		return nil, apperr.Validation("review the expired card count, amount and currency before posting")
 	}
+	reviewCurrency := strings.ToUpper(strings.TrimSpace(review.Currency))
 	var posted []types.GiftCard
 	var result types.BreakageResult
 	err = s.withTx(ctx, func(txCtx context.Context) error {
@@ -55,7 +56,10 @@ func (s *DefaultService) RecognizeReviewedBreakage(ctx context.Context, tenantID
 			}
 		}
 		amount := money.FromMinor(total, decimals)
-		if len(posted) != review.Cards || amount != review.Amount || currency != review.Currency {
+		if len(posted) != review.Cards ||
+			money.Round(review.Amount, decimals) != review.Amount ||
+			money.ToMinor(review.Amount, decimals) != total ||
+			currency != reviewCurrency {
 			return apperr.Conflict("Expired gift card balances changed. Review the latest figures before recognizing income.")
 		}
 		for i := range posted {

@@ -85,8 +85,9 @@ var parentPermissionResources = map[string][]string{
 	"userpreference":         {"systemsetting"},
 	// The POS sales ledger uses the POS resource so cashier and inventory
 	// roles read it through their POS grant.
-	"sale":         {"pos"},
-	"pricehistory": {"product"},
+	"sale":                {"pos"},
+	"pricehistory":        {"product"},
+	"giftcardtransaction": {"giftcard", "giftcardledgers"},
 }
 
 // ParentPermissionResources returns the parent RBAC resources that also grant

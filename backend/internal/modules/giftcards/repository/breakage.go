@@ -60,7 +60,7 @@ func (r *postgresRepository) ExpireForBreakage(ctx context.Context, tenantID, ca
 		return types.ErrBreakageNotApplied
 	}
 	tag, err := r.Querier(ctx).Exec(ctx, `
-		UPDATE gift_cards SET balance = 0, status = 'EXPIRED', updated_at = $1
+		UPDATE gift_cards SET balance = 0, status = 'EXPIRED', updated_at = $1, version = COALESCE(version, 0) + 1
 		WHERE id = $2 AND tenant_id = $3 AND company_id = $4 AND `+giftCardActiveFilter+`
 		  AND balance > 0 AND upper(status) IN ('ACTIVE', 'EXPIRED')`,
 		time.Now().UTC(), cardID, tenantID, companyID)

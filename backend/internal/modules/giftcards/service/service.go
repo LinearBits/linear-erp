@@ -67,6 +67,7 @@ func NewService(deps pluginkit.ServiceDeps, repo types.Repository) types.Service
 	cardsCfg.NormalizeCreate = svc.normalizeGiftCardCreate
 	cardsCfg.NormalizeUpdate = svc.normalizeGiftCardUpdate
 	cardsCfg.AfterCreate = svc.writeOpeningLedger
+	cardsCfg.BeforeDelete = svc.refuseLiveGiftCardDelete
 	cardsCfg.EventPayload = withoutCardNumber
 	svc.CompositeService = crud.NewCompositeServiceFromDeps(cardsCfg, deps)
 

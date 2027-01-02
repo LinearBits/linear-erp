@@ -297,6 +297,13 @@ describe('gift card ledger', () => {
       { transaction_type: 'BREAKAGE', amount: -15 },
     ];
     expect(ledgerSummary(rows).expired).toBe(15);
+    expect(
+      ledgerSummary([
+        { transaction_type: 'BREAKAGE', amount: -0.1 },
+        { transaction_type: 'BREAKAGE', amount: -0.2 },
+        { transaction_type: 'BREAKAGE_REVERSAL', amount: 0.3 },
+      ]).expired,
+    ).toBe(0);
     expect(signedAmount(rows[1]!)).toBe(-20);
     expect(signedAmount(rows[2]!)).toBe(20);
     expect(transactionType('BREAKAGE').label).toBe('Expired balance taken to income');
@@ -394,6 +401,10 @@ describe('effectiveCardStatus', () => {
     expect(
       effectiveCardStatus({ status: 'CANCELLED', expiry_date: '2020-01-01' }, '2026-12-12'),
     ).toBe('CANCELLED');
+    expect(
+      effectiveCardStatus({ status: 'EXHAUSTED', expiry_date: '2020-01-01' }, '2026-12-12'),
+    ).toBe('EXPIRED');
+    expect(canTopUp({ status: 'EXHAUSTED', expiry_date: '2020-01-01' })).toBe(false);
   });
 });
 

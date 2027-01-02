@@ -110,8 +110,18 @@ func (s *DefaultService) normalizeGiftCardCreate(ctx context.Context, data map[s
 	}
 	data["status"] = "ACTIVE"
 
-	if strings.TrimSpace(crud.Stringify(data["issued_date"])) == "" {
+	if rawIssued := data["issued_date"]; !present(rawIssued) {
 		data["issued_date"] = s.now().UTC()
+	} else {
+		issued := conv.ToTime(rawIssued)
+		if issued.IsZero() {
+			return apperr.Validation("issued_date is not a valid date")
+		}
+		data["issued_date"] = issued.UTC()
+	}
+	issuedAt := conv.ToTime(data["issued_date"])
+	if issuedAt.IsZero() {
+		issuedAt = s.now().UTC()
 	}
 	// A card created without an expiry takes the company's gift card validity,
 	// counted from the day it was issued.
@@ -120,17 +130,27 @@ func (s *DefaultService) normalizeGiftCardCreate(ctx context.Context, data map[s
 		if err != nil {
 			return err
 		}
+		if end, ok := expiry.(time.Time); ok {
+			if !end.After(issuedAt) {
+				return apperr.Validation("expiry_date must be after issued_date")
+			}
+			if err := s.refuseExpiryBeforeToday(ctx, tenantID, companyID, nil, end); err != nil {
+				return err
+			}
+		}
 		data["expiry_date"] = expiry
 	} else {
-		issuedAt := conv.ToTime(data["issued_date"])
-		if issuedAt.IsZero() {
-			issuedAt = s.now()
-		}
 		expiry, err := s.policyExpiry(ctx, tenantID, companyID, issuedAt)
 		if err != nil {
 			return err
 		}
 		if expiry != nil {
+			if !expiry.After(issuedAt) {
+				return apperr.Validation("expiry_date must be after issued_date")
+			}
+			if err := s.refuseExpiryBeforeToday(ctx, tenantID, companyID, nil, *expiry); err != nil {
+				return err
+			}
 			data["expiry_date"] = *expiry
 		} else if _, sent := data["expiry_date"]; sent {
 			data["expiry_date"] = nil
@@ -141,11 +161,10 @@ func (s *DefaultService) normalizeGiftCardCreate(ctx context.Context, data map[s
 			data["issued_by"] = userID
 		}
 	}
-	if strings.TrimSpace(crud.Stringify(data["customer_name"])) == "" {
-		if name := strings.TrimSpace(crud.Stringify(data["recipient_name"])); name != "" {
-			data["customer_name"] = name
-		}
+	if name := strings.TrimSpace(crud.Stringify(data["recipient_name"])); name != "" && strings.TrimSpace(crud.Stringify(data["customer_name"])) == "" {
+		data["customer_name"] = name
 	}
+	delete(data, "recipient_name")
 	normalizeCustomerID(data)
 	return nil
 }
@@ -273,14 +292,9 @@ func (s *DefaultService) normalizeGiftCardUpdate(ctx context.Context, id string,
 	_, touchesBalance := data["balance"]
 	var current *types.GiftCard
 	if touchesStatus || touchesCurrency || touchesNumber || touchesExpiry || touchesInitial || touchesBalance {
-		card, err := s.repo.LockByID(ctx, tenantID, id)
+		card, err := s.lockGiftCardForUpdate(ctx, tenantID, id, false)
 		if err != nil {
 			return err
-		}
-		if card == nil {
-			if card, err = s.repo.GetByID(ctx, tenantID, id); err != nil {
-				return err
-			}
 		}
 		current = card
 	}
@@ -359,7 +373,50 @@ func (s *DefaultService) normalizeGiftCardUpdate(ctx context.Context, id string,
 			return err
 		}
 	}
+	if name := strings.TrimSpace(crud.Stringify(data["recipient_name"])); name != "" && strings.TrimSpace(crud.Stringify(data["customer_name"])) == "" {
+		data["customer_name"] = name
+	}
+	delete(data, "recipient_name")
 	normalizeCustomerID(data)
+	return nil
+}
+
+type lockIncludingArchivedRepo interface {
+	LockByIDIncludingArchived(ctx context.Context, tenantID, cardID string) (*types.GiftCard, error)
+}
+
+func (s *DefaultService) lockGiftCardForUpdate(ctx context.Context, tenantID, id string, includeArchived bool) (*types.GiftCard, error) {
+	if s.repo == nil {
+		return nil, nil
+	}
+	if includeArchived {
+		if locker, ok := s.repo.(lockIncludingArchivedRepo); ok {
+			return locker.LockByIDIncludingArchived(ctx, tenantID, id)
+		}
+	}
+	card, err := s.repo.LockByID(ctx, tenantID, id)
+	if err != nil || card != nil {
+		return card, err
+	}
+	if giftCardCompanyScope(ctx) == "" {
+		return s.repo.GetByID(ctx, tenantID, id)
+	}
+	return nil, nil
+}
+
+func giftCardCompanyScope(ctx context.Context) string {
+	return strings.TrimSpace(tenant.FromContext(ctx).CompanyID)
+}
+
+func (s *DefaultService) refuseLiveGiftCardDelete(ctx context.Context, id string) error {
+	tenantID := tenantIDFrom(ctx, nil)
+	card, err := s.lockGiftCardForUpdate(ctx, tenantID, id, true)
+	if err != nil || card == nil {
+		return err
+	}
+	if card.CurrentBalance > 0.000001 || strings.EqualFold(strings.TrimSpace(card.Status), "ACTIVE") {
+		return apperr.Conflict("cancel or replace a gift card before deleting it")
+	}
 	return nil
 }
 

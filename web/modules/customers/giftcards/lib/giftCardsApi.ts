@@ -360,8 +360,7 @@ export function useCardLedger(cardId: string) {
       const read = await collectPages(
         (page, size) =>
           listEntities('GiftCardTransaction', {
-            q: cardId,
-            searchFields: ['gift_card_id'],
+            filter: { gift_card_id: cardId },
             sort: '-created_at',
             page,
             size,
@@ -371,7 +370,7 @@ export function useCardLedger(cardId: string) {
         { maxPages: Infinity },
       );
       const rows = read.items.filter((row) => row['gift_card_id'] === cardId);
-      return { rows, cards: await replacementNumbers(rows, signal) };
+      return { rows, cards: await replacementNumbers(rows, signal), truncated: read.truncated };
     },
   );
 }

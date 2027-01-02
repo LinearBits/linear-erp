@@ -75,15 +75,27 @@ export function FundSheet({
   const [failedTries, setFailedTries] = useState(0);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
-  // One key for this sheet: a retry after a timeout is the same request.
-  const [requestKey] = useState(() =>
-    newRequestKey(target.kind === 'issue' ? 'ui-issue' : 'ui-topup'),
-  );
+  const failedAttempt = useRef(false);
+  const prefix = target.kind === 'issue' ? 'ui-issue' : 'ui-topup';
+  // One key for this sheet while retrying identical details; editing after an error rotates it.
+  const [requestKey, setRequestKey] = useState(() => newRequestKey(prefix));
+  const rotateAfterFailure = () => {
+    if (!failedAttempt.current) return;
+    failedAttempt.current = false;
+    setRequestKey(newRequestKey(prefix));
+  };
   const drawersAllowed = can('cashier_sessions:view');
   const drawers = useOpenDrawers(
     form.mode === 'payment' && form.method === 'cash' && drawersAllowed,
   );
   useEffect(() => {
+    const items = drawers.data?.items ?? [];
+    if (drawers.data && form.sessionId && !items.some((s) => s.id === form.sessionId)) {
+      autoDrawerPicked.current = false;
+      setAutoSessionId('');
+      setForm((current) => (current.sessionId === '' ? current : { ...current, sessionId: '' }));
+      return;
+    }
     if (
       form.mode !== 'payment' ||
       form.method !== 'cash' ||
@@ -91,7 +103,6 @@ export function FundSheet({
       autoDrawerPicked.current
     )
       return;
-    const items = drawers.data?.items ?? [];
     if (items.length === 1 && typeof items[0]?.id === 'string') {
       autoDrawerPicked.current = true;
       const id = items[0].id;
@@ -114,7 +125,14 @@ export function FundSheet({
   );
   const set = <K extends keyof FundingForm>(key: K, value: FundingForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
+    setError(null);
+    rotateAfterFailure();
     if (invalid && (invalid.field === key || key === 'mode' || key === 'method')) setInvalid(null);
+  };
+  const selectCustomer = (id: string) => {
+    setCustomerId(id);
+    setError(null);
+    rotateAfterFailure();
   };
   const fieldError = (field: FundingField) =>
     invalid?.field === field ? invalid.error : undefined;
@@ -164,6 +182,7 @@ export function FundSheet({
       }
     } catch (err) {
       submitting.current = false;
+      failedAttempt.current = true;
       setError(
         `${errorText(err, 'Nothing was added.')} Trying again with the same details never adds value twice.`,
       );
@@ -240,7 +259,7 @@ export function FundSheet({
                 name="customer_id"
                 label="Customer"
                 value={customerId}
-                onChange={setCustomerId}
+                onChange={selectCustomer}
                 placeholder="No customer"
               />
             </Field>

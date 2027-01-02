@@ -53,7 +53,8 @@ export function cardStatus(value: unknown): ErpFieldOption {
  */
 export function effectiveCardStatus(row: Record<string, unknown>, today = localIsoDay()): unknown {
   const status = row['status'];
-  if (String(status ?? '').toUpperCase() !== 'ACTIVE') return status;
+  const upper = String(status ?? '').toUpperCase();
+  if (upper !== 'ACTIVE' && upper !== 'EXHAUSTED') return status;
   const expires = localDayOf(row['expiry_date'] ?? row['expires_at']);
   return expires && expires < today ? 'EXPIRED' : status;
 }
@@ -446,32 +447,39 @@ export interface LedgerSummary {
  * Amounts are read as sizes, whatever sign the server stored them with.
  */
 export function ledgerSummary(rows: readonly ErpRecord[]): LedgerSummary {
-  const out = { loaded: 0, redeemed: 0, refunded: 0, voided: 0, expired: 0 };
+  const scale = 10_000;
+  const minor = { loaded: 0, redeemed: 0, refunded: 0, voided: 0, expired: 0 };
   for (const row of rows) {
-    const amount = Math.abs(num(row['amount']));
+    const units = Math.round(Math.abs(num(row['amount'])) * scale);
     switch (String(row['transaction_type'] ?? '').toUpperCase()) {
       case 'ISSUE':
       case 'LOAD':
-        out.loaded += amount;
+        minor.loaded += units;
         break;
       case 'REDEEM':
-        out.redeemed += amount;
+        minor.redeemed += units;
         break;
       case 'REFUND':
-        out.refunded += amount;
+        minor.refunded += units;
         break;
       case 'VOID':
-        out.voided += amount;
+        minor.voided += units;
         break;
       case 'BREAKAGE':
-        out.expired += amount;
+        minor.expired += units;
         break;
       case 'BREAKAGE_REVERSAL':
-        out.expired -= amount;
+        minor.expired -= units;
         break;
     }
   }
-  return out;
+  return {
+    loaded: minor.loaded / scale,
+    redeemed: minor.redeemed / scale,
+    refunded: minor.refunded / scale,
+    voided: minor.voided / scale,
+    expired: minor.expired / scale,
+  };
 }
 
 export interface ReplacedCard {

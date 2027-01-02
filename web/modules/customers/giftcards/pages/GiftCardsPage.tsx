@@ -526,7 +526,7 @@ export default function GiftCardsPage() {
           key={recordId}
           card={card}
           currency={currency}
-          busy={busy || stale}
+          busy={busy}
           stale={stale}
           onRefresh={opened.reload}
           onPrevious={

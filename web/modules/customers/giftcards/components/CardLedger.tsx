@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ScrollTextIcon } from 'lucide-react';
-import { Btn, chromeText, cn, focusRing, INPUT_CLS, Skeleton } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, focusRing, INPUT_CLS, Notice, Skeleton } from '@linearbits/sdk/ui';
 import { erpModulePath } from '@erp/erpPaths';
 import type { ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
@@ -110,12 +110,15 @@ function LedgerContent({
   const matching = rows.filter((row) => {
     if (type && transactionType(row['transaction_type']).value !== type) return false;
     const replacement = replacementOf(row);
+    const typeLabel = transactionType(row['transaction_type']).label;
     return (
       !needle ||
       [
         row['description'],
         row['reference_type'],
+        row['reference_id'],
         row['created_at'],
+        typeLabel,
         saleIdOf(row),
         replacement ? cards[replacement.cardId] : '',
       ].some((value) =>
@@ -127,6 +130,7 @@ function LedgerContent({
   });
   const shown = matching.slice(0, limit);
   const money = (value: number) => formatMoney(value, currency);
+  const truncated = Boolean(ledger.data?.truncated);
   return (
     <ErpStack as="section" tight aria-label="Card ledger">
       <h3 className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}>
@@ -139,6 +143,15 @@ function LedgerContent({
           what="the latest entries"
           error={ledger.lastError}
           onRetry={ledger.reload}
+        />
+      )}
+      {truncated && (
+        <Notice
+          compact
+          badge="Partial"
+          badgeTone="warning"
+          title="Ledger entries are incomplete"
+          description="Only part of this card’s ledger could be read, so totals and statement downloads are incomplete."
         />
       )}
       {ledger.error && !ledger.data ? (

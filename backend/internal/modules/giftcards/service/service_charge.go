@@ -403,10 +403,10 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 				continue
 			}
 			was := types.GiftCard{Base: types.Base{ID: charge.GiftCardID}}
-			// An archived card is not found here, and takes its money back all
-			// the same.
+			// An archived card is locked under deleted_at IS NULL so it keeps
+			// both its company-zone expiry check and true prior state.
 			cutoff := now
-			if card, err := s.repo.LockByID(ctx, tenantID, was.ID); err != nil {
+			if card, err := s.lockGiftCardForUpdate(ctx, tenantID, was.ID, true); err != nil {
 				return err
 			} else if card != nil {
 				was = *card
@@ -437,7 +437,7 @@ func (s *DefaultService) RefundCharges(ctx context.Context, tenantID, referenceT
 			if err := s.announceCard(rulehooks.Settled(ctx), was); err != nil {
 				return err
 			}
-			restored += amount
+			restored = money.Round(restored+amount, money.MaxDecimals)
 		}
 		return nil
 	}

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ErpApiError } from '@erp-platform/api/http';
 
 const api = vi.hoisted(() => ({ setExpiry: vi.fn(), invalidate: vi.fn(), toast: vi.fn() }));
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
@@ -100,5 +101,23 @@ describe('ExpiryField', () => {
       fireEvent.keyDown(day, { key: 'Enter' });
     });
     expect(api.setExpiry).toHaveBeenCalledWith('g1', '2099-06-30');
+  });
+
+  it('allows extending an EXHAUSTED card and invalidates on 412 conflict', async () => {
+    api.setExpiry.mockRejectedValueOnce(new ErpApiError('Stale version', 412));
+    render(
+      <ExpiryField
+        card={{ ...EXPIRED, status: 'EXHAUSTED', updated_at: '2026-12-01T00:00:00Z' }}
+        mayEdit
+        currency="EGP"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Extend expiry' }));
+    fireEvent.change(screen.getByLabelText('New expiry date'), { target: { value: '2099-07-01' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save expiry' }));
+    });
+    expect(api.invalidate).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Save expiry' })).toBeNull();
   });
 });
