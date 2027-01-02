@@ -282,6 +282,8 @@ directory. Links resolve against the active suite, enabled apps, and route permi
 - Each boolean field has its own labeled switch column in ordinary and grouped tables. For a
   custom table, set `className: 'erp-switch-column'` on the column and render `TableSwitch` from
   `@erp/components/TableSwitch` with a stable accessible label. Keep row selection as checkboxes.
+  Editable switches start at the end of the data columns. **Choose columns** can move, pin or
+  hide them. Undo and redo follow the saved record version.
 - On shared create and edit forms, select the remaining required field count to jump to the first
   empty field. **Review changes** lists edited fields and opens folded options when selected.
   **Reset all changes** restores the opening values. **Undo reset** restores the draft and its

@@ -35,7 +35,9 @@ export function TableSwitch({
         disabled || readOnly ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
         busy && 'cursor-progress opacity-70',
       )}
-      onKeyDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+      }}
       onClick={(event) => {
         event.stopPropagation();
         if (!disabled && !readOnly && !busy) onChange(!checked);

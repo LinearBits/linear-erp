@@ -3,6 +3,7 @@ import { cn, useToast } from '@linearbits/sdk/ui';
 import {
   isFieldEditable,
   isRecordLocked,
+  titleFieldOf,
   type ErpEntityField,
   type ErpEntitySurface,
   type ErpRecord,
@@ -89,29 +90,43 @@ const BooleanCellToggle = memo(function BooleanCellToggle({
   const { pushUndo, versions } = useErpUndoActions();
   const editable = canInlineEditField(surface, field, record, mayEdit, rowsHeld);
   const current = record[field.key] === true;
+  const title = record[titleFieldOf(surface)];
   const [optimistic, setOptimistic] = useState<{
     readonly recordId: unknown;
+    readonly version: unknown;
     readonly base: boolean;
     readonly value: boolean;
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const committingRef = useRef(false);
 
-  const checked =
-    optimistic !== null && optimistic.recordId === record.id && optimistic.base === current
-      ? optimistic.value
-      : current;
+  if (
+    optimistic &&
+    (optimistic.recordId !== record.id ||
+      optimistic.version !== record['updated_at'] ||
+      optimistic.base !== current)
+  ) {
+    setOptimistic(null);
+  }
+  const checked = optimistic?.value ?? current;
 
   const toggle = async (next: boolean) => {
     if (!editable || committingRef.current || saving || typeof record.id !== 'string') return;
     committingRef.current = true;
-    setOptimistic({ recordId: record.id, base: current, value: next });
+    setOptimistic({
+      recordId: record.id,
+      version: record['updated_at'],
+      base: current,
+      value: next,
+    });
     setSaving(true);
     try {
       const expected = typeof record['updated_at'] === 'string' ? record['updated_at'] : undefined;
       const saved = await updateEntity(surface.entity, record.id, { [field.key]: next }, expected);
       if (saved && field.key in saved && saved[field.key] !== next) {
         setOptimistic(null);
+        onSaved();
+        return;
       }
       onSaved();
       const label = `${field.label}: ${next ? 'On' : 'Off'}`;
@@ -147,7 +162,7 @@ const BooleanCellToggle = memo(function BooleanCellToggle({
       checked={checked}
       busy={saving}
       readOnly={!editable}
-      label={`Toggle ${field.label}`}
+      label={`Toggle ${field.label}${typeof title === 'string' && title ? ` for ${title}` : ''}`}
       title={
         editable
           ? `${field.label}: ${checked ? 'On' : 'Off'} — click to toggle`

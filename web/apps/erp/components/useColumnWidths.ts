@@ -61,7 +61,7 @@ export function useColumnWidths(
         th.style.width = '';
         th.style.minWidth = '';
       }
-      if (!th.classList.contains('sticky')) th.style.position = 'relative';
+      if (!th.matches('.sticky, .erp-col-pinned')) th.classList.add('relative');
 
       const handle = document.createElement('span');
       handle.setAttribute('role', 'separator');
@@ -120,6 +120,7 @@ export function useColumnWidths(
         handle.removeEventListener('pointerdown', onPointerDown);
         handle.removeEventListener('dblclick', onDoubleClick);
         handle.removeEventListener('keydown', onKeyDown);
+        th.classList.remove('relative');
         handle.remove();
       });
     });

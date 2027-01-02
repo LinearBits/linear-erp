@@ -15,6 +15,20 @@ const FIELDS: readonly ErpEntityField[] = [
 ];
 
 describe('ColumnMenu & applyColumnLayout', () => {
+  it('places switches last by default and lets saved order and pins override the default', () => {
+    const fields = [
+      FIELDS[0]!,
+      { key: 'enabled', label: 'Enabled', type: 'boolean' as const },
+      FIELDS[1]!,
+    ];
+    const layout = applyColumnLayout(fields, new Set(), undefined, undefined);
+    expect(layout.orderedColumns.map((field) => field.key)).toEqual(['name', 'status', 'enabled']);
+    const saved = ['status', 'enabled', 'name'];
+    const pinned = applyColumnLayout(fields, new Set(), saved, 'enabled');
+    expect(pinned.orderedColumns.map((field) => field.key)).toEqual(saved);
+    expect(pinned.shownFields.map((field) => field.key)).toEqual(['enabled', 'status', 'name']);
+  });
+
   it('applies custom order, hidden columns, and pinned left column priority', () => {
     const { shownFields } = applyColumnLayout(
       FIELDS,

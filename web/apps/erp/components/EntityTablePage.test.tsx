@@ -127,8 +127,9 @@ describe('Entity table switches', () => {
         ...deletable,
         fields: [
           ...fields,
-          { key: 'active', label: 'Active', type: 'boolean', column: true },
+          { key: 'active', label: 'Active', type: 'boolean', column: true, editableIn: ['open'] },
           { key: 'code', label: 'Code', type: 'text', column: true },
+          { key: 'status', label: 'Status', type: 'text', column: false },
           { key: 'enabled', label: 'Enabled', type: 'boolean', column: true },
         ],
         actions: [{ id: 'hold', label: 'Hold', run: vi.fn(), done: 'Held' }],
@@ -142,7 +143,7 @@ describe('Entity table switches', () => {
         name: `${label} Resize ${label.toLowerCase()} column`,
       });
       const cell = within(row)
-        .getByRole('switch', { name: `Toggle ${label}` })
+        .getByRole('switch', { name: `Toggle ${label} for Order 1` })
         .closest('td')!;
       expect(header.classList.contains('erp-switch-column')).toBe(true);
       expect(cell.classList.contains('erp-switch-column')).toBe(true);
@@ -153,6 +154,22 @@ describe('Entity table switches', () => {
       );
     }
     expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeTruthy();
+    expect(listEntities).toHaveBeenCalledWith(
+      'SalesOrder',
+      expect.objectContaining({ fields: expect.arrayContaining(['updated_at', 'status']) }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Choose columns' }));
+    expect(screen.getByTestId('column-menu').closest('.erp-scroll-fade')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Enabled left' }));
+    const pinned = within(table).getByRole<HTMLTableCellElement>('columnheader', {
+      name: 'Enabled Resize enabled column',
+    });
+    expect(pinned.cellIndex).toBe(1);
+    expect(pinned.classList.contains('erp-col-pinned')).toBe(true);
+    expect(pinned.style.position).not.toBe('relative');
+    expect(row.cells[1]?.querySelector('[role="switch"]')?.getAttribute('aria-label')).toBe(
+      'Toggle Enabled for Order 1',
+    );
   });
 });
 

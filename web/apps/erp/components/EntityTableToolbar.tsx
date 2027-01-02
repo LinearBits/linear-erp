@@ -298,8 +298,8 @@ export function EntityTableToolbar({
             </span>
           </p>
           <div className="flex min-w-0 max-sm:flex-1 items-center gap-1">
-            <ScrollFade className="max-w-full min-w-0 max-sm:flex-1 sm:overflow-visible">
-              <div className="inline-flex w-max flex-nowrap items-center gap-0.5 sm:w-auto sm:flex-wrap">
+            <div className="min-w-0 max-sm:flex-1">
+              <div className="flex flex-wrap items-center gap-0.5">
                 <div
                   role="group"
                   aria-label="Layout"
@@ -518,7 +518,7 @@ export function EntityTableToolbar({
                   </button>
                 )}
               </div>
-            </ScrollFade>
+            </div>
             <DownloadResultsButton
               title={surface.title}
               disabled={emptyExport}

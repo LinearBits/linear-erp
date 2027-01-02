@@ -108,14 +108,14 @@ export function useEntityTablePresentation({
   );
 
   const columns = useMemo<DataTableColumn<ErpRecord>[]>(() => {
-    const switches = shownFields.filter((field) => field.type === 'boolean' && !field.readOnly);
-    const fields = switches.length
-      ? [...shownFields.filter((field) => field.type !== 'boolean' || field.readOnly), ...switches]
-      : shownFields;
-    const pinnedSwitch = switches.length === 1 && !actions.length ? switches[0] : undefined;
+    const last = shownFields.at(-1);
+    const pinnedSwitch =
+      !actions.length && shownFields.length > 1 && last?.type === 'boolean' && !last.readOnly
+        ? last
+        : undefined;
 
     return [
-      ...fields.map((field, index) => ({
+      ...shownFields.map((field, index) => ({
         key: field.key,
         header: field.label,
         className: field.type === 'boolean' ? 'erp-switch-column' : undefined,

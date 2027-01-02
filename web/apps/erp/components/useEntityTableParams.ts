@@ -252,18 +252,20 @@ export function tableReadFields(
   statusKey: string,
   withArchived = false,
 ): string[] {
-  const keys = new Set<string>([
-    'id',
-    titleFieldOf(surface),
-    ...tableFields(surface).map((f) => f.key),
-  ]);
+  const fields = tableFields(surface);
+  const keys = new Set<string>(['id', titleFieldOf(surface), ...fields.map((f) => f.key)]);
+  const switches = fields.filter((field) => field.type === 'boolean' && !field.readOnly);
+  if (switches.length) keys.add('updated_at');
   if (withArchived) keys.add('archived');
-  if (surface.actions?.length && surface.fields.some((f) => f.key === statusKey))
+  if (
+    (surface.actions?.length || switches.some((field) => field.editableIn)) &&
+    surface.fields.some((f) => f.key === statusKey)
+  )
     keys.add(statusKey);
   for (const key of actionWhenFields(surface.actions ?? [])) keys.add(key);
   // A built-in row offers no edit, delete or archive: the list must know which rows are.
   for (const key of Object.keys(surface.lockedWhen ?? {})) keys.add(key);
-  for (const field of tableFields(surface)) {
+  for (const field of fields) {
     const currencyKey = field.type === 'money' ? (field.currencyField ?? 'currency') : null;
     if (currencyKey && surface.fields.some((f) => f.key === currencyKey)) keys.add(currencyKey);
   }
