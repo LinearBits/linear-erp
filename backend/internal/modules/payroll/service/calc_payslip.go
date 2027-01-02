@@ -98,9 +98,13 @@ func monthlySalary(salary float64, salaryType string) float64 {
 // of the earned base, each for the component's share of the paid days and
 // rounded to the currency's minor units (decimals).
 func componentLines(components []dueComponent, lineType string, scale, earnedBase float64, decimals int) ([]types.PayslipLineDTO, error) {
+	return componentLinesWithCap(components, lineType, scale, scale, earnedBase, decimals)
+}
+
+func componentLinesWithCap(components []dueComponent, lineType string, scale, capScale, earnedBase float64, decimals int) ([]types.PayslipLineDTO, error) {
 	out := make([]types.PayslipLineDTO, 0, len(components))
 	for _, due := range components {
-		c, scale, earnedBase := due.row, scale*due.share, earnedBase*due.share
+		c, scale, ceilingScale, earnedBase := due.row, scale*due.share, capScale*due.share, earnedBase*due.share
 		name := mapString(c, "name")
 		if name == "" {
 			name = mapString(c, "id")
@@ -114,8 +118,8 @@ func componentLines(components []dueComponent, lineType string, scale, earnedBas
 			base := earnedBase
 			// A ceiling (max_base, monthly) caps the pay the rate applies
 			// to, scaled to the period like a fixed amount.
-			if ceiling, ok := mapFloatOK(c, "max_base"); ok && c["max_base"] != nil && ceiling > 0 && base > ceiling*scale {
-				base = ceiling * scale
+			if ceiling, ok := mapFloatOK(c, "max_base"); ok && c["max_base"] != nil && ceiling > 0 && base > ceiling*ceilingScale {
+				base = ceiling * ceilingScale
 			}
 			amount = base * r / 100
 		} else {

@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   items: [] as Record<string, unknown>[],
   entries: [] as Record<string, unknown>[],
   failing: '',
+  lastError: null as string | null,
   truncated: false,
   denied: new Set<string>(),
 }));
@@ -17,9 +18,15 @@ const state = vi.hoisted(() => ({
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
   useErpResource: (key: string | null) => {
-    const idle = { error: null, errorStatus: null, loading: false, reload: vi.fn() };
+    const idle = {
+      error: null,
+      lastError: state.failing && key?.startsWith(state.failing) ? state.lastError : null,
+      errorStatus: null,
+      loading: false,
+      reload: vi.fn(),
+    };
     if (!key) return { ...idle, data: undefined };
-    if (state.failing && key.startsWith(state.failing))
+    if (state.failing && key.startsWith(state.failing) && !state.lastError)
       return { ...idle, data: undefined, error: 'The connection dropped' };
     if (key.startsWith('entity:EmployeeLoan:')) return { ...idle, data: state.loan };
     if (key.startsWith('entity:PayrollPayItem:'))
@@ -95,6 +102,7 @@ beforeEach(() => {
     { id: 'n1', entry_type: 'paid_out', entry_date: '2026-06-01', amount: 900, reference: 'TRF-1' },
   ];
   state.failing = '';
+  state.lastError = null;
   state.truncated = false;
   state.denied.clear();
   called.mockClear();
@@ -235,5 +243,39 @@ describe('LoanPage', () => {
     state.failing = 'entity:EmployeeLoan:';
     show();
     expect(screen.getByRole('alert').textContent).toContain('Could not load this loan.');
+  });
+
+  it('allows exact minor-unit full repayment, clears reschedule errors on edit, and guards stale loan reads', async () => {
+    state.items = [{ id: 'i1', effective_date: '2026-07-31', amount: 67.2 }];
+    show({ outstanding: 100.3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Record repayment' }));
+    const repaySheet = screen.getByRole('dialog', { name: /Record repayment: Hana Ali/ });
+    fireEvent.change(within(repaySheet).getByLabelText(/^Amount/), { target: { value: '67.2' } });
+    fireEvent.change(within(repaySheet).getByLabelText(/Paid into/), { target: { value: 'acc-1' } });
+    fireEvent.click(within(repaySheet).getByRole('button', { name: 'Record repayment' }));
+    await waitFor(() =>
+      expect(called).toHaveBeenCalledWith(
+        'recordEmployeeLoanRepayment',
+        expect.objectContaining({ id: 'l1', amount: 67.2 }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Change deductions' }));
+    const resched = screen.getByRole('dialog', { name: /Change deductions: Hana Ali/ });
+    const monthlyInput = within(resched).getByLabelText(/Taken each month/);
+    fireEvent.change(monthlyInput, { target: { value: '0.1' } });
+    fireEvent.click(within(resched).getByRole('button', { name: 'Change deductions' }));
+    expect(within(resched).getByText(/more than 120 months/)).toBeTruthy();
+    fireEvent.change(monthlyInput, { target: { value: '20' } });
+    expect(within(resched).queryByText(/more than 120 months/)).toBeNull();
+
+    cleanup();
+    state.failing = 'entity:EmployeeLoan:';
+    state.lastError = 'Refresh failed';
+    show({ outstanding: 100.3 });
+    expect((screen.getByRole('button', { name: 'Record repayment' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(screen.getByText(/Could not load the loan/)).toBeTruthy();
   });
 });

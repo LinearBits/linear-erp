@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthsToRepay, onUnapprovedRuns, undoableEntries } from './loans';
+import { monthsToRepay, onUnapprovedRuns, subtractMoney, undoableEntries } from './loans';
 
 describe('monthsToRepay', () => {
   it('counts the last, smaller part as a month', () => {
@@ -34,5 +34,7 @@ describe('onUnapprovedRuns', () => {
   it('is what is owed and no longer planned', () => {
     expect(onUnapprovedRuns('900', [{ amount: '300' }, { amount: 300 }])).toBe(300);
     expect(onUnapprovedRuns(0.3, [{ amount: 0.1 }, { amount: 0.2 }])).toBe(0);
+    expect(onUnapprovedRuns(100.3, [{ amount: 33.1 }])).toBe(67.2);
+    expect(subtractMoney(100.3, 33.1, 2)).toBe(67.2);
   });
 });

@@ -179,7 +179,7 @@ function SettlementView({ ask }: { readonly ask: Ask }) {
   const actions = SETTLEMENT_ACTIONS.filter((action) => {
     if (action.id === 'approve')
       return !blocked && !settlement?.changed && Boolean(settlement?.lines.length);
-    if (action.id === 'cancel') return can('payroll_runs:create') && !settlement?.runs.length;
+    if (action.id === 'cancel') return !settlement?.runs.length;
     return true;
   });
 

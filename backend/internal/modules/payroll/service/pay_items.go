@@ -21,6 +21,22 @@ const (
 	maxPayItemReason = 500
 )
 
+var payItemProtectedFields = []string{
+	"status", "source_type", "source_id", "source_line", "split_from_id",
+	"correction_date", "correction_hours", "approved_by", "approved_at",
+	"paid_in_run_id", "payslip_id",
+}
+
+func preserveFields(dst, stored map[string]any, keys ...string) {
+	for _, k := range keys {
+		if v, ok := stored[k]; ok {
+			dst[k] = v
+		} else {
+			delete(dst, k)
+		}
+	}
+}
+
 // PayItemConfig wires PayrollPayItem: people write and edit drafts; once an
 // item is approved it moves only through payroll.
 func (s *Service) PayItemConfig() entityplugin.EntityConfigMutator {
@@ -28,33 +44,41 @@ func (s *Service) PayItemConfig() entityplugin.EntityConfigMutator {
 		cfg.NoArchivable = true
 		cfg.NoVoidable = true
 		cfg.BeforeCreate = func(ctx context.Context, data map[string]any) error {
+			for _, k := range payItemProtectedFields {
+				delete(data, k)
+			}
 			data["status"] = types.PayItemDraft
+			data["source_type"] = types.PayItemSourceManual
+			data["source_line"] = 1
 			return s.checkPayItem(ctx, data)
 		}
 		cfg.BeforeUpdate = func(ctx context.Context, id string, merged map[string]any) error {
-			if err := s.requireDraftPayItem(ctx, id, "changed"); err != nil {
+			stored, err := s.requireDraftPayItem(ctx, id, "changed")
+			if err != nil {
 				return err
 			}
+			preserveFields(merged, stored, payItemProtectedFields...)
 			return s.checkPayItem(ctx, merged)
 		}
 		cfg.BeforeDelete = func(ctx context.Context, id string) error {
-			return s.requireDraftPayItem(ctx, id, "deleted")
+			_, err := s.requireDraftPayItem(ctx, id, "deleted")
+			return err
 		}
 	}
 }
 
-func (s *Service) requireDraftPayItem(ctx context.Context, id, verb string) error {
+func (s *Service) requireDraftPayItem(ctx context.Context, id, verb string) (map[string]any, error) {
 	stored, err := s.deps.CRUD.Get(ctx, types.EntityPayrollPayItem, id)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if stored == nil {
-		return apperr.NotFound(types.EntityPayrollPayItem, id)
+		return nil, apperr.NotFound(types.EntityPayrollPayItem, id)
 	}
 	if status := mapString(stored, "status"); status != types.PayItemDraft {
-		return apperr.Conflict("only a draft pay item can be " + verb + "; cancel this one and add another")
+		return nil, apperr.Conflict("only a draft pay item can be " + verb + "; cancel this one and add another")
 	}
-	return nil
+	return stored, nil
 }
 
 // checkPayItem validates a pay item typed by a person: its employee is in the

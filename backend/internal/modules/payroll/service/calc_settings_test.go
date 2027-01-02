@@ -207,6 +207,14 @@ func TestComponentLines_InsuranceCeiling(t *testing.T) {
 	if half[0].Amount != 797.5 {
 		t.Fatalf("half period = %+v, want 11%% of 7,250", half)
 	}
+	withFixed := []dueComponent{
+		comps[0],
+		{row: map[string]any{"id": "fx", "name": "Fixed", "calculation_type": "fixed", "amount": 500.0}, share: 1},
+	}
+	elsewhere, err := componentLinesWithCap(withFixed, "deduction", 0, 1, 20000, 2)
+	if err != nil || len(elsewhere) != 1 || elsewhere[0].Amount != 1595 {
+		t.Fatalf("elsewhere capped percentage = %+v, err=%v", elsewhere, err)
+	}
 	for _, bad := range []any{-5.0, "much"} {
 		if err := NormalizeSalaryComponentCreate(context.Background(), map[string]any{"name": "SI", "max_base": bad}); err == nil {
 			t.Errorf("max_base %v accepted", bad)

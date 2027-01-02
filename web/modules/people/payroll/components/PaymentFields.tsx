@@ -93,6 +93,7 @@ export function PaymentFields({
           accounts={payment.accounts}
           value={payment.accountId}
           required={payment.accountNeeded}
+          disabled={disabled}
           blank={payment.accountNeeded ? 'Choose an account…' : 'The payroll bank account'}
           onChange={payment.setAccountId}
         />

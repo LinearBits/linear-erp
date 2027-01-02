@@ -62,6 +62,7 @@ func TestNormalizeLoan(t *testing.T) {
 	}
 	for name, bad := range map[string]map[string]any{
 		"kind": {"kind": "gift"}, "no amount": {"principal": 0}, "too many decimals": {"principal": 10.001},
+		"non-numeric instalment": {"installment_amount": "lots"},
 		"instalment over the loan": {"installment_amount": 1201.0}, "over ten years": {"installment_amount": 9.0}, "date": {"first_deduction_date": "soon"},
 	} {
 		if err := normalizeLoan(loan(bad), 2); err == nil {

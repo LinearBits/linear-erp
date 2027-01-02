@@ -53,9 +53,26 @@ export function undoableEntries(entries: readonly ErpRecord[]): ReadonlySet<stri
   );
 }
 
+function minorUnits(value: unknown, decimals: number): number {
+  const factor = 10 ** Math.max(0, Math.floor(decimals));
+  return Math.round(num(value) * factor);
+}
+
+/** Subtracts two money amounts in integer minor units of `decimals`. */
+export function subtractMoney(total: unknown, part: unknown, decimals = 2): number {
+  const factor = 10 ** Math.max(0, Math.floor(decimals));
+  const diff = minorUnits(total, decimals) - minorUnits(part, decimals);
+  return diff > 0 ? diff / factor : 0;
+}
+
 /** What unapproved payroll runs hold of a loan: owed, and no longer planned. */
-export function onUnapprovedRuns(outstanding: unknown, planned: readonly ErpRecord[]): number {
-  const waiting = planned.reduce((sum, item) => sum + num(item['amount']), 0);
-  const held = num(outstanding) - waiting;
-  return held > 0.00005 ? held : 0;
+export function onUnapprovedRuns(
+  outstanding: unknown,
+  planned: readonly ErpRecord[],
+  decimals = 2,
+): number {
+  const factor = 10 ** Math.max(0, Math.floor(decimals));
+  const waiting = planned.reduce((sum, item) => sum + minorUnits(item['amount'], decimals), 0);
+  const held = minorUnits(outstanding, decimals) - waiting;
+  return held > 0 ? held / factor : 0;
 }

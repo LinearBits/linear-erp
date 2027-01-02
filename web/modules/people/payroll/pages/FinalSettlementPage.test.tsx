@@ -296,4 +296,10 @@ describe('FinalSettlementPage', () => {
     show(null);
     expect(screen.getByText('Could not load the settlement.')).toBeTruthy();
   });
+
+  it('lets approvers without payroll_runs:create cancel an approved unlinked settlement', () => {
+    state.denied.add('payroll_runs:create');
+    show(settlement({ status: 'approved', runs: [] }));
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+  });
 });

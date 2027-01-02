@@ -48,9 +48,11 @@ func buildPayrollPreviews(
 // pay items: salary or hours, days off, less unpaid leave. scale is the number of
 // salary months it covers.
 type salaryPay struct {
-	paid     bool
-	scale    float64
-	base     float64
+	paid       bool
+	hasHourly  bool
+	scale      float64
+	capScale   float64
+	base       float64
 	lines    []types.PayslipLineDTO // what base is made of
 	leave    leaveAdjustment
 	overtime overtimeLines
@@ -104,6 +106,7 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		return pay, "paid in " + other.run
 	}
 	pay.scale = period.months() * fraction
+	pay.capScale = pay.scale
 	pay.leave.decimals = inputs.decimals
 	var salaried []payPart
 	if !elsewhere {
@@ -113,15 +116,18 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		for _, part := range period.payParts(emp) {
 			if !isHourly(part.pay) {
 				salaried = append(salaried, part)
+			} else {
+				pay.hasHourly = true
 			}
 		}
 	} else {
 		// Hours approved after their final pay: the other run already
 		// paid the fixed components.
 		pay.scale = 0
+		pay.capScale = period.months()
 	}
 	if owed || (len(salaried) == 0 && !owedAny) {
-		if reason := pay.addHours(emp, hourly, inputs, owed); reason != "" {
+		if reason := pay.addHours(emp, hourly, inputs, owed, len(salaried) > 0); reason != "" {
 			return pay, reason
 		}
 	}
@@ -129,6 +135,8 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 		if reason := pay.addSalary(ctx, emp, salaried, inputs, period); reason != "" {
 			return pay, reason
 		}
+	} else {
+		pay.leave = unpaidLeaveAdjustment(emp, 0, period, inputs)
 	}
 	pay.addSalariedOvertime(emp, extra, inputs)
 	pay.base, pay.lines = baseLines(pay.lines, inputs.decimals)
@@ -138,16 +146,34 @@ func employeeSalary(ctx context.Context, emp map[string]any, inputs payrollInput
 
 // addHours adds the approved hours and paid days off of hourly pay. The reason
 // says why there is none.
-func (pay *salaryPay) addHours(emp map[string]any, worked workedDays, inputs payrollInputs, owed bool) string {
+func (pay *salaryPay) addHours(emp map[string]any, worked workedDays, inputs payrollInputs, owed, hasSalaried bool) string {
 	d := inputs.decimals
 	groups := hoursByRate(worked, func(day time.Time) float64 {
 		rate, _ := mapFloatOK(payOn(emp, day), "hourly_rate")
 		return rate
 	})
 	if len(groups) == 0 {
-		// Days off only.
-		rate, _ := mapFloatOK(emp, "hourly_rate")
-		groups = []ratedHours{{rate: rate}}
+		days := inputs.daysOff.pay[mapString(emp, "id")]
+		var hourlyDays int
+		for _, off := range days {
+			dayPay := payOn(emp, off.day)
+			if !isHourly(dayPay) {
+				continue
+			}
+			hourlyDays++
+			rate, _ := mapFloatOK(dayPay, "hourly_rate")
+			groups = append(groups, ratedHours{rate: rate})
+		}
+		if len(days) == 0 {
+			if hasSalaried {
+				return ""
+			}
+			// Pure hourly employee with no hours or days off in this period.
+			rate, _ := mapFloatOK(emp, "hourly_rate")
+			groups = []ratedHours{{rate: rate}}
+		} else if hourlyDays == 0 && hasSalaried {
+			return ""
+		}
 	}
 	for _, g := range groups {
 		if !(g.rate > 0) || math.IsInf(g.rate, 0) {
@@ -236,15 +262,15 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 	ratedBase := earnedBase + timeOff.amount
 
 	earningComps, deductionComps, employerComps := splitSalaryComponents(employeeComponents(emp, components, inputs.salaryAssignments, period))
-	earningLines, err := componentLines(earningComps, "earning", salary.scale, ratedBase, d)
+	earningLines, err := componentLinesWithCap(earningComps, "earning", salary.scale, salary.capScale, ratedBase, d)
 	if err != nil {
 		return nil, "", err
 	}
-	deductionLines, err := componentLines(deductionComps, "deduction", salary.scale, ratedBase, d)
+	deductionLines, err := componentLinesWithCap(deductionComps, "deduction", salary.scale, salary.capScale, ratedBase, d)
 	if err != nil {
 		return nil, "", err
 	}
-	employerLines, err := componentLines(employerComps, "employer_contribution", salary.scale, ratedBase, d)
+	employerLines, err := componentLinesWithCap(employerComps, "employer_contribution", salary.scale, salary.capScale, ratedBase, d)
 	if err != nil {
 		return nil, "", err
 	}
@@ -316,7 +342,7 @@ func employeePayslip(ctx context.Context, emp map[string]any, components []map[s
 		paidThrough = &day
 	}
 	if salary.paid {
-		hourly := isHourly(emp)
+		hourly := isHourly(emp) || salary.hasHourly
 		paidHourly = &hourly
 	}
 	return &types.PayslipPreviewDTO{

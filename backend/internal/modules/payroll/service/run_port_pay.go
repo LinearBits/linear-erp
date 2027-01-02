@@ -170,6 +170,9 @@ func (p *payrollRunPort) payPayrollRun(ctx context.Context, req payrolltypes.Pay
 			JournalEntryID: conv.FirstString(recorded, "journal_id"),
 		}, nil
 	}
+	if status == runPaid && len(payments) == 0 && len(slips.unpaid) == 0 && money.ToMinor(conv.ToFloat64(run["total_net"]), decimals) == 0 && conv.FirstString(run, "payment_date") != "" {
+		return paidRunReplay(ctx, crud, req, run, paymentDate)
+	}
 	chosen, rest, err := choosePayslips(req.PayslipIDs, slips)
 	if err != nil {
 		return none, err

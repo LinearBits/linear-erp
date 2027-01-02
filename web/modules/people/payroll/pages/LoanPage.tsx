@@ -31,12 +31,14 @@ import { noMatchesEmpty, SearchField } from '@erp/components/HubParts';
 import { RecordAutomationBar } from '@erp/components/RecordAutomationBar';
 import { RefreshButton } from '@erp/components/RefreshButton';
 import { loadFailureKind } from '../lib/failure';
+import { currencyDecimals } from '../lib/liabilities';
 import {
   loanEntryKind,
   loanKind,
   loanStatus,
   monthsToRepay,
   onUnapprovedRuns,
+  subtractMoney,
   undoableEntries,
 } from '../lib/loans';
 import { LOANS_PATH } from '../lib/paths';
@@ -111,18 +113,29 @@ function Loan({ id }: { readonly id: string }) {
       { maxPages: Infinity },
     ),
   );
+  const decimals = currencyDecimals(currency);
   const record = loan.data;
+  const loanError = loan.lastError ?? loan.error;
+  const plannedError = planned.lastError ?? planned.error;
+  const entriesError = entries.lastError ?? entries.error;
+  const loanReady = Boolean(record && !loan.loading && !loanError);
   const names = useRefLabels(EMPLOYEE_FIELD, record ? [record] : []);
   const employee = names.get(text(record?.['employee_id'])) ?? loanKind(record?.['kind']).label;
   const status = text(record?.['status']);
   const instalments = useMemo(() => planned.data?.items ?? [], [planned.data]);
   const history = useMemo(() => entries.data?.items ?? [], [entries.data]);
   const undoable = useMemo(
-    () => (entries.data?.truncated ? new Set<string>() : undoableEntries(history)),
-    [history, entries.data?.truncated],
+    () =>
+      entries.data?.truncated || entries.loading || entriesError
+        ? new Set<string>()
+        : undoableEntries(history),
+    [history, entries.data?.truncated, entries.loading, entriesError],
   );
-  const planComplete = Boolean(planned.data && !planned.data.truncated);
-  const held = planComplete ? onUnapprovedRuns(record?.['outstanding'], instalments) : 0;
+  const planComplete = Boolean(
+    planned.data && !planned.data.truncated && !planned.loading && !plannedError,
+  );
+  const held = planComplete ? onUnapprovedRuns(record?.['outstanding'], instalments, decimals) : 0;
+  const availableBalance = subtractMoney(record?.['outstanding'], held, decimals);
   const plannedTotal = instalments.reduce((sum, item) => sum + num(item['amount']), 0);
   const kinds = [...new Set(history.map((row) => text(row['entry_type'])))].filter(Boolean);
   const matches = matchTerms(query);
@@ -222,7 +235,7 @@ function Loan({ id }: { readonly id: string }) {
       actions={
         <>
           {status === 'approved' && can('payroll_runs:edit') && (
-            <Btn size="sm" variant="primary" onClick={() => openSheet('pay-out')}>
+            <Btn size="sm" variant="primary" disabled={!loanReady} onClick={() => openSheet('pay-out')}>
               Pay out
             </Btn>
           )}
@@ -230,7 +243,7 @@ function Loan({ id }: { readonly id: string }) {
             <Btn
               size="sm"
               variant="primary"
-              disabled={!planComplete || instalments.length === 0}
+              disabled={!loanReady || !planComplete || instalments.length === 0}
               onClick={() => openSheet('repayment')}
             >
               Record repayment
@@ -240,7 +253,7 @@ function Loan({ id }: { readonly id: string }) {
             <Btn
               size="sm"
               variant="ghost"
-              disabled={!planComplete || instalments.length === 0}
+              disabled={!loanReady || !planComplete || instalments.length === 0}
               onClick={() => openSheet('reschedule')}
             >
               Change deductions
@@ -254,7 +267,7 @@ function Loan({ id }: { readonly id: string }) {
               Edit
             </ButtonLink>
           )}
-          {record && (
+          {record && loanReady && (
             <RunSteps
               record={record}
               actions={LOAN_ACTIONS}
@@ -271,7 +284,7 @@ function Loan({ id }: { readonly id: string }) {
         </>
       }
     >
-      {loan.error && !record ? (
+      {loanError && !record ? (
         <RecordLoadFailed noun="loan" record={loan} back={{ to: LOANS_PATH, label: 'All loans' }} />
       ) : !record ? (
         <ErpStack role="status" aria-label="Loading the loan">
@@ -280,6 +293,14 @@ function Loan({ id }: { readonly id: string }) {
         </ErpStack>
       ) : (
         <ErpStack>
+          {loanError && (
+            <SectionLoadFailed
+              kind={loadFailureKind([{ data: record, error: loanError }])}
+              what="the loan"
+              error={loanError}
+              onRetry={loan.reload}
+            />
+          )}
           <RecordAutomationBar entity="EmployeeLoan" recordLabel={employee} record={record} />
           <KpiStrip label="What is owed">
             <StatTile
@@ -330,9 +351,9 @@ function Loan({ id }: { readonly id: string }) {
                   description="The first payroll run that ends on or after each day takes it. When the pay is too small, the rest waits for the next run. The last pay of someone who leaves takes everything."
                 >
                   <SectionLoadFailed
-                    kind={loadFailureKind([planned])}
+                    kind={loadFailureKind([{ data: planned.data, error: plannedError }])}
                     what="the deductions"
-                    error={planned.error}
+                    error={plannedError}
                     onRetry={planned.reload}
                   />
                   {planned.data?.truncated && (
@@ -340,14 +361,14 @@ function Loan({ id }: { readonly id: string }) {
                       The deduction schedule is incomplete. Refresh it before making a change.
                     </p>
                   )}
-                  {loadFailureKind([planned]) !== 'card' && (
+                  {loadFailureKind([{ data: planned.data, error: plannedError }]) !== 'card' && (
                     <DataTable
                       label="Deductions still to come"
                       columns={planColumns}
                       rows={instalments}
                       rowKey={(r, i) => String(r.id ?? i)}
                       loading={planned.loading}
-                      failed={planned.error !== null}
+                      failed={plannedError !== null}
                       footer={
                         instalments.length > 0 && (
                           <tr>
@@ -377,9 +398,9 @@ function Loan({ id }: { readonly id: string }) {
                 description="What was paid out, and what came back."
               >
                 <SectionLoadFailed
-                  kind={loadFailureKind([entries])}
+                  kind={loadFailureKind([{ data: entries.data, error: entriesError }])}
                   what="the history"
-                  error={entries.error}
+                  error={entriesError}
                   onRetry={entries.reload}
                 />
                 {entries.data?.truncated && (
@@ -456,30 +477,32 @@ function Loan({ id }: { readonly id: string }) {
           </SplitView>
         </ErpStack>
       )}
-      {open?.sheet === 'pay-out' && can('payroll_runs:edit') && status === 'approved' && (
+      {open?.sheet === 'pay-out' && can('payroll_runs:edit') && status === 'approved' && loanReady && (
         <PayOutSheet key={open.key} {...sheetProps} amount={num(record?.['principal'])} />
       )}
       {open?.sheet === 'repayment' &&
         can('payroll_runs:edit') &&
         status === 'active' &&
+        loanReady &&
         planComplete && (
           <RepaymentSheet
             key={open.key}
             {...sheetProps}
             repaymentId={open.key}
-            owed={num(record?.['outstanding']) - held}
+            owed={availableBalance}
           />
         )}
       {open?.sheet === 'reschedule' &&
         can('payroll_runs:approve') &&
         status === 'active' &&
+        loanReady &&
         planComplete && (
           <RescheduleSheet
             key={open.key}
             {...sheetProps}
             monthly={num(record?.['installment_amount'])}
             nextDate={text(next?.['effective_date']).slice(0, 10)}
-            planned={num(record?.['outstanding']) - held}
+            planned={availableBalance}
           />
         )}
       {undoing && can('payroll_runs:approve') && undoable.has(String(undoing.id)) && (

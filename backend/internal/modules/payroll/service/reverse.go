@@ -47,6 +47,8 @@ func (p *payrollRunPort) ReversePayrollRun(ctx context.Context, req payrolltypes
 		}
 		if date.IsZero() {
 			date = defaultReversalDate(run, companyday.Today(txCtx, crud, req.CompanyID, time.Now()))
+		} else if accrued, err := time.Parse(time.DateOnly, bookingDate(run)); err == nil && date.Before(accrued) {
+			return apperr.Validation("reversal_date cannot be before the run's booking date (" + accrued.Format(time.DateOnly) + ")")
 		}
 		switch status {
 		case runApproved:

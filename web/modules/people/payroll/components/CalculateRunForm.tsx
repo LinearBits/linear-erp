@@ -404,6 +404,23 @@ export function CalculateRunForm({
                 </Btn>
               </ErpFormError>
             )}
+            {!employees.loading && !employeeError && chosen.length !== left.size && (
+              <ErpFormError>
+                {countOf(left.size - chosen.length, 'selected employee')}{' '}
+                {left.size - chosen.length === 1 ? 'is' : 'are'} not in the loaded employee list.{' '}
+                <Btn
+                  type="button"
+                  size="sm"
+                  variant="quiet"
+                  onClick={() => {
+                    setLeft(new Set(chosen));
+                    settle();
+                  }}
+                >
+                  Clear missing
+                </Btn>
+              </ErpFormError>
+            )}
             {employees.data?.truncated && (
               <p className={cn(chromeText.sm, 'text-warn')}>
                 Only {countOf(people.length, 'employee')} loaded. Check the selection before

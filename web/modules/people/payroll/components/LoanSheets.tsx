@@ -48,6 +48,13 @@ export function PayOutSheet({
 }
 
 /** Mount it per repayment (`key={repaymentId}`): the id makes a retry record it once. */
+function decimalsExceeded(value: number, decimals: number): boolean {
+  const factor = 10 ** Math.max(0, Math.floor(decimals));
+  return Math.abs(Math.round(value * factor) - value * factor) > 1e-6;
+}
+
+const MAX_LOAN_INSTALLMENTS = 120;
+
 export function RepaymentSheet({
   loanId,
   repaymentId,
@@ -66,6 +73,7 @@ export function RepaymentSheet({
   const [amount, setAmount] = useState('');
   const [wrong, setWrong] = useState<string | undefined>();
   const [saving, setSaving] = useState(false);
+  const decimals = currencyDecimals(currency);
   const value = Number(amount);
   return (
     <SaveSheet
@@ -77,11 +85,18 @@ export function RepaymentSheet({
       saving={saving}
       setSaving={setSaving}
       check={() => {
-        const problem = !(value > 0)
-          ? 'Enter how much was paid back.'
-          : value > owed
-            ? `At most ${money(owed)} can be paid back now.`
-            : undefined;
+        const problem =
+          !Number.isFinite(value) || !(value > 0)
+            ? 'Enter how much was paid back.'
+            : value > 1e9
+              ? 'Amount is too large.'
+              : decimalsExceeded(value, decimals)
+                ? decimals === 0
+                  ? 'Enter a whole amount.'
+                  : `Use at most ${decimals} decimal places.`
+                : value > owed
+                  ? `At most ${money(owed)} can be paid back now.`
+                  : undefined;
         setWrong(problem);
         return payment.check() && problem === undefined;
       }}
@@ -133,16 +148,36 @@ export function RescheduleSheet({
   /** What is still to be taken. */
   readonly planned: number;
 }) {
+  const decimals = currencyDecimals(currency);
   const [initial] = useState(() => ({
-    amount: monthly.toFixed(currencyDecimals(currency)),
+    amount: monthly.toFixed(decimals),
     date: nextDate || localIsoDay(),
   }));
   const [amount, setAmount] = useState(initial.amount);
   const [date, setDate] = useState(initial.date);
-  const [wrong, setWrong] = useState<'amount' | 'date' | null>(null);
+  const [wrong, setWrong] = useState<'amount' | 'cap' | 'decimals' | 'too-long' | 'date' | null>(
+    null,
+  );
   const [saving, setSaving] = useState(false);
   const value = Number(amount);
   const months = monthsToRepay(planned, value);
+  const tooManyMonths =
+    Number.isFinite(value) &&
+    value > 0 &&
+    planned > 0 &&
+    Math.ceil(Number((planned / value).toFixed(6))) > MAX_LOAN_INSTALLMENTS;
+  const amountError =
+    wrong === 'amount'
+      ? 'Enter how much to take each month.'
+      : wrong === 'cap'
+        ? 'Amount is too large.'
+        : wrong === 'decimals'
+          ? decimals === 0
+            ? 'Enter a whole amount.'
+            : `Use at most ${decimals} decimal places.`
+          : wrong === 'too-long'
+            ? `That would take more than ${MAX_LOAN_INSTALLMENTS} months to repay; take more each month.`
+            : undefined;
   return (
     <SaveSheet
       title={`Change deductions: ${employee}`}
@@ -153,7 +188,18 @@ export function RescheduleSheet({
       saving={saving}
       setSaving={setSaving}
       check={() => {
-        const problem = !(value > 0) ? 'amount' : !date ? 'date' : null;
+        const problem =
+          !Number.isFinite(value) || !(value > 0)
+            ? 'amount'
+            : value > 1e9
+              ? 'cap'
+              : decimalsExceeded(value, decimals)
+                ? 'decimals'
+                : tooManyMonths
+                  ? 'too-long'
+                  : !date
+                    ? 'date'
+                    : null;
         setWrong(problem);
         return problem === null;
       }}
@@ -167,20 +213,19 @@ export function RescheduleSheet({
       onClose={onClose}
       onDone={onDone}
     >
-      <Field
-        label="Taken each month"
-        required
-        error={wrong === 'amount' ? 'Enter how much to take each month.' : undefined}
-      >
+      <Field label="Taken each month" required error={amountError}>
         <TextInput
           type="number"
           inputMode="decimal"
           min={0}
-          step={10 ** -currencyDecimals(currency)}
+          step={10 ** -decimals}
           value={amount}
           required
           disabled={saving}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => {
+            setAmount(e.target.value);
+            setWrong(null);
+          }}
         />
       </Field>
       <Field
@@ -194,7 +239,10 @@ export function RescheduleSheet({
           value={date}
           required
           disabled={saving}
-          onChange={(e) => setDate(e.target.value)}
+          onChange={(e) => {
+            setDate(e.target.value);
+            setWrong(null);
+          }}
         />
       </Field>
       {months && (
