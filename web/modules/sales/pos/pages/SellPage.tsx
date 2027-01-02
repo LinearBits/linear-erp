@@ -448,6 +448,7 @@ export default function SellPage({
   ) : null;
 
   if (!session) {
+    if (panel?.kind === 'z-report') return overlays;
     return (
       <TillStart
         gone={till.gone}
