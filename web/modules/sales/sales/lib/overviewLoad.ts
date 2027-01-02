@@ -1,3 +1,4 @@
+import { countByField } from '@erp/kit/groupedCounts';
 import { addDays, localDayStart, localIsoDay } from '@erp/kit/days';
 import type { ErpRecord } from '@erp/kit/entity';
 import { listEntities } from '@erp-platform/api/client';
@@ -45,12 +46,32 @@ function count(entity: string, filter: Record<string, unknown>, signal: AbortSig
   return listEntities(entity, { filter, size: 1, fields: ['id'], signal }).then((p) => p.total);
 }
 
+async function quotationCounts(from: string, signal: AbortSignal) {
+  const filter = { created_at: { $gte: localDayStart(from) } };
+  const grouped = await countByField(
+    'Quotation',
+    'status',
+    QUOTED_STATUSES,
+    filter,
+    '',
+    undefined,
+    signal,
+  );
+  const groups = [QUOTED_STATUSES, WON_QUOTE_STATUSES, LOST_QUOTE_STATUSES] as const;
+  if (grouped) {
+    return groups.map((values) =>
+      values.reduce((sum, status) => sum + (grouped.counts[status] ?? 0), 0),
+    );
+  }
+  signal.throwIfAborted();
+  return Promise.all(
+    groups.map((values) => count('Quotation', { ...filter, status: { $in: values } }, signal)),
+  );
+}
+
 export async function loadQuotations(from: string, signal: AbortSignal) {
-  const since = { $gte: localDayStart(from) };
-  const [quoted, won, lost, open, latest] = await Promise.all([
-    count('Quotation', { created_at: since, status: { $in: QUOTED_STATUSES } }, signal),
-    count('Quotation', { created_at: since, status: { $in: WON_QUOTE_STATUSES } }, signal),
-    count('Quotation', { created_at: since, status: { $in: LOST_QUOTE_STATUSES } }, signal),
+  const [[quoted = 0, won = 0, lost = 0], open, latest] = await Promise.all([
+    quotationCounts(from, signal),
     listEntities('Quotation', {
       filter: { status: { $in: OPEN_QUOTE_STATUSES } },
       size: OPEN_SAMPLE,
@@ -175,8 +196,8 @@ export function loadPreviousInvoices(from: string, to: string, signal: AbortSign
 
 export async function loadBilled(from: string, signal: AbortSignal, to: string = localIsoDay()) {
   const filter = billedFilter(from);
-  const { rows, total, capped, dropped } = await billedRows(from, to, signal, filter);
-  const [paidRead, latest] = await Promise.all([
+  const [{ rows, total, capped, dropped }, paidRead, latest] = await Promise.all([
+    billedRows(from, to, signal, filter),
     count('Invoice', { ...filter, status: 'paid' }, signal),
     listEntities('Invoice', {
       filter: { invoice_type: 'sales' },

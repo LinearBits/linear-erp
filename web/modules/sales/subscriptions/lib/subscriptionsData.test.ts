@@ -7,6 +7,8 @@ vi.mock('@erp-platform/api/client', () => ({ listEntities }));
 
 it('loads beyond the first page and filters cancellations by their cancellation date', async () => {
   listEntities.mockImplementation(async (_entity: string, params: EntityListParams) => {
+    if (params.groupBy === 'status')
+      return { items: [], total: 202, groupCounts: { active: 200, overdue: 1, paused: 1 } };
     const { page = 1, size = 1, filter } = params;
     const status = filter?.['status'];
     const hasWindow = Boolean(filter?.['cancelled_at']);
@@ -17,6 +19,8 @@ it('loads beyond the first page and filters cancellations by their cancellation 
   });
   const signal = new AbortController().signal;
   const result = await loadSubscriptions(signal, '2026-11-03');
+  expect(result.counts).toEqual({ active: 200, overdue: 1, paused: 1, cancelled: 0, pending: 0 });
+  expect(listEntities).toHaveBeenCalledTimes(6);
   expect(result.billing).toHaveLength(201);
   expect(result.cancelled).toHaveLength(201);
   expect(listEntities).toHaveBeenCalledWith(
@@ -24,6 +28,7 @@ it('loads beyond the first page and filters cancellations by their cancellation 
     expect.objectContaining({
       filter: { status: 'cancelled', cancelled_at: { $gte: '2026-11-03' } },
       page: 2,
+      countMode: 'pending',
       signal,
     }),
   );

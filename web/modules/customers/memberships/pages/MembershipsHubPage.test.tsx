@@ -120,6 +120,8 @@ describe('MembershipsHubPage', () => {
             hasMore: query.page === 1,
           });
         }
+        if (query.groupBy === 'status')
+          return Promise.resolve({ groupCounts: { active: 6, pending: 2 }, total: 8, items: [] });
         if (query.groupBy === 'membership_tier_id')
           return Promise.resolve({ groupCounts: { gold: 5, silver: 3 }, total: 8, items: [] });
         return Promise.resolve({ total: 0, items: [] });
@@ -127,7 +129,12 @@ describe('MembershipsHubPage', () => {
     );
     renderHub();
     const loaded = await loader.run?.(new AbortController().signal);
-    expect(loaded).toMatchObject({ tiers: [{ id: 'gold' }, { id: 'silver' }], tierCounts: [5, 3] });
+    expect(loaded).toMatchObject({
+      total: 8,
+      counts: { active: 6, pending: 2, inactive: 0, suspended: 0 },
+      tiers: [{ id: 'gold' }, { id: 'silver' }],
+      tierCounts: [5, 3],
+    });
     expect(listEntities.mock.calls.filter(([entity]) => entity === 'MembershipTier')).toHaveLength(
       2,
     );
