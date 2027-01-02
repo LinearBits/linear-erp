@@ -60,6 +60,17 @@ func TestServerProcess(t *testing.T) {
 	jwtMgr, eventBus := booted.core.jwtMgr, booted.bus
 	mux := http.NewServeMux()
 	mux.Handle("/", booted.handler)
+	mux.HandleFunc("GET /test/audit-drained", func(w http.ResponseWriter, _ *http.Request) {
+		stats := booted.core.auditPool.Stats()
+		switch {
+		case stats.Failed != 0 || stats.Dropped != 0:
+			w.WriteHeader(http.StatusInternalServerError)
+		case stats.Written != stats.Submitted || stats.QueueDepth != 0:
+			w.WriteHeader(http.StatusAccepted)
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})
 	mux.HandleFunc("/test/token", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		role := q.Get("role")
