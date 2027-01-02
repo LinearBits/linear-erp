@@ -61,7 +61,7 @@ func supplierRef(item types.ProductImportItem) string {
 
 // checkImportBuying checks a row's reordering and tracking columns, and turns
 // its supplier into an id.
-func checkImportBuying(item *types.ProductImportItem, suppliers map[string]string) string {
+func checkImportBuying(item *types.ProductImportItem, suppliers map[string]string, stored map[string]any) string {
 	for _, n := range []struct {
 		name  string
 		value *float64
@@ -75,11 +75,27 @@ func checkImportBuying(item *types.ProductImportItem, suppliers map[string]strin
 	if item.LeadTimeDays != nil && (*item.LeadTimeDays != math.Trunc(*item.LeadTimeDays) || *item.LeadTimeDays > math.MaxInt32) {
 		return "lead_time_days must be a whole number of days"
 	}
-	row := map[string]any{"product_type": strings.TrimSpace(item.ProductType), "track_serial_numbers": isSet(item.TrackSerialNumbers), "track_batches": isSet(item.TrackBatches)}
+	row := map[string]any{}
+	if pt := strings.TrimSpace(item.ProductType); pt != "" {
+		row["product_type"] = pt
+	}
+	if item.TrackSerialNumbers != nil {
+		row["track_serial_numbers"] = *item.TrackSerialNumbers
+	} else if stored == nil {
+		row["track_serial_numbers"] = false
+	}
+	if item.TrackBatches != nil {
+		row["track_batches"] = *item.TrackBatches
+	} else if stored == nil {
+		row["track_batches"] = false
+	}
 	if item.TrackInventory != nil {
 		row["track_inventory"] = *item.TrackInventory
 	}
-	if err := guardProductTracking(nil, row); err != nil {
+	if err := keepBundleUnstocked(stored, row); err != nil {
+		return apperr.ClientMessage(err)
+	}
+	if err := guardProductTracking(stored, row); err != nil {
 		return apperr.ClientMessage(err)
 	}
 	if tracked(row) && importsStock(*item) {
@@ -99,8 +115,6 @@ func checkImportBuying(item *types.ProductImportItem, suppliers map[string]strin
 	}
 	return ""
 }
-
-func isSet(v *bool) bool { return v != nil && *v }
 
 func importsStock(item types.ProductImportItem) bool {
 	total := 0.0

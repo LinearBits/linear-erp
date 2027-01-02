@@ -22,7 +22,9 @@ import (
 // Product types that keep no stock: work or time (service) and codes, files
 // or licences (digital), and bundles, whose parts are what is in stock.
 // Inventory skips them on invoices as well.
-var stocklessProductTypes = map[string]bool{"service": true, "digital": true, "non_inventory": true, plugincaps.ProductTypeBundle: true}
+var stocklessProductTypes = map[string]bool{
+	"service": true, "digital": true, "non_inventory": true, "non-inventory": true, plugincaps.ProductTypeBundle: true,
+}
 
 // applyProductTypeDefaults fills what a product create leaves out the way the
 // new-product sheet does (frontend productTypeDefaults.ts): a standard

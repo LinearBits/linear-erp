@@ -207,6 +207,11 @@ function VariantGenerator() {
 
   const removeRunOption = (option: VariantOption) => {
     setRunOptions((current) => current.filter((o) => o.key !== option.key));
+    setPicked((current) => {
+      if (!(option.key in current)) return current;
+      const { [option.key]: _removed, ...rest } = current;
+      return rest;
+    });
     onTyping(option.key, false);
     announce(`Removed ${option.name}.`);
   };

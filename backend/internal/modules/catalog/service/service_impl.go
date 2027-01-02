@@ -99,14 +99,24 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 			}
 			return svc.deleteProductVariants(ctx, id)
 		},
-		AfterLifecycle: func(ctx context.Context, id, action string, _ map[string]any) error {
-			if action != crud.LifecycleArchive {
+		AfterLifecycle: func(ctx context.Context, id, action string, row map[string]any) error {
+			switch action {
+			case crud.LifecycleArchive:
+				if err := svc.refuseWhilePart(ctx, "component_product_id", id, "product"); err != nil {
+					return err
+				}
+				return svc.refuseWhileStocked(ctx, "product_id", id, "product")
+			case crud.LifecycleRestore:
+				if err := svc.rejectDuplicateFields(ctx, "Product", id, row, productUniqueFields); err != nil {
+					return err
+				}
+				if err := svc.requireUniqueSKU(ctx, "Product", id, row); err != nil {
+					return err
+				}
+				return svc.requireUniqueBarcodes(ctx, "Product", id, conv.AsString(row["company_id"]), row)
+			default:
 				return nil
 			}
-			if err := svc.refuseWhilePart(ctx, "component_product_id", id, "product"); err != nil {
-				return err
-			}
-			return svc.refuseWhileStocked(ctx, "product_id", id, "product")
 		},
 		EnableRevision: true,
 		GetRevisionMetadata: func(data map[string]any) map[string]any {
@@ -207,12 +217,24 @@ func NewService(deps pluginkit.ServiceDeps) Service {
 		}
 		return svc.rejectDuplicateFields(ctx, "Brand", id, data, brandUniqueFields)
 	}
+	brandCfg.AfterLifecycle = func(ctx context.Context, id, action string, row map[string]any) error {
+		if action != crud.LifecycleRestore {
+			return nil
+		}
+		return svc.rejectDuplicateFields(ctx, "Brand", id, row, brandUniqueFields)
+	}
 	unitCfg := crud.EntityConfigFor("UnitOfMeasure", "catalog")
 	unitCfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {
 		return svc.normalizeUnitCreate(ctx, data)
 	}
 	unitCfg.NormalizeUpdate = func(ctx context.Context, id string, data map[string]any) error {
 		return svc.normalizeUnitUpdate(ctx, id, data)
+	}
+	unitCfg.AfterLifecycle = func(ctx context.Context, id, action string, row map[string]any) error {
+		if action != crud.LifecycleRestore {
+			return nil
+		}
+		return svc.rejectDuplicateFields(ctx, "UnitOfMeasure", id, row, unitUniqueFields)
 	}
 	attributeCfg := crud.EntityConfigFor("ProductAttribute", "catalog")
 	attributeCfg.NormalizeCreate = func(ctx context.Context, data map[string]any) error {

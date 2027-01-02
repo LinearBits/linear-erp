@@ -278,6 +278,11 @@ func (s *DefaultService) requireUniqueBarcodes(ctx context.Context, entity, id, 
 			return err
 		}
 	}
+	if strings.TrimSpace(companyID) == "" && id != "" && s.repo != nil {
+		if existing, err := s.repo.Get(ctx, entity, id); err == nil && existing != nil {
+			companyID = conv.AsString(existing["company_id"])
+		}
+	}
 	req := types.BarcodeValidationRequest{Codes: codes, CompanyID: companyID}
 	if len(s.collectUniqueBarcodes(req)) == 0 {
 		return nil

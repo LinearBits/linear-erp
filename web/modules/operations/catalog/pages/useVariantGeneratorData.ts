@@ -48,13 +48,18 @@ export function useVariantGeneratorData(productId: string) {
     (signal) => readExistingVariants(productId, signal),
   );
   const attributes = useErpResource('entity:ProductAttribute:catalog-generate', (signal) =>
-    listEntities('ProductAttribute', {
-      size: 100,
-      sort: 'name',
-      filter: { is_active: true },
-      fields: ['id', 'attribute_name', 'use_in_variants', 'values', 'display_order'],
-      signal,
-    }),
+    collectPages(
+      (page, size) =>
+        listEntities('ProductAttribute', {
+          page,
+          size,
+          sort: 'attribute_name',
+          filter: { is_active: true },
+          fields: ['id', 'attribute_name', 'use_in_variants', 'values', 'display_order'],
+          signal,
+        }),
+      { size: 200, maxPages: Infinity },
+    ),
   );
   return { product, variants, attributes };
 }

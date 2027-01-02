@@ -21,6 +21,7 @@ const StockedItemsQuery = `
 			p.reorder_quantity, p.max_stock_level, p.cost_price, p.lead_time_days FROM products p
 		WHERE p.tenant_id = $1 AND p.company_id = $2 AND p.deleted_at IS NULL
 			AND p.is_active AND NOT p.archived AND p.track_inventory
+			AND LOWER(COALESCE(p.product_type, '')) NOT IN ('service', 'non_inventory', 'non-inventory', 'digital', 'bundle')
 	)
 	SELECT p.id, '', p.name, '', COALESCE(p.sku, ''),
 		trim_scale(COALESCE(NULLIF(p.reorder_level, 0), NULLIF(p.min_stock_level, 0), 0))::text,

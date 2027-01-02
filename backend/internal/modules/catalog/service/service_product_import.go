@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/observability"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -61,10 +62,11 @@ func (s *DefaultService) ImportProducts(
 		return nil, err
 	}
 
-	existingBySKU, storedNames, err := s.loadCompanyProductSKUIndex(ctx, resolved.TenantID, resolved.CompanyID)
+	skuIdx, err := s.loadCompanyProductSKUIndex(ctx, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
 		return nil, err
 	}
+	existingBySKU, storedNames := skuIdx.bySKU, skuIdx.namesByID
 	categoryByName, err := s.loadCompanyCategoryIndex(ctx, resolved.TenantID, resolved.CompanyID)
 	if err != nil {
 		return nil, err
@@ -113,7 +115,8 @@ func (s *DefaultService) ImportProducts(
 		Rows:   make([]types.ProductImportRowOutcome, 0, len(req.Products)),
 	}
 	seenSKUs := make(map[string]int, len(req.Products))
-	seenNames := map[string]int{}            // a preview saves nothing a later row could clash with
+	seenBarcodes := make(map[string]int, len(req.Products))
+	seenNames := map[string]int{} // a preview saves nothing a later row could clash with
 	plannedCategories := map[string]string{} // lower -> display name
 	createdCategories := []string{}
 	canEditChecked := false
@@ -126,11 +129,7 @@ func (s *DefaultService) ImportProducts(
 			Name: strings.TrimSpace(raw.Name),
 		}
 
-		errMsg := validateProductImportItem(raw)
-		if errMsg == "" {
-			errMsg = checkImportBuying(&raw, suppliers)
-		}
-		if errMsg != "" {
+		if errMsg := validateProductImportItem(raw); errMsg != "" {
 			outcome.Action = "error"
 			outcome.Error = errMsg
 			result.Failed++
@@ -143,6 +142,13 @@ func (s *DefaultService) ImportProducts(
 			if firstRow, dup := seenSKUs[skuKey]; dup {
 				outcome.Action = "error"
 				outcome.Error = fmt.Sprintf("duplicate SKU %q in upload (already on row %d)", outcome.SKU, firstRow)
+				result.Failed++
+				result.Rows = append(result.Rows, outcome)
+				continue
+			}
+			if skuIdx.archivedSKUs[skuKey] {
+				outcome.Action = "error"
+				outcome.Error = fmt.Sprintf("SKU %q belongs to an archived product; restore it first", outcome.SKU)
 				result.Failed++
 				result.Rows = append(result.Rows, outcome)
 				continue
@@ -161,6 +167,13 @@ func (s *DefaultService) ImportProducts(
 			result.Rows = append(result.Rows, outcome)
 			continue
 		}
+		if errMsg := checkImportBuying(&raw, suppliers, skuIdx.storedByID[existingID]); errMsg != "" {
+			outcome.Action = "error"
+			outcome.Error = errMsg
+			result.Failed++
+			result.Rows = append(result.Rows, outcome)
+			continue
+		}
 		if existingID != "" && !canEditChecked {
 			if err := s.authz.CheckPermission(ctx, "product", plugincaps.ActionEdit); err != nil {
 				outcome.Action = "error"
@@ -172,7 +185,7 @@ func (s *DefaultService) ImportProducts(
 			canEditChecked = true
 		}
 
-		errMsg = s.checkImportFields(ctx, raw, existingID == "", storedNames[existingID])
+		errMsg := s.checkImportFields(ctx, raw, existingID == "", storedNames[existingID])
 		if errMsg == "" {
 			errMsg = s.checkImportCustomFields(ctx, &raw, customFields, existingID == "")
 		}
@@ -195,6 +208,7 @@ func (s *DefaultService) ImportProducts(
 
 		categoryID := strings.TrimSpace(raw.CategoryID)
 		categoryName := strings.TrimSpace(raw.CategoryName)
+		newCategoryNeeded := false
 		if categoryID == "" && categoryName != "" {
 			catKey := strings.ToLower(categoryName)
 			if existingCatID, ok := categoryByName[catKey]; ok {
@@ -206,22 +220,7 @@ func (s *DefaultService) ImportProducts(
 				}
 				outcome.CategoryCreated = categoryName
 			} else {
-				created, catErr := s.categories.Create(ctx, map[string]any{
-					"company_id": resolved.CompanyID,
-					"name":       categoryName,
-					"is_active":  true,
-				})
-				if catErr != nil {
-					outcome.Action = "error"
-					outcome.Error = fmt.Sprintf("could not create category %q: %s", categoryName, apperr.ClientMessage(catErr))
-					result.Failed++
-					result.Rows = append(result.Rows, outcome)
-					continue
-				}
-				categoryID = conv.AsString(created["id"])
-				categoryByName[catKey] = categoryID
-				createdCategories = append(createdCategories, categoryName)
-				outcome.CategoryCreated = categoryName
+				newCategoryNeeded = true
 			}
 		}
 
@@ -253,22 +252,43 @@ func (s *DefaultService) ImportProducts(
 
 		if req.DryRun {
 			nameKey := strings.ToLower(outcome.Name)
-			nameErr := s.rejectDuplicateFields(ctx, "Product", existingID,
+			dryErr := s.rejectDuplicateFields(ctx, "Product", existingID,
 				map[string]any{"company_id": resolved.CompanyID, "name": outcome.Name}, productUniqueFields)
-			if nameErr != nil && !apperr.IsClientStatus(nameErr) {
-				return nil, nameErr
+			if dryErr != nil && !apperr.IsClientStatus(dryErr) {
+				return nil, dryErr
 			}
-			if firstRow, dup := seenNames[nameKey]; nameErr == nil && dup {
-				nameErr = apperr.Conflict(fmt.Sprintf("a product with this name is already on row %d", firstRow))
+			if firstRow, dup := seenNames[nameKey]; dryErr == nil && dup {
+				dryErr = apperr.Conflict(fmt.Sprintf("a product with this name is already on row %d", firstRow))
 			}
-			if nameErr != nil {
+			if dryErr == nil && outcome.SKU != "" {
+				dryErr = s.requireUniqueSKU(ctx, "Product", existingID, map[string]any{"company_id": resolved.CompanyID, "sku": outcome.SKU})
+				if dryErr != nil && !apperr.IsClientStatus(dryErr) {
+					return nil, dryErr
+				}
+			}
+			if dryErr == nil {
+				if bc := strings.TrimSpace(raw.Barcode); bc != "" {
+					if firstRow, dup := seenBarcodes[bc]; dup {
+						dryErr = apperr.Conflict(fmt.Sprintf("barcode %s is already on row %d", bc, firstRow))
+					} else {
+						dryErr = s.requireUniqueBarcodes(ctx, "Product", existingID, resolved.CompanyID, map[string]any{"barcode": bc})
+						if dryErr != nil && !apperr.IsClientStatus(dryErr) {
+							return nil, dryErr
+						}
+					}
+				}
+			}
+			if dryErr != nil {
 				outcome.Action = "error"
-				outcome.Error = apperr.ClientMessage(nameErr)
+				outcome.Error = apperr.ClientMessage(dryErr)
 				result.Failed++
 				result.Rows = append(result.Rows, outcome)
 				continue
 			}
 			seenNames[nameKey] = rowNum
+			if bc := strings.TrimSpace(raw.Barcode); bc != "" {
+				seenBarcodes[bc] = rowNum
+			}
 			if existingID != "" {
 				outcome.Action = "update"
 				outcome.ProductID = existingID
@@ -285,45 +305,79 @@ func (s *DefaultService) ImportProducts(
 			continue
 		}
 
-		payload := buildProductImportPayload(payloadItem, resolved.CompanyID, categoryID, existingID == "")
 		var productID string
-		if existingID != "" {
-			if _, err := s.products.Update(ctx, existingID, payload); err != nil {
-				outcome.Action = "error"
-				outcome.Error = apperr.ClientMessage(err)
-				result.Failed++
-				result.Rows = append(result.Rows, outcome)
-				continue
+		var catErrMsg string
+		txErr := s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
+			catID := categoryID
+			if newCategoryNeeded {
+				createdCat, catErr := s.categories.Create(txCtx, map[string]any{
+					"company_id": resolved.CompanyID,
+					"name":       categoryName,
+					"is_active":  true,
+				})
+				if catErr != nil {
+					catErrMsg = fmt.Sprintf("could not create category %q: %s", categoryName, apperr.ClientMessage(catErr))
+					return catErr
+				}
+				catID = conv.AsString(createdCat["id"])
 			}
-			productID = existingID
+			payload := buildProductImportPayload(payloadItem, resolved.CompanyID, catID, existingID == "")
+			if existingID != "" {
+				if _, err := s.products.Update(txCtx, existingID, payload); err != nil {
+					return err
+				}
+				productID = existingID
+			} else {
+				created, err := s.products.Create(txCtx, payload)
+				if err != nil {
+					return err
+				}
+				productID = conv.AsString(created["id"])
+			}
+			categoryID = catID
+			return nil
+		})
+		if txErr != nil {
+			outcome.Action = "error"
+			if catErrMsg != "" {
+				outcome.Error = catErrMsg
+			} else {
+				outcome.Error = apperr.ClientMessage(txErr)
+			}
+			result.Failed++
+			result.Rows = append(result.Rows, outcome)
+			continue
+		}
+		if newCategoryNeeded && categoryID != "" {
+			categoryByName[strings.ToLower(categoryName)] = categoryID
+			createdCategories = append(createdCategories, categoryName)
+			outcome.CategoryCreated = categoryName
+		}
+		if existingID != "" {
 			outcome.Action = "update"
 			outcome.ProductID = productID
-			result.Updated++
 		} else {
-			created, err := s.products.Create(ctx, payload)
-			if err != nil {
-				outcome.Action = "error"
-				outcome.Error = apperr.ClientMessage(err)
-				result.Failed++
-				result.Rows = append(result.Rows, outcome)
-				continue
-			}
-			productID = conv.AsString(created["id"])
 			if skuKey != "" && productID != "" {
 				existingBySKU[skuKey] = productID
 			}
 			outcome.Action = "create"
 			outcome.ProductID = productID
-			result.Created++
 		}
 
+		var postStockErr error
 		if productID != "" {
-			posted, stockErr := s.postImportedOpeningStock(ctx, resolved, productID, raw.CostPrice, stockPlan, &outcome)
+			var posted int
+			posted, postStockErr = s.postImportedOpeningStock(ctx, resolved, productID, raw.CostPrice, stockPlan, &outcome)
 			result.StockLinesPosted += posted
-			if stockErr != nil {
-				result.Failed++
-				outcome.Error = fmt.Sprintf("product saved, but opening stock failed: %s", apperr.ClientMessage(stockErr))
-			}
+		}
+		if postStockErr != nil {
+			outcome.Action = "error"
+			result.Failed++
+			outcome.Error = fmt.Sprintf("product saved, but opening stock failed: %s", apperr.ClientMessage(postStockErr))
+		} else if existingID != "" {
+			result.Updated++
+		} else {
+			result.Created++
 		}
 
 		result.Rows = append(result.Rows, outcome)

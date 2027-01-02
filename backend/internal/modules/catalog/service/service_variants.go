@@ -46,6 +46,9 @@ func (s *DefaultService) DuplicateVariant(ctx context.Context, variantID string)
 		if err != nil {
 			return logging.LogAndReturn(txCtx, "catalog.duplicate_variant.get_failed", err)
 		}
+		if !s.inDataScope(txCtx, "ProductVariant", original) {
+			return apperr.NotFound("ProductVariant", variantID)
+		}
 
 		copyRow := make(map[string]any, len(original))
 		for k, v := range original {
@@ -53,7 +56,21 @@ func (s *DefaultService) DuplicateVariant(ctx context.Context, variantID string)
 				copyRow[k] = v
 			}
 		}
+		if s.authz != nil {
+			copyRow = s.authz.StripReadRestrictedFields(txCtx, "ProductVariant", copyRow)
+			copyRow = s.authz.StripUnpermittedFields(txCtx, "ProductVariant", copyRow, plugincaps.ActionCreate)
+		}
 		copyRow["id"] = uuid.New().String()
+		copyRow["product_id"] = original["product_id"]
+		if _, ok := copyRow["name"]; !ok && original["name"] != nil {
+			copyRow["name"] = original["name"]
+		}
+		if _, ok := copyRow["is_active"]; !ok && original["is_active"] != nil {
+			copyRow["is_active"] = original["is_active"]
+		}
+		if cid := companyOf(txCtx, original); cid != "" {
+			copyRow["company_id"] = cid
+		}
 		baseSKU := strings.TrimSpace(crud.Stringify(original["sku"]))
 		if baseSKU == "" {
 			baseSKU = "VAR"
@@ -69,6 +86,9 @@ func (s *DefaultService) DuplicateVariant(ctx context.Context, variantID string)
 		result, err := s.variants.Create(txCtx, copyRow)
 		if err != nil {
 			return logging.LogAndReturn(txCtx, "catalog.duplicate_variant.create_failed", err)
+		}
+		if s.authz != nil {
+			result = s.authz.StripReadRestrictedFields(txCtx, "ProductVariant", result)
 		}
 
 		variant, err := conv.ToStructResult[types.ProductVariant](result)
@@ -137,6 +157,12 @@ func (s *DefaultService) ImportVariants(
 		return nil, err
 	}
 	companyID = resolved.CompanyID
+	if companyID != "" {
+		if err := s.requireCompanyAccess(ctx, companyID); err != nil {
+			return nil, err
+		}
+		ctx = tenant.WithScope(ctx, resolved.Scope)
+	}
 
 	var names []string
 	for _, it := range items {
@@ -239,6 +265,9 @@ func (s *DefaultService) importProductVariants(ctx context.Context, productID st
 	if parent == nil || (s.authz != nil && !s.authz.PassesDataScope(ctx, "Product", parent)) {
 		return "", apperr.NotFound("product", productID)
 	}
+	if conv.ToBool(parent["archived"]) {
+		return "", apperr.Conflict("product is archived; restore it before importing variants")
+	}
 	failed := ""
 	err = s.withTx(ctx, func(txCtx context.Context, _ db.Tx) error {
 		for _, v := range variants {
@@ -300,35 +329,48 @@ func (s *DefaultService) listProductsByNames(
 	if len(names) == 0 {
 		return out, nil
 	}
-	filters := map[string]any{
-		"name":         map[string]any{"$in": names},
-		"__skip_total": true,
+	unique := make([]string, 0, len(names))
+	seen := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		if _, ok := seen[n]; ok {
+			continue
+		}
+		seen[n] = struct{}{}
+		unique = append(unique, n)
 	}
-	if companyID != "" {
-		filters["company_id"] = companyID
-	}
+	const maxInChunk = 500
 	batch := int32(pagination.InternalScanBatch)
-	var offset int32
-	for {
-		page, _, err := s.repo.List(ctx, "Product", filters, batch, offset)
-		if err != nil {
-			return nil, err
+	for start := 0; start < len(unique); start += maxInChunk {
+		end := min(start+maxInChunk, len(unique))
+		filters := map[string]any{
+			"name":         map[string]any{"$in": unique[start:end]},
+			"__skip_total": true,
 		}
-		for _, row := range page {
-			name := strings.TrimSpace(crud.Stringify(row["name"]))
-			id, _ := row["id"].(string)
-			if name == "" || id == "" {
-				continue
+		if companyID != "" {
+			filters["company_id"] = companyID
+		}
+		var offset int32
+		for {
+			page, _, err := s.repo.List(ctx, "Product", filters, batch, offset)
+			if err != nil {
+				return nil, err
 			}
-			if existing, exists := out[name]; exists && existing != id {
-				return nil, apperr.Validation(fmt.Sprintf("product name %q is ambiguous; use product_id", name))
+			for _, row := range page {
+				name := strings.TrimSpace(crud.Stringify(row["name"]))
+				id, _ := row["id"].(string)
+				if name == "" || id == "" {
+					continue
+				}
+				if existing, exists := out[name]; exists && existing != id {
+					return nil, apperr.Validation(fmt.Sprintf("product name %q is ambiguous; use product_id", name))
+				}
+				out[name] = id
 			}
-			out[name] = id
+			if len(page) < int(batch) {
+				break
+			}
+			offset += batch
 		}
-		if len(page) < int(batch) {
-			break
-		}
-		offset += batch
 	}
 	return out, nil
 }

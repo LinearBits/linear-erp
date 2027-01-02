@@ -78,13 +78,18 @@ const PRODUCT_FIELDS = [
   'requires_age_verification',
   'min_age',
   'lead_time_days',
+  'archived',
+  'archived_at',
+  'archive_reason',
   'updated_at',
 ];
 
 /** The reads behind the tab panels, by key prefix: Refresh re-reads the open one too. */
 const panelReads = (id: string) => [
   `entity:Product:history:${id}`,
-  `product-parts:${id}`,
+  `entity:Product:packs:${id}`,
+  `entity:ProductWarehouseSetting:product:${id}`,
+  `product-part`,
   `entity:StockLevel:product:${id}`,
   `entity:StockLevel:low-stock:product:${id}`,
   `entity:StockMovement:product:${id}:`,

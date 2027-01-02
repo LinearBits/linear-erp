@@ -39,19 +39,27 @@ func isBundle(row map[string]any) bool {
 	return strings.EqualFold(strings.TrimSpace(conv.AsString(row["product_type"])), plugincaps.ProductTypeBundle)
 }
 
-// keepBundleUnstocked makes a save that leaves the product a bundle count no
-// stock of it: only its parts have any.
+// keepBundleUnstocked enforces that bundles and other stockless product types
+// (service, digital, non_inventory) cannot be configured to keep own stock.
 func keepBundleUnstocked(stored, data map[string]any) error {
 	next := maps.Clone(stored)
 	if next == nil {
 		next = map[string]any{}
 	}
 	maps.Copy(next, data)
-	if !isBundle(next) {
+	productType := strings.ToLower(strings.TrimSpace(conv.AsString(next["product_type"])))
+	if !stocklessProductTypes[productType] {
 		return nil
 	}
-	if v, set := data["track_inventory"]; set && conv.ToBool(v) && isBundle(stored) {
-		return apperr.Validation("a bundle keeps no stock of its own; its parts do")
+	if v, set := data["track_inventory"]; set && conv.ToBool(v) {
+		storedType := strings.ToLower(strings.TrimSpace(conv.AsString(stored["product_type"])))
+		if productType == plugincaps.ProductTypeBundle {
+			if stored == nil || storedType == plugincaps.ProductTypeBundle {
+				return apperr.Validation("a bundle keeps no stock of its own; its parts do")
+			}
+		} else {
+			return apperr.Validation("only goods kept in stock can track inventory")
+		}
 	}
 	if conv.ToBool(next["track_inventory"]) || stored == nil {
 		data["track_inventory"] = false
@@ -209,6 +217,24 @@ func checkComponents(ctx context.Context, tx pgx.Tx, product map[string]any, par
 		if serial && isBundle(product) {
 			return apperr.Validation(r.name + " is tracked by serial number, and a bundle cannot say which one it takes; sell it on its own line")
 		}
+	}
+	var createsCycle bool
+	if err := tx.QueryRow(ctx, `
+		WITH RECURSIVE bom(id, path) AS (
+			SELECT UNNEST($3::text[]), UNNEST($3::text[])
+			UNION ALL
+			SELECT pc.component_product_id, b.path || ',' || pc.component_product_id
+			FROM product_components pc
+			JOIN bom b ON pc.product_id = b.id
+			WHERE pc.tenant_id = $1::uuid
+			  AND POSITION(pc.component_product_id IN b.path) = 0
+		)
+		SELECT EXISTS (SELECT 1 FROM bom WHERE id = $2)`,
+		conv.AsString(product["tenant_id"]), conv.AsString(product["id"]), ids).Scan(&createsCycle); err != nil {
+		return fmt.Errorf("check bill of materials cycle: %w", err)
+	}
+	if createsCycle {
+		return apperr.Validation("a product cannot be a part of itself directly or through another part")
 	}
 	return nil
 }

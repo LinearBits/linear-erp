@@ -342,4 +342,19 @@ describe('VariantGeneratorPage', () => {
     });
     expect(location()).toBe('/erp/catalog/generate-variants?product=p1');
   });
+
+  it('clears dirty state when an added custom option is removed', () => {
+    renderGenerator();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Finish' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: /Values/ }), {
+      target: { value: 'Matte' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add option' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Finish' }));
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
 });

@@ -156,6 +156,9 @@ func (s *DefaultService) productOnUpdate(ctx context.Context, id string, data ma
 		if err := guardProductTracking(stored, data); err != nil {
 			return err
 		}
+		if err := s.guardProductChildrenTracking(ctx, id, stored, data); err != nil {
+			return err
+		}
 		if err := s.guardPartUse(ctx, id, stored, data); err != nil {
 			return err
 		}
@@ -206,7 +209,8 @@ func (s *DefaultService) variantOnUpdate(ctx context.Context, id string, data ma
 	if err := s.guardStockFields(ctx, "ProductVariant", id, data, variantStockBoundFields); err != nil {
 		return err
 	}
-	if tracked(data) {
+	_, movingProduct := data["product_id"]
+	if tracked(data) || movingProduct {
 		stored, err := s.repo.Get(ctx, "ProductVariant", id)
 		if err != nil {
 			return err

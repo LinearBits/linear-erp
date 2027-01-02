@@ -205,8 +205,20 @@ export default function CatalogHubPage() {
   const ready =
     !products.loading && !productError && !categoryError && text.trim() === query && !pastEnd;
   const currentScope = JSON.stringify([query, filterKey, sort, page, ids]);
-  if (bulkScope && (!ready || bulkScope !== currentScope || !can('product:edit')))
-    setBulkScope(null);
+  const [bulkRefreshing, setBulkRefreshing] = useState(false);
+  useEffect(() => {
+    if (bulkRefreshing && !products.loading) setBulkRefreshing(false);
+  }, [bulkRefreshing, products.loading]);
+  useEffect(() => {
+    if (
+      bulkScope &&
+      ((!ready && !(bulkRefreshing && !productError && !categoryError && !pastEnd)) ||
+        bulkScope !== currentScope ||
+        !can('product:edit'))
+    ) {
+      setBulkScope(null);
+    }
+  }, [bulkScope, ready, bulkRefreshing, productError, categoryError, pastEnd, currentScope, can]);
   const canCreate = can('product:create');
   const openProduct = (product: { readonly id: string }) =>
     void navigate(erpModulePath('catalog', `products/${product.id}`));
@@ -417,6 +429,7 @@ export default function CatalogHubPage() {
                         err instanceof Error ? err.message : 'Could not update product status.',
                         'error',
                       );
+                      throw err;
                     }
                   }
                 : undefined
@@ -471,12 +484,18 @@ export default function CatalogHubPage() {
         )}
       </ErpStack>
 
-      {bulkScope && ready && can('product:edit') && (
+      {bulkScope && (ready || bulkRefreshing) && can('product:edit') && (
         <CatalogBulkEditSheet
           products={items}
           categories={categoryRows}
-          onClose={() => setBulkScope(null)}
-          onUpdated={reloadAll}
+          onClose={() => {
+            setBulkRefreshing(false);
+            setBulkScope(null);
+          }}
+          onUpdated={() => {
+            setBulkRefreshing(true);
+            reloadAll();
+          }}
         />
       )}
     </ErpPage>

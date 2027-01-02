@@ -6,6 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	"github.com/LinearBits/linear-erp/internal/modules/catalog/types"
+	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
@@ -274,4 +275,61 @@ func TestImportPreviewRefusesANameAlreadyTaken(t *testing.T) {
 	if res.Created != 1 || res.Updated != 1 || res.Failed != 2 {
 		t.Errorf("counts = %+v", res)
 	}
+}
+
+func TestImportProducts_ArchivedSKUAndFailedOpeningStockAccounting(t *testing.T) {
+	repo := &stubCatalogEntityRepo{
+		createdRows: map[string][]map[string]any{},
+		list: map[string][]map[string]any{
+			"Product": {
+				{"id": "p-arch", "sku": "ARCH-1", "name": "Old Arch", "archived": true, "tenant_id": "t1", "company_id": "c1"},
+			},
+			"Warehouse": {
+				{"id": "wh-1", "name": "Main", "tenant_id": "t1", "company_id": "c1"},
+			},
+		},
+	}
+	failingStock := &struct{ recordingInventoryPort }{}
+	_ = failingStock
+	reg := pluginkit.NewServiceRegistry()
+	reg.Register(plugincaps.CapAuthorization, allowAll{})
+	reg.Register(plugincaps.CapInventoryStock, &failingOpeningStockPort{})
+	svc := NewService(depstest.Complete(pluginkit.ServiceDeps{
+		CRUD: repo, Registry: reg, EventBus: events.NewBus(), TxMgr: &stubTxManager{},
+	}))
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t1", CompanyID: "c1", UserID: "u1", Role: "admin"})
+
+	dry, err := svc.ImportProducts(ctx, types.ImportProductsRequest{
+		CompanyID: "c1", DryRun: true,
+		Products: []types.ProductImportItem{
+			{SKU: "ARCH-1", Name: "Old Arch"},
+			{SKU: "NEW-1", Name: "Cup", Barcode: "BC-DUP"},
+			{SKU: "NEW-2", Name: "Saucer", Barcode: "BC-DUP"},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dry.Failed != 2 || dry.Created != 1 {
+		t.Fatalf("dry archived/barcode counts = %+v", dry)
+	}
+
+	commit, err := svc.ImportProducts(ctx, types.ImportProductsRequest{
+		CompanyID: "c1", DefaultWarehouseID: "wh-1",
+		Products: []types.ProductImportItem{
+			{SKU: "NEW-3", Name: "Plate", InitialStock: ptrFloat(5)},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if commit.Created+commit.Updated+commit.Skipped+commit.Failed != commit.Total || commit.Failed != 1 {
+		t.Fatalf("stock error double-counted summary: %+v", commit)
+	}
+}
+
+type failingOpeningStockPort struct{ recordingInventoryPort }
+
+func (*failingOpeningStockPort) PostOpeningStock(context.Context, plugincaps.OpeningStockRequest) (plugincaps.OpeningStockResult, error) {
+	return plugincaps.OpeningStockResult{}, apperr.Conflict("stock locked")
 }

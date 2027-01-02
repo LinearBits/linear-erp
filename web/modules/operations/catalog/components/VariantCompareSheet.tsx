@@ -89,7 +89,7 @@ export function buildVariantCompareRows({
               const p = variantPrice(product, v);
               const c = variantCost(product, v);
               if (p <= 0 || c <= 0) return '—';
-              return formatPercent((p - c) / p);
+              return formatPercent(((p - c) / p) * 100);
             }),
           ),
         ]
