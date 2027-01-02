@@ -48,7 +48,7 @@ func TestNoModuleKeepsAJobFromTheServer(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"subscription-renewals", "depreciation-run"} {
+	for _, name := range []string{"subscription-renewals", "depreciation-run", "exchange-rates"} {
 		if !slices.Contains(all, name) {
 			t.Errorf("no module offers %s; the server starts %v", name, all)
 		}

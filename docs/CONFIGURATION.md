@@ -117,6 +117,14 @@ Whether members may create their own workspaces is a host feature flag, `erp_sel
 | `WORKSPACE_DELETION_GRACE_DAYS` | `30` | How long an owner can restore a deleted workspace, from 7 to 365 days. A change counts for later deletions. |
 | `WORKSPACE_ERASURE_ENABLED` | `false` | Erases deleted workspaces for good once that time is over. See below. |
 
+### Daily exchange rates
+
+At 00:15 UTC the `exchange-rates` job imports [Frankfurter reference rates](https://frankfurter.dev/) for active companies with Finance enabled. No API key is needed. Allow outbound HTTPS to `api.frankfurter.dev`. The server requests one USD history for all workspaces, sending only dates and the reference currency.
+
+Each active currency in the company's catalog is paired with the company base currency. Both sides use the latest common publication date in the last week, up to the company's local day. A rate already recorded for that date in either direction takes precedence. Later dates get separate entries. Check **Finance → Exchange rates** for the source and date. Where a specific bank or statutory rate is required, enter or edit the rate for that date.
+
+The scheduler catches up after downtime and retries failed runs. An unavailable quote leaves existing history and age limits in force. To pause imports, add `exchange-rates` to `JOBS_ON_HOLD`. Operators can use **Run now** in the platform console's Health tab.
+
 ### Erasing deleted workspaces
 
 Deleting a workspace closes it at once and keeps its data. The owner can restore it from their list of workspaces until the date they were shown. An operator can restore it until erasing starts, under Tenants in the platform console.
