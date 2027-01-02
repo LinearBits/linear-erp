@@ -283,11 +283,13 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
       forgotPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       resetPassword: async () => ({ error: 'Password resets happen on LinearBits.' }),
       signOut: async () => {
-        await fetch(authEndpoint('/api/auth/logout'), {
+        const response = await fetch(authEndpoint('/api/auth/logout'), {
           method: 'POST',
           credentials: 'include',
-        }).catch(() => undefined);
-        await refreshProfile();
+        }).catch(() => null);
+        if (!response || (!response.ok && response.status !== 401) || (await verifySession())) {
+          return { error: 'Could not sign out. Please try again.' };
+        }
         return {};
       },
       refreshProfile,

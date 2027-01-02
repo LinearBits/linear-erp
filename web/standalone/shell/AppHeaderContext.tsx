@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import {
-  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
   SidebarPulsePortal,
@@ -14,8 +13,9 @@ import {
   type AppHeaderVariant,
 } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 
+export { StandaloneWorkspaceHeader as AppHeaderContextPortal } from '../StandaloneWorkspaceHeader';
+
 export {
-  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
   SidebarPulsePortal,

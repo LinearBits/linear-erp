@@ -13,10 +13,21 @@ import { StandaloneRoot } from './StandaloneRoot';
 vi.mock('../apps/erp/ErpApp', async () => {
   const { Route, Routes } = await import('react-router-dom');
   const { useAuth } = await import('@linearbits/shell-kit/session/authContext');
+  const { AppHeaderContextPortal, AppHeaderActions } = await import('./shell/AppHeaderContext');
   function Workspace() {
     const auth = useAuth();
     return (
-      <div data-testid="erp-app-mounted">{auth.loading ? 'Loading' : (auth.userId ?? 'Guest')}</div>
+      <div data-testid="erp-app-mounted">
+        {!auth.loading && auth.userId && (
+          <>
+            <AppHeaderContextPortal>Workspace selector</AppHeaderContextPortal>
+            <AppHeaderActions>
+              <button type="button">Workspace actions</button>
+            </AppHeaderActions>
+          </>
+        )}
+        <span>{auth.loading ? 'Loading' : (auth.userId ?? 'Guest')}</span>
+      </div>
     );
   }
   return {
@@ -58,6 +69,8 @@ describe('StandaloneRoot', () => {
   afterEach(() => {
     cleanup();
     resetAuthDialogForTests();
+    document.documentElement.classList.remove('dark');
+    localStorage.removeItem('linear-erp:theme-appearance');
     globalThis.fetch = origFetch;
   });
 
@@ -138,6 +151,54 @@ describe('StandaloneRoot', () => {
     window.history.replaceState(null, '', '/erp/site');
     render(<StandaloneRoot />);
     expect(await screen.findByRole('heading', { name: 'ERP overview' })).toBeTruthy();
+    expect(screen.queryByRole('navigation', { name: 'ERP navigation' })).toBeNull();
+  });
+
+  it('renders workspace tools, navigates and persists the workspace appearance', async () => {
+    render(<StandaloneRoot />);
+    const nav = await screen.findByRole('navigation', { name: 'ERP navigation' });
+    expect(nav.closest('header')?.textContent).toContain('Workspace selector');
+    expect(
+      nav.closest('header')?.contains(screen.getByRole('button', { name: 'Workspace actions' })),
+    ).toBe(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Apps' }));
+    expect(window.location.pathname).toBe('/erp/apps');
+    fireEvent.click(screen.getByRole('link', { name: 'Linear ERP home' }));
+    expect(window.location.pathname).toBe('/erp/workspace');
+    fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
+    expect(await screen.findByRole('button', { name: 'Switch to light theme' })).toBeTruthy();
+    expect(localStorage.getItem('linear-erp:theme-appearance')).toBe('dark');
+  });
+
+  it('leaves the workspace only after sign-out is confirmed', async () => {
+    const base = globalThis.fetch;
+    let loggedOut = false;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/api/auth/logout')) {
+        loggedOut = true;
+        return new Response(null, { status: 204 });
+      }
+      if (loggedOut && String(input).endsWith('/api/auth/me'))
+        return new Response(null, { status: 204 });
+      return base(input, init);
+    });
+    render(<StandaloneRoot />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'ERP overview' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/erp/site');
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(globalThis.fetch).toHaveBeenCalledWith('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+    });
+  });
+
+  it('keeps the workspace available when sign-out leaves the session active', async () => {
+    render(<StandaloneRoot />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not sign out');
+    expect(window.location.pathname).toBe('/erp/workspace');
+    expect(screen.getByRole('button', { name: 'Sign out' }).getAttribute('aria-busy')).toBeNull();
   });
 
   it('sends unrelated paths to the ERP entry point', async () => {

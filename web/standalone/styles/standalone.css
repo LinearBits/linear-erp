@@ -9,6 +9,7 @@
 @import 'tailwindcss/preflight.css';
 @import 'tailwindcss/utilities.css' source(none);
 @import '@linearbits/design/components/landing-shell.css';
+@import '@linearbits/design/components/product-auth-gate.css';
 
 @source '../../index.html';
 @source '../';
@@ -31,6 +32,34 @@ body,
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
+}
+
+#root {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.app-header__crumbs {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  font-size: var(--studio-nav-font, 0.8125rem);
+}
+
+.app-header__crumbs .studio-path-divider {
+  flex: none;
+  height: 1rem;
+  margin-inline: 0.5rem;
+  border-inline-start: 1px solid var(--border-strong);
+  transform: skew(-18deg);
+}
+
+.app-header__location {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 :root {
@@ -73,54 +102,4 @@ button:enabled,
 
 :disabled {
   cursor: not-allowed;
-}
-
-.product-auth-gate {
-  min-width: 0;
-  padding: clamp(12px, 3vw, 36px);
-  color: var(--text);
-  background: var(--studio, var(--bg));
-}
-
-.product-auth-gate__card {
-  display: grid;
-  width: min(100%, 31rem);
-  min-width: 0;
-  margin: auto;
-  border: 1px solid var(--border-default, var(--border));
-  border-radius: var(--card-radius);
-  background: var(--surface-100, var(--panel));
-  text-align: start;
-}
-
-.product-auth-gate__copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: clamp(18px, 4vw, 32px);
-}
-
-.product-auth-gate__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-  padding: 0.5rem 0.9rem;
-  border-radius: var(--radius);
-  background: var(--primary-solid);
-  color: var(--primary-solid-foreground);
-  box-shadow: var(--button-shadow-raised);
-  transition: background-color 150ms var(--ease-ui-out);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.product-auth-gate__cta:hover {
-  background-color: var(--primary-solid-hover);
-}
-
-@media (pointer: coarse) {
-  .product-auth-gate__cta {
-    min-height: var(--studio-target-h, 2.75rem);
-  }
 }
