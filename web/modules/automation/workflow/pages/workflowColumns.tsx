@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Btn, Chip, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
 import type { DataTableColumn } from '@erp/components/DataTable';
 import { LogicFlowButton, LogicFlowLink } from '@erp/components/LogicFlowButton';
+import { TableSwitch } from '@erp/components/TableSwitch';
 import { Timestamp } from '@erp/components/Timestamp';
 import { workflowRunPath } from '@erp/components/automationPaths';
 import { countOf, formatCount } from '@erp/kit/format';
@@ -11,7 +12,6 @@ import { recordTitle } from '../lib/valueChoices';
 import type { WorkflowSummary } from '../lib/workflowApi';
 import type { WorkflowRow } from '../lib/workflowList';
 import { MANUAL_EVENT } from '../lib/stepKinds';
-import { EnabledSwitch } from '../components/EnabledSwitch';
 import { RunStatusChip } from '../components/RunStatusChip';
 import { WhenCell } from '../components/WhenCell';
 import { WorkflowRowMenu } from '../components/WorkflowCards';
@@ -198,10 +198,11 @@ export function workflowColumns({
     },
     {
       key: 'enabled',
-      header: 'On',
+      header: 'Enabled',
+      className: 'erp-switch-column',
       render: (row) => (
-        <EnabledSwitch
-          enabled={row.enabled}
+        <TableSwitch
+          checked={row.enabled}
           busy={toggling === row.id}
           disabled={!may.edit || !row.canChange}
           label={`${row.name} runs by itself`}

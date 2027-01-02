@@ -29,6 +29,7 @@ export function useColumnWidths(
   containerRef: RefObject<HTMLElement | null>,
   columnKeys: readonly string[],
   sig: string,
+  hasSelection: boolean,
 ) {
   const [raw, setRaw] = useScreenPref<string>('colWidths', '');
   const widths = useMemo(() => parseWidths(raw), [raw]);
@@ -39,8 +40,7 @@ export function useColumnWidths(
     const table = container.querySelector('table');
     if (!table) return;
     const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')];
-    const hasCheckbox = headers.length > columnKeys.length;
-    const offset = hasCheckbox ? 1 : 0;
+    const offset = hasSelection ? 1 : 0;
 
     const cleanups: Array<() => void> = [];
     const save = (key: string, width: number | null) => {
@@ -61,7 +61,7 @@ export function useColumnWidths(
         th.style.width = '';
         th.style.minWidth = '';
       }
-      th.style.position = th.style.position || 'relative';
+      if (!th.classList.contains('sticky')) th.style.position = 'relative';
 
       const handle = document.createElement('span');
       handle.setAttribute('role', 'separator');
@@ -127,5 +127,5 @@ export function useColumnWidths(
     return () => {
       for (const fn of cleanups) fn();
     };
-  }, [containerRef, columnKeys, setRaw, sig, widths]);
+  }, [containerRef, columnKeys, setRaw, sig, widths, hasSelection]);
 }

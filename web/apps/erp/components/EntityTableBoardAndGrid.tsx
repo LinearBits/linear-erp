@@ -243,13 +243,10 @@ export function EntityTableBoardAndGrid({
   const tableWrapRef = useRef<HTMLDivElement>(null);
   const cellCopy = useCellCopyShortcut(() => toast.push('Copied cell value', 'success'));
   const isFiltered = Boolean(q || Object.keys(filters).length > 0 || isStatusFiltered);
-  const columnSig = `${shownFields.map((f) => f.key).join(',')}:${rows.length}:${mode}:${groupByField?.key ?? ''}`;
+  const columnKeys = columns.filter((column) => !column.headerHidden).map((column) => column.key);
+  const columnSig = `${columnKeys.join(',')}:${rows.length}:${mode}:${groupByField?.key ?? ''}`;
   usePinnedTableColumns(tableWrapRef, pinnedCount, mayBulk, columnSig);
-  useColumnWidths(
-    tableWrapRef,
-    shownFields.map((f) => f.key),
-    columnSig,
-  );
+  useColumnWidths(tableWrapRef, columnKeys, columnSig, mayBulk);
   useTableGridNav(tableWrapRef, mode === 'table' && !rowsHeld);
   const effectiveMode: 'table' | 'cards' | 'board' =
     mode === 'table' && !explicitView && isNarrow ? 'cards' : mode;

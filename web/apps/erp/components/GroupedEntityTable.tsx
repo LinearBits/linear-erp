@@ -88,6 +88,7 @@ export function GroupedEntityTable({
                   chromeText.xs,
                   'px-[var(--erp-cell-x,0.75rem)] py-2 font-semibold tracking-wide text-ink3 uppercase',
                   col.align === 'right' ? 'text-end' : 'text-start',
+                  col.className,
                 )}
               >
                 {col.headerHidden ? <span className="sr-only">{col.header}</span> : col.header}
@@ -196,6 +197,7 @@ export function GroupedEntityTable({
                               chromeText.sm,
                               'px-[var(--erp-cell-x,0.75rem)] py-[var(--erp-cell-y,0.45rem)] text-ink',
                               col.align === 'right' && 'text-end tabular-nums',
+                              col.className,
                             )}
                           >
                             {col.render(record)}

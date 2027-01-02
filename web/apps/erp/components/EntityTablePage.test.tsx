@@ -120,6 +120,42 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('Entity table switches', () => {
+  it.each(['/', '/?group=active'])('keeps each switch under its own header at %s', async (url) => {
+    renderPage(
+      defineEntitySurface({
+        ...deletable,
+        fields: [
+          ...fields,
+          { key: 'active', label: 'Active', type: 'boolean', column: true },
+          { key: 'code', label: 'Code', type: 'text', column: true },
+          { key: 'enabled', label: 'Enabled', type: 'boolean', column: true },
+        ],
+        actions: [{ id: 'hold', label: 'Hold', run: vi.fn(), done: 'Held' }],
+      }),
+      url,
+    );
+    const row = (await screen.findByText('Order 1')).closest('tr')!;
+    const table = row.closest('table')!;
+    for (const label of ['Active', 'Enabled']) {
+      const header = within(table).getByRole<HTMLTableCellElement>('columnheader', {
+        name: `${label} Resize ${label.toLowerCase()} column`,
+      });
+      const cell = within(row)
+        .getByRole('switch', { name: `Toggle ${label}` })
+        .closest('td')!;
+      expect(header.classList.contains('erp-switch-column')).toBe(true);
+      expect(cell.classList.contains('erp-switch-column')).toBe(true);
+      expect(cell.cellIndex).toBe(header.cellIndex);
+      expect(cell.querySelectorAll('button')).toHaveLength(1);
+      expect(header.querySelector('[data-col-resize]')?.getAttribute('data-col-resize')).toBe(
+        label.toLowerCase(),
+      );
+    }
+    expect(within(table).getByRole('columnheader', { name: 'Actions' })).toBeTruthy();
+  });
+});
+
 describe('EntityTablePage keys', () => {
   it('pages with comma and period within bounds and leaves search input alone', async () => {
     renderPage();

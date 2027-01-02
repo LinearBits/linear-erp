@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Btn, Chip } from '@linearbits/sdk/ui';
 import { DataTable, type DataTableColumn } from '@erp/components/DataTable';
+import { TableSwitch } from '@erp/components/TableSwitch';
 import { fetchPlatformEnablementMatrix, fetchPlatformTenantSummaries } from './api/platformApi';
 import type { PlatformPluginEnablementRow } from './api/platformPlugins';
 import { PlatformCollection } from './PlatformCollection';
@@ -35,8 +36,7 @@ export function PlatformTenantModulesTab({
 
   const tenantName = (row: PlatformPluginEnablementRow) =>
     tenant?.name || tenantNames.get(row.tenant_id) || row.tenant_id;
-  const columns: readonly DataTableColumn<PlatformPluginEnablementRow>[] = [
-    { key: 'tenant', header: 'Tenant', wrap: true, render: tenantName },
+  const columns: DataTableColumn<PlatformPluginEnablementRow>[] = [
     {
       key: 'module',
       header: 'Module',
@@ -50,20 +50,41 @@ export function PlatformTenantModulesTab({
         </>
       ),
     },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (row) => (
-        <Chip tone={row.enabled ? 'good' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Chip>
-      ),
-    },
-    {
-      key: 'action',
-      header: 'Action',
-      headerHidden: true,
-      align: 'right',
+  ];
+  if (tenant) {
+    columns.push({
+      key: 'enabled',
+      header: 'Enabled',
+      className: 'erp-switch-column',
       render: (row) => {
-        if (!tenant) {
+        const id = `${row.tenant_id}:${row.module_code}`;
+        return (
+          <TableSwitch
+            label={`${row.title || row.module_code} enabled`}
+            checked={row.enabled}
+            busy={pendingFor(id)}
+            disabled={!canManage || row.can_toggle !== true || !row.plugin_id || enablement.loading}
+            onChange={() => onToggle(id, row)}
+          />
+        );
+      },
+    });
+  } else {
+    columns.unshift({ key: 'tenant', header: 'Tenant', wrap: true, render: tenantName });
+    columns.push(
+      {
+        key: 'status',
+        header: 'Status',
+        render: (row) => (
+          <Chip tone={row.enabled ? 'good' : 'muted'}>{row.enabled ? 'Enabled' : 'Disabled'}</Chip>
+        ),
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        headerHidden: true,
+        align: 'right',
+        render: (row) => {
           const name = tenantName(row);
           return (
             <Btn
@@ -75,25 +96,10 @@ export function PlatformTenantModulesTab({
               Open catalog
             </Btn>
           );
-        }
-        if (row.can_toggle !== true || !row.plugin_id) return null;
-        const id = `${row.tenant_id}:${row.module_code}`;
-        const action = row.enabled ? 'Disable' : 'Enable';
-        return (
-          <Btn
-            size="xs"
-            variant={row.enabled ? 'quiet' : 'ghost'}
-            disabled={!canManage || pendingFor(id) || enablement.loading}
-            loading={pendingFor(id)}
-            aria-label={`${action} ${row.title || row.module_code}`}
-            onClick={() => onToggle(id, row)}
-          >
-            {action}
-          </Btn>
-        );
+        },
       },
-    },
-  ];
+    );
+  }
 
   return (
     <div className="space-y-3">
@@ -129,7 +135,7 @@ export function PlatformTenantModulesTab({
         {(visible) => (
           <DataTable
             label="Tenant modules"
-            columns={tenant ? columns.slice(1) : columns}
+            columns={columns}
             rows={visible}
             rowKey={(row) => `${row.tenant_id}:${row.plugin_id ?? row.module_code}`}
             empty={{ title: 'No tenant modules reported' }}

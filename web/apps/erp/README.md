@@ -279,6 +279,9 @@ directory. Links resolve against the active suite, enabled apps, and route permi
   a new record. **Copy list link** shares the current search, filters, sort and layout from the
   first page. **Sort records** offers the server-supported columns in cards, boards, review and
   grouped tables. Use `,` and `.` to move between pages in a paginated list.
+- Each boolean field has its own labeled switch column in ordinary and grouped tables. For a
+  custom table, set `className: 'erp-switch-column'` on the column and render `TableSwitch` from
+  `@erp/components/TableSwitch` with a stable accessible label. Keep row selection as checkboxes.
 - On shared create and edit forms, select the remaining required field count to jump to the first
   empty field. **Review changes** lists edited fields and opens folded options when selected.
   **Reset all changes** restores the opening values. **Undo reset** restores the draft and its

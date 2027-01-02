@@ -18,7 +18,7 @@ import type { DataTableColumn } from './DataTable';
 import type { ErpBoardColumn } from './ErpBoard';
 import { FieldValue, type FieldValueContext } from './FieldValue';
 import { PendingApprovalLink } from './PendingApprovalLink';
-import { BooleanCellToggle, SpreadsheetCell } from './SpreadsheetCell';
+import { SpreadsheetCell } from './SpreadsheetCell';
 import { errorText, NUMERIC, OTHER_BOARD_STATUS } from './useEntityTableParams';
 
 const ARCHIVED = { kind: 'archived', label: 'Archived', tone: 'warn' } as const;
@@ -108,28 +108,20 @@ export function useEntityTablePresentation({
   );
 
   const columns = useMemo<DataTableColumn<ErpRecord>[]>(() => {
-    const editableBooleans = shownFields.filter((f) => f.type === 'boolean' && !f.readOnly);
-    const floatBooleanCluster = editableBooleans.length >= 2;
-    const singleFloatingBoolKey =
-      !floatBooleanCluster && editableBooleans.length === 1 && actions.length === 0
-        ? editableBooleans[0]!.key
-        : null;
-    const regularFields = floatBooleanCluster
-      ? shownFields.filter((f) => !(f.type === 'boolean' && !f.readOnly))
-      : singleFloatingBoolKey
-        ? [
-            ...shownFields.filter((f) => f.key !== singleFloatingBoolKey),
-            ...shownFields.filter((f) => f.key === singleFloatingBoolKey),
-          ]
-        : shownFields;
+    const switches = shownFields.filter((field) => field.type === 'boolean' && !field.readOnly);
+    const fields = switches.length
+      ? [...shownFields.filter((field) => field.type !== 'boolean' || field.readOnly), ...switches]
+      : shownFields;
+    const pinnedSwitch = switches.length === 1 && !actions.length ? switches[0] : undefined;
 
     return [
-      ...regularFields.map((field, index) => ({
+      ...fields.map((field, index) => ({
         key: field.key,
         header: field.label,
+        className: field.type === 'boolean' ? 'erp-switch-column' : undefined,
         align: NUMERIC.has(field.type) ? ('right' as const) : ('left' as const),
         sortable: isSortable(surface.entity, field.key),
-        sticky: field.key === singleFloatingBoolKey ? ('right' as const) : undefined,
+        sticky: field === pinnedSwitch ? ('right' as const) : undefined,
         render: (record: ErpRecord) => {
           const value =
             index === 0 && record.archived === true ? (
@@ -154,53 +146,15 @@ export function useEntityTablePresentation({
           );
         },
       })),
-      ...(floatBooleanCluster && actions.length === 0
-        ? [
-            {
-              key: '__flags',
-              header: 'Flags',
-              sticky: 'right' as const,
-              render: (record: ErpRecord) => (
-                <span className="inline-flex flex-nowrap items-center gap-3">
-                  {editableBooleans.map((flag) => (
-                    <BooleanCellToggle
-                      key={flag.key}
-                      surface={surface}
-                      field={flag}
-                      record={record}
-                      mayEdit={mayEdit}
-                      rowsHeld={rowsHeld}
-                      onSaved={invalidateAfterWrite}
-                      showLabel
-                    />
-                  ))}
-                </span>
-              ),
-            },
-          ]
-        : []),
       ...(actions.length
         ? [
             {
               key: '__actions',
-              header: floatBooleanCluster ? 'Flags & actions' : 'Actions',
-              headerHidden: !floatBooleanCluster,
+              header: 'Actions',
+              headerHidden: true,
               sticky: 'right' as const,
               render: (record: ErpRecord) => (
                 <span className="inline-flex flex-nowrap items-center justify-end gap-2">
-                  {floatBooleanCluster &&
-                    editableBooleans.map((flag) => (
-                      <BooleanCellToggle
-                        key={flag.key}
-                        surface={surface}
-                        field={flag}
-                        record={record}
-                        mayEdit={mayEdit}
-                        rowsHeld={rowsHeld}
-                        onSaved={invalidateAfterWrite}
-                        showLabel
-                      />
-                    ))}
                   {actionButtons(record, 'xs', rowsHeld)}
                 </span>
               ),

@@ -387,7 +387,7 @@ describe('ERP platform administration', () => {
     expect(screen.getByText('accounting')).toBeTruthy();
     expect(screen.queryByText('inventory')).toBeNull();
     expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Disable Knowledge' }).disabled,
+      screen.getByRole<HTMLButtonElement>('switch', { name: 'Knowledge enabled' }).disabled,
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Clear tenant filter' }));
     expect(screen.getByText('inventory')).toBeTruthy();
@@ -713,8 +713,12 @@ describe('Tenant modules', () => {
     expect(screen.getByText('Knowledge')).toBeTruthy();
     expect(screen.getByText('knowledge_management')).toBeTruthy();
     expect(screen.queryByText('inventory')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Disable Accounting' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Enable Knowledge' }));
+    const locked = screen.getByRole<HTMLButtonElement>('switch', { name: 'Accounting enabled' });
+    expect(locked.disabled).toBe(true);
+    expect(locked.getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(locked);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('switch', { name: 'Knowledge enabled', checked: false }));
     await waitFor(() => expect(invalidateErpResources).toHaveBeenCalledWith('platform:enablement'));
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, request] = fetchSpy.mock.calls[0]!;
