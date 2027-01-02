@@ -6,9 +6,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createModuleStateStore } from './lib/persistence/moduleState';
 import { StandaloneRoot } from './StandaloneRoot';
 
-vi.mock('../apps/erp/ErpApp', () => ({
-  ErpApp: () => <div data-testid="erp-app-mounted">ERP App Ready</div>,
-}));
+vi.mock('../apps/erp/ErpApp', async () => {
+  const { Route, Routes } = await import('react-router-dom');
+  return {
+    ErpApp: () => (
+      <Routes>
+        <Route path="/erp/site" element={<h1>ERP overview</h1>} />
+        <Route path="/erp/*" element={<div data-testid="erp-app-mounted">ERP App Ready</div>} />
+      </Routes>
+    ),
+  };
+});
 
 describe('StandaloneRoot', () => {
   const origFetch = globalThis.fetch;
@@ -39,6 +47,19 @@ describe('StandaloneRoot', () => {
   afterEach(() => {
     cleanup();
     globalThis.fetch = origFetch;
+  });
+
+  it('preserves the full public route for the ERP router', async () => {
+    window.history.replaceState(null, '', '/erp/site');
+    render(<StandaloneRoot />);
+    expect(await screen.findByRole('heading', { name: 'ERP overview' })).toBeTruthy();
+  });
+
+  it('sends unrelated paths to the ERP entry point', async () => {
+    window.history.replaceState(null, '', '/outside');
+    render(<StandaloneRoot />);
+    expect(await screen.findByTestId('erp-app-mounted')).toBeTruthy();
+    expect(window.location.pathname).toBe('/erp');
   });
 
   it('mounts ErpApp and configures custom-domain local extension storage on non-core hosts', async () => {

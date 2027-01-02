@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { configureExtensionStorageTarget } from '@linearbits/shell-kit/persistence/moduleState';
 import { hostsLearnPadOnThisOrigin, serviceApiUrl } from '@linearbits/shared/api';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, useMatch } from 'react-router-dom';
 import { AppHeaderProvider } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 import { AppConfirmDialogHost } from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';
 import { ToastProvider } from '@linearbits/shell-kit/chrome/ToastProvider';
@@ -270,6 +270,10 @@ function StandaloneAuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+function StandaloneRoutes() {
+  return useMatch('/erp/*') ? <ErpApp /> : <Navigate to="/erp" replace />;
+}
+
 export function StandaloneRoot() {
   const [runtime] = useState(() => createAppRuntime());
   const storageScope = isCustomDomain() ? 'local' : 'core';
@@ -290,10 +294,7 @@ export function StandaloneRoot() {
               <AppHeaderProvider>
                 <BrowserRouter>
                   <AppConfirmDialogHost />
-                  <Routes>
-                    <Route path="/erp/*" element={<ErpApp />} />
-                    <Route path="*" element={<Navigate to="/erp" replace />} />
-                  </Routes>
+                  <StandaloneRoutes />
                 </BrowserRouter>
               </AppHeaderProvider>
             </StandaloneAuthProvider>
