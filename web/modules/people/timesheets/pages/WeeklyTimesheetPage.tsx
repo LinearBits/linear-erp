@@ -181,6 +181,8 @@ export default function WeeklyTimesheetPage() {
   });
 
   const selectedStatus = sheetStatus(selectedSheet);
+  const rejectionReason =
+    selectedStatus === 'rejected' ? String(selectedSheet?.['rejection_reason'] ?? '').trim() : '';
   const sheetChosen = selectedSheetId !== '';
   // Logging creates entries; submitting edits the timesheet (submitTimesheet).
   const mayLog = can('timesheet_entries:create');
@@ -426,6 +428,15 @@ export default function WeeklyTimesheetPage() {
                   </select>
                 </Field>
               </ErpGrid>
+
+              {rejectionReason && (
+                <p
+                  role="status"
+                  className={cn(chromeText.sm, 'm-0 whitespace-pre-wrap wrap-anywhere text-ink2')}
+                >
+                  <strong>Reviewer feedback</strong> {rejectionReason}
+                </p>
+              )}
 
               <ErpToolbar
                 label="Week and workdays"

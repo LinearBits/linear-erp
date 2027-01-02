@@ -254,6 +254,30 @@ describe('WeeklyTimesheetPage', () => {
     expect(shown).not.toContain('Fri (');
   });
 
+  it('shows the reviewer’s reason only while the selected sheet is sent back', () => {
+    const key = 'entity:Timesheet:weekly';
+    const original = fixtures[key];
+    const rejection_reason = 'Please include Wednesday’s training.';
+    fixtures[key] = {
+      items: [
+        { id: 't1', name: 'Week 49', status: 'rejected', rejection_reason },
+        { id: 't2', name: 'Week 48', status: 'submitted', rejection_reason },
+      ],
+      total: 2,
+    };
+    try {
+      renderPage('/erp/timesheets/weekly?sheet=t1');
+      expect(
+        screen.getByText(rejection_reason, { exact: false }).closest('[role="status"]'),
+      ).toBeTruthy();
+      expect(dayInputs()[0]?.disabled).toBe(false);
+      fireEvent.change(picker(), { target: { value: 't2' } });
+      expect(screen.queryByText(rejection_reason, { exact: false })).toBeNull();
+    } finally {
+      fixtures[key] = original;
+    }
+  });
+
   it('describes a locked timesheet beside its picker, not inside its name', () => {
     renderPage();
     expect(picker().getAttribute('aria-describedby')).toBeNull();
