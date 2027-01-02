@@ -1,1 +1,1 @@
-export * from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';
+export { AppConfirmDialogHost } from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';

@@ -1,1 +1,1 @@
-export * from '@linearbits/shell-kit/chrome/SidebarDrawerSkeleton';
+export { SidebarDrawerSkeleton } from '@linearbits/shell-kit/chrome/SidebarDrawerSkeleton';

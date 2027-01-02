@@ -1,1 +1,6 @@
-export * from '@linearbits/shell-kit/runtime/currentAppRuntime';
+export {
+  currentAppRuntime,
+  installAppRuntime,
+  resetCurrentAppRuntimeForTests,
+  setFallbackAppRuntimeFactory,
+} from '@linearbits/shell-kit/runtime/currentAppRuntime';

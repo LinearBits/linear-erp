@@ -1,1 +1,5 @@
-export * from '@linearbits/shell-kit/runtime/appRuntimeTypes';
+export {
+  createRuntimeToken,
+  type AppRuntime,
+  type RuntimeToken,
+} from '@linearbits/shell-kit/runtime/appRuntimeTypes';

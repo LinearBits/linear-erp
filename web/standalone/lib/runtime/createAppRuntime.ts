@@ -4,7 +4,19 @@ import {
 } from '@linearbits/shell-kit/runtime/createAppRuntime';
 import type { AppRuntime } from './appRuntimeTypes';
 
-export * from '@linearbits/shell-kit/runtime/createAppRuntime';
+export {
+  DEFAULT_QUERY_GC_TIME_MS,
+  DEFAULT_QUERY_STALE_TIME_MS,
+  attachRuntimeQueryClient,
+  getOrCreateRuntimeQueryClient,
+  getQueryClientProvider,
+  isQueryRuntimeReady,
+  registerQueryRuntime,
+  subscribeRuntimeQueryClient,
+  type CreateAppRuntimeOptions,
+  type QueryClientProviderComponent,
+  type QueryRuntimeRegistration,
+} from '@linearbits/shell-kit/runtime/createAppRuntime';
 
 export type DisposableAppRuntime = AppRuntime & { dispose: () => void };
 

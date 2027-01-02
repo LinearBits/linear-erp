@@ -1,1 +1,1 @@
-export * from '@linearbits/shell-kit/chrome/useMediaQuery';
+export { useIsMobile, useMediaQuery } from '@linearbits/shell-kit/chrome/useMediaQuery';

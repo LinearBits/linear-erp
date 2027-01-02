@@ -1,1 +1,4 @@
-export * from '@linearbits/shell-kit/chrome/NavRegistryContext';
+export {
+  NavRegistryContext,
+  useNavRegistry,
+} from '@linearbits/shell-kit/chrome/NavRegistryContext';
