@@ -66,7 +66,10 @@ const VIEW_SHORTCUTS: Readonly<Record<string, (prefs: ErpPrefs) => ErpPrefs>> = 
 };
 
 /** Applies cache invalidations for an inbound ERP WebSocket event. */
-export function handleErpWsEvent(event: ErpWsEvent): void {
+export function handleErpWsEvent(
+  event: ErpWsEvent,
+  refresh: (prefix: string) => void = invalidateErpResources,
+): void {
   if (event.type === 'permission_changed') {
     invalidateErpResources('bootstrap:');
     invalidateErpResources('auth:');
@@ -81,12 +84,33 @@ export function handleErpWsEvent(event: ErpWsEvent): void {
       ? event.data.entity_name.trim()
       : undefined);
   if (entity === 'PlatformAnnouncement') {
-    invalidateErpResources('erp:announcements');
+    refresh('erp:announcements');
   } else if (entity) {
-    invalidateErpResources(`entity:${entity}:`);
+    refresh(`entity:${entity}:`);
   } else if (event.type.startsWith('notification')) {
-    invalidateErpResources('entity:Notification:');
+    refresh('entity:Notification:');
   }
+}
+
+function workspaceRefreshes() {
+  const pending = new Set<string>();
+  let timer: number | undefined;
+  const clear = () => {
+    window.clearTimeout(timer);
+    timer = undefined;
+    pending.clear();
+  };
+  const queue = (prefix: string) => {
+    pending.add(prefix);
+    // A fixed window lets a continuous stream refresh without restarting every in-flight read.
+    if (timer !== undefined) return;
+    timer = window.setTimeout(() => {
+      const prefixes = [...pending];
+      clear();
+      invalidateErpResources(...prefixes);
+    }, 200);
+  };
+  return { onEvent: (event: ErpWsEvent) => handleErpWsEvent(event, queue), clear };
 }
 
 /**
@@ -153,10 +177,14 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       return undefined;
     }
     let hadConnection = false;
-    const sub = connectErpWebSocket(handleErpWsEvent, (connected) => {
+    const refreshes = workspaceRefreshes();
+    const sub = connectErpWebSocket(refreshes.onEvent, (connected) => {
       if (connected) {
         // Events sent while the socket was down are gone: read everything again.
-        if (hadConnection) invalidateErpResources('');
+        if (hadConnection) {
+          refreshes.clear();
+          invalidateErpResources('');
+        }
         hadConnection = true;
         setWsDisconnected(false);
       } else if (hadConnection) {
@@ -164,6 +192,7 @@ export function ErpLayout({ children }: { readonly children: ReactNode }) {
       }
     });
     return () => {
+      refreshes.clear();
       setWsDisconnected(false);
       sub?.close();
     };
