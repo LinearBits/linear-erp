@@ -3,6 +3,7 @@
 @import '@fontsource/inter/600.css';
 @import '@fontsource/inter/700.css';
 @import './tokens.css';
+@import '@linearbits/design/components/theme-presets.css';
 @import 'tailwindcss/theme.css' theme(inline reference);
 @import '@linearbits/design/components/tailwind-theme.css';
 @import 'tailwindcss/preflight.css';
