@@ -13,9 +13,13 @@
 @source '../../apps/erp';
 @source '../../erpPlatform';
 @source '../../modules';
+@source '../../node_modules/@linearbits/design/src';
 @source '../../node_modules/@linearbits/design/dist';
+@source '../../node_modules/@linearbits/sdk/src';
 @source '../../node_modules/@linearbits/sdk/dist';
+@source '../../node_modules/@linearbits/shared/src';
 @source '../../node_modules/@linearbits/shared/dist';
+@source '../../node_modules/@linearbits/shell-kit/src';
 @source '../../node_modules/@linearbits/shell-kit/dist';
 
 html,
@@ -60,9 +64,13 @@ body,
   border-color: var(--border);
 }
 
-button,
-[role='button'] {
+button:enabled,
+[role='button']:not([aria-disabled='true']) {
   cursor: pointer;
+}
+
+:disabled {
+  cursor: not-allowed;
 }
 
 .product-auth-gate {
@@ -78,7 +86,7 @@ button,
   min-width: 0;
   margin: auto;
   border: 1px solid var(--border-default, var(--border));
-  border-radius: 8px;
+  border-radius: var(--card-radius);
   background: var(--surface-100, var(--panel));
   text-align: start;
 }
@@ -97,16 +105,28 @@ button,
   margin-top: 1.25rem;
   padding: 0.5rem 0.9rem;
   border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--primary-solid);
+  color: var(--primary-solid-foreground);
+  box-shadow: var(--button-shadow-raised);
+  transition: background-color 150ms var(--ease-ui-out);
   font-size: 0.875rem;
   font-weight: 600;
 }
 
+.product-auth-gate__cta:hover {
+  background-color: var(--primary-solid-hover);
+}
+
+@media (pointer: coarse) {
+  .product-auth-gate__cta {
+    min-height: var(--studio-target-h, 2.75rem);
+  }
+}
+
 .lb-landing {
   --lp-accent: var(--accent);
-  --lp-accent-solid: var(--accent);
-  --lp-accent-fg: var(--accent-contrast);
+  --lp-accent-solid: var(--primary-solid);
+  --lp-accent-fg: var(--primary-solid-foreground);
   position: relative;
   display: flex;
   flex-direction: column;
