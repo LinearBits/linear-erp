@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/LinearBits/linear-erp/internal/platform/entitypolicy"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
 
@@ -12,7 +13,7 @@ var revisionSnapshotColumns = []string{"previous_data", "new_data"}
 
 // isRevisionEntity reports the generic entity that lists record revisions.
 func isRevisionEntity(entity string) bool {
-	key := strings.ToLower(strings.NewReplacer("_", "", "-", "").Replace(strings.TrimSpace(entity)))
+	key := entitypolicy.NormalizeEntity(entity)
 	return key == "entityrevisions" || key == "entityrevision"
 }
 

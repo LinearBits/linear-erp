@@ -331,9 +331,13 @@ func TestRevisionRowsFollowTheRevisedRecordsAccess(t *testing.T) {
 		{"id": "r2", "entity_name": "Product", "previous_data": map[string]any{"id": "p2", "store_id": "s2"}},
 		{"id": "r3", "entity_name": "Employee", "new_data": map[string]any{"id": "e1", "salary": 9000}},
 	}
-	got := svc.ReadableRows(ctx, "EntityRevisions", rows)
-	if len(got) != 1 || got[0]["id"] != "r1" {
-		t.Fatalf("readable revisions = %v, want only r1", got)
+	for _, name := range []string{"EntityRevisions", "entity_revision", " ENTITY-REVISIONS "} {
+		t.Run(name, func(t *testing.T) {
+			got := svc.ReadableRows(ctx, name, rows)
+			if len(got) != 1 || got[0]["id"] != "r1" {
+				t.Fatalf("readable revisions = %v, want only r1", got)
+			}
+		})
 	}
 }
 
