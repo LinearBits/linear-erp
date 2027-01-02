@@ -191,6 +191,14 @@ export function EntityTableToolbar({
   ];
   const selectColumns = (columns: readonly string[]) =>
     updateErpPrefs((saved) => withHiddenColumns(saved, surfaceKey, columns));
+  const createButton = onCreate && (
+    <NewButton
+      noun={nounInSentence(surface.noun)}
+      onClick={onCreate}
+      shortcut={createShortcut}
+      className="max-sm:ms-auto"
+    />
+  );
 
   return (
     <>
@@ -291,19 +299,18 @@ export function EntityTableToolbar({
             <span className="max-sm:sr-only">Archived</span>
           </button>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-1 max-sm:w-full max-sm:justify-between sm:ms-auto">
+        {narrow && createButton}
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:w-full max-sm:justify-between sm:ms-auto">
           <p
             className={cn(chromeText.xs, 'px-1 py-0.5 font-medium text-ink3 tabular-nums')}
             aria-live="polite"
+            dir="ltr"
           >
-            <span dir="ltr" className="inline-block">
-              {summaryText}
-            </span>
+            {summaryText}
           </p>
           {narrow && (
             <button
               type="button"
-              tabIndex={0}
               aria-controls={toolsId}
               aria-expanded={toolsOpen}
               onClick={() => setToolsOpen(!toolsOpen)}
@@ -321,8 +328,8 @@ export function EntityTableToolbar({
             hidden={narrow && !toolsOpen}
             className="erp-list-tools min-w-0 items-center gap-1 max-sm:w-full max-sm:flex-wrap"
           >
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-0.5">
+            <div className="min-w-0 max-sm:contents">
+              <div className="flex flex-wrap items-center gap-0.5 max-sm:contents">
                 <div
                   role="group"
                   aria-label="Layout"
@@ -550,14 +557,7 @@ export function EntityTableToolbar({
             />
           </div>
         </div>
-        {onCreate && (
-          <NewButton
-            noun={nounInSentence(surface.noun)}
-            onClick={onCreate}
-            shortcut={createShortcut}
-            className="max-sm:ms-auto"
-          />
-        )}
+        {!narrow && createButton}
       </div>
 
       {showArchived && onShowArchivedChange && (

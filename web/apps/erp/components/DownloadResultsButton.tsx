@@ -99,7 +99,7 @@ export function DownloadResultsButton({
     <div
       ref={rootRef}
       data-testid="download-results-button"
-      className="relative inline-flex items-center"
+      className="erp-list-download relative inline-flex items-center"
     >
       <button
         tabIndex={disabled || busy ? -1 : 0}

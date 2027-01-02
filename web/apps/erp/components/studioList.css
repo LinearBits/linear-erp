@@ -15,8 +15,14 @@
     height: auto;
   }
 
+  .erp-list-tools .erp-list-download {
+    margin-inline-start: auto;
+  }
+
+  .erp-list-tools .erp-list-download > button,
   .erp-list-tools button:has(> svg:only-child) {
     min-inline-size: var(--studio-target-h, 2.75rem);
+    justify-content: center;
   }
 }
 
