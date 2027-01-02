@@ -22,7 +22,7 @@ class FakeSocket {
   onopen: (() => void) | null = null;
   onmessage: ((message: { data: string }) => void) | null = null;
   onerror: (() => void) | null = null;
-  onclose: (() => void) | null = null;
+  onclose: ((event: { code: number }) => void) | null = null;
   readonly sent: string[] = [];
 
   constructor(url: string, protocols?: string | string[]) {
@@ -52,6 +52,50 @@ afterEach(() => {
 });
 
 describe('useRoomSocket', () => {
+  it('rejoins with a fresh ticket after an established connection expires', async () => {
+    const { result } = renderHook(() =>
+      useRoomSocket({ token: 'tok', live: true, name: 'Lee', onCanvas: () => undefined }),
+    );
+    await waitFor(() => expect(FakeSocket.opened).toHaveLength(1));
+    const first = FakeSocket.opened[0];
+    vi.mocked(fetchInterviewWsTicket).mockResolvedValueOnce('ws-ticket-2');
+    act(() => {
+      first?.onopen?.();
+      first?.onmessage?.({
+        data: JSON.stringify({ type: 'room_state', peers: [{ id: 'c1', name: 'Ada' }] }),
+      });
+      first?.onclose?.({ code: 1006 });
+    });
+    expect(result.current.peers).toEqual([]);
+    await waitFor(() => expect(FakeSocket.opened).toHaveLength(2));
+    const second = FakeSocket.opened[1];
+    expect(second?.protocols).toEqual(['linearbits.interview.v1', 'ws-ticket-2']);
+    act(() => second?.onopen?.());
+    expect(result.current.state).toBe('connected');
+    expect(second?.sent).toEqual([JSON.stringify({ type: 'join', name: 'Lee' })]);
+  });
+
+  it('stops reconnecting when the new ticket is refused', async () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() =>
+        useRoomSocket({ token: 'tok', live: true, name: 'Lee', onCanvas: () => undefined }),
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      vi.mocked(fetchInterviewWsTicket).mockRejectedValueOnce(new Error('403'));
+      await act(async () => {
+        FakeSocket.opened[0]?.onopen?.();
+        FakeSocket.opened[0]?.onclose?.({ code: 1006 });
+        await vi.advanceTimersByTimeAsync(5000);
+      });
+      expect(fetchInterviewWsTicket).toHaveBeenCalledTimes(2);
+      expect(FakeSocket.opened).toHaveLength(1);
+      expect(result.current.state).toBe('offline');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts a rotated token with an empty room instead of the old link’s peers', async () => {
     const { result, rerender } = renderHook(
       ({ token }) => useRoomSocket({ token, live: true, name: 'Lee', onCanvas: () => undefined }),
