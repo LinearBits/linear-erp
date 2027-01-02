@@ -80,7 +80,8 @@ func (s *Service) TrackSession(
 
 	now := time.Now().UTC()
 	isHeartbeat := isTrackSessionHeartbeatAction(req.Action)
-	if s.shouldThrottleTrackSessionWrite(sessionID, req.Action, now) {
+	throttleKey := trackSessionThrottleKey(sessionID, resolved.CompanyID)
+	if s.shouldThrottleTrackSessionWrite(throttleKey, req.Action, now) {
 		return types.AuthActionResponse{Success: true, Data: map[string]any{"session_id": sessionID}}, nil
 	}
 
@@ -132,6 +133,17 @@ func (s *Service) TrackSession(
 		updateData["ip_address"] = clientIP
 	}
 
+	moveAcrossCompanies := func() error {
+		if s.directory.HasPool() {
+			return s.directory.MoveTrackedSession(
+				ctx, resolved.TenantID, sessionID, resolved.CompanyID, employeeID,
+				now, rawPayloadJSON, strings.TrimSpace(req.UserAgent), clientIP,
+			)
+		}
+		_, moveErr := s.updateTrackedSessionAcrossCompanies(ctx, sessionID, updateData)
+		return moveErr
+	}
+
 	if _, err := s.crud.Update(ctx, "UserSession", sessionID, updateData); err != nil {
 		if !apperr.IsNotFound(err) && !errors.Is(err, pgx.ErrNoRows) {
 			if isHeartbeat {
@@ -139,6 +151,16 @@ func (s *Service) TrackSession(
 				return types.AuthActionResponse{Success: true, Data: map[string]any{"session_id": sessionID}}, nil
 			}
 			return types.AuthActionResponse{}, s.logInfraError(ctx, "update.UserSession", err)
+		}
+		if moveErr := moveAcrossCompanies(); moveErr == nil {
+			s.markTrackSessionWrite(throttleKey, now)
+			return types.AuthActionResponse{Success: true, Data: map[string]any{"session_id": sessionID}}, nil
+		} else if !apperr.IsNotFound(moveErr) && !errors.Is(moveErr, pgx.ErrNoRows) {
+			if isHeartbeat {
+				s.logBestEffortTrackSessionWriteFailure(ctx, "update.UserSession.cross_company", sessionID, moveErr)
+				return types.AuthActionResponse{Success: true, Data: map[string]any{"session_id": sessionID}}, nil
+			}
+			return types.AuthActionResponse{}, s.logInfraError(ctx, "update.UserSession.cross_company", moveErr)
 		}
 		createData := map[string]any{
 			"id":            sessionID,
@@ -175,7 +197,7 @@ func (s *Service) TrackSession(
 				}
 				return types.AuthActionResponse{}, s.logInfraError(ctx, "create.UserSession", err)
 			}
-			if _, updErr := s.crud.Update(ctx, "UserSession", sessionID, updateData); updErr != nil {
+			if updErr := moveAcrossCompanies(); updErr != nil {
 				// Row exists (unique violation) but scoped Update may not see it — still idempotent success.
 				if !apperr.IsNotFound(updErr) && !errors.Is(updErr, pgx.ErrNoRows) {
 					return types.AuthActionResponse{}, s.logInfraError(ctx, "update.UserSession.fallback", updErr)
@@ -190,18 +212,22 @@ func (s *Service) TrackSession(
 			})
 		}
 	}
-	s.markTrackSessionWrite(sessionID, now)
+	s.markTrackSessionWrite(throttleKey, now)
 	return types.AuthActionResponse{Success: true, Data: map[string]any{"session_id": sessionID}}, nil
 }
 
-func (s *Service) shouldThrottleTrackSessionWrite(sessionID, action string, now time.Time) bool {
+func trackSessionThrottleKey(sessionID, companyID string) string {
+	return sessionID + "\x00" + companyID
+}
+
+func (s *Service) shouldThrottleTrackSessionWrite(throttleKey, action string, now time.Time) bool {
 	if s.trackSessionMinUpdateInterval <= 0 {
 		return false
 	}
 	if !isTrackSessionHeartbeatAction(action) {
 		return false
 	}
-	if v, ok := s.trackSessionLastWrite.Load(sessionID); ok {
+	if v, ok := s.trackSessionLastWrite.Load(throttleKey); ok {
 		if ts, ok := v.(time.Time); ok && now.Sub(ts) < s.trackSessionMinUpdateInterval {
 			return true
 		}

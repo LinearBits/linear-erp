@@ -75,8 +75,11 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 			req.RoleType = types.NamedRole(req.RoleType)
 			req.Role = stringutil.FirstNonEmpty(types.NamedRole(req.Role), req.RoleType)
 			pin := strings.TrimSpace(req.PosPin)
+			pinCtx := ctx
 			if pin != "" {
-				if err := mayManageTillStaff(ctx, platformauth.ActionEdit); err != nil {
+				var err error
+				pinCtx, err = mayManageTillStaff(ctx, platformauth.ActionEdit)
+				if err != nil {
 					return nil, err
 				}
 				if err := validatePOSPinDigits(pin); err != nil {
@@ -89,7 +92,7 @@ func registerUserFunctions(registry *functions.Registry, d Deps) {
 			}
 			pinSet := false
 			if pin != "" && strings.TrimSpace(user.EmployeeID) != "" {
-				if pinErr := d.Credentials.ChangeEmployeePINDirect(ctx, user.EmployeeID, "", pin); pinErr != nil {
+				if pinErr := d.Credentials.ChangeEmployeePINDirect(pinCtx, user.EmployeeID, "", pin); pinErr != nil {
 					// Avoid leaving an orphaned user account behind if the PIN collides or fails policy.
 					if delErr := d.Users.DeleteUser(ctx, user.ID); delErr != nil {
 						logging.InfraEvent(ctx, slog.LevelWarn, "auth.users.pin_rollback_delete_failed",

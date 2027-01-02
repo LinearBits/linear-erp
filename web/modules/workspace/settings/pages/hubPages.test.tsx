@@ -10,6 +10,7 @@ import type { TenantApp } from '../lib/apps';
 
 const failing = new Set<string>();
 const refused = new Set<string>();
+const loadingKeys = new Set<string>();
 let canManageApps = true;
 let seesWorkflows = false;
 vi.mock('@erp/components/automationAccess', async (importOriginal) => ({
@@ -82,7 +83,7 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
       data: name && !failed ? ANSWERS[name] : undefined,
       error: failed ? 'Offline' : null,
       errorStatus: name !== undefined && refused.has(name) ? 403 : null,
-      loading: false,
+      loading: name !== undefined && loadingKeys.has(name),
       reload: vi.fn(),
       updatedAt: name && !failed ? Date.now() - 180_000 : null,
     };
@@ -168,6 +169,7 @@ afterEach(() => {
   cleanup();
   failing.clear();
   refused.clear();
+  loadingKeys.clear();
   inaccessibleSettingsRoutes.clear();
   configurationApps = [];
   canManageApps = true;
@@ -563,5 +565,32 @@ describe('AppsPage', () => {
     expect(screen.getByRole('link', { name: 'Configure Point of sale' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Deactivate Point of sale' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Activate Loyalty' })).toBeNull();
+  });
+
+  it('keeps deactivation confirmation open across background refreshes but closes on error', () => {
+    const view = render(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate Point of sale' }));
+    expect(screen.getByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeTruthy();
+
+    loadingKeys.add('settings:apps');
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeTruthy();
+
+    loadingKeys.delete('settings:apps');
+    failing.add('settings:apps');
+    view.rerender(
+      <MemoryRouter initialEntries={['/erp/settings/apps']}>
+        <AppsPage />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('alertdialog', { name: 'Deactivate Point of sale?' })).toBeNull();
   });
 });

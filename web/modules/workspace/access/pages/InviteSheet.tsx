@@ -131,6 +131,7 @@ export function InviteSheet({
   }, [state.kind, ownBranchesKey]);
 
   const applyPreset = (presetId: string) => {
+    if (busy) return;
     const preset = availablePresets.find((item) => item.id === presetId);
     if (!preset) return;
     setActivePresetId(preset.id);
@@ -145,6 +146,7 @@ export function InviteSheet({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     const address = email.trim().toLowerCase();
     if (!EMAIL_RE.test(address)) {
       setEmailError('Enter a valid email address.');
@@ -323,7 +325,7 @@ export function InviteSheet({
             formId={formId}
             submitLabel="Add person"
             submitIcon={<UserPlusIcon className="size-3.5" />}
-            submitDisabled={choices.builtIn.length === 0}
+            submitDisabled={busy || choices.builtIn.length === 0}
             submitting={busy}
             allowEarlySubmit={choices.builtIn.length > 0}
           />
@@ -358,7 +360,8 @@ export function InviteSheet({
           className="flex flex-col gap-3"
         >
           {error && <ErpFormError>{error}</ErpFormError>}
-          <FormProgressPill
+          <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+            <FormProgressPill
             completed={requiredDone}
             total={2}
             nextLabel={
@@ -432,7 +435,14 @@ export function InviteSheet({
             </div>
           ) : (
             <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'access')}>
-              <RoleChecklist choices={choices} picked={picked} onChange={setPicked} />
+              <RoleChecklist
+                choices={choices}
+                picked={picked}
+                onChange={(next) => {
+                  setPicked(next);
+                  setActivePresetId(null);
+                }}
+              />
               {rolesError && (
                 <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
                   {rolesError}
@@ -509,6 +519,7 @@ export function InviteSheet({
               />
             </div>
           )}
+          </fieldset>
         </form>
       )}
       {prompt}

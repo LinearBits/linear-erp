@@ -136,7 +136,10 @@ func (r *Repository) SyncTenantPlan(ctx context.Context, tenantID string) error 
 	err := q.QueryRow(ctx, `
 		SELECT COALESCE(plan_code, ''), status FROM stripe_subscriptions
 		 WHERE tenant_id = $1 AND deleted_at IS NULL
-		 ORDER BY created_at DESC, id DESC LIMIT 1`, tenantID,
+		 ORDER BY CASE WHEN status IN ('active','trialing','past_due') THEN 0
+		               WHEN status IN ('unpaid','paused') THEN 1
+		               ELSE 2 END,
+		          created_at DESC, id DESC LIMIT 1`, tenantID,
 	).Scan(&planCode, &status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil

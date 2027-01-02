@@ -451,6 +451,9 @@ func (s *DefaultService) DeleteInvitation(ctx context.Context, invitationID, com
 	if current == nil {
 		return apperr.NotFound("invitation", invitationID)
 	}
+	if current.Status != "pending" {
+		return apperr.Conflict("only pending invitations can be revoked")
+	}
 	if err := authorizeRevoke(ctx, s.inviters, current); err != nil {
 		return err
 	}

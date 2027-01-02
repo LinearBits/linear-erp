@@ -230,13 +230,16 @@ func RegisterFunctions(registry *functions.Registry, db appdb.Pool, auditWriter 
 			if !*req.Active {
 				authcore.DisconnectTenantWS(tenantID)
 			}
-			authcore.PublishRBACPolicyInvalidation(tenant.WithScope(ctx, tenant.Scope{TenantID: tenantID}), "")
+			scope := tenant.FromContext(ctx)
+			scope.TenantID = tenantID
+			auditCtx := tenant.WithScope(ctx, scope)
+			authcore.PublishRBACPolicyInvalidation(auditCtx, "")
 			if auditWriter != nil {
 				action := "tenant_suspended"
 				if *req.Active {
 					action = "tenant_reactivated"
 				}
-				auditWriter.Write(ctx, "Tenant", tenantID, action, map[string]any{
+				auditWriter.Write(auditCtx, "Tenant", tenantID, action, map[string]any{
 					"name":       name,
 					"changed_by": tenant.FromContext(ctx).UserID,
 				})

@@ -30,12 +30,24 @@ func NewRoutes(svc service.Service, stripeWebhookSecret string, auth plugincaps.
 	return &Routes{svc: svc, auth: auth, stripeWebhookSecret: stripeWebhookSecret}
 }
 
+func requireTenantID(ctx context.Context) (string, error) {
+	tenantID := strings.TrimSpace(tenant.FromContext(ctx).TenantID)
+	if tenantID == "" {
+		return "", apperr.Validation("tenant context is required")
+	}
+	return tenantID, nil
+}
+
 func (h *Routes) view(logAction string, load func(ctx context.Context, tenantID string) (any, error)) http.HandlerFunc {
 	return platformhttp.HandleJSONNoBody(platformhttp.HandleJSONOptions{
 		Resource: "billing", Action: plugincaps.ActionView,
 		LogModule: "billing", LogAction: logAction, Auth: h.auth,
 	}, func(ctx context.Context, _ *http.Request) (any, error) {
-		return load(ctx, tenant.FromContext(ctx).TenantID)
+		tenantID, err := requireTenantID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return load(ctx, tenantID)
 	})
 }
 
@@ -70,7 +82,10 @@ func (h *Routes) HandleListPaymentMethods(w http.ResponseWriter, r *http.Request
 
 // HandleListPlans handles GET /billing/plans: the plans a tenant can buy.
 func (h *Routes) HandleListPlans(w http.ResponseWriter, r *http.Request) {
-	h.view("list_plans", func(ctx context.Context, _ string) (any, error) {
+	platformhttp.HandleJSONNoBody(platformhttp.HandleJSONOptions{
+		Resource: "billing", Action: plugincaps.ActionView,
+		LogModule: "billing", LogAction: "list_plans", Auth: h.auth,
+	}, func(ctx context.Context, _ *http.Request) (any, error) {
 		return h.svc.ListPlans(ctx)
 	})(w, r)
 }
@@ -87,7 +102,11 @@ func (h *Routes) HandleListInvoices(w http.ResponseWriter, r *http.Request) {
 		Size: parseIntParam(r.URL.Query().Get("size"), platformhttp.DefaultPageSize, 1, platformhttp.MaxPageSize),
 	}
 	limit, offset := pageReq.Normalize()
-	tenantID := tenant.FromContext(r.Context()).TenantID
+	tenantID, err := requireTenantID(r.Context())
+	if err != nil {
+		platformhttp.RespondError(w, r, err)
+		return
+	}
 	invoices, err := h.svc.ListInvoices(r.Context(), tenantID, int(limit), int(offset))
 	if err != nil {
 		platformhttp.RespondError(w, r, err)
@@ -118,13 +137,17 @@ func (h *Routes) HandleCheckout(w http.ResponseWriter, r *http.Request) {
 		if err := requireWorkspaceOwner(ctx); err != nil {
 			return nil, err
 		}
+		tenantID, err := requireTenantID(ctx)
+		if err != nil {
+			return nil, err
+		}
 		if err := requireSameOriginURL(body.SuccessURL, r); err != nil {
 			return nil, apperr.Validation("success_url " + err.Error())
 		}
 		if err := requireSameOriginURL(body.CancelURL, r); err != nil {
 			return nil, apperr.Validation("cancel_url " + err.Error())
 		}
-		sessionURL, err := h.svc.StartCheckout(ctx, tenant.FromContext(ctx).TenantID, body)
+		sessionURL, err := h.svc.StartCheckout(ctx, tenantID, body)
 		if err != nil {
 			return nil, err
 		}
@@ -146,10 +169,14 @@ func (h *Routes) HandlePortal(w http.ResponseWriter, r *http.Request) {
 		if err := requireWorkspaceOwner(ctx); err != nil {
 			return nil, err
 		}
+		tenantID, err := requireTenantID(ctx)
+		if err != nil {
+			return nil, err
+		}
 		if err := requireSameOriginURL(body.ReturnURL, r); err != nil {
 			return nil, apperr.Validation("return_url " + err.Error())
 		}
-		sessionURL, err := h.svc.OpenPortal(ctx, tenant.FromContext(ctx).TenantID, body.ReturnURL)
+		sessionURL, err := h.svc.OpenPortal(ctx, tenantID, body.ReturnURL)
 		if err != nil {
 			return nil, err
 		}

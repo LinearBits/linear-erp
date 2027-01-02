@@ -18,7 +18,6 @@ func (r *postgresUserRepository) FindByOIDCSubject(
 	ctx context.Context,
 	issuer, subject string,
 ) (*types.User, error) {
-	ctx = postgres.ReadQueryCtx(ctx, r.db)
 	issuer = strings.TrimSpace(issuer)
 	subject = strings.TrimSpace(subject)
 	if issuer == "" || subject == "" {
@@ -31,7 +30,10 @@ func (r *postgresUserRepository) FindByOIDCSubject(
 	if scope.TenantID != "" {
 		q += ` AND tenant_id = $3`
 		args = append(args, scope.TenantID)
+	} else {
+		ctx = tenant.BypassContext(ctx)
 	}
+	ctx = postgres.ReadQueryCtx(ctx, r.db)
 	u, err := scanUser(r.readQuerier(ctx).QueryRow(ctx, q, args...))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, types.ErrUserNotFound

@@ -64,6 +64,9 @@ func registerSecurityFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"sendPasswordResetEmail",
 		func(ctx context.Context, data managedUserPayload) (any, error) {
+			if tenant.FromContext(ctx).DelegatedPlatformOperator {
+				return nil, apperr.Forbidden("delegated platform operator cannot manage user passwords or resets")
+			}
 			if d.ManagedByLinearBits {
 				return nil, errManagedByLinearBits()
 			}
@@ -99,6 +102,9 @@ func registerSecurityFunctions(registry *functions.Registry, d Deps) {
 		registry,
 		"resetUserPassword",
 		func(ctx context.Context, data resetPasswordPayload) (any, error) {
+			if tenant.FromContext(ctx).DelegatedPlatformOperator {
+				return nil, apperr.Forbidden("delegated platform operator cannot manage user passwords or resets")
+			}
 			if d.ManagedByLinearBits {
 				return nil, errManagedByLinearBits()
 			}

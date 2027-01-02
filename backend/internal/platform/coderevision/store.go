@@ -100,13 +100,17 @@ func (s *Store) insertRevision(ctx context.Context, rev *Revision) error {
 		(id, tenant_id, company_id, scope_level, resource_type, resource_id, revision_number,
 		 content, content_hash, change_summary, status, submitted_by_id, submitted_at,
 		 approved_by_id, approved_at, rejection_reason, parent_revision_id, created_by_id, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
+		 (SELECT m.id FROM workspace_members m WHERE m.id::text = $12 AND (m.tenant_id IS NULL OR m.tenant_id = $2::uuid)),
+		 $13,
+		 (SELECT m.id FROM workspace_members m WHERE m.id::text = $14 AND (m.tenant_id IS NULL OR m.tenant_id = $2::uuid)),
+		 $15,$16,$17,$18,$19)`
 	_, err := s.querier(ctx).Exec(ctx, insertQ,
 		rev.ID, nullableScopeID(rev.TenantID), nullableScopeID(rev.CompanyID), string(rev.ScopeLevel),
 		rev.ResourceType, rev.ResourceID, rev.RevisionNumber,
 		rev.Content, rev.ContentHash, nullable(rev.ChangeSummary), string(rev.Status),
-		nullable(rev.SubmittedByID), rev.SubmittedAt,
-		nullable(rev.ApprovedByID), rev.ApprovedAt, nullable(rev.RejectionReason),
+		rev.SubmittedByID, rev.SubmittedAt,
+		rev.ApprovedByID, rev.ApprovedAt, nullable(rev.RejectionReason),
 		nullable(rev.ParentRevisionID), nullable(rev.CreatedByID), rev.CreatedAt,
 	)
 	if err != nil {

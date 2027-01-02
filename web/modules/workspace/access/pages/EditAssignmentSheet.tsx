@@ -123,6 +123,7 @@ export function EditAssignmentSheet({
       onClose();
     } catch (err) {
       setError(errorText(err, 'Could not save.'));
+      if (which === 'save') setReviewOpen(false);
     } finally {
       refreshAssignments();
       setRunning(null);

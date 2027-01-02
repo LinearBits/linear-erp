@@ -183,7 +183,12 @@ export default function AppsPage() {
     !changing &&
     Boolean(current?.enabled && current.role === 'optional') &&
     current?.canEnable === turningOff?.canEnable;
-  if (turningOff && !pendingId && !offReady) setTurningOff(null);
+  const staleTurningOff =
+    !canManage ||
+    Boolean(catalogueError) ||
+    !(current?.enabled && current.role === 'optional') ||
+    current?.canEnable !== turningOff?.canEnable;
+  if (turningOff && !pendingId && staleTurningOff) setTurningOff(null);
   const { on, available } = countApps(matches);
   const counts = {
     all: on + available + matches.notInPlan.length,

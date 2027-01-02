@@ -375,4 +375,64 @@ describe('a role that works only in chosen branches', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/Tick at least one/);
     expect(mocks.call).not.toHaveBeenCalled();
   });
+
+  it('closes the review modal when saving an assignment fails so the form error is visible', async () => {
+    mocks.updateEntity.mockRejectedValueOnce(new Error('Role conflict'));
+    render(
+      <MemoryRouter>
+        <AssignmentEditor row={row({ warehouseIds: ['w-1'] })} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    tick('Harbour');
+    await press(/^Save/);
+    expect(screen.getByRole('button', { name: 'Apply access changes' })).toBeTruthy();
+    await press('Apply access changes');
+    expect(screen.queryByRole('button', { name: 'Apply access changes' })).toBeNull();
+    expect(screen.getByText('Role conflict')).toBeTruthy();
+  });
+
+  it('clears the active preset highlight when the role checklist changes and guards duplicate submits', async () => {
+    let resolveInvite!: (value: unknown) => void;
+    mocks.call.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInvite = resolve;
+        }),
+    );
+    render(
+      <MemoryRouter>
+        <InviteSheet
+          state={{ kind: 'form' }}
+          callerRole="tenant_admin"
+          companyId="c-1"
+          canInvite
+          onClose={vi.fn()}
+          onInvited={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const cashierTemplate = screen.getAllByRole('button', { name: /Cashier/i })[0]!;
+    fireEvent.click(cashierTemplate);
+    expect(cashierTemplate.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.change(screen.getByLabelText(/Email/), { target: { value: 'grace@shop.example' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Roles & Sign-in/i }));
+    tick(/^Accountant/);
+    expect(cashierTemplate.getAttribute('aria-pressed')).not.toBe('true');
+
+    const submitBtn = screen.getByRole<HTMLButtonElement>('button', { name: /Add person/i });
+    await press('Add person');
+    expect(submitBtn.disabled).toBe(true);
+    expect(
+      (screen.getByLabelText(/Initial password/).closest('fieldset') as HTMLFieldSetElement).disabled,
+    ).toBe(true);
+    await act(async () => {
+      fireEvent.submit(screen.getByLabelText(/Initial password/).closest('form')!);
+    });
+    expect(mocks.call).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveInvite({ user: { id: 'u-9' }, setup_email_sent: true });
+    });
+  });
 });
