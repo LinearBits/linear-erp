@@ -30,6 +30,7 @@ import {
 } from '@erp/hooks/useErpPrefs';
 import { useErpSession } from '@erp/hooks/useErpSession';
 import { moduleDocsHref } from '@erp/kit/moduleDocs';
+import { AppCardArt } from '@erp/components/AppCardArt';
 import {
   createSectionRegistry,
   ErpSection,
@@ -172,6 +173,7 @@ export function ErpPage({
     embedded ? '' : pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title),
   );
   const TileIcon = Icon ?? screen?.icon;
+  const moduleHome = !fill && screen && screen.path === screen.modulePath;
   const effectiveHue = hue ?? screen?.hue;
   const semanticSize: PageContainerSize = fill ? 'full' : size;
   const resolvedSize: PageContainerSize = fill || contentWidth === 'full' ? 'full' : semanticSize;
@@ -211,6 +213,7 @@ export function ErpPage({
       aria-labelledby={titleId}
       data-width={fill ? 'full' : contentWidth}
       data-size={semanticSize}
+      data-erp-module-home={moduleHome ? screen.moduleId : undefined}
       data-erp-hue={effectiveHue}
     >
       <WorkspacePageHeader
@@ -218,7 +221,13 @@ export function ErpPage({
         containerSize={resolvedSize}
         className="erp-page__header px-[var(--erp-page-pad)] sm:px-[var(--erp-page-pad)]"
         innerClassName="gap-x-3 gap-y-1"
-        icon={TileIcon && <TileIcon strokeWidth={1.5} />}
+        icon={
+          moduleHome ? (
+            <AppCardArt appId={screen.moduleId} icon={TileIcon} />
+          ) : (
+            TileIcon && <TileIcon strokeWidth={1.5} />
+          )
+        }
         accent={effectiveHue ? 'var(--eh-ink)' : undefined}
         eyebrow={eyebrow !== title ? eyebrow : undefined}
         title={title}

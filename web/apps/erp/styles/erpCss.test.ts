@@ -26,6 +26,14 @@ function blocksFor(selector: string): string[] {
 }
 
 describe('erp.css', () => {
+  it('sizes module figures within their own row and keeps the compact and regular cards together', () => {
+    expect(css).toContain('.erp-page[data-erp-module-home]');
+    expect(css).toContain('& .erp-studio-statbar {');
+    expect(css).toContain('container: erp-figures / inline-size');
+    expect(css).toContain('@container erp-figures (width < 18rem)');
+    expect(css).toContain('@container erp-figures (min-width: 64rem)');
+  });
+
   it('includes neutral metrics and preserves semantic status colors', () => {
     expect(css).toContain(
       "& [data-erp-hue]:not([data-tone='good'], [data-tone='warn'], [data-tone='bad'])",

@@ -244,6 +244,9 @@ describe('DashboardPage', () => {
     expect(sales().getByRole('heading', { name: 'Payment methods' })).toBeTruthy();
     const operations = screen.getByRole('region', { name: 'Daily operations' });
     expect(within(operations).getByRole('heading', { name: 'Shortcuts' })).toBeTruthy();
+    const stock = within(operations).getByRole('link', { name: /^Stock levels/ });
+    expect(stock.getAttribute('href')).toBe('/erp/inventory/stock');
+    expect(stock.querySelector('[data-app-art="inventory"][aria-hidden="true"]')).toBeTruthy();
     expect(within(operations).queryByRole('heading', { name: 'Needs attention' })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Arrange' }));

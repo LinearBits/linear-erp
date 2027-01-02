@@ -68,7 +68,7 @@ export function StudioStatBar({
         const inner = (
           <>
             <span className="flex min-w-0 items-center justify-between gap-1.5">
-              <span className="flex min-w-0 items-center gap-1.5 font-mono text-[12px] font-medium tracking-[0.06em] text-ink3 uppercase">
+              <span className="erp-studio-stat__label flex min-w-0 items-center gap-1.5 font-mono text-[12px] font-medium tracking-[0.06em] text-ink3 uppercase">
                 {item.tone && item.tone !== 'neutral' && (
                   <span
                     aria-hidden="true"
@@ -85,7 +85,7 @@ export function StudioStatBar({
                 />
               )}
             </span>
-            <span className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+            <span className="erp-studio-stat__value mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
               <span
                 className={cn(
                   'truncate text-base leading-tight font-semibold tracking-tight tabular-nums',
@@ -108,7 +108,7 @@ export function StudioStatBar({
           idx > 0 && 'sm:border-s',
           idx % 2 === 1 && 'border-s',
           idx >= 2 && 'border-t sm:border-t-0',
-          item.active && 'bg-surface-200 ring-1 ring-inset ring-accent/40',
+          item.active && 'erp-studio-stat--active bg-surface-200 ring-1 ring-inset ring-accent/40',
         );
 
         if (item.to) {
@@ -308,7 +308,10 @@ export function StudioQuickActions({
   if (actions.length === 0) return null;
 
   return (
-    <nav aria-label={label} className={cn('flex flex-wrap items-center gap-1.5', className)}>
+    <nav
+      aria-label={label}
+      className={cn('erp-quick-actions flex flex-wrap items-center gap-1.5', className)}
+    >
       {actions.map((action) => {
         const Icon = action.icon;
         const cls = cn(

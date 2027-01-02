@@ -1,21 +1,10 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowUpRightIcon,
-  BarChart3Icon,
-  BellRingIcon,
-  BoxesIcon,
-  PackageIcon,
-  ReceiptTextIcon,
-  ShieldCheckIcon,
-  ShoppingCartIcon,
-  StoreIcon,
-  UsersIcon,
-  type LucideIcon,
-} from 'lucide-react';
+import { ShieldCheckIcon } from 'lucide-react';
+import { AppCardArt } from '@erp/components/AppCardArt';
 import { Chip, chromeText, cn, focusRing, Meter } from '@linearbits/sdk/ui';
 import { hueForCategory } from '@linearbits/sdk';
-import { erpModulePath } from '@erp/erpPaths';
+import { erpModulePath, erpRelativePath } from '@erp/erpPaths';
 import { ErpStack } from '@erp/components/PageKit';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCan } from '@erp/hooks/useErpSession';
@@ -258,17 +247,6 @@ export function ReceivablesWidget({
   );
 }
 
-const SHORTCUT_ICONS: Readonly<Record<string, LucideIcon>> = {
-  till: StoreIcon,
-  invoices: ReceiptTextIcon,
-  customers: UsersIcon,
-  products: PackageIcon,
-  stock: BoxesIcon,
-  'purchase-orders': ShoppingCartIcon,
-  reports: BarChart3Icon,
-  advisors: BellRingIcon,
-};
-
 export function ShortcutsWidget({ span }: { readonly span: WidgetSpan }) {
   const can = useErpCan();
   const on = useModuleOn();
@@ -276,9 +254,9 @@ export function ShortcutsWidget({ span }: { readonly span: WidgetSpan }) {
   if (shortcuts.length === 0) return null;
   return (
     <WidgetFrame icon={WIDGET_ICONS.shortcuts} title="Shortcuts" hue="violet" span={span}>
-      <ul className="grid grid-cols-2 gap-1.5 @min-[38rem]/widget:grid-cols-4">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-2">
         {shortcuts.map((shortcut) => {
-          const Icon = SHORTCUT_ICONS[shortcut.id] ?? ArrowUpRightIcon;
+          const [appId] = erpRelativePath(shortcut.to).split('/');
           return (
             <li key={shortcut.id} data-erp-hue={hueForCategory(shortcut.category)}>
               <Link
@@ -287,10 +265,10 @@ export function ShortcutsWidget({ span }: { readonly span: WidgetSpan }) {
                 className={cn(
                   focusRing,
                   chromeText.sm,
-                  'flex h-full min-h-9 items-center gap-2 rounded-[var(--radius)] bg-surface-200/60 px-2 py-1.5 font-medium text-ink transition-colors hover:bg-[var(--eh-soft-2)] motion-reduce:transition-none pointer-coarse:min-h-11',
+                  'erp-card flex h-full min-h-11 items-center gap-2 border p-1.5 font-medium text-ink',
                 )}
               >
-                <Icon aria-hidden="true" className="size-4 shrink-0 text-[var(--eh-ink)]" />
+                <AppCardArt appId={appId || shortcut.id} />
                 <span className="min-w-0 wrap-anywhere">
                   {shortcut.label}
                   <span

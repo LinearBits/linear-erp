@@ -861,7 +861,10 @@ styles from `styles/erp.css`.
   that arrive together (two reads dropped by one network failure) are merged into one sentence, so
   none is lost. Never wrap it in another live region. The card's `quiet` stays silent, for a panel
   or spot whose page already raised the failure.
-- **Module hubs.** A module without a landing page gets `shell/ModuleHub.tsx`: its tools, a live
+- **Module hubs.** On a module's landing page, `ErpPage` reuses the workspace illustration.
+  Figure cards, quick actions and shortcuts adapt to the width available inside the dashboard.
+  Detail screens and full-height canvases keep their own layout and icon.
+  A module without a landing page gets `shell/ModuleHub.tsx`: its tools, a live
   tile per surface (count + status mix + quick "New"), and its latest records.
 - **Navigation.** The unified persistent `PlatformSidebar` (`ErpSidebarHost`) shows hued module
   chips, pinned screens, foldable categories, and collapses to an icon strip (`[`). `⌘K` opens the

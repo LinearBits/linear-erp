@@ -6,6 +6,7 @@ import {
   CalculatorIcon,
   CalendarClockIcon,
   ClipboardCheckIcon,
+  CoinsIcon,
   Grid3x3Icon,
   PackageOpenIcon,
   PackagePlusIcon,
@@ -280,6 +281,7 @@ export default function InventoryDashboardPage() {
             {can('inventory_reports:view') && (
               <StatTile
                 label="Stock value"
+                icon={CoinsIcon}
                 value={
                   s.valuation_incomplete || typeof s.total_value !== 'number'
                     ? '—'
@@ -290,11 +292,13 @@ export default function InventoryDashboardPage() {
             )}
             <StatTile
               label="Products"
+              icon={BoxesIcon}
               value={scopedCount(s.total_products)}
               hint={warehouseId ? 'Stocked here' : 'In the catalog'}
             />
             <StatTile
               label="Low stock"
+              icon={AlertTriangleIcon}
               value={scopedCount(s.low_stock_count)}
               hint="Products at or below reorder level"
               tone={!s.stats_incomplete && (s.low_stock_count ?? 0) > 0 ? 'warn' : 'neutral'}
@@ -302,6 +306,7 @@ export default function InventoryDashboardPage() {
             />
             <StatTile
               label="Out of stock"
+              icon={PackageOpenIcon}
               value={scopedCount(s.out_of_stock_count)}
               hint="Nothing on hand"
               tone={!s.stats_incomplete && (s.out_of_stock_count ?? 0) > 0 ? 'bad' : 'neutral'}

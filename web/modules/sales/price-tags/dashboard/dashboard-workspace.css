@@ -694,7 +694,11 @@
 
 /* ------------------------------------------------------------ responsive */
 
-@media (max-width: 1180px) {
+.erp-price-tags .dash {
+  container: price-tag-dashboard / inline-size;
+}
+
+@container price-tag-dashboard (max-width: 1180px) {
   .erp-price-tags .dash-quick {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -709,7 +713,7 @@
   }
 }
 
-@media (max-width: 960px) {
+@container price-tag-dashboard (max-width: 960px) {
   .erp-price-tags .dash__main {
     padding: calc(var(--pt-flow) * 2) calc(var(--pt-flow) * 1.5) calc(var(--pt-flow) * 3);
   }
@@ -772,7 +776,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@container price-tag-dashboard (max-width: 640px) {
   .erp-price-tags .dash__main {
     padding: var(--pt-s-6) var(--pt-s-4) var(--pt-s-10);
   }

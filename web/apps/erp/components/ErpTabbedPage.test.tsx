@@ -22,7 +22,37 @@ afterEach(() => {
   mocks.perms = new Set(['a:view', 'b:view']);
 });
 
-describe('ErpPage Docs button', () => {
+describe('ErpPage module identity', () => {
+  it('uses the workspace illustration on a module home and keeps the screen icon elsewhere', () => {
+    const page = (path: string, fill = false) => (
+      <MemoryRouter>
+        <ModuleScreenScope
+          screen={{
+            moduleId: 'inventory',
+            moduleTitle: 'Inventory',
+            category: 'Operations',
+            icon: BookOpenIcon,
+            hue: 'sky',
+            path,
+            modulePath: '/erp/inventory',
+          }}
+        >
+          <ErpPage title="Inventory" fill={fill}>
+            Stock
+          </ErpPage>
+        </ModuleScreenScope>
+      </MemoryRouter>
+    );
+    const { container, rerender } = render(page('/erp/inventory'));
+    const home = container.querySelector('[data-erp-module-home="inventory"]');
+    expect(home?.querySelector('[data-app-art="inventory"] [data-sheet="core"]')).toBeTruthy();
+    for (const screen of [page('/erp/inventory/stock'), page('/erp/inventory', true)]) {
+      rerender(screen);
+      expect(container.querySelector('[data-erp-module-home], [data-app-art]')).toBeNull();
+      expect(container.querySelector('.erp-page__header .lucide-book-open')).toBeTruthy();
+    }
+  });
+
   it('renders a Docs link for the active module screen', () => {
     render(
       <MemoryRouter>
