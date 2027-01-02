@@ -88,12 +88,9 @@ func (s *StaffRecords) handlesPapers(ctx context.Context) bool {
 	return s.authz().CheckPermission(plugincaps.WithSilentPermissionCheck(ctx), documentResource, plugincaps.ActionApprove) == nil
 }
 
-// isCaller reports whether the employee is the signed-in user.
+// isCaller reports whether the employee is the signed-in user in this company.
 func (s *StaffRecords) isCaller(ctx context.Context, employeeID string) (bool, error) {
 	scope := tenant.FromContext(ctx)
-	if scope.EmployeeID != "" && scope.EmployeeID == employeeID {
-		return true, nil
-	}
 	row, err := s.deps.CRUD.Get(ctx, "Employee", employeeID)
 	if apperr.IsNotFound(err) || (err == nil && row == nil) {
 		return false, apperr.Validation("choose an employee of this company")
@@ -101,14 +98,53 @@ func (s *StaffRecords) isCaller(ctx context.Context, employeeID string) (bool, e
 	if err != nil {
 		return false, err
 	}
+	if scope.CompanyID != "" && conv.AsString(row["company_id"]) != scope.CompanyID {
+		return false, apperr.Validation("choose an employee of this company")
+	}
+	if scope.TenantID != "" && conv.AsString(row["tenant_id"]) != scope.TenantID {
+		return false, apperr.Validation("choose an employee of this company")
+	}
 	user := strings.TrimSpace(conv.AsString(row["user_id"]))
-	return user != "" && user == strings.TrimSpace(scope.UserID), nil
+	if user != "" && user == strings.TrimSpace(scope.UserID) {
+		return true, nil
+	}
+	if scopedEmp := strings.TrimSpace(scope.EmployeeID); scopedEmp != "" && scopedEmp == employeeID && user == "" {
+		return true, nil
+	}
+	return false, nil
+}
+
+func (s *StaffRecords) callerEmployeeID(ctx context.Context) (string, error) {
+	scope := tenant.FromContext(ctx)
+	if userID := strings.TrimSpace(scope.UserID); userID != "" {
+		filter := map[string]any{"user_id": userID, "__fields": []string{"id"}}
+		if scope.TenantID != "" {
+			filter["tenant_id"] = scope.TenantID
+		}
+		if scope.CompanyID != "" {
+			filter["company_id"] = scope.CompanyID
+		}
+		rows, _, err := s.deps.CRUD.List(ctx, "Employee", filter, 1, 0)
+		if err != nil {
+			return "", err
+		}
+		if len(rows) > 0 {
+			if id := strings.TrimSpace(conv.AsString(rows[0]["id"])); id != "" {
+				return id, nil
+			}
+		}
+	}
+	return strings.TrimSpace(scope.EmployeeID), nil
 }
 
 func (s *StaffRecords) normalizeDocumentCreate(ctx context.Context, data map[string]any) error {
 	employee := strings.TrimSpace(conv.AsString(data["employee_id"]))
 	if employee == "" {
-		employee = strings.TrimSpace(tenant.FromContext(ctx).EmployeeID)
+		var err error
+		employee, err = s.callerEmployeeID(ctx)
+		if err != nil {
+			return err
+		}
 	}
 	if employee == "" {
 		return apperr.Validation("choose the employee the document belongs to")

@@ -194,6 +194,29 @@ func TestDefaultService_GetPosInitData_RejectsInactiveEmployee(t *testing.T) {
 	}
 }
 
+func TestDefaultService_GetPosInitData_ScopeEmployeeIDFallback(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.Seed("Employee",
+		map[string]any{"id": "emp-linked", "tenant_id": "t1", "company_id": "c1", "employment_status": "active"},
+		map[string]any{"id": "emp-other", "tenant_id": "t1", "company_id": "c1", "user_id": "u-other", "employment_status": "active"},
+	)
+	svc := newPOSTestService(repo)
+
+	okCtx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-linked", Role: "cashier",
+	})
+	if _, err := svc.GetPosInitData(okCtx, types.GetPosInitRequest{Mode: "register_only"}); err != nil {
+		t.Fatalf("GetPosInitData with scope.EmployeeID fallback: %v", err)
+	}
+
+	otherCtx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "u1", EmployeeID: "emp-other", Role: "cashier",
+	})
+	if _, err := svc.GetPosInitData(otherCtx, types.GetPosInitRequest{Mode: "register_only"}); !apperr.IsForbidden(err) {
+		t.Fatalf("GetPosInitData with another user's employee: err=%v, want forbidden", err)
+	}
+}
+
 func TestDefaultService_GetPosInitData_UnknownRegisterEssential(t *testing.T) {
 	repo := testutil.NewMockEntityRepository()
 	repo.Seed("Employee", map[string]any{

@@ -142,10 +142,32 @@ func (s *Service) myTrainingEmployee(ctx context.Context) (string, error) {
 	rows, err := s.deps.CRUD.ListData(ctx, "Employee", map[string]any{
 		"tenant_id": scope.TenantID, "company_id": scope.CompanyID, "user_id": scope.UserID, "__fields": []string{"id"},
 	}, 1, 0)
-	if err != nil || len(rows) == 0 {
+	if err != nil {
 		return "", err
 	}
-	return conv.AsString(rows[0]["id"]), nil
+	if len(rows) > 0 {
+		return conv.AsString(rows[0]["id"]), nil
+	}
+	scopedID := strings.TrimSpace(scope.EmployeeID)
+	if scopedID == "" {
+		return "", nil
+	}
+	row, err := s.deps.CRUD.Get(ctx, "Employee", scopedID)
+	if apperr.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if row == nil || conv.ToBool(row["archived"]) ||
+		conv.AsString(row["company_id"]) != scope.CompanyID ||
+		conv.AsString(row["tenant_id"]) != scope.TenantID {
+		return "", nil
+	}
+	if linkedUser := strings.TrimSpace(conv.AsString(row["user_id"])); linkedUser != "" && linkedUser != scope.UserID {
+		return "", nil
+	}
+	return scopedID, nil
 }
 
 func trainingDay(value any) string {

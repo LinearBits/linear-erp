@@ -6,8 +6,10 @@ import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources } from '@erp-platform/api/useErpResource';
 import { useReviewResource } from '@erp/components/useReviewResource';
 import { CopyButton } from '@erp/components/CopyButton';
+import { ButtonLink } from '@erp/components/ButtonLink';
+import { erpModulePath } from '@erp/erpPaths';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
-import { useErpBootstrap, useErpCompany } from '@erp/hooks/useErpSession';
+import { useErpBootstrap, useErpCan, useErpCompany } from '@erp/hooks/useErpSession';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { ErpPage } from '@erp/components/ErpPage';
 import { KpiRow, LoadFailed } from '@erp/components/HubParts';
@@ -210,6 +212,7 @@ function SelfServiceForm({
  */
 export default function MyProfilePage() {
   useSettingFocus();
+  const can = useErpCan();
   const company = useErpCompany();
   const user = useMe();
   const employee = useReviewResource(`settings:my-employee:${company?.id ?? ''}`, async (signal) =>
@@ -349,6 +352,13 @@ export default function MyProfilePage() {
               icon={<UserXIcon />}
               title="No employee record in this company"
               hint="Your sign-in is not linked to an employee here. HR links it; then your phone and emergency contact can be kept up to date on this page."
+              action={
+                can('employees:view') ? (
+                  <ButtonLink to={erpModulePath('hr', 'employees')} size="sm">
+                    Open employees
+                  </ButtonLink>
+                ) : undefined
+              }
             />
           )}
         </ErpSection>

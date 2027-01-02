@@ -8,6 +8,7 @@ import { readTimeOf } from '@erp/kit/format';
 import { callErpFunction } from '@erp-platform/api/client';
 import { invalidateErpResources, useErpResource } from '@erp-platform/api/useErpResource';
 import { ButtonLink } from '@erp/components/ButtonLink';
+import { erpModulePath } from '@erp/erpPaths';
 import { ErpPage } from '@erp/components/ErpPage';
 import { ErpColumns, ErpGrid, ErpStack } from '@erp/components/PageKit';
 import { RefreshButton } from '@erp/components/RefreshButton';
@@ -74,7 +75,7 @@ export default function MePage() {
       description="Your own time clock, leave, shifts, payslips, reviews, and training."
       actions={
         <>
-          {can('sale:create') && (
+          {Boolean(me) && can('sale:create') && (
             <Btn size="sm" variant="quiet" onClick={() => setPinOpen(true)}>
               Change POS PIN
             </Btn>
@@ -108,6 +109,13 @@ export default function MePage() {
           media={<UserRoundXIcon className="size-5" />}
           title="Your account has no employee record in this company"
           description="HR links your LinearBits account from your employee record (its Login field). Once linked, your leave, pay, shifts and training show here."
+          actions={
+            can('employees:view') ? (
+              <ButtonLink to={erpModulePath('hr', 'employees')} size="sm">
+                Open employees
+              </ButtonLink>
+            ) : undefined
+          }
         />
       ) : (
         <ErpStack>

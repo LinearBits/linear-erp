@@ -735,3 +735,36 @@ func TestEmployeeOnNoticeIsScheduledUpToTheLastDay(t *testing.T) {
 		assertCode(t, err, apperr.CodeValidation)
 	})
 }
+
+func TestCallerEmployeeID_ScopesToCompanyAndVerifiesFallback(t *testing.T) {
+	repo := testutil.NewMockEntityRepository()
+	repo.ListFilterFunc = rangeAwareFilter
+	repo.Seed("Employee",
+		map[string]any{"id": "emp-c1", "tenant_id": tTenant, "company_id": "c1", "user_id": "u-multi"},
+		map[string]any{"id": "emp-c2", "tenant_id": tTenant, "company_id": "c2", "user_id": "u-multi"},
+		map[string]any{"id": "emp-c1-linked", "tenant_id": tTenant, "company_id": "c1"},
+		map[string]any{"id": "emp-c1-other", "tenant_id": tTenant, "company_id": "c1", "user_id": "u-someone-else"},
+	)
+	port := crud.NewCRUDPort(repo)
+
+	for _, tc := range []struct {
+		name  string
+		scope tenant.Scope
+		want  string
+	}{
+		{"multi-company user in c2 resolves c2 employee", tenant.Scope{TenantID: tTenant, CompanyID: "c2", UserID: "u-multi"}, "emp-c2"},
+		{"fallback uses own unlinked-user_id employee in current company", tenant.Scope{TenantID: tTenant, CompanyID: "c1", UserID: "u-new", EmployeeID: "emp-c1-linked"}, "emp-c1-linked"},
+		{"fallback rejects another company's employee", tenant.Scope{TenantID: tTenant, CompanyID: "c2", UserID: "u-new", EmployeeID: "emp-c1-linked"}, ""},
+		{"fallback rejects another user's employee", tenant.Scope{TenantID: tTenant, CompanyID: "c1", UserID: "u-new", EmployeeID: "emp-c1-other"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := callerEmployeeID(tenant.WithScope(context.Background(), tc.scope), port)
+			if err != nil {
+				t.Fatalf("callerEmployeeID: %v", err)
+			}
+			if got != tc.want {
+				t.Fatalf("callerEmployeeID = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}

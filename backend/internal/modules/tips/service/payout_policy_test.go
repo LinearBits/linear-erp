@@ -76,6 +76,18 @@ func TestPayoutAsksTheTipRuleWithItsRealAmounts(t *testing.T) {
 	}
 }
 
+func TestTipsIsCaller_EmptyEmployeeIDIsFalse(t *testing.T) {
+	svc := payoutServiceWithSales(twoTips())
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{TenantID: "t-1", CompanyID: "c-1", UserID: "u-9", Role: "manager"})
+	own, err := svc.isCaller(ctx, "")
+	if err != nil {
+		t.Fatalf("isCaller empty: %v", err)
+	}
+	if own {
+		t.Fatal("empty employeeID must not match empty scope.EmployeeID")
+	}
+}
+
 func TestPayoutThatNeedsApproval(t *testing.T) {
 	wants := map[string]any{"allowed": true, "requires_approval": true, "reason": "large_tip_payout"}
 	for name, tc := range map[string]struct {

@@ -390,13 +390,24 @@ func (s *Service) ChangeEmployeePIN(ctx context.Context, userID, currentPIN, new
 // could otherwise never get one.
 func (s *Service) ChangeOwnPIN(ctx context.Context, currentPIN, newPIN string) error {
 	scope := tenant.FromContext(ctx)
+	userID := strings.TrimSpace(scope.UserID)
 	var employee map[string]any
 	var err error
-	if id := strings.TrimSpace(scope.EmployeeID); id != "" {
-		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"id": id})
+	if userID != "" {
+		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": userID})
 	}
-	if err == nil && employee == nil && strings.TrimSpace(scope.UserID) != "" {
-		employee, err = s.findEmployeeWithFallback(ctx, map[string]any{"user_id": strings.TrimSpace(scope.UserID)})
+	if err == nil && employee == nil {
+		if id := strings.TrimSpace(scope.EmployeeID); id != "" {
+			candidate, ferr := s.findEmployeeWithFallback(ctx, map[string]any{"id": id})
+			if ferr != nil {
+				err = ferr
+			} else if candidate != nil {
+				linkedUser := strings.TrimSpace(conv.AsString(candidate["user_id"]))
+				if linkedUser == "" || linkedUser == userID {
+					employee = candidate
+				}
+			}
+		}
 	}
 	if err != nil {
 		return err
