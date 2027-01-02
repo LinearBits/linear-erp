@@ -303,7 +303,6 @@ func resolveSaleTenders(p saleParams, loyaltyRate float64) (saleParams, error) {
 		}
 		tendered := cashSum.Add(nonCash)
 		if !remaining.IsPositive() {
-			remaining = decimal.Zero
 			if cashSum.IsPositive() {
 				change = cashSum
 			}

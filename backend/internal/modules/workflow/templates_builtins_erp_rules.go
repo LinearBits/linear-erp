@@ -26,6 +26,8 @@ func businessRule(id, name, ruleKey string, input map[string]any, x, y float64) 
 // return-triage, payment-dunning, and VIP-customer workflows powered by native
 // business-rule decision tables where the trigger payload supplies the facts.
 func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
+	const entityTotal = "{{entity.total}}"
+	const entityCurrency = "{{entity.currency}}"
 	return []builtinTemplateSpec{
 		// The reorder rule decided before the event was sent: it is asked nothing
 		// again here, its answer comes with the event.
@@ -241,8 +243,8 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 				eventTrigger("When a purchase order is submitted", "purchase_order.submitted"),
 				businessRule("po_rule", "Ask the purchase order rule", "purchasing.po_policy",
 					map[string]any{
-						"total_amount": "{{entity.total}}",
-						"currency":     "{{entity.currency}}",
+						"total_amount": entityTotal,
+						"currency":     entityCurrency,
 						"vendor_id":    "{{entity.supplier_id}}",
 					}, col(1), rowMain),
 				conditionOn("needs_rfq_or_review", "Needs a quotation or review?", "(has(output.requires_rfq) && output.requires_rfq == true) || (has(output.allowed) && output.allowed == false)", "{{node.po_rule.outputs}}", col(2), rowMain),
@@ -269,9 +271,9 @@ func erpRuleDrivenTemplateSpecs() []builtinTemplateSpec {
 				businessRule("cn_rule", "Ask the credit note rule", "finance.credit_note_policy",
 					map[string]any{
 						"party_type":         "customer",
-						"credit_amount":      "{{entity.total}}",
+						"credit_amount":      entityTotal,
 						"days_since_invoice": 0,
-						"currency":           "{{entity.currency}}",
+						"currency":           entityCurrency,
 					}, col(1), rowMain),
 				conditionOn("needs_cn_review", "Needs supervisor review?", "(has(output.requires_approval) && output.requires_approval == true) || (has(output.allowed) && output.allowed == false)", "{{node.cn_rule.outputs}}", col(2), rowMain),
 				alertRole("alert_cn_admins", "Alert company admins", roleCompanyAdmin,

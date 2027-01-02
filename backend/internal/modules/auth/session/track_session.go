@@ -356,32 +356,3 @@ func (s *Service) employeeExistsInScope(ctx context.Context, employeeID string) 
 	_, err := s.hr.GetEmployee(ctx, scope.TenantID, scope.CompanyID, strings.TrimSpace(employeeID))
 	return err == nil
 }
-
-func (s *Service) syncUserEmployeeMapping(ctx context.Context, user *types.User, employeeID string) error {
-	if user == nil || strings.TrimSpace(employeeID) == "" {
-		return nil
-	}
-	employeeID = strings.TrimSpace(employeeID)
-	// Checked before anything is written: an employee record linked to
-	// another login must not end up on this account as well.
-	if err := authrepo.EnsureEmployeeLinkAvailable(ctx, s.hr, employeeID, user.ID); err != nil {
-		return err
-	}
-	if strings.TrimSpace(user.EmployeeID) != employeeID {
-		next := *user
-		next.EmployeeID = employeeID
-		if err := s.userRepo.Update(ctx, &next); err != nil {
-			return apperr.Internal("sync user employee link", err)
-		}
-		user.EmployeeID = employeeID
-	}
-	if _, err := s.crud.Update(ctx, "Employee", employeeID, map[string]any{
-		"user_id": user.ID,
-	}); err != nil {
-		if apperr.IsNotFound(err) || apperr.IsForbidden(err) || errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		return apperr.Internal("sync employee user link", err)
-	}
-	return nil
-}

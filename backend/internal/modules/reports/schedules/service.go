@@ -2,6 +2,7 @@ package schedules
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -369,7 +370,7 @@ func (s *Service) SendNow(ctx context.Context, req SendRequest) (*Run, error) {
 			VALUES ($1, $2, $3, $4, $5, true, 'generating', NULLIF($6, ''), $5)
 			ON CONFLICT (tenant_id, schedule_id, run_key) DO NOTHING RETURNING id`,
 			scope.TenantID, scope.CompanyID, v.ID, key, now, scopeUser).Scan(&reserved)
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			existed = true
 			return nil
 		}
