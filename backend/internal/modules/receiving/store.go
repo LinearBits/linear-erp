@@ -224,16 +224,24 @@ func (s *postgresGoodsReceiptStore) ApplyPurchaseOrderReceipt(ctx context.Contex
 // Read the amounts derived from the order, separate from supplier price corrections entered on bills.
 func (s *postgresGoodsReceiptStore) PurchaseBillHistory(ctx context.Context, scope receiptScope, purchaseOrderID string, decimals int) (map[string]receiptBillHistory, error) {
 	rows, err := s.q(ctx).Query(ctx, `
-		SELECT item->>'po_line_id', SUM((item->>'quantity')::numeric)::float8,
-			SUM(CASE WHEN jsonb_typeof(item->'bill_amount') = 'number' THEN (item->>'bill_amount')::numeric
-				ELSE ROUND((item->>'quantity')::numeric * GREATEST((item->>'unit_cost')::numeric,
-					CASE WHEN jsonb_typeof(item->'bill_unit_price') = 'number' THEN (item->>'bill_unit_price')::numeric END), $4) END)::float8
-		FROM goods_receipts r
-		CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.items) = 'array' THEN r.items ELSE '[]'::jsonb END) item
-		WHERE r.purchase_order_id = $1 AND r.tenant_id = $2::uuid AND r.company_id = $3
-			AND LOWER(r.status) = 'received' AND r.deleted_at IS NULL AND item->>'po_line_id' <> ''
-			AND jsonb_typeof(item->'quantity') = 'number' AND jsonb_typeof(item->'unit_cost') = 'number'
-		GROUP BY item->>'po_line_id'`, purchaseOrderID, scope.TenantID, scope.CompanyID, decimals)
+		WITH lines AS (
+			SELECT item->>'po_line_id' AS po_line_id,
+				(item->>'quantity')::numeric AS qty,
+				GREATEST((item->>'quantity')::numeric - CASE WHEN jsonb_typeof(item->'returned_quantity') = 'number'
+					THEN (item->>'returned_quantity')::numeric ELSE 0 END, 0) AS rem,
+				CASE WHEN jsonb_typeof(item->'bill_amount') = 'number' THEN (item->>'bill_amount')::numeric
+					ELSE ROUND((item->>'quantity')::numeric * GREATEST((item->>'unit_cost')::numeric,
+						CASE WHEN jsonb_typeof(item->'bill_unit_price') = 'number' THEN (item->>'bill_unit_price')::numeric END), $4) END AS billed
+			FROM goods_receipts r
+			CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(r.items) = 'array' THEN r.items ELSE '[]'::jsonb END) item
+			WHERE r.purchase_order_id = $1 AND r.tenant_id = $2::uuid AND r.company_id = $3
+				AND LOWER(r.status) = 'received' AND r.deleted_at IS NULL AND item->>'po_line_id' <> ''
+				AND jsonb_typeof(item->'quantity') = 'number' AND jsonb_typeof(item->'unit_cost') = 'number'
+		)
+		SELECT po_line_id, SUM(rem)::float8,
+			SUM(CASE WHEN rem = 0 THEN 0 WHEN rem = qty THEN billed ELSE ROUND(billed * rem / NULLIF(qty, 0), $4) END)::float8
+		FROM lines
+		GROUP BY po_line_id`, purchaseOrderID, scope.TenantID, scope.CompanyID, decimals)
 	if err != nil {
 		return nil, fmt.Errorf("read prior purchase receipt billing amounts: %w", err)
 	}

@@ -240,6 +240,11 @@ func (s *Service) rejectDuplicateVendor(ctx context.Context, id string, data map
 	}
 	id = strings.TrimSpace(id)
 	companyID := strings.TrimSpace(conv.AsString(data["company_id"]))
+	if companyID == "" && id != "" {
+		if existing, err := s.deps.CRUD.Get(ctx, "Vendor", id); err == nil && existing != nil {
+			companyID = strings.TrimSpace(conv.AsString(existing["company_id"]))
+		}
+	}
 	if companyID == "" {
 		companyID = tenant.FromContext(ctx).CompanyID
 	}
@@ -248,7 +253,11 @@ func (s *Service) rejectDuplicateVendor(ctx context.Context, id string, data map
 		if value == "" {
 			continue
 		}
+		includeArchived := f.field == "vendor_code"
 		filters := map[string]any{f.field: map[string]any{"$ieq": value}}
+		if includeArchived {
+			filters["include_archived"] = true
+		}
 		if companyID != "" {
 			filters["company_id"] = companyID
 		}
@@ -260,7 +269,7 @@ func (s *Service) rejectDuplicateVendor(ctx context.Context, id string, data map
 			if id != "" && conv.AsString(row["id"]) == id {
 				continue
 			}
-			if conv.ToBool(row["archived"]) {
+			if !includeArchived && conv.ToBool(row["archived"]) {
 				continue
 			}
 			if strings.EqualFold(strings.TrimSpace(conv.AsString(row[f.field])), value) {

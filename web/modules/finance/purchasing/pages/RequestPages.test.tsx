@@ -357,3 +357,19 @@ it('sends a new request with its lines, warehouse and day', async () => {
     },
   ]);
 });
+
+it('ignores a second synchronous submit in the same tick', async () => {
+  api.listEntities.mockResolvedValue({ items: [], total: 0 });
+  let resolve!: (v: unknown) => void;
+  api.createEntity.mockImplementationOnce(() => new Promise((r) => (resolve = r)));
+  show(NewRequestPage);
+  const send = screen.getByRole('button', { name: 'Send request' });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), { target: { value: 'p1' } });
+  await waitFor(() => expect(send).toHaveProperty('disabled', false));
+  const form = send.closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  expect(api.createEntity).toHaveBeenCalledTimes(1);
+  resolve({ id: 'r1', request_number: 'PR-1' });
+  await waitFor(() => expect(api.createEntity).toHaveBeenCalledTimes(1));
+});

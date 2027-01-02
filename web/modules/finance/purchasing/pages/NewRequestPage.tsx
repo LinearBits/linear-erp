@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShoppingBasketIcon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
@@ -31,6 +31,7 @@ export default function NewRequestPage() {
   const draft = useDraftLines('rfq');
   const { lines } = draft;
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
   const tooMany = lines.length > MAX_REQUEST_LINES;
   const ready = !tooMany && draft.ready === lines.length && (!neededBy || isIsoDay(neededBy));
@@ -47,7 +48,8 @@ export default function NewRequestPage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || !ready) return;
+    if (busy || submitting.current || !ready) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
@@ -72,6 +74,7 @@ export default function NewRequestPage() {
     } catch (cause) {
       setError(errorText(cause, 'The request could not be sent.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }

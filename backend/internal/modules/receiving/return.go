@@ -467,16 +467,35 @@ func (r *receiver) settleReturnBill(ctx context.Context, scope receiptScope, req
 		return "", "", err
 	}
 	var items []map[string]any
+	grossBillSub := 0.0
+	for _, it := range bill.Items {
+		grossBillSub += conv.ToFloat64(it["subtotal"])
+	}
 	for _, p := range picks {
 		at := billItemFor(bill.Items, rec.Lines, p.Line)
 		if at < 0 {
 			return "", "", apperr.Conflict(fmt.Sprintf("the receipt's bill has no line for receipt line %d", p.Line+1))
 		}
-		unit := conv.ToFloat64(bill.Items[at]["unit_price"])
+		billQty := conv.ToFloat64(bill.Items[at]["quantity"])
+		lineSub := conv.ToFloat64(bill.Items[at]["subtotal"])
+		unit, lineTotal := conv.ToFloat64(bill.Items[at]["unit_price"]), 0.0
+		if billQty > 0 && lineSub > 0 {
+			if bill.Subtotal > 0 && grossBillSub > 0 && bill.Subtotal < grossBillSub {
+				lineSub = lineSub * (bill.Subtotal / grossBillSub)
+			}
+			unit = money.Round(lineSub/billQty, money.MaxDecimals)
+			if p.Quantity == billQty {
+				lineTotal = money.Round(lineSub, decimals)
+			} else {
+				lineTotal = money.Round(unit*p.Quantity, decimals)
+			}
+		} else {
+			lineTotal = money.Round(unit*p.Quantity, decimals)
+		}
 		items = append(items, map[string]any{
 			"product_id": rec.Lines[p.Line].ProductID, "variant_id": rec.Lines[p.Line].VariantID,
 			"product_name": rec.Lines[p.Line].ProductName, "quantity": p.Quantity,
-			"unit_price": unit, "discount": 0, "subtotal": money.Round(unit*p.Quantity, decimals),
+			"unit_price": unit, "discount": 0, "subtotal": lineTotal,
 			"credited_invoice_line": at,
 		})
 	}

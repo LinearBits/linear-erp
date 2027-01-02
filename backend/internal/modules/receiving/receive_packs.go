@@ -38,19 +38,36 @@ func (r *receiver) unpackLine(ctx context.Context, i int, item itemunits.Item, i
 func (r *receiver) unpackOrderLines(ctx context.Context, requested []receivingtypes.ReceivePurchaseOrderLine, poLines []orderLine) error {
 	for i := range requested {
 		req := &requested[i]
+		lineID := strings.TrimSpace(req.PurchaseOrderLineID)
 		item := itemunits.Item{ProductID: strings.TrimSpace(req.ProductID), VariantID: strings.TrimSpace(req.VariantID)}
-		for _, line := range poLines {
-			if req.PurchaseOrderLineID != "" && strings.TrimSpace(req.PurchaseOrderLineID) != line.ID ||
-				req.PurchaseOrderLineID == "" && (item.ProductID != line.ProductID || item.VariantID != "" && item.VariantID != line.VariantID) {
+		var matched *orderLine
+		for j := range poLines {
+			line := &poLines[j]
+			if lineID != "" {
+				if line.ID != lineID {
+					continue
+				}
+				matched = line
+				break
+			}
+			if item.ProductID != line.ProductID || (item.VariantID != "" && item.VariantID != line.VariantID) {
 				continue
 			}
+			if matched == nil {
+				matched = line
+			}
+			if line.Ordered > line.Received {
+				matched = line
+				break
+			}
+		}
+		if matched != nil {
 			if item.ProductID == "" {
-				item = itemunits.Item{ProductID: line.ProductID, VariantID: line.VariantID}
+				item = itemunits.Item{ProductID: matched.ProductID, VariantID: matched.VariantID}
 			}
-			if req.PackQuantity > 0 && req.UnitsPerPack == 0 && line.Unit != "" && strings.EqualFold(strings.TrimSpace(req.UnitOfMeasure), line.Unit) {
-				req.UnitsPerPack = line.UnitsPerPack
+			if req.PackQuantity > 0 && req.UnitsPerPack == 0 && matched.Unit != "" && strings.EqualFold(strings.TrimSpace(req.UnitOfMeasure), matched.Unit) {
+				req.UnitsPerPack = matched.UnitsPerPack
 			}
-			break
 		}
 		if err := r.unpackLine(ctx, i, item, &req.InPacks, &req.Quantity); err != nil {
 			return err

@@ -11,6 +11,7 @@ import { listedPriceOf } from '../lib/supplierPrices';
 import { priceLabel } from './DraftLines';
 import { ListPriceNote } from './ListPriceNote';
 import { PanelFailed } from './parts';
+import { validDraftQuantity } from './useDraftLines';
 import { useSupplierPrices } from './useSupplierPrices';
 
 /** The form for a new line; the page remounts it once the line is added. */
@@ -58,8 +59,9 @@ export function AddOrderLine({
   const options = variants.data?.items ?? [];
   const active = options.filter((v) => v['is_active'] !== false && !v['archived']);
   const priced =
-    Number(quantity) > 0 &&
+    validDraftQuantity(quantity) &&
     price.trim() !== '' &&
+    Number.isFinite(Number(price)) &&
     Number(price) >= 0 &&
     (!unitName || pack !== null) &&
     (typed !== null || !prices.pending);
@@ -123,6 +125,7 @@ export function AddOrderLine({
               onChange={(e) => {
                 setVariant(e.target.value);
                 setUnitName('');
+                setTyped(null);
               }}
             >
               <option value="" disabled>
@@ -165,9 +168,14 @@ export function AddOrderLine({
         />
       </div>
       {amount(priceLabel(pack, currency), price, setTyped, '0')}
-      {listed && (
-        <div className="sm:order-last sm:col-span-full">
-          <ListPriceNote listed={listed} unit={pack} typed={typed} onUse={() => setTyped(null)} />
+      {(listed || prices.error) && (
+        <div className="sm:order-last sm:col-span-full grid gap-2">
+          {prices.error && (
+            <PanelFailed what="supplier prices" error={prices.error} onRetry={prices.reload} />
+          )}
+          {listed && (
+            <ListPriceNote listed={listed} unit={pack} typed={typed} onUse={() => setTyped(null)} />
+          )}
         </div>
       )}
       <Btn

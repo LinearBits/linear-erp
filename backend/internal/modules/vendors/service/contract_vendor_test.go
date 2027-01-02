@@ -67,3 +67,25 @@ func TestActivateVendor_FromStoredStatus(t *testing.T) {
 		t.Fatal("an archived vendor must not be activated")
 	}
 }
+
+func TestArchivedFlagBlocksActivateAndSuspendRegardlessOfStatus(t *testing.T) {
+	svc, _ := vendorsServiceWith(t,
+		map[string]any{"id": "v-arch-inactive", "name": "Old Inactive", "status": "inactive", "archived": true},
+		map[string]any{"id": "v-arch-active", "name": "Old Active", "status": "active", "archived": true},
+	)
+	reg := functions.NewRegistry()
+	RegisterFunctions(reg, svc)
+	for fn, id := range map[string]string{
+		"activateVendor": "v-arch-inactive",
+		"suspendVendor":  "v-arch-active",
+	} {
+		raw, _ := json.Marshal(map[string]any{"id": id})
+		err := func() error {
+			_, e := reg.Dispatch(context.Background(), fn, raw)
+			return e
+		}()
+		if err == nil || !strings.Contains(err.Error(), "restore it first") {
+			t.Fatalf("%s on archived %s = %v, want archived restore error", fn, id, err)
+		}
+	}
+}

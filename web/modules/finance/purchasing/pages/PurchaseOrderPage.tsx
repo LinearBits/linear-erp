@@ -226,12 +226,12 @@ function OrderScreen({ id }: { readonly id: string }) {
       refreshPurchasing();
       toast.push(done, 'success');
       if (key === 'add') setAdded((n) => n + 1);
-      if (key.startsWith('remove:')) setConfirmRemove(null);
     } catch (cause) {
       setError(errorText(cause, 'The change to the order was not saved.'));
       order.reload();
       lines.reload();
     } finally {
+      if (key.startsWith('remove:')) setConfirmRemove(null);
       writingRef.current = false;
       setPending(null);
     }

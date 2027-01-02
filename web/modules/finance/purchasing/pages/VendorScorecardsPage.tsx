@@ -57,9 +57,7 @@ function Comparison({
   const rows = [
     {
       label: 'Grade and score',
-      values: cards.map((card) =>
-        card.score === null ? 'Not scored' : `${card.grade} · ${card.score}`,
-      ),
+      values: cards.map((card) => gradeCopy(card).label),
     },
     ...measures[0]!.map(({ label }, index) => ({
       label,

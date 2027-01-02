@@ -139,6 +139,7 @@ export function ReorderGroup({
                 entity="Vendor"
                 name="supplier_id"
                 label="Supplier"
+                filter={{ status: 'active' }}
                 required
                 value={chosen}
                 onChange={onChoose}
@@ -328,8 +329,14 @@ export function ReorderGroup({
                     )}
                   </td>
                   <td className={cn(chromeText.sm, CELL, 'erp-num text-ink')}>
-                    {on && cost !== ''
-                      ? formatMoney((Number(qty) || 0) * (Number(cost) || 0), currency)
+                    {on &&
+                    qty.trim() !== '' &&
+                    cost.trim() !== '' &&
+                    Number.isFinite(Number(qty)) &&
+                    Number.isFinite(Number(cost)) &&
+                    Number(qty) >= 0 &&
+                    Number(cost) >= 0
+                      ? formatMoney(Number(qty) * Number(cost), currency)
                       : '—'}
                   </td>
                 </tr>

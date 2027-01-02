@@ -55,5 +55,5 @@ export function useSupplierPrices(
     return read.data?.get(JSON.stringify(item)) ?? read.data?.get(itemKey(item)) ?? null;
   };
   const pending = items.length > 0 && (read.previous === true || read.loading);
-  return { priceAt, pending, error };
+  return { priceAt, pending, error, reload: read.reload };
 }

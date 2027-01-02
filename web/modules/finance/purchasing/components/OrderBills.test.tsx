@@ -179,4 +179,19 @@ describe('OrderBills', () => {
     renderBills('empty');
     expect(await screen.findByText(/nothing to bill/)).toBeTruthy();
   });
+
+  it('rejects non-finite invoice totals such as Infinity', async () => {
+    serve(
+      [{ id: 'r1', receipt_number: 'GRN-1' }],
+      [{ id: 'bill-r1', status: 'draft', total: 10 }],
+    );
+    renderBills('inf');
+    fireEvent.change(await screen.findByLabelText('Supplier invoice number'), {
+      target: { value: 'INV-1' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Invoice total/), { target: { value: '1e309' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Issue the bills' }));
+    expect(await screen.findByText("Enter the total on the supplier's invoice.")).toBeTruthy();
+    expect(api.callErpFunction).not.toHaveBeenCalledWith('billPurchaseOrder', expect.anything());
+  });
 });

@@ -172,6 +172,20 @@ describe('VendorScorecardsPage', () => {
     expect(comparison.getByText('Compared bill lines')).toBeTruthy();
   });
 
+  it('uses floored scores in comparison modal matching table and drawer', () => {
+    state.data = {
+      ...scorecards,
+      suppliers: [card({ score: 59.6, grade: 'D' }), scorecards.suppliers[1]],
+    };
+    show();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Compare Slipping Supply/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Compare Reliable Mills/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Compare suppliers (2/2)' }));
+    const comparison = within(screen.getByRole('table', { name: 'Supplier comparison' }));
+    expect(comparison.getByText('D · 59')).toBeTruthy();
+    expect(comparison.queryByText('D · 59.6')).toBeNull();
+  });
+
   it('drops supplier data after a revoked read', () => {
     state.lastError = 'Access denied';
     state.lastErrorStatus = 403;

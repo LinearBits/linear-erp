@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FileQuestionIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextInput, useToast } from '@linearbits/sdk/ui';
@@ -59,6 +59,7 @@ export default function NewRfqPage() {
   const additional = (suggested.data ?? []).filter((id) => !invited.includes(id));
   const addSuggested = () => setSuppliers([...invited, ...additional].map((id) => newSupplier(id)));
   const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
   const today = localIsoDay();
   const invalidDue = Boolean(due && !isIsoDay(due));
@@ -85,7 +86,8 @@ export default function NewRfqPage() {
 
   async function submit(event: FormEvent, send: boolean) {
     event.preventDefault();
-    if (busy || !ready) return;
+    if (busy || submitting.current || !ready) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
@@ -116,6 +118,7 @@ export default function NewRfqPage() {
     } catch (cause) {
       setError(errorText(cause, 'The RFQ could not be saved.'));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
