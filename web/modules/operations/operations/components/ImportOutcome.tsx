@@ -221,6 +221,7 @@ export function ImportOutcome({
                 <Btn
                   size="xs"
                   icon={<SquareIcon className="size-3" />}
+                  disabled={busy !== null && busy !== 'cancelImport'}
                   loading={busy === 'cancelImport'}
                   onClick={() => setConfirming('stop')}
                 >
@@ -257,6 +258,7 @@ export function ImportOutcome({
                 <Btn
                   variant="primary"
                   icon={<PlayIcon className="size-3.5" />}
+                  disabled={busy !== null && busy !== 'startImport'}
                   loading={busy === 'startImport'}
                   onClick={() => void move('startImport')}
                 >
@@ -295,6 +297,7 @@ export function ImportOutcome({
               {run.can_undo && (
                 <Btn
                   icon={<Undo2Icon className="size-3.5" />}
+                  disabled={busy !== null && busy !== 'undoImport'}
                   loading={busy === 'undoImport'}
                   onClick={() => setConfirming('undo')}
                 >

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { UserCheckIcon } from 'lucide-react';
 import {
   Btn,
@@ -47,12 +47,14 @@ const errorOf = (err: unknown, fallback: string) => {
 
 function StandInRow({
   row,
-  busy,
+  disabled,
+  ending,
   onEdit,
   onEnd,
 }: {
   readonly row: StandIn;
-  readonly busy: boolean;
+  readonly disabled: boolean;
+  readonly ending: boolean;
   readonly onEdit?: (() => void) | undefined;
   readonly onEnd?: (() => void) | undefined;
 }) {
@@ -77,12 +79,18 @@ function StandInRow({
       {(mayEdit || mayEnd) && (
         <div className="flex flex-wrap gap-2">
           {mayEdit && (
-            <Btn size="xs" variant="ghost" disabled={busy} onClick={onEdit}>
+            <Btn size="xs" variant="ghost" disabled={disabled} onClick={onEdit}>
               Change
             </Btn>
           )}
           {mayEnd && (
-            <Btn size="xs" variant="quiet" loading={busy} onClick={onEnd}>
+            <Btn
+              size="xs"
+              variant="quiet"
+              disabled={disabled && !ending}
+              loading={ending}
+              onClick={onEnd}
+            >
               Hand back now
             </Btn>
           )}
@@ -240,6 +248,7 @@ export function StandInSheet({
   const [draft, setDraft] = useState<StandInDraft | null>(null);
   const [before, setBefore] = useState<StandInDraft | null>(null);
   const [busy, setBusy] = useState('');
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = (next: StandInDraft | null) => {
@@ -261,6 +270,8 @@ export function StandInSheet({
     busyWith: string,
     done: string,
   ) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(busyWith);
     setError(null);
     try {
@@ -271,11 +282,12 @@ export function StandInSheet({
     } catch (err) {
       setError(errorOf(err, 'Could not save.'));
     } finally {
+      busyRef.current = false;
       setBusy('');
     }
   };
   const save = () => {
-    if (!draft) return;
+    if (!draft || busyRef.current) return;
     const problem = draftProblem(draft);
     if (problem) {
       setError(problem);
@@ -325,12 +337,12 @@ export function StandInSheet({
           </>
         ) : (
           <>
-            <Btn variant="quiet" onClick={close}>
+            <Btn variant="quiet" disabled={busy !== ''} onClick={close}>
               Close
             </Btn>
             <Btn
               variant="primary"
-              disabled={!list || list.people.every((p) => !p.can_name_for)}
+              disabled={busy !== '' || !list || list.people.every((p) => !p.can_name_for)}
               icon={<UserCheckIcon className="size-3.5" />}
               onClick={() => list && start(newDraft(list, userId))}
             >
@@ -373,7 +385,8 @@ export function StandInSheet({
                   <StandInRow
                     key={row.id}
                     row={row}
-                    busy={busy === row.id}
+                    disabled={busy !== ''}
+                    ending={busy === row.id}
                     onEdit={row.can_edit ? () => start(draftOf(row)) : undefined}
                     onEnd={
                       row.can_end
@@ -397,7 +410,7 @@ export function StandInSheet({
                 </summary>
                 <ul aria-label="Earlier stand-ins" className="mt-1 flex flex-col gap-2">
                   {past.map((row) => (
-                    <StandInRow key={row.id} row={row} busy={false} />
+                    <StandInRow key={row.id} row={row} disabled={false} ending={false} />
                   ))}
                 </ul>
               </details>

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/pkg/companyday"
 	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
@@ -227,7 +228,7 @@ func loadPlanStock(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, p
 func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope, productIDs []string, loc *time.Location, today time.Time) ([]receiptRow, error) {
 	rows, err := q.Query(ctx, `SELECT i.product_id, COALESCE(o.warehouse_id, ''),
 			(i.quantity - COALESCE(i.received_quantity, 0))::float8,
-			(o.expected_at AT TIME ZONE $5)::date
+			o.expected_at
 		FROM purchase_order_items i
 		JOIN purchase_orders o ON o.id = i.purchase_order_id
 			AND o.tenant_id = i.tenant_id AND o.company_id = i.company_id
@@ -236,14 +237,14 @@ func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope
 		  AND o.status = ANY($4::text[])
 		  AND i.quantity > COALESCE(i.received_quantity, 0)
 		UNION ALL
-		SELECT i.product_id, COALESCE(t.to_warehouse_id, ''), (i.quantity - COALESCE(i.received_quantity, 0))::float8, $6::date
+		SELECT i.product_id, COALESCE(t.to_warehouse_id, ''), (i.quantity - COALESCE(i.received_quantity, 0))::float8, $5::date
 		FROM stock_transfer_items i
 		JOIN stock_transfers t ON t.id = i.stock_transfer_id
 			AND t.tenant_id = i.tenant_id AND t.company_id = i.company_id
 		WHERE i.tenant_id = $1::uuid AND i.company_id = $2 AND i.product_id = ANY($3::text[])
 		  AND i.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status = 'in_transit'
 		  AND i.quantity > COALESCE(i.received_quantity, 0)`,
-		scope.TenantID, scope.CompanyID, productIDs, incomingOrderStatuses, loc.String(), today)
+		scope.TenantID, scope.CompanyID, productIDs, incomingOrderStatuses, today)
 	if err != nil {
 		return nil, fmt.Errorf("load open purchase orders for the plan: %w", err)
 	}
@@ -256,7 +257,7 @@ func loadPlanReceipts(ctx context.Context, q db.DBTX, scope tenant.ResolvedScope
 			return nil, fmt.Errorf("scan open purchase order for the plan: %w", err)
 		}
 		if due != nil {
-			r.Due = utcDay(*due)
+			r.Due = companyday.OfDocument(*due, loc)
 		}
 		out = append(out, r)
 	}

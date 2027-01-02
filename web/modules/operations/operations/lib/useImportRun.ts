@@ -46,8 +46,10 @@ export function useImportRun(id: string | null): ImportRunHandle {
     wasWorking.current = working;
   }, [working, entity]);
 
+  const busyRef = useRef(false);
   const move = async (step: ImportStep) => {
-    if (!id) return;
+    if (!id || busyRef.current) return;
+    busyRef.current = true;
     setBusy(step);
     setError(null);
     try {
@@ -57,6 +59,7 @@ export function useImportRun(id: string | null): ImportRunHandle {
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'That did not work.');
     } finally {
+      busyRef.current = false;
       setBusy(null);
       reload();
     }

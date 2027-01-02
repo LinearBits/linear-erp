@@ -157,4 +157,24 @@ describe('ImportOutcome', () => {
     expect(screen.getByText(/is kept for 30 days/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Undo import' })).toBeNull();
   });
+
+  it('disables competing step buttons while a move is in flight', async () => {
+    let finish!: (value: ImportRun) => void;
+    state({ status: 'cancelled', can_undo: true, mine: true }, { to_create: 2, created: 1 });
+    await show();
+    callErpFunction.mockImplementationOnce(
+      () =>
+        new Promise<ImportRun>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const resume = screen.getByRole<HTMLButtonElement>('button', { name: 'Import the other 2 rows' });
+    const undo = screen.getByRole<HTMLButtonElement>('button', { name: 'Undo import' });
+    fireEvent.click(resume);
+    expect(undo.disabled).toBe(true);
+    fireEvent.click(resume);
+    expect(callErpFunction).toHaveBeenCalledTimes(2); // initial read + one startImport
+    await act(async () => finish(current));
+    await settle();
+  });
 });
