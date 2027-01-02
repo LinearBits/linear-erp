@@ -36,7 +36,7 @@ import { Segments } from '@erp/components/Segments';
 import {
   currencyDecimals,
   isSignedOff,
-  ledgerCandidates,
+  indexLedgerCandidates,
   reconciliationProgress,
   reconciliationSummary,
   type BankReconciliation,
@@ -81,7 +81,7 @@ export default function BankReconciliationPage() {
   const can = useErpCan();
   const currency = useErpCurrency();
   const today = companyDay(useErpCompany()?.timezone);
-  const decimals = currencyDecimals(currency);
+  const decimals = useMemo(() => currencyDecimals(currency), [currency]);
   const money = (value: number) => formatMoney(value, currency);
   const [params, setParam] = useUrlParams();
   const period = usePeriodRange('this-month', 'off');
@@ -116,10 +116,13 @@ export default function BankReconciliationPage() {
       ),
   );
   const data = recon.data;
-  const summary = reconciliationSummary(data);
-  const progress = reconciliationProgress(data, decimals);
+  const summary = useMemo(() => reconciliationSummary(data), [data]);
+  const progress = reconciliationProgress(data, decimals, summary);
   const openLines = useMemo(() => openLedgerLines(data), [data]);
-  const openIds = useMemo(() => new Set(openLines.map((l) => l.ledger_id)), [openLines]);
+  const candidatesFor = useMemo(
+    () => indexLedgerCandidates(openLines, decimals),
+    [openLines, decimals],
+  );
   const suggestionFor = useMemo(() => {
     const editable = new Set(
       (data?.statement_lines ?? [])
@@ -172,20 +175,18 @@ export default function BankReconciliationPage() {
       header: 'Ledger line',
       render: (line) => {
         const suggested = suggestionFor.get(line.id);
-        const candidates = line.ledger_id ? [] : ledgerCandidates(openLines, line, decimals);
-        // A pick or suggestion another statement line has matched since is no longer offered.
-        const stillOpen = (id: string | undefined) => (id && openIds.has(id) ? id : undefined);
+        const signedOff = isSignedOff(data, line);
+        const rule = ruleFor.get(line.id);
+        const candidates = line.ledger_id || signedOff || rule ? [] : candidatesFor(line);
         return (
           <MatchCell
             line={line}
             candidates={candidates}
             suggested={suggested}
-            picked={
-              stillOpen(picks[line.id]) ?? stillOpen(suggested) ?? candidates[0]?.ledger_id ?? ''
-            }
-            rule={ruleFor.get(line.id)}
+            picked={picks[line.id] ?? ''}
+            rule={rule}
             pending={busy.has(line.id)}
-            signedOff={isSignedOff(data, line)}
+            signedOff={signedOff}
             canWrite={canWrite}
             money={money}
             onPick={(ledgerId) => setPicks((p) => ({ ...p, [line.id]: ledgerId }))}

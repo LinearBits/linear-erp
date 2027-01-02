@@ -376,22 +376,53 @@ export function reconciliationSummary(
   };
 }
 
+type CandidateLine = Pick<BankStatementLine, 'amount' | 'statement_date'>;
+
+interface LedgerBucket {
+  readonly entries: { readonly line: BankLedgerLine; readonly day: number }[];
+  nearest?: { readonly date: string; readonly lines: BankLedgerLine[] };
+}
+
+/** Index one account snapshot and reuse the most recent date ordering per amount. */
+export function indexLedgerCandidates(
+  ledger: readonly BankLedgerLine[] | null | undefined,
+  decimals = 2,
+) {
+  const scale = 10 ** decimals;
+  const amounts = new Map<number, LedgerBucket>();
+  for (const line of ledger ?? []) {
+    if (line.matched_line_id || line.offset) continue;
+    const amount = Math.round(line.amount * scale);
+    if (!Number.isFinite(amount)) continue;
+    let bucket = amounts.get(amount);
+    if (!bucket) {
+      bucket = { entries: [] };
+      amounts.set(amount, bucket);
+    }
+    bucket.entries.push({ line, day: Date.parse(line.date.slice(0, 10)) });
+  }
+  return (line: CandidateLine): readonly BankLedgerLine[] => {
+    const bucket = amounts.get(Math.round(line.amount * scale));
+    if (!bucket) return [];
+    const date = line.statement_date.slice(0, 10);
+    if (bucket.nearest?.date === date) return bucket.nearest.lines;
+    const day = Date.parse(date);
+    const lines = bucket.entries
+      .slice()
+      .sort((a, b) => Math.abs(a.day - day) - Math.abs(b.day - day))
+      .map((entry) => entry.line);
+    bucket.nearest = { date, lines };
+    return lines;
+  };
+}
+
 /** Unmatched ledger lines of the same amount (to the currency's minor unit), nearest date first. */
 export function ledgerCandidates(
   ledger: readonly BankLedgerLine[] | null | undefined,
-  line: Pick<BankStatementLine, 'amount' | 'statement_date'>,
+  line: CandidateLine,
   decimals = 2,
 ): BankLedgerLine[] {
-  const scale = 10 ** decimals;
-  const target = Math.round(line.amount * scale);
-  const day = Date.parse(line.statement_date.slice(0, 10));
-  return (ledger ?? [])
-    .filter((l) => !l.matched_line_id && !l.offset && Math.round(l.amount * scale) === target)
-    .sort(
-      (a, b) =>
-        Math.abs(Date.parse(a.date.slice(0, 10)) - day) -
-        Math.abs(Date.parse(b.date.slice(0, 10)) - day),
-    );
+  return [...indexLedgerCandidates(ledger, decimals)(line)];
 }
 
 export interface ReconciliationProgress {
@@ -407,8 +438,8 @@ export interface ReconciliationProgress {
 export function reconciliationProgress(
   data: BankReconciliation | null | undefined,
   decimals = 2,
+  summary = reconciliationSummary(data),
 ): ReconciliationProgress {
-  const summary = reconciliationSummary(data);
   const scale = 10 ** decimals;
   const difference =
     (Math.round((Number(data?.unmatched_statement) || 0) * scale) -

@@ -143,6 +143,26 @@ describe('Bank reconciliation', () => {
     expect(names.map((o) => o.textContent)).toEqual(['1010 Bank', '2050 Company Visa']);
   });
 
+  it('renders only the selected option of long lists until a picker is focused', () => {
+    reconciliation({
+      statement_lines: [statement('one', 42), statement('two', 42)],
+      ledger_lines: Array.from({ length: 100 }, (_, i) => ledger(String(i), 42)),
+      suggestions: [{ statement_line_id: 'one', ledger_id: '67' }],
+    });
+    open();
+    const [first, second] = screen.getAllByLabelText('Ledger line to match') as HTMLSelectElement[];
+    expect(first!.options.length).toBe(1);
+    expect(first!.value).toBe('67');
+    expect(second!.value).toBe('0');
+    fireEvent.focus(first!);
+    expect(first!.options.length).toBe(100);
+    expect(second!.options.length).toBe(1);
+    fireEvent.change(first!, { target: { value: '81' } });
+    fireEvent.blur(first!);
+    expect(first!.options.length).toBe(1);
+    expect(first!.value).toBe('81');
+  });
+
   it('matches one statement line to several ledger lines and posts the fee', async () => {
     reconciliation({
       statement_lines: [statement('s1', 985)],
