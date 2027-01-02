@@ -26,7 +26,7 @@ export function ErpPanel({
       )}
     >
       {(title || actions) && (
-        <header className="flex flex-wrap items-center gap-2 rounded-t-[var(--radius)] border-b border-edge px-3 py-2">
+        <header className="flex flex-wrap items-center gap-1.5 rounded-t-[var(--radius)] border-b border-edge px-3 py-1.5">
           {title && (
             <h2
               id={id}
@@ -202,7 +202,7 @@ export function StatTile({
     <div
       data-tone={tone}
       className={cn(
-        'erp-platform-metric erp-stat relative flex h-full min-w-0 flex-col gap-1 rounded-[var(--erp-card-radius)] border border-edge bg-panel px-3 py-2.5',
+        'erp-platform-metric erp-stat relative flex h-full min-w-0 flex-col gap-0.5 rounded-[var(--erp-card-radius)] border border-edge bg-panel px-3 py-1.5',
         to && 'hover:border-[var(--eh-line,var(--border-strong))]',
       )}
     >

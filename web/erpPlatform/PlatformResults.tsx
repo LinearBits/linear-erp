@@ -56,6 +56,7 @@ export function PlatformResults<T>({
   }, [resetKey]);
   const pageCount = Math.ceil(rows.length / size);
   const current = Math.max(0, Math.min(page, pageCount - 1));
+  if (page !== current) setPage(current);
   const start = current * size;
   if (!read.data && (read.error || read.loading))
     return <PlatformReadNotice read={read} label={label} />;
@@ -64,6 +65,7 @@ export function PlatformResults<T>({
       <PlatformReadNotice read={read} label={label} />
       {!rows.length ? (
         <EmptyState
+          layout="inline"
           title={empty}
           action={
             onClear ? (

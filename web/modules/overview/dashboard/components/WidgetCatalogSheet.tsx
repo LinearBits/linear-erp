@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { announce, Btn, chromeText, cn } from '@linearbits/sdk/ui';
 import { ErpDialog } from '@erp/components/ErpDialog';
-import { ErpStack, ErpSwitch } from '@erp/components/PageKit';
+import { ErpSwitch } from '@erp/components/PageKit';
 import { countOf, formatCount } from '@erp/kit/format';
 import {
   canResize,
@@ -52,7 +52,6 @@ export function WidgetCatalogSheet({
   /** Opens the ready dashboards instead of this sheet. */
   readonly onTemplates?: (() => void) | undefined;
 }) {
-  const displayId = useId();
   const widgetsId = useId();
   const shown = visibleWidgets(layout).length;
   const isDefault = isDefaultLayout(layout) && display.charts && display.comparisons;
@@ -79,15 +78,26 @@ export function WidgetCatalogSheet({
       open={open}
       onClose={onClose}
       size="xlarge"
-      padded={false}
       leading={
-        <span className="grid size-8 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-ink2">
+        <span className="erp-chip hidden size-8 sm:grid">
           <LayoutGridIcon className="size-4" aria-hidden="true" />
         </span>
       }
       title="Customize the dashboard"
       subtitle={`${formatCount(shown)} of ${countOf(layout.order.length, 'widget')} shown`}
-      className="md:max-w-[min(70rem,calc(100vw-2rem))]"
+      className="md:max-w-[min(62rem,calc(100vw-2rem))]"
+      headerActions={
+        onTemplates && (
+          <Btn
+            icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
+            aria-label="See templates"
+            size="sm"
+            onClick={onTemplates}
+          >
+            Templates
+          </Btn>
+        )
+      }
       footer={
         <>
           <Btn
@@ -111,53 +121,31 @@ export function WidgetCatalogSheet({
         </>
       }
     >
-      <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border-default lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] lg:divide-x lg:divide-y-0 lg:overflow-hidden">
-        <div className="flex min-w-0 flex-col gap-4 bg-surface-75/40 p-4 sm:p-5 lg:overflow-y-auto">
-          {onTemplates && (
-            <div className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-edge bg-panel p-3.5">
-              <p className={cn(chromeText.sm, 'm-0 text-ink2')}>
-                Not sure where to begin? Pick a dashboard made for your work, then change it here.
-              </p>
-              <Btn
-                icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
-                onClick={onTemplates}
-                className="self-start"
-              >
-                See templates
-              </Btn>
-            </div>
-          )}
-          <ErpStack
-            as="section"
-            aria-labelledby={displayId}
-            className="rounded-[var(--radius)] border border-edge bg-panel p-3.5"
-          >
-            <h3 id={displayId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
-              Display
+      <div className="flex min-w-0 flex-col gap-3">
+        <section
+          aria-label="Display"
+          className="grid grid-cols-1 gap-2 rounded-[var(--radius)] border border-edge bg-panel2/40 px-3 py-2 sm:grid-cols-2 sm:gap-5"
+        >
+          <ErpSwitch label="Trend charts" checked={display.charts} onChange={display.setCharts} />
+          <ErpSwitch
+            label="Compare with the previous period"
+            checked={display.comparisons}
+            onChange={display.setComparisons}
+          />
+        </section>
+        <section aria-labelledby={widgetsId} className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h3 id={widgetsId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
+              Widgets
             </h3>
-            <ErpSwitch
-              label="Trend charts"
-              hint="Daily charts on the revenue and sales widgets, sparklines on the figures."
-              checked={display.charts}
-              onChange={display.setCharts}
-            />
-            <ErpSwitch
-              label="Compare with the previous period"
-              hint="The change since the period before, on the figures and the revenue widget."
-              checked={display.comparisons}
-              onChange={display.setComparisons}
-            />
-          </ErpStack>
-          <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
-            Drag widgets into reading order and set each width: S is one column, M two, L the full
-            row. Each person arranges their own dashboard.
-          </p>
-        </div>
-        <ErpStack as="section" tight aria-labelledby={widgetsId} className="min-w-0 p-4 sm:p-5 lg:overflow-y-auto">
-          <h3 id={widgetsId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>
-            Widgets
-          </h3>
-          <ol className="grid grid-cols-1 gap-2 xl:grid-cols-2" aria-label="Dashboard widgets">
+            <p className={cn(chromeText.xs, 'm-0 text-ink3')}>
+              S: 1 column · M: 2 columns · L: full width
+            </p>
+          </div>
+          <ol
+            className="grid grid-cols-1 gap-2 @min-[48rem]:grid-cols-2"
+            aria-label="Dashboard widgets"
+          >
             {layout.order.map((id, index) => {
               const meta = widgetMeta(id);
               const Icon = WIDGET_ICONS[id];
@@ -185,43 +173,49 @@ export function WidgetCatalogSheet({
                   onDragLeave={() => setOver((current) => (current === id ? null : current))}
                   onDrop={(event) => drop(event, id)}
                   className={cn(
-                    'flex items-start gap-2 rounded-[var(--radius)] border px-2.5 py-2 transition-colors motion-reduce:transition-none',
+                    'flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-[var(--radius)] border px-2.5 py-1.5 transition-colors motion-reduce:transition-none',
                     visible
                       ? 'border-[var(--eh-line)] bg-[var(--eh-soft)]'
-                      : 'border-edge bg-panel2 opacity-75',
+                      : 'border-edge bg-panel2',
                     dragging === id && 'opacity-40',
                     over === id && 'ring-2 ring-[var(--eh)] ring-inset',
                   )}
                 >
                   <GripVerticalIcon
                     aria-hidden="true"
-                    className="mt-1 size-3.5 shrink-0 cursor-grab text-ink3 active:cursor-grabbing"
+                    className="size-3.5 shrink-0 cursor-grab text-ink3 active:cursor-grabbing pointer-coarse:hidden"
                   />
                   <input
                     id={inputId}
                     type="checkbox"
                     checked={visible}
+                    aria-description={meta.description}
                     onChange={() => onChange((current) => toggleWidget(current, id))}
-                    className="mt-1 size-4 shrink-0 accent-[var(--eh)]"
+                    className="size-4 shrink-0 accent-[var(--eh)]"
                   />
-                  <span aria-hidden="true" className="erp-chip mt-0.5 size-6">
+                  <span aria-hidden="true" className="erp-chip size-6">
                     <Icon className="size-3.5" />
                   </span>
-                  <label htmlFor={inputId} className="min-w-0 flex-1 cursor-pointer">
-                    <span
-                      className={cn(
-                        chromeText.sm,
-                        'flex flex-wrap items-center gap-1.5 font-medium text-ink',
-                      )}
-                    >
-                      {meta.title}
-                      <span className={cn(chromeText.tight, 'font-normal text-ink3')}>
-                        {meta.group}
-                      </span>
-                    </span>
-                    <span className={cn(chromeText.xs, 'block text-ink3')}>{meta.description}</span>
+                  <label
+                    htmlFor={inputId}
+                    title={meta.description}
+                    className={cn(
+                      chromeText.sm,
+                      'min-w-0 flex-[1_1_9rem] cursor-pointer py-1 font-medium text-ink',
+                    )}
+                  >
+                    {meta.title}
                   </label>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
+                  <span className="ms-auto flex shrink-0 items-center gap-2 pointer-coarse:[&_button]:min-h-10 pointer-coarse:[&_button]:min-w-10">
+                    {canResize(id) ? (
+                      <SpanPicker
+                        title={meta.title}
+                        value={widgetSpan(layout, id)}
+                        onChange={(span) => onChange((current) => resizeWidget(current, id, span))}
+                      />
+                    ) : (
+                      <span className={cn(chromeText.xs, 'text-ink3')}>Full width</span>
+                    )}
                     <span className="flex items-center">
                       <IconButton
                         label={`Move ${meta.title} up`}
@@ -238,19 +232,12 @@ export function WidgetCatalogSheet({
                         onClick={() => move(id, index, 1)}
                       />
                     </span>
-                    {canResize(id) && (
-                      <SpanPicker
-                        title={meta.title}
-                        value={widgetSpan(layout, id)}
-                        onChange={(span) => onChange((current) => resizeWidget(current, id, span))}
-                      />
-                    )}
                   </span>
                 </li>
               );
             })}
           </ol>
-        </ErpStack>
+        </section>
       </div>
     </ErpDialog>
   );

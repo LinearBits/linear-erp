@@ -1,3 +1,5 @@
+@import '../apps/erp/styles/erp-palette.css';
+
 .erp-platform {
   min-inline-size: 0;
   container: erp-console / inline-size;
@@ -6,6 +8,10 @@
 .erp-platform-panel > header > :where(div, form) {
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+
+.erp-platform-panel > header {
+  background: var(--eh-soft, var(--surface-75));
 }
 
 .erp-platform-panel > header input {
@@ -43,9 +49,9 @@
 }
 
 .erp-platform-tabs > button[aria-pressed='true'] {
-  border-block-end-color: var(--foreground, var(--text));
-  color: var(--foreground, var(--text));
-  font-weight: 500;
+  border-block-end-color: var(--eh-ink, var(--text));
+  color: var(--eh-ink, var(--text));
+  font-weight: 600;
   box-shadow: none;
 }
 
@@ -61,6 +67,7 @@
 
 .erp-platform .erp-platform-metric {
   box-shadow: none;
+  background-image: linear-gradient(to bottom, var(--eh-soft, transparent), transparent);
 }
 
 .erp-platform-figures {
@@ -92,6 +99,7 @@
 }
 
 .erp-directory-trigger:hover {
+  color: var(--eh-ink, var(--text));
   text-decoration: underline;
   text-underline-offset: 0.125rem;
 }
