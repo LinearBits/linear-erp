@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
@@ -100,9 +99,7 @@ func (s *Service) ApproveRmaRequest(ctx context.Context, data map[string]any) er
 }
 
 func (s *Service) requireRmaItems(ctx context.Context, data map[string]any) ([]map[string]any, error) {
-	items, err := s.deps.CRUD.ListData(ctx, rmatypes.EntityRmaItem, map[string]any{
-		"rma_request_id": conv.AsString(data["id"]), "__skip_total": true,
-	}, 500, 0)
+	items, err := s.requestItems(ctx, conv.AsString(data["id"]))
 	if err != nil {
 		return nil, err
 	}

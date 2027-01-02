@@ -4,7 +4,6 @@ import (
 	"context"
 	"maps"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-erp/internal/domain/events"
 	rmatypes "github.com/LinearBits/linear-erp/internal/modules/rma/types"
@@ -80,7 +79,7 @@ func companyFilter(ctx context.Context, filters map[string]any) map[string]any {
 // of an approval is not sent again.
 func (s *Service) writeRequest(ctx context.Context, before, patch map[string]any, verb string) (map[string]any, error) {
 	id := conv.AsString(before["id"])
-	patch["updated_at"] = time.Now()
+	patch["updated_at"] = s.currentTime(ctx)
 	if user := strings.TrimSpace(tenant.FromContext(ctx).UserID); user != "" {
 		patch["updated_by_id"] = user
 	}
@@ -100,7 +99,7 @@ func (s *Service) writeRequest(ctx context.Context, before, patch map[string]any
 // writeItem saves patch on a line of a locked request and announces it.
 func (s *Service) writeItem(ctx context.Context, item, patch map[string]any) error {
 	id := conv.AsString(item["id"])
-	patch["updated_at"] = time.Now()
+	patch["updated_at"] = s.currentTime(ctx)
 	stored, err := s.deps.CRUD.Update(ctx, rmatypes.EntityRmaItem, id, patch)
 	if err != nil {
 		return err

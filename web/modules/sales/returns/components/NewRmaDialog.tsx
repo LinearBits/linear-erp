@@ -60,6 +60,11 @@ export function NewRmaDialog({
   const [kind, setKind] = useState<PickedSource['kind']>(initialSale ? 'sale' : 'invoice');
   const [invoiceId, setInvoiceId] = useState(initialInvoice);
   const [saleId, setSaleId] = useState(initialSale);
+  useEffect(() => {
+    setKind(initialSale ? 'sale' : 'invoice');
+    setInvoiceId(initialInvoice);
+    setSaleId(initialSale);
+  }, [initialInvoice, initialSale]);
   const picked: PickedSource = { kind, id: kind === 'sale' ? saleId : invoiceId };
 
   const source = useErpResource(
@@ -232,6 +237,7 @@ function RmaRequestForm({
         }
       } else toast.push('RMA request saved', 'success');
       invalidateErpResources('entity:RmaRequest:');
+      invalidateErpResources('entity:RmaItem:');
       setSaved(true);
     } catch (err) {
       setServerError(errorText(err, 'The request was not saved. Try again.'));
@@ -264,6 +270,7 @@ function RmaRequestForm({
       {shown && asked.length === 0 && Object.keys(errors).length === 0 && (
         <ErpFormError>Enter how much of at least one item comes back.</ErpFormError>
       )}
+      <fieldset disabled={busy !== null} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <ErpSection
         title="Goods"
         description={[source.number, source.customer_name].filter(Boolean).join(' · ')}
@@ -398,6 +405,7 @@ function RmaRequestForm({
           />
         </Field>
       </div>
+      </fieldset>
       <div className="flex flex-wrap justify-end gap-2 border-t border-edge pt-2.5">
         <Btn size="sm" variant="quiet" onClick={onCancel} disabled={busy !== null}>
           Cancel

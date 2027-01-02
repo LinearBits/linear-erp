@@ -203,6 +203,37 @@ describe('return requests', () => {
       },
     ]);
     expect(endedBefore({})).toEqual([]);
+    expect(
+      endedBefore({
+        raw_payload: JSON.stringify({
+          ended_before: [{ ...row, resolution: 'refund', reopen_reason: 'stringified' }],
+        }),
+      }),
+    ).toEqual([
+      {
+        outcome: 'refund',
+        documents: 'Credit note CN-1, Refund PAY-1',
+        reopenedAt: '',
+        reason: 'stringified',
+      },
+    ]);
+    expect(requestItem({ id: 'i-empty', source_line: '' }).sourceLine).toBeNull();
+    expect(requestItem({ id: 'i-neg', source_line: -1 }).sourceLine).toBeNull();
+    expect(
+      settleRequest(
+        'r',
+        true,
+        { ...settle, outcome: 'refund', method: 'card', session: 's1' },
+        [{ id: 's1', register_id: 'till' }],
+      ),
+    ).toEqual({
+      payload: {
+        id: 'r',
+        outcome: 'refund',
+        restocking_fee_percent: 10,
+        refund_method: 'card',
+      },
+    });
   });
 
   it('says what still waits for approval', () => {

@@ -49,8 +49,8 @@ func (r *postgresRepository) AggregateReturnMetrics(
 				COUNT(*) AS count,
 				SUM(COALESCE(ret.total, 0)) AS amount
 			FROM scoped_returns ret
-			LEFT JOIN sales s ON s.id = ret.sale_id AND s.tenant_id = ret.tenant_id AND s.company_id = ret.company_id
-			LEFT JOIN companies c ON c.id = ret.company_id AND c.tenant_id = ret.tenant_id
+			LEFT JOIN sales s ON s.id = ret.sale_id AND s.tenant_id = ret.tenant_id AND s.company_id = ret.company_id AND s.deleted_at IS NULL
+			LEFT JOIN companies c ON c.id = ret.company_id AND c.tenant_id = ret.tenant_id AND c.deleted_at IS NULL
 			WHERE ret.voided_at IS NULL AND ret.voided IS DISTINCT FROM true
 			GROUP BY 1
 		)
@@ -86,8 +86,8 @@ func (r *postgresRepository) AggregateReturnWindow(
 				ret.total, ret.restocking_fee,
 				ret.voided_at IS NULL AND ret.voided IS DISTINCT FROM true AS standing
 			FROM scoped_returns ret
-			LEFT JOIN sales s ON s.id = ret.sale_id AND s.tenant_id = ret.tenant_id AND s.company_id = ret.company_id
-			LEFT JOIN companies c ON c.id = ret.company_id AND c.tenant_id = ret.tenant_id
+			LEFT JOIN sales s ON s.id = ret.sale_id AND s.tenant_id = ret.tenant_id AND s.company_id = ret.company_id AND s.deleted_at IS NULL
+			LEFT JOIN companies c ON c.id = ret.company_id AND c.tenant_id = ret.tenant_id AND c.deleted_at IS NULL
 			WHERE ret.created_at >= $3
 		)
 		SELECT

@@ -97,13 +97,16 @@ export function matchesSourceLine(line: SourceLine, search: string): boolean {
 
 export function requestItem(row: ErpRecord): RequestItem {
   const received = Array.isArray(row['received']) ? (row['received'] as ReceivedPart[]) : [];
+  const rawLine = row['source_line'];
+  const parsedLine =
+    rawLine === null || rawLine === undefined || rawLine === '' ? NaN : Number(rawLine);
   return {
     id: String(row.id ?? ''),
     name: text(row['product_name']) || 'Item',
     sku: text(row['sku']),
     quantity: num(row['quantity']),
     unitPrice: num(row['unit_price']),
-    sourceLine: row['source_line'] == null ? null : num(row['source_line']),
+    sourceLine: Number.isInteger(parsedLine) && parsedLine >= 0 ? parsedLine : null,
     condition: text(row['condition']) || 'opened',
     disposition: text(row['disposition']) || 'restock',
     received,
@@ -378,12 +381,14 @@ export function settleRequest(
     return { payload };
   }
   payload['refund_method'] = draft.method;
-  if (draft.method === 'cash' && !draft.session)
-    return { field: 'session', error: 'Choose the open till the cash comes from.' };
-  const session = sessions.find((row) => row.id === draft.session);
-  if (session) {
-    payload['session_id'] = session.id;
-    payload['register_id'] = session['register_id'];
+  if (draft.method === 'cash') {
+    if (!draft.session)
+      return { field: 'session', error: 'Choose the open till the cash comes from.' };
+    const session = sessions.find((row) => row.id === draft.session);
+    if (session) {
+      payload['session_id'] = session.id;
+      payload['register_id'] = session['register_id'];
+    }
   }
   if (draft.method !== 'cash' && draft.cardDone) {
     payload['card_refund_confirmed'] = true;
@@ -460,7 +465,14 @@ export interface EndedBefore {
 
 /** The times a request had ended before it was reopened, oldest first. */
 export function endedBefore(row: ErpRecord): readonly EndedBefore[] {
-  const payload = row['raw_payload'];
+  let payload: unknown = row['raw_payload'];
+  if (typeof payload === 'string') {
+    try {
+      payload = JSON.parse(payload);
+    } catch {
+      return [];
+    }
+  }
   const list =
     payload && typeof payload === 'object' ? (payload as ErpRecord)['ended_before'] : undefined;
   if (!Array.isArray(list)) return [];

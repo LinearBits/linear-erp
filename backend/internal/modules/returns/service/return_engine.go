@@ -295,7 +295,7 @@ func (e *ReturnEngine) applyPriorReturnsToOpenLines(
 				if !ok || item == nil {
 					return apperr.Validation("prior return has an invalid item")
 				}
-				pid := crud.Stringify(item["product_id"])
+				pid := strings.TrimSpace(crud.Stringify(item["product_id"]))
 				qty, valid := conv.AsFloat64(item["quantity_returned"])
 				if pid == "" || !valid || qty <= 0 {
 					return apperr.Validation("prior return has an invalid item quantity or product")

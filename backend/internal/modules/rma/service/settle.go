@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"math"
 	"strings"
 	"time"
 
@@ -189,8 +190,11 @@ func planSettlement(items []map[string]any, doc *plugincaps.ReturnDocument, stoc
 			continue
 		}
 		line, known := conv.AsFloat64(item["source_line"])
-		if item["source_line"] == nil || !known || int(line) < 0 || int(line) >= len(doc.Lines) ||
-			doc.Lines[int(line)].ProductID != strings.TrimSpace(conv.AsString(item["product_id"])) {
+		variant := strings.TrimSpace(conv.AsString(item["product_variant_id"]))
+		if item["source_line"] == nil || !known || math.IsNaN(line) || math.Mod(line, 1) != 0 ||
+			int(line) < 0 || int(line) >= len(doc.Lines) ||
+			doc.Lines[int(line)].ProductID != strings.TrimSpace(conv.AsString(item["product_id"])) ||
+			(variant != "" && variant != doc.Lines[int(line)].VariantID) {
 			return plan, apperr.Validation(itemName(item) + " is not matched to a line of " + doc.Number + "; link the sale or invoice again")
 		}
 		sold := doc.Lines[int(line)]
@@ -339,20 +343,18 @@ func (s *Service) refuseStandingResult(ctx context.Context, request map[string]a
 	if number := conv.AsString(request["return_number"]); conv.AsString(request["return_id"]) != "" {
 		return apperr.Conflict("return " + number + " gave the money back and is final, so this RMA request stays closed")
 	}
-	note := conv.AsString(request["credit_note_id"])
-	if note == "" {
-		return nil
-	}
-	port, err := s.salesPort(ctx)
-	if err != nil {
-		return err
-	}
-	standing, err := port.CreditNoteInForce(ctx, note)
-	if err != nil {
-		return err
-	}
-	if standing {
-		return apperr.Conflict("void credit note " + conv.AsString(request["credit_note_number"]) + " first, then reopen this RMA request")
+	if note := conv.AsString(request["credit_note_id"]); note != "" {
+		port, err := s.salesPort(ctx)
+		if err != nil {
+			return err
+		}
+		standing, err := port.CreditNoteInForce(ctx, note)
+		if err != nil {
+			return err
+		}
+		if standing {
+			return apperr.Conflict("void credit note " + conv.AsString(request["credit_note_number"]) + " first, then reopen this RMA request")
+		}
 	}
 	if id := conv.AsString(request["replacement_order_id"]); id != "" {
 		order, err := s.deps.CRUD.Get(ctx, "SalesOrder", id)

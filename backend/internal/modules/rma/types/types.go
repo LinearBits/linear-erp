@@ -83,6 +83,7 @@ func PluginSpec() entityplugin.Spec {
 			{
 				Name:                EntityRmaItem,
 				Table:               "rma_items",
+				PolicyFlags:         archiveOnly,
 				RestrictedFields:    []string{"source_line", "received_quantity", "received"},
 				AllowedFilterFields: []string{"rma_request_id", "product_id"},
 			},

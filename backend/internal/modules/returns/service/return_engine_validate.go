@@ -90,7 +90,10 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 			fmt.Sprintf("sale is %s and cannot be returned", normalizeStatus(saleStatus))), nil
 	}
 
-	saleDate := crud.Stringify(sale["created_at"])
+	saleDate := strings.TrimSpace(crud.Stringify(sale["sale_date"]))
+	if saleDate == "" {
+		saleDate = crud.Stringify(sale["created_at"])
+	}
 	if strings.TrimSpace(saleDate) == "" {
 		return invalidReturn(saleID, plugincaps.ReturnRefusalWindowExpired,
 			"sale has no transaction date; return window cannot be verified"), nil
@@ -135,7 +138,7 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 	estimatedReturnValue := estimateReturnPreTaxValue(req.Items, openLines, decimals)
 	asking := runner.ForRecord(possettings.WithContext(ctx, rules), "Sale", saleID)
 	policy := e.policy.EvaluateReturnPolicy(asking, saleAgeDays, reason, len(req.Items), estimatedReturnValue)
-	returnWindowDays := 0
+	returnWindowDays := rules.ReturnWindowDays
 	windowOverriddenBy := ""
 	if policy.UsedLogic {
 		if !policy.Allowed {
@@ -167,7 +170,9 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 			if err != nil || refusal != nil {
 				return refusal, err
 			}
+			feePct := max(policy.RestockingFeePct, inWindow.RestockingFeePct)
 			policy = inWindow
+			policy.RestockingFeePct = feePct
 		}
 	} else {
 		returnWindowDays = rules.ReturnWindowDays
@@ -222,9 +227,12 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		if !limits.CanRefund {
 			return invalidReturn(saleID, plugincaps.ReturnRefusalNotPermitted, "your role does not have permission to process refunds"), nil
 		}
-		if limits.MaxRefundAmount > 0 && netRefund > limits.MaxRefundAmount {
-			return invalidReturn(saleID, plugincaps.ReturnRefusalLimitExceeded,
-				fmt.Sprintf("refund of %s exceeds your role limit of %s", money.Text(netRefund, decimals), money.Text(limits.MaxRefundAmount, decimals))), nil
+		if limits.MaxRefundAmount > 0 {
+			prior := salePriorRefundAmount(sale)
+			if over, ok := money.CompareRounded(netRefund+prior, limits.MaxRefundAmount, decimals); !ok || over > 0 {
+				return invalidReturn(saleID, plugincaps.ReturnRefusalLimitExceeded,
+					fmt.Sprintf("refund of %s exceeds your role limit of %s", money.Text(netRefund+prior, decimals), money.Text(limits.MaxRefundAmount, decimals))), nil
+			}
 		}
 	}
 
@@ -243,7 +251,11 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 		WindowOverriddenBy:   windowOverriddenBy,
 	}
 	if isReturnPreview(ctx) {
-		if refusal := newReturnRefusal(ctx, sale, out); refusal != "" {
+		refusal, ruleErr := newReturnRefusal(ctx, sale, out)
+		if ruleErr != nil {
+			return nil, ruleErr
+		}
+		if refusal != "" {
 			return invalidReturn(saleID, plugincaps.ReturnRefusalPolicy, refusal), nil
 		}
 		if out.RefundNeedsApproval, err = e.refundNeedsApproval(ctx, sale, netRefund, decimals); err != nil {
@@ -257,21 +269,35 @@ func (e *ReturnEngine) ValidateReturn(ctx context.Context, req plugincaps.Valida
 // return a preview would become, or empty. The cashier reads it before the card
 // terminal gives the money back. The rule is asked again about the return
 // itself, so what it lets through here is not kept as a decision.
-func newReturnRefusal(ctx context.Context, sale map[string]any, preview *plugincaps.ValidateReturnResponse) string {
+func newReturnRefusal(ctx context.Context, sale map[string]any, preview *plugincaps.ValidateReturnResponse) (string, error) {
 	rules, hook := crud.DefaultRegistry().Rules(), rulehooks.Record("Return", rulehooks.Create)
-	if live, err := rules.Has(ctx, hook); err != nil || !live {
-		return ""
+	live, err := rules.Has(ctx, hook)
+	if err != nil {
+		return "", err
+	}
+	if !live {
+		return "", nil
 	}
 	ctx, _ = db.ContextWithCommitHooks(ctx)
-	_, err := rules.Ask(ctx, hook, rulehooks.Subject{Record: map[string]any{
+	_, err = rules.Ask(ctx, hook, rulehooks.Subject{Record: map[string]any{
 		"status": plugincaps.ReturnStatusCompleted, "sale_id": preview.SaleID,
 		"customer_id": sale["customer_id"], "customer_name": sale["customer_name"], "invoice_number": sale["invoice_number"],
-		"subtotal": preview.TotalRefund, "tax": preview.TaxRefund, "restocking_fee": preview.TotalRestockingFee, "total": preview.NetRefund,
+		"reason": preview.Reason, "items": preview.Items, "currency": sale["currency"],
+		"raw_payload": map[string]any{"items": preview.Items, "reason": preview.Reason},
+		"subtotal":    preview.TotalRefund, "tax": preview.TaxRefund, "restocking_fee": preview.TotalRestockingFee, "total": preview.NetRefund,
 	}})
-	if !rulehooks.IsRefusal(err) {
-		return ""
+	if err == nil {
+		return "", nil
 	}
-	return apperr.ClientMessage(err)
+	if !rulehooks.IsRefusal(err) {
+		return "", err
+	}
+	return apperr.ClientMessage(err), nil
+}
+
+func salePriorRefundAmount(sale map[string]any) float64 {
+	raw, _ := conv.JSONObject(sale["raw_payload"])
+	return math.Max(0, conv.ToFloat64(raw["refund_amount"]))
 }
 
 // refundNeedsApproval reports whether the caller must bring a manager's approval
@@ -292,8 +318,7 @@ func (e *ReturnEngine) refundNeedsApproval(ctx context.Context, sale map[string]
 	if limits.MaxRefundAmount <= 0 {
 		return false, nil
 	}
-	raw, _ := sale["raw_payload"].(map[string]any)
-	before := math.Max(0, conv.ToFloat64(raw["refund_amount"]))
+	before := salePriorRefundAmount(sale)
 	over, valid := money.CompareRounded(netRefund+before, limits.MaxRefundAmount, decimals)
 	return !valid || over > 0, nil
 }

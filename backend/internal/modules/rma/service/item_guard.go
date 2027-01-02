@@ -41,7 +41,9 @@ func (s *Service) normalizeItemUpdate(ctx context.Context, id string, data map[s
 	if data != nil {
 		_, hasPrice := data["unit_price"]
 		_, hasQty := data["quantity"]
-		if hasPrice != hasQty {
+		_, hasProduct := data["product_id"]
+		_, hasVariant := data["product_variant_id"]
+		if hasPrice != hasQty || hasProduct || hasVariant {
 			stored, err := s.deps.CRUD.Get(ctx, rmatypes.EntityRmaItem, id)
 			if err != nil {
 				return err
@@ -49,10 +51,16 @@ func (s *Service) normalizeItemUpdate(ctx context.Context, id string, data map[s
 			if stored == nil {
 				return apperr.NotFound(rmatypes.EntityRmaItem, id)
 			}
-			if hasQty {
-				data["unit_price"] = stored["unit_price"]
-			} else {
-				data["quantity"] = stored["quantity"]
+			if hasPrice != hasQty {
+				if hasQty {
+					data["unit_price"] = stored["unit_price"]
+				} else {
+					data["quantity"] = stored["quantity"]
+				}
+			}
+			if (hasProduct && !sameRmaItemValue(data["product_id"], stored["product_id"])) ||
+				(hasVariant && !sameRmaItemValue(data["product_variant_id"], stored["product_variant_id"])) {
+				data["source_line"] = nil
 			}
 		}
 	}

@@ -254,6 +254,7 @@ export function PendingRefundsSection({
         open={settling !== null}
         size="small"
         hue="emerald"
+        busy={busy}
         onClose={() => guard(close)}
         title="Mark pending refund settled"
         subtitle={
@@ -274,6 +275,7 @@ export function PendingRefundsSection({
             error={refMissing ? 'Enter the reference the refund was paid under.' : undefined}
           >
             <TextInput
+              disabled={busy}
               value={manualRef}
               onChange={(e) => {
                 setManualRef(e.target.value);
@@ -286,6 +288,7 @@ export function PendingRefundsSection({
           </Field>
           <Field label="Notes">
             <TextArea
+              disabled={busy}
               placeholder="Sent to the card used for the sale."
               rows={2}
               value={manualNote}

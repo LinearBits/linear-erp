@@ -430,4 +430,88 @@ describe('return request', () => {
     show('/erp/returns/requests/q9');
     expect(await screen.findByText('This request was not found')).toBeTruthy();
   });
+
+  it('matches non-contiguous source lines by line number in ReceiveSheet', async () => {
+    server.request = {
+      id: 'q1',
+      request_number: 'RMA-1',
+      status: 'approved',
+      invoice_id: 'inv',
+      source_number: 'INV-7',
+      reason: 'Defective',
+    };
+    server.lines = [
+      {
+        line: 2,
+        product_id: 'phone',
+        name: 'Phone',
+        sold: 2,
+        returnable: 2,
+        unit_price: 40,
+        serial_numbers: ['SN-443', 'SN-444'],
+      },
+    ];
+    server.items = [
+      {
+        id: 'i1',
+        product_name: 'Phone',
+        quantity: 1,
+        unit_price: 40,
+        source_line: 2,
+        condition: 'opened',
+        disposition: 'restock',
+      },
+    ];
+    show('/erp/returns/requests/q1');
+    const recordBtn = await screen.findByRole('button', { name: 'Record what arrived' });
+    await waitFor(() => expect(recordBtn.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(recordBtn);
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByText('SN-443')).toBeTruthy();
+  });
+
+  it('prompts Till required instead of Account required for till sale settlements', async () => {
+    callErpFunction.mockImplementationOnce(async (name: string) => {
+      if (name === 'getRmaSource') {
+        return {
+          sale_id: 's-1',
+          number: 'S-100',
+          customer_name: 'Ada',
+          currency: 'USD',
+          outcomes: ['refund'],
+          lines: LINES,
+          restocking_fee_percent: 0,
+        };
+      }
+      return {};
+    });
+    server.request = {
+      id: 'q1',
+      request_number: 'RMA-1',
+      status: 'received',
+      sale_id: 's-1',
+      source_number: 'S-100',
+      reason: 'Defective',
+    };
+    server.items = [
+      {
+        id: 'i1',
+        product_name: 'Lamp',
+        quantity: 1,
+        unit_price: 20,
+        source_line: 0,
+        received: [{ quantity: 1, condition: 'new', disposition: 'restock' }],
+      },
+    ];
+    show('/erp/returns/requests/q1');
+    const settleBtn = await screen.findByRole('button', { name: 'Settle' });
+    await waitFor(() => expect(settleBtn.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(settleBtn);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText('Ready')).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole('tab', { name: /Payout Details/ }));
+    fireEvent.click(await within(sheet).findByText('Cash'));
+    expect(within(sheet).getByText('Till required')).toBeTruthy();
+    expect(within(sheet).queryByText('Account required')).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/google/uuid"
@@ -125,7 +126,7 @@ func (s *Service) lessOpenRequests(ctx context.Context, doc *plugincaps.ReturnDo
 		}
 		for _, item := range items {
 			line, known := conv.AsFloat64(item["source_line"])
-			if item["source_line"] == nil || !known || int(line) >= len(doc.Lines) {
+			if item["source_line"] == nil || !known || math.IsNaN(line) || math.Mod(line, 1) != 0 || int(line) < 0 || int(line) >= len(doc.Lines) {
 				continue
 			}
 			l := &doc.Lines[int(line)]

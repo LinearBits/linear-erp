@@ -182,7 +182,13 @@ export function SettleSheet({
     {
       id: 'payout',
       label: 'Payout Details',
-      description: payoutErr ? '1 error' : payoutReady ? 'Ready' : 'Account required',
+      description: payoutErr
+        ? '1 error'
+        : payoutReady
+          ? 'Ready'
+          : till
+            ? 'Till required'
+            : 'Account required',
       status: payoutErr ? 'error' : payoutReady ? 'complete' : 'pending',
     },
   ];
@@ -246,6 +252,7 @@ export function SettleSheet({
           <p className={cn(chromeText.sm, 'text-ink2')}>
             {`At the price it was sold for, what arrived comes to ${formatMoney(arrivedValue(items), source.currency)}. Any discount on it is taken off when you settle.`}
           </p>
+          <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
           {(!refunding || tabs.activeTab === 'outcome') && (
             <div
               className="flex flex-col gap-3"
@@ -425,6 +432,7 @@ export function SettleSheet({
               )}
             </div>
           )}
+          </fieldset>
         </form>
       </Sheet>
       {prompt}

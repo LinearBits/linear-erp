@@ -433,7 +433,7 @@ function Facts({ row, children }: { readonly row: ErpRecord; readonly children: 
                 kind: 'rule',
                 id: 'rma.eligibility_policy',
                 title: 'Return eligibility policy',
-                entityType: 'ReturnRequest',
+                entityType: 'RmaRequest',
                 entityId: typeof row['id'] === 'string' ? row['id'] : undefined,
               }}
             >
