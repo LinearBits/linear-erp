@@ -48,7 +48,26 @@ func (s *DefaultService) ownEmployee(ctx context.Context) (map[string]any, error
 			return row, nil
 		}
 	}
-	return nil, nil
+	scopedID := strings.TrimSpace(scope.EmployeeID)
+	if scopedID == "" {
+		return nil, nil
+	}
+	row, err := s.employees.Get(ctx, scopedID)
+	if err != nil {
+		if apperr.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if row == nil || conv.ToBool(row["archived"]) ||
+		conv.AsString(row["company_id"]) != scope.CompanyID ||
+		conv.AsString(row["tenant_id"]) != scope.TenantID {
+		return nil, nil
+	}
+	if linkedUser := strings.TrimSpace(conv.AsString(row["user_id"])); linkedUser != "" && linkedUser != scope.UserID {
+		return nil, nil
+	}
+	return row, nil
 }
 
 func toMyEmployeeProfile(row map[string]any) *types.MyEmployeeProfile {

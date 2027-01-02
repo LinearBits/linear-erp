@@ -58,22 +58,41 @@ func (s *DefaultService) resolveOpenCashier(ctx context.Context, requested strin
 	if authUserID == "" {
 		return "", apperr.Unauthorized("authenticated user is required to open a cashier session")
 	}
+	scopedEmpID := strings.TrimSpace(scope.EmployeeID)
 	requested = strings.TrimSpace(requested)
 	if requested == "" {
 		emp, err := s.hrLookup.FindEmployeeByUser(ctx, scope.TenantID, scope.CompanyID, authUserID)
 		if err != nil {
-			if apperr.IsNotFound(err) {
+			if !apperr.IsNotFound(err) {
+				return "", err
+			}
+			if scopedEmpID == "" {
 				return "", apperr.Validation("your user is not linked to an employee of this company")
 			}
-			return "", err
+			fallbackEmp, ferr := s.hrLookup.GetEmployee(ctx, scope.TenantID, scope.CompanyID, scopedEmpID)
+			if ferr != nil {
+				if apperr.IsNotFound(ferr) {
+					return "", apperr.Validation("your user is not linked to an employee of this company")
+				}
+				return "", ferr
+			}
+			fallbackUserID := strings.TrimSpace(crud.Stringify(fallbackEmp["user_id"]))
+			if fallbackUserID != "" && fallbackUserID != authUserID {
+				return "", apperr.Validation("your user is not linked to an employee of this company")
+			}
+			requested = scopedEmpID
+		} else {
+			requested = strings.TrimSpace(crud.Stringify(emp["id"]))
 		}
-		requested = strings.TrimSpace(crud.Stringify(emp["id"]))
 	}
 	emp, err := s.activeEmployee(ctx, requested)
 	if err != nil {
 		return "", err
 	}
-	if strings.TrimSpace(crud.Stringify(emp["user_id"])) != authUserID && !s.canManageSessions(ctx) {
+	empUserID := strings.TrimSpace(crud.Stringify(emp["user_id"]))
+	isOwnEmployee := empUserID == authUserID ||
+		(scopedEmpID != "" && requested == scopedEmpID && (empUserID == "" || empUserID == authUserID))
+	if !isOwnEmployee && !s.canManageSessions(ctx) {
 		return "", apperr.Forbidden("cashier_id must be your own employee record")
 	}
 	return requested, nil

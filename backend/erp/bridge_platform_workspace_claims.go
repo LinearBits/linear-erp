@@ -11,7 +11,11 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/LinearBits/linear-erp/internal/platform/authcore/claims"
+	"github.com/LinearBits/linear-erp/internal/platform/db"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
+	"github.com/LinearBits/linear-erp/internal/platform/logging"
+	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
+	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -47,6 +51,10 @@ func (r *Runtime) resolvePlatformWorkspaceSessionClaims(ctx context.Context, ide
 		if selected != "" && !slices.ContainsFunc(companies, func(c CompanySummary) bool { return c.ID == selected }) {
 			return nil, companyScopeMismatch()
 		}
+		employeeID, err := r.resolvePlatformWorkspaceEmployeeID(ctx, targetTenantID, selected, memberID, resolvedRole, email, memberName(identity.DisplayName, email))
+		if err != nil {
+			return nil, apperr.Internal("failed to resolve platform workspace employee", err)
+		}
 		companyClaims := make([]claims.CompanyClaim, 0, len(companies))
 		for _, c := range companies {
 			companyClaims = append(companyClaims, claims.CompanyClaim{ID: c.ID, Name: c.Name, TenantID: targetTenantID, Role: c.Role})
@@ -58,11 +66,72 @@ func (r *Runtime) resolvePlatformWorkspaceSessionClaims(ctx context.Context, ide
 			Email:                     email,
 			Role:                      resolvedRole,
 			BaseRoleType:              resolvedRole,
+			EmployeeID:                employeeID,
 			Companies:                 companyClaims,
 			PlatformOwner:             identity.IsPlatformOwner,
 			DelegatedPlatformOperator: !identity.IsPlatformOwner,
 		}, now), nil
 	})
+}
+
+// resolvePlatformWorkspaceEmployeeID returns the platform workspace member's
+// employee ID in companyID. Full workspace administrators (Platform Owner and
+// delegated erp-platform:manage admins, mapped to tenant_admin) are ensured an
+// active owner employee record via HR's accounts capability so till opening and
+// employee-scoped features work across every active company in the workspace;
+// view-only delegates remain read-only without provisioning an employee row.
+func (r *Runtime) resolvePlatformWorkspaceEmployeeID(ctx context.Context, tenantID, companyID, memberID, roleType, email, fullName string) (string, error) {
+	if tenantID == "" || companyID == "" || memberID == "" {
+		return "", nil
+	}
+	if roleType == "tenant_admin" && r != nil && r.app != nil && r.app.ModuleServices() != nil && r.app.ModuleServices().ServiceRegistry != nil {
+		hrAccounts, ok, err := pluginkit.ResolveOptional(ctx, r.app.ModuleServices().ServiceRegistry, pluginkit.HRAccountsCapability)
+		if err != nil {
+			logging.LogInfraWarning(ctx, "erp.bridge.platform_workspace_hr_accounts_unavailable", "erp.Runtime.resolvePlatformWorkspaceEmployeeID", "resolve_hr_accounts", err)
+		} else if ok && hrAccounts != nil {
+			var ensuredID string
+			txErr := r.inBypassTx(ctx, func(txCtx context.Context, tx pgx.Tx) error {
+				scopedCtx := tenant.BypassContext(tenant.WithScope(db.ContextWithTx(txCtx, tx), tenant.Scope{
+					TenantID:  tenantID,
+					CompanyID: companyID,
+					UserID:    memberID,
+					Role:      roleType,
+				}))
+				id, _, ensureErr := hrAccounts.EnsureOwnerEmployee(scopedCtx, plugincaps.OwnerEmployee{
+					TenantID:  tenantID,
+					CompanyID: companyID,
+					UserID:    memberID,
+					Email:     email,
+					FullName:  fullName,
+				})
+				if ensureErr != nil {
+					return ensureErr
+				}
+				ensuredID = id
+				if id != "" {
+					if _, linkErr := tx.Exec(txCtx, `
+						UPDATE workspace_members
+						   SET employee_id = COALESCE(NULLIF(BTRIM(employee_id), ''), $2),
+						       updated_at = NOW()
+						 WHERE id = $1
+						   AND tenant_id = $3::uuid
+						   AND deleted_at IS NULL`,
+						memberID, id, tenantID,
+					); linkErr != nil {
+						return fmt.Errorf("link platform workspace owner employee: %w", linkErr)
+					}
+				}
+				return nil
+			})
+			if txErr != nil {
+				return "", txErr
+			}
+			if ensuredID != "" {
+				return ensuredID, nil
+			}
+		}
+	}
+	return r.companyEmployeeID(ctx, tenantID, companyID, memberID, "")
 }
 
 func (r *Runtime) resolveOwnerCrossTenantClaims(ctx context.Context, profileID, email, displayName, tenantID, companyID string, signedInAt time.Time) (*claims.Claims, error) {

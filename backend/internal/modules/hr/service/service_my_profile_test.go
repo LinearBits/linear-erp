@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/modules/hr/types"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/functions"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 	"github.com/LinearBits/linear-erp/internal/testutil"
 )
 
@@ -92,6 +93,27 @@ func TestGetMyEmployeeProfile_ResolvesCallerInCompany(t *testing.T) {
 
 	if _, err := svc.GetMyEmployeeProfile(context.Background(), types.GetMyEmployeeProfileRequest{}); !apperr.IsForbidden(err) {
 		t.Fatalf("no signed-in user: err = %v, want forbidden", err)
+	}
+
+	repoWithFallback := newMyProfileTestRepo()
+	repoWithFallback.Seed("Employee", map[string]any{
+		"id": "e-linked-only", "tenant_id": "tenant-test", "company_id": "company-test",
+		"full_name": "Linked Member", "email": "linked@example.com", "employment_status": "active",
+	})
+	svcFallback := newLeaveTestService(repoWithFallback)
+	fallbackCtx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "tenant-test", CompanyID: "company-test", UserID: "u-linked", EmployeeID: "e-linked-only", Role: "cashier",
+	})
+	got, err := svcFallback.GetMyEmployeeProfile(fallbackCtx, types.GetMyEmployeeProfileRequest{})
+	if err != nil || got.Employee == nil || got.Employee.ID != "e-linked-only" {
+		t.Fatalf("fallback profile = %+v, err = %v; want e-linked-only", got, err)
+	}
+	wrongOwnerCtx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "tenant-test", CompanyID: "company-test", UserID: "u-linked", EmployeeID: "e-other", Role: "cashier",
+	})
+	gotOther, err := svcFallback.GetMyEmployeeProfile(wrongOwnerCtx, types.GetMyEmployeeProfileRequest{})
+	if err != nil || gotOther.Employee != nil {
+		t.Fatalf("another user's employee via scope.EmployeeID = %+v, err = %v; want nil", gotOther, err)
 	}
 }
 

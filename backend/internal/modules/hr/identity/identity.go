@@ -154,10 +154,18 @@ func (p *Port) ActiveEmployeeCounts(ctx context.Context) (map[string]int64, erro
 // EnsureOwnerEmployee implements plugincaps.HRAccountsPort.
 func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEmployee) (string, bool, error) {
 	q := postgres.Querier(ctx, p.pool)
+	if db.TxFromContext(ctx) != nil {
+		if _, err := q.Exec(ctx,
+			`SELECT pg_advisory_xact_lock(hashtextextended('hr:owner_employee:' || $1 || ':' || $2 || ':' || $3, 0))`,
+			owner.TenantID, owner.CompanyID, owner.UserID,
+		); err != nil {
+			return "", false, fmt.Errorf("lock owner employee: %w", err)
+		}
+	}
 	var employeeID string
 	if err := q.QueryRow(ctx, `SELECT COALESCE((SELECT e.id FROM employees e
-		WHERE e.user_id::text = $1 AND e.company_id = $2 AND e.deleted_at IS NULL LIMIT 1), '')`,
-		owner.UserID, owner.CompanyID,
+		WHERE e.tenant_id = $1::uuid AND e.company_id = $2 AND e.user_id::text = $3 AND e.deleted_at IS NULL LIMIT 1), '')`,
+		owner.TenantID, owner.CompanyID, owner.UserID,
 	).Scan(&employeeID); err != nil {
 		return "", false, fmt.Errorf("find owner employee: %w", err)
 	}
@@ -173,16 +181,55 @@ func (p *Port) EnsureOwnerEmployee(ctx context.Context, owner plugincaps.OwnerEm
 		}
 		return employeeID, false, nil
 	}
+
+	insertEmail := strings.ToLower(strings.TrimSpace(owner.Email))
+	if insertEmail != "" {
+		var existingByEmailID, existingUserID string
+		if err := q.QueryRow(ctx, `
+			SELECT COALESCE(e.id, ''), COALESCE(e.user_id::text, '')
+			  FROM employees e
+			 WHERE e.tenant_id = $1::uuid
+			   AND e.company_id = $2
+			   AND lower(btrim(e.email)) = $3
+			   AND e.deleted_at IS NULL
+			 LIMIT 1`,
+			owner.TenantID, owner.CompanyID, insertEmail,
+		).Scan(&existingByEmailID, &existingUserID); err != nil && err != pgx.ErrNoRows {
+			return "", false, fmt.Errorf("find owner employee by email: %w", err)
+		}
+		if existingByEmailID != "" {
+			if existingUserID == "" || existingUserID == owner.UserID {
+				if _, err := q.Exec(ctx, `
+					UPDATE employees
+					   SET user_id = $2,
+					       pos_pin_hash = CASE WHEN COALESCE(pos_pin_hash, '') = '' AND $3 <> '' THEN $3 ELSE pos_pin_hash END,
+					       pos_role = CASE WHEN COALESCE(pos_role, '') = '' THEN 'tenant_admin' ELSE pos_role END,
+					       is_tenant_admin = true,
+					       updated_at = NOW()
+					 WHERE id = $1`,
+					existingByEmailID, owner.UserID, owner.PINHash,
+				); err != nil {
+					return "", false, fmt.Errorf("link owner employee: %w", err)
+				}
+				return existingByEmailID, false, nil
+			}
+			// Another user already owns an employee row with this email in this
+			// company; insert the owner's row without colliding on the unique
+			// company-email index.
+			insertEmail = ""
+		}
+	}
+
 	employeeID = uuid.New().String()
 	firstName, lastName, _ := strings.Cut(owner.FullName, " ")
 	var employee map[string]any
 	if err := q.QueryRow(ctx, `
 		INSERT INTO employees (id, tenant_id, company_id, user_id, email, first_name, last_name, full_name,
 			employment_status, pos_role, pos_pin_hash, is_tenant_admin, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, NULLIF(LOWER(BTRIM($5)), ''), NULLIF($6, ''), NULLIF(BTRIM($7), ''), NULLIF($8, ''),
+		VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), NULLIF(BTRIM($7), ''), NULLIF($8, ''),
 			'active', 'tenant_admin', NULLIF($9, ''), true, NOW(), NOW())
 		RETURNING row_to_json(employees.*)`,
-		employeeID, owner.TenantID, owner.CompanyID, owner.UserID, owner.Email, firstName, lastName, owner.FullName, owner.PINHash,
+		employeeID, owner.TenantID, owner.CompanyID, owner.UserID, insertEmail, firstName, lastName, owner.FullName, owner.PINHash,
 	).Scan(&employee); err != nil {
 		return "", false, fmt.Errorf("seed owner employee: %w", err)
 	}

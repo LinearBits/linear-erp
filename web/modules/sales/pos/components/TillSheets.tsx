@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownToLineIcon,
   ArrowUpFromLineIcon,
@@ -19,7 +19,7 @@ import { pickRecordLabel, type ErpRecord } from '@erp/kit/entity';
 import { formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
-import { useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpCurrency, useErpRole } from '@erp/hooks/useErpSession';
 import { LoadFailed } from '@erp/components/CommerceBlocks';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { LogicFlowInlineLink } from '@erp/components/LogicFlowButton';
@@ -28,6 +28,8 @@ import { currencyDecimals, parseAmount } from '../lib/checkout';
 import { countedTotal, type DenominationCount } from '../lib/denominations';
 import { evaluatePosSessionOpenPolicy } from '../lib/posPolicies';
 import { openTill, recordDrawerCash } from '../lib/posApi';
+import { fetchPosUsers } from '../lib/posRegisterApi';
+import { tillStaffMember } from '../lib/tillStaff';
 import { invalidateTills, useAttemptKey, useRegisters } from '../lib/usePos';
 import { errorText } from '../lib/errors';
 import { DenominationCounter, FloatPresets } from './DenominationCounter';
@@ -36,6 +38,13 @@ import { SheetForm, tillLabel } from './TillSheetParts';
 
 export { CloseTillSheet } from './CloseTillSheet';
 export { tillLabel } from './TillSheetParts';
+
+function formatOpenTillError(message: string): string {
+  if (/not linked to an employee/i.test(message)) {
+    return `${message}. Link your account to an active employee in HR → Employees, or ask an administrator.`;
+  }
+  return message;
+}
 
 /** Opens a till on a register with quick float presets and optional bill/coin count. */
 export function OpenTillSheet({
@@ -48,14 +57,23 @@ export function OpenTillSheet({
   readonly terminalRegisterId?: string | undefined;
 }) {
   const toast = useToast();
+  const can = useErpCan();
   const currency = useErpCurrency();
   const role = useErpRole();
   const decimals = currencyDecimals(currency);
+  const canPickCashier = !terminalRegisterId && can('pos:admin');
+  const posUsers = useErpResource(canPickCashier ? 'pos:users' : null, fetchPosUsers);
+  const staff = useMemo(
+    () => (posUsers.data ?? []).map((row) => tillStaffMember(row)).filter((m) => m.employeeId),
+    [posUsers.data],
+  );
+  const selfStaff = useMemo(() => staff.find((m) => m.isYou), [staff]);
   const registers = useRegisters();
   const allRows = registers.data?.items ?? [];
   const ownRows = allRows.filter((r) => r.id === terminalRegisterId);
   const rows = ownRows.length > 0 ? ownRows : allRows;
   const [registerId, setRegisterId] = useState('');
+  const [cashierId, setCashierId] = useState('');
   const [float, setFloat] = useState('');
   const [showDenoms, setShowDenoms] = useState(false);
   const [denoms, setDenoms] = useState<DenominationCount>({});
@@ -67,16 +85,27 @@ export function OpenTillSheet({
   const [busy, setBusy] = useState(false);
   const openingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
-  const fields = useFieldErrors<'register' | 'float'>();
+  const fields = useFieldErrors<'register' | 'cashier' | 'float'>();
   const parsedFloat = float.trim() === '' ? 0 : parseAmount(float, decimals);
+  const effectiveCashierId = cashierId || selfStaff?.employeeId || '';
+  const showCashierPicker = canPickCashier && staff.length > 0 && (!selfStaff || staff.length > 1);
+  const needsCashierChoice =
+    canPickCashier && posUsers.data !== undefined && !selfStaff && staff.length > 0;
+
+  useEffect(() => {
+    if (!canPickCashier || cashierId || selfStaff || staff.length !== 1) return;
+    setCashierId(staff[0]!.employeeId);
+  }, [canPickCashier, cashierId, selfStaff, staff]);
+
   const openPolicy = useErpResource(
     registerId && parsedFloat !== null
-      ? `pos:session-open-policy:${registerId}:${parsedFloat}:${role ?? ''}`
+      ? `pos:session-open-policy:${registerId}:${parsedFloat}:${role ?? ''}:${effectiveCashierId}`
       : null,
     (signal) =>
       evaluatePosSessionOpenPolicy(
         {
           registerId,
+          ...(effectiveCashierId ? { cashierId: effectiveCashierId } : {}),
           cashierRole: role ?? 'cashier',
           openingFloat: parsedFloat ?? 0,
         },
@@ -112,6 +141,9 @@ export function OpenTillSheet({
     if (openingRef.current) return;
     const amount = float.trim() === '' ? 0 : parseAmount(float, decimals);
     if (!registerId) return fields.fail('register', 'Choose a register.');
+    if (needsCashierChoice && !cashierId) {
+      return fields.fail('cashier', 'Choose the cashier working this till.');
+    }
     if (amount === null) return fields.fail('float', 'Enter the opening cash as an amount.');
     openingRef.current = true;
     fields.clear();
@@ -119,14 +151,23 @@ export function OpenTillSheet({
     setApproval(null);
     setError(null);
     try {
-      const signature = JSON.stringify([registerId, amount, notes.trim(), approvalToken ?? '']);
-      const session = await openTill(
+      const signature = JSON.stringify([
         registerId,
+        cashierId,
         amount,
-        notes,
-        approvalToken,
-        attempt.keyFor(signature),
-      );
+        notes.trim(),
+        approvalToken ?? '',
+      ]);
+      const session = cashierId
+        ? await openTill(
+            registerId,
+            amount,
+            notes,
+            approvalToken,
+            attempt.keyFor(signature),
+            cashierId,
+          )
+        : await openTill(registerId, amount, notes, approvalToken, attempt.keyFor(signature));
       attempt.done();
       invalidateTills();
       toast.push('Till opened', 'success');
@@ -135,7 +176,7 @@ export function OpenTillSheet({
     } catch (err) {
       const need = approvalNeedFrom(err);
       if (need?.action === 'open_session') setApproval(need);
-      else setError(errorText(err, 'The till did not open.'));
+      else setError(formatOpenTillError(errorText(err, 'The till did not open.')));
     } finally {
       openingRef.current = false;
       setBusy(false);
@@ -172,6 +213,7 @@ export function OpenTillSheet({
       busy={busy}
       dirty={
         registerId !== autoDefaults.registerId ||
+        cashierId !== '' ||
         float.trim() !== autoDefaults.float ||
         notes.trim() !== ''
       }
@@ -207,6 +249,40 @@ export function OpenTillSheet({
           ))}
         </select>
       </Field>
+      {showCashierPicker && (
+        <Field
+          dense
+          label="Cashier"
+          required={needsCashierChoice}
+          error={fields.errorOf('cashier')}
+          hint={
+            needsCashierChoice
+              ? 'Your account is not linked to an employee in this company. Choose the cashier working this till.'
+              : 'Defaults to you, or pick another active cashier to open on their behalf.'
+          }
+        >
+          <select
+            className={INPUT_CLS}
+            value={cashierId}
+            required={needsCashierChoice}
+            onChange={(e) => setCashierId(e.target.value)}
+          >
+            {selfStaff ? (
+              <option value="">{selfStaff.name} (You)</option>
+            ) : (
+              <option value="">Choose a cashier…</option>
+            )}
+            {staff
+              .filter((m) => !selfStaff || m.employeeId !== selfStaff.employeeId)
+              .map((m) => (
+                <option key={m.employeeId} value={m.employeeId}>
+                  {m.name}
+                  {m.employeeNumber ? ` (${m.employeeNumber})` : ''}
+                </option>
+              ))}
+          </select>
+        </Field>
+      )}
       <div className="flex flex-col gap-2">
         <div className="flex items-end gap-2">
           <Field
