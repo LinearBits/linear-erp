@@ -1,10 +1,10 @@
 .DEFAULT_GOAL := help
-.PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-lint backend-arch web-arch ml-arch menu generated arch check
+.PHONY: help backend-native backend-test backend-database backend-test-database backend-vet backend-lint backend-arch web-arch web-test-chrome ml-arch menu generated arch check
 
 ZEN_SENTINEL := backend/bin/zen-go/.prepared.json
 
 help:
-	@echo "make backend-native | backend-vet | backend-lint | backend-test | backend-database | backend-test-database | backend-arch | web-arch | ml-arch | menu | generated | arch | check"
+	@echo "make backend-native | backend-vet | backend-lint | backend-test | backend-database | backend-test-database | backend-arch | web-arch | web-test-chrome | ml-arch | menu | generated | arch | check"
 
 $(ZEN_SENTINEL): backend/go.mod ../linear-bits/backend/scripts/prepare-zen-native.py
 	python3 ../linear-bits/backend/scripts/prepare-zen-native.py backend
@@ -46,6 +46,9 @@ backend-arch: backend-native
 
 web-arch:
 	node scripts/check-arch.mjs
+
+web-test-chrome:
+	cd ../linear-bits/web && npx --no-install vite-node "$(CURDIR)/scripts/check-chrome.mjs" -- $(ERP_CHROME_ROUTES)
 
 ml-arch:
 	python3 ml/services/erp/tests/test_architecture.py
