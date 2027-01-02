@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { PackageCheckIcon, PackageOpenIcon } from 'lucide-react';
 import {
   Btn,
@@ -59,12 +59,12 @@ const STATUS_LABEL: Record<string, string> = {
 export default function ReceiveOrderPage() {
   const companyId = useErpCompanyId();
   const [orderId, setOrderId] = useQueryParam('order', '');
-  const orderSelect = useRef<HTMLSelectElement>(null);
+  const focusAfterReceipt = useRef(false);
   return (
     <ReceiveOrder
       key={JSON.stringify([companyId, orderId])}
       orderId={orderId}
-      orderSelect={orderSelect}
+      focusAfterReceipt={focusAfterReceipt}
       onPick={setOrderId}
     />
   );
@@ -72,16 +72,22 @@ export default function ReceiveOrderPage() {
 
 function ReceiveOrder({
   orderId,
-  orderSelect,
+  focusAfterReceipt,
   onPick,
 }: {
   readonly orderId: string;
-  readonly orderSelect: RefObject<HTMLSelectElement | null>;
+  readonly focusAfterReceipt: RefObject<boolean>;
   readonly onPick: (id: string) => void;
 }) {
   const can = useErpCan();
   const [result, setResult] = useState<ReceiveResult | null>(null);
   const [saving, setSaving] = useState(false);
+  const orderSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (result || saving || !focusAfterReceipt.current) return;
+    focusAfterReceipt.current = false;
+    orderSelect.current?.focus();
+  }, [focusAfterReceipt, result, saving]);
   const [draftDirty, setDraftDirty] = useState(false);
   const onDirtyChange = useCallback((dirty: boolean) => setDraftDirty(dirty), []);
   const { guard, prompt } = useUnsavedChanges(draftDirty && !result, {
@@ -223,9 +229,9 @@ function ReceiveOrder({
             warnings={result.warnings}
             againLabel={receivable ? 'Receive more on this order' : 'Choose another order'}
             onAgain={() => {
+              focusAfterReceipt.current = true;
               if (receivable) setResult(null);
               else pick('');
-              window.requestAnimationFrame(() => orderSelect.current?.focus());
             }}
           />
         ) : orderError && !current ? (
