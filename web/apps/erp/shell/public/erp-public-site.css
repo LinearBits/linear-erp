@@ -7,11 +7,11 @@
 
 .erp-site {
   --erp-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  font-family: 'DM Sans', var(--sans, system-ui), sans-serif;
+  font-family: var(--sans, system-ui), sans-serif;
 }
 
 .erp-site :where(h1, h2, h3, h4) {
-  font-family: 'Outfit', var(--sans, system-ui), sans-serif;
+  font-family: inherit;
 }
 
 /* ── Section Bands & Typography ────────────────────────────────────────── */
