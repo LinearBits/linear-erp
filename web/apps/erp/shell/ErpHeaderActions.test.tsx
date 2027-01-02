@@ -3,6 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ERP_PREFS, updateErpPrefs } from '@erp/hooks/useErpPrefs';
 import { ErpHeaderActions } from './ErpHeaderActions';
 import type { WaitingApprovals } from './waitingApprovals';
 
@@ -20,8 +21,9 @@ vi.mock('@/lib/navigation/appRoute', async (importOriginal) => ({
   navigateToAppUrl,
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({ status: 'ready', selection: { tenantId: 't1', companyId: 'c1' } }),
   useErpCan: () => state.can,
-  useErpBootstrap: () => ({ data: undefined }),
+  useErpBootstrap: () => ({ data: { enabledModules: undefined } }),
 }));
 vi.mock('@erp/hooks/useErpViewerAccess', () => ({
   useErpViewerAccess: () => ({
@@ -70,7 +72,10 @@ beforeEach(() => {
   state.waiting = [];
   navigateToAppUrl.mockClear();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  updateErpPrefs(() => DEFAULT_ERP_PREFS);
+});
 
 describe('ErpHeaderActions', () => {
   it('says how much waits for the viewer and opens the till requests first', () => {
@@ -128,10 +133,64 @@ describe('ErpHeaderActions', () => {
     expect(openMenu()).toEqual(['New orderSales']);
   });
 
+  it('only offers history for the active tenant and permitted screens', () => {
+    state.can = (permission) => permission !== 'products:view';
+    updateErpPrefs((prefs) => ({
+      ...prefs,
+      recents: {
+        t1: [
+          { moduleId: 'catalog', path: '/catalog/products', label: 'Hidden products' },
+          { moduleId: 'sales', path: '/sales/orders', label: 'Orders' },
+        ],
+        t2: [{ moduleId: 'sales', path: '/sales/orders', label: 'Other tenant' }],
+      },
+    }));
+    render(<ErpHeaderActions />);
+    const trigger = screen.getByRole('button', { name: 'Recent screens' });
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'Recent screens' });
+    expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+    const orders = within(menu).getByRole('menuitem', { name: /Orders/ });
+    expect(orders.getAttribute('href')).toBe('/erp/sales/orders');
+    expect(fireEvent.click(orders, { metaKey: true })).toBe(true);
+    expect(navigateToAppUrl).not.toHaveBeenCalled();
+    fireEvent.keyDown(menu, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('opens the calculator on desktop and returns focus on Escape', () => {
+    render(<ErpHeaderActions />);
+    const trigger = screen.getByRole('button', { name: 'Quick calculator' });
+    fireEvent.click(trigger);
+    const calculator = screen.getByRole('dialog', { name: 'Quick calculator' });
+    expect(document.activeElement).toBe(within(calculator).getByLabelText('Amount'));
+    fireEvent.keyDown(calculator, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('lets a phone user return from empty history and open the calculator in the same menu', () => {
+    render(<ErpHeaderActions compact />);
+    const trigger = screen.getByRole('button', { name: 'Workspace actions' });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Recent screens' }));
+    expect(screen.getByRole('status').textContent).toMatch(/this workspace/);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Back to workspace actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Quick calculator' }));
+    const calculator = screen.getByRole('dialog', { name: 'Quick calculator' });
+    fireEvent.click(within(calculator).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Workspace actions' })).toBeTruthy();
+  });
+
   it('shows no New button or shortcuts button to guests', () => {
     state.guest = true;
     render(<ErpHeaderActions />);
     expect(screen.queryByRole('button', { name: 'New' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Recent screens' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Quick calculator' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Keyboard shortcuts' })).toBeNull();
   });
 });

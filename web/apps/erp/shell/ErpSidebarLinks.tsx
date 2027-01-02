@@ -1,6 +1,5 @@
 import { useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import {
-  ClockIcon,
   KeyboardIcon,
   LockIcon,
   PinIcon,
@@ -20,37 +19,19 @@ import {
   SidebarTooltip,
 } from '@linearbits/sdk/ui';
 import { getAdminUrl } from '@/lib/adminUrl';
+import { isPlainLeftClick } from '@/lib/navigation/plainLeftClick';
 import { subscribeAppLocation } from '@/lib/navigation/useAppLocation';
 import { erpModulePath } from '@erp/erpPaths';
 import { hueForCategory } from '@linearbits/sdk';
 import { CHORD_HINT_DELAY_MS, chordHint, ERP_NAV_CHORDS } from '@erp/kit/navChords';
-import {
-  erpPrefsScopeKey,
-  updateErpPrefs,
-  useErpPrefs,
-  withPinToggled,
-} from '@erp/hooks/useErpPrefs';
+import { updateErpPrefs, withPinToggled } from '@erp/hooks/useErpPrefs';
 import { getErpWsConnected, subscribeErpWsStatus } from '@erp/hooks/erpEvents';
-import { useErpBootstrap, useErpCan, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
-import { useErpViewerAccess } from '@erp/hooks/useErpViewerAccess';
+import { useErpBootstrap, useErpCompany, useErpSession } from '@erp/hooks/useErpSession';
 import { useErpCurrentWorkspace } from '@erp/hooks/useErpWorkspaces';
 import { sessionRoleNames } from '@erp/kit/roleAccess';
 import type { ErpModuleMenu } from '@erp/kit/moduleMenu';
-import { isModuleInProductMode } from '@/lib/navigation/productMode';
-import { ERP_MENU, isErpModuleEnabled } from './moduleMenu';
-import {
-  moduleAppRoot,
-  moduleScreens,
-  resolveModuleScreenHref,
-  savedScreenAvailable,
-  savedScreenContext,
-} from './screens';
-
-function normalizePath(path: string): string {
-  const clean = path.split(/[?#]/)[0] ?? '/';
-  if (clean.length > 1 && clean.endsWith('/')) return clean.slice(0, -1);
-  return clean || '/';
-}
+import { normalizePath, useSavedScreens } from './ErpScreenHistory';
+import { moduleAppRoot, moduleScreens, resolveModuleScreenHref } from './screens';
 
 function isHrefActive(currentPath: string, href: string, exact = false): boolean {
   const cur = normalizePath(currentPath);
@@ -131,13 +112,7 @@ export function UnifiedLink({
       aria-current={active ? 'page' : undefined}
       data-context={context && !active ? '' : undefined}
       onClick={(event) => {
-        if (
-          !event.metaKey &&
-          !event.ctrlKey &&
-          !event.shiftKey &&
-          !event.altKey &&
-          event.button === 0
-        ) {
+        if (isPlainLeftClick(event)) {
           event.preventDefault();
           onSelect(href);
         }
@@ -257,29 +232,6 @@ export function LearnSectionSlot({ children }: { readonly children: ReactNode })
   );
 }
 
-const ROOT_ROUTE_PREFIXES = [
-  '/erp',
-  '/learn',
-  '/jobs',
-  '/admin',
-  '/ext',
-  '/plans',
-  '/home',
-  '/profile',
-  '/account',
-];
-
-function resolvePinnedHref(rawPath: string): string {
-  if (!rawPath.startsWith('/')) return rawPath;
-  if (rawPath === '/') return '/erp';
-  if (
-    ROOT_ROUTE_PREFIXES.some((prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`))
-  ) {
-    return rawPath;
-  }
-  return `/erp${rawPath}`;
-}
-
 export function PinnedScreens({
   collapsed,
   showTooltips = collapsed,
@@ -289,29 +241,12 @@ export function PinnedScreens({
   readonly showTooltips?: boolean | undefined;
   readonly onSelect: (href: string) => void;
 }) {
-  const session = useErpSession();
-  const bootstrap = useErpBootstrap();
-  const can = useErpCan();
-  const viewerAccess = useErpViewerAccess();
-  const prefs = useErpPrefs();
-  const enabled = bootstrap.data?.enabledModules;
-  const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
-  const pinned = (prefs.pinned[scopeKey] ?? []).filter((screen) => {
-    const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
-    if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod)) return false;
-    if (!bootstrap.data) return true;
-    const pathname = resolvePinnedHref(screen.path).split(/[?#]/, 1)[0] ?? '';
-    return savedScreenAvailable(mod, pathname, can, enabled, viewerAccess.canViewPage);
-  });
-  if (pinned.length === 0) return null;
+  const { entries, scopeKey } = useSavedScreens('pinned');
+  if (!entries.length) return null;
   return (
-    <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed}>
+    <SidebarGroup label="Pinned" icon={PinIcon} collapsed={collapsed} className="erp-nav-pins">
       <ul className="flex flex-col gap-0.5" aria-label="Pinned screens">
-        {pinned.map((screen) => {
-          const module = ERP_MENU.find((m) => m.id === screen.moduleId);
-          if (!module) return null;
-          const href = resolvePinnedHref(screen.path);
-          const context = savedScreenContext(screen, pinned, module.title);
+        {entries.map(({ screen, module, href, context, icon }) => {
           const label = context ? `${screen.label} · ${context}` : screen.label;
           return (
             <li key={screen.path} className="erp-rail__pinned-row group/pin relative">
@@ -325,7 +260,7 @@ export function PinnedScreens({
                   collapsed={collapsed}
                   className={collapsed ? undefined : 'pe-7'}
                 >
-                  <SidebarRowIcon icon={module.icon} />
+                  <SidebarRowIcon icon={icon} />
                   {collapsed ? (
                     <span className="sr-only">{label}</span>
                   ) : context ? (
@@ -352,81 +287,6 @@ export function PinnedScreens({
                   <XIcon aria-hidden="true" className="size-3" />
                 </button>
               )}
-            </li>
-          );
-        })}
-      </ul>
-    </SidebarGroup>
-  );
-}
-
-export function RecentScreens({
-  collapsed,
-  showTooltips = collapsed,
-  onSelect,
-}: {
-  readonly collapsed: boolean;
-  readonly showTooltips?: boolean | undefined;
-  readonly onSelect: (href: string) => void;
-}) {
-  const session = useErpSession();
-  const bootstrap = useErpBootstrap();
-  const can = useErpCan();
-  const viewerAccess = useErpViewerAccess();
-  const prefs = useErpPrefs();
-  const currentPath = useSyncExternalStore(
-    subscribeAppLocation,
-    () => normalizePath(window.location.pathname),
-    () => '/',
-  );
-  if (collapsed) return null;
-  const enabled = bootstrap.data?.enabledModules;
-  const scopeKey = erpPrefsScopeKey(session.status === 'ready' ? session.selection.tenantId : null);
-  const pinnedHrefs = new Set(
-    (prefs.pinned[scopeKey] ?? []).map((screen) => normalizePath(resolvePinnedHref(screen.path))),
-  );
-  const seenHrefs = new Set<string>();
-  const recents = (prefs.recents[scopeKey] ?? [])
-    .filter((screen) => {
-      const href = normalizePath(resolvePinnedHref(screen.path));
-      if (pinnedHrefs.has(href) || seenHrefs.has(href) || href === currentPath) return false;
-      const mod = ERP_MENU.find((m) => m.id === screen.moduleId && isModuleInProductMode(m, 'erp'));
-      if (!mod || !isErpModuleEnabled(mod, enabled) || !viewerAccess.canViewModule(mod))
-        return false;
-      if (!bootstrap.data) {
-        seenHrefs.add(href);
-        return true;
-      }
-      const allowed = savedScreenAvailable(mod, href, can, enabled, viewerAccess.canViewPage);
-      if (allowed) seenHrefs.add(href);
-      return allowed;
-    })
-    .slice(0, 4);
-  if (recents.length === 0) return null;
-
-  return (
-    <SidebarGroup label="Recent" icon={ClockIcon} collapsed={false}>
-      <ul className="flex flex-col gap-0.5" aria-label="Recent screens">
-        {recents.map((screen) => {
-          const module = ERP_MENU.find((m) => m.id === screen.moduleId);
-          if (!module) return null;
-          const href = resolvePinnedHref(screen.path);
-          const context = savedScreenContext(screen, recents, module.title);
-          const label = context ? `${screen.label} · ${context}` : screen.label;
-          return (
-            <li key={screen.path}>
-              <SidebarTooltip label={label} enabled={showTooltips}>
-                <UnifiedLink
-                  href={href}
-                  exact
-                  hue={hueForCategory(module.category)}
-                  title={context ? label : undefined}
-                  onSelect={onSelect}
-                >
-                  <SidebarRowIcon icon={module.icon} />
-                  <span className="min-w-0 flex-1 truncate">{screen.label}</span>
-                </UnifiedLink>
-              </SidebarTooltip>
             </li>
           );
         })}

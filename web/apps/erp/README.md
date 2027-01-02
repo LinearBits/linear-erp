@@ -38,12 +38,19 @@ scoped to the ERP product suite. Signed-in business workspace home opens at `/er
 Tech Prep workspaces mount at `/learn` and `/jobs` (leaving the workspace sidebar focused on
 `TechPrepRail` outside `/erp/*`).
 
-The ERP rail keeps the screen filter, collapse-all toggle, pinned screens, and module tree
-together. The header owns the `[Workspace ▾] / [Company ▾ (>1)] / Module` breadcrumb pickers
-(`ErpHeaderContext` via `AppHeaderContextPortal`), the 9-dots launcher, record creation (`+ New`),
-and waiting approvals (`ErpHeaderActions`). On phones the 9-dots launcher and company picker move
-into the drawer top, and keyboard shortcuts live inside the footer Help (`?`) popover across both
-desktop and mobile.
+The ERP rail keeps pinned screens above the app tree. With focus enabled, the open app comes
+first. Select an app name to visit it or its arrow to preview its screens in place. Named groups
+and **Records** fold independently and show the number of visible destinations. The screen filter
+searches across accessible apps, including folded categories. Use the arrow keys to move through
+matches, Enter to open one and Escape to clear the filter.
+
+The header owns the workspace and company pickers, active screen and pin control
+(`ErpHeaderContext` via `AppHeaderContextPortal`), the launcher, record creation and approvals.
+**Recent screens** lists accessible screens in this workspace, excluding the current screen and
+pins. **Quick calculator** applies a discount before tax, rounds each step to two decimal places
+and lets you copy the total. Closing the calculator clears the entries. Below 1024px, both tools
+are in **Workspace actions** alongside creation and approvals. On phones the launcher and company
+picker move into the drawer. Keyboard shortcuts live in the footer Help popover.
 
 ## Session
 

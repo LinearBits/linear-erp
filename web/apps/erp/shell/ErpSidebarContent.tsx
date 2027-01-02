@@ -1,10 +1,16 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronsDownUpIcon, ChevronsUpDownIcon, HomeIcon, ServerCogIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ChevronsDownUpIcon,
+  ChevronsUpDownIcon,
+  HomeIcon,
+  SearchXIcon,
+  ServerCogIcon,
+} from 'lucide-react';
 import {
   chromeText,
   cn,
   focusRing,
-  RADIUS_CTRL,
   SidebarControlMenu,
   SidebarFrame,
   SidebarGroup,
@@ -34,24 +40,98 @@ import {
   moduleScreens,
   opensOutsideErp,
   searchScreens,
+  type ErpScreenEntry,
 } from './screens';
 import {
   ErpRailPulse,
   isModuleOpen,
   ModuleLink,
   PinnedScreens,
-  RAIL_SUBLIST,
   RailLink,
-  RecentScreens,
   UnifiedLink,
 } from './ErpSidebarLinks';
 
-/**
- * Shared Unified left rail: renders TechPrepRail on Learn/Jobs routes and the
- * compact ERP business suite rail on `/erp/*` workspaces, both unified with
- * Supabase-style hairline grouping, instant collapsed tooltips, and bottom
- * Sidebar Control (`PanelLeftDashed`) + Help (`?`) footer.
- */
+function ScreenGroup({
+  label,
+  count,
+  children,
+}: {
+  readonly label: string;
+  readonly count: number;
+  readonly children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(true);
+  return (
+    <li>
+      <button
+        tabIndex={0}
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className={cn(focusRing, 'erp-nav-caption erp-nav-section')}
+      >
+        <span className="truncate">{label}</span>
+        <span aria-hidden="true" className="ms-auto font-normal tabular-nums">
+          {count}
+        </span>
+        <ChevronDownIcon
+          aria-hidden="true"
+          className={cn(
+            'size-3 shrink-0 motion-safe:transition-transform',
+            !expanded && '-rotate-90 rtl:rotate-90',
+          )}
+        />
+      </button>
+      {expanded && <ul aria-label={label}>{children}</ul>}
+    </li>
+  );
+}
+
+function ScreenRows({
+  screens,
+  onSelect,
+}: {
+  readonly screens: readonly ErpScreenEntry[];
+  readonly onSelect: (href: string) => void;
+}) {
+  const sections = groupScreenEntries(screens);
+  if (sections.length === 1 && !sections[0]?.group) {
+    const firstRecord = screens.findIndex((entry) => entry.surface);
+    if (firstRecord > 0) {
+      sections[0] = { items: screens.slice(0, firstRecord) };
+      sections.push({ group: 'Records', items: screens.slice(firstRecord) });
+    }
+  }
+  return (
+    <ul className="erp-nav-screens">
+      {sections.map(({ group, items }) => {
+        const rows = items.map((entry) => (
+          <li key={entry.href}>
+            <UnifiedLink
+              href={entry.href}
+              exact={entry.href === '/jobs' || entry.href === '/learn'}
+              nested
+              hue={entry.hue}
+              title={entry.label}
+              onSelect={onSelect}
+            >
+              {entry.page?.icon && <SidebarRowIcon icon={entry.page.icon} />}
+              <span className="min-w-0 truncate">{entry.label}</span>
+            </UnifiedLink>
+          </li>
+        ));
+        return group ? (
+          <ScreenGroup key={group} label={group} count={items.length}>
+            {rows}
+          </ScreenGroup>
+        ) : (
+          rows
+        );
+      })}
+    </ul>
+  );
+}
+
 export function ErpSidebarContent({
   collapsed,
   showTooltips = collapsed,
@@ -85,6 +165,7 @@ export function ErpSidebarContent({
   const prefs = useErpPrefs();
   const [query, setQuery] = useState('');
   const [revealedFor, setRevealedFor] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ path: string; id: string | null } | null>(null);
   const othersId = useId();
   const navRef = useRef<HTMLElement>(null);
   const { searchProps, onResultKeyDown } = useRailSearch(navRef, query, setQuery);
@@ -97,6 +178,7 @@ export function ErpSidebarContent({
 
   const handleSelect = (href: string) => {
     setQuery('');
+    setPreview(null);
     onNavigate?.();
     if (navigateTo) {
       navigateTo(href);
@@ -202,91 +284,83 @@ export function ErpSidebarContent({
     );
   }
 
+  const renderModule = (module: (typeof visible)[number]) => {
+    const open = moduleOpen(module);
+    const screens =
+      !collapsed && module.id !== 'settings'
+        ? guestSafe(moduleScreens(module, can, enabled, viewerAccess.canViewPage))
+        : [];
+    const expanded =
+      screens.length > 0 && (preview?.path === currentPath ? preview.id === module.id : open);
+    const label = (expanded ? 'Collapse ' : 'Expand ') + module.title + ' screens';
+    return (
+      <li key={module.id} data-erp-hue={hueForCategory(module.category)} className="erp-nav-app">
+        <div className="erp-nav-app-row" data-open={open || undefined}>
+          <ModuleLink
+            module={module}
+            collapsed={collapsed}
+            showTooltips={showTooltips}
+            open={open}
+            hasChildren={expanded}
+            onSelect={handleSelect}
+          />
+          {screens.length > 0 && (
+            <button
+              type="button"
+              tabIndex={0}
+              aria-label={label}
+              title={label}
+              aria-expanded={expanded}
+              className={cn(focusRing, 'erp-nav-disclosure')}
+              onClick={() => setPreview({ path: currentPath, id: expanded ? null : module.id })}
+            >
+              <ChevronDownIcon
+                aria-hidden="true"
+                className={cn(
+                  'size-3.5 motion-safe:transition-transform',
+                  !expanded && '-rotate-90 rtl:rotate-90',
+                )}
+              />
+            </button>
+          )}
+        </div>
+        {expanded && <ScreenRows key={currentPath} screens={screens} onSelect={handleSelect} />}
+      </li>
+    );
+  };
+
   const renderGroup = (group: (typeof groups)[number]) => {
     const folded = !collapsed && prefs.foldedCategories.includes(group.category);
+    const current =
+      !collapsed && group.category === openCategory ? group.modules.find(moduleOpen) : undefined;
+    const rest = group.modules.filter((module) => module !== current);
     return (
-      <SidebarGroup
-        key={group.category}
-        label={group.category}
-        data-erp-hue={hueForCategory(group.category)}
-        collapsed={collapsed}
-        folded={folded}
-        onToggle={() => updateErpPrefs((p) => withFoldToggled(p, group.category))}
-      >
-        <ul className="flex flex-col gap-0.5">
-          {group.modules.map((module) => {
-            const open = moduleOpen(module);
-            const children =
-              open && !collapsed && module.id !== 'settings'
-                ? guestSafe(moduleScreens(module, can, enabled, viewerAccess.canViewPage))
-                : [];
-            return (
-              <li key={module.id}>
-                <ModuleLink
-                  module={module}
-                  collapsed={collapsed}
-                  showTooltips={showTooltips}
-                  open={open}
-                  hasChildren={children.length > 0}
-                  onSelect={handleSelect}
-                />
-                {children.length > 0 && (
-                  <ul className={RAIL_SUBLIST}>
-                    {groupScreenEntries(children).map((section, idx) =>
-                      section.group ? (
-                        <li key={section.group} className={idx === 0 ? undefined : 'pt-1.5'}>
-                          <div
-                            className={cn(
-                              chromeText.xs,
-                              'px-2 pb-0.5 text-[12px] font-semibold tracking-wider text-ink3 uppercase',
-                            )}
-                          >
-                            {section.group}
-                          </div>
-                          <ul aria-label={section.group} className="flex flex-col gap-0.5">
-                            {section.items.map((link) => (
-                              <li key={link.href}>
-                                <UnifiedLink
-                                  href={link.href}
-                                  exact={link.href === '/jobs' || link.href === '/learn'}
-                                  nested
-                                  hue={hueForCategory(group.category)}
-                                  onSelect={handleSelect}
-                                >
-                                  <span className="truncate">{link.label}</span>
-                                </UnifiedLink>
-                              </li>
-                            ))}
-                          </ul>
-                        </li>
-                      ) : (
-                        section.items.map((link) => (
-                          <li key={link.href}>
-                            <UnifiedLink
-                              href={link.href}
-                              exact={link.href === '/jobs' || link.href === '/learn'}
-                              nested
-                              hue={hueForCategory(group.category)}
-                              onSelect={handleSelect}
-                            >
-                              <span className="truncate">{link.label}</span>
-                            </UnifiedLink>
-                          </li>
-                        ))
-                      ),
-                    )}
-                  </ul>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </SidebarGroup>
+      <div key={group.category} className="erp-nav-category">
+        {current && <ul className="erp-nav-current">{renderModule(current)}</ul>}
+        {rest.length > 0 && (
+          <SidebarGroup
+            label={current ? `More in ${group.category}` : group.category}
+            data-erp-hue={hueForCategory(group.category)}
+            collapsed={collapsed}
+            folded={folded}
+            onToggle={() => updateErpPrefs((p) => withFoldToggled(p, group.category))}
+          >
+            <ul className="flex flex-col gap-0.5">{rest.map(renderModule)}</ul>
+          </SidebarGroup>
+        )}
+      </div>
     );
   };
 
   const allCategories = groups.map((g) => g.category);
   const allFolded = allCategories.every((c) => prefs.foldedCategories.includes(c));
+  const toggleAll = () => {
+    setPreview(allFolded ? null : { path: currentPath, id: null });
+    updateErpPrefs((p) => ({
+      ...p,
+      foldedCategories: allFolded ? [] : allCategories,
+    }));
+  };
 
   return (
     <SidebarFrame
@@ -295,26 +369,17 @@ export function ErpSidebarContent({
       navRef={navRef}
       tools={
         !collapsed && (
-          <div className="flex items-center gap-1">
+          <div className="erp-nav-tools">
             <RailSearch {...searchProps} label="Find a screen" placeholder="Filter screens…" />
-            {groups.length > 1 && (
+            {!needle && groups.length > 1 && (
               <button
                 tabIndex={0}
                 type="button"
                 aria-pressed={allFolded}
-                onClick={() =>
-                  updateErpPrefs((p) => ({
-                    ...p,
-                    foldedCategories: allFolded ? [] : allCategories,
-                  }))
-                }
+                onClick={toggleAll}
                 aria-label={allFolded ? 'Expand all app categories' : 'Collapse all app categories'}
                 title={allFolded ? 'Expand all categories' : 'Collapse all categories'}
-                className={cn(
-                  focusRing,
-                  RADIUS_CTRL,
-                  'grid size-8 shrink-0 place-items-center border border-border-control bg-field text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-100 hover:text-ink pointer-coarse:size-11',
-                )}
+                className={cn(focusRing, 'erp-nav-toggle')}
               >
                 {allFolded ? (
                   <ChevronsUpDownIcon aria-hidden="true" className="size-3.5" />
@@ -346,87 +411,112 @@ export function ErpSidebarContent({
         </>
       }
     >
-      {needle ? (
-        matches.length ? (
-          <ul
-            className="flex flex-col gap-0.5"
-            aria-label="Matching screens"
-            onKeyDown={onResultKeyDown}
-          >
-            {matches.map((match) => {
-              return (
-                <li key={`${match.to}:${match.href}`}>
-                  <UnifiedLink href={match.href} hue={match.hue} onSelect={handleSelect}>
-                    <SidebarRowIcon icon={match.module.icon} />
-                    <span className="min-w-0 flex-1 truncate">{match.label}</span>
-                    <span className={cn(chromeText.xs, 'max-w-[42%] shrink-0 truncate text-ink3')}>
-                      {match.label === match.module.title
-                        ? match.module.category
-                        : match.module.title}
-                    </span>
-                  </UnifiedLink>
-                </li>
-              );
-            })}
-          </ul>
+      <div className="erp-nav" data-compact={collapsed || undefined}>
+        {needle ? (
+          matches.length ? (
+            <>
+              <p role="status" className="erp-nav-caption">
+                {matches.length} {matches.length === 1 ? 'match' : 'matches'}
+              </p>
+              <ul
+                className="erp-nav-matches flex flex-col gap-0.5"
+                aria-label="Matching screens"
+                onKeyDown={onResultKeyDown}
+              >
+                {matches.map((match) => {
+                  return (
+                    <li key={`${match.to}:${match.href}`}>
+                      <UnifiedLink
+                        href={match.href}
+                        hue={match.hue}
+                        onSelect={handleSelect}
+                        title={match.label}
+                      >
+                        <SidebarRowIcon icon={match.page?.icon ?? match.module.icon} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium text-ink">{match.label}</span>
+                          <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
+                            {match.label === match.module.title
+                              ? match.module.category
+                              : match.module.title}
+                          </span>
+                        </span>
+                      </UnifiedLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : (
+            <p
+              role="status"
+              className={cn(chromeText.xs, 'px-2 py-6 text-center wrap-anywhere text-ink2')}
+            >
+              <SearchXIcon aria-hidden="true" className="mx-auto mb-2 size-5 text-ink3" />
+              No screen matches “{query.trim()}”.
+              <button
+                type="button"
+                tabIndex={0}
+                className={cn(
+                  focusRing,
+                  'mx-auto mt-1 block p-2 font-medium text-accent-text hover:underline',
+                )}
+                onClick={searchProps.clear}
+              >
+                Clear search
+              </button>
+            </p>
+          )
         ) : (
-          <p role="status" className={cn(chromeText.xs, 'break-words px-2 py-3 text-ink3')}>
-            No screen matches “{query.trim()}”.
-          </p>
-        )
-      ) : (
-        <>
-          <RailLink
-            label="Home"
-            icon={HomeIcon}
-            chord="h"
-            href={ERP_PATHS.workspace}
-            alias={ERP_PATHS.home}
-            exact
-            hue="indigo"
-            collapsed={collapsed}
-            showTooltips={showTooltips}
-            onSelect={handleSelect}
-          />
-          {!isGuest && directory.data?.canLaunchPlatformAdmin === true && (
-            <RailLink
-              label="Platform Admin"
-              icon={ServerCogIcon}
-              href={platformAdminUrl()}
-              hue="amber"
+          <>
+            <div className="erp-nav-shortcuts">
+              <RailLink
+                label="Home"
+                icon={HomeIcon}
+                chord="h"
+                href={ERP_PATHS.workspace}
+                alias={ERP_PATHS.home}
+                exact
+                hue="indigo"
+                collapsed={collapsed}
+                showTooltips={showTooltips}
+                onSelect={handleSelect}
+              />
+              {!isGuest && directory.data?.canLaunchPlatformAdmin === true && (
+                <RailLink
+                  label="Platform Admin"
+                  icon={ServerCogIcon}
+                  href={platformAdminUrl()}
+                  hue="amber"
+                  collapsed={collapsed}
+                  showTooltips={showTooltips}
+                  onSelect={handleSelect}
+                />
+              )}
+            </div>
+            <PinnedScreens
               collapsed={collapsed}
               showTooltips={showTooltips}
               onSelect={handleSelect}
             />
-          )}
-          <PinnedScreens
-            collapsed={collapsed}
-            showTooltips={showTooltips}
-            onSelect={handleSelect}
-          />
-          <RecentScreens
-            collapsed={collapsed}
-            showTooltips={showTooltips}
-            onSelect={handleSelect}
-          />
-
-          {focus.primary.map(renderGroup)}
-          {focus.others.length > 0 && (
-            <>
-              <OtherAppsToggle
-                collapsed={collapsed}
-                expanded={revealed}
-                count={focus.hiddenApps}
-                controls={othersId}
-                onToggle={() => setRevealedFor(revealed ? null : openCategory)}
-              />
-              <div id={othersId} hidden={!revealed}>
-                {revealed && focus.others.map(renderGroup)}
-              </div>
-            </>
-          )}
-        </>
-      )}
+            {focus.primary.map(renderGroup)}
+            {focus.others.length > 0 && (
+              <>
+                <OtherAppsToggle
+                  collapsed={collapsed}
+                  expanded={revealed}
+                  count={focus.hiddenApps}
+                  controls={othersId}
+                  onToggle={() => setRevealedFor(revealed ? null : openCategory)}
+                />
+                <div id={othersId} hidden={!revealed}>
+                  {revealed && focus.others.map(renderGroup)}
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
     </SidebarFrame>
   );
 }
