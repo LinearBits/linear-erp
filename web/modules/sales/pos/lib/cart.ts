@@ -120,8 +120,9 @@ export function duplicateCartLine(lines: readonly CartLine[], key: string): read
   const target = lines.find((l) => l.key === key);
   if (!target || target.giftCard || target.appointmentId || target.tracks === 'serial') return lines;
   if (target.isCustom) {
+    const { firedQuantity: _fired, picks: _picks, ...rest } = target;
     const clone: CartLine = {
-      ...target,
+      ...rest,
       key: `custom:${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       quantity: 1,
     };

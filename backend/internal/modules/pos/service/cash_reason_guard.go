@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/pluginkit"
+	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
 // cashReason is a catalog label for a drawer movement. It stores no amount.
@@ -56,7 +57,11 @@ func rejectDuplicateCashReason(ctx context.Context, svc *crud.BaseService[cashRe
 		return nil
 	}
 	filters := map[string]any{}
-	if companyID := strings.TrimSpace(crud.Stringify(data["company_id"])); companyID != "" {
+	companyID := strings.TrimSpace(crud.Stringify(data["company_id"]))
+	if companyID == "" {
+		companyID = tenant.FromContext(ctx).CompanyID
+	}
+	if companyID != "" {
 		filters["company_id"] = companyID
 	}
 	rows, _, err := svc.List(ctx, filters, cashReasonListLimit, 0)
@@ -98,6 +103,12 @@ func normalizeCashReasonUpdate(_ context.Context, _ string, data map[string]any)
 		return apperr.Validation("cash reason data is required")
 	}
 	if err := rejectCashReasonMoney(data); err != nil {
+		return err
+	}
+	if err := entityplugin.RequireTrimmedStrings(data, []entityplugin.TrimmedStringRule{
+		{Field: "label", Message: "label is required"},
+		{Field: "reason_type", Message: "reason_type is required"},
+	}, true); err != nil {
 		return err
 	}
 	if err := normalizeCashReasonType(data, false); err != nil {

@@ -97,6 +97,8 @@ export function ShiftPulsePill({
         type="button"
         onClick={() => {
           summary.reload();
+          setEditingLimit(false);
+          setLimitDraft('');
           setOpen(true);
         }}
         title={
@@ -130,7 +132,11 @@ export function ShiftPulsePill({
       {open && (
         <ErpDialog
           open
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            setEditingLimit(false);
+            setLimitDraft('');
+          }}
           size="medium"
           hue="emerald"
           title="Shift pulse & drawer health"

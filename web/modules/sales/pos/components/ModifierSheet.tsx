@@ -78,9 +78,11 @@ export function ModifierSheet({
         setError(`"${grp.name}" requires at least ${minReq} selection${minReq === 1 ? '' : 's'}.`);
         return;
       }
-      if (grp.max_select !== null && grp.max_select > 0 && count > grp.max_select) {
+      const maxAllowed =
+        grp.selection_mode === 'single' ? 1 : (grp.max_select ?? 0);
+      if (maxAllowed > 0 && count > maxAllowed) {
         setError(
-          `"${grp.name}" allows at most ${grp.max_select} selection${grp.max_select === 1 ? '' : 's'}.`,
+          `"${grp.name}" allows at most ${maxAllowed} selection${maxAllowed === 1 ? '' : 's'}.`,
         );
         return;
       }
@@ -98,7 +100,12 @@ export function ModifierSheet({
       setError('Enter an open price above zero, or leave it empty.');
       return;
     }
-    const nextSeat = Math.max(1, Math.floor(Number(seat) || 1));
+    const seatNum = Number(seat.trim());
+    if (!Number.isInteger(seatNum) || seatNum < 1) {
+      setError('Enter a seat number of 1 or more.');
+      return;
+    }
+    const nextSeat = seatNum;
     const nextNotes = kitchenNotes.trim() || undefined;
     const nextMods = selectedMods.length > 0 ? selectedMods : undefined;
     const nextOpen = parsedOpen !== null && parsedOpen > 0 ? parsedOpen : undefined;

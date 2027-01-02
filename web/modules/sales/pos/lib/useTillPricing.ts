@@ -203,16 +203,6 @@ export function useTillPricing({
     return saved.includes(undefined) ? [] : saved.map((price) => ({ final_price: price }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offlinePrices, prices.data, catalogLines, customerId, registerId, priceCurrency]);
-  const reads = [prices, rates, registerContext];
-  const readsRef = useRef(reads);
-  readsRef.current = reads;
-  useEffect(() => {
-    const again = () => {
-      for (const read of readsRef.current) if (read.error) read.reload();
-    };
-    window.addEventListener('online', again);
-    return () => window.removeEventListener('online', again);
-  }, []);
 
   const taxRates: SaleTaxRates | undefined = rates.data;
   const currency = taxRates?.currency || companyCurrency || '';
@@ -403,6 +393,16 @@ export function useTillPricing({
   });
 
   const promoDiscount = promos.data?.totalDiscount ?? 0;
+  const reads = [prices, rates, registerContext, tenders, promos];
+  const readsRef = useRef(reads);
+  readsRef.current = reads;
+  useEffect(() => {
+    const again = () => {
+      for (const read of readsRef.current) if (read.error) read.reload();
+    };
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, []);
   /** Per cart line, the promotions the server places on it (none for a gift card). */
   const promoLines = useMemo(() => {
     const shares = promos.data?.lineDiscounts ?? [];

@@ -767,4 +767,36 @@ describe('CloseTillSheet', () => {
     expect(fireEvent.keyDown(first, { key: 'Enter' })).toBe(false);
     expect(document.activeElement).toBe(second);
   });
+
+  it('switches away from an online-only payment method when the till goes offline', () => {
+    const props = {
+      total: 20,
+      currency: 'USD',
+      decimals: 2,
+      hasCustomer: true,
+      loyalty: { points: 500, tier: 'Gold', rate: 0.02 },
+      accepted: {
+        cash: true,
+        card: true,
+        mobileMoney: false,
+        giftCard: true,
+        loyalty: true,
+        storeCredit: false,
+        onAccount: false,
+        layaway: false,
+      },
+      initialMethod: 'gift_card' as const,
+      receipt: null,
+      error: null,
+      busy: false,
+      onPay: vi.fn(),
+      onClose: vi.fn(),
+      onNewSale: vi.fn(),
+    };
+    const { rerender } = render(<PaymentSheet {...props} online />);
+    expect(screen.getByRole('textbox', { name: 'Card number' })).toBeTruthy();
+    rerender(<PaymentSheet {...props} online={false} />);
+    expect(screen.queryByRole('textbox', { name: 'Card number' })).toBeNull();
+    expect(screen.getByRole('textbox', { name: /Cash received/ })).toBeTruthy();
+  });
 });

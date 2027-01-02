@@ -73,6 +73,6 @@ const frequentProductsSQL = `
 		SELECT row_to_json(t), (SELECT COUNT(*) FROM sellable) FROM (
 			SELECT id, name, sku, barcode, selling_price, images, tax_rate, tax_category
 			FROM sellable
-			ORDER BY click_count DESC
+			ORDER BY click_count DESC, id ASC
 			LIMIT $3 OFFSET $4
 		) t`

@@ -161,6 +161,11 @@ export function PaymentSheet({
   const [method, setMethod] = useState<Method>(
     usable.find((m) => m.value === initialMethod)?.value ?? usable[0]?.value ?? 'gift_card',
   );
+  useEffect(() => {
+    if (usable.length > 0 && !usable.some((m) => m.value === method)) {
+      setMethod(usable[0]!.value);
+    }
+  }, [usable, method]);
   const sayMethod = useEffectEvent(() => onMethod?.(method));
   useEffect(() => sayMethod(), [method]);
   const [entries, setEntries] = useState<readonly TenderEntry[]>(() =>

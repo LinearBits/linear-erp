@@ -251,6 +251,7 @@ export function useCheckout({
     const have = heldRef.current;
     if (
       have &&
+      have.need.action === need.action &&
       have.need.resourceId === need.resourceId &&
       have.need.amount === need.amount &&
       Date.now() - have.at < HELD_APPROVAL_MS

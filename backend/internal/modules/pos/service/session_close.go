@@ -219,7 +219,7 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 			// missing or does not verify (their own PIN, a stale token).
 			if tok := strings.TrimSpace(in.forceApprovalToken); tok != "" {
 				if differenceNeedsApproval {
-					if _, verr := approval.VerifyFor(txCtx, tok, current.TenantID, current.CompanyID, forceBinding, time.Now()); errors.Is(verr, approval.ErrBinding) {
+					if _, verr := approval.VerifyFor(txCtx, tok, current.TenantID, current.CompanyID, forceBinding, now); errors.Is(verr, approval.ErrBinding) {
 						return forceCloseVarianceApprovalRequired(sessionID, *forceBinding.Amount)
 					}
 				}
@@ -270,8 +270,8 @@ func (s *DefaultService) closeSession(ctx context.Context, sessionID string, in 
 		}
 		if res.warning != "" {
 			notes := prevNotes
-			if closeNote != "" {
-				notes = conv.AsString(updates["notes"])
+			if existing, ok := updates["notes"]; ok {
+				notes = conv.AsString(existing)
 			}
 			updates["notes"] = strings.TrimSpace(notes + "\nWarning at the close: " + res.warning)
 		}
