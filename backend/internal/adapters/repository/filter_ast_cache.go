@@ -213,6 +213,12 @@ func cloneArgs(args []any) []any {
 // the list without its filter.
 func (r *PostgresEntityRepository) checkJSONPathFilterColumns(ctx context.Context, table string, filters map[string]any) error {
 	for key := range filters {
+		if col, _, isDot := parseJSONDotPathFilter(key); isDot {
+			if exists, known := r.columnExists(ctx, table, col); known && !exists {
+				return apperr.BadRequest("invalid json path filter: " + key)
+			}
+			continue
+		}
 		column, _, isPath := strings.Cut(key, "->>")
 		if !isPath || !safeColumn.MatchString(column) {
 			continue

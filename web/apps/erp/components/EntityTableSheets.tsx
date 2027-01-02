@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
 import { Btn, chromeText, cn, Field, TextArea, TextConfirmDialog } from '@linearbits/sdk/ui';
 import {
@@ -175,10 +175,14 @@ export function EntityTableSheets({
   };
 
   const isCreateForm = sheet.kind === 'form' && !sheet.record && !sheet.seed;
+  const activeTemplateId = sheet.kind === 'form' ? sheet.templateId : undefined;
   const [railTemplatePick, setRailTemplatePick] = useState<{
     readonly id: string;
     readonly nonce: number;
   } | null>(null);
+  useEffect(() => {
+    setRailTemplatePick(null);
+  }, [sheet.kind, isCreateForm, activeTemplateId]);
 
   return (
     <>

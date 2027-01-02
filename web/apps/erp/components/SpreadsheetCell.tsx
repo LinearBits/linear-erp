@@ -20,6 +20,7 @@ const INLINE_EDIT_TYPES = new Set([
   'money',
   'email',
   'phone',
+  'enum',
   'select',
   'status',
   'boolean',
@@ -36,6 +37,7 @@ export function canInlineEditField(
   if (typeof record.id !== 'string' || !record.id) return false;
   if (field.key === 'id' || field.readOnly) return false;
   if (!INLINE_EDIT_TYPES.has(field.type)) return false;
+  if (field.type === 'enum' && (field.options?.length ?? 0) === 0) return false;
   if (isRecordLocked(surface, record)) return false;
   return isFieldEditable(surface, field, record);
 }
@@ -310,7 +312,10 @@ const EditableSpreadsheetCell = memo(function EditableSpreadsheetCell({
     const controlCls =
       'w-full min-w-[5rem] rounded-[var(--radius-sm)] border border-[var(--eh-line,var(--accent))] bg-panel px-1.5 py-0.5 text-sm text-ink focus:outline-none';
     const fieldType: string = field.type;
-    if (fieldType === 'select' || fieldType === 'status') {
+    if (fieldType === 'enum' || fieldType === 'select' || fieldType === 'status') {
+      const hasCurrent = (field.options ?? []).some(
+        (o) => (o.selectable !== false || o.value === draft) && o.value === draft,
+      );
       return (
         <select
           ref={(el) => {
@@ -325,6 +330,7 @@ const EditableSpreadsheetCell = memo(function EditableSpreadsheetCell({
           onBlur={() => void commit()}
           onKeyDown={onInputKeyDown}
         >
+          {!hasCurrent && draft !== '' && <option value={draft}>{draft}</option>}
           {(field.options ?? [])
             .filter((o) => o.selectable !== false || o.value === draft)
             .map((opt) => (

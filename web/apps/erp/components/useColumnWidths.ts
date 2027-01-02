@@ -63,6 +63,9 @@ export function useColumnWidths(
       }
       if (!th.matches('.sticky, .erp-col-pinned')) th.classList.add('relative');
 
+      const rtl = typeof getComputedStyle === 'function' && getComputedStyle(th).direction === 'rtl';
+      const dir = rtl ? -1 : 1;
+
       const handle = document.createElement('span');
       handle.setAttribute('role', 'separator');
       handle.setAttribute('aria-orientation', 'vertical');
@@ -70,31 +73,42 @@ export function useColumnWidths(
       handle.setAttribute('tabindex', '0');
       handle.dataset.colResize = key;
       handle.className =
-        'absolute top-0 right-0 h-full w-2 cursor-col-resize select-none opacity-0 hover:opacity-100 focus:opacity-100 focus:outline-none';
-      handle.style.background =
-        'linear-gradient(to left, var(--eh-line, var(--edge2)) 2px, transparent 2px)';
+        'absolute top-0 end-0 h-full w-2 cursor-col-resize select-none opacity-0 hover:opacity-100 focus:opacity-100 focus:outline-none';
+      handle.style.background = `linear-gradient(${rtl ? 'to right' : 'to left'}, var(--eh-line, var(--edge2)) 2px, transparent 2px)`;
 
+      let cancelActiveDrag: (() => void) | null = null;
       const onPointerDown = (event: PointerEvent) => {
         event.preventDefault();
         event.stopPropagation();
+        cancelActiveDrag?.();
         const startX = event.clientX;
         const startW = th.getBoundingClientRect().width;
         let currentW = startW;
         const onMove = (moveEv: PointerEvent) => {
           currentW = Math.max(
             MIN_WIDTH,
-            Math.min(MAX_WIDTH, Math.round(startW + (moveEv.clientX - startX))),
+            Math.min(MAX_WIDTH, Math.round(startW + (moveEv.clientX - startX) * dir)),
           );
           th.style.width = `${currentW}px`;
           th.style.minWidth = `${currentW}px`;
         };
-        const onUp = () => {
+        const stopDrag = () => {
           window.removeEventListener('pointermove', onMove);
           window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onCancel);
+          cancelActiveDrag = null;
+        };
+        const onUp = () => {
+          stopDrag();
           save(key, currentW);
         };
+        const onCancel = () => {
+          stopDrag();
+        };
+        cancelActiveDrag = stopDrag;
         window.addEventListener('pointermove', onMove);
         window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onCancel);
       };
 
       const onDoubleClick = (event: MouseEvent) => {
@@ -107,7 +121,7 @@ export function useColumnWidths(
         event.preventDefault();
         event.stopPropagation();
         const base = stored ?? Math.round(th.getBoundingClientRect().width);
-        const delta = event.key === 'ArrowRight' ? 16 : -16;
+        const delta = (event.key === 'ArrowRight' ? 16 : -16) * dir;
         save(key, base + delta);
       };
 
@@ -117,6 +131,7 @@ export function useColumnWidths(
       th.appendChild(handle);
 
       cleanups.push(() => {
+        cancelActiveDrag?.();
         handle.removeEventListener('pointerdown', onPointerDown);
         handle.removeEventListener('dblclick', onDoubleClick);
         handle.removeEventListener('keydown', onKeyDown);

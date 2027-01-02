@@ -265,9 +265,9 @@ func (r *PostgresEntityRepository) dropUnknownFilterColumns(ctx context.Context,
 		if specialKeys[key] {
 			continue
 		}
-		if strings.Contains(key, "->>") || strings.HasPrefix(key, customfields.Prefix) {
-			// Allow JSONB path expressions like "metadata->>'product_id'", and
-			// the company's own fields, which readCustomFilters checks.
+		if _, _, isDotJSON := parseJSONDotPathFilter(key); isDotJSON || strings.Contains(key, "->>") || strings.HasPrefix(key, customfields.Prefix) {
+			// Allow JSONB path expressions like "metadata->>'product_id'" or
+			// "raw_payload.is_rfq", and the company's own fields.
 			continue
 		}
 		if exists, known := r.columnExists(ctx, table, key); known && !exists {

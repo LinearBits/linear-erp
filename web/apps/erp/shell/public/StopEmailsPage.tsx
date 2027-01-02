@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { useLocation } from 'react-router-dom';
 import { MailCheckIcon, MailXIcon } from 'lucide-react';
 import { Btn, EmptyState, Skeleton } from '@linearbits/sdk/ui';
 import { ErpFormError } from '@erp/components/ErpFormError';
 import { fetchStopEmailsLink, stopEmails } from '@erp/platform/stopEmailsApi';
+import { usePageToken } from './CompanyPage';
 import { BookingFrame, bookingError } from './bookingParts';
 import { useErpPageTitle } from './PublicSiteFrame';
 import { useGuestRead } from './useGuestRead';
@@ -14,7 +14,7 @@ const EXAMPLE = 'example';
 
 /** `/erp/stop-emails#<secret>`: the way out of a company's marketing mail, without signing in. */
 export function StopEmailsPage() {
-  const token = decodeURIComponent(useLocation().hash.slice(1));
+  const token = usePageToken();
   useErpPageTitle(TITLE);
   return (
     <BookingFrame title={TITLE}>

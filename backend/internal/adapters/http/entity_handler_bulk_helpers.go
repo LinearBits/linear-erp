@@ -73,7 +73,9 @@ func prefetchBulkEntities(ctx context.Context, svc crud.Service, ids []string) (
 		}
 		batch := unique[start:end]
 		rows, _, err := svc.List(ctx, map[string]any{
-			"id": map[string]any{"$in": batch},
+			"id":           map[string]any{"$in": batch},
+			"__full_row":   true,
+			"__skip_total": true,
 		}, int32(len(batch)), 0)
 		if err != nil {
 			return nil, err

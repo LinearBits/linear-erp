@@ -291,4 +291,20 @@ describe('useErpResource', () => {
 
     expect(load).toHaveBeenCalledTimes(407);
   });
+
+  it('does not invoke load when enabled is false and loads once enabled becomes true', async () => {
+    const load = vi.fn(async () => 'loaded-data');
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useErpResource('test:enabled-flag', load, { enabled }),
+      { initialProps: { enabled: false } },
+    );
+
+    await act(async () => {});
+    expect(load).not.toHaveBeenCalled();
+    expect(result.current.data).toBeUndefined();
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.data).toBe('loaded-data'));
+    expect(load).toHaveBeenCalledTimes(1);
+  });
 });

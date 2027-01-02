@@ -12,6 +12,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/pgkit"
 
 	typedrepo "github.com/LinearBits/linear-erp/internal/adapters/repository/postgres"
+	"github.com/LinearBits/linear-erp/internal/pkg/maps"
 	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 
@@ -266,6 +267,7 @@ func (r *PostgresEntityRepository) ListWithCursor(
 	if err := validateReadScope(normalizeEntityKey(entity), tenant.FromContext(ctx)); err != nil {
 		return nil, 0, 0, err
 	}
+	filters = maps.CloneAnyOrNil(filters)
 	table, err := r.resolveReadTable(entity)
 	if err != nil {
 		return nil, 0, 0, err

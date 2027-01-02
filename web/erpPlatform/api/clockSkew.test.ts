@@ -1,9 +1,11 @@
+/** @vitest-environment happy-dom */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createAppRuntime } from '@/lib/runtime/createAppRuntime';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import {
   CLOCK_SKEW_THRESHOLD_MS,
   getClockSkewState,
+  listenForClockSkewEvents,
   observeServerDateHeader,
   resetClockSkewForTests,
   subscribeClockSkew,
@@ -44,5 +46,21 @@ describe('clockSkew', () => {
     observeServerDateHeader(null, Date.now(), runtime);
     observeServerDateHeader('not-a-date', Date.now(), runtime);
     expect(getClockSkewState(runtime).driftMs).toBeNull();
+  });
+
+  it('broadcasts HTTP Date skew samples to isolated runtimes listening for events', () => {
+    const isolated = createAppRuntime();
+    resetClockSkewForTests(isolated);
+    const stop = listenForClockSkewEvents(isolated);
+    try {
+      const now = Date.UTC(2026, 11, 14, 12, 10, 0);
+      const serverDate = new Date(now - (CLOCK_SKEW_THRESHOLD_MS + 180_000)).toUTCString();
+      observeServerDateHeader(serverDate, now);
+      expect(getClockSkewState(isolated).skewed).toBe(true);
+      expect(getClockSkewState(isolated).driftMinutes).toBe(8);
+    } finally {
+      stop();
+      resetClockSkewForTests(isolated);
+    }
   });
 });

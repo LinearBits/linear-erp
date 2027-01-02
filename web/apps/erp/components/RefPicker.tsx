@@ -1,16 +1,6 @@
 import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type Ref,
-  type RefObject,
+  lazy, Suspense, useCallback, useEffect, useEffectEvent,
+  useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject,
 } from 'react';
 import { Loader2Icon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
 import {
@@ -325,7 +315,15 @@ export function RefPicker({
   const settled = current && results.data !== undefined;
   const pendingEnter = useRef(false);
 
+  const blurTimer = useRef<number | null>(null);
+  const cancelBlur = () => {
+    window.clearTimeout(blurTimer.current ?? undefined);
+    blurTimer.current = null;
+  };
+  useEffect(() => cancelBlur, []);
+
   const choose = (record: ErpRecord | undefined) => {
+    cancelBlur();
     if (!record || typeof record.id !== 'string') return;
     onChange(record.id);
     setText('');
@@ -406,12 +404,16 @@ export function RefPicker({
         value={shown}
         placeholder={placeholder ?? `Search ${entityNoun(entity)}`}
         onFocus={() => {
+          cancelBlur();
           pendingEnter.current = false;
           setText('');
           setActive(0);
           setOpen(true);
         }}
-        onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+        onBlur={(e) => {
+          if (!panelRef.current?.contains(e.relatedTarget as Node | null))
+            blurTimer.current = window.setTimeout(() => setOpen(false), 120);
+        }}
         onChange={(e) => {
           pendingEnter.current = false;
           setText(e.target.value);

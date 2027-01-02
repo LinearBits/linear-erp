@@ -147,8 +147,31 @@ export function PlatformBillingTab({
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!canEdit || !editing || !prices || saving) return;
+    if (!editing.plan.code.trim() || !editing.plan.name.trim()) {
+      planTabs.setActiveTab('plan');
+      toast.push('Plan code and name are required', 'error');
+      return;
+    }
     const { price_monthly_cents, price_yearly_cents } = prices;
-    if (price_monthly_cents === null || price_yearly_cents === null) return;
+    const validCurrency = /^[a-z]{3}$/i.test(editing.plan.currency.trim());
+    if (!validCurrency || price_monthly_cents === null || price_yearly_cents === null) {
+      planTabs.setActiveTab('pricing');
+      toast.push(
+        validCurrency ? 'Enter valid monthly and yearly amounts' : 'Enter a 3-letter currency code',
+        'error',
+      );
+      return;
+    }
+    const badLimit = [
+      editing.plan.people_limit,
+      editing.plan.company_limit,
+      editing.plan.till_limit,
+    ].some((v) => v !== null && v !== undefined && (!Number.isInteger(v) || v < 1));
+    if (badLimit) {
+      planTabs.setActiveTab('limits');
+      toast.push('Plan limits must be whole numbers of at least 1', 'error');
+      return;
+    }
     setSaving(true);
     try {
       await savePlatformPlan(

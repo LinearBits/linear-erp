@@ -307,7 +307,7 @@ export function useErpResource<T>(
   );
   const getScope = unscoped ? currentAccountScope : currentWorkspaceScope;
   const scope = useSyncExternalStore(subscribeScope, getScope, getScope);
-  const full = key === null ? null : `${scope}|*|${key}`;
+  const full = key === null || options.enabled === false ? null : `${scope}|*|${key}`;
   const loadRef = useRef(load);
   loadRef.current = load;
   const subscribe = useCallback(

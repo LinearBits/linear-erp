@@ -125,16 +125,19 @@ export function connectErpWebSocket(
     const current = new WebSocket(buildUrl());
     socket = current;
     current.onopen = () => {
+      if (closed) return;
       attempt = 0;
       onStatus?.(true);
     };
     current.onmessage = (msg) => {
+      if (closed) return;
       for (const event of parseErpWsFrames(msg.data)) {
         onEvent(event);
       }
     };
     current.onclose = () => {
       if (socket === current) socket = null;
+      if (closed) return;
       onStatus?.(false);
       scheduleReconnect();
     };
@@ -147,6 +150,7 @@ export function connectErpWebSocket(
     openSocket();
   };
   const onOffline = () => {
+    if (closed) return;
     clearRetry();
     onStatus?.(false);
   };

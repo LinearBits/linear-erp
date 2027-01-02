@@ -429,6 +429,7 @@ func ResolveScopeWithOptions(
 			ImpersonatorID:            scope.ImpersonatorID,
 			ImpersonatorRole:          scope.ImpersonatorRole,
 			DelegatedPlatformOperator: scope.DelegatedPlatformOperator,
+			PlatformOwner:             scope.PlatformOwner,
 		},
 	}, nil
 }

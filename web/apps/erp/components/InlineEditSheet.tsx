@@ -90,7 +90,15 @@ export function InlineEditSheet({
 
   const recordSig = record ? `${recordId}:${String(record['updated_at'] ?? '')}` : '';
   useEffect(() => {
-    if (!open || !record || recordSig === seededKey) return;
+    if (!open) {
+      setSeededKey('');
+      setInitial({});
+      setDraft({});
+      setError(null);
+      setFieldError(null);
+      return;
+    }
+    if (!record || recordSig === seededKey) return;
     const next: FormDraft = {};
     for (const field of fields) {
       next[field.key] = inputValueOf(field, record[field.key], false);
@@ -238,8 +246,14 @@ export function InlineEditSheet({
                       ) : (
                         <option value="">—</option>
                       )}
+                      {!(field.options ?? []).some(
+                        (opt) =>
+                          (opt.selectable !== false || opt.value === String(val)) &&
+                          opt.value === String(val),
+                      ) &&
+                        String(val) !== '' && <option value={String(val)}>{String(val)}</option>}
                       {field.options
-                        ?.filter((opt) => opt.selectable !== false)
+                        ?.filter((opt) => opt.selectable !== false || opt.value === String(val))
                         .map((opt) => (
                           <option key={opt.value} value={opt.value}>
                             {opt.label}

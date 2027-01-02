@@ -74,14 +74,18 @@ func buildNumericFilter(k string, opMap map[string]any, baseIdx int, args []any)
 	// $ine: not that text, ignoring case and surrounding spaces. A row with
 	// no value is not that text either, so it is kept (a plain != drops it).
 	// A list: none of those texts.
-	if texts, isList := opMap["$ine"].([]string); isList {
-		col := pgkit.LiteralSQL(k)
-		idx := pgkit.LiteralSQL(strconv.Itoa(baseIdx + len(a)))
-		out = append(out, pgkit.FormatSQL("(%[1]s IS NULL OR upper(btrim(%[1]s::text)) <> ALL (SELECT upper(btrim(t)) FROM unnest($%[2]s::text[]) t))", col, idx).SQL())
-		a = append(a, texts)
-	} else if opVal, hasOp := opMap["$ine"]; hasOp && opVal != nil {
-		out = append(out, fmt.Sprintf("(%s IS NULL OR upper(btrim(%s::text)) <> upper(btrim($%d::text)))", k, k, baseIdx+len(a)))
-		a = append(a, opVal)
+	if opVal, hasOp := opMap["$ine"]; hasOp && opVal != nil {
+		switch opVal.(type) {
+		case []string, []any:
+			texts := toStringSlice(opVal)
+			col := pgkit.LiteralSQL(k)
+			idx := pgkit.LiteralSQL(strconv.Itoa(baseIdx + len(a)))
+			out = append(out, pgkit.FormatSQL("(%[1]s IS NULL OR upper(btrim(%[1]s::text)) <> ALL (SELECT upper(btrim(t)) FROM unnest($%[2]s::text[]) t))", col, idx).SQL())
+			a = append(a, texts)
+		default:
+			out = append(out, fmt.Sprintf("(%s IS NULL OR upper(btrim(%s::text)) <> upper(btrim($%d::text)))", k, k, baseIdx+len(a)))
+			a = append(a, opVal)
+		}
 	}
 	return out, a, nil
 }

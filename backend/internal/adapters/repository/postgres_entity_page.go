@@ -131,8 +131,7 @@ func (r *PostgresEntityRepository) QueryEntityPage(
 		dataArgs = append(dataArgs, result.GroupOrder)
 		groupKeysArg := len(dataArgs)
 		dataArgs = append(dataArgs, pg.limit)
-		groupItemSortClause, _ := r.resolveSortClause(ctx, table, compiled.params.Sort, "id ASC", "s.", true, len(compiled.args)+1)
-		dataSQL := groupedItemsSQL(cols, groupExpr, table, compiled.whereSQL, groupKeysArg, groupItemSortClause, sortClause)
+		dataSQL := groupedItemsSQL(cols, groupExpr, table, compiled.whereSQL, groupKeysArg, "s._group_rank ASC", sortClause)
 		dataRows, err := q.Query(ctx, dataSQL, dataArgs...)
 		if err != nil {
 			return logQueryPageFailure(ctx, "db.entity.query_page.grouped.data_query_failed", "data_query", entityKey, err)

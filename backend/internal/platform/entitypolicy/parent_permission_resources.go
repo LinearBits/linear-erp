@@ -86,6 +86,7 @@ var parentPermissionResources = map[string][]string{
 	// The POS sales ledger uses the POS resource so cashier and inventory
 	// roles read it through their POS grant.
 	"sale":                {"pos"},
+	"saleitem":            {"sale", "pos"},
 	"pricehistory":        {"product"},
 	"giftcardtransaction": {"giftcard", "giftcardledgers"},
 }

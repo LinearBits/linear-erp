@@ -967,6 +967,30 @@ describe('Billing plan access', () => {
     expect(changeTab).toHaveBeenCalledExactlyOnceWith('users');
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
+
+  it('validates unmounted billing tabs and switches to the failing tab on submit', () => {
+    reads.set('platform:plans', { data: [plan] });
+    render(<ErpPlatformConsole tab="billing" canManage isOwner />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    const editor = within(screen.getByRole('dialog', { name: 'New billing plan' }));
+
+    // Jump straight to Modules & Limits without filling Plan code/name.
+    fireEvent.click(editor.getByRole('tab', { name: /Modules & Limits/ }));
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    expect(savePlatformPlan).not.toHaveBeenCalled();
+    expect(editor.getByRole('tab', { name: /^Plan/ }).getAttribute('aria-selected')).toBe('true');
+
+    // Fill Plan tab but leave monthly/yearly prices invalid and submit from Modules & Limits.
+    fireEvent.change(editor.getByPlaceholderText('growth'), { target: { value: 'starter' } });
+    fireEvent.change(editor.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Starter' } });
+    fireEvent.click(editor.getByRole('tab', { name: /Pricing/ }));
+    fireEvent.change(editor.getByLabelText(/Monthly price/), { target: { value: 'bad' } });
+    fireEvent.click(editor.getByRole('tab', { name: /Modules & Limits/ }));
+    fireEvent.click(editor.getByRole('button', { name: 'Save plan' }));
+    expect(savePlatformPlan).not.toHaveBeenCalled();
+    expect(editor.getByRole('tab', { name: /Pricing/ }).getAttribute('aria-selected')).toBe('true');
+  });
 });
 
 describe('Template registries', () => {
