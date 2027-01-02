@@ -35,6 +35,39 @@ func (s *Store) GetScoped(ctx context.Context, id string) (*Revision, error) {
 	return rev, nil
 }
 
+// CompanyContents reads only the content and resource identity of the specified
+// revisions. The caller checks each resource against its visible records.
+func (s *Store) CompanyContents(ctx context.Context, ids []string) (map[string]*Revision, error) {
+	scope := tenant.FromContext(ctx)
+	if len(ids) == 0 || scope.TenantID == "" || scope.CompanyID == "" {
+		return nil, nil
+	}
+	const q = `SELECT id, resource_type, resource_id, content FROM code_revisions
+		WHERE tenant_id = $1 AND company_id = $2 AND id = ANY($3::text[])`
+	const event = "coderevision.company_contents_failed"
+	const location = "coderevision.Store.CompanyContents"
+	rows, err := s.querier(ctx).Query(ctx, q, scope.TenantID, scope.CompanyID, ids)
+	if err != nil {
+		logRevisionFailure(ctx, event, location, "query", "", "", err)
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[string]*Revision, len(ids))
+	for rows.Next() {
+		var rev Revision
+		if err := rows.Scan(&rev.ID, &rev.ResourceType, &rev.ResourceID, &rev.Content); err != nil {
+			logRevisionFailure(ctx, event, location, "scan", "", "", err)
+			return nil, err
+		}
+		out[rev.ID] = &rev
+	}
+	if err := rows.Err(); err != nil {
+		logRevisionFailure(ctx, event, location, "rows_err", "", "", err)
+		return nil, err
+	}
+	return out, nil
+}
+
 // PublishedRef returns the live revision of a resource in the caller's scope.
 // The second result is false when nothing is published.
 func (s *Store) PublishedRef(ctx context.Context, resourceType, resourceID string) (PublishedRef, bool, error) {
