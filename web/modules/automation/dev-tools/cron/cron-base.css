@@ -5,30 +5,30 @@
    ───────────────────────────────────────────────────────────────────────────── */
 
 .erp-dev-tools.dt-cron {
-  --font-sans: var(--sans, ui-sans-serif, system-ui, sans-serif);
+  --font-sans: 'DM Sans', var(--sans, ui-sans-serif, system-ui, sans-serif);
   --font-mono: var(--mono, ui-monospace, SFMono-Regular, monospace);
 
   /* Type — 16px base, rem-authored, 12px absolute floor */
-  --t-eyebrow-size: 0.75rem;
+  --t-eyebrow-size: var(--erp-caption, 12px);
   --t-eyebrow-lh: 1rem;
-  --t-eyebrow-ls: 0.06em;
-  --t-xs-size: 0.8125rem;
-  --t-xs-lh: 1.125rem;
-  --t-sm-size: 0.875rem;
-  --t-sm-lh: 1.25rem;
-  --t-md-size: 0.9375rem;
-  --t-md-lh: 1.375rem;
-  --t-lg-size: 1.125rem;
-  --t-lg-lh: 1.5rem;
+  --t-eyebrow-ls: 0.025em;
+  --t-xs-size: var(--erp-caption, 12px);
+  --t-xs-lh: 1rem;
+  --t-sm-size: var(--erp-body, 13px);
+  --t-sm-lh: 1.125rem;
+  --t-md-size: var(--erp-body, 13px);
+  --t-md-lh: 1.125rem;
+  --t-lg-size: max(0.9375rem, 14px);
+  --t-lg-lh: 1.25rem;
 
   --m-xs-size: 0.8125rem;
   --m-xs-lh: 1.125rem;
-  --m-lg-size: 1.125rem;
+  --m-lg-size: 0.9375rem;
   --m-lg-lh: 1.5rem;
 
   --fw-normal: 400;
   --fw-medium: 500;
-  --fw-semi: 600;
+  --fw-semi: var(--fw-medium);
 
   /* Spacing — 4px base */
   --s-1: 4px;
@@ -374,7 +374,7 @@
   border-radius: var(--r-md);
   padding: 0 calc(var(--s-3) + 44px) 0 var(--s-4);
   font-family: var(--font-mono);
-  font-size: var(--cv-ifont, 20px);
+  font-size: var(--cv-ifont, 15px);
   /* INPUT_H (44) minus the two borders: one line, vertically centred. */
   line-height: 42px;
   font-weight: var(--fw-medium);
@@ -388,6 +388,14 @@
 .erp-dev-tools.dt-cron .cv-imirror::-webkit-scrollbar,
 .erp-dev-tools.dt-cron .cv-ifield::-webkit-scrollbar {
   display: none;
+}
+
+/* Match the host's phone input size so the mirrored text stays under the caret. */
+@media (max-width: 767px) {
+  .erp-dev-tools.dt-cron .cv-imirror,
+  .erp-dev-tools.dt-cron .cv-ifield {
+    font-size: 16px;
+  }
 }
 
 .erp-dev-tools.dt-cron .cv-imirror {

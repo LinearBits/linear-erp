@@ -26,9 +26,9 @@ import { daysOred, describeField, FIELDS, tokenize, type FieldId, type Parsed } 
  */
 
 const MONO_RATIO = 0.604; // Geist Mono advance per em
-const LABEL_CH = 7.4; // uppercase 12px semibold + 0.06em tracking
+const LABEL_CH = 7.4; // uppercase 12px labels
 const PHRASE_CH = 6.4; // 12px sans average advance
-const VALUE_FONT = 18; // --m-lg — the field value is the loudest thing in a column
+const VALUE_FONT = 15; // --m-lg-size
 
 const FIELD_H = 72; // pad 4 + label 16 + 4 + value 24 + 4 + reading 16 + pad 4
 const FIELD_PAD_X = 8;
@@ -40,13 +40,13 @@ const OR_EDGE_DROP = 28; // vertical room the OR edge needs under the columns
 export const PAD = 10; // gutter between the graph and the stage edge
 
 const MEANING_H = 48; // two lines + bottom pad; fixed so typing never shifts rows
-const MEANING_CH = 9; // 18px sans semibold average advance
+const MEANING_CH = 8; // 15px sans medium average advance
 const MEANING_GAP = 8; // edge room between the sentence and the input
 const INPUT_H = 44;
 const INPUT_GAP = 16; // room for the five token wires to fan out
 const INPUT_PAD_X = 14;
 const INPUT_COPY_W = 40; // inline copy button clearance
-const INPUT_MAX_FONT = 18;
+const INPUT_MAX_FONT = VALUE_FONT;
 const INPUT_MIN_FONT = 13;
 
 type ExpressionIO = {

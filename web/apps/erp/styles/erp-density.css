@@ -76,6 +76,8 @@
 
     & :is(th, td) {
       padding: var(--erp-cell-y) var(--erp-cell-x);
+      font-size: var(--erp-caption);
+      line-height: 1.35;
     }
 
     & :is(thead th, [role='columnheader']),
@@ -176,7 +178,7 @@
         min-block-size: var(--erp-control-height);
       }
 
-      &:is(input, select):not([multiple], select[size]) {
+      &:where(input:not([multiple]), select:not([multiple], [size])) {
         block-size: var(--erp-control-height);
       }
     }
