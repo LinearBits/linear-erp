@@ -16,6 +16,7 @@ vi.mock('@/platform/config/siteConfigContext', () => ({
 }));
 vi.mock('@erp/shell/moduleRegistry', () => ({
   ERP_MODULES: [],
+  loadLogicFlowDialog: async () => ({ default: () => null }),
   loadSharedWorkflowPage: async () => ({
     default: function SharedWorkflowFixture() {
       const { token } = useParams();
@@ -172,6 +173,8 @@ it('redirects legacy /erp/features/:slug routes to the owning Level 3 module anc
 
 it('redirects /erp/features to /erp/product', async () => {
   open('/erp/features');
-  expect(await screen.findByRole('heading', { name: /All \d+ Linear ERP modules/i })).toBeTruthy();
+  expect(
+    await screen.findByRole('heading', { name: /^All \d+ Linear ERP module groups$/ }),
+  ).toBeTruthy();
   expect(screen.getByTestId('loc').textContent).toBe('/erp/product');
 });

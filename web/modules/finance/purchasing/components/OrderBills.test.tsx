@@ -86,6 +86,7 @@ describe('OrderBills', () => {
     fireEvent.change(screen.getByLabelText('Supplier invoice number'), {
       target: { value: ' INV-9 ' },
     });
+    fireEvent.change(screen.getByLabelText('Invoice date'), { target: { value: '2026-12-01' } });
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-31' } });
     fireEvent.click(screen.getByRole('button', { name: 'Issue the bills' }));
     await waitFor(() =>
@@ -94,6 +95,7 @@ describe('OrderBills', () => {
         expect.objectContaining({
           purchase_order_id: 'billed',
           supplier_invoice_ref: 'INV-9',
+          invoice_date: '2026-12-01',
           due_at: '2026-12-31',
           total: 15,
         }),

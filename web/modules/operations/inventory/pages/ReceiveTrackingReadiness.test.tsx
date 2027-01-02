@@ -79,6 +79,7 @@ it.each(['purchase order', 'quick receipt'])(
       fireEvent.change(screen.getByRole('textbox', { name: 'Vendor' }), {
         target: { value: 'supplier' },
       });
+      fireEvent.click(screen.getByRole('button', { name: 'Next: Items' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Product' }), {
         target: { value: product },
       });
@@ -96,7 +97,7 @@ it.each(['purchase order', 'quick receipt'])(
         target: { value: '25' },
       });
     expect(submit).toHaveProperty('disabled', false);
-    fireEvent.submit(submit.closest('form')!);
+    fireEvent.click(submit);
     await waitFor(() => expect(postings()).toHaveLength(1));
     expect(postings()[0]).toEqual([
       order ? 'receivePurchaseOrder' : 'quickReceive',

@@ -40,6 +40,10 @@ vi.mock('@erp/components/ErpPage', () => ({
 }));
 const denied = vi.hoisted(() => new Set<string>());
 vi.mock('@erp/hooks/useErpSession', () => ({
+  useErpSession: () => ({
+    status: 'ready',
+    selection: { tenantId: 'tenant', companyId: 'company' },
+  }),
   useErpCan: () => (permission: string) => !denied.has(permission),
 }));
 vi.mock('@erp-platform/api/client', () => ({
