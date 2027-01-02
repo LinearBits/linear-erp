@@ -72,6 +72,10 @@ func (s *Service) guardTimesheetUpdate(ctx context.Context, id string, merged ma
 	if storedStatus == "archived" || conv.ToBool(stored["archived"]) || conv.ToBool(stored["voided"]) {
 		return apperr.Conflict("an archived or voided timesheet cannot be edited")
 	}
+	newStatus := strings.ToLower(strings.TrimSpace(conv.AsString(merged["status"])))
+	if newStatus != "" && newStatus != storedStatus && !crud.IsLifecyclePersist(ctx) {
+		return apperr.Validation("use the timesheet workflow actions to change status")
+	}
 	if lockedTimesheetStatuses[storedStatus] {
 		for k, v := range merged {
 			if lifecycleFields[k] {
@@ -89,10 +93,6 @@ func (s *Service) guardTimesheetUpdate(ctx context.Context, id string, merged ma
 			}
 		}
 		return nil
-	}
-	newStatus := strings.ToLower(strings.TrimSpace(conv.AsString(merged["status"])))
-	if newStatus != "" && newStatus != storedStatus {
-		return apperr.Validation("use the timesheet workflow actions to change status")
 	}
 	// The patch may move one side of the period only: the order is checked on
 	// the merged row.

@@ -57,6 +57,21 @@ func TestTimesheetGuard(t *testing.T) {
 		})
 	}
 
+	t.Run("only a workflow action can change status", func(t *testing.T) {
+		for _, tc := range []struct{ id, status, start, end string }{
+			{"ts-oct", "submitted", "2026-10-01", "2026-10-31"},
+			{"ts-sep", "draft", "2026-09-01", "2026-09-30"},
+		} {
+			row := map[string]any{"id": tc.id, "employee_id": "e1", "period_start": tc.start, "period_end": tc.end, "status": tc.status}
+			if err := svc.guardTimesheetUpdate(ctx, tc.id, row); err == nil {
+				t.Errorf("direct status edit to %s succeeded", tc.status)
+			}
+			if err := svc.guardTimesheetUpdate(crud.WithLifecyclePersist(ctx), tc.id, row); err != nil {
+				t.Errorf("workflow update to %s: %v", tc.status, err)
+			}
+		}
+	})
+
 	// An approved timesheet is frozen apart from its lifecycle fields and cannot be deleted.
 	if err := svc.guardTimesheetUpdate(ctx, "ts-sep", map[string]any{"id": "ts-sep", "employee_id": "e1", "period_end": "2026-09-20", "status": "approved"}); err == nil {
 		t.Fatal("an approved timesheet's period was edited")
