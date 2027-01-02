@@ -91,10 +91,11 @@ export default function PipelinePage() {
   const [busy, setBusy] = useState(false);
   const [starting, setStarting] = useState<string | null>(null);
 
+  const canOpenings = can('job_postings:view');
   const apps = useErpResource(`entity:JobApplication:pipeline:${view}`, (signal) =>
     loadApplications(view === 'all' ? null : OPEN_STAGES, signal),
   );
-  const postings = useErpResource('entity:JobPosting:recruitment-all', loadPostings);
+  const postings = useErpResource(canOpenings ? 'entity:JobPosting:recruitment-all' : null, loadPostings);
   const postingName = useMemo(
     () => new Map((postings.data ?? []).map((p) => [p.id, p.name])),
     [postings.data],
@@ -215,32 +216,36 @@ export default function PipelinePage() {
                 value={view}
                 onChange={(v) => setView(v, { push: true })}
               />
-              <label className="flex min-w-0 items-center gap-1.5">
-                <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>Opening</span>
-                <select
-                  className={cn(INPUT_CLS, 'w-auto max-w-[min(14rem,60vw)]')}
-                  value={opening}
-                  onChange={(e) => setOpening(e.target.value)}
-                >
-                  <option value="">All openings</option>
-                  {opening && !postingName.has(opening) && (
-                    <option value={opening}>Selected opening</option>
+              {canOpenings && (
+                <>
+                  <label className="flex min-w-0 items-center gap-1.5">
+                    <span className={cn(chromeText.xs, 'shrink-0 text-ink3')}>Opening</span>
+                    <select
+                      className={cn(INPUT_CLS, 'w-auto max-w-[min(14rem,60vw)]')}
+                      value={opening}
+                      onChange={(e) => setOpening(e.target.value)}
+                    >
+                      <option value="">All openings</option>
+                      {opening && !postingName.has(opening) && (
+                        <option value={opening}>Selected opening</option>
+                      )}
+                      {(postings.data ?? []).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.status === 'active'
+                            ? p.name
+                            : `${p.name} (${p.status === 'draft' ? 'draft' : 'closed'})`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {postings.error && (
+                    <RefreshButton
+                      label="Retry openings"
+                      loading={postings.loading}
+                      onClick={postings.reload}
+                    />
                   )}
-                  {(postings.data ?? []).map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.status === 'active'
-                        ? p.name
-                        : `${p.name} (${p.status === 'draft' ? 'draft' : 'closed'})`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {postings.error && (
-                <RefreshButton
-                  label="Retry openings"
-                  loading={postings.loading}
-                  onClick={postings.reload}
-                />
+                </>
               )}
               <SearchField
                 className="w-full sm:w-60"

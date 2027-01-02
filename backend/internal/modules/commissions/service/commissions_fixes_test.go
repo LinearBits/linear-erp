@@ -227,8 +227,8 @@ func TestCalculateMatchesRoleThroughEmployeeUser(t *testing.T) {
 	}
 	f.rows["Employee"] = []map[string]any{{"id": "emp-1", "user_id": "u1"}}
 	f.rows["UserRole"] = []map[string]any{
-		{"id": "ur1", "tenant_id": "t1", "auth_user_id": "u1", "role_id": "r-sales", "is_active": true},
-		{"id": "ur2", "tenant_id": "t1", "auth_user_id": "u1", "role_id": "r-other-co", "company_id": "c2"},
+		{"id": "ur1", "tenant_id": "t1", "member_id": "u1", "role_id": "r-sales", "is_active": true},
+		{"id": "ur2", "tenant_id": "t1", "member_id": "u1", "role_id": "r-other-co", "company_id": "c2"},
 	}
 	got, err := testService(f).calculate(scopedCtx(""), commissionCalcInput{EmployeeID: "emp-1", Base: 200, Decimals: 2})
 	if err != nil {
@@ -255,7 +255,7 @@ func TestCalculateMatchesRoleByRoleType(t *testing.T) {
 	}
 	f.rows["Employee"] = []map[string]any{{"id": "emp-1", "user_id": "u1"}}
 	f.rows["UserRole"] = []map[string]any{
-		{"id": "ur1", "tenant_id": "t1", "auth_user_id": "u1", "role_type": "sales_rep", "is_active": true},
+		{"id": "ur1", "tenant_id": "t1", "member_id": "u1", "role_type": "sales_rep", "is_active": true},
 	}
 	got, err := testService(f).calculate(scopedCtx(""), commissionCalcInput{EmployeeID: "emp-1", Base: 200, Decimals: 2})
 	if err != nil {
@@ -278,8 +278,8 @@ func TestCalculateCustomRoleRuleDoesNotMatchItsBaseType(t *testing.T) {
 	f.rows["Role"] = []map[string]any{{"id": "r-senior", "role_code": "", "base_role_type": "sales_rep"}}
 	f.rows["Employee"] = []map[string]any{{"id": "emp-1", "user_id": "u1"}, {"id": "emp-2", "user_id": "u2"}}
 	f.rows["UserRole"] = []map[string]any{
-		{"id": "ur1", "tenant_id": "t1", "auth_user_id": "u1", "role_type": "sales_rep", "is_active": true},
-		{"id": "ur2", "tenant_id": "t1", "auth_user_id": "u2", "role_type": "sales_rep", "role_id": "r-senior", "is_active": true},
+		{"id": "ur1", "tenant_id": "t1", "member_id": "u1", "role_type": "sales_rep", "is_active": true},
+		{"id": "ur2", "tenant_id": "t1", "member_id": "u2", "role_type": "sales_rep", "role_id": "r-senior", "is_active": true},
 	}
 	got, err := testService(f).calculate(scopedCtx(""), commissionCalcInput{EmployeeID: "emp-1", Base: 100, Decimals: 2})
 	if err != nil {
@@ -768,5 +768,25 @@ func TestOnSaleCreated_StoresTheRuleThatDecidedTheEntry(t *testing.T) {
 	want := []logicinvoke.Decision{{Key: "commissions.calculate", Source: "company", Revision: 1, Outcome: "applied"}}
 	if got := logicinvoke.DecisionsFromPayload(e["raw_payload"]); !reflect.DeepEqual(got, want) {
 		t.Fatalf("decisions = %+v, want %+v", got, want)
+	}
+}
+
+func TestVoidCommissionEntriesRejectsSelfVoidByEmployeeScope(t *testing.T) {
+	f := newFakeCRUD()
+	f.rows["Employee"] = employees()
+	row := scopedEntry("e1", "sale", "pending", 25, map[string]any{"employee_id": "emp-1", "created_by_id": "mgr"})
+	f.rows[commissionstypes.EntityCommissionEntry] = []map[string]any{row}
+	svc := actionService(f, &fakeFinance{}, true)
+	ctx := tenant.WithScope(context.Background(), tenant.Scope{
+		TenantID: "t1", CompanyID: "c1", UserID: "u-other", EmployeeID: "emp-1", Role: "manager",
+	})
+	_, err := svc.VoidCommissionEntries(ctx, VoidCommissionEntriesInput{
+		ID: "e1", Reason: "trying to void my own entry",
+	})
+	if err == nil || !apperr.IsForbidden(err) {
+		t.Fatalf("expected forbidden error on self-void via EmployeeID, got %v", err)
+	}
+	if row["status"] != "pending" {
+		t.Fatalf("entry status mutated on refused self-void: %v", row["status"])
 	}
 }

@@ -74,7 +74,9 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
       <Sheet
         open={open}
         size="lg"
-        onClose={() => setOpen(false)}
+        onClose={() => {
+          if (!busy) setOpen(false);
+        }}
         title="Commission simulator"
         subtitle="Preview the commission rule and payout for a sale or an invoice."
         footer={
@@ -82,7 +84,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             <Btn variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
               Close
             </Btn>
-            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready}>
+            <Btn type="submit" form={formId} variant="primary" loading={busy} disabled={!ready || busy}>
               {busy ? 'Calculating…' : 'Preview payout'}
             </Btn>
           </>
@@ -93,17 +95,22 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
             label="What was sold through"
             options={CHANNELS}
             value={channel}
+            disabled={busy}
             onChange={setChannel}
           />
-          <Field label="Employee" required>
-            <RefPicker
-              entity="Employee"
-              name="comm_emp"
-              label="Employee"
-              value={employeeId}
-              onChange={setEmployeeId}
-            />
-          </Field>
+          <div inert={busy || undefined}>
+            <Field label="Employee" required>
+              <RefPicker
+                entity="Employee"
+                name="comm_emp"
+                label="Employee"
+                value={employeeId}
+                onChange={(id) => {
+                  if (!busy) setEmployeeId(id);
+                }}
+              />
+            </Field>
+          </div>
           <Field
             label={channel === 'invoice' ? 'Invoice total before tax' : 'Pre-tax sale total'}
             required
@@ -114,6 +121,7 @@ export function CommissionSimulator({ money }: { readonly money: (value: number)
               min="0"
               step="any"
               value={saleTotal}
+              disabled={busy}
               onChange={(e) => setSaleTotal(e.target.value)}
             />
           </Field>

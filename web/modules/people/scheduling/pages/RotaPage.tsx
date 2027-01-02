@@ -104,7 +104,8 @@ export default function RotaPage() {
 
   const stepWeek = (step: number) => setWeek(addDays(days[0]!, step * 7), { push: true });
 
-  const schedules = useErpResource('entity:Schedule:rota', (signal) =>
+  const canSchedules = can('schedules:view');
+  const schedules = useErpResource(canSchedules ? 'entity:Schedule:rota' : null, (signal) =>
     listEntities('Schedule', { size: 200, sort: '-created_at', fields: SCHEDULE_FIELDS, signal }),
   );
   // The week's shifts by their start on the company's days, as the rota lays them out.
@@ -126,11 +127,13 @@ export default function RotaPage() {
   );
 
   const weekSchedules = useMemo(
-    () => schedulesInWeek(schedules.data?.items ?? [], days[0]!, days[6]!),
-    [schedules.data, days],
+    () => (canSchedules ? schedulesInWeek(schedules.data?.items ?? [], days[0]!, days[6]!) : []),
+    [canSchedules, schedules.data, days],
   );
-  const schedule = weekSchedules.find((s) => s.id === scheduleId);
-  const chosen = schedule ?? schedules.data?.items.find((s) => s.id === scheduleId);
+  const schedule = canSchedules ? weekSchedules.find((s) => s.id === scheduleId) : undefined;
+  const chosen = canSchedules
+    ? (schedule ?? schedules.data?.items.find((s) => s.id === scheduleId))
+    : undefined;
   const all = useMemo(() => shifts.data?.items ?? [], [shifts.data]);
   const scoped = useMemo(() => scopeShifts(all, scheduleId, view), [all, scheduleId, view]);
   const rows = useMemo(() => buildRota(scoped, days), [scoped, days]);
@@ -144,7 +147,11 @@ export default function RotaPage() {
   const weekShifts = useMemo(() => rows.flatMap((r) => [...r.days.values()].flat()), [rows]);
   const overlaps = useMemo(() => overlappingShifts(weekShifts), [weekShifts]);
   const hourly = useMemo(() => hourlyCoverage(scoped, days), [scoped, days]);
-  const refs = useRefLabels(EMPLOYEE_REF, weekShifts);
+  const refFields = useMemo(
+    () => (canSchedules ? EMPLOYEE_REF : EMPLOYEE_REF.filter((f) => f.key !== 'schedule_id')),
+    [canSchedules],
+  );
+  const refs = useRefLabels(refFields, weekShifts);
   const term = query.trim().toLowerCase();
   const filtered = Boolean(term || conflicts);
   const visibleShifts = useMemo(() => {
@@ -167,16 +174,18 @@ export default function RotaPage() {
   const totalHours = rows.reduce((sum, r) => sum + r.hours, 0);
   const drafts = weekShifts.filter((s) => statusOf(s) === 'draft').length;
   const shiftRecord = openShift ? (all.find((s) => s.id === openShift) ?? null) : null;
-  const loading = (shifts.loading && !shifts.data) || (schedules.loading && !schedules.data);
-  const refreshing = shifts.loading || schedules.loading;
+  const loading =
+    (shifts.loading && !shifts.data) || (canSchedules && schedules.loading && !schedules.data);
+  const refreshing = shifts.loading || (canSchedules && schedules.loading);
   const failed = Boolean(shifts.error && !shifts.data);
-  const error = shifts.error ?? schedules.error;
+  const error = shifts.error ?? (canSchedules ? schedules.error : null);
   const refreshFailed =
-    (!shifts.error || Boolean(shifts.data)) && (!schedules.error || Boolean(schedules.data));
+    (!shifts.error || Boolean(shifts.data)) &&
+    (!canSchedules || !schedules.error || Boolean(schedules.data));
   const canCreateShift = can('shifts:create');
   const reload = () => {
     shifts.reload();
-    schedules.reload();
+    if (canSchedules) schedules.reload();
   };
 
   /** Speaks what a schedule or status choice leaves on the rota; "No matches" speaks for itself. */
@@ -250,7 +259,7 @@ export default function RotaPage() {
           <RefreshButton
             loading={refreshing}
             onClick={reload}
-            updatedAt={[shifts.updatedAt, schedules.updatedAt]}
+            updatedAt={canSchedules ? [shifts.updatedAt, schedules.updatedAt] : [shifts.updatedAt]}
           />
         </>
       }
@@ -308,27 +317,29 @@ export default function RotaPage() {
                 }}
                 className="w-40 max-w-full"
               />
-              <select
-                aria-label="Schedule"
-                title="Schedule"
-                className={cn(INPUT_CLS, 'erp-select w-56 max-w-full')}
-                value={scheduleId}
-                onChange={(e) => chooseSchedule(e.target.value)}
-              >
-                <option value="">All schedules this week</option>
-                {weekSchedules.map((s) => (
-                  <option key={String(s.id)} value={String(s.id)}>
-                    {`${scheduleName(s)} · ${formatFieldValue(STATUS_FIELD, s)}`}
-                  </option>
-                ))}
-                {scheduleId && !schedule && (
-                  <option value={scheduleId}>
-                    {chosen
-                      ? `${scheduleName(chosen)} · ${formatFieldValue(STATUS_FIELD, chosen)}`
-                      : scheduleName(undefined)}
-                  </option>
-                )}
-              </select>
+              {canSchedules && (
+                <select
+                  aria-label="Schedule"
+                  title="Schedule"
+                  className={cn(INPUT_CLS, 'erp-select w-56 max-w-full')}
+                  value={scheduleId}
+                  onChange={(e) => chooseSchedule(e.target.value)}
+                >
+                  <option value="">All schedules this week</option>
+                  {weekSchedules.map((s) => (
+                    <option key={String(s.id)} value={String(s.id)}>
+                      {`${scheduleName(s)} · ${formatFieldValue(STATUS_FIELD, s)}`}
+                    </option>
+                  ))}
+                  {scheduleId && !schedule && (
+                    <option value={scheduleId}>
+                      {chosen
+                        ? `${scheduleName(chosen)} · ${formatFieldValue(STATUS_FIELD, chosen)}`
+                        : scheduleName(undefined)}
+                    </option>
+                  )}
+                </select>
+              )}
             </>
           }
           end={

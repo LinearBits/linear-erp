@@ -60,6 +60,26 @@ export function InterviewerTools({
   const savedQuestions = useRef(session.questionList);
   const queuedQuestions = useRef<readonly InterviewQuestion[] | null>(null);
   const sendingQuestions = useRef(false);
+  const savedNotesRef = useRef(session.notes);
+  const notesDirtyRef = useRef(notesDirty);
+  notesDirtyRef.current = notesDirty;
+  const sessionQuestionsRef = useRef(session.questionList);
+
+  useEffect(() => {
+    if (session.notes === savedNotesRef.current) return;
+    savedNotesRef.current = session.notes;
+    setSavedNotes(session.notes);
+    if (!notesDirtyRef.current) setNotes(session.notes);
+  }, [session.notes]);
+
+  useEffect(() => {
+    if (session.questionList === sessionQuestionsRef.current) return;
+    sessionQuestionsRef.current = session.questionList;
+    if (!sendingQuestions.current && !queuedQuestions.current) {
+      savedQuestions.current = session.questionList;
+      setQuestions(session.questionList);
+    }
+  }, [session.questionList]);
 
   const labels: Readonly<Record<ToolTab, string>> = {
     notes: 'Private notes',
@@ -116,7 +136,7 @@ export function InterviewerTools({
     setNewQuestion('');
     void saveQuestions([
       ...questions,
-      { id: `q-${Date.now().toString(36)}`, prompt, asked: false },
+      { id: `q-${crypto.randomUUID()}`, prompt, asked: false },
     ]);
   };
 

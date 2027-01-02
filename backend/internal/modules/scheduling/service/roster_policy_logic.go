@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-erp/internal/pkg/conv"
+	"github.com/LinearBits/linear-erp/internal/platform/entityplugin"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
 	"github.com/LinearBits/linear-erp/internal/platform/plugincaps"
 )
@@ -172,6 +173,17 @@ type person struct {
 	name, jobTitle, employmentType, department string
 	// schedulable: still employed and not archived.
 	schedulable bool
+	lastDay     *time.Time
+}
+
+func (p person) canWorkAt(start time.Time, loc *time.Location) bool {
+	if !p.schedulable {
+		return false
+	}
+	if p.lastDay == nil {
+		return true
+	}
+	return start.Before(localDayStart(p.lastDay.AddDate(0, 0, 1), loc))
 }
 
 func resolveDepartment(row map[string]any, deptNames map[string]string) string {
@@ -226,13 +238,26 @@ func personOf(row map[string]any, deptNames map[string]string) person {
 	if name == "" {
 		name = strings.TrimSpace(conv.AsString(row["employee_number"]))
 	}
-	_, ended := endedEmploymentStatuses[strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_status"])))]
+	status := strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_status"])))
+	leaving := strings.ToLower(strings.TrimSpace(conv.AsString(row["leaving_status"])))
+	_, ended := endedEmploymentStatuses[status]
+	_, leavingEnded := endedEmploymentStatuses[leaving]
+	schedulable := !conv.ToBool(row["archived"]) && status != "inactive" && leaving != "inactive"
+	var lastDay *time.Time
+	if ended || leavingEnded {
+		if d, err := entityplugin.ParseDateOnly(row["termination_date"], "termination_date"); err == nil {
+			lastDay = &d
+		} else {
+			schedulable = false
+		}
+	}
 	return person{
 		name:           name,
 		jobTitle:       strings.TrimSpace(conv.AsString(row["job_title"])),
 		employmentType: strings.ToLower(strings.TrimSpace(conv.AsString(row["employment_type"]))),
 		department:     resolveDepartment(row, deptNames),
-		schedulable:    !ended && !conv.ToBool(row["archived"]),
+		schedulable:    schedulable,
+		lastDay:        lastDay,
 	}
 }
 
@@ -240,7 +265,13 @@ func personOf(row map[string]any, deptNames map[string]string) person {
 // archived employees and carries the full name, job title, employment type,
 // department, and employment status.
 func employeeNames(ctx context.Context, port plugincaps.CRUDPort, scope rosterScope) (map[string]person, map[string]string, error) {
-	rows, err := listAll(ctx, port, "Employee", scope.filter(map[string]any{}))
+	rows, err := listAll(ctx, port, "Employee", scope.filter(map[string]any{
+		"__fields": []string{
+			"id", "tenant_id", "company_id", "full_name", "first_name", "last_name",
+			"employee_number", "department_id", "job_title", "employment_type",
+			"employment_status", "leaving_status", "termination_date", "archived",
+		},
+	}))
 	if err != nil {
 		return nil, nil, err
 	}

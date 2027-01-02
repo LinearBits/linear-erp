@@ -89,7 +89,7 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 	margin := rosterMargin(rules)
 	candidates := make([]string, 0, len(people))
 	for id, person := range people {
-		if person.schedulable && id != holder {
+		if person.canWorkAt(slot.Start, period.loc) && id != holder {
 			candidates = append(candidates, id)
 			candRules := resolvePolicy(firstNonEmpty(slot.Role, person.jobTitle), firstNonEmpty(person.department, slotDept), person.employmentType, slotNight)
 			if m := rosterMargin(candRules); m > margin {
@@ -98,9 +98,36 @@ func (s *Service) FindShiftCover(ctx context.Context, req CoverRequest) (*ShiftC
 		}
 	}
 	sort.Strings(candidates)
-	shifts, err := liveShiftsBetween(ctx, port, scope, "", slot.Start.Add(-margin), slot.End.Add(margin))
-	if err != nil {
-		return nil, err
+	var shifts []WorkShift
+	for {
+		shifts, err = liveShiftsBetween(ctx, port, scope, "", slot.Start.Add(-margin), slot.End.Add(margin))
+		if err != nil {
+			return nil, err
+		}
+		if slotNight {
+			break
+		}
+		maxMargin := margin
+		for _, id := range candidates {
+			hasNight := false
+			for _, s := range shifts {
+				if s.EmployeeID == id && s.ID != shiftID && shiftIsNight(s.Start, s.End, period.loc) {
+					hasNight = true
+					break
+				}
+			}
+			if !hasNight {
+				continue
+			}
+			p := people[id]
+			if m := rosterMargin(resolvePolicy(firstNonEmpty(slot.Role, p.jobTitle), firstNonEmpty(p.department, slotDept), p.employmentType, true)); m > maxMargin {
+				maxMargin = m
+			}
+		}
+		if maxMargin <= margin {
+			break
+		}
+		margin = maxMargin
 	}
 	others := shifts[:0:0]
 	for _, shift := range shifts {

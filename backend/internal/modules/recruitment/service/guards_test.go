@@ -254,3 +254,42 @@ func TestJobPostingUpdateChecksTheStoredRanges(t *testing.T) {
 		t.Fatalf("extending the posting: %v", err)
 	}
 }
+
+func TestHiredApplicationAllowsCaseInsensitiveCandidateEmail(t *testing.T) {
+	stored := map[string]any{
+		"id":              "app-1",
+		"job_posting_id":  "post-1",
+		"candidate_email": "Mona@Example.com",
+		"candidate_name":  "Mona Adel",
+		"status":          types.ApplicationHired,
+	}
+	svc := guardService(map[string]map[string]any{
+		"JobPosting/post-1":    {"id": "post-1", "status": "active"},
+		"JobApplication/app-1": stored,
+	})
+	cfg := crud.EntityConfig{}
+	svc.JobApplicationConfig()(&cfg)
+	ctx := context.Background()
+
+	sameEmail := map[string]any{
+		"id":              "app-1",
+		"job_posting_id":  "post-1",
+		"candidate_email": "mona@example.com",
+		"candidate_name":  "Mona Adel",
+		"status":          types.ApplicationHired,
+	}
+	if err := cfg.BeforeUpdate(ctx, "app-1", sameEmail); err != nil {
+		t.Fatalf("case-insensitive candidate_email echo on hired application rejected: %v", err)
+	}
+
+	diffEmail := map[string]any{
+		"id":              "app-1",
+		"job_posting_id":  "post-1",
+		"candidate_email": "other@example.com",
+		"candidate_name":  "Mona Adel",
+		"status":          types.ApplicationHired,
+	}
+	if err := cfg.BeforeUpdate(ctx, "app-1", diffEmail); apperr.ToCode(err) != apperr.CodeConflict {
+		t.Fatalf("changed candidate_email on hired application = %v, want conflict", err)
+	}
+}

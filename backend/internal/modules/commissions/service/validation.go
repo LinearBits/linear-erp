@@ -61,6 +61,10 @@ func NormalizeCommissionRulePatch(_ context.Context, data map[string]any) error 
 
 // NormalizeCommissionRuleUpdate checks a changed rule as a whole.
 func NormalizeCommissionRuleUpdate(_ context.Context, data map[string]any) error {
+	if strings.EqualFold(strings.TrimSpace(conv.AsString(data["sales_channel"])), salesChannelPOS) &&
+		strings.TrimSpace(conv.AsString(data["earn_on"])) != "" {
+		return apperr.Validation("a rule for the till does not count invoices; choose the channel Invoices, or leave it blank for both")
+	}
 	if err := requireEarnOn(data); err != nil {
 		return err
 	}

@@ -165,6 +165,7 @@ export function Scorecard({
 
   const add = (event: FormEvent) => {
     event.preventDefault();
+    if (busy || !label.trim()) return;
     setRubric((current) => addCriterion(current, label, newId()));
     setLabel('');
   };
@@ -227,6 +228,7 @@ export function Scorecard({
             placeholder="Add a criterion, e.g. Ownership"
             value={label}
             maxLength={80}
+            disabled={busy}
             onChange={(e) => setLabel(e.target.value)}
           />
           <Btn
@@ -234,7 +236,7 @@ export function Scorecard({
             size="sm"
             variant="ghost"
             icon={<PlusIcon className="size-3.5" />}
-            disabled={!label.trim()}
+            disabled={busy || !label.trim()}
           >
             Add
           </Btn>
@@ -247,6 +249,7 @@ export function Scorecard({
             label="Overall recommendation"
             options={RECOMMENDATION_OPTIONS}
             value={recommendation}
+            disabled={busy}
             onChange={setRecommendation}
           />
         ) : (

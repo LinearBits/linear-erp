@@ -62,6 +62,16 @@ export async function loadPostings(signal: AbortSignal): Promise<Posting[]> {
 
 /* ── Interview rooms (`/api/v1/plugins/recruitment/interview-canvas`) ─────── */
 
+export const INTERVIEW_WS_SUBPROTOCOL = 'linearbits.interview.v1';
+
+export async function fetchInterviewWsTicket(signal?: AbortSignal): Promise<string> {
+  const res = await erpRequest<{ readonly ticket?: string }>(
+    '/api/v1/plugins/recruitment/interview-canvas/ws-ticket',
+    { method: 'POST', signal },
+  );
+  return typeof res?.ticket === 'string' ? res.ticket : '';
+}
+
 const SESSIONS = '/api/v1/plugins/recruitment/interview-canvas/sessions';
 
 export interface InterviewQuestion {

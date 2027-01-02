@@ -438,8 +438,8 @@ func (s *Service) employeeRoleIDs(ctx context.Context, employeeID string) (map[s
 	roles := make(map[string]struct{})
 	for _, uid := range userIDs {
 		rows, _, listErr := crudPort.List(ctx, "UserRole", map[string]any{
-			"tenant_id":    scope.TenantID,
-			"auth_user_id": uid,
+			"tenant_id": scope.TenantID,
+			"member_id": uid,
 		}, 100, 0)
 		if listErr != nil {
 			return nil, listErr

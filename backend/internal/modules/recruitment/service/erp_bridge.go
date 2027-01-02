@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -146,7 +147,7 @@ func UpsertMirroredJobApplication(ctx context.Context, q pgx.Tx, p MirroredAppli
 		ON CONFLICT (tenant_id, external_source, external_id)
 		  WHERE external_source IS NOT NULL AND external_id IS NOT NULL
 		DO NOTHING`,
-		applicationID, p.TenantID, postingID, p.Name, p.Status, p.Email, p.ApplicantURL, p.AppliedDate,
+		applicationID, p.TenantID, postingID, p.Name, p.Status, strings.ToLower(strings.TrimSpace(p.Email)), p.ApplicantURL, p.AppliedDate,
 		p.ExternalSource, p.ExternalID)
 	if err != nil {
 		return MirroredApplicationResult{}, fmt.Errorf("erp mirror job application: %w", err)
@@ -183,7 +184,7 @@ func UpsertMirroredJobApplication(ctx context.Context, q pgx.Tx, p MirroredAppli
 		UPDATE job_applications
 		   SET name = $2, candidate_name = $2, candidate_email = $3, resume_url = NULLIF($4, ''),
 		       status = $5, updated_at = now()
-		 WHERE id = $1`, applicationID, p.Name, p.Email, p.ApplicantURL, p.Status); err != nil {
+		 WHERE id = $1`, applicationID, p.Name, strings.ToLower(strings.TrimSpace(p.Email)), p.ApplicantURL, p.Status); err != nil {
 		return MirroredApplicationResult{}, fmt.Errorf("erp update mirrored application: %w", err)
 	}
 	return MirroredApplicationResult{

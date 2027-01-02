@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -189,4 +191,77 @@ func TestPublishingUnderARosterRule(t *testing.T) {
 		_, err := f.svc.PublishSchedule(f.ctx, "sch-draft")
 		wantRefusal(t, err, "3 more are in the roster check")
 	})
+}
+
+func TestPublishScheduleChecksLaterEmployeesWhenFirstHasNoCompanyRule(t *testing.T) {
+	f := rosterFixture(t)
+	// Seed multiple active employees under a non-company ("platform") rule so an earlier map key
+	// hits !answer.own before visiting emp-2 (who holds a breaching company rule).
+	for i := 1; i <= 5; i++ {
+		id := fmt.Sprintf("emp-p%d", i)
+		f.repo.Seed("Employee", map[string]any{
+			"id": id, "tenant_id": tTenant, "company_id": tCompany, "employment_status": "active",
+			"full_name": "Platform " + id, "job_title": "Greeter",
+		})
+		f.seedShift(id+"-s", "sch-draft", id, "draft", "2026-06-01T08:00:00Z", "2026-06-01T16:00:00Z")
+	}
+	fortyHours(f)
+	f.seedShift("w-extra", "sch-draft", "emp-2", "draft", "2026-06-05T08:00:00Z", "2026-06-05T12:00:00Z")
+
+	runner.Register(&stubPerEmployeePolicy{fn: func(in map[string]any) (string, map[string]any) {
+		if in["employee_role"] == "cashier" {
+			return "company", map[string]any{"max_weekly_hours": 40.0}
+		}
+		return "platform", map[string]any{"max_weekly_hours": 1.0}
+	}})
+	t.Cleanup(func() { runner.Register(nil) })
+
+	_, err := f.svc.PublishSchedule(f.ctx, "sch-draft")
+	wantRefusal(t, err, "Basil Nour", "44 hours in the week of 2026-06-01", "the limit is 40")
+}
+
+type stubPerEmployeePolicy struct {
+	fn func(map[string]any) (string, map[string]any)
+}
+
+func (s *stubPerEmployeePolicy) Execute(_ context.Context, _ string, input map[string]any, _ string) (*runner.Result, error) {
+	src, out := s.fn(input)
+	return &runner.Result{
+		Output: out,
+		Trace:  map[string]any{"source": src, "revision": 1},
+	}, nil
+}
+
+func (*stubPerEmployeePolicy) HasTables(context.Context, string) (bool, error)   { return true, nil }
+func (*stubPerEmployeePolicy) IsPublished(context.Context, string) (bool, error) { return true, nil }
+
+func TestRequireSchedulableEmployeeLeavingStatusAndDST(t *testing.T) {
+	f := rosterFixture(t)
+	f.repo.Seed("Company", map[string]any{"id": tCompany, "tenant_id": tTenant, "timezone": "America/New_York"})
+	f.repo.Seed("Employee",
+		map[string]any{
+			"id": "emp-leaver", "tenant_id": tTenant, "company_id": tCompany,
+			"employment_status": "active", "leaving_status": "resigned", "termination_date": "2026-06-03",
+			"full_name": "Leaver",
+		},
+		map[string]any{
+			"id": "emp-term", "tenant_id": tTenant, "company_id": tCompany,
+			"employment_status": "active", "leaving_status": "terminated",
+			"full_name": "No Date Leaver",
+		},
+	)
+	// 2026-06-04T03:00:00Z is 2026-06-03 23:00 EDT (still within the termination day in New York).
+	onLastDay := newShiftDoc("sch-draft", "emp-leaver", "2026-06-04T02:00:00Z", "2026-06-04T03:30:00Z")
+	if err := f.svc.BeforeShiftCreate(f.ctx, onLastDay); err != nil {
+		t.Fatalf("shift on last day in company TZ refused: %v", err)
+	}
+	// 2026-06-04T04:00:00Z is 2026-06-04 00:00 EDT (past termination date).
+	afterLastDay := newShiftDoc("sch-draft", "emp-leaver", "2026-06-04T04:00:00Z", "2026-06-04T12:00:00Z")
+	if err := f.svc.BeforeShiftCreate(f.ctx, afterLastDay); apperr.ToCode(err) != apperr.CodeValidation {
+		t.Fatalf("shift after leaving_status cutoff = %v, want validation error", err)
+	}
+	noDate := newShiftDoc("sch-draft", "emp-term", "2026-06-02T09:00:00Z", "2026-06-02T17:00:00Z")
+	if err := f.svc.BeforeShiftCreate(f.ctx, noDate); apperr.ToCode(err) != apperr.CodeValidation {
+		t.Fatalf("terminated without date = %v, want validation error", err)
+	}
 }

@@ -1,8 +1,66 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { interviewCanvasWsUrl } from '@erp/platform/publicApi';
+import { fetchInterviewWsTicket, INTERVIEW_WS_SUBPROTOCOL } from '../lib/data';
 import { parseRoomMessage, peersAfter, type CanvasPatch, type RoomPeer } from '../lib/interviews';
 
 export type RoomSocketState = 'connecting' | 'connected' | 'offline';
+
+function openRoomConnection({
+  token,
+  name,
+  socketRef,
+  onConnected,
+  onEvent,
+  onOffline,
+}: {
+  token: string;
+  name: string;
+  socketRef: { current: WebSocket | null };
+  onConnected: () => void;
+  onEvent: (event: NonNullable<ReturnType<typeof parseRoomMessage>>) => void;
+  onOffline: () => void;
+}): () => void {
+  let active = true;
+  const controller = new AbortController();
+
+  void (async () => {
+    try {
+      const ticket = await fetchInterviewWsTicket(controller.signal);
+      if (!active || controller.signal.aborted) return;
+      if (!ticket) {
+        onOffline();
+        return;
+      }
+      const ws = new WebSocket(interviewCanvasWsUrl(token), [INTERVIEW_WS_SUBPROTOCOL, ticket]);
+      socketRef.current = ws;
+      ws.onopen = () => {
+        if (!active) return;
+        onConnected();
+        ws.send(JSON.stringify({ type: 'join', name }));
+      };
+      ws.onmessage = (message) => {
+        if (!active) return;
+        const event = parseRoomMessage(message.data);
+        if (event) onEvent(event);
+      };
+      ws.onerror = () => {
+        if (active) onOffline();
+      };
+      ws.onclose = () => {
+        if (active) onOffline();
+      };
+    } catch {
+      if (active) onOffline();
+    }
+  })();
+
+  return () => {
+    active = false;
+    controller.abort();
+    socketRef.current?.close();
+    socketRef.current = null;
+  };
+}
 
 /**
  * The interviewer's realtime link to a live room: who is in it, and the
@@ -38,38 +96,19 @@ export function useRoomSocket({
       setPeers([]);
       return undefined;
     }
-    let closed = false;
     setState('connecting');
     setPeers([]);
-    try {
-      const ws = new WebSocket(interviewCanvasWsUrl(token));
-      socket.current = ws;
-      ws.onopen = () => {
-        if (closed) return;
-        setState('connected');
-        ws.send(JSON.stringify({ type: 'join', name }));
-      };
-      ws.onmessage = (message) => {
-        if (closed) return;
-        const event = parseRoomMessage(message.data);
-        if (!event) return;
+    return openRoomConnection({
+      token,
+      name,
+      socketRef: socket,
+      onConnected: () => setState('connected'),
+      onEvent: (event) => {
         if (event.type === 'canvas') onCanvasRef.current(event.patch);
         else setPeers((current) => peersAfter(current, event));
-      };
-      ws.onerror = () => {
-        if (!closed) setState('offline');
-      };
-      ws.onclose = () => {
-        if (!closed) setState('offline');
-      };
-    } catch {
-      setState('offline');
-    }
-    return () => {
-      closed = true;
-      socket.current?.close();
-      socket.current = null;
-    };
+      },
+      onOffline: () => setState('offline'),
+    });
   }, [token, live, name]);
 
   const broadcast = useCallback((op: Record<string, unknown>) => {

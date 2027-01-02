@@ -127,12 +127,6 @@ export default function RosterCheckPage() {
   const checkError = check.lastError ?? check.error;
   const scheduleError = schedules.lastError ?? schedules.error;
   const ready = Boolean(check.data && !check.loading && !checkError && !scheduleError);
-  const canOpenCover =
-    canSeeShifts &&
-    ready &&
-    check.data?.violations.some(
-      (v) => v.employee_id === coverHolder && shiftToCover(v) === coverFor,
-    );
   const matches = matchTerms(query);
   const violations = (check.data?.violations ?? []).filter(
     (v) => (!rule || rule === v.rule) && matches(names.get(v.employee_id) || v.employee_id),
@@ -482,7 +476,7 @@ export default function RosterCheckPage() {
           </>
         )}
       </ErpStack>
-      {coverFor && canOpenCover && (
+      {coverFor && canSeeShifts && (
         <RosterCoverSheet
           key={`${scheduleId}:${coverFor}:${rest}:${week}`}
           coverFor={coverFor}
@@ -490,7 +484,7 @@ export default function RosterCheckPage() {
           scheduleId={scheduleId}
           rules={rules}
           keyPrefix={`${CHECK_KEY}:cover:${coverFor}:${rest}:${week}`}
-          mayAssign={mayAssign && ready}
+          mayAssign={mayAssign && !checkError && !scheduleError}
           onClose={() => setCoverFor(null)}
         />
       )}

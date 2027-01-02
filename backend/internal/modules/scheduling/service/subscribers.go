@@ -71,7 +71,8 @@ func (s *Service) OnEmployeeTerminated(ctx context.Context, evt events.Event) er
 		if dateErr != nil {
 			lastDay = departed.In(location)
 		}
-		cutoff := time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day()+1, 0, 0, 0, 0, location)
+		cutoffDay := time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day()+1, 0, 0, 0, 0, time.UTC)
+		cutoff := localDayStart(cutoffDay, location)
 		if cutoff.Before(now) {
 			cutoff = now
 		}

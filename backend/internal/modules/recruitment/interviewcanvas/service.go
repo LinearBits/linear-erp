@@ -1,6 +1,7 @@
 package interviewcanvas
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -112,7 +113,8 @@ func toPublicDTO(s *SessionRow) *PublicSessionDTO {
 }
 
 func normalizeJSON(raw json.RawMessage, fallback string) json.RawMessage {
-	if len(raw) == 0 {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
 		return json.RawMessage(fallback)
 	}
 	return raw

@@ -96,6 +96,9 @@ function InterviewCanvasWorkspace({
     cancelLabel: 'Keep editing',
   });
   useEffect(() => {
+    if (!editable || !dirty) setRestoring(false);
+  }, [editable, dirty]);
+  useEffect(() => {
     if (!dirty && conflict) setConflict(false);
     if (sameSnapshot(previous.current, incoming)) return;
     previous.current = incoming;

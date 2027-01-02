@@ -158,11 +158,14 @@ func requireSchedulableEmployee(ctx context.Context, port plugincaps.CRUDPort, s
 		return apperr.Validation("employee not found in this company")
 	}
 	status := strings.ToLower(strings.TrimSpace(conv.AsString(emp["employment_status"])))
-	if _, ended := endedEmploymentStatuses[status]; !ended && !conv.ToBool(emp["archived"]) {
+	leaving := strings.ToLower(strings.TrimSpace(conv.AsString(emp["leaving_status"])))
+	_, ended := endedEmploymentStatuses[status]
+	_, leavingEnded := endedEmploymentStatuses[leaving]
+	if !ended && !leavingEnded && !conv.ToBool(emp["archived"]) {
 		return nil
 	}
 	refused := apperr.Validation("employee " + employeeID + " is no longer employed and cannot be scheduled")
-	if conv.ToBool(emp["archived"]) || status == "inactive" {
+	if conv.ToBool(emp["archived"]) || status == "inactive" || leaving == "inactive" {
 		return refused
 	}
 	lastDay, err := entityplugin.ParseDateOnly(emp["termination_date"], "termination_date")
@@ -181,7 +184,7 @@ func requireSchedulableEmployee(ctx context.Context, port plugincaps.CRUDPort, s
 	if err != nil {
 		return err
 	}
-	if start.Before(time.Date(lastDay.Year(), lastDay.Month(), lastDay.Day()+1, 0, 0, 0, 0, location)) {
+	if start.Before(localDayStart(lastDay.AddDate(0, 0, 1), location)) {
 		return nil
 	}
 	return apperr.Validation("employee " + employeeID + "'s employment ends on " + lastDay.Format(time.DateOnly) +

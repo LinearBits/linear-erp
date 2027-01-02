@@ -198,13 +198,18 @@ export default function CommissionsHubPage() {
   const reload = () => {
     entries.reload();
     owed.reload();
+    payout.reload();
   };
 
   const viewer = useErpViewer();
   const [payingOut, setPayingOut] = useState<string | null>(null);
   const payOut = payingOut ? payOutOf(owedEntries, payingOut) : null;
-  // Nobody pays their own commission.
+  const payoutError = payout.lastError ?? payout.error;
+  const payoutReady = Boolean(payout.data && !payout.loading && !payoutError);
+  // Nobody pays their own commission, and direct payout stays disabled until payout settings confirm payroll doesn't pay it.
   const mayPayOut = (employeeId: string) =>
+    payoutReady &&
+    payout.data?.with_payroll === false &&
     payOutOf(owedEntries, employeeId).net > 0 &&
     !isViewersRecord(
       { employee_id: employeeId },
@@ -313,12 +318,14 @@ export default function CommissionsHubPage() {
           inspector={
             <PayOutInspector
               owed={owed}
+              payoutError={payoutError}
+              onRetryPayout={payout.reload}
               incomplete={incomplete}
               rows={owedRows}
               names={names}
               money={money}
               mayEdit={mayEdit}
-              withPayroll={payout.data?.with_payroll === true}
+              withPayroll={payoutReady && payout.data?.with_payroll === true}
               mayPay={mayPayOut}
               onPayOut={setPayingOut}
             />
