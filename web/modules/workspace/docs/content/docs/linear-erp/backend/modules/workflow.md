@@ -215,3 +215,207 @@ Rules and workflows can be reached from several places:
 - **In-place logic flow canvas dialog:** clicking any rule, decision tree, record decision chip, refusal link, policy notice, approval source, workflow step (`business_rule` / `decision_table`), or workflow run across the ERP opens a centered `ErpDialog` (`LogicFlowDialog`, lazily mounted via `apps/erp/components/LogicFlowHost.tsx` and `shell/moduleRegistry.ts`) showing the actual interactive React Flow decision tree/pipeline or workflow graph right over the active screen, with execution trace highlighting, clickable step inspection, inline editing, live dry-run tries, history, version diffs, and a breadcrumb drill-down stack (e.g. Workflow → Business rule → Decision tree). Cmd/Ctrl-click preserves opening the full Studio/Designer route.
 - **Approvals inbox:** each request names the chain, rule or workflow that asks for it. People who may approve changes of business rules see how many wait (`GET logic/revisions/pending`; `GET workflows/revisions/pending` lists the changes of workflows).
 - **Deep links:** `/erp/workflow/logic-studio?rule=<key>[&tab=…]` opens a rule. `?new=<place>` adds a rule before a record or an action (the places come from `GET logic/places`), and `?new=tree` starts a decision tree. `/erp/workflow?new=<RecordType>` starts a workflow for a record type, and `/erp/workflow/executions?record=<RecordType>&id=<id>` lists the runs of one record.
+
+## Module Specification
+
+| Property | Value |
+| --- | --- |
+| **Module ID** | `workflow` |
+| **Suite** | Automation & AI (`automation`) |
+| **Logical Schema** | `erp` |
+| **Symmetry Tier** | `exception` |
+| **Workspace Policy** | Essential (always on; cannot be disabled) |
+| **HTTP Mount** | Plugin prefix (`/api/v1/plugins/workflow`) · custom prefix `/workflow` |
+| **Frontend Module(s)** | Workflows (`/erp/workflow`) |
+| **Source Directory** | `backend/internal/modules/workflow` |
+
+## Entities & Lifecycles
+
+| Entity | Table | Mode | Fields | Statuses (Default) | Filter Fields | Sort Fields |
+| --- | --- | --- | --- | --- | --- | --- |
+| `workflow` | `workflows` | Read / Write | 28 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `workflowexecution` | `workflow_executions` | Read-only | 20 | `idle`, `submitted`, `executing`, `completed`, `error`, `cancelled`, `paused`, `exhausted`, `skipped`, `pending` (default: `pending`) | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `workflowtemplate` | `workflow_templates` | Read / Write | 12 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `decisiontable` | `decision_tables` | Read-only | 18 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `platformlogictemplate` | `platform_logic_templates` | Read / Write | 18 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `tenantlogictemplate` | `tenant_logic_templates` | Read / Write | 21 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `platformworkflowtemplate` | `platform_workflow_templates` | Read / Write | 16 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+| `tenantworkflowtemplate` | `tenant_workflow_templates` | Read / Write | 19 | — | `id`, `tenant_id`, `company_id`, `status`, `created_at`, `updated_at`, `deleted_at`, `archived`, `name`, `number` | `id`, `name`, `created_at`, `updated_at` |
+
+## Business Functions
+
+Invoked via `POST /api/v1/functions/<name>`:
+
+| Function | Access | Accepted Input Fields |
+| --- | --- | --- |
+| `executeWorkflow` | Mutating | — |
+| `getWorkflowSettingsInfo` | Read-only | — |
+| `setWorkflowRuleSwitches` | Mutating | `loyalty_rules`, `pricing_rules`, `promotion_rules` |
+
+## HTTP Endpoints
+
+| Method | Path | Access |
+| --- | --- | --- |
+| `GET` | `/api/v1/public/workflow/share/{token}` | Public (`unauthenticated / token`) |
+| `GET` | `/api/v1/public/workflow/tenants/{tenantId}/ws/{workflowId}` | Public (`unauthenticated / token`) |
+| `POST` | `/api/v1/public/workflow/trigger/{tenantId}/workflows/{id}` | Public (`unauthenticated / token`) |
+| `GET` | `/api/v1/workflow/platform/feature-flags/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/feature-flags/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/feature-flags/submit` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/catalog` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/templates` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/logic/templates` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/platform/logic/templates/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/templates/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/platform/logic/templates/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/templates/{id}/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/logic/templates/{id}/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/logic/templates/{id}/submit` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/validate/{logicKey}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/logic/{logicKey}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/workflow/templates` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/workflow/templates` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/platform/workflow/templates/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/workflow/templates/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/platform/workflow/templates/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/platform/workflow/templates/{id}/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/workflow/templates/{id}/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/platform/workflow/templates/{id}/submit` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/templates/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/canvas/documents` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/canvas/templates` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/canvas/templates` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/canvas/templates/{id}/instantiate` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/catalog` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/decision-tables` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/decision-tables/{id}/evaluate` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/dependencies` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/events/stream` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/executions` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/executions/{id}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/executions/{id}/cancel` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/executions/{id}/retry` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/expression/functions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/expression/preview` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/feature-flags/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/feature-flags/submit` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/layout/evaluate` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic-executions` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic-executions/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic-processes/runs` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}/cancel` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic-processes/{runId}/signal` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/approval-gate` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/logic/approval-gate` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/catalog` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/places` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/revisions/pending` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/templates` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}` | Authenticated (`workspace / platform`) |
+| `PATCH` | `/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/fork-tenant` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/templates/{templateId}/install` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/tenant-templates` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/decision-tables/evaluate` | Authenticated (`workspace / platform`) |
+| `PATCH` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/entity-links` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/execute` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/executions` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/export` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/graph` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/guide` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/import` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/platform-default` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/process/runs` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/process/start` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/publish` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/reset` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/restore-draft` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/revisions/{revisionId}/withdraw` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/simulate` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/steps/reset` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/submit` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/templates` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/try` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/unpublish` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/logic/{logicKey}/validate` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/record-fields/{entityType}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/secrets/` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/secrets/` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/secrets/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/secrets/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/secrets/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflow/templates` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflow/templates/{templateId}/fork-tenant` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflow/tenant-templates` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/execute-node` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/from-template` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/revisions/pending` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/schedule/preview` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/dependencies` | Authenticated (`workspace / platform`) |
+| `PATCH` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/enabled` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/endpoint-trigger` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/execute` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/execute/dev` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/publish` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/approve` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/reject` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/request-live-restore` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/restore-draft` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/revisions/{revisionId}/withdraw` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/run-node` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/schedule` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators` | Authenticated (`workspace / platform`) |
+| `DELETE` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators/{userId}` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/collaborators/{userId}` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/link` | Authenticated (`workspace / platform`) |
+| `PUT` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/sharing/visibility` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/submit` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/trigger-test` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/tenants/{tenantId}/workflows/{id}/webhook-secret` | Authenticated (`workspace / platform`) |
+| `GET` | `/api/v1/workflow/types` | Authenticated (`workspace / platform`) |
+| `POST` | `/api/v1/workflow/ws-ticket` | Authenticated (`workspace / platform`) |
+
+## Permissions & Business Rules
+
+- **Declared Permissions**: `workflow` (view, create, edit, delete, manage, configure); `logicbundle` (view, create, edit, delete, publish)
+- **Workflow Business Rules**: Supports standard `record.<entity>.<moment>` and `action.<function>` rule hooks.
+
+## Capabilities, Events & Tables
+
+- **Provides**: `CapWorkflow`, `CapWorkflowOwner`
+- **Requires**: `CapAI`, `CapAuthorization`, `CapUserLookup`
+- **Uses (Optional)**: `CapCatalogLookup`, `CapCustomerLookup`, `CapFinanceLookup`, `CapInventoryLookup`, `CapSalesLookup`, `CapSalesLoyalty`, `CapSalesPricing`, `CapSalesPromotions`, `CapTaxCalculation`
+- **Record Extensions (`Extends`)**: None
+- **Publishes Events**: `workflow.run.completed`, `workflow.run.failed`
+- **Subscribes Events**: None
+- **Owned Tables (`erp.*`)**: `decision_tables`, `erp.workflow_collaborators`, `erp.workflow_feedback`, `logic_bundle_templates`, `logic_executions`, `logic_marketplace_templates`, `logic_process_runs`, `platform_logic_templates`, `platform_workflow_templates`, `tenant_logic_templates`, `tenant_workflow_templates`, `workflow_bot_triggers`, `workflow_bots`, `workflow_collaborators`, `workflow_credential_types`, `workflow_credentials`, `workflow_databases`, `workflow_dataset_items`, `workflow_datasets`, `workflow_email_triggers`, `workflow_emails`, `workflow_endpoint_triggers`, `workflow_endpoints`, `workflow_execution_data`, `workflow_executions`, `workflow_feedback`, `workflow_feedback_criteria`, `workflow_integrations`, `workflow_queues`, `workflow_run_waits`, `workflow_scheduled_triggers`, `workflow_schemas`, `workflow_secrets`, `workflow_shares`, `workflow_tags`, `workflow_templates`, `workflows`, `workflows_tags_mapping`
+- **Personal Data (`PersonalData`) Tables**: `erp.workflow_collaborators`, `erp.workflow_feedback`

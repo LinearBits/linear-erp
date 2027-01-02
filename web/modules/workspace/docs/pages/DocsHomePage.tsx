@@ -41,6 +41,7 @@ const VIEWS: readonly ViewToggleOption<LibraryView>[] = [
 ];
 const VIEW_MODES = VIEWS.map((view) => view.value);
 const PREVIEW_PAGES = 4;
+const WIDE_SECTION_THRESHOLD = 16;
 const GROUPS = DOC_GROUPS.map((group) => {
   const sections = sectionsIn(group);
   const pages = sections.reduce((sum, section) => sum + sectionDocs(section.id).length, 0);
@@ -89,7 +90,14 @@ function SectionCard({
         </div>
       </header>
       <p className={cn(chromeText.xs, 'mt-2 text-ink2')}>{section.blurb}</p>
-      <ul className="mt-2.5 flex flex-col gap-1 border-t border-border-muted/60 pt-2">
+      <ul
+        className={cn(
+          'mt-2.5 border-t border-border-muted/60 pt-2',
+          everyPage && order.length > WIDE_SECTION_THRESHOLD
+            ? 'grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3'
+            : 'flex flex-col gap-1',
+        )}
+      >
         {shown.map((id) => (
           <li key={id}>
             <Link
@@ -170,7 +178,7 @@ export default function DocsHomePage() {
     <ErpPage
       size="default"
       title="Docs library"
-      description="How the Linear ERP is built: its architecture and every backend module."
+      description="How the Linear ERP is built: architecture, all 56 backend modules, suites, API reference, operations, add-ons, and ML."
     >
       <ErpStack>
         <section className="relative overflow-hidden rounded-[var(--erp-card-radius)] border border-[var(--eh-line)] bg-[var(--eh-soft)] px-4 py-4 sm:px-5 sm:py-5">
@@ -181,9 +189,10 @@ export default function DocsHomePage() {
           <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-[1.35rem]">
             Linear ERP Documentation
           </h2>
-          <p className={cn(chromeText.sm, 'mt-1 max-w-[60ch] text-ink2')}>
-            How the ERP is built: backend and frontend architecture and every backend module. The
-            platform's own guides live in each repository's docs folder.
+          <p className={cn(chromeText.sm, 'mt-1 max-w-[66ch] text-ink2')}>
+            How the ERP is built and operated: backend and frontend architecture, every backend
+            module, the eight business suites, HTTP API and rule contracts, add-ons, and the ML
+            service.
           </p>
           <div
             data-print="hide"
@@ -200,6 +209,16 @@ export default function DocsHomePage() {
             >
               Start with the backend
               <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+            </Link>
+            <Link
+              to={docsPaths.doc('api-reference/http-api-surface')}
+              className={cn(
+                focusRing,
+                chromeText.sm,
+                'inline-flex items-center gap-1.5 rounded-[var(--radius)] border border-edge bg-panel px-3 py-1.5 font-medium text-ink transition-colors hover:border-[var(--eh-line)] hover:bg-panel2',
+              )}
+            >
+              API &amp; entities reference
             </Link>
           </div>
           <p className={cn(chromeText.xs, 'mt-2.5 flex items-center gap-1 text-ink3')}>
@@ -239,11 +258,15 @@ export default function DocsHomePage() {
           >
             {view === 'cards' ? (
               <ErpGrid as="ul" min="21rem" label={`${group} sections`}>
-                {sections.map((section) => (
-                  <li key={section.id}>
-                    <SectionCard section={section} everyPage={everyPage} />
-                  </li>
-                ))}
+                {sections.map((section) => {
+                  const spanWide =
+                    everyPage && sectionDocs(section.id).length > WIDE_SECTION_THRESHOLD;
+                  return (
+                    <li key={section.id} className={spanWide ? 'col-span-full' : undefined}>
+                      <SectionCard section={section} everyPage={everyPage} />
+                    </li>
+                  );
+                })}
               </ErpGrid>
             ) : (
               <ul aria-label={`${group} sections`} className={ROW_LIST}>

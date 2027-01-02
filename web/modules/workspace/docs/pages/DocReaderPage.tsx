@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { Navigate, useHref, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useHref, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   BookmarkIcon,
   BookOpenIcon,
@@ -42,7 +42,7 @@ import { docEntry } from '../lib/catalogIndex';
 import { loadDoc } from '../lib/content';
 import { tocOf } from '../lib/markdown';
 import { docsPaths } from '../lib/paths';
-import { DEFAULT_DOC_ID, isRetiredDoc, sectionById } from '../lib/sections';
+import { DEFAULT_DOC_ID, retiredDocTarget, sectionById } from '../lib/sections';
 import { sectionOf } from '../lib/tree';
 
 const TREE_ID = 'docs-reader-tree';
@@ -372,9 +372,18 @@ function Reader({ id }: { readonly id: string }) {
 /** `/docs/read/<doc id>`: one doc with its section's sidebar, contents, and previous/next. */
 export default function DocReaderPage() {
   const params = useParams();
+  const { hash } = useLocation();
   const id = (params['*'] ?? '').replace(/\.mdx?$/i, '').replace(/^\/+|\/+$/g, '');
   if (!id || id === '*') return <Navigate to={docsPaths.doc(DEFAULT_DOC_ID)} replace />;
-  if (isRetiredDoc(id)) return <Navigate to={docsPaths.home} replace />;
+  const retired = retiredDocTarget(id);
+  if (retired !== undefined) {
+    return (
+      <Navigate
+        to={retired ? docsPaths.doc(retired, hash.replace(/^#/, '') || undefined) : docsPaths.home}
+        replace
+      />
+    );
+  }
   if (!docEntry(id)) {
     return (
       <ErpPage size="default" title="Doc not found">
