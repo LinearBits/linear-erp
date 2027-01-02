@@ -2568,7 +2568,8 @@
       "deleted_at",
       "archived",
       "name",
-      "number"
+      "number",
+      "gift_card_id"
     ],
     "goodsreceipt": [
       "id",
@@ -6424,6 +6425,13 @@
     "getBankReconciliation": [
       "account_id",
       "from",
+      "ledger_offset",
+      "ledger_search",
+      "open_only",
+      "page_size",
+      "statement_filter",
+      "statement_offset",
+      "statement_search",
       "to"
     ],
     "getBankSignOff": [
