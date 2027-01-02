@@ -61,7 +61,7 @@
   --surface: #ffffff;
   --surface-2: #f3f3f3;
   --border: oklch(0.1 0 0 / 8.1%);
-  --border-control: oklch(0.1 0 0 / 14.6%);
+  --border-control: #898f8c;
 
   --text: #030303;
   --text-2: #4b4b4b;
@@ -99,7 +99,7 @@
   --surface: #181a19;
   --surface-2: #1e201f;
   --border: oklch(0.95 0.0015 157.5 / 7.5%);
-  --border-control: oklch(0.95 0.0015 157.5 / 13.5%);
+  --border-control: #66766d;
   --text: #edefee;
   --text-2: #bcbdbc;
   --text-3: #8b8c8b;
@@ -114,9 +114,9 @@
   --err: #ea6a64;
   --err-subtle: #2e1418;
   --cell-0: #1e201f;
-  --cell-1: #163d2b;
-  --cell-2: #1d6443;
-  --cell-3: #2a9763;
+  --cell-1: #2a835a;
+  --cell-2: #339764;
+  --cell-3: #3aad75;
   --cell-4: #4acd8b;
   --cell-5: #7de4b1;
   --stale-1: #3b4152;
