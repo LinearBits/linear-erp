@@ -80,6 +80,17 @@
       background-color: var(--eh-soft);
     }
 
+    @container erp-figures (18rem <= width < 24rem) {
+      & .erp-stat dt,
+      & .erp-studio-stat__label {
+        min-block-size: 2.25rem;
+      }
+
+      & .erp-stat dd .line-clamp-2 {
+        -webkit-line-clamp: unset;
+      }
+    }
+
     & .erp-stat dt > svg:first-child,
     & .erp-studio-stat__label + svg,
     & .erp-quick-actions > * > svg {

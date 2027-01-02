@@ -82,11 +82,11 @@ export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
   const stages = STAGES.filter(({ id }) => counts[id] !== null);
   return (
     <nav aria-label="Procurement flow">
-      <ErpGrid as="ol" fit min="11rem">
+      <ErpGrid as="ol" fit min="10.5rem" className="gap-2">
         {stages.map(({ id, icon: Icon, label, hint, to }, index) => {
           const count = counts[id];
           return (
-            <li key={id} className="flex min-w-0 items-center gap-1.5">
+            <li key={id} className="@container min-w-0">
               <Link
                 to={to}
                 className={cn(
@@ -98,19 +98,21 @@ export function FlowStages({ counts }: { readonly counts: FlowCounts }) {
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{label}</span>
+                  <span className={cn(chromeText.xs, 'block wrap-anywhere text-ink2')}>
+                    {label}
+                  </span>
                   <span className="block text-[length:var(--fs-lg,1.125rem)] leading-tight font-semibold tabular-nums text-ink">
                     {count == null ? '—' : formatCount(count)}
                   </span>
-                  <span className={cn(chromeText.xs, 'block truncate text-ink3')}>{hint}</span>
+                  <span className={cn(chromeText.xs, 'block wrap-anywhere text-ink3')}>{hint}</span>
                 </span>
+                {index < stages.length - 1 && (
+                  <ArrowRightIcon
+                    aria-hidden="true"
+                    className="ms-auto hidden size-4 shrink-0 text-ink3 @min-[13rem]:block rtl:-scale-x-100"
+                  />
+                )}
               </Link>
-              {index < stages.length - 1 && (
-                <ArrowRightIcon
-                  aria-hidden="true"
-                  className="hidden size-4 shrink-0 text-ink3 xl:block rtl:-scale-x-100"
-                />
-              )}
             </li>
           );
         })}
