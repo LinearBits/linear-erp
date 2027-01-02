@@ -5,10 +5,62 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/require"
 )
+
+func TestRunner_ConcurrentStartAndStop(t *testing.T) {
+	t.Parallel()
+	for range 16 {
+		r := NewRunner()
+		gate := make(chan struct{})
+		started := make(chan struct{})
+		go func() {
+			<-gate
+			r.Start(t.Context())
+			close(started)
+		}()
+		close(gate)
+		require.NoError(t, r.Stop(t.Context()))
+		<-started
+		require.NoError(t, r.Stop(t.Context()))
+	}
+}
+
+func TestRunner_StopRetryWaitsForWorker(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		r := NewRunner()
+		release := make(chan struct{})
+		finish := sync.OnceFunc(func() { close(release) })
+		defer finish()
+		r.Register("slow-shutdown", func(ctx context.Context) {
+			<-ctx.Done()
+			<-release
+		})
+		r.Start(t.Context())
+		synctest.Wait()
+
+		for range 2 {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			err := r.Stop(ctx)
+			cancel()
+			require.ErrorIs(t, err, context.DeadlineExceeded)
+		}
+		results := make(chan error, 2)
+		for range cap(results) {
+			go func() { results <- r.Stop(t.Context()) }()
+		}
+		synctest.Wait()
+		require.Empty(t, results)
+		finish()
+		for range cap(results) {
+			require.NoError(t, <-results)
+		}
+	})
+}
 
 // TestRunner_CriticalJobRestartsAfterPanic proves a critical job that panics on
 // its first attempt is restarted (self-heals) and then runs to a stable running

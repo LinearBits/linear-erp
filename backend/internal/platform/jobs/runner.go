@@ -61,6 +61,7 @@ type Runner struct {
 	mu      sync.RWMutex
 	wg      sync.WaitGroup
 	cancel  context.CancelFunc
+	stopped chan struct{}
 	running bool
 	config  RunnerConfig
 }
@@ -293,23 +294,28 @@ func (r *Runner) runOnce(ctx context.Context, spec jobSpec) {
 func (r *Runner) Stop(ctx context.Context) error {
 	r.mu.Lock()
 	cancel := r.cancel
+	if cancel == nil {
+		r.mu.Unlock()
+		return nil
+	}
+	// Start has enrolled the launcher by now. All callers share its drain,
+	// even when one caller times out before the workers finish.
+	if r.stopped == nil {
+		r.stopped = make(chan struct{})
+		safe.GoFunc("erp.jobs.runner.stop_wait", func() {
+			defer close(r.stopped)
+			r.wg.Wait()
+		})
+	}
+	done := r.stopped
 	r.mu.Unlock()
 
-	if cancel != nil {
-		logging.InfraEvent(
-			logging.WithOperation(ctx, "jobs", "stop"),
-			slog.LevelInfo, "jobs.runner.stopping",
-			slog.Int("job_count", len(r.Status())),
-		)
-		cancel()
-	}
-
-	// Wait for all jobs to finish or for context to time out
-	done := make(chan struct{})
-	safe.GoFunc("erp.jobs.runner.stop_wait", func() {
-		defer close(done)
-		r.wg.Wait()
-	})
+	logging.InfraEvent(
+		logging.WithOperation(ctx, "jobs", "stop"),
+		slog.LevelInfo, "jobs.runner.stopping",
+		slog.Int("job_count", len(r.Status())),
+	)
+	cancel()
 
 	select {
 	case <-done:
