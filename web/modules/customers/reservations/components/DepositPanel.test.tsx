@@ -118,4 +118,48 @@ describe('DepositPanel', () => {
     expect(screen.queryByRole('button', { name: 'Take the deposit' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Book without it' })).toBeTruthy();
   });
+
+  it('disables payment method, till selector, and note while saving', async () => {
+    let finish: () => void = () => {};
+    api.deposit = { status: 'due', amount: 120, currency: 'USD', paid_with: 'cash' };
+    api.tills = [{ id: 's1', register_id: 'r1', register_name: 'Front' }];
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press('Take the deposit');
+    const till = await waitFor(() => {
+      const sel = screen.getByRole('combobox') as HTMLSelectElement;
+      expect(sel.value).toBe('s1');
+      return sel;
+    });
+    press('Take the deposit');
+    expect(till.disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Cash' }).disabled).toBe(true);
+    finish();
+
+    cleanup();
+    api.deposit = {
+      status: 'held',
+      amount: 120,
+      currency: 'USD',
+      paid_with: 'card',
+      outcome: 'keep',
+      outcome_reason: 'Late cancel',
+    };
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press('Return it');
+    const note = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: 'Exception granted' } });
+    press('Return it');
+    expect(note.disabled).toBe(true);
+    finish();
+  });
 });

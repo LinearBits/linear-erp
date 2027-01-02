@@ -142,3 +142,79 @@ func TestCloseTicketKeepsResolution(t *testing.T) {
 		t.Fatalf("resolution = %q", row["resolution"])
 	}
 }
+
+func TestNormalizeNewTicketCommentRefusesArchivedAndVoidedTicket(t *testing.T) {
+	svc := commentService(t)
+	deps, repo := depstest.Stored(t, "Ticket",
+		map[string]any{"id": "t-arch", "subject": "Archived", "status": "open", "archived": true},
+		map[string]any{"id": "t-void", "subject": "Voided", "status": "voided", "voided": true},
+	)
+	_ = repo
+	svc = New(deps)
+	for _, id := range []string{"t-arch", "t-void"} {
+		err := svc.NormalizeNewTicketComment(asUser("u-1"), map[string]any{"ticket_id": id, "body": "Follow up"})
+		if err == nil {
+			t.Fatalf("%s: expected error commenting on archived/voided ticket", id)
+		}
+	}
+}
+
+func TestSyncReplyOnCommentHooksIgnoreNilDB(t *testing.T) {
+	svc := commentService(t)
+	if err := svc.SyncReplyOnCommentUpdate(asUser("u-1"), "c-1", map[string]any{"internal": true}); err != nil {
+		t.Fatalf("SyncReplyOnCommentUpdate nil DB: %v", err)
+	}
+	if err := svc.SyncReplyOnCommentLifecycle(asUser("u-1"), "c-1", "archive", map[string]any{"ticket_id": "t-open"}); err != nil {
+		t.Fatalf("SyncReplyOnCommentLifecycle nil DB: %v", err)
+	}
+}
+
+func TestOpenedAtBeforeUpdateRespectsOwnRuleOnly(t *testing.T) {
+	logged := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
+	deps, repo := depstest.Stored(t, "Ticket",
+		map[string]any{
+			"id": "t-plat", "status": "open", "priority": "normal", "subject": "Receipt",
+			"opened_at": logged.Format(time.RFC3339),
+			"raw_payload": map[string]any{
+				"sla_policy": map[string]any{"first_response_hours": 12.0, "first_response_due_at": "2026-12-16T21:00:00Z"},
+			},
+		},
+		map[string]any{
+			"id": "t-own", "status": "open", "priority": "normal", "subject": "Own",
+			"opened_at": logged.Format(time.RFC3339),
+			"raw_payload": map[string]any{
+				"sla_policy": map[string]any{"own_rule": true, "first_response_hours": 24.0, "first_response_due_at": "2026-12-17T09:00:00Z"},
+			},
+		},
+	)
+	_ = repo
+	svc := New(deps)
+	publishSLA(t, "platform", byUrgency)
+
+	platData := map[string]any{
+		"id": "t-plat", "created_at": logged, "opened_at": "2026-12-16T08:00:00Z", "priority": "normal",
+		"raw_payload": map[string]any{"sla_policy": map[string]any{"first_response_hours": 12.0, "first_response_due_at": "2026-12-16T21:00:00Z"}},
+	}
+	if err := svc.OpenedAtBeforeUpdate(context.Background(), "t-plat", platData); err != nil {
+		t.Fatal(err)
+	}
+	platSLA := platData["raw_payload"].(map[string]any)["sla_policy"].(map[string]any)
+	if platSLA["first_response_due_at"] != "2026-12-16T21:00:00Z" {
+		t.Fatalf("expected non-own-rule SLA target unchanged, got %+v", platSLA)
+	}
+
+	publishSLA(t, "company", byUrgency)
+	ownData := map[string]any{
+		"id": "t-own", "created_at": logged, "opened_at": "2026-12-16T08:00:00Z", "priority": "urgent",
+		"raw_payload": map[string]any{"sla_policy": map[string]any{"own_rule": true}},
+	}
+	if err := svc.OpenedAtBeforeUpdate(context.Background(), "t-own", ownData); err != nil {
+		t.Fatal(err)
+	}
+	ownSLA := ownData["raw_payload"].(map[string]any)["sla_policy"].(map[string]any)
+	if ownSLA["resolution_due_at"] != "2026-12-16T12:00:00Z" || ownSLA["own_rule"] != true {
+		t.Fatalf("expected own-rule SLA targets recomputed on opened_at change, got %+v", ownSLA)
+	}
+	_ = crud.NewCRUDPort(repo)
+}
+

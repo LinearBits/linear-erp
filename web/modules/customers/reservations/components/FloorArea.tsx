@@ -33,6 +33,7 @@ export function FloorArea({
   onOpen,
   onShowInactive,
   newLayoutHref,
+  canReadLayouts = true,
   canOpenLayouts,
   resetKeys,
 }: {
@@ -58,6 +59,7 @@ export function FloorArea({
   readonly onShowInactive: () => void;
   /** Where to add a table layout, when the viewer may. */
   readonly newLayoutHref: string | undefined;
+  readonly canReadLayouts?: boolean | undefined;
   readonly canOpenLayouts: boolean;
   /** What the floor shows (day, time, view): a change retries a floor that failed to draw. */
   readonly resetKeys: readonly unknown[];
@@ -81,6 +83,12 @@ export function FloorArea({
         </ErpGrid>
       ) : error ? (
         <LoadFailed title="Could not load the floor." error={error} onRetry={onRetry} />
+      ) : !canReadLayouts ? (
+        <EmptyState
+          icon={<LayoutGridIcon />}
+          title="Table layouts are restricted"
+          hint="You need access to table layouts to view the floor plan."
+        />
       ) : layouts.length === 0 ? (
         <FirstVisitOrArchived
           entity="TableLayout"

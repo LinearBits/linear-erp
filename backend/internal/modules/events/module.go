@@ -28,7 +28,8 @@ func NewModule(deps pluginkit.ServiceDeps) *Module {
 			},
 			eventstypes.EntityEventSession: func(cfg *crud.EntityConfig) {
 				entityplugin.WithCreateUpdateNormalizers(eventsservice.NormalizeEventSessionCreate, eventsservice.NormalizeEventSessionUpdate)(cfg)
-				cfg.BeforeUpdate = eventsservice.ValidateEventTimesUpdate
+				cfg.BeforeCreate = svc.ValidateEventSessionCreate
+				cfg.BeforeUpdate = svc.ValidateEventSessionUpdate
 			},
 		},
 		Functions: entityplugin.WithFunctionRegistry(func(registry *functions.Registry) {

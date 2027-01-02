@@ -399,6 +399,7 @@ export default function FloorPage() {
                 ? `${erpModulePath('reservations', 'tables')}?new=1`
                 : undefined
             }
+            canReadLayouts={can('tablelayouts:view')}
             canOpenLayouts={can('table_layouts:view')}
             resetKeys={[day, chosenTime, floorView, party]}
           />

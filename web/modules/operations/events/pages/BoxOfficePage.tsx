@@ -478,7 +478,12 @@ export default function BoxOfficePage() {
                 canCheckIn={mayEdit && !eventGone}
                 eventId={eventId}
               />
-              <SellPanel canSell={mayEdit} eventId={eventId} openEventIds={openEventIds} />
+              <SellPanel
+                key={`sell-${eventId}`}
+                canSell={mayEdit}
+                eventId={eventId}
+                openEventIds={openEventIds}
+              />
             </ErpGrid>
           </ErpStack>
         </SplitView>

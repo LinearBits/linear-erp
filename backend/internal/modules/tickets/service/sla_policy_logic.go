@@ -52,6 +52,10 @@ func (s *Service) customerStanding(ctx context.Context, data map[string]any) (ti
 // storing SLA targets and decision provenance in raw_payload. It reports
 // whether the rule answered.
 func (s *Service) applySLAPolicy(ctx context.Context, data map[string]any) bool {
+	return s.applySLAPolicyIfOwn(ctx, data, false)
+}
+
+func (s *Service) applySLAPolicyIfOwn(ctx context.Context, data map[string]any, requireOwn bool) bool {
 	if data == nil {
 		return false
 	}
@@ -72,6 +76,9 @@ func (s *Service) applySLAPolicy(ctx context.Context, data map[string]any) bool 
 		"channel":         lowered(data["channel"]),
 	})
 	if !ok || r.Error != "" || !r.UsedLogic {
+		return false
+	}
+	if requireOwn && !r.Source.Own() {
 		return false
 	}
 	opened := conv.ToTime(data["opened_at"])

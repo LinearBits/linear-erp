@@ -143,6 +143,52 @@ func ValidateEventTimesUpdate(_ context.Context, _ string, data map[string]any) 
 	return validateEventTimes(data)
 }
 
+func (s *Service) ValidateEventSessionCreate(ctx context.Context, data map[string]any) error {
+	if data == nil {
+		return nil
+	}
+	return s.requireLiveParentEvent(ctx, strings.TrimSpace(conv.AsString(data["event_id"])))
+}
+
+func (s *Service) ValidateEventSessionUpdate(ctx context.Context, id string, data map[string]any) error {
+	if err := validateEventTimes(data); err != nil {
+		return err
+	}
+	if s == nil || s.deps.CRUD == nil || data == nil {
+		return nil
+	}
+	nextEventID := strings.TrimSpace(conv.AsString(data["event_id"]))
+	if nextEventID == "" {
+		return nil
+	}
+	stored, err := s.deps.CRUD.Get(ctx, eventstypes.EntityEventSession, id)
+	if err == nil && stored != nil && strings.TrimSpace(conv.AsString(stored["event_id"])) == nextEventID {
+		return nil
+	}
+	return s.requireLiveParentEvent(ctx, nextEventID)
+}
+
+func (s *Service) requireLiveParentEvent(ctx context.Context, eventID string) error {
+	if eventID == "" {
+		return apperr.Validation("event_id is required")
+	}
+	if s == nil || s.deps.CRUD == nil {
+		return nil
+	}
+	event, err := s.deps.CRUD.Get(ctx, eventstypes.EntityEvent, eventID)
+	if err != nil || event == nil {
+		return apperr.Validation("event " + eventID + " was not found")
+	}
+	if conv.ToBool(event["archived"]) || conv.ToBool(event["voided"]) {
+		return apperr.Validation("event " + eventID + " is archived or voided")
+	}
+	switch entityplugin.StatusOf(event) {
+	case "cancelled", "completed":
+		return apperr.Validation("sessions cannot be added to a cancelled or completed event")
+	}
+	return nil
+}
+
 // validateEventTimes rejects a starts_at or ends_at that is present and not a
 // timestamp, and an end that falls before the start when both are in the payload.
 func validateEventTimes(data map[string]any) error {

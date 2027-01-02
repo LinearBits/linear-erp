@@ -167,4 +167,39 @@ describe('CancellationPanel', () => {
     show();
     expect(screen.getByRole('button', { name: 'Refund credit' })).toBeTruthy();
   });
+
+  it('disables the till picker and waiver note while a settlement is saving', async () => {
+    let finish: () => void = () => {};
+    api.cancellation = sold;
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press(/^Give .*40.* back$/);
+    const till = await waitFor(() => {
+      const sel = screen.getByRole('combobox') as HTMLSelectElement;
+      expect(sel.value).toBe('s1');
+      return sel;
+    });
+    press(/^Give .*40.* back$/);
+    expect(till.disabled).toBe(true);
+    finish();
+
+    cleanup();
+    api.cancellation = fee;
+    api.call.mockReturnValue(
+      new Promise((resolve) => {
+        finish = () => resolve({});
+      }),
+    );
+    show();
+    press('Let the fee go');
+    const note = screen.getByRole('textbox') as HTMLTextAreaElement;
+    fireEvent.change(note, { target: { value: 'Staff approved' } });
+    press('Let the fee go');
+    expect(note.disabled).toBe(true);
+    finish();
+  });
 });

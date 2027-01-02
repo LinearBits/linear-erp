@@ -20,7 +20,7 @@ import {
   type UnitPickSelection,
 } from '@erp/components/UnitPickFields';
 import { EVENT_REF } from '../lib/fields';
-import { errorText, TYPE_FIELDS } from '../lib/boxOffice';
+import { errorText, salesWindowStatus, TYPE_FIELDS } from '../lib/boxOffice';
 import { ResultNote } from './ResultNote';
 
 const TYPE_REFS = [EVENT_REF];
@@ -74,12 +74,18 @@ export function SellPanel({
     return items.filter((row) => openEventIds.has(String(row['event_id'] ?? '')));
   }, [types.data, eventId, openEventIds]);
   const eventNames = useRefLabels(TYPE_REFS, rows);
-  const picked = rows.some((row) => String(row.id) === typeId) ? typeId : '';
+  const picked = rows.some(
+    (row) => String(row.id) === typeId && salesWindowStatus(row) === 'open',
+  )
+    ? typeId
+    : '';
   const autoPickedScope = useRef<string | null>(null);
   useEffect(() => {
     if (picked || autoPickedScope.current === eventId) return;
     const available = rows.filter(
-      (row) => row['quantity_available'] === undefined || Number(row['quantity_available']) > 0,
+      (row) =>
+        salesWindowStatus(row) === 'open' &&
+        (row['quantity_available'] === undefined || Number(row['quantity_available']) > 0),
     );
     if (available.length === 1 && typeof available[0]?.id === 'string') {
       autoPickedScope.current = eventId;
@@ -93,6 +99,7 @@ export function SellPanel({
 
   const optionLabel = (row: ErpRecord) => {
     const price = Number(row['price']);
+    const windowStatus = salesWindowStatus(row);
     return [
       eventId ? '' : eventNames.get(String(row['event_id'] ?? '')),
       pickRecordLabel(row),
@@ -102,6 +109,11 @@ export function SellPanel({
       row['quantity_available'] !== undefined
         ? `${formatCount(Number(row['quantity_available']))} left`
         : '',
+      windowStatus === 'not_started'
+        ? 'Not on sale yet'
+        : windowStatus === 'ended'
+          ? 'Sales ended'
+          : '',
     ]
       .filter(Boolean)
       .join(' · ');
@@ -214,7 +226,9 @@ export function SellPanel({
                   <option
                     key={String(row.id)}
                     value={String(row.id)}
-                    disabled={Number(row['quantity_available']) <= 0}
+                    disabled={
+                      Number(row['quantity_available']) <= 0 || salesWindowStatus(row) !== 'open'
+                    }
                   >
                     {optionLabel(row)}
                   </option>

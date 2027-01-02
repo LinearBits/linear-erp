@@ -26,9 +26,10 @@ func OpenedAtBeforeUpdate(ctx context.Context, id string, data map[string]any) e
 	return (&Service{}).OpenedAtBeforeUpdate(ctx, id, data)
 }
 
-// OpenedAtBeforeUpdate keeps opened_at clamped and refreshes active SLA targets.
+// OpenedAtBeforeUpdate keeps opened_at clamped and refreshes active SLA targets
+// only when the company's own rule applies (or the ticket already runs under one).
 func (s *Service) OpenedAtBeforeUpdate(ctx context.Context, _ string, data map[string]any) error {
 	supportsla.ClampOpenedAt(data)
-	s.applySLAPolicy(ctx, data)
+	s.applySLAPolicyIfOwn(ctx, data, !underOwnRule(data))
 	return nil
 }

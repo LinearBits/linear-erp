@@ -6,10 +6,11 @@ import { formatCount, formatMoney } from '@erp/kit/format';
 import { listEntities } from '@erp-platform/api/client';
 import { useErpResource } from '@erp-platform/api/useErpResource';
 import { useErpCurrency } from '@erp/hooks/useErpSession';
+import { useRefLabels } from '@erp/hooks/useRefLabels';
 import { LoadFailed } from '@erp/components/HubParts';
 import { Sheet } from '@erp/components/Sheet';
 import { guestName, partySize } from '../lib/labels';
-import { RESERVATION_FIELDS } from '../lib/statuses';
+import { RESERVATION_FIELDS, RESERVATION_REFS } from '../lib/statuses';
 import { DepositPanel } from './DepositPanel';
 import { InspectorBlock } from './InspectorBlock';
 
@@ -39,6 +40,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
     );
   }
   const rows = waiting.data?.items ?? [];
+  const refs = useRefLabels(RESERVATION_REFS, rows);
   if (rows.length === 0 && !open) return null;
   const more = (waiting.data?.total ?? rows.length) - rows.length;
   return (
@@ -63,7 +65,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
                   )}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    {guestName(record, new Map())}
+                    {guestName(record, refs)}
                     <span className={cn(chromeText.xs, 'text-ink3')}>
                       {` · ${dayMediumLabel(dayOfInstant(record['reservation_time']) ?? '')} · party of ${partySize(record)}`}
                     </span>
@@ -83,7 +85,7 @@ export function DepositsWaiting({ onChanged }: { readonly onChanged: () => void 
       <Sheet
         open={open !== null}
         onClose={() => setOpen(null)}
-        title={open ? guestName(open, new Map()) : 'Reservation'}
+        title={open ? guestName(open, refs) : 'Reservation'}
         subtitle="Deposit"
       >
         {open?.id && <DepositPanel key={open.id} recordId={open.id} onChanged={onChanged} />}

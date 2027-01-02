@@ -229,13 +229,19 @@ func (s *Service) ReverseSource(ctx context.Context, src plugincaps.BillingSourc
 func (s *Service) reversalCandidates(ctx context.Context, tickets []map[string]any, rev plugincaps.BillingReversal) ([]map[string]any, error) {
 	var productTypes map[string]bool
 	if rev.Line == nil && strings.TrimSpace(rev.ProductID) != "" {
-		rows, _, err := s.deps.CRUD.List(ctx, "TicketType", map[string]any{"product_id": strings.TrimSpace(rev.ProductID)}, 50, 0)
-		if err != nil {
-			return nil, err
-		}
 		productTypes = map[string]bool{}
-		for _, row := range rows {
-			productTypes[conv.AsString(row["id"])] = true
+		productID := strings.TrimSpace(rev.ProductID)
+		for offset := int32(0); ; offset += 100 {
+			rows, _, err := s.deps.CRUD.List(ctx, "TicketType", map[string]any{"product_id": productID, "include_archived": true}, 100, offset)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range rows {
+				productTypes[conv.AsString(row["id"])] = true
+			}
+			if len(rows) < 100 {
+				break
+			}
 		}
 	}
 	var out []map[string]any

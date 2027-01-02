@@ -103,6 +103,7 @@ function SettleStep({
           <OpenTillField
             label="Till"
             value={form.sessionId ? form : null}
+            disabled={saving}
             onChange={(till) =>
               change({ sessionId: till?.sessionId ?? '', registerId: till?.registerId ?? '' })
             }
@@ -122,6 +123,7 @@ function SettleStep({
           placeholder="The customer is ill and calls back to rebook."
           rows={2}
           maxLength={500}
+          disabled={saving}
           value={form.reason}
           onChange={(e) => change({ reason: e.target.value })}
         />

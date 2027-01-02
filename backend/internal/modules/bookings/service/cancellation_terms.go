@@ -441,10 +441,12 @@ func (s *Service) SettleCancellation(ctx context.Context, req SettleCancellation
 
 func (s *Service) settle(ctx context.Context, data map[string]any, outcome, reason string, req SettleCancellationRequest) error {
 	status := cancellationStatus(data)
+	st := entityplugin.StatusOf(data)
+	cancelled := st == "cancelled" || st == "canceled"
 	switch {
 	case missed(data) && status == "":
 		return apperr.Validation("Nothing is charged for this missed booking.")
-	case (entityplugin.StatusOf(data) != "cancelled" && !missed(data)) || status == "":
+	case (!cancelled && !missed(data)) || status == "":
 		return apperr.Validation("Your cancellation rule asks nothing for this booking.")
 	}
 	note := reason

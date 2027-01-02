@@ -54,8 +54,10 @@ const AWAY = 'The server is away.';
 
 vi.mock('@erp-platform/api/useErpResource', () => ({
   invalidateErpResources: vi.fn(),
-  useErpResource: (key: string) =>
-    failing.layoutsStale && key.startsWith('entity:TableLayout:floor')
+  useErpResource: (key: string | null) =>
+    !key
+      ? { data: undefined, loading: false, error: null, reload: vi.fn() }
+      : failing.layoutsStale && key.startsWith('entity:TableLayout:floor')
       ? {
           data: fixtures['entity:TableLayout:floor'],
           loading: false,
@@ -441,5 +443,12 @@ describe('FloorPage', () => {
     expect(options.getAttribute('data-print')).toBe('params');
     expect(within(options).getByText(dayLongLabel('2026-12-01'))).toBeTruthy();
     expect(within(options).getByLabelText<HTMLInputElement>('At').value).toBe('19:00');
+  });
+
+  it('shows a restricted permission message when tablelayouts:view is denied', () => {
+    denied.add('tablelayouts:view');
+    renderFloor();
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.getByText('Table layouts are restricted')).toBeTruthy();
   });
 });

@@ -395,8 +395,10 @@ export default function OnlineBookingPage() {
                   max="240"
                   step="1"
                   disabled={!canEdit}
-                  value={String(draft.slot_minutes)}
-                  onChange={(e) => set('slot_minutes', Number(e.target.value))}
+                  value={Number.isFinite(draft.slot_minutes) ? String(draft.slot_minutes) : ''}
+                  onChange={(e) =>
+                    set('slot_minutes', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                  }
                 />
               </Field>
               <Field
@@ -409,8 +411,10 @@ export default function OnlineBookingPage() {
                   min="0"
                   max="336"
                   disabled={!canEdit}
-                  value={String(draft.notice_hours)}
-                  onChange={(e) => set('notice_hours', Number(e.target.value))}
+                  value={Number.isFinite(draft.notice_hours) ? String(draft.notice_hours) : ''}
+                  onChange={(e) =>
+                    set('notice_hours', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                  }
                 />
               </Field>
               <Field label="Days ahead" hint="How far into the future they can book.">
@@ -420,8 +424,10 @@ export default function OnlineBookingPage() {
                   min="1"
                   max="365"
                   disabled={!canEdit}
-                  value={String(draft.days_ahead)}
-                  onChange={(e) => set('days_ahead', Number(e.target.value))}
+                  value={Number.isFinite(draft.days_ahead) ? String(draft.days_ahead) : ''}
+                  onChange={(e) =>
+                    set('days_ahead', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                  }
                 />
               </Field>
             </ErpGrid>
