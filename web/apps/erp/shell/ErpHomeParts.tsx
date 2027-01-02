@@ -87,8 +87,8 @@ export function ErpHomeCategory({
           compact ? 'gap-0.5 p-1.5' : 'gap-2',
           single &&
             (compact
-              ? 'grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))]'
-              : 'grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))]'),
+              ? 'grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]'
+              : 'grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))]'),
         )}
       >
         {children}

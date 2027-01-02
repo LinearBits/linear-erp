@@ -32,16 +32,26 @@
   color: var(--foreground);
 }
 
-@container erp-board (width < 19rem) {
+@container erp-board (width < 18rem) {
   .erp-dashboard-figures {
     --figure-columns: 1;
   }
 }
 
+@container erp-board (18rem <= width < 21rem) {
+  .erp-dashboard-figures dt {
+    min-block-size: 2.25rem;
+  }
+}
+
 @container erp-board (min-width: 34rem) {
-  .erp-dashboard-figures {
+  .erp-dashboard-figures:has(> :nth-child(3)):not(:has(> :nth-child(4):last-child)) {
     --figure-columns: 3;
   }
+}
+
+.erp-dashboard-figures > :only-child {
+  grid-column: 1 / -1;
 }
 
 @container erp-board (min-width: 64rem) {
