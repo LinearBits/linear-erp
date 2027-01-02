@@ -56,7 +56,7 @@ func (f *fakeCRUD) List(_ context.Context, entity string, filters map[string]any
 	for _, r := range f.rows[entity] {
 		match := true
 		for k, v := range filters {
-			if !strings.HasPrefix(k, "__") && fmt.Sprint(r[k]) != fmt.Sprint(v) {
+			if !matchesCommissionFilter(entity, k, r[k], v) {
 				match = false
 				break
 			}

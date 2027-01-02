@@ -15,6 +15,7 @@ import (
 	apperr "github.com/LinearBits/linear-erp/internal/platform/errors"
 	"github.com/LinearBits/linear-erp/internal/platform/logging"
 	"github.com/LinearBits/linear-erp/internal/platform/logicinvoke"
+	"github.com/LinearBits/linear-erp/internal/platform/pagination"
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
 
@@ -377,25 +378,44 @@ func roleCodeKey(code string) string { return "role:" + strings.ToLower(strings.
 // built-in role (Sales Representative) matches the users holding that role
 // type.
 func (s *Service) resolveRuleRoleCodes(ctx context.Context, rules []commissionRule) error {
-	codes := map[string]string{}
-	for i := range rules {
-		id := rules[i].RoleID
-		if id == "" {
-			continue
+	codes := make(map[string]string)
+	var ids []string
+	for _, rule := range rules {
+		if _, seen := codes[rule.RoleID]; rule.RoleID != "" && !seen {
+			codes[rule.RoleID] = ""
+			ids = append(ids, rule.RoleID)
 		}
-		code, seen := codes[id]
-		if !seen {
-			role, err := s.deps.CRUD.Get(ctx, "Role", id)
-			if err != nil && !apperr.IsNotFound(err) {
-				return err
+	}
+	scope := tenant.FromContext(ctx)
+	for batch := range slices.Chunk(ids, pagination.InternalScanBatch) {
+		filters := map[string]any{
+			"id":               map[string]any{"$in": batch},
+			"include_archived": true,
+			"__skip_total":     true,
+			"__fields":         []string{"id", "tenant_id", "company_id", "role_code"},
+		}
+		if scope.TenantID != "" {
+			filters["tenant_id"] = scope.TenantID
+		}
+		rows, _, err := s.deps.CRUD.List(ctx, "Role", filters, int32(len(batch)), 0)
+		if err != nil {
+			return err
+		}
+		for _, role := range rows {
+			// List includes tenant-wide roles. Get permits only the current company
+			// and platform roles with both scope columns null.
+			global := role["tenant_id"] == nil && role["company_id"] == nil
+			if !rowInScope(role, scope) || (!global && scope.CompanyID != "" && role["company_id"] != scope.CompanyID) {
+				continue
 			}
-			// Only a role's own code: a custom role (no code) is derived from a
-			// base type, but holding that type is not holding the custom role,
-			// so its rule matches its holders by id alone.
-			code = strings.TrimSpace(conv.AsString(role["role_code"]))
-			codes[id] = code
+			// Custom roles match by ID only, never through their base role.
+			codes[conv.AsString(role["id"])] = strings.TrimSpace(conv.AsString(role["role_code"]))
 		}
-		rules[i].RoleCode = code
+	}
+	for i := range rules {
+		if rules[i].RoleID != "" {
+			rules[i].RoleCode = codes[rules[i].RoleID]
+		}
 	}
 	return nil
 }
