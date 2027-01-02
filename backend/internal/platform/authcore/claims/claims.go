@@ -1,6 +1,7 @@
 package claims
 
 import (
+	"errors"
 	"slices"
 	"time"
 
@@ -8,6 +9,11 @@ import (
 
 	"github.com/LinearBits/linear-erp/internal/platform/tenant"
 )
+
+// ErrAuthInfraFailure marks a token validation failure caused by auth
+// infrastructure unavailability (revocation/key store error) rather than an
+// invalid or expired credential.
+var ErrAuthInfraFailure = errors.New("auth infrastructure unavailable")
 
 // ContextKey is the context key storing JWT *Claims so middleware and
 // downstream checks share one key without importing the outer authcore package.

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-erp/internal/platform/audit"
 	"github.com/LinearBits/linear-erp/internal/platform/config"
 
 	platformhttp "github.com/LinearBits/linear-erp/internal/platform/http"
@@ -113,5 +114,11 @@ func isSecureEnv() bool {
 // (private/loopback) proxy, so callers cannot spoof their way past the tenant
 // CIDR allowlist and the per-IP claim/login rate limits.
 func clientIP(r *http.Request) string {
+	if resolved := audit.IPFromContext(r.Context()); resolved != "" {
+		return resolved
+	}
+	if count := platformhttp.TrustedProxyCount(); count > 0 {
+		return platformhttp.ClientIPWithTrustedProxies(r, count)
+	}
 	return platformhttp.ClientIP(r)
 }

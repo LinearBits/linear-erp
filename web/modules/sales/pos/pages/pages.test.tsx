@@ -1506,6 +1506,30 @@ describe('Device pairing', () => {
     );
     expect(document.activeElement).toBe(left);
   });
+
+  it('keeps the Unpair confirm open when the device list reloads with new row references', () => {
+    const dev = (label: string) => ({
+      device_id: 'dev-1',
+      register_id: 'reg-1',
+      label,
+      status: 'active',
+      bound_at: NOW - 86_400_000,
+      last_seen_at: NOW - 60_000,
+    });
+    state.reads.set('pos:devices', { data: [dev('Counter iPad')] });
+    state.reads.set('pos:users', { data: [] });
+    const view = show(<DevicesPage />);
+    fireEvent.click(screen.getByRole('button', { name: 'Unpair' }));
+    expect(screen.getByRole('alertdialog', { name: 'Unpair this terminal?' })).toBeTruthy();
+    state.reads.set('pos:devices', { data: [dev('Counter iPad')] });
+    view.rerender(
+      <MemoryRouter initialEntries={['/']}>
+        <DevicesPage />
+        <Where />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('alertdialog', { name: 'Unpair this terminal?' })).toBeTruthy();
+  });
 });
 
 describe('Sell', () => {

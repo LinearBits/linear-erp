@@ -88,7 +88,8 @@ export default function DevicesPage() {
   const mayManage = can('pos:manage');
   const readError = devices.lastError ?? devices.error;
   const ready = mayManage && !devices.loading && !readError;
-  const canUnpair = ready && unpairing && rows.includes(unpairing);
+  const canUnpair =
+    ready && Boolean(unpairing) && rows.some((d) => d.device_id === unpairing?.device_id);
   useEffect(() => {
     if (unpairing && !canUnpair) setUnpairing(null);
     if (!mayManage) setPairing(null);

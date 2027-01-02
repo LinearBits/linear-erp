@@ -22,6 +22,11 @@ func ConfigureAllowlistTrustedProxyCount(n int) {
 	allowlistTrustedProxyCount = n
 }
 
+// TrustedProxyCount returns the configured trusted proxy hop count.
+func TrustedProxyCount() int {
+	return allowlistTrustedProxyCount
+}
+
 // TenantAllowlistSource loads a tenant's IP allowlist (erpsecurity.Store).
 type TenantAllowlistSource interface {
 	Get(ctx context.Context, tenantID string) (*erpsecurity.Settings, error)

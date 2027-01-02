@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -143,41 +144,90 @@ func (ls *RedisLinkStore) pgPut(ctx context.Context, link *types.PendingLink, tt
 
 func (ls *RedisLinkStore) pgAtomicClaim(ctx context.Context, rawToken string, maxAttempts int) (*types.PendingLink, error) {
 	bctx := kvCtx(ctx)
-	tx, err := ls.db.Begin(bctx)
-	if err != nil {
-		return nil, fmt.Errorf("begin link claim: %w", err)
-	}
-	defer func() { _ = tx.Rollback(bctx) }()
-
 	lookupKeys := []string{linkTokenKey(rawToken), linkNumericKey(rawToken)}
-	var raw []byte
-	var expiresAt time.Time
-	err = tx.QueryRow(bctx, `
-		SELECT value, expires_at
+	var peekRaw []byte
+	err := ls.db.QueryRow(bctx, `
+		SELECT value
 		  FROM pos_ephemeral_kv
 		 WHERE key = ANY($1) AND expires_at > NOW()
 		 ORDER BY (key = $2) DESC
-		 LIMIT 1
-		 FOR UPDATE`, lookupKeys, lookupKeys[0]).Scan(&raw, &expiresAt)
+		 LIMIT 1`, lookupKeys, lookupKeys[0]).Scan(&peekRaw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, apperr.Unauthorized("invalid or expired pairing token")
 	}
 	if err != nil {
 		return nil, fmt.Errorf("lookup pairing token: %w", err)
 	}
+	var peek types.PendingLink
+	if err := json.Unmarshal(peekRaw, &peek); err != nil {
+		return nil, fmt.Errorf("unmarshal pending link: %w", err)
+	}
+	keys := []string{linkTokenKey(peek.PairingToken), linkIDKey(peek.LinkID)}
+	if peek.NumericCode != "" {
+		keys = append(keys, linkNumericKey(peek.NumericCode))
+	}
+	sort.Strings(keys)
+
+	tx, err := ls.db.Begin(bctx)
+	if err != nil {
+		return nil, fmt.Errorf("begin link claim: %w", err)
+	}
+	defer func() { _ = tx.Rollback(bctx) }()
+
+	// Lock every key of this link in canonical key order so concurrent claims
+	// or revokes cannot deadlock on opposing key orders.
+	rows, err := tx.Query(bctx, `
+		SELECT key, value, expires_at
+		  FROM pos_ephemeral_kv
+		 WHERE key = ANY($1) AND expires_at > NOW()
+		 ORDER BY key
+		 FOR UPDATE`, keys)
+	if err != nil {
+		return nil, fmt.Errorf("lock pairing token: %w", err)
+	}
+	var raw []byte
+	var expiresAt time.Time
+	tokenKey := linkTokenKey(peek.PairingToken)
+	numKey := ""
+	if peek.NumericCode != "" {
+		numKey = linkNumericKey(peek.NumericCode)
+	}
+	foundMatch := false
+	for rows.Next() {
+		var k string
+		var v []byte
+		var exp time.Time
+		if scanErr := rows.Scan(&k, &v, &exp); scanErr != nil {
+			rows.Close()
+			return nil, fmt.Errorf("scan pairing token: %w", scanErr)
+		}
+		if k == tokenKey || (numKey != "" && k == numKey) {
+			raw, expiresAt = v, exp
+			foundMatch = true
+		}
+	}
+	rowsErr := rows.Err()
+	rows.Close()
+	if rowsErr != nil {
+		return nil, fmt.Errorf("read pairing token: %w", rowsErr)
+	}
+	if !foundMatch {
+		return nil, apperr.Unauthorized("invalid or expired pairing token")
+	}
 
 	var link types.PendingLink
 	if err := json.Unmarshal(raw, &link); err != nil {
 		return nil, fmt.Errorf("unmarshal pending link: %w", err)
 	}
-	if link.Claimed {
+	if link.LinkID != peek.LinkID || link.Claimed {
 		return nil, apperr.Unauthorized("pairing link has already been claimed")
 	}
 	link.ClaimAttempts++
-	keys := []string{linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)}
+	keys = []string{linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)}
 	if link.NumericCode != "" {
 		keys = append(keys, linkNumericKey(link.NumericCode))
 	}
+	sort.Strings(keys)
 	if link.ClaimAttempts > maxAttempts {
 		_, _ = tx.Exec(bctx, `DELETE FROM pos_ephemeral_kv WHERE key = ANY($1)`, keys)
 		_ = tx.Commit(bctx)
@@ -273,6 +323,101 @@ func (ls *RedisLinkStore) pgLookupByLinkID(ctx context.Context, linkID string) (
 	return &link, nil
 }
 
+func (ls *RedisLinkStore) pgRemoveUnclaimedByLinkID(ctx context.Context, tenantID, linkID string) (bool, error) {
+	bctx := kvCtx(ctx)
+	var peekRaw []byte
+	err := ls.db.QueryRow(bctx, `
+		SELECT value FROM pos_ephemeral_kv
+		 WHERE key = $1 AND expires_at > NOW()`, linkIDKey(linkID)).Scan(&peekRaw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var peek types.PendingLink
+	if err := json.Unmarshal(peekRaw, &peek); err != nil {
+		return false, err
+	}
+	if tenantID != "" && peek.TenantID != tenantID {
+		return false, nil
+	}
+	keys := []string{linkTokenKey(peek.PairingToken), linkIDKey(peek.LinkID)}
+	if peek.NumericCode != "" {
+		keys = append(keys, linkNumericKey(peek.NumericCode))
+	}
+	sort.Strings(keys)
+
+	tx, err := ls.db.Begin(bctx)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback(bctx) }()
+
+	rows, err := tx.Query(bctx, `
+		SELECT key, value FROM pos_ephemeral_kv
+		 WHERE key = ANY($1) AND expires_at > NOW()
+		 ORDER BY key
+		 FOR UPDATE`, keys)
+	if err != nil {
+		return false, err
+	}
+	var idRaw []byte
+	var numericRaw []byte
+	idKey := linkIDKey(linkID)
+	numericKey := ""
+	if peek.NumericCode != "" {
+		numericKey = linkNumericKey(peek.NumericCode)
+	}
+	for rows.Next() {
+		var k string
+		var v []byte
+		if scanErr := rows.Scan(&k, &v); scanErr != nil {
+			rows.Close()
+			return false, scanErr
+		}
+		switch k {
+		case idKey:
+			idRaw = v
+		case numericKey:
+			numericRaw = v
+		}
+	}
+	rowsErr := rows.Err()
+	rows.Close()
+	if rowsErr != nil {
+		return false, rowsErr
+	}
+	if len(idRaw) == 0 {
+		return false, nil
+	}
+	var cur types.PendingLink
+	if err := json.Unmarshal(idRaw, &cur); err != nil {
+		return false, err
+	}
+	if tenantID != "" && cur.TenantID != tenantID {
+		return false, nil
+	}
+	if cur.Claimed {
+		return false, ErrLinkAlreadyClaimed
+	}
+	delKeys := []string{linkTokenKey(cur.PairingToken), idKey}
+	if cur.NumericCode != "" && len(numericRaw) > 0 {
+		var numLink types.PendingLink
+		if json.Unmarshal(numericRaw, &numLink) == nil && numLink.LinkID == cur.LinkID {
+			delKeys = append(delKeys, linkNumericKey(cur.NumericCode))
+		}
+	}
+	tag, err := tx.Exec(bctx, `DELETE FROM pos_ephemeral_kv WHERE key = ANY($1)`, delKeys)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(bctx); err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() > 0, nil
+}
+
 func (ls *RedisLinkStore) pgRemoveLink(ctx context.Context, link *types.PendingLink) (bool, error) {
 	keys := []string{linkTokenKey(link.PairingToken), linkIDKey(link.LinkID)}
 	n, err := pgKVDelete(ctx, ls.db, keys...)
@@ -317,6 +462,15 @@ func (s *Store) pgBeginPINAttempt(ctx context.Context, tenantID, userID string) 
 		lockDur = FirstPINLockout
 	} else if lockouts == 2 {
 		lockDur = SecondPINLockout
+	}
+	// Extend LockoutsKey by lockDur + PINLockoutWindow so the escalation
+	// counter does not expire while a long lockout is still in force.
+	lockoutsExp := time.Now().UTC().Add(lockDur + PINLockoutWindow)
+	if _, err := s.Db.Exec(kvCtx(ctx), `
+		UPDATE pos_ephemeral_kv
+		   SET expires_at = GREATEST(expires_at, $2), updated_at = NOW()
+		 WHERE key = $1`, s.LockoutsKey(tenantID, userID), lockoutsExp); err != nil {
+		return fmt.Errorf("pos: extend pin lockouts ttl: %w", err)
 	}
 	// The attempts are cleared only once the lockout stands: without it they
 	// would start a new round of guesses.

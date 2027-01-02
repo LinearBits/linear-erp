@@ -59,6 +59,7 @@ func TestPINRoleTierCountsOnlyAccountRolesInForce(t *testing.T) {
 			pos_role text, pos_pin_hash text, badge_id text, employment_status text,
 			allowed_warehouse_ids text[] NOT NULL DEFAULT '{}'::text[],
 			allowed_register_ids text[] NOT NULL DEFAULT '{}'::text[], last_pos_login_at timestamptz, termination_date date, leaving_status text,
+			archived boolean DEFAULT false,
 			deleted_at timestamptz
 		);
 		CREATE TABLE user_roles (

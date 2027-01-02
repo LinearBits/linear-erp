@@ -128,7 +128,7 @@ func (s *service) identifyAtTill(
 	if pin == nil {
 		return nil, types.ErrPinNotEnrolled
 	}
-	if !repository.VerifyPIN(pin.PinHash, req.PIN) {
+	if !repository.VerifyPIN(pin.PinHash, trimmedPIN) {
 		return nil, apperr.Unauthorized("invalid PIN")
 	}
 	if len(pin.AllowedWarehouseIDs) > 0 || len(pin.AllowedRegisterIDs) > 0 {
@@ -137,6 +137,13 @@ func (s *service) identifyAtTill(
 			return nil, logPOSSessionError(ctx, "pos_session.login.register_location_failed", operation, "load_register_location", locErr)
 		}
 		if !pin.IsAllowedOn(whID, device.RegisterID) {
+			// The PIN is valid, just unassigned to this register: undo the
+			// attempt counter so an accidental tap elsewhere does not lock out.
+			if pinOnly {
+				s.store.UncountPINAttempt(ctx, tenantID, devicePINKey)
+			} else {
+				s.store.UncountPINAttempt(ctx, tenantID, userID)
+			}
 			return nil, apperr.Forbidden("cashier is not assigned to this location or register")
 		}
 	}

@@ -170,6 +170,8 @@ export function TerminalLock({
   const applyBadge = useCallback((raw: string) => {
     const parsed = parseBadgeScan(raw);
     if (!parsed) return;
+    setMode('badge');
+    setTypingBadge(true);
     setBadge(parsed);
     setPicked('');
     setPin('');

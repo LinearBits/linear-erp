@@ -135,8 +135,15 @@ export default function PosTerminalPage() {
           void refreshOfflineReady(target);
         }
       } catch (err) {
-        // Unpaired from the back office while it stood locked.
+        // Unpaired from the back office while locked or signed in: end the
+        // cashier session and clear cached terminal state before returning to pairing.
         if (err instanceof ErpApiError && err.status === 401) {
+          tokenRef.current = null;
+          pinRef.current = '';
+          withdrawTillRequests(runtime);
+          clearPosTerminalSession();
+          setActiveCashier(null);
+          setCashiers([]);
           if (target) void forgetTill(target);
           setTerminal(null);
           return;

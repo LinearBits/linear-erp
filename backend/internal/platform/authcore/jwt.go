@@ -18,7 +18,7 @@ import (
 var (
 	ErrInvalidToken     = errors.New("invalid or expired token")
 	ErrMissingToken     = errors.New("missing authorization token")
-	ErrAuthInfraFailure = errors.New("auth infrastructure unavailable")
+	ErrAuthInfraFailure = claims.ErrAuthInfraFailure
 )
 
 // Claims is now imported from github.com/LinearBits/linear-erp/internal/platform/auth/claims

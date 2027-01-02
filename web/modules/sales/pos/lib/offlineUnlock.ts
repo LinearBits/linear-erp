@@ -139,6 +139,27 @@ export async function offlineCashiers(till: Till): Promise<readonly TerminalCash
   return (await keptFor(till)).map((row) => row.cashier);
 }
 
+interface QuickPinLockState {
+  readonly wrong: number;
+  readonly lockedUntil: number;
+}
+
+const quickLockKey = (till: Till) => `quick-lock:${tillKey(till)}`;
+
+async function readQuickPinLock(till: Till): Promise<QuickPinLockState> {
+  const saved = await withDb<QuickPinLockState>(
+    'readonly',
+    (tx) => tx.objectStore(KEYS).get(quickLockKey(till)) as IDBRequest<QuickPinLockState>,
+  ).catch(() => undefined);
+  return saved ?? { wrong: 0, lockedUntil: 0 };
+}
+
+async function writeQuickPinLock(till: Till, state: QuickPinLockState): Promise<void> {
+  await withDb('readwrite', (tx) => tx.objectStore(KEYS).put(state, quickLockKey(till))).catch(
+    () => undefined,
+  );
+}
+
 /** Checks a PIN on the device. The sign-in it returns has no token: the server has not seen it. */
 export async function unlockOffline(
   till: Till,
@@ -149,7 +170,8 @@ export async function unlockOffline(
   },
 ): Promise<CashierSignIn> {
   const rows = await keptFor(till);
-  // Quick PIN-only offline unlock: match against the sealed checks cached on this till.
+  // Quick PIN-only offline unlock: match against the sealed checks cached on this till,
+  // tracking Quick PIN lockouts separately so guesses never lock individual cashiers out of Staff + PIN.
   if (!input.badgeId && !input.userId) {
     if (rows.length === 0) {
       throw new ErpApiError(
@@ -157,24 +179,25 @@ export async function unlockOffline(
         0,
       );
     }
-    const unlockedRows = rows.filter((r) => r.lockedUntil <= Date.now());
-    if (unlockedRows.length === 0) {
+    const quickLock = await readQuickPinLock(till);
+    if (quickLock.lockedUntil > Date.now()) {
       throw new ErpApiError('The PIN is locked.', 423);
     }
-    for (const row of unlockedRows) {
+    for (const row of rows) {
       if ((await checkValue(input.pin.trim(), row.salt)) === row.check) {
-        if (row.wrong > 0) await put({ ...row, wrong: 0, lockedUntil: 0 });
+        if (quickLock.wrong > 0 || quickLock.lockedUntil > 0) {
+          await writeQuickPinLock(till, { wrong: 0, lockedUntil: 0 });
+        }
         return { ...row.signIn, sessionToken: '', expiresAt: 0 };
       }
     }
-    for (const row of unlockedRows) {
-      const wrong = row.wrong + 1;
-      await put(
-        wrong >= MAX_WRONG
-          ? { ...row, wrong: 0, lockedUntil: Date.now() + LOCKED_MS }
-          : { ...row, wrong },
-      );
-    }
+    const wrong = quickLock.wrong + 1;
+    await writeQuickPinLock(
+      till,
+      wrong >= MAX_WRONG
+        ? { wrong: 0, lockedUntil: Date.now() + LOCKED_MS }
+        : { wrong, lockedUntil: 0 },
+    );
     throw new ErpApiError('Wrong PIN.', 401);
   }
   const row = rows.find((kept) =>
@@ -221,8 +244,13 @@ export async function forgetCashiers(
       const row = at.value as KeptCashier;
       if (row.till === tillKey(till)) {
         const cashier = listed.get(row.id);
-        if (cashier) at.update({ ...row, cashier });
-        else at.delete();
+        if (cashier) {
+          at.update({
+            ...row,
+            cashier,
+            signIn: { ...row.signIn, roleTier: cashier.roleTier },
+          });
+        } else at.delete();
       }
       at.continue();
     };

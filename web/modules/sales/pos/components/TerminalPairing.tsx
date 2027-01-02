@@ -12,7 +12,7 @@ import {
 import { Btn, chromeText, cn, Field, INPUT_CLS, Tabs, TextInput } from '@linearbits/sdk/ui';
 import { pickRecordLabel } from '@erp/kit/entity';
 import { ERP_PATHS, erpModulePath } from '@erp/erpPaths';
-import { useErpCan } from '@erp/hooks/useErpSession';
+import { useErpCan, useErpSession } from '@erp/hooks/useErpSession';
 import { errorText } from '../lib/errors';
 import { bindDeviceDirectly } from '../lib/posDeviceApi';
 import { isWebNfcSupported, parsePairingInput, readNfcTagOnce } from '../lib/posScanInput';
@@ -118,7 +118,8 @@ export function TerminalPairing({
   readonly onPaired: (terminal: PairedTerminal) => void;
 }) {
   const can = useErpCan();
-  const canAdminBind = can('pos:manage');
+  const session = useErpSession();
+  const canAdminBind = session.status === 'ready' && can('pos:manage');
   const [tab, setTab] = useState<'code' | 'admin'>('code');
   const [code, setCode] = useState(initialCode);
   const [busy, setBusy] = useState(false);

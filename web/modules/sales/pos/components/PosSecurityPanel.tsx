@@ -71,20 +71,34 @@ export function PosSecurityPanel({ canManage }: { readonly canManage: boolean })
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (!canManage || busy || !shown) return;
+    const rawTtl = shown.ttlDays.trim();
+    const parsedTtl = Number(rawTtl);
+    if (!rawTtl || !Number.isInteger(parsedTtl) || parsedTtl < 1 || parsedTtl > 3650) {
+      setError('Enter a whole number of days from 1 to 3650.');
+      return;
+    }
+    const cidrs = shown.cidrsText
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const badCidr = cidrs.find((entry) => !/^[^/\s]+\/\d{1,3}$/.test(entry));
+    if (badCidr) {
+      setError(
+        `Invalid network "${badCidr}". Use CIDR notation with a mask, such as 192.168.1.0/24 or 192.168.1.10/32.`,
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     const next: PosSecurityPolicy = {
       pairingMode: shown.pairingMode,
-      deviceTtlDays: Math.max(1, Math.min(365, Math.round(Number(shown.ttlDays) || 30))),
-      allowedCidrs: shown.cidrsText
-        .split(/[\n,]+/)
-        .map((s) => s.trim())
-        .filter(Boolean),
+      deviceTtlDays: parsedTtl,
+      allowedCidrs: cidrs,
       fingerprintRequired: shown.fingerprintRequired,
     };
     try {
-      await updatePosSecurityPolicy(next);
-      setDraft(draftOf(next));
+      const savedPolicy = await updatePosSecurityPolicy(next);
+      setDraft(draftOf(savedPolicy));
       toast.push('Till security rules saved', 'success');
       policy.reload();
     } catch (err) {
@@ -130,16 +144,16 @@ export function PosSecurityPanel({ canManage }: { readonly canManage: boolean })
               disabled={!canManage}
               onChange={(e) => set({ pairingMode: e.target.value as PairingMode })}
             >
-              <option value="both">With a code, QR or tap card, or by an admin</option>
+              <option value="any">With a code, QR or tap card, or by an admin</option>
               <option value="code_only">Only with a one-time code, QR or tap card</option>
               <option value="admin_only">Only by an admin</option>
             </select>
           </Field>
-          <Field label="Pair again after (days)" hint="From 1 to 365 days.">
+          <Field label="Pair again after (days)" hint="From 1 to 3650 days.">
             <TextInput
               type="number"
               min={1}
-              max={365}
+              max={3650}
               value={shown.ttlDays}
               disabled={!canManage}
               onChange={(e) => set({ ttlDays: e.target.value })}
@@ -163,7 +177,7 @@ export function PosSecurityPanel({ canManage }: { readonly canManage: boolean })
           <div className="sm:col-span-2 lg:col-span-3">
             <Field
               label="Allowed networks"
-              hint="Optional. One IP address or range per line, such as 192.168.1.0/24. Leave empty to allow any network."
+              hint="Optional. One CIDR subnet per line, such as 192.168.1.0/24 or 192.168.1.10/32. Leave empty to allow any network."
             >
               <textarea
                 rows={2}
