@@ -329,10 +329,14 @@ describe('CountStartPage', () => {
   it('switches back to New count and shows the error when starting without a warehouse from Being counted', async () => {
     show('/erp/inventory/count');
     fireEvent.click(screen.getByRole('tab', { name: /Being counted/i }));
-    expect(screen.getByRole('tab', { name: /Being counted/i }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /Being counted/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Start counting' }));
     expect(await screen.findByText('Choose the warehouse you are counting.')).toBeTruthy();
-    expect(screen.getByRole('tab', { name: /New count/i }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: /New count/i }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     expect(sent('startStockCount')).toEqual([]);
   });
 });
@@ -352,7 +356,10 @@ describe('CountReviewPage', () => {
     server.status = 'completed';
     let resolveCancel!: (v: unknown) => void;
     callErpFunction.mockImplementationOnce(
-      () => new Promise((r) => { resolveCancel = r; }),
+      () =>
+        new Promise((r) => {
+          resolveCancel = r;
+        }),
     );
     show('/erp/inventory/counts/review');
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel count' }));
