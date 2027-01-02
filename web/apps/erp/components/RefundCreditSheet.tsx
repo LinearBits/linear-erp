@@ -8,6 +8,7 @@ import {
   dialogTabPanelProps,
   Field,
   INPUT_CLS,
+  Pager,
   PillChoiceGroup,
   QuickFillChips,
   SyntaxClauseChip,
@@ -84,6 +85,59 @@ const SOURCE_KIND: Readonly<Record<string, string>> = {
   payment: 'Unapplied payment',
 };
 
+const CREDITS_PER_PAGE = 10;
+
+function RefundSources({
+  plan,
+  currency,
+}: {
+  readonly plan: ReturnType<typeof refundPlan>;
+  readonly currency: string;
+}) {
+  const [position, setPosition] = useState({ plan, page: 0 });
+  const page = position.plan === plan ? position.page : 0;
+  const start = page * CREDITS_PER_PAGE;
+  const end = Math.min(start + CREDITS_PER_PAGE, plan.length);
+  return (
+    <>
+      <ul
+        className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
+        aria-label="Credits this refund uses"
+      >
+        {plan.slice(start, end).map(({ source, take }) => (
+          <li key={source.id} className="flex justify-between gap-2">
+            <span className="min-w-0 wrap-anywhere">
+              {[SOURCE_KIND[source.kind] ?? 'Credit', source.number, source.date]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+            <span className="erp-num">
+              {take < source.available
+                ? `${formatMoney(take, currency)} of ${formatMoney(source.available, currency)}`
+                : formatMoney(take, currency)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {plan.length > CREDITS_PER_PAGE && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className={cn(chromeText.xs, 'text-ink2')}>
+            {start + 1 === end ? `Credit ${end}` : `Credits ${start + 1}–${end}`} of {plan.length}
+          </span>
+          <Pager
+            label="Credits used for this refund"
+            previousLabel="Previous credit page"
+            nextLabel="Next credit page"
+            page={page}
+            pageCount={Math.ceil(plan.length / CREDITS_PER_PAGE)}
+            onPageChange={(next) => setPosition({ plan, page: next })}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * The "Refund credit" sheet: pays a customer's credit back out of a cash or
  * bank account (side `receivable`), or records what a supplier paid back into
@@ -153,12 +207,16 @@ export function RefundCreditSheet({
   }, [failedTries]);
 
   const typedMinor = amountMinor(amount, decimals);
-  const plan = refundPlan(
-    selected && /^\d{4}-\d{2}-\d{2}$/.test(date)
-      ? creditOn(selected, date).sources
-      : selected?.sources,
-    typedMinor === null ? 0 : typedMinor / 10 ** decimals,
-    decimals,
+  const plan = useMemo(
+    () =>
+      refundPlan(
+        selected && /^\d{4}-\d{2}-\d{2}$/.test(date)
+          ? creditOn(selected, date).sources
+          : selected?.sources,
+        typedMinor === null ? 0 : typedMinor / 10 ** decimals,
+        decimals,
+      ),
+    [date, decimals, selected, typedMinor],
   );
 
   const pickCurrency = (code: string) => {
@@ -381,27 +439,7 @@ export function RefundCreditSheet({
                   onChange={(e) => edit('amount', setAmount)(e.target.value)}
                 />
               </Field>
-              {plan.length > 0 && (
-                <ul
-                  className={cn(chromeText.xs, 'm-0 flex list-none flex-col gap-0.5 p-0 text-ink3')}
-                  aria-label="Credits this refund uses"
-                >
-                  {plan.map(({ source, take }) => (
-                    <li key={source.id} className="flex justify-between gap-2">
-                      <span className="min-w-0 truncate">
-                        {[SOURCE_KIND[source.kind] ?? 'Credit', source.number, source.date]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                      <span className="erp-num">
-                        {take < source.available
-                          ? `${formatMoney(take, selected.currency)} of ${formatMoney(source.available, selected.currency)}`
-                          : formatMoney(take, selected.currency)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {plan.length > 0 && <RefundSources plan={plan} currency={selected.currency} />}
               <Field
                 label={supplier ? 'Paid into' : 'Paid from'}
                 required
