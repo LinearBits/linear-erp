@@ -112,7 +112,10 @@ export default function WeeklyTimesheetPage() {
   const selectedSheetId = sheetIds.has(rawSheetId) ? rawSheetId : '';
   const setSelectedSheetId = (nextId: string) => setRawSheetId(nextId);
   const waitingRequestedSheet =
-    Boolean(rawSheetId) && !listedSheetIds.has(rawSheetId) && requestedSheet.data === undefined && !requestedSheet.error;
+    Boolean(rawSheetId) &&
+    !listedSheetIds.has(rawSheetId) &&
+    requestedSheet.data === undefined &&
+    !requestedSheet.error;
   const autoPickedSheet = useRef(false);
   useEffect(() => {
     if (

@@ -49,7 +49,13 @@ export function SaveAsTemplateButton({
         Save as template
       </Btn>
       {record && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading template dialog…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading template dialog…
+            </span>
+          }
+        >
           <LazySaveDialog record={record} onClose={() => setRecord(null)} />
         </Suspense>
       )}
@@ -74,7 +80,13 @@ export function TaskFromTemplateButton({
         Task from template
       </Btn>
       {open && (
-        <Suspense fallback={<span role="status" className="sr-only">Loading template picker…</span>}>
+        <Suspense
+          fallback={
+            <span role="status" className="sr-only">
+              Loading template picker…
+            </span>
+          }
+        >
           <LazyTaskSheet project={project} onClose={() => setOpen(false)} />
         </Suspense>
       )}

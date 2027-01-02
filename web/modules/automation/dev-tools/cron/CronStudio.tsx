@@ -270,8 +270,8 @@ export default function CronStudio({ Frame = BareFrame }: { readonly Frame?: Too
             {deployTzMismatch ? (
               <p className="tz-note is-err">
                 <TriangleAlertIcon size={12} aria-hidden="true" />
-                Preview uses {zone}; {exports.targetLabel} always runs in {DEPLOY_TZ} — switch target
-                to Unix cron or Kubernetes, or preview in {DEPLOY_TZ}.
+                Preview uses {zone}; {exports.targetLabel} always runs in {DEPLOY_TZ} — switch
+                target to Unix cron or Kubernetes, or preview in {DEPLOY_TZ}.
               </p>
             ) : tzDelta ? (
               <p className="tz-note">

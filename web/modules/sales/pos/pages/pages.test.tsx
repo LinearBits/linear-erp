@@ -1569,7 +1569,13 @@ describe('Sell', () => {
       data: {
         items: [
           SESSION,
-          { ...SESSION, id: 'sess-2', register_id: 'reg-2', register_name: 'Back till', session_number: 'S-002' },
+          {
+            ...SESSION,
+            id: 'sess-2',
+            register_id: 'reg-2',
+            register_name: 'Back till',
+            session_number: 'S-002',
+          },
         ],
         total: 2,
       },

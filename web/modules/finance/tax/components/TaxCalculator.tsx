@@ -260,7 +260,9 @@ export function TaxCalculator({
                 `Total with tax: ${money(quote.gross)}`,
               ].join('\n')}
             />
-            <LogicFlowButton target={{ kind: 'rule', id: 'tax.determine_rate', title: 'Tax rate policy' }}>
+            <LogicFlowButton
+              target={{ kind: 'rule', id: 'tax.determine_rate', title: 'Tax rate policy' }}
+            >
               Tax policy flow
             </LogicFlowButton>
             <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('tax.determine_rate')}>

@@ -95,7 +95,10 @@ export default function PipelinePage() {
   const apps = useErpResource(`entity:JobApplication:pipeline:${view}`, (signal) =>
     loadApplications(view === 'all' ? null : OPEN_STAGES, signal),
   );
-  const postings = useErpResource(canOpenings ? 'entity:JobPosting:recruitment-all' : null, loadPostings);
+  const postings = useErpResource(
+    canOpenings ? 'entity:JobPosting:recruitment-all' : null,
+    loadPostings,
+  );
   const postingName = useMemo(
     () => new Map((postings.data ?? []).map((p) => [p.id, p.name])),
     [postings.data],

@@ -282,11 +282,7 @@ export async function loadLeaveByStatus(
   since: string | null,
   signal: AbortSignal,
 ): Promise<LeaveWithReasons> {
-  const sinceBoundary = since
-    ? since.includes('T')
-      ? since
-      : localDayStart(since)
-    : null;
+  const sinceBoundary = since ? (since.includes('T') ? since : localDayStart(since)) : null;
   const page = await listAll(
     'LeaveRequest',
     {

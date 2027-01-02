@@ -56,7 +56,9 @@ describe('InterviewerTools background sync', () => {
   it('syncs updated session notes when clean and keeps dirty local edits intact', () => {
     const first = baseSession({ notes: 'Server v1' });
     const view = render(<InterviewerTools session={first} canEdit />);
-    const area = screen.getByLabelText('Interviewer notes (never shown to candidate)') as HTMLTextAreaElement;
+    const area = screen.getByLabelText(
+      'Interviewer notes (never shown to candidate)',
+    ) as HTMLTextAreaElement;
     expect(area.value).toBe('Server v1');
 
     // Clean notes accept a background refresh.

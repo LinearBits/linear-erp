@@ -42,7 +42,8 @@ function StockBadge({
       </span>
     );
   }
-  const effective = stock !== undefined && Number.isFinite(stock) ? stock : stockChecked ? 0 : undefined;
+  const effective =
+    stock !== undefined && Number.isFinite(stock) ? stock : stockChecked ? 0 : undefined;
   if (effective === undefined) return null;
   const isOut = effective <= 0;
   const isLow = effective > 0 && effective <= 5;
@@ -109,7 +110,11 @@ export function ResultButton({
   readonly disabled?: boolean;
 }) {
   const variantText =
-    variantCount && variantCount > 0 ? countOf(variantCount, 'option') : hasVariants ? 'Options' : '';
+    variantCount && variantCount > 0
+      ? countOf(variantCount, 'option')
+      : hasVariants
+        ? 'Options'
+        : '';
   const meta = [detail, variantText].filter(Boolean).join(' · ');
   const actionPadding = onTogglePin && onInspect ? 'pe-16' : onTogglePin || onInspect ? 'pe-9' : '';
   return (
@@ -134,7 +139,10 @@ export function ResultButton({
       >
         <span className="min-w-0 flex-[1_1_9rem]">
           <span
-            className={cn(chromeText.sm, 'line-clamp-1 font-medium [overflow-wrap:anywhere] text-ink')}
+            className={cn(
+              chromeText.sm,
+              'line-clamp-1 font-medium [overflow-wrap:anywhere] text-ink',
+            )}
           >
             <bdi dir="auto">{title}</bdi>
           </span>

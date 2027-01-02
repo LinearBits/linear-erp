@@ -33,7 +33,9 @@ describe('PlatformAnnouncementsTab action URL validation', () => {
 
     fireEvent.change(screen.getByLabelText(/Title/), { target: { value: 'Notice' } });
     fireEvent.change(screen.getByLabelText(/Message/), { target: { value: 'Body' } });
-    fireEvent.change(screen.getByLabelText(/Action URL/), { target: { value: 'javascript:alert(1)' } });
+    fireEvent.change(screen.getByLabelText(/Action URL/), {
+      target: { value: 'javascript:alert(1)' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     expect(savePlatformAnnouncement).not.toHaveBeenCalled();
     expect(screen.getByText(/https:\/\/ URL or a path starting with \//)).toBeTruthy();

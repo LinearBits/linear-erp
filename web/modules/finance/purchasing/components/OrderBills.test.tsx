@@ -181,10 +181,7 @@ describe('OrderBills', () => {
   });
 
   it('rejects non-finite invoice totals such as Infinity', async () => {
-    serve(
-      [{ id: 'r1', receipt_number: 'GRN-1' }],
-      [{ id: 'bill-r1', status: 'draft', total: 10 }],
-    );
+    serve([{ id: 'r1', receipt_number: 'GRN-1' }], [{ id: 'bill-r1', status: 'draft', total: 10 }]);
     renderBills('inf');
     fireEvent.change(await screen.findByLabelText('Supplier invoice number'), {
       target: { value: 'INV-1' },

@@ -43,7 +43,10 @@ function parseLabelAxes(productLabel: string, variantLabel: string): string[] {
   let clean = variantLabel.trim();
   const base = productLabel.trim();
   if (base && clean.toLocaleLowerCase().startsWith(base.toLocaleLowerCase())) {
-    clean = clean.slice(base.length).replace(/^[\s\-–—:·/|]+/, '').trim();
+    clean = clean
+      .slice(base.length)
+      .replace(/^[\s\-–—:·/|]+/, '')
+      .trim();
   }
   if (!clean) return [];
   const parts = clean
@@ -81,7 +84,10 @@ export function buildVariantMatrix(
     attrs: readStructuredAttributes(v),
   }));
   if (structured.every((row) => row.attrs !== null)) {
-    const axisNames = [...new Set(structured.flatMap((row) => Object.keys(row.attrs!)))].slice(0, 3);
+    const axisNames = [...new Set(structured.flatMap((row) => Object.keys(row.attrs!)))].slice(
+      0,
+      3,
+    );
     const axes: VariantAxis[] = axisNames
       .map((name) => ({
         name,
@@ -137,4 +143,3 @@ export function variantDeltaText(
   if (delta === 0) return '';
   return delta > 0 ? `+${format(delta)}` : `−${format(Math.abs(delta))}`;
 }
-

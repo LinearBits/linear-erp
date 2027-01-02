@@ -128,7 +128,10 @@ export function CanvasPanels({
           Workflow
         </Btn>
       </Panel>
-      <Panel position="top-right" className="flex flex-wrap items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel/90 p-1 shadow-[var(--shadow-sm)] backdrop-blur-xs">
+      <Panel
+        position="top-right"
+        className="flex flex-wrap items-center gap-1 rounded-[var(--radius)] border border-edge bg-panel/90 p-1 shadow-[var(--shadow-sm)] backdrop-blur-xs"
+      >
         {editable && (
           <Btn
             variant="quiet"
@@ -231,11 +234,26 @@ export function CanvasPanels({
           onClick={onShortcuts}
         />
       </Panel>
-      <Panel position="bottom-left" className="!ms-12 hidden items-center gap-0.5 rounded-full border border-edge bg-panel/90 px-1.5 py-0.5 shadow-[var(--shadow-sm)] backdrop-blur-xs sm:flex">
-        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(0.5)}>50%</Btn>
-        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1)}>100%</Btn>
-        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1.5)}>150%</Btn>
-        <Btn size="xs" variant="quiet" onClick={() => void flow.fitView({ padding: 0.2, maxZoom: 1 })}>Fit</Btn>
+      <Panel
+        position="bottom-left"
+        className="!ms-12 hidden items-center gap-0.5 rounded-full border border-edge bg-panel/90 px-1.5 py-0.5 shadow-[var(--shadow-sm)] backdrop-blur-xs sm:flex"
+      >
+        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(0.5)}>
+          50%
+        </Btn>
+        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1)}>
+          100%
+        </Btn>
+        <Btn size="xs" variant="quiet" onClick={() => void flow.zoomTo(1.5)}>
+          150%
+        </Btn>
+        <Btn
+          size="xs"
+          variant="quiet"
+          onClick={() => void flow.fitView({ padding: 0.2, maxZoom: 1 })}
+        >
+          Fit
+        </Btn>
         <span className="mx-1 h-3.5 w-px bg-edge" aria-hidden="true" />
         <Btn
           size="xs"

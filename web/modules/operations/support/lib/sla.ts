@@ -214,7 +214,8 @@ export function responseClock(
 ): SlaClock {
   const status = String(record['status'] ?? '').toLowerCase();
   const stopped =
-    firstReplyAt ?? (DONE.has(status) ? (time(record['resolved_at']) ?? time(record['updated_at']) ?? now) : null);
+    firstReplyAt ??
+    (DONE.has(status) ? (time(record['resolved_at']) ?? time(record['updated_at']) ?? now) : null);
   const targets = slaTargetsFor(record);
   return slaClock(openedAt(record), targets.respond, stopped, now, targets.respondDueAt);
 }

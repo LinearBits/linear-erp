@@ -394,10 +394,14 @@ describe('PurchaseOrderPage', () => {
   });
 
   it('resets manual price on variant change, blocks Infinity, and surfaces supplier price errors', async () => {
-    serve(order('add-guards', 'draft'), [toner('l1')], [
-      { id: 'v1', product_id: 'p1', name: 'Red', is_active: true },
-      { id: 'v2', product_id: 'p1', name: 'Blue', is_active: true },
-    ]);
+    serve(
+      order('add-guards', 'draft'),
+      [toner('l1')],
+      [
+        { id: 'v1', product_id: 'p1', name: 'Red', is_active: true },
+        { id: 'v2', product_id: 'p1', name: 'Blue', is_active: true },
+      ],
+    );
     api.callErpFunction.mockImplementation(async (name: string) => {
       if (name === 'getItemUnits') return { items: [] };
       throw new Error('price service down');

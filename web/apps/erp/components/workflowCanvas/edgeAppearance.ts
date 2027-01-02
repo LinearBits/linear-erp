@@ -17,7 +17,8 @@ const ARROW_MARKER: EdgeMarker = {
  */
 export function applyEdgeAppearance(edge: Edge): Edge {
   const data = (edge.data ?? {}) as Record<string, unknown>;
-  const stroke = typeof data['stroke'] === 'string' && data['stroke'].trim() ? data['stroke'].trim() : undefined;
+  const stroke =
+    typeof data['stroke'] === 'string' && data['stroke'].trim() ? data['stroke'].trim() : undefined;
   const dash = typeof data['dash'] === 'string' ? DASH_PATTERNS[data['dash']] : undefined;
   const arrow = typeof data['arrow'] === 'string' ? data['arrow'] : undefined;
 

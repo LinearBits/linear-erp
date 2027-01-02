@@ -310,13 +310,15 @@ function Answer({
           {open && request.held.length > 0 && (
             <HeldList title="What you keep about them" rows={request.held} />
           )}
-          {request.removed.length > 0 && <HeldList title="What was cleaned" rows={request.removed} />}
+          {request.removed.length > 0 && (
+            <HeldList title="What was cleaned" rows={request.removed} />
+          )}
 
           {open && erase && (
             <div className={cn(chromeText.sm, 'flex flex-col gap-2 text-ink2')}>
               <p className="m-0">
-                Email, phone, address, notes, photos and bank details are removed. Sales, invoices and
-                pay stay with the same amounts.{' '}
+                Email, phone, address, notes, photos and bank details are removed. Sales, invoices
+                and pay stay with the same amounts.{' '}
                 {namesRule(request.keep_names_years, request.replacement)}
               </p>
               <p className="m-0">

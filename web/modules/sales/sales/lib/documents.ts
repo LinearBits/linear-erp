@@ -230,7 +230,8 @@ export function documentLines(record: ErpRecord): readonly DocumentLine[] {
       const rawDiscount = num(
         hasDiscount ? item['discount'] : (item['discount_total'] ?? item['discount_amount']),
       );
-      const percent = hasDiscount && text(item['discount_type']).toLowerCase().startsWith('percent');
+      const percent =
+        hasDiscount && text(item['discount_type']).toLowerCase().startsWith('percent');
       const discount = percent ? (gross * rawDiscount) / 100 : rawDiscount;
       const subtotal = finite(item['subtotal']);
       const paid = finite(item['line_total']);

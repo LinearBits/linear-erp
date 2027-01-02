@@ -20,7 +20,9 @@ export function LearnHeaderDestinationsProvider({
       ),
     [visible, primary],
   );
-  return <LearnHeaderDestinations.Provider value={ids}>{children}</LearnHeaderDestinations.Provider>;
+  return (
+    <LearnHeaderDestinations.Provider value={ids}>{children}</LearnHeaderDestinations.Provider>
+  );
 }
 
 export function useLearnHeaderDestinations() {

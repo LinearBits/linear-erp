@@ -69,15 +69,14 @@ export function PosShortcutsDialog({
             key={group.title}
             className="flex flex-col gap-1.5 rounded-[var(--radius)] border border-edge bg-panel2/40 p-2.5 last:sm:col-span-2"
           >
-            <h3 className={cn(chromeText.xs, 'm-0 font-semibold uppercase tracking-wide text-ink3')}>
+            <h3
+              className={cn(chromeText.xs, 'm-0 font-semibold uppercase tracking-wide text-ink3')}
+            >
               {group.title}
             </h3>
             <ul className="m-0 flex list-none flex-col gap-1 p-0">
               {group.items.map((item) => (
-                <li
-                  key={item.keys}
-                  className="flex items-center justify-between gap-3 py-0.5"
-                >
+                <li key={item.keys} className="flex items-center justify-between gap-3 py-0.5">
                   <span className={cn(chromeText.xs, 'text-ink2')}>{item.label}</span>
                   <kbd
                     className={cn(
@@ -96,4 +95,3 @@ export function PosShortcutsDialog({
     </ErpDialog>
   );
 }
-

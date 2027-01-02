@@ -76,10 +76,7 @@ export function InlineEditSheet({
     (signal) => getEntity(surface.entity, recordId, signal),
   );
   const record = loaded.data ?? null;
-  const fields = useMemo(
-    () => selectInlineEditFields(shown, record),
-    [shown, record],
-  );
+  const fields = useMemo(() => selectInlineEditFields(shown, record), [shown, record]);
 
   const [initial, setInitial] = useState<FormDraft>({});
   const [draft, setDraft] = useState<FormDraft>({});
@@ -191,7 +188,11 @@ export function InlineEditSheet({
       }
     >
       {loaded.error && !record ? (
-        <LoadFailed what={nounInSentence(surface.noun)} error={loaded.error} onRetry={loaded.reload} />
+        <LoadFailed
+          what={nounInSentence(surface.noun)}
+          error={loaded.error}
+          onRetry={loaded.reload}
+        />
       ) : !record ? (
         <Skeleton className="h-64 w-full" ariaLabel={`Loading ${nounInSentence(surface.noun)}`} />
       ) : (
@@ -294,7 +295,9 @@ export function InlineEditSheet({
                                 : 'text'
                       }
                       step={
-                        field.type === 'number' || field.type === 'money' || field.type === 'percent'
+                        field.type === 'number' ||
+                        field.type === 'money' ||
+                        field.type === 'percent'
                           ? 'any'
                           : undefined
                       }

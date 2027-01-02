@@ -63,7 +63,8 @@ export function useColumnWidths(
       }
       if (!th.matches('.sticky, .erp-col-pinned')) th.classList.add('relative');
 
-      const rtl = typeof getComputedStyle === 'function' && getComputedStyle(th).direction === 'rtl';
+      const rtl =
+        typeof getComputedStyle === 'function' && getComputedStyle(th).direction === 'rtl';
       const dir = rtl ? -1 : 1;
 
       const handle = document.createElement('span');

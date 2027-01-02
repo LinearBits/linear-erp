@@ -222,7 +222,7 @@ export function DeliverSheet({
           showTabs ? (
             <DialogStepTabs
               idPrefix={formId}
-            surface="overlay"
+              surface="overlay"
               aria-label="Delivery sections"
               items={stepTabItems}
               value={tabs.activeTab}

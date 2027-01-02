@@ -271,140 +271,144 @@ function RmaRequestForm({
         <ErpFormError>Enter how much of at least one item comes back.</ErpFormError>
       )}
       <fieldset disabled={busy !== null} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
-      <ErpSection
-        title="Goods"
-        description={[source.number, source.customer_name].filter(Boolean).join(' · ')}
-        padded
-        collapsible={false}
-      >
-        {lines.length > 1 && (
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <SearchField
-              label="Find goods"
-              placeholder="Item, SKU, serial or batch"
-              value={search}
-              onChange={setSearch}
-              onClear={() => setSearch('')}
-              autoComplete="off"
-              className="min-w-40 flex-1"
-            />
-            <ErpSwitch label="Requested only" checked={requestedOnly} onChange={setRequestedOnly} />
-            <Btn size="xs" disabled={!blank.length || busy !== null} onClick={fillBlanks}>
-              Fill {countOf(blank.length, 'blank quantity', 'blank quantities')}
-            </Btn>
-          </div>
-        )}
-        <p role="status" className={cn(chromeText.xs, 'mb-2 text-ink2 tabular-nums')}>
-          {countOf(asked.length, 'line')} requested · {returnQuantity(requested)} units
-        </p>
-        {visible.length === 0 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={chromeText.sm}>No matching goods.</span>
-            <Btn variant="quiet" size="xs" onClick={clearFilters}>
-              Show all goods
-            </Btn>
-          </div>
-        )}
-        <ul aria-label="Goods on it" className="m-0 flex list-none flex-col gap-1.5 p-0">
-          {visible.map((line) => {
-            const draft = drafts[line.line] ?? NOTHING;
-            return (
-              <li
-                key={line.line}
-                className="grid grid-cols-2 gap-2 rounded-[var(--radius)] border border-edge p-2 sm:grid-cols-[1fr_7.5rem_9.5rem] sm:items-start"
-              >
-                <div className="col-span-2 min-w-0 sm:col-span-1">
-                  <p className={cn(chromeText.sm, 'm-0 break-words font-medium text-ink')}>
-                    {line.name}
-                  </p>
-                  <p className={cn(chromeText.xs, 'm-0 text-ink3 tabular-nums')}>
-                    {[
-                      line.sku,
-                      `${returnQuantity(line.sold)} sold at ${formatMoney(line.unit_price, source.currency)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </p>
-                </div>
-                <Field
-                  dense
-                  label="Comes back"
-                  hint={`Up to ${returnQuantity(line.returnable)}`}
-                  error={shown ? errors[line.line] : undefined}
-                >
-                  <TextInput
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0"
-                    aria-label={`How many come back, ${line.name}`}
-                    value={draft.quantity}
-                    onChange={(e) => setLine(line, { quantity: e.target.value })}
-                  />
-                </Field>
-                <Field dense label="Condition">
-                  <select
-                    className={cn(INPUT_CLS, 'erp-select')}
-                    aria-label={`Condition, ${line.name}`}
-                    value={draft.condition}
-                    onChange={(e) => setLine(line, { condition: e.target.value })}
-                  >
-                    {RMA_CONDITIONS.map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </li>
-            );
-          })}
-        </ul>
-      </ErpSection>
-      <div className="grid gap-2.5 rounded-[var(--radius)] border border-edge bg-panel p-3 sm:grid-cols-[1fr_10rem]">
-        <Field
-          dense
-          label="Reason"
-          required
-          error={shown && !reason.trim() ? 'Say why the goods come back.' : undefined}
+        <ErpSection
+          title="Goods"
+          description={[source.number, source.customer_name].filter(Boolean).join(' · ')}
+          padded
+          collapsible={false}
         >
-          <TextInput
-            value={reason}
-            maxLength={1000}
-            list={reasonsId}
-            placeholder="For example: arrived broken"
-            onChange={(e) => {
-              setReason(e.target.value);
-              setServerError(null);
-            }}
-          />
-        </Field>
-        <datalist id={reasonsId}>
-          {RETURN_REASON_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value} />
-          ))}
-        </datalist>
-        <Field dense label="Priority">
-          <select
-            className={cn(INPUT_CLS, 'erp-select')}
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
+          {lines.length > 1 && (
+            <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              <SearchField
+                label="Find goods"
+                placeholder="Item, SKU, serial or batch"
+                value={search}
+                onChange={setSearch}
+                onClear={() => setSearch('')}
+                autoComplete="off"
+                className="min-w-40 flex-1"
+              />
+              <ErpSwitch
+                label="Requested only"
+                checked={requestedOnly}
+                onChange={setRequestedOnly}
+              />
+              <Btn size="xs" disabled={!blank.length || busy !== null} onClick={fillBlanks}>
+                Fill {countOf(blank.length, 'blank quantity', 'blank quantities')}
+              </Btn>
+            </div>
+          )}
+          <p role="status" className={cn(chromeText.xs, 'mb-2 text-ink2 tabular-nums')}>
+            {countOf(asked.length, 'line')} requested · {returnQuantity(requested)} units
+          </p>
+          {visible.length === 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={chromeText.sm}>No matching goods.</span>
+              <Btn variant="quiet" size="xs" onClick={clearFilters}>
+                Show all goods
+              </Btn>
+            </div>
+          )}
+          <ul aria-label="Goods on it" className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {visible.map((line) => {
+              const draft = drafts[line.line] ?? NOTHING;
+              return (
+                <li
+                  key={line.line}
+                  className="grid grid-cols-2 gap-2 rounded-[var(--radius)] border border-edge p-2 sm:grid-cols-[1fr_7.5rem_9.5rem] sm:items-start"
+                >
+                  <div className="col-span-2 min-w-0 sm:col-span-1">
+                    <p className={cn(chromeText.sm, 'm-0 break-words font-medium text-ink')}>
+                      {line.name}
+                    </p>
+                    <p className={cn(chromeText.xs, 'm-0 text-ink3 tabular-nums')}>
+                      {[
+                        line.sku,
+                        `${returnQuantity(line.sold)} sold at ${formatMoney(line.unit_price, source.currency)}`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  </div>
+                  <Field
+                    dense
+                    label="Comes back"
+                    hint={`Up to ${returnQuantity(line.returnable)}`}
+                    error={shown ? errors[line.line] : undefined}
+                  >
+                    <TextInput
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                      aria-label={`How many come back, ${line.name}`}
+                      value={draft.quantity}
+                      onChange={(e) => setLine(line, { quantity: e.target.value })}
+                    />
+                  </Field>
+                  <Field dense label="Condition">
+                    <select
+                      className={cn(INPUT_CLS, 'erp-select')}
+                      aria-label={`Condition, ${line.name}`}
+                      value={draft.condition}
+                      onChange={(e) => setLine(line, { condition: e.target.value })}
+                    >
+                      {RMA_CONDITIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                </li>
+              );
+            })}
+          </ul>
+        </ErpSection>
+        <div className="grid gap-2.5 rounded-[var(--radius)] border border-edge bg-panel p-3 sm:grid-cols-[1fr_10rem]">
+          <Field
+            dense
+            label="Reason"
+            required
+            error={shown && !reason.trim() ? 'Say why the goods come back.' : undefined}
           >
-            {RMA_PRIORITIES.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
+            <TextInput
+              value={reason}
+              maxLength={1000}
+              list={reasonsId}
+              placeholder="For example: arrived broken"
+              onChange={(e) => {
+                setReason(e.target.value);
+                setServerError(null);
+              }}
+            />
+          </Field>
+          <datalist id={reasonsId}>
+            {RETURN_REASON_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value} />
             ))}
-          </select>
-        </Field>
-        <Field dense label="Details" className="sm:col-span-2">
-          <TextArea
-            rows={2}
-            placeholder="The lid was cracked when the parcel was opened."
-            value={details}
-            onChange={(e) => setDetails(e.target.value)}
-          />
-        </Field>
-      </div>
+          </datalist>
+          <Field dense label="Priority">
+            <select
+              className={cn(INPUT_CLS, 'erp-select')}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+            >
+              {RMA_PRIORITIES.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field dense label="Details" className="sm:col-span-2">
+            <TextArea
+              rows={2}
+              placeholder="The lid was cracked when the parcel was opened."
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+            />
+          </Field>
+        </div>
       </fieldset>
       <div className="flex flex-wrap justify-end gap-2 border-t border-edge pt-2.5">
         <Btn size="sm" variant="quiet" onClick={onCancel} disabled={busy !== null}>
@@ -433,4 +437,3 @@ function RmaRequestForm({
     </form>
   );
 }
-

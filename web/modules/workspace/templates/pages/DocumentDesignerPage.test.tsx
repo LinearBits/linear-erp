@@ -471,15 +471,20 @@ describe('DocumentDesignerPage', () => {
     await waitFor(() => expect(layoutName()).toBe('New layout'));
     expect(markup().value).not.toBe('<p>Original</p>');
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: 't2' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), {
+      target: { value: 't2' },
+    });
     await waitFor(() => expect(markup().value).toBe('<p>Original</p>'));
 
     // Copying layout also clears loadedFor once URL clears, so switching back to t2 restores the saved markup.
     fireEvent.click(screen.getByRole('button', { name: 'Copy layout' }));
     await waitFor(() => expect(layoutName()).toBe('Receipt (copy)'));
-    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), { target: { value: 't2' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Template' }), {
+      target: { value: 't2' },
+    });
     const confirm = screen.queryByRole('alertdialog');
-    if (confirm) fireEvent.click(within(confirm).getByRole('button', { name: /Discard|Leave|Switch/ }));
+    if (confirm)
+      fireEvent.click(within(confirm).getByRole('button', { name: /Discard|Leave|Switch/ }));
     await waitFor(() => expect(markup().value).toBe('<p>Original</p>'));
     expect(layoutName()).toBe('Receipt');
   });

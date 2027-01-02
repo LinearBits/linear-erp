@@ -28,13 +28,7 @@ vi.mock('@erp/components/RefPicker', () => ({
     label: string;
     value: string;
     onChange: (value: string) => void;
-  }) => (
-    <input
-      aria-label={label}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
+  }) => <input aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} />,
 }));
 
 beforeEach(() => {

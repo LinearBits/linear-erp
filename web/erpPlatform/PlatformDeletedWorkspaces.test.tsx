@@ -111,9 +111,9 @@ describe('Deleted workspaces of the platform', () => {
     expect(
       screen.getByRole<HTMLButtonElement>('button', { name: 'Restore workspace' }).disabled,
     ).toBe(true);
-    expect(
-      screen.getByRole<HTMLButtonElement>('button', { name: 'Put on hold' }).disabled,
-    ).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Put on hold' }).disabled).toBe(
+      true,
+    );
   });
 
   it('shows what was erased', () => {

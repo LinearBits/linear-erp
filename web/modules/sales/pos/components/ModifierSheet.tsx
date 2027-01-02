@@ -78,8 +78,7 @@ export function ModifierSheet({
         setError(`"${grp.name}" requires at least ${minReq} selection${minReq === 1 ? '' : 's'}.`);
         return;
       }
-      const maxAllowed =
-        grp.selection_mode === 'single' ? 1 : (grp.max_select ?? 0);
+      const maxAllowed = grp.selection_mode === 'single' ? 1 : (grp.max_select ?? 0);
       if (maxAllowed > 0 && count > maxAllowed) {
         setError(
           `"${grp.name}" allows at most ${maxAllowed} selection${maxAllowed === 1 ? '' : 's'}.`,

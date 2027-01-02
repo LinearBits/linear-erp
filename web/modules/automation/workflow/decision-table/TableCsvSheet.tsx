@@ -110,7 +110,8 @@ export function TableCsvSheet({
         </Field>
         {parsed && !parsed.error && parsed.rows.length > 0 && (
           <p className={cn(chromeText.xs, 'm-0 text-good')}>
-            Ready to import {countOf(parsed.rows.length, 'row')}. You can undo immediately afterward.
+            Ready to import {countOf(parsed.rows.length, 'row')}. You can undo immediately
+            afterward.
           </p>
         )}
       </div>

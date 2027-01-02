@@ -286,7 +286,9 @@ describe('ReturnsHubPage', () => {
       target: { value: '' },
     });
     expect(
-      within(screen.getByRole('list', { name: 'Latest returns' })).getByText(/currency unavailable/),
+      within(screen.getByRole('list', { name: 'Latest returns' })).getByText(
+        /currency unavailable/,
+      ),
     ).toBeTruthy();
     expect(
       screen.getByRole('list', { name: 'Latest returns' }).querySelectorAll('li'),

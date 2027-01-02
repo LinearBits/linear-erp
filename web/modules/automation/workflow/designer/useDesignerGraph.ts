@@ -293,7 +293,9 @@ export function useDesignerGraph(initial: WorkflowGraph) {
       setNodes(nextNodes);
       setEdges(nextEdges);
       setDirty(true);
-      window.requestAnimationFrame(() => void flow.fitView({ ...FIT_OPTIONS, duration: FIT_VIEW_DURATION_MS }));
+      window.requestAnimationFrame(
+        () => void flow.fitView({ ...FIT_OPTIONS, duration: FIT_VIEW_DURATION_MS }),
+      );
     },
     [flow, pushHistory],
   );

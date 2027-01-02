@@ -258,9 +258,10 @@ export function TillOrderSheet({
                   .map((deposit) => (
                     <li key={deposit.id} className="flex justify-between gap-3">
                       <span>
-                        {[dayMediumLabel(deposit.paid_on), paymentLabel(deposit.payment_method)].join(
-                          ' · ',
-                        )}
+                        {[
+                          dayMediumLabel(deposit.paid_on),
+                          paymentLabel(deposit.payment_method),
+                        ].join(' · ')}
                       </span>
                       <span className="erp-num">{money(deposit.amount)}</span>
                     </li>

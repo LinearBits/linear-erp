@@ -22,7 +22,9 @@ function parseTerminalConfig(raw: unknown): PosTerminalConfigData | null {
     ? cfg['favorite_products'].filter((v): v is string => typeof v === 'string' && v.trim() !== '')
     : [];
   const favCats = Array.isArray(cfg['favorite_categories'])
-    ? cfg['favorite_categories'].filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+    ? cfg['favorite_categories'].filter(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      )
     : [];
   return {
     id: typeof cfg['id'] === 'string' ? cfg['id'] : undefined,
@@ -65,4 +67,3 @@ export async function savePosTerminalConfig(
   });
   return { config: parseTerminalConfig(res?.['config']) };
 }
-

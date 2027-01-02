@@ -263,7 +263,9 @@ export function PointsSimulatorSheet({
         </div>
         {editRules && (
           <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-xs">
-            <LogicFlowButton target={{ kind: 'rule', id: 'loyalty.calculate', title: 'Loyalty earn rule' }}>
+            <LogicFlowButton
+              target={{ kind: 'rule', id: 'loyalty.calculate', title: 'Loyalty earn rule' }}
+            >
               Earn rule flow
             </LogicFlowButton>
             <LogicFlowButton
@@ -278,7 +280,11 @@ export function PointsSimulatorSheet({
             <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.calculate')}>
               Edit earn rule
             </ButtonLink>
-            <ButtonLink size="xs" variant="quiet" to={ruleStudioPath('loyalty.validate_redemption')}>
+            <ButtonLink
+              size="xs"
+              variant="quiet"
+              to={ruleStudioPath('loyalty.validate_redemption')}
+            >
               Edit redemption rule
             </ButtonLink>
           </div>

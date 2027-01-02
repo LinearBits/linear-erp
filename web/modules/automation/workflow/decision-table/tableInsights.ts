@@ -21,7 +21,10 @@ const conditionKey = (cell: DecisionCellCondition | undefined): string => {
 };
 
 const specificityOf = (doc: DecisionTableDoc, row: DecisionRuleRow): number =>
-  doc.inputs.reduce((count, field) => count + ((row.when[field]?.op ?? 'any') === 'any' ? 0 : 1), 0);
+  doc.inputs.reduce(
+    (count, field) => count + ((row.when[field]?.op ?? 'any') === 'any' ? 0 : 1),
+    0,
+  );
 
 /** Pure client-side health analyzer for a decision table (duplicates, shadowing, catch-all, blank outputs). */
 export function analyzeTable(doc: DecisionTableDoc): TableInsights {
@@ -55,7 +58,10 @@ export function analyzeTable(doc: DecisionTableDoc): TableInsights {
       }
     }
 
-    if (doc.outputs.length > 0 && doc.outputs.every((field) => (row.then[field] ?? '').trim() === '')) {
+    if (
+      doc.outputs.length > 0 &&
+      doc.outputs.every((field) => (row.then[field] ?? '').trim() === '')
+    ) {
       emptyAnswerRowIds.add(row.id);
     }
 
@@ -69,10 +75,7 @@ export function analyzeTable(doc: DecisionTableDoc): TableInsights {
   const missingCatchAll =
     doc.hitPolicy === 'first' && doc.inputs.length > 0 && doc.rules.length > 0 && !hasCatchAll;
   const issueCount =
-    duplicateRowIds.size +
-    shadowedRowIds.size +
-    emptyAnswerRowIds.size +
-    (missingCatchAll ? 1 : 0);
+    duplicateRowIds.size + shadowedRowIds.size + emptyAnswerRowIds.size + (missingCatchAll ? 1 : 0);
 
   return {
     duplicateRowIds,

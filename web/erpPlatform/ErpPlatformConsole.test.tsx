@@ -983,7 +983,9 @@ describe('Billing plan access', () => {
 
     // Fill Plan tab but leave monthly/yearly prices invalid and submit from Modules & Limits.
     fireEvent.change(editor.getByPlaceholderText('growth'), { target: { value: 'starter' } });
-    fireEvent.change(editor.getByRole('textbox', { name: /^Name/ }), { target: { value: 'Starter' } });
+    fireEvent.change(editor.getByRole('textbox', { name: /^Name/ }), {
+      target: { value: 'Starter' },
+    });
     fireEvent.click(editor.getByRole('tab', { name: /Pricing/ }));
     fireEvent.change(editor.getByLabelText(/Monthly price/), { target: { value: 'bad' } });
     fireEvent.click(editor.getByRole('tab', { name: /Modules & Limits/ }));

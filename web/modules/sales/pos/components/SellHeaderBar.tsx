@@ -74,7 +74,9 @@ export function SellHeaderBar({
           canEditThreshold={can('pos:admin') || can('pos:approve')}
           onSaveThreshold={cockpit.setSafeDropThreshold}
           onSafeDrop={
-            can('cash_movements:create') ? () => onSetPanel({ kind: 'cash', direction: 'out' }) : null
+            can('cash_movements:create')
+              ? () => onSetPanel({ kind: 'cash', direction: 'out' })
+              : null
           }
           onShiftReport={() => onSetPanel({ kind: 'x-report' })}
         />
@@ -105,9 +107,7 @@ export function SellHeaderBar({
       }
       onOrders={can('pos:access') ? () => onSetPanel({ kind: 'orders' }) : null}
       onCash={
-        can('cash_movements:create')
-          ? (direction) => onSetPanel({ kind: 'cash', direction })
-          : null
+        can('cash_movements:create') ? (direction) => onSetPanel({ kind: 'cash', direction }) : null
       }
       onLastReceipt={lastSaleId ? () => onSetPanel({ kind: 'last-receipt' }) : null}
       onShiftReport={() => onSetPanel({ kind: 'x-report' })}

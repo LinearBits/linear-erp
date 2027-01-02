@@ -105,9 +105,10 @@ describe('b2b hub', () => {
     const tiersSurface = b2bModule.entities?.find((e) => e.entity === 'B2bTier');
     expect(contractsSurface?.allowDelete).toBe(true);
     expect(contractsSurface?.deletableIn).toEqual(['draft', 'terminated']);
-    expect(
-      contractsSurface?.fields.find((f) => f.key === 'contract_value')?.editableIn,
-    ).toEqual(['draft', 'active']);
+    expect(contractsSurface?.fields.find((f) => f.key === 'contract_value')?.editableIn).toEqual([
+      'draft',
+      'active',
+    ]);
     expect(tiersSurface?.allowDelete).toBe(true);
   });
 });

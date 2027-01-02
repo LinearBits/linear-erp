@@ -37,9 +37,7 @@ export function usePageVariants(products: readonly ErpRecord[]) {
   const items = page.data?.items;
   const complete = !!items && !page.loading && (page.data?.total ?? items.length) <= items.length;
   const seenIds = new Set(
-    (items ?? [])
-      .filter((v) => v['is_active'] !== false)
-      .map((v) => String(v['product_id'] ?? '')),
+    (items ?? []).filter((v) => v['is_active'] !== false).map((v) => String(v['product_id'] ?? '')),
   );
   return {
     exact: (productId: string): readonly ErpRecord[] | undefined =>
@@ -49,4 +47,3 @@ export function usePageVariants(products: readonly ErpRecord[]) {
     hasAny: (productId: string): boolean => seenIds.has(productId),
   };
 }
-

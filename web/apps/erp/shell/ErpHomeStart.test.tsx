@@ -58,14 +58,23 @@ describe('ErpHomeStart', () => {
     ],
     [
       'a company admin',
-      ['sale:create', 'cashier_sessions:view', 'pos:approve', 'user:create', 'users:view', 'companies:view'],
-      ['/erp/pos/sell', '/erp/pos/tills', '/erp/access/people', '/erp/access/directory', '/erp/hr/me'],
+      [
+        'sale:create',
+        'cashier_sessions:view',
+        'pos:approve',
+        'user:create',
+        'users:view',
+        'companies:view',
+      ],
+      [
+        '/erp/pos/sell',
+        '/erp/pos/tills',
+        '/erp/access/people',
+        '/erp/access/directory',
+        '/erp/hr/me',
+      ],
     ],
-    [
-      'an inventory manager',
-      ['inventory:adjust', 'product:view'],
-      ['/erp/catalog', '/erp/hr/me'],
-    ],
+    ['an inventory manager', ['inventory:adjust', 'product:view'], ['/erp/catalog', '/erp/hr/me']],
   ])('starts %s where they work', (_, grants, want) => {
     state.grants = grants;
     expect(tiles()).toEqual(want);

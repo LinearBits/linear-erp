@@ -453,7 +453,12 @@ export function CartDiscountSheet({
             {mode === 'percent' && <PercentChips value={value} onPick={setValue} />}
             <ReasonField value={reason} error={fields.errorOf('reason')} onChange={setReason} />
             {off !== null && off > 0 && (
-              <p className={cn(chromeText.sm, 'flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums text-ink2')}>
+              <p
+                className={cn(
+                  chromeText.sm,
+                  'flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums text-ink2',
+                )}
+              >
                 <span>
                   Takes {money(off)} off, spread over the lines by value.{' '}
                   {discountPolicy.data?.requiresManager

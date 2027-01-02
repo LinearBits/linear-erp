@@ -1,9 +1,6 @@
 import { Suspense, useId, useMemo, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import {
-  areBackendCodesEnabled,
-  type ModuleHue,
-} from '@linearbits/sdk';
+import { areBackendCodesEnabled, type ModuleHue } from '@linearbits/sdk';
 import {
   EmptyState,
   tabPanelProps,
@@ -68,8 +65,7 @@ export function ErpTabbedPage<Id extends string>({
   const available = useMemo(
     () =>
       tabs.filter(
-        (tab) =>
-          can(tab.permission) && areBackendCodesEnabled(tab.backendModules, enabled),
+        (tab) => can(tab.permission) && areBackendCodesEnabled(tab.backendModules, enabled),
       ),
     [tabs, can, enabled],
   );

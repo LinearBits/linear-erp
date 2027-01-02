@@ -28,7 +28,10 @@ export const EMPTY_TEMPLATE_LIBRARY: TemplateLibraryState = {
   answers: {},
 };
 
-export interface TemplateInput<TPayload = unknown> extends Omit<TemplateDefinition<TPayload>, 'id'> {
+export interface TemplateInput<TPayload = unknown> extends Omit<
+  TemplateDefinition<TPayload>,
+  'id'
+> {
   readonly id?: string | undefined;
   readonly basedOn?: string | undefined;
 }
@@ -100,7 +103,10 @@ export function createTemplateLibrary(app: TemplateApp, surface: string): Templa
     state = next;
     try {
       store.setLocal(surface, next);
-      if (store.available) void store.writeCloud(surface, next).catch(() => { unsynced = true; });
+      if (store.available)
+        void store.writeCloud(surface, next).catch(() => {
+          unsynced = true;
+        });
     } catch {
       unsynced = safeLocalStorage() === null;
     }
@@ -130,7 +136,9 @@ export function createTemplateLibrary(app: TemplateApp, surface: string): Templa
       load(true);
       const existing = input.id ? state.items.find((i) => i.id === input.id) : undefined;
       if (!existing && state.items.length >= TEMPLATE_LIMIT) {
-        throw new Error(`You have ${TEMPLATE_LIMIT} templates here, which is the most. Delete one to add another.`);
+        throw new Error(
+          `You have ${TEMPLATE_LIMIT} templates here, which is the most. Delete one to add another.`,
+        );
       }
       const ts = now();
       const saved: SavedTemplate<TPayload> = {
@@ -195,7 +203,9 @@ export function createTemplateLibrary(app: TemplateApp, surface: string): Templa
   };
 }
 
-const LIBRARIES_TOKEN = createRuntimeToken<Map<string, TemplateLibrary>>('standalone/templates/libraries');
+const LIBRARIES_TOKEN = createRuntimeToken<Map<string, TemplateLibrary>>(
+  'standalone/templates/libraries',
+);
 
 function librariesMap(): Map<string, TemplateLibrary> {
   return currentAppRuntime().get(LIBRARIES_TOKEN, () => new Map());
@@ -240,8 +250,14 @@ export function useTemplateLibrary<TPayload>(
     return {
       templates: [...saved, ...builtIn],
       saved,
-      stars: new Set(Object.entries(state.stars).filter(([, s]) => s.v).map(([id]) => id)),
-      recent: Object.entries(state.used).sort((a, b) => b[1].localeCompare(a[1])).map(([id]) => id),
+      stars: new Set(
+        Object.entries(state.stars)
+          .filter(([, s]) => s.v)
+          .map(([id]) => id),
+      ),
+      recent: Object.entries(state.used)
+        .sort((a, b) => b[1].localeCompare(a[1]))
+        .map(([id]) => id),
       answers: Object.fromEntries(Object.entries(state.answers).map(([k, a]) => [k, a.v])),
       library,
     };
@@ -273,7 +289,16 @@ export function useTemplateGalleryActions<TPayload>(view: TemplateLibraryView<TP
       onDuplicate: (template: TemplateDefinition<TPayload>) => {
         const { title, description, category, tags, when, payload, variables, id } = template;
         try {
-          const saved = view.library.save({ title, description, category, tags, when, payload, variables, basedOn: id });
+          const saved = view.library.save({
+            title,
+            description,
+            category,
+            tags,
+            when,
+            payload,
+            variables,
+            basedOn: id,
+          });
           push(`Saved “${saved.title}” to your templates`, 'good');
         } catch (reason) {
           push(reason instanceof Error ? reason.message : 'Could not save the template.', 'bad');

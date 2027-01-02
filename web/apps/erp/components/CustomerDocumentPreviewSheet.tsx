@@ -42,9 +42,8 @@ function buildInvoicePreviewHtml(
       return `<tr><td>${esc(name)}</td><td class="num">${esc(formatQuantity(qty))}</td><td class="num">${esc(money(unitPrice))}</td><td class="num">${esc(money(total))}</td></tr>`;
     })
     .join('');
-  const barcodeSvg = docNum && docNum !== 'Draft'
-    ? code128SvgMarkup(docNum, { height: 38, maxWidth: '220px' })
-    : '';
+  const barcodeSvg =
+    docNum && docNum !== 'Draft' ? code128SvgMarkup(docNum, { height: 38, maxWidth: '220px' }) : '';
   const total = Number(invoice['total']) || 0;
   const subtotal = Number(invoice['subtotal']) || total;
   const tax = Number(invoice['tax'] ?? invoice['tax_amount']) || 0;
@@ -137,14 +136,11 @@ export function CustomerDocumentPreviewSheet({
   const currency = useErpCurrency();
   const [printing, setPrinting] = useState(false);
 
-  const saleRes = useErpResource(
-    kind === 'sale' ? `preview:sale-receipt:${id}` : null,
-    (signal) =>
-      callErpFunction<Record<string, unknown> | null>('getSaleReceipt', { sale_id: id }, signal),
+  const saleRes = useErpResource(kind === 'sale' ? `preview:sale-receipt:${id}` : null, (signal) =>
+    callErpFunction<Record<string, unknown> | null>('getSaleReceipt', { sale_id: id }, signal),
   );
-  const invoiceRes = useErpResource(
-    kind === 'invoice' ? `preview:invoice:${id}` : null,
-    (signal) => getEntity('Invoice', id, signal),
+  const invoiceRes = useErpResource(kind === 'invoice' ? `preview:invoice:${id}` : null, (signal) =>
+    getEntity('Invoice', id, signal),
   );
 
   const saleHtml = String(saleRes.data?.['html'] ?? '');
@@ -192,14 +188,22 @@ export function CustomerDocumentPreviewSheet({
       size="lg"
       onClose={onClose}
       title={title}
-      subtitle={kind === 'sale' ? 'Thermal receipt with embedded barcode' : 'A4 invoice preview with barcode'}
+      subtitle={
+        kind === 'sale'
+          ? 'Thermal receipt with embedded barcode'
+          : 'A4 invoice preview with barcode'
+      }
       footer={
         <>
           <Btn variant="quiet" onClick={onClose}>
             Close
           </Btn>
           {openPath && (
-            <ButtonLink to={openPath} variant="ghost" icon={<ExternalLinkIcon className="size-3.5" />}>
+            <ButtonLink
+              to={openPath}
+              variant="ghost"
+              icon={<ExternalLinkIcon className="size-3.5" />}
+            >
               Open full page
             </ButtonLink>
           )}
@@ -216,7 +220,11 @@ export function CustomerDocumentPreviewSheet({
       }
     >
       {error && !html ? (
-        <LoadFailed what={kind === 'sale' ? 'this receipt' : 'this invoice'} error={error} onRetry={reload} />
+        <LoadFailed
+          what={kind === 'sale' ? 'this receipt' : 'this invoice'}
+          error={error}
+          onRetry={reload}
+        />
       ) : loading || !html ? (
         <Skeleton className="h-96 w-full" ariaLabel="Loading preview" />
       ) : (

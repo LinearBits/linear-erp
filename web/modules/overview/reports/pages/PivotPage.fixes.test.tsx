@@ -51,7 +51,11 @@ afterEach(cleanup);
 describe('PivotPage drill-down currency formatting', () => {
   it('uses company currency instead of undefined moneyCurrency and tolerates blank row currencies', async () => {
     render(
-      <MemoryRouter initialEntries={['/erp/reports/pivot?entity=sales&rows=payment_method&cols=status&measure=sum:total']}>
+      <MemoryRouter
+        initialEntries={[
+          '/erp/reports/pivot?entity=sales&rows=payment_method&cols=status&measure=sum:total',
+        ]}
+      >
         <PivotPage />
       </MemoryRouter>,
     );

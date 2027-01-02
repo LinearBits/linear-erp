@@ -123,9 +123,7 @@ export function FindSale({
     receiptNumbers(sale).some((number) => number.toLowerCase() === query.toLowerCase());
   const items = shown.data?.items ?? [];
   const exact = query ? items.filter(matches) : [];
-  const rows = query
-    ? [...exact, ...items.filter((sale) => !matches(sale))]
-    : items;
+  const rows = query ? [...exact, ...items.filter((sale) => !matches(sale))] : items;
   useEffect(() => {
     if (!query || results.loading || autoPickedRef.current === query) return;
     if (rows.length === 1 && exact.length === 1 && typeof exact[0]?.id === 'string') {

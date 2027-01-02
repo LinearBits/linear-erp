@@ -397,7 +397,10 @@ export default function OnlineBookingPage() {
                   disabled={!canEdit}
                   value={Number.isFinite(draft.slot_minutes) ? String(draft.slot_minutes) : ''}
                   onChange={(e) =>
-                    set('slot_minutes', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                    set(
+                      'slot_minutes',
+                      e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
+                    )
                   }
                 />
               </Field>
@@ -413,7 +416,10 @@ export default function OnlineBookingPage() {
                   disabled={!canEdit}
                   value={Number.isFinite(draft.notice_hours) ? String(draft.notice_hours) : ''}
                   onChange={(e) =>
-                    set('notice_hours', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                    set(
+                      'notice_hours',
+                      e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
+                    )
                   }
                 />
               </Field>
@@ -426,7 +432,10 @@ export default function OnlineBookingPage() {
                   disabled={!canEdit}
                   value={Number.isFinite(draft.days_ahead) ? String(draft.days_ahead) : ''}
                   onChange={(e) =>
-                    set('days_ahead', e.target.value.trim() === '' ? Number.NaN : Number(e.target.value))
+                    set(
+                      'days_ahead',
+                      e.target.value.trim() === '' ? Number.NaN : Number(e.target.value),
+                    )
                   }
                 />
               </Field>

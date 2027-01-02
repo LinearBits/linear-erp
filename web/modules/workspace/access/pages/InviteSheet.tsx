@@ -362,163 +362,165 @@ export function InviteSheet({
           {error && <ErpFormError>{error}</ErpFormError>}
           <fieldset disabled={busy} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
             <FormProgressPill
-            completed={requiredDone}
-            total={2}
-            nextLabel={
-              !emailValid ? 'Valid email' : picked.length === 0 ? 'At least one role' : undefined
-            }
-          />
-          {choices.builtIn.length === 0 && (
-            <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>
-          )}
-          {tabs.activeTab === 'person' ? (
-            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'person')}>
-              <Field
-                label="Email"
-                afterLabel={<SyntaxClauseChip>login</SyntaxClauseChip>}
-                required
-                error={emailError}
-                hint={
-                  linearbits
-                    ? 'The address they sign in to LinearBits with. Also linked to their HR Employee record.'
-                    : 'Used to sign in and automatically linked to their HR Employee record.'
-                }
-              >
-                <TextInput
-                  type="email"
-                  inputMode="email"
+              completed={requiredDone}
+              total={2}
+              nextLabel={
+                !emailValid ? 'Valid email' : picked.length === 0 ? 'At least one role' : undefined
+              }
+            />
+            {choices.builtIn.length === 0 && (
+              <ErpFormError>Your role cannot give anyone access in this company.</ErpFormError>
+            )}
+            {tabs.activeTab === 'person' ? (
+              <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'person')}>
+                <Field
+                  label="Email"
+                  afterLabel={<SyntaxClauseChip>login</SyntaxClauseChip>}
                   required
-                  autoComplete="off"
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    if (emailError) setEmailError(null);
-                  }}
-                />
-              </Field>
-              <Field label="Full name">
-                <TextInput
-                  value={fullName}
-                  autoComplete="off"
-                  placeholder="e.g. Sara Mahmoud"
-                  onChange={(e) => setFullName(e.target.value)}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field label="Job title">
-                  <TextInput
-                    value={position}
-                    autoComplete="off"
-                    placeholder="e.g. POS Cashier"
-                    onChange={(e) => setPosition(e.target.value)}
-                  />
-                </Field>
-                <Field label="Department">
-                  <TextInput
-                    value={department}
-                    autoComplete="off"
-                    placeholder="e.g. Sales & POS"
-                    onChange={(e) => setDepartment(e.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field label="Mobile">
-                <TextInput
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="off"
-                  placeholder="Optional phone number"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value)}
-                />
-              </Field>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'access')}>
-              <RoleChecklist
-                choices={choices}
-                picked={picked}
-                onChange={(next) => {
-                  setPicked(next);
-                  setActivePresetId(null);
-                }}
-              />
-              {rolesError && (
-                <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
-                  {rolesError}
-                </p>
-              )}
-              <PairWarning
-                who="They"
-                question={pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null}
-              />
-              {!linearbits && (
-                <Field
-                  label="Initial password"
-                  afterLabel={
-                    <span className="inline-flex items-center gap-1.5">
-                      <SyntaxClauseChip tone="accent">optional</SyntaxClauseChip>
-                      <Btn
-                        type="button"
-                        size="xs"
-                        variant="quiet"
-                        onClick={() => setPassword(generateStrongPassword())}
-                        title="Generate strong password"
-                      >
-                        <RefreshCwIcon className="size-3" aria-hidden="true" />
-                        Generate
-                      </Btn>
-                      {password.trim() ? (
-                        <CopyButton value={password.trim()} label="Copy initial password" />
-                      ) : null}
-                    </span>
+                  error={emailError}
+                  hint={
+                    linearbits
+                      ? 'The address they sign in to LinearBits with. Also linked to their HR Employee record.'
+                      : 'Used to sign in and automatically linked to their HR Employee record.'
                   }
-                  hint="Leave blank to email a setup link, or set one now for immediate sign-in."
                 >
                   <TextInput
-                    type="text"
-                    autoComplete="new-password"
-                    placeholder="Leave blank for email setup, or generate"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="font-mono"
-                  />
-                </Field>
-              )}
-              {hasPosRole && (
-                <Field
-                  label="POS till PIN"
-                  afterLabel={
-                    <SyntaxClauseChip tone="good">
-                      <KeyRoundIcon className="me-1 inline size-3" aria-hidden="true" />
-                      4–8 digits
-                    </SyntaxClauseChip>
-                  }
-                  error={pinError}
-                  hint="Optional fast clock-in & cashier switch PIN for paired shop tills."
-                >
-                  <TextInput
-                    type="password"
-                    inputMode="numeric"
-                    autoComplete="new-password"
-                    maxLength={8}
-                    placeholder="e.g. 4829"
-                    value={posPin}
+                    type="email"
+                    inputMode="email"
+                    required
+                    autoComplete="off"
+                    value={email}
                     onChange={(e) => {
-                      setPosPin(e.target.value.replace(/\D/g, '').slice(0, 8));
-                      if (pinError) setPinError(null);
+                      setEmail(e.target.value);
+                      if (emailError) setEmailError(null);
                     }}
                   />
                 </Field>
-              )}
-              <BranchesField
-                legend="Branches these roles cover"
-                picked={branches}
-                needed={picked.some((key) => choices.find(key)?.needsBranches)}
-                onChange={setBranches}
-              />
-            </div>
-          )}
+                <Field label="Full name">
+                  <TextInput
+                    value={fullName}
+                    autoComplete="off"
+                    placeholder="e.g. Sara Mahmoud"
+                    onChange={(e) => setFullName(e.target.value)}
+                  />
+                </Field>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Field label="Job title">
+                    <TextInput
+                      value={position}
+                      autoComplete="off"
+                      placeholder="e.g. POS Cashier"
+                      onChange={(e) => setPosition(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Department">
+                    <TextInput
+                      value={department}
+                      autoComplete="off"
+                      placeholder="e.g. Sales & POS"
+                      onChange={(e) => setDepartment(e.target.value)}
+                    />
+                  </Field>
+                </div>
+                <Field label="Mobile">
+                  <TextInput
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="off"
+                    placeholder="Optional phone number"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3" {...dialogTabPanelProps(formId, 'access')}>
+                <RoleChecklist
+                  choices={choices}
+                  picked={picked}
+                  onChange={(next) => {
+                    setPicked(next);
+                    setActivePresetId(null);
+                  }}
+                />
+                {rolesError && (
+                  <p role="alert" className={cn(chromeText.xs, 'text-bad')}>
+                    {rolesError}
+                  </p>
+                )}
+                <PairWarning
+                  who="They"
+                  question={
+                    pickedChoices.length > 0 ? { roles: pickedChoices.map(roleGrant) } : null
+                  }
+                />
+                {!linearbits && (
+                  <Field
+                    label="Initial password"
+                    afterLabel={
+                      <span className="inline-flex items-center gap-1.5">
+                        <SyntaxClauseChip tone="accent">optional</SyntaxClauseChip>
+                        <Btn
+                          type="button"
+                          size="xs"
+                          variant="quiet"
+                          onClick={() => setPassword(generateStrongPassword())}
+                          title="Generate strong password"
+                        >
+                          <RefreshCwIcon className="size-3" aria-hidden="true" />
+                          Generate
+                        </Btn>
+                        {password.trim() ? (
+                          <CopyButton value={password.trim()} label="Copy initial password" />
+                        ) : null}
+                      </span>
+                    }
+                    hint="Leave blank to email a setup link, or set one now for immediate sign-in."
+                  >
+                    <TextInput
+                      type="text"
+                      autoComplete="new-password"
+                      placeholder="Leave blank for email setup, or generate"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="font-mono"
+                    />
+                  </Field>
+                )}
+                {hasPosRole && (
+                  <Field
+                    label="POS till PIN"
+                    afterLabel={
+                      <SyntaxClauseChip tone="good">
+                        <KeyRoundIcon className="me-1 inline size-3" aria-hidden="true" />
+                        4–8 digits
+                      </SyntaxClauseChip>
+                    }
+                    error={pinError}
+                    hint="Optional fast clock-in & cashier switch PIN for paired shop tills."
+                  >
+                    <TextInput
+                      type="password"
+                      inputMode="numeric"
+                      autoComplete="new-password"
+                      maxLength={8}
+                      placeholder="e.g. 4829"
+                      value={posPin}
+                      onChange={(e) => {
+                        setPosPin(e.target.value.replace(/\D/g, '').slice(0, 8));
+                        if (pinError) setPinError(null);
+                      }}
+                    />
+                  </Field>
+                )}
+                <BranchesField
+                  legend="Branches these roles cover"
+                  picked={branches}
+                  needed={picked.some((key) => choices.find(key)?.needsBranches)}
+                  onChange={setBranches}
+                />
+              </div>
+            )}
           </fieldset>
         </form>
       )}

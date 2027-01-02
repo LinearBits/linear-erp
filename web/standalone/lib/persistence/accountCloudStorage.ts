@@ -25,7 +25,9 @@ interface CloudStorageRuntimeState {
   hydratedEpochs: Set<string>;
 }
 
-const CLOUD_STATE_TOKEN = createRuntimeToken<CloudStorageRuntimeState>('standalone/accountCloudStorage');
+const CLOUD_STATE_TOKEN = createRuntimeToken<CloudStorageRuntimeState>(
+  'standalone/accountCloudStorage',
+);
 
 function cloudState(runtime: AppRuntime = currentAppRuntime()): CloudStorageRuntimeState {
   return runtime.get(CLOUD_STATE_TOKEN, () => ({
@@ -75,7 +77,9 @@ export function readAccountLocalItem(
 }
 
 function storageEndpoint(extensionId: string, key: string): string {
-  return apiUrl(`/api/extension-storage/${encodeURIComponent(extensionId)}/${encodeURIComponent(sanitizeCloudKey(key))}`);
+  return apiUrl(
+    `/api/extension-storage/${encodeURIComponent(extensionId)}/${encodeURIComponent(sanitizeCloudKey(key))}`,
+  );
 }
 
 export async function fetchAccountCloudValue<T = unknown>(

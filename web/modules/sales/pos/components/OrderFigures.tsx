@@ -19,7 +19,7 @@ function Figure({
       <dd
         className={cn(
           'm-0 tabular-nums',
-          muted ? 'text-ink3' : toneClass ?? 'font-medium text-ink2',
+          muted ? 'text-ink3' : (toneClass ?? 'font-medium text-ink2'),
         )}
       >
         {value}

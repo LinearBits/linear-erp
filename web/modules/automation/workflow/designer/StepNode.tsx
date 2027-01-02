@@ -26,7 +26,13 @@ const HEADER_PORT = { top: 26 } as const;
 /** Compact density hides step summaries so large workflows fit more cards on screen. */
 export const StepDensityContext = createContext(false);
 
-function NodeFlowLink({ target, title }: { readonly target: LogicFlowTarget; readonly title: string }) {
+function NodeFlowLink({
+  target,
+  title,
+}: {
+  readonly target: LogicFlowTarget;
+  readonly title: string;
+}) {
   const access = useAutomationAccess();
   const flow = useLogicFlow();
   if (!flow.available || !access.rules) return null;

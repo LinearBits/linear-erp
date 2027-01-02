@@ -959,7 +959,9 @@ describe('Currencies', () => {
     fireEvent.submit(form);
     fireEvent.submit(form);
     expect(createSpy).toHaveBeenCalledTimes(1);
-    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
     settle({});
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

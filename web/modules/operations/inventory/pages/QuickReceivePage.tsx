@@ -217,7 +217,11 @@ export default function QuickReceivePage() {
       return;
     }
     if (!isIsoDay(date) || date > today) {
-      setProblem({ ok: false, field: 'date', error: 'Choose a valid receipt date on or before today.' });
+      setProblem({
+        ok: false,
+        field: 'date',
+        error: 'Choose a valid receipt date on or before today.',
+      });
       setError(null);
       tabs.setActiveTab('header');
       setFailedTries((n) => n + 1);

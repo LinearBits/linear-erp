@@ -118,7 +118,8 @@ export function customCartLine(input: {
 /** Duplicates a cart line (bumps qty by 1 for regular SKU, or clones custom/distinct line). */
 export function duplicateCartLine(lines: readonly CartLine[], key: string): readonly CartLine[] {
   const target = lines.find((l) => l.key === key);
-  if (!target || target.giftCard || target.appointmentId || target.tracks === 'serial') return lines;
+  if (!target || target.giftCard || target.appointmentId || target.tracks === 'serial')
+    return lines;
   if (target.isCustom) {
     const { firedQuantity: _fired, picks: _picks, ...rest } = target;
     const clone: CartLine = {

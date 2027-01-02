@@ -372,7 +372,12 @@ export function CloseTillSheet({
 
           {closePolicy.data &&
             (closePolicy.data.requireRecount || closePolicy.data.rejectionReason) && (
-              <p className={cn(chromeText.xs, 'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-warn')}>
+              <p
+                className={cn(
+                  chromeText.xs,
+                  'm-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-warn',
+                )}
+              >
                 <span>
                   {closePolicy.data.rejectionReason ||
                     `Close policy (${closePolicy.data.varianceAction || 'recount'}): confirm a second count if prompted.`}

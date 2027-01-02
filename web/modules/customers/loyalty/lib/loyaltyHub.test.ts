@@ -295,7 +295,10 @@ describe('adjust drafts', () => {
   it('puts each refusal on its field', () => {
     const base = { ...adjustDraft(), balance: null, key: 'k' };
     expect(adjustBody(base)).toMatchObject({ ok: false, field: 'customer' });
-    expect(adjustBody({ ...base, customerId: '   ' })).toMatchObject({ ok: false, field: 'customer' });
+    expect(adjustBody({ ...base, customerId: '   ' })).toMatchObject({
+      ok: false,
+      field: 'customer',
+    });
     expect(adjustBody({ ...base, customerId: ' c1 ' })).toMatchObject({
       ok: true,
       body: expect.objectContaining({ customer_id: 'c1' }),

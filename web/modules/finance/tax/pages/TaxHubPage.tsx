@@ -56,27 +56,25 @@ export default function TaxHubPage() {
   };
 
   const canViewZones = can('taxzones:view');
-  const zonesRes = useReviewResource(
-    canViewZones ? 'entity:TaxZone:tax-hub' : null,
-    (signal) =>
-      collectPages((page, size) =>
-        listEntities('TaxZone', {
-          sort: 'name',
-          page,
-          size,
-          fields: [
-            'id',
-            'name',
-            'country_code',
-            'state_code',
-            'city',
-            'postal_code',
-            'is_default',
-            'status',
-          ],
-          signal,
-        }),
-      ),
+  const zonesRes = useReviewResource(canViewZones ? 'entity:TaxZone:tax-hub' : null, (signal) =>
+    collectPages((page, size) =>
+      listEntities('TaxZone', {
+        sort: 'name',
+        page,
+        size,
+        fields: [
+          'id',
+          'name',
+          'country_code',
+          'state_code',
+          'city',
+          'postal_code',
+          'is_default',
+          'status',
+        ],
+        signal,
+      }),
+    ),
   );
   const rulesRes = useReviewResource(
     can('taxrule:view') ? 'entity:TaxRule:tax-hub' : null,
@@ -144,7 +142,8 @@ export default function TaxHubPage() {
     rulesRes.reload();
   };
   const refreshFailed = [canViewZones ? zonesRes : null, rulesRes].filter(
-    (read): read is typeof rulesRes => read !== null && Boolean((read.lastError || read.error) && read.data),
+    (read): read is typeof rulesRes =>
+      read !== null && Boolean((read.lastError || read.error) && read.data),
   );
   const canQuote = !loading && (!canViewZones || !zoneError) && !ruleError;
   const selectedZone = zones.some((zone) => zone.id === calculatorInputs.zoneId)

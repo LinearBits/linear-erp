@@ -1,7 +1,14 @@
 import type { ErpRecord } from '@erp/kit/entity';
 import { countOf } from '@erp/kit/format';
 import { roundMoney } from './checkout';
-import { fromMinor, lineNote, toMinor, type CartLine, type CartTotals, type TaxExemptOverride } from './cart';
+import {
+  fromMinor,
+  lineNote,
+  toMinor,
+  type CartLine,
+  type CartTotals,
+  type TaxExemptOverride,
+} from './cart';
 import { giftCardSaleItem } from './giftCardSale';
 import type { AppliedPromotionMatch } from './posApi';
 import type { OrderType } from './tableService';

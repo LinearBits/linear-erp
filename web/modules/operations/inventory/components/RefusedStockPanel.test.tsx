@@ -120,7 +120,12 @@ describe('RefusedStockPanel', () => {
 
   it('ignores synchronous double clicks on Retry and clears picked units when switching warehouse', async () => {
     let finishRetry!: (v: unknown) => void;
-    vi.mocked(callErpFunction).mockImplementation(() => new Promise((r) => { finishRetry = r; }));
+    vi.mocked(callErpFunction).mockImplementation(
+      () =>
+        new Promise((r) => {
+          finishRetry = r;
+        }),
+    );
     rows = [
       {
         ...ROW,

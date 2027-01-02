@@ -227,7 +227,7 @@ export function CreditNoteSheet({
           showTabs ? (
             <DialogStepTabs
               idPrefix={formId}
-            surface="overlay"
+              surface="overlay"
               aria-label="Credit note sections"
               items={stepTabItems}
               value={tabs.activeTab}

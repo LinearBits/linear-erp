@@ -207,7 +207,7 @@ function LogicFlowRuleBody({
               return stored?.content ?? runningTable?.content;
             }
           })()
-        : stored?.content ?? runningTable?.content;
+        : (stored?.content ?? runningTable?.content);
 
   const activeTrace = useMemo(() => {
     if (customTrace) return customTrace.trace;
@@ -239,7 +239,8 @@ function LogicFlowRuleBody({
   }, [draft.unsaved, primaryContent, steps]);
 
   const mayTry = may.edit || (rule !== null && !severalSteps);
-  const mayEditHere = may.edit && target.content === undefined && target.compareContent === undefined;
+  const mayEditHere =
+    may.edit && target.content === undefined && target.compareContent === undefined;
   const blockers = useMemo(
     () => (words && draft.open ? draftProblems(draft, words) : []),
     [draft, words],
@@ -432,7 +433,8 @@ function LogicFlowRuleBody({
                     const parsed = parseRuleAnswer({ output: run.output, trace: run.trace });
                     setCustomTrace({
                       trace: parsed.trace,
-                      duration: run.durationMs && run.durationMs > 0 ? `${run.durationMs} ms` : undefined,
+                      duration:
+                        run.durationMs && run.durationMs > 0 ? `${run.durationMs} ms` : undefined,
                     });
                     setEditing(false);
                     setTab('flow');

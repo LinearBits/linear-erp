@@ -208,7 +208,9 @@ export function useSellPaletteActions({
       },
       {
         id: 'toggle-sound',
-        label: soundEnabled ? 'Mute scan & checkout audio cues' : 'Enable scan & checkout audio cues',
+        label: soundEnabled
+          ? 'Mute scan & checkout audio cues'
+          : 'Enable scan & checkout audio cues',
         group: 'View',
         icon: <Volume2Icon className={ic} />,
         run: onToggleSound,
@@ -240,4 +242,3 @@ export function useSellPaletteActions({
     soundEnabled,
   ]);
 }
-

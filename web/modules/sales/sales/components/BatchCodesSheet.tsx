@@ -212,7 +212,7 @@ export function BatchCodesSheet({
           showingForm ? (
             <DialogStepTabs
               idPrefix={formId}
-            surface="overlay"
+              surface="overlay"
               aria-label="Coupon batch sections"
               items={stepTabItems}
               value={tabs.activeTab}

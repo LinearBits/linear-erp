@@ -1,12 +1,6 @@
 import type { SiteConfig } from '@linearbits/shared/api/usersApi';
 
-export type FeatureFlagGroup =
-  | 'core'
-  | 'interviews'
-  | 'jobs'
-  | 'learning'
-  | 'erp'
-  | 'platform';
+export type FeatureFlagGroup = 'core' | 'interviews' | 'jobs' | 'learning' | 'erp' | 'platform';
 
 export const FEATURE_FLAG_GROUP_LABELS: Readonly<Record<FeatureFlagGroup, string>> = {
   core: 'Core',
@@ -55,14 +49,24 @@ const FLAG_DEFS = {
   billing: { defaultOn: true, dependencies: [], failureMode: 'open', group: 'platform' },
   experiments: { defaultOn: true, dependencies: [], failureMode: 'open', group: 'platform' },
   articles: { defaultOn: true, dependencies: ['learn'], failureMode: 'open', group: 'learning' },
-  rooms_studio: { defaultOn: true, dependencies: ['learn'], failureMode: 'open', group: 'learning' },
+  rooms_studio: {
+    defaultOn: true,
+    dependencies: ['learn'],
+    failureMode: 'open',
+    group: 'learning',
+  },
   memory_language: {
     defaultOn: true,
     dependencies: ['learn'],
     failureMode: 'open',
     group: 'learning',
   },
-  memory_rooms: { defaultOn: true, dependencies: ['learn'], failureMode: 'open', group: 'learning' },
+  memory_rooms: {
+    defaultOn: true,
+    dependencies: ['learn'],
+    failureMode: 'open',
+    group: 'learning',
+  },
   mind_maps: { defaultOn: true, dependencies: ['learn'], failureMode: 'open', group: 'learning' },
   animation_hub: {
     defaultOn: true,

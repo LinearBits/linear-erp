@@ -233,7 +233,8 @@ export function AdjustPointsSheet({
                   Use available whole points
                 </Btn>
               )}
-            <Field label="Points"
+            <Field
+              label="Points"
               required
               afterLabel={<SyntaxClauseChip>{kind === 'award' ? '+pts' : '−pts'}</SyntaxClauseChip>}
               error={fieldError('points')}

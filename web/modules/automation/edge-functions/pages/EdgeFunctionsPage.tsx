@@ -93,7 +93,8 @@ export default function EdgeFunctionsPage() {
   const target = draft.name.trim();
   const impact = useErpResource(
     depTarget ? dependenciesKey('edge_function', depTarget) : '',
-    (signal) => (depTarget ? fetchDependencies('edge_function', depTarget, signal) : Promise.resolve(null)),
+    (signal) =>
+      depTarget ? fetchDependencies('edge_function', depTarget, signal) : Promise.resolve(null),
   );
   const liveDependents = (impact.data?.workflows ?? []).filter((w) => w.inPublished);
   const unsaved = useUnsavedChanges(atRisk, {
@@ -377,7 +378,9 @@ export default function EdgeFunctionsPage() {
             ? `This function is used by ${liveDependents.length} published ${liveDependents.length === 1 ? 'workflow' : 'workflows'} (${liveDependents.map((w) => w.name).join(', ')}). Live runs will fail until the function is published as ${baseline.name} again or those workflows are updated.`
             : 'Unpublishing stops live workflows from executing this function.'
         }
-        confirmLabel={draft.active && target !== baseline.name ? 'Rename anyway' : 'Unpublish function'}
+        confirmLabel={
+          draft.active && target !== baseline.name ? 'Rename anyway' : 'Unpublish function'
+        }
         busy={saving}
         onConfirm={() => void saveFn(true)}
         onClose={() => {

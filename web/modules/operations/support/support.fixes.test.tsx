@@ -17,7 +17,13 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     if (key?.startsWith('entity:') && key.endsWith(':desk:active')) {
       capturedFetchers.push(() => fetcher(new AbortController().signal));
     }
-    return { data: { items: [], total: 0 }, error: null, loading: false, reload: vi.fn(), updatedAt: null };
+    return {
+      data: { items: [], total: 0 },
+      error: null,
+      loading: false,
+      reload: vi.fn(),
+      updatedAt: null,
+    };
   },
 }));
 vi.mock('@erp/hooks/useErpSession', () => ({

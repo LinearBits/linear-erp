@@ -18,7 +18,12 @@ import { taggedEntities, withRecordType } from '../lib/recordTags';
 import { subjectOf, testStart } from '../lib/runSubject';
 import type { WorkflowGraph } from '../lib/types';
 import type { WorkflowDocument } from '../lib/workflowApi';
-import { downloadJson, portableGraph, slugFilename, type PortableWorkflow } from '../lib/workflowPortable';
+import {
+  downloadJson,
+  portableGraph,
+  slugFilename,
+  type PortableWorkflow,
+} from '../lib/workflowPortable';
 import { stepTitle } from './canvasHelpers';
 import { lintCanvasGraph } from './canvasLint';
 import { displayEdgesOf, exitChoicesOf } from './canvasView';
@@ -120,7 +125,10 @@ export function WorkflowDesigner({
   const manualRecordType = taggedEntities(tags)[0] ?? '';
   const subject = start ? subjectOf(start, manualRecordType) : '';
 
-  const flags = useMemo(() => buildStepFlags(issues, testRun.run, problem), [issues, problem, testRun.run]);
+  const flags = useMemo(
+    () => buildStepFlags(issues, testRun.run, problem),
+    [issues, problem, testRun.run],
+  );
   const lintIssues = useMemo(() => lintCanvasGraph(nodes, edges), [nodes, edges]);
   const displayEdges = useMemo(() => displayEdgesOf(nodes, edges), [nodes, edges]);
   const nextSteps = useMemo(() => exitChoicesOf(selected, nodes, edges), [selected, nodes, edges]);

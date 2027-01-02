@@ -82,7 +82,14 @@ export function ErpFormError({
             rel={rule.open ? undefined : 'noopener noreferrer'}
             title={rule.open ? 'View logic flow' : 'Opens in a new tab'}
             onClick={(event) => {
-              if (!rule.open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+              if (
+                !rule.open ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) {
                 return;
               }
               event.preventDefault();

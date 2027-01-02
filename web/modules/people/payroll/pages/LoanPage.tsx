@@ -235,7 +235,12 @@ function Loan({ id }: { readonly id: string }) {
       actions={
         <>
           {status === 'approved' && can('payroll_runs:edit') && (
-            <Btn size="sm" variant="primary" disabled={!loanReady} onClick={() => openSheet('pay-out')}>
+            <Btn
+              size="sm"
+              variant="primary"
+              disabled={!loanReady}
+              onClick={() => openSheet('pay-out')}
+            >
               Pay out
             </Btn>
           )}
@@ -477,9 +482,12 @@ function Loan({ id }: { readonly id: string }) {
           </SplitView>
         </ErpStack>
       )}
-      {open?.sheet === 'pay-out' && can('payroll_runs:edit') && status === 'approved' && loanReady && (
-        <PayOutSheet key={open.key} {...sheetProps} amount={num(record?.['principal'])} />
-      )}
+      {open?.sheet === 'pay-out' &&
+        can('payroll_runs:edit') &&
+        status === 'approved' &&
+        loanReady && (
+          <PayOutSheet key={open.key} {...sheetProps} amount={num(record?.['principal'])} />
+        )}
       {open?.sheet === 'repayment' &&
         can('payroll_runs:edit') &&
         status === 'active' &&

@@ -6,7 +6,10 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   announce: vi.fn(),
   drawersError: null as string | null,
-  drawersItems: [{ id: 's1', register_name: 'Front', session_number: 'S-1' }] as Record<string, unknown>[],
+  drawersItems: [{ id: 's1', register_name: 'Front', session_number: 'S-1' }] as Record<
+    string,
+    unknown
+  >[],
 }));
 
 vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({

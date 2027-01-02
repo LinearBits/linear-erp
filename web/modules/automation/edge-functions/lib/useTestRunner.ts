@@ -105,7 +105,8 @@ export function useTestRunner() {
         if (token === shownRun.current) toast.push(failure, 'error');
       } else {
         const durationMs = logRun(true, resultText(res, true).slice(0, 140), true);
-        if (token === shownRun.current) toast.push(`Executed in ${formatCount(durationMs)} ms`, 'success');
+        if (token === shownRun.current)
+          toast.push(`Executed in ${formatCount(durationMs)} ms`, 'success');
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Execution failed';

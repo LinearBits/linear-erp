@@ -424,7 +424,8 @@ describe('a role that works only in chosen branches', () => {
     await press('Add person');
     expect(submitBtn.disabled).toBe(true);
     expect(
-      (screen.getByLabelText(/Initial password/).closest('fieldset') as HTMLFieldSetElement).disabled,
+      (screen.getByLabelText(/Initial password/).closest('fieldset') as HTMLFieldSetElement)
+        .disabled,
     ).toBe(true);
     await act(async () => {
       fireEvent.submit(screen.getByLabelText(/Initial password/).closest('form')!);

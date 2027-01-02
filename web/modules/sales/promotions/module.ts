@@ -87,8 +87,20 @@ export default defineModule({
           hint: 'Percent for percentage off, an amount for amount off.',
           placeholder: '10',
         },
-        { key: 'starts_at', label: 'Starts', type: 'date', editableIn: EDITABLE_STATUSES, column: true },
-        { key: 'ends_at', label: 'Ends', type: 'date', editableIn: EDITABLE_STATUSES, column: true },
+        {
+          key: 'starts_at',
+          label: 'Starts',
+          type: 'date',
+          editableIn: EDITABLE_STATUSES,
+          column: true,
+        },
+        {
+          key: 'ends_at',
+          label: 'Ends',
+          type: 'date',
+          editableIn: EDITABLE_STATUSES,
+          column: true,
+        },
         { key: 'current_uses', label: 'Uses', type: 'integer', column: true, readOnly: true },
         {
           key: 'status',

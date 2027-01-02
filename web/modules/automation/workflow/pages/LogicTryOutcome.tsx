@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { ArrowRightIcon, CheckCircle2Icon, CircleSlashIcon, GitForkIcon, UserCheckIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CheckCircle2Icon,
+  CircleSlashIcon,
+  GitForkIcon,
+  UserCheckIcon,
+} from 'lucide-react';
 import { Accordion, AccordionItem, Btn, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { LogicFlowButton } from '@erp/components/LogicFlowButton';
 import { ErpStack } from '@erp/components/PageKit';
@@ -245,7 +251,8 @@ export function LogicTryOutcome({
           >
             Show it in the rule
           </Btn>
-          {ruleKey && trace.length > 0 &&
+          {ruleKey &&
+            trace.length > 0 &&
             (onViewFlow ? (
               <Btn
                 size="xs"

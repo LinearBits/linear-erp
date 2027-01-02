@@ -34,11 +34,23 @@ vi.mock('@erp-platform/api/client', () => ({
   })),
   listEntities: vi.fn(async (entity: string) => {
     if (entity === 'Warehouse') {
-      return { items: [{ id: 'wh-1', name: 'Main Warehouse', code: 'MAIN' }], total: 1, hasMore: false };
+      return {
+        items: [{ id: 'wh-1', name: 'Main Warehouse', code: 'MAIN' }],
+        total: 1,
+        hasMore: false,
+      };
     }
     if (entity === 'StockLevel') {
       return {
-        items: [{ id: 'sl-1', warehouse_id: 'wh-1', product_id: 'p-1', quantity_on_hand: 18, reserved_quantity: 0 }],
+        items: [
+          {
+            id: 'sl-1',
+            warehouse_id: 'wh-1',
+            product_id: 'p-1',
+            quantity_on_hand: 18,
+            reserved_quantity: 0,
+          },
+        ],
         total: 1,
         hasMore: false,
       };
@@ -130,12 +142,17 @@ describe('PosProductDetailDialog', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Adjust Stock' }));
     fireEvent.change(screen.getByLabelText(/Quantity/i), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Apply stock change' }));
-    await waitFor(() => expect(callErpFunction).toHaveBeenCalledWith('adjustStock', expect.objectContaining({
-      product_id: 'p-1',
-      warehouse_id: 'wh-1',
-      adjustment_type: 'add',
-      quantity: 12,
-    })));
+    await waitFor(() =>
+      expect(callErpFunction).toHaveBeenCalledWith(
+        'adjustStock',
+        expect.objectContaining({
+          product_id: 'p-1',
+          warehouse_id: 'wh-1',
+          adjustment_type: 'add',
+          quantity: 12,
+        }),
+      ),
+    );
   });
 
   it('locks edit & stock adjustment tabs when role is cashier read-only', async () => {

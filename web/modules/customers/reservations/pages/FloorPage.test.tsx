@@ -58,35 +58,35 @@ vi.mock('@erp-platform/api/useErpResource', () => ({
     !key
       ? { data: undefined, loading: false, error: null, reload: vi.fn() }
       : failing.layoutsStale && key.startsWith('entity:TableLayout:floor')
-      ? {
-          data: fixtures['entity:TableLayout:floor'],
-          loading: false,
-          error: AWAY,
-          lastError: AWAY,
-          reload: vi.fn(),
-        }
-      : failing.bookingsPending && key.startsWith('entity:Reservation:floor')
-        ? { data: undefined, loading: true, error: null, reload: vi.fn() }
-        : (failing.bookingsStale || failing.bookingsRetrying) &&
-            key.startsWith('entity:Reservation:floor')
-          ? {
-              data: fixtures['entity:Reservation:floor'],
-              loading: failing.bookingsRetrying,
-              error: failing.bookingsRetrying ? null : AWAY,
-              lastError: AWAY,
-              reload: vi.fn(),
-            }
-          : failing.bookings && key.startsWith('entity:Reservation:floor')
-            ? { data: undefined, loading: false, error: AWAY, lastError: AWAY, reload: vi.fn() }
-            : failing.layoutsPending && key.startsWith('entity:TableLayout:floor')
-              ? { data: undefined, loading: true, error: null, reload: vi.fn() }
-              : {
-                  data: Object.entries(fixtures).find(([prefix]) => key.startsWith(prefix))?.[1],
-                  loading: false,
-                  error: null,
-                  reload: vi.fn(),
-                  updatedAt: Date.now(),
-                },
+        ? {
+            data: fixtures['entity:TableLayout:floor'],
+            loading: false,
+            error: AWAY,
+            lastError: AWAY,
+            reload: vi.fn(),
+          }
+        : failing.bookingsPending && key.startsWith('entity:Reservation:floor')
+          ? { data: undefined, loading: true, error: null, reload: vi.fn() }
+          : (failing.bookingsStale || failing.bookingsRetrying) &&
+              key.startsWith('entity:Reservation:floor')
+            ? {
+                data: fixtures['entity:Reservation:floor'],
+                loading: failing.bookingsRetrying,
+                error: failing.bookingsRetrying ? null : AWAY,
+                lastError: AWAY,
+                reload: vi.fn(),
+              }
+            : failing.bookings && key.startsWith('entity:Reservation:floor')
+              ? { data: undefined, loading: false, error: AWAY, lastError: AWAY, reload: vi.fn() }
+              : failing.layoutsPending && key.startsWith('entity:TableLayout:floor')
+                ? { data: undefined, loading: true, error: null, reload: vi.fn() }
+                : {
+                    data: Object.entries(fixtures).find(([prefix]) => key.startsWith(prefix))?.[1],
+                    loading: false,
+                    error: null,
+                    reload: vi.fn(),
+                    updatedAt: Date.now(),
+                  },
 }));
 const denied = new Set<string>();
 vi.mock('@erp/hooks/useErpSession', () => ({

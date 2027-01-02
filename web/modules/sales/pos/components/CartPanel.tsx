@@ -113,7 +113,10 @@ export function CartPanel({
   readonly appliedPromotions?: readonly AppliedPromotionMatch[] | undefined;
   readonly couponCode?: string | undefined;
   readonly promoProblem?: string | null | undefined;
-  readonly exchangeCredit?: { readonly amount: number; readonly returnNumber: string } | null | undefined;
+  readonly exchangeCredit?:
+    | { readonly amount: number; readonly returnNumber: string }
+    | null
+    | undefined;
   readonly prepaid?: number | undefined;
   readonly hospitalityMode?: boolean | undefined;
   readonly pricesIncludeTax: boolean;

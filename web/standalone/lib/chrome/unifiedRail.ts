@@ -30,7 +30,10 @@ function emit(state: UnifiedRailState): void {
   for (const listener of [...state.listeners]) listener();
 }
 
-export function setUnifiedRailVisible(next: boolean, runtime: AppRuntime = currentAppRuntime()): void {
+export function setUnifiedRailVisible(
+  next: boolean,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const state = railState(runtime);
   if (state.visible === next) return;
   state.visible = next;
@@ -63,7 +66,10 @@ export function isHeaderNavHidden(runtime: AppRuntime = currentAppRuntime()): bo
   return railState(runtime).headerNavHidden;
 }
 
-export function setHeaderThemeHidden(next: boolean, runtime: AppRuntime = currentAppRuntime()): void {
+export function setHeaderThemeHidden(
+  next: boolean,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const state = railState(runtime);
   if (state.headerThemeHidden === next) return;
   state.headerThemeHidden = next;

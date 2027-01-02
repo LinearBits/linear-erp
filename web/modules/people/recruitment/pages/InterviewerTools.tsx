@@ -134,10 +134,7 @@ export function InterviewerTools({
     const prompt = newQuestion.trim();
     if (!prompt) return;
     setNewQuestion('');
-    void saveQuestions([
-      ...questions,
-      { id: `q-${crypto.randomUUID()}`, prompt, asked: false },
-    ]);
+    void saveQuestions([...questions, { id: `q-${crypto.randomUUID()}`, prompt, asked: false }]);
   };
 
   return (

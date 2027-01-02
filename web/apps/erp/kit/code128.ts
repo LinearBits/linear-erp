@@ -154,7 +154,10 @@ export function code128SvgMarkup(
   const height = options?.height ?? 38;
   const maxWidth = options?.maxWidth ?? '100%';
   const rects = bars
-    .map((bar) => `<rect x="${bar.x + CODE128_QUIET}" width="${bar.width}" height="${height}" fill="#000"/>`)
+    .map(
+      (bar) =>
+        `<rect x="${bar.x + CODE128_QUIET}" width="${bar.width}" height="${height}" fill="#000"/>`,
+    )
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="Barcode ${escapeAttr(trimmed)}" shape-rendering="crispEdges" style="display:block;margin:0 auto;width:${width * 1.4}px;max-width:${maxWidth};height:${height}px;background:#fff"><rect width="${width}" height="${height}" fill="#fff"/>${rects}</svg>`;
 }

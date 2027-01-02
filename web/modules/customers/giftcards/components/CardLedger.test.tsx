@@ -156,6 +156,8 @@ describe('CardLedger', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a ledger entry' }), {
       target: { value: 'ui-topup-987' },
     });
-    expect(screen.getByRole('table', { name: 'Ledger entries' }).querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(
+      screen.getByRole('table', { name: 'Ledger entries' }).querySelectorAll('tbody tr'),
+    ).toHaveLength(1);
   });
 });

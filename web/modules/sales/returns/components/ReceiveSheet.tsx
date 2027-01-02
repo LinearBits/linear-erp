@@ -149,92 +149,92 @@ export function ReceiveSheet({
           </div>
           <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
             <ul aria-label="Items" className="m-0 flex list-none flex-col gap-2 p-0">
-            {items.map((item) => {
-              const parts = draft[item.id] ?? [];
-              const remaining = check.remaining[item.id] ?? 0;
-              const first = parts[0];
-              return (
-                <li key={item.id} className="rounded-[var(--radius)] border border-edge p-2.5">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
-                      {item.name}
-                    </p>
-                    <p className={cn(chromeText.xs, 'shrink-0 text-ink3 tabular-nums')}>
-                      {returnQuantity(item.quantity)} approved
-                      {remaining > 0 && ` · ${returnQuantity(remaining)} outstanding`}
-                    </p>
-                  </div>
-                  {shown && check.itemErrors[item.id] && (
-                    <p role="alert" className={cn(chromeText.xs, 'mt-1 text-bad')}>
-                      {check.itemErrors[item.id]}
-                    </p>
-                  )}
-                  {parts.map((part, index) => (
-                    <PartRow
-                      key={part.key}
-                      item={item}
-                      index={index}
-                      only={parts.length === 1}
-                      part={part}
-                      sourceLine={
-                        item.sourceLine === null
-                          ? undefined
-                          : source?.find((line) => line.line === item.sourceLine)
-                      }
-                      error={shown ? check.errors[`${item.id}:${part.key}`] : undefined}
-                      onChange={(next) =>
-                        setParts(
-                          item.id,
-                          parts.map((p) => (p.key === next.key ? next : p)),
-                        )
-                      }
-                      onRemove={() =>
-                        setParts(
-                          item.id,
-                          parts.filter((p) => p.key !== part.key),
-                        )
-                      }
-                    />
-                  ))}
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {first && parts.length === 1 && remaining > 0 && (
+              {items.map((item) => {
+                const parts = draft[item.id] ?? [];
+                const remaining = check.remaining[item.id] ?? 0;
+                const first = parts[0];
+                return (
+                  <li key={item.id} className="rounded-[var(--radius)] border border-edge p-2.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className={cn(chromeText.sm, 'min-w-0 truncate font-medium text-ink')}>
+                        {item.name}
+                      </p>
+                      <p className={cn(chromeText.xs, 'shrink-0 text-ink3 tabular-nums')}>
+                        {returnQuantity(item.quantity)} approved
+                        {remaining > 0 && ` · ${returnQuantity(remaining)} outstanding`}
+                      </p>
+                    </div>
+                    {shown && check.itemErrors[item.id] && (
+                      <p role="alert" className={cn(chromeText.xs, 'mt-1 text-bad')}>
+                        {check.itemErrors[item.id]}
+                      </p>
+                    )}
+                    {parts.map((part, index) => (
+                      <PartRow
+                        key={part.key}
+                        item={item}
+                        index={index}
+                        only={parts.length === 1}
+                        part={part}
+                        sourceLine={
+                          item.sourceLine === null
+                            ? undefined
+                            : source?.find((line) => line.line === item.sourceLine)
+                        }
+                        error={shown ? check.errors[`${item.id}:${part.key}`] : undefined}
+                        onChange={(next) =>
+                          setParts(
+                            item.id,
+                            parts.map((p) => (p.key === next.key ? next : p)),
+                          )
+                        }
+                        onRemove={() =>
+                          setParts(
+                            item.id,
+                            parts.filter((p) => p.key !== part.key),
+                          )
+                        }
+                      />
+                    ))}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {first && parts.length === 1 && remaining > 0 && (
+                        <Btn
+                          size="xs"
+                          variant="quiet"
+                          disabled={busy}
+                          onClick={() =>
+                            setParts(item.id, [{ ...first, quantity: String(item.quantity) }])
+                          }
+                        >
+                          Receive all
+                        </Btn>
+                      )}
+                      {first && remaining < item.quantity && (
+                        <Btn
+                          size="xs"
+                          variant="quiet"
+                          disabled={busy}
+                          onClick={() =>
+                            setParts(item.id, [{ ...first, quantity: '', picks: NO_PICKS }])
+                          }
+                        >
+                          None arrived
+                        </Btn>
+                      )}
                       <Btn
                         size="xs"
                         variant="quiet"
-                        disabled={busy}
-                        onClick={() =>
-                          setParts(item.id, [{ ...first, quantity: String(item.quantity) }])
-                        }
+                        disabled={busy || remaining <= 0}
+                        icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
+                        aria-label={`Add a part of ${item.name} in another condition`}
+                        onClick={() => setParts(item.id, [...parts, addedPart(item, parts)])}
                       >
-                        Receive all
+                        Some came in another condition
                       </Btn>
-                    )}
-                    {first && remaining < item.quantity && (
-                      <Btn
-                        size="xs"
-                        variant="quiet"
-                        disabled={busy}
-                        onClick={() =>
-                          setParts(item.id, [{ ...first, quantity: '', picks: NO_PICKS }])
-                        }
-                      >
-                        None arrived
-                      </Btn>
-                    )}
-                    <Btn
-                      size="xs"
-                      variant="quiet"
-                      disabled={busy || remaining <= 0}
-                      icon={<PlusIcon aria-hidden="true" className="size-3.5" />}
-                      aria-label={`Add a part of ${item.name} in another condition`}
-                      onClick={() => setParts(item.id, [...parts, addedPart(item, parts)])}
-                    >
-                      Some came in another condition
-                    </Btn>
-                  </div>
-                </li>
-              );
-            })}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </fieldset>
         </form>

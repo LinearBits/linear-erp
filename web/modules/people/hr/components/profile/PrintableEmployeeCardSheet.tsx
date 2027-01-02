@@ -71,7 +71,11 @@ export function PrintableEmployeeCardSheet({
             Badge options
           </p>
           <div className="flex flex-col gap-2">
-            <ErpSwitch label="Show employment status" checked={showStatus} onChange={setShowStatus} />
+            <ErpSwitch
+              label="Show employment status"
+              checked={showStatus}
+              onChange={setShowStatus}
+            />
             <ErpSwitch label="Show join date" checked={showJoinDate} onChange={setShowJoinDate} />
             {email ? (
               <ErpSwitch label="Show work email" checked={showEmail} onChange={setShowEmail} />
@@ -121,10 +125,7 @@ export function PrintableEmployeeCardSheet({
                 <div>
                   <dt className={cn(chromeText.xs, 'text-neutral-500')}>Joined</dt>
                   <dd
-                    className={cn(
-                      chromeText.xs,
-                      'm-0 font-medium text-neutral-900 tabular-nums',
-                    )}
+                    className={cn(chromeText.xs, 'm-0 font-medium text-neutral-900 tabular-nums')}
                   >
                     {hire ? dayText(hire) : '—'}
                   </dd>

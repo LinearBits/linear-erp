@@ -91,9 +91,13 @@ export function WorkflowImportSheet({
             {parsed.items.map((item, idx) => (
               <li
                 key={`${item.name}:${idx}`}
-                className={cn(chromeText.xs, 'rounded border border-good/35 bg-goodbg/30 px-2.5 py-1 text-ink')}
+                className={cn(
+                  chromeText.xs,
+                  'rounded border border-good/35 bg-goodbg/30 px-2.5 py-1 text-ink',
+                )}
               >
-                <span className="font-medium">{item.name}</span> · {countOf(item.nodes.length, 'step')}
+                <span className="font-medium">{item.name}</span> ·{' '}
+                {countOf(item.nodes.length, 'step')}
               </li>
             ))}
           </ul>
