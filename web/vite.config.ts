@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
+    define: {
+      'import.meta.env.VITE_API_SERVER_URL': JSON.stringify(env.VITE_API_SERVER_URL?.trim() || '/'),
+    },
     plugins: [
       react(),
       VitePWA({

@@ -169,9 +169,8 @@ export function ErpPage({
   const density = useErpPrefsSlice((p) => p.density);
   const showLedes = useErpPrefsSlice((p) => p.showLedes);
   const [registry] = useState(createSectionRegistry);
-  useDocumentTitle(
-    embedded ? '' : pageTitle(eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title),
-  );
+  const section = eyebrow && eyebrow !== title ? `${title} · ${eyebrow}` : title;
+  useDocumentTitle(embedded ? '' : section === pageTitle(title) ? section : pageTitle(section));
   const TileIcon = Icon ?? screen?.icon;
   const moduleHome = !fill && screen && screen.path === screen.modulePath;
   const effectiveHue = hue ?? screen?.hue;
